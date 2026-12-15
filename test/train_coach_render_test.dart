@@ -6,6 +6,10 @@
 // size where the state is dense, and 1280x800 wide. Skipped unless a
 // directory is given:
 //   flutter test test/train_coach_render_test.dart --dart-define=RENDER_DIR=<dir>
+// THEME=<id> renders every scene in that theme instead, under its skin, at
+// default and twice the text size and at XL (3.1, iOS's largest) for the
+// dense ones, WIDTH points wide (390 by default; 320 is the smallest
+// iPhone).
 @Tags(<String>['render'])
 library;
 
@@ -22,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/say_it/speech.dart';
@@ -39,12 +45,16 @@ import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/coach/voice/voice_widgets.dart';
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/home/home_model.dart';
+import 'package:tracker/train/home/inbox_card.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+const String _theme = String.fromEnvironment('THEME');
+const int _width = int.fromEnvironment('WIDTH', defaultValue: 390);
 
 final DateTime _now = DateTime(2026, 12, 9, 21, 20);
 
@@ -271,10 +281,58 @@ final List<CoachMessage> _conversation = <CoachMessage>[
   ),
 ];
 
+/// A long reply in Markdown, which older messages and the odd new one hold,
+/// after the conversation above.
+final List<CoachMessage> _markdown = <CoachMessage>[
+  ..._conversation,
+  _person(
+    DateTime(2026, 12, 9, 21, 17),
+    'What does the rest of my week look like?',
+  ),
+  _coach(
+    DateTime(2026, 12, 9, 21, 18),
+    '## The rest of your week\n\n'
+    'You are **two sessions** in, and the third is Thursday. Three things '
+    'matter:\n\n'
+    '- Keep the goblet squat at `16 kg`, four sets of 6 to 8.\n'
+    '- Walk on Wednesday, *easy*, about 40 minutes.\n'
+    '- Be in bed before 23:00 the night before Strength B.\n\n'
+    '```\n'
+    'Thu  Strength B  40 min\n'
+    'Sat  Long walk   60 min\n'
+    '```\n\n'
+    '> Rest days are part of the plan, not a gap in it.\n\n'
+    '1. Warm up for five minutes.\n'
+    '2. Work sets, resting 90 seconds.\n\n'
+    'That is the week. Tell me if Thursday moves.',
+    <ActionOutcome>[
+      ActionOutcome(
+        type: 'move_session',
+        applied: true,
+        summary: 'Moved Long walk to Saturday',
+        undo: 'u6',
+        what: 'Long walk',
+        was: 'Sunday',
+        now: 'Saturday',
+      ),
+      const ActionOutcome(
+        type: 'kitchen_add',
+        applied: true,
+        summary: 'Added oats and frozen berries to your kitchen',
+      ),
+      const ActionOutcome(
+        type: 'log_weight',
+        applied: false,
+        reason: 'needs_update',
+      ),
+    ],
+  ),
+];
+
 final CoachState _state = CoachState(
   runsPlan: true,
   undos: <UndoRecord>[
-    for (final String id in <String>['u2', 'u3', 'u4', 'u5'])
+    for (final String id in <String>['u2', 'u3', 'u4', 'u5', 'u6'])
       UndoRecord(
         id: id,
         at: DateTime(2026, 12, 9, 21, 15),
@@ -327,6 +385,7 @@ class _Scene {
     this.voice = false,
     this.page = false,
     this.full = false,
+    this.inbox = false,
   });
 
   final List<CoachMessage> messages;
@@ -346,6 +405,9 @@ class _Scene {
 
   /// Also written at the thread's full height.
   final bool full;
+
+  /// With rows waiting in the inbox over the conversation.
+  final bool inbox;
 }
 
 final Map<String, _Scene> _scenes = <String, _Scene>{
@@ -370,10 +432,14 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'keyboard': _Scene(messages: _conversation, state: _state, keyboard: true),
   'voice': _Scene(messages: _conversation, state: _state, voice: true),
   'page': _Scene(messages: _conversation, state: _state, page: true),
+  'markdown': _Scene(messages: _markdown, state: _state, full: true),
+  'inbox': _Scene(messages: _conversation, state: _state, inbox: true),
 };
 
 /// Which scenes also render at twice the text size, and wide.
 const Set<String> _large = <String>{
+  'markdown',
+  'inbox',
   'empty',
   'thread',
   'limit',
@@ -382,6 +448,23 @@ const Set<String> _large = <String>{
   'thinking',
 };
 const Set<String> _wide = <String>{'empty', 'thread', 'thinking', 'off-build'};
+
+const List<InboxItem> _waiting = <InboxItem>[
+  InboxItem(
+    kind: InboxKind.debrief,
+    id: 'debrief',
+    title: 'How did Strength B go?',
+    detail: 'Yesterday, 40 minutes',
+    action: 'Tell',
+  ),
+  InboxItem(
+    kind: InboxKind.owed,
+    id: 'owed',
+    title: 'Make up Monday’s walk',
+    detail: 'Before Sunday',
+    action: 'Plan',
+  ),
+];
 
 List<StoredMessage> _stored(List<CoachMessage> oldestFirst) => <StoredMessage>[
   for (final (int i, CoachMessage m) in oldestFirst.indexed)
@@ -399,14 +482,25 @@ void main() {
 
   for (final MapEntry<String, _Scene> scene in _scenes.entries) {
     for (final (String look, Brightness brightness, double scale, Size size)
-        in <(String, Brightness, double, Size)>[
-          ('light', Brightness.light, 1, const Size(390, 844)),
-          ('dark', Brightness.dark, 1, const Size(390, 844)),
-          if (_large.contains(scene.key))
-            ('large', Brightness.light, 2, const Size(390, 844)),
-          if (_wide.contains(scene.key))
-            ('wide', Brightness.light, 1, const Size(1280, 800)),
-        ]) {
+        in _theme.isNotEmpty
+            ? <(String, Brightness, double, Size)>[
+                for (final Brightness b in PenchantTheme.byId(
+                  _theme,
+                ).brightnesses) ...<(String, Brightness, double, Size)>[
+                  (b.name, b, 1, Size(_width.toDouble(), 844)),
+                  ('${b.name}-large', b, 2, Size(_width.toDouble(), 844)),
+                  if (_large.contains(scene.key))
+                    ('${b.name}-xl', b, 3.1, Size(_width.toDouble(), 844)),
+                ],
+              ]
+            : <(String, Brightness, double, Size)>[
+                ('light', Brightness.light, 1, const Size(390, 844)),
+                ('dark', Brightness.dark, 1, const Size(390, 844)),
+                if (_large.contains(scene.key))
+                  ('large', Brightness.light, 2, const Size(390, 844)),
+                if (_wide.contains(scene.key))
+                  ('wide', Brightness.light, 1, const Size(1280, 800)),
+              ]) {
       testWidgets('renders the Coach place, ${scene.key}, $look', (
         WidgetTester tester,
       ) async {
@@ -458,10 +552,41 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: _theme.isEmpty
+                      ? appTheme(Brightness.light)
+                      : appTheme(Brightness.light, PenchantTheme.byId(_theme)),
+                  darkTheme: _theme.isEmpty
+                      ? appTheme(Brightness.dark)
+                      : appTheme(Brightness.dark, PenchantTheme.byId(_theme)),
+                  builder: _theme.isEmpty
+                      ? null
+                      : (BuildContext context, Widget? child) =>
+                            SkinHost(child: child!),
                   home: s.page
                       ? const CoachChatPage()
+                      : s.inbox
+                      ? Scaffold(
+                          body: SafeArea(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    8,
+                                  ),
+                                  child: InboxCard(
+                                    items: _waiting,
+                                    onTap: (_) {},
+                                  ),
+                                ),
+                                const Expanded(child: CoachConversation()),
+                              ],
+                            ),
+                          ),
+                        )
                       : Scaffold(
                           body: CoachPlace(
                             shell: TrainShell(
@@ -476,7 +601,13 @@ void main() {
           );
           await _settle(tester);
           if (s.tap case final String label) {
-            await tester.tap(find.text(label));
+            // A skin may set the label in capitals.
+            await tester.tap(
+              find.byWidgetPredicate(
+                (Widget w) =>
+                    w is Text && w.data?.toUpperCase() == label.toUpperCase(),
+              ),
+            );
             await _settle(tester);
           }
           if (s.voice) {
@@ -493,9 +624,38 @@ void main() {
           }
         });
 
-        await _shoot(tester, frame, 'coach-${scene.key}-$look');
+        await _shoot(
+          tester,
+          frame,
+          '${_theme.isEmpty ? '' : '$_theme-'}coach-${scene.key}-$look',
+        );
 
-        if (s.full && size.width < 600) {
+        // Under a theme, the thread a screen at a time, newest first (its
+        // backdrop cannot be baked at the full thread's height).
+        if (s.full && _theme.isNotEmpty) {
+          final ScrollableState list = tester.state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          final double page = list.position.viewportDimension * 0.85;
+          for (int i = 1; i < 12; i++) {
+            final double at = page * i;
+            if (at - page >= list.position.maxScrollExtent) break;
+            list.position.jumpTo(at.clamp(0, list.position.maxScrollExtent));
+            await withClock(Clock.fixed(_now), () => _settle(tester));
+            await _shoot(
+              tester,
+              frame,
+              '$_theme-coach-${scene.key}-$look-up$i',
+            );
+          }
+        }
+
+        if (s.full && size.width < 600 && _theme.isEmpty) {
           final ScrollableState list = tester.state<ScrollableState>(
             find
                 .descendant(
@@ -509,7 +669,11 @@ void main() {
             tester.view.physicalSize =
                 Size(size.width, size.height + extra) * 2;
             await withClock(Clock.fixed(_now), () => _settle(tester));
-            await _shoot(tester, frame, 'coach-${scene.key}-$look-full');
+            await _shoot(
+              tester,
+              frame,
+              '${_theme.isEmpty ? '' : '$_theme-'}coach-${scene.key}-$look-full',
+            );
           }
         }
       }, skip: _dir.isEmpty);
