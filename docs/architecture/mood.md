@@ -66,3 +66,35 @@ touched band), `ink` 4.5:1 on those and on `wash` (the family as text), `wash` t
 text at 4.5:1. A new theme needs nothing here. `test/mood/mood_palette_test.dart` holds every theme in every
 brightness to those floors, keeps every fill and ink at least 0.06 in OKLab from every habit colour and ink (habit
 colours mean habits only), and the families 0.03 apart.
+
+**The wheel** (`lib/mood/mood_sheet.dart`, `lib/mood/mood_wheel.dart`; the prototype is `proto-e.html`). Opened from a
+Mood wedge in the Log fan while the switch is on, or by `showMoodSheet(context, opening:)`: `MoodOpening()` for the
+person's own log, `MoodOpening.prompted(moodID:, prompt: MoodPrompt(kind:, at:, odds:), via:)` for a prompt (the log
+lands at the prompt's id), `MoodOpening.forEntry(activityID:, viceID:)` from a habit entry (linked, about its habit).
+It returns `(id, log)`; `log` is null when nothing was left saved, so a prompt's caller writes the miss at `id`.
+- Seven wedges, one a family in vocabulary order clockwise from 12 o'clock (the first straddles the top), never
+  re-laid-out. Geometry is pure in `lib/data/mood_wheel_layout.dart` (`MoodWheelShape`), the prototype's proportions on
+  its 300-unit box: rim 148, hub 39, five strength bands between, 14 of slop past the rim. One touch is claimed on
+  landing (`_WheelTouch`), so the sheet never scrolls under it; lifting on the wedges picks the family by angle and the
+  strength by distance, lifting in the hub or past the slop cancels. `touch` stores where it lifted. Under a skin with
+  no curves (`skinSquare`, Terminal) the wheel is a heptagon and strength runs along each wedge's middle. Each wedge is
+  dressed as the skin dresses a Log fan wedge (`SkinPart.fanTile`, label `mood`); colours are `MoodColors` only.
+- Keyboard and screen reader: each wedge is a button picking its family with no strength and no touch.
+- The rules of a change are pure in `MoodCapture` (`lib/mood/mood_capture.dart`): a pick corrects the active feeling
+  unless "+ Mixed" is armed (then it adds a second; two at most), a correction in the same family keeps its word, "Can't
+  say" clears the feelings, every change can be undone back to the empty sheet.
+- Lifting saves: the first answer writes the log (`recordMood`, the device's zone stamped then and kept), each later
+  change reseals it (`updateMood`), undoing back to nothing deletes it. About tags and "Today overall" wait for an
+  answer. Done only closes; the sheet has no drag-to-close and no tap-outside close, and a back gesture or Escape is
+  Done. "Today overall" stores `day` as `lateDayOf` (before 05:00 it is the day before, as a late use is).
+- The header holds the title, or the last change and Undo in its place; it, the controls and the feelings row keep one
+  height at a given text size, so the wheel never moves as a log fills in. Text is held to 2x in the sheet, 1.5x in
+  the header, 1.3x on the wedges; the hub's two words do not scale (the header and the feelings row say the same).
+- About tags stop at `maxMoodAbout`.
+- Word chips (`lib/mood/mood_words.dart`): the person's three most-used words in the active family over the last 90
+  days (`moodWordUsesProvider(openID)`, one `moodsProvider` window fixed for the day, leaving out the log the sheet
+  has open so a pick never reorders its own chips), ties in vocabulary order, then the
+  current word if it is not among them, then "All <family> words". With no history only the last shows. The word
+  sheet has a row per everyday word, finer words as chips on it, rows ordered by use of the row's words.
+- Tests: `test/mood/mood_wheel_test.dart` (touch to record, undo, mixed, can't say, chips, keyboard, what is written,
+  the fan's slots); renders in `test/mood/mood_wheel_render_test.dart`, which fails on overflow at the largest text.

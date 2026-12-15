@@ -97,11 +97,12 @@ apart along the arc, never off it. The dial's side follows the window, never the
 The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) is the app's one way to log,
 beside the coach. It has up to eight wedges: the habits, More when they do not fit, Workout in ink while Train is set up
 (`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `training.md`
-Weigh-ins), then Food in ink, which opens `showFoodSheet`; Say it is the hub, about now or, under its own switch, earlier
+Weigh-ins), Mood in ink while the Mood preview switch is on (`showMoodSheet`, `mood.md`), then Food in ink, which opens
+`showFoodSheet`; Say it is the hub, about now or, under its own switch, earlier
 days (`claude-features.md`). Under a skin with no curves (`skinSquare`, Terminal) the wedges' inner edges are chords and
 the hub is the fan's polygon on their inner corners, so its side is their line; hub and wedges each take taps only
 inside the shape they paint (`wedgePath(straight:)`). Weight takes a wedge rather than a place in a sheet: a wedge is one tap, and the eight still
-leave five for habits beside Workout and Food (four and More past that). Workout opens `WorkoutSheet`
+leave five for habits beside Workout and Food (four and More past that). With Mood on as well, three habits and More. Workout opens `WorkoutSheet`
 (`lib/train/home/workout_sheet.dart`), which offers what Train's home already does (`TrainActions`): each of today's
 sessions still to do, to start or mark done without the player; an owed one to make up; the movement snack while the
 plan has snacks; and, with nothing planned today and the coach usable, "Log a workout done", which opens the coach ready
