@@ -86,6 +86,8 @@ final Map<String, Widget> _pages = <String, Widget>{
   'diagnostics-full': const DiagnosticsPage(),
   // Diagnostics again, scrolled to the console after a probe ran.
   'console': const DiagnosticsPage(),
+  // Diagnostics again, scrolled to the event log.
+  'diagnostics-log': const DiagnosticsPage(),
 };
 
 const String _probe =
@@ -300,6 +302,19 @@ void main() {
           expect(tester.takeException(), isNull);
           scroll.position.jumpTo(0);
           await tester.pumpAndSettle();
+          if (page.key == 'diagnostics-log') {
+            // A skin may set the chip in capitals.
+            final Finder all = find.textContaining(
+              RegExp('^${DiagnosticsPage.allAreas}\$', caseSensitive: false),
+            );
+            await tester.scrollUntilVisible(
+              all,
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await Scrollable.ensureVisible(tester.element(all), alignment: 0.1);
+            await tester.pumpAndSettle();
+          }
           if (console) {
             await tester.scrollUntilVisible(
               find.byKey(ConsoleCard.fieldKey),
