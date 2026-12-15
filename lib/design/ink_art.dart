@@ -107,15 +107,12 @@ enum InkArt {
         '0 01-12-12V26a12 12 0 0112-12z',
   ),
   // Shopping: a basket with nothing in it.
-  basket(
-    <InkStroke>[
-      InkStroke('M28 40C28 26 37 16 48 16C59 16 68 26 68 40'),
-      InkStroke('M10 40h76'),
-      InkStroke('M14 40h68l-7 35a7 7 0 01-7 5H28a7 7 0 01-7-5z'),
-      InkStroke('M36 50v20M48 50v20M60 50v20', muted: true),
-    ],
-    wash: 'M14 40h68l-7 35a7 7 0 01-7 5H28a7 7 0 01-7-5z',
-  ),
+  basket(<InkStroke>[
+    InkStroke('M28 40C28 26 37 16 48 16C59 16 68 26 68 40'),
+    InkStroke('M10 40h76'),
+    InkStroke('M14 40h68l-7 35a7 7 0 01-7 5H28a7 7 0 01-7-5z'),
+    InkStroke('M36 50v20M48 50v20M60 50v20', muted: true),
+  ], wash: 'M14 40h68l-7 35a7 7 0 01-7 5H28a7 7 0 01-7-5z'),
   // Saved foods: a recipe card kept with a ribbon, its lines still blank.
   card(
     <InkStroke>[
@@ -131,29 +128,23 @@ enum InkArt {
         '018-8z',
   ),
   // Children: a small bowl and spoon beside a lidded cup.
-  child(
-    <InkStroke>[
-      InkStroke('M10 60h36a18 18 0 01-36 0z'),
-      InkStroke('M23.3 18.5a5 8 -20 105.5 15 5 8 -20 10-5.5-15z'),
-      InkStroke('M28.8 33.5L38 58', muted: true),
-      InkStroke('M58 42h24l-3 36a4 4 0 01-4 4H65a4 4 0 01-4-4z'),
-      InkStroke('M57 42c0-7 5-11 13-11c8 0 13 4 13 11'),
-      InkStroke('M70 31v-8'),
-      InkStroke('M58 54h-3a4 4 0 00-4 4v6a4 4 0 004 4h4', muted: true),
-      InkStroke('M82 54h3a4 4 0 014 4v6a4 4 0 01-4 4h-4', muted: true),
-    ],
-    wash: 'M10 60h36a18 18 0 01-36 0z',
-  ),
+  child(<InkStroke>[
+    InkStroke('M10 60h36a18 18 0 01-36 0z'),
+    InkStroke('M23.3 18.5a5 8 -20 105.5 15 5 8 -20 10-5.5-15z'),
+    InkStroke('M28.8 33.5L38 58', muted: true),
+    InkStroke('M58 42h24l-3 36a4 4 0 01-4 4H65a4 4 0 01-4-4z'),
+    InkStroke('M57 42c0-7 5-11 13-11c8 0 13 4 13 11'),
+    InkStroke('M70 31v-8'),
+    InkStroke('M58 54h-3a4 4 0 00-4 4v6a4 4 0 004 4h4', muted: true),
+    InkStroke('M82 54h3a4 4 0 014 4v6a4 4 0 01-4 4h-4', muted: true),
+  ], wash: 'M10 60h36a18 18 0 01-36 0z'),
   // Progress: a path from the first step up to a flag.
-  flag(
-    <InkStroke>[
-      InkStroke('M8 82h80'),
-      InkStroke('M20 82C30 72 54 76 58 64C62 52 50 48 64 42', muted: true),
-      InkStroke('M66 44V12'),
-      InkStroke('M66 12h20l-6 7 6 7H66z'),
-    ],
-    wash: 'M66 12h20l-6 7 6 7H66z',
-  ),
+  flag(<InkStroke>[
+    InkStroke('M8 82h80'),
+    InkStroke('M20 82C30 72 54 76 58 64C62 52 50 48 64 42', muted: true),
+    InkStroke('M66 44V12'),
+    InkStroke('M66 12h20l-6 7 6 7H66z'),
+  ], wash: 'M66 12h20l-6 7 6 7H66z'),
   // Weight: a bathroom scale with nobody on it.
   scale(
     <InkStroke>[
@@ -193,42 +184,30 @@ enum InkArt {
         '012-2z',
   ),
   // Rewards: a medal on its ribbon, not yet won.
-  medal(
-    <InkStroke>[
-      InkStroke('M34 12l12 30M62 12L50 42'),
-      InkStroke('M30 12h36'),
-      InkStroke('M48 40a21 21 0 110 42 21 21 0 010-42z'),
-      InkStroke('M48 48a13 13 0 110 26 13 13 0 010-26z', muted: true),
-    ],
-    wash: 'M48 40a21 21 0 110 42 21 21 0 010-42z',
-  ),
+  medal(<InkStroke>[
+    InkStroke('M34 12l12 30M62 12L50 42'),
+    InkStroke('M30 12h36'),
+    InkStroke('M48 40a21 21 0 110 42 21 21 0 010-42z'),
+    InkStroke('M48 48a13 13 0 110 26 13 13 0 010-26z', muted: true),
+  ], wash: 'M48 40a21 21 0 110 42 21 21 0 010-42z'),
   // A household: one house with a door and a window for each of two.
-  house(
-    <InkStroke>[
-      InkStroke('M12 44L48 14l36 30'),
-      InkStroke('M22 38v38a6 6 0 006 6h40a6 6 0 006-6V38'),
-      InkStroke('M42 82V66a6 6 0 0112 0v16', muted: true),
-      InkStroke(
-        'M28 50h8v8h-8zM60 50h8v8h-8z',
-        muted: true,
-      ),
-    ],
-    wash: 'M48 18L22 40v36a6 6 0 006 6h40a6 6 0 006-6V40z',
-  ),
+  house(<InkStroke>[
+    InkStroke('M12 44L48 14l36 30'),
+    InkStroke('M22 38v38a6 6 0 006 6h40a6 6 0 006-6V38'),
+    InkStroke('M42 82V66a6 6 0 0112 0v16', muted: true),
+    InkStroke('M28 50h8v8h-8zM60 50h8v8h-8z', muted: true),
+  ], wash: 'M48 18L22 40v36a6 6 0 006 6h40a6 6 0 006-6V40z'),
   // Habits: the day's dial with its ticks and nothing on it yet.
-  dial(
-    <InkStroke>[
-      InkStroke('M48 16a32 32 0 110 64 32 32 0 010-64z'),
-      InkStroke(
-        'M48 28L48 21M59 28.9L61.5 24.6M67.1 37L71.4 34.5M68 48L75 48M67.1 '
-        '59L71.4 61.5M59 67.1L61.5 71.4M48 68L48 75M37 67.1L34.5 71.4M28.9 '
-        '59L24.6 61.5M28 48L21 48M28.9 37L24.6 34.5M37 28.9L34.5 24.6',
-        muted: true,
-      ),
-      InkStroke('M48 41v14M41 48h14'),
-    ],
-    wash: 'M48 16a32 32 0 110 64 32 32 0 010-64z',
-  ),
+  dial(<InkStroke>[
+    InkStroke('M48 16a32 32 0 110 64 32 32 0 010-64z'),
+    InkStroke(
+      'M48 28L48 21M59 28.9L61.5 24.6M67.1 37L71.4 34.5M68 48L75 48M67.1 '
+      '59L71.4 61.5M59 67.1L61.5 71.4M48 68L48 75M37 67.1L34.5 71.4M28.9 '
+      '59L24.6 61.5M28 48L21 48M28.9 37L24.6 34.5M37 28.9L34.5 24.6',
+      muted: true,
+    ),
+    InkStroke('M48 41v14M41 48h14'),
+  ], wash: 'M48 16a32 32 0 110 64 32 32 0 010-64z'),
   // A habit's history: a clipboard of days with nothing on them.
   clipboard(
     <InkStroke>[
@@ -262,6 +241,13 @@ enum InkArt {
         'M24 10h40a6 6 0 016 6v60a6 6 0 01-6 6H24a6 6 0 01-6-6V16a6 6 0 '
         '016-6z',
   ),
+  // Tidy my tags: one tag on its string, waiting for a second.
+  tag(<InkStroke>[
+    InkStroke('M32 30h44a8 8 0 018 8v20a8 8 0 01-8 8H32L14 48z'),
+    InkStroke('M28 44a4 4 0 110 8 4 4 0 010-8z'),
+    InkStroke('M24 48C14 48 8 40 12 32 16 24 28 24 30 14', muted: true),
+    InkStroke('M42 43h30M42 53h20', muted: true),
+  ], wash: 'M32 30h44a8 8 0 018 8v20a8 8 0 01-8 8H32L14 48z'),
   // Insights: two measures side by side, not yet enough of either.
   chart(
     <InkStroke>[
@@ -285,12 +271,7 @@ enum InkArt {
 // time this run that it is on screen; complete from the start after that and
 // under reduce motion. Decorative: the words beside it carry the meaning.
 class InkArtView extends StatefulWidget {
-  const InkArtView(
-    this.art, {
-    super.key,
-    this.size = 112,
-    required this.wash,
-  });
+  const InkArtView(this.art, {super.key, this.size = 112, required this.wash});
 
   final InkArt art;
   final double size;

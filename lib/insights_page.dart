@@ -994,57 +994,54 @@ class InsightsCostsPage extends ConsumerWidget {
     );
   }
 
-  List<Widget> _body(
-    BuildContext context,
-    _Costs costs,
-    InsightsView view,
-  ) => <Widget>[
-    if (view.updating)
-      const CardFoot(InsightsPage.updating)
-    else if (view.hoursPending)
-      const CardFoot(InsightsPage.hoursAfterPending)
-    else if (costs.report.hoursAfterChecks > 0)
-      const CardFoot(InsightsPage.hoursAfterNote),
-    if (costs.cards.isEmpty && costs.recovery.isEmpty)
-      Padding(
-        padding: const EdgeInsets.only(top: DialSpace.l),
-        child: costs.emptyBox(context),
-      ),
-    for (final (int i, InsightCard card) in costs.cards.indexed)
-      costs.card(card, top: i == 0 ? DialSpace.l : DialSpace.xs),
-    for (final (int i, RecoveryCard card) in costs.recovery.indexed)
-      costs.recoveryCard(
-        card,
-        top: i == 0 && costs.cards.isEmpty ? DialSpace.l : DialSpace.xs,
-      ),
-    if (costs.refused.isNotEmpty) ...<Widget>[
-      const CardSectionLabel(InsightsPage.refusedHeading),
-      DialCard(
-        top: 0,
-        children: <Widget>[
-          for (final HabitRefusal r in costs.refused)
-            CardRow(
-              label: costs.nameOf(r.habitId),
-              subtitle: refusalReason(
-                r,
-                costs.nameOf,
-                floors: costs.report.floors,
-              ),
-            ),
+  List<Widget> _body(BuildContext context, _Costs costs, InsightsView view) =>
+      <Widget>[
+        if (view.updating)
+          const CardFoot(InsightsPage.updating)
+        else if (view.hoursPending)
+          const CardFoot(InsightsPage.hoursAfterPending)
+        else if (costs.report.hoursAfterChecks > 0)
+          const CardFoot(InsightsPage.hoursAfterNote),
+        if (costs.cards.isEmpty && costs.recovery.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: DialSpace.l),
+            child: costs.emptyBox(context),
+          ),
+        for (final (int i, InsightCard card) in costs.cards.indexed)
+          costs.card(card, top: i == 0 ? DialSpace.l : DialSpace.xs),
+        for (final (int i, RecoveryCard card) in costs.recovery.indexed)
+          costs.recoveryCard(
+            card,
+            top: i == 0 && costs.cards.isEmpty ? DialSpace.l : DialSpace.xs,
+          ),
+        if (costs.refused.isNotEmpty) ...<Widget>[
+          const CardSectionLabel(InsightsPage.refusedHeading),
+          DialCard(
+            top: 0,
+            children: <Widget>[
+              for (final HabitRefusal r in costs.refused)
+                CardRow(
+                  label: costs.nameOf(r.habitId),
+                  subtitle: refusalReason(
+                    r,
+                    costs.nameOf,
+                    floors: costs.report.floors,
+                  ),
+                ),
+            ],
+          ),
         ],
-      ),
-    ],
-    if (costs.shifts.isNotEmpty)
-      const CardSectionLabel(InsightsPage.shiftsHeading),
-    for (final (int i, MeasureShift shift) in costs.shifts.indexed)
-      MeasureShiftCard(
-        shift: shift,
-        nameOf: costs.nameOf,
-        locale: formatLocale,
-        top: i == 0 ? 0 : DialSpace.xs,
-      ),
-    if (costs.shifts.isNotEmpty) const CardFoot(InsightsPage.shiftsNote),
-  ];
+        if (costs.shifts.isNotEmpty)
+          const CardSectionLabel(InsightsPage.shiftsHeading),
+        for (final (int i, MeasureShift shift) in costs.shifts.indexed)
+          MeasureShiftCard(
+            shift: shift,
+            nameOf: costs.nameOf,
+            locale: formatLocale,
+            top: i == 0 ? 0 : DialSpace.xs,
+          ),
+        if (costs.shifts.isNotEmpty) const CardFoot(InsightsPage.shiftsNote),
+      ];
 }
 
 /// "What sets it off" for the habits with nothing there: why, one line each.

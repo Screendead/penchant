@@ -218,6 +218,7 @@ class TrainEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? action = this.action;
+    final bool large = MediaQuery.textScalerOf(context).scale(16) > 24;
     return InkEmpty(
       art: art,
       wash: hue.wash,
@@ -229,7 +230,10 @@ class TrainEmpty extends StatelessWidget {
               label: action,
               onPressed: onAction,
               kind: TrainButtonKind.outline,
-              expand: false,
+              // At large text the words take the full width and wrap
+              // rather than being cut.
+              expand: large,
+              maxLines: large ? 4 : 2,
             ),
     );
   }

@@ -1,8 +1,9 @@
 // Renders the Food place's empty tabs (a day with nothing logged, no meal
-// plan, an empty kitchen, no shops) with their drawings, a sheet of every
-// drawing in both styles, and the kitchen's drawing drawing on at 30 fps.
-// 390x844 in light and dark, at twice the text size, and 320x568 at the
-// largest. The coach's empty view renders in train_coach_render_test.dart.
+// plan, an empty kitchen, no shops, no saved foods) with their drawings, every
+// other empty screen under Paper, Lava and at the largest text on 320x568, a
+// contact sheet of every drawing, and the kitchen's drawing drawing on at
+// 30 fps. 390x844 in light and dark, at twice the text size, and 320x568 at
+// the largest. The coach's empty view renders in train_coach_render_test.dart.
 // Skipped unless a directory is given:
 //   flutter test test/empty_states_render_test.dart --dart-define=RENDER_DIR=<dir>
 @Tags(<String>['render'])
@@ -19,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/ink_art.dart';
@@ -47,6 +49,44 @@ import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/model.dart';
+
+import 'package:tracker/data/day_note.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/ui/household_page.dart';
+import 'package:tracker/insights_page.dart';
+import 'package:tracker/manage_data.dart';
+import 'package:tracker/notes/note_meaning.dart';
+import 'package:tracker/notes/note_search_page.dart';
+import 'package:tracker/notes/tag_tidy.dart';
+import 'package:tracker/notes/tag_tidy_page.dart';
+import 'package:tracker/providers/day_note_provider.dart';
+import 'package:tracker/providers/deleted_habit_provider.dart';
+import 'package:tracker/providers/vice_activity_day_provider.dart';
+import 'package:tracker/providers/vice_activity_history_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/body/body_health.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
+import 'package:tracker/train/body/weight_page.dart';
+import 'package:tracker/train/coach/album.dart';
+import 'package:tracker/train/food/ui/food_list.dart';
+import 'package:tracker/train/food/ui/food_sheet_view.dart';
+import 'package:tracker/train/home/train_shell.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
+import 'package:tracker/train/kitchen/ui/shopping_page.dart';
+import 'package:tracker/train/photos/album_provider.dart';
+import 'package:tracker/train/photos/body_photos_page.dart';
+import 'package:tracker/train/progress/progress_place.dart';
+import 'package:tracker/train/rewards/rewards_page.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/settings/children_pages.dart';
+import 'package:tracker/vice_activity_history_page.dart';
+import 'package:tracker/widgets/not_yet_box.dart';
+import 'package:tracker/widgets/settings_card.dart';
 
 import 'fake_sealer.dart';
 import 'fakes.dart';
@@ -89,7 +129,173 @@ final Map<String, FoodTab> _tabs = <String, FoodTab>{
   'meals': FoodTab.meals,
   'kitchen': FoodTab.kitchen,
   'spend': FoodTab.spend,
+  'foods': FoodTab.foods,
 };
+
+final TrainShell _shell = TrainShell(onPlace: (_) {}, onSettings: () {});
+final Vice _coffee = fakeVice('coffee');
+
+// The other empty screens, each with what makes it empty over the Food
+// place's overrides.
+final Map<String, (Widget Function(), List<Override>)>
+_screens = <String, (Widget Function(), List<Override>)>{
+  'shopping': (() => const ShoppingPage(), _overrides),
+  'food-sheet': (
+    () => const Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: FoodSheetView(foods: <FoodChoice>[]),
+        ),
+      ),
+    ),
+    _overrides,
+  ),
+  'children': (
+    () => const ChildrenPage(),
+    <Override>[
+      ..._overrides,
+      dependentsProvider.overrideWithValue(
+        const AsyncData<List<LoggedDependent>>(<LoggedDependent>[]),
+      ),
+    ],
+  ),
+  'weight': (
+    () => WeightPage(today: _today),
+    <Override>[
+      ..._overrides,
+      weighInsProvider.overrideWithValue(
+        const AsyncData<List<LoggedWeighIn>>(<LoggedWeighIn>[]),
+      ),
+      bodyHealthProvider.overrideWith((ref) async => BodyHealth.none),
+    ],
+  ),
+  'body-photos': (
+    () => BodyPhotosPage(today: _today),
+    <Override>[
+      ..._overrides,
+      bodyPhotosProvider.overrideWith((ref) => <AlbumPhoto>[]),
+    ],
+  ),
+  'rewards': (
+    () => RewardsPage(today: _today),
+    <Override>[
+      ..._overrides,
+      rewardsViewProvider.overrideWithValue(
+        const AsyncData<RewardsView?>(null),
+      ),
+    ],
+  ),
+  'progress': (
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
+    <Override>[
+      ..._overrides,
+      everySessionLogProvider.overrideWithValue(
+        const AsyncData<List<SessionLog>>(<SessionLog>[]),
+      ),
+      rewardsViewProvider.overrideWithValue(
+        const AsyncData<RewardsView?>(null),
+      ),
+      rewardsInputsProvider.overrideWithValue(
+        const AsyncData<RewardsInputs?>(null),
+      ),
+    ],
+  ),
+  'household': (
+    () => const HouseholdPage(),
+    <Override>[
+      ..._overrides,
+      householdProvider.overrideWithValue(
+        const AsyncData<HouseholdState>(NoHousehold()),
+      ),
+    ],
+  ),
+  'habits': (
+    () => const ManageData(),
+    <Override>[
+      ..._overrides,
+      viceListProvider.overrideWithValue(const AsyncData<List<Vice>>(<Vice>[])),
+      deletedHabitCountProvider.overrideWithValue(null),
+    ],
+  ),
+  'habit-history': (
+    () => ViceActivityHistoryPage(viceID: _coffee.id),
+    <Override>[
+      ..._overrides,
+      viceListProvider.overrideWithValue(
+        AsyncData<List<Vice>>(<Vice>[_coffee]),
+      ),
+      viceActivityHistoryProvider.overrideWith(
+        (ref, ViceActivityHistoryQuery q) =>
+            const AsyncData<List<ViceActivity>>(<ViceActivity>[]),
+      ),
+      viceActivityGraphProvider.overrideWith(
+        (ref, ViceActivityGraphQuery q) =>
+            const AsyncData<List<ViceActivity>>(<ViceActivity>[]),
+      ),
+    ],
+  ),
+  'note-search': (
+    () => const NoteSearchPage(),
+    <Override>[
+      ..._overrides,
+      viceListProvider.overrideWithValue(const AsyncData<List<Vice>>(<Vice>[])),
+      viceActivityRangeProvider.overrideWith(
+        (ref, ActivityRange range) =>
+            const AsyncData<List<ViceActivity>>(<ViceActivity>[]),
+      ),
+      allDayNotesProvider.overrideWithValue(
+        const AsyncData<List<DayNote>>(<DayNote>[]),
+      ),
+      meaningAvailableProvider.overrideWith((ref) async => false),
+    ],
+  ),
+  'tag-tidy': (
+    () => const TagTidyPage(),
+    <Override>[
+      ..._overrides,
+      tagTidierProvider.overrideWithValue(_Tidier()),
+      viceActivityRangeProvider.overrideWith(
+        (ref, ActivityRange range) =>
+            const AsyncData<List<ViceActivity>>(<ViceActivity>[]),
+      ),
+      allDayNotesProvider.overrideWithValue(
+        const AsyncData<List<DayNote>>(<DayNote>[]),
+      ),
+    ],
+  ),
+  // What it costs with no finding yet, as Insights draws its box.
+  'insights': (
+    () => CardPage(
+      title: InsightsPage.title,
+      children: <Widget>[
+        const CardSectionLabel(InsightsPage.costsHeading),
+        Builder(
+          builder: (BuildContext context) => NotYetBox(
+            InsightsPage.earlyTitle,
+            body: InsightsPage.earlyBody(9, 14),
+            progress: 9 / 14,
+            art: InkArt.chart,
+            wash: TrainColors.of(context).tide.wash,
+          ),
+        ),
+      ],
+    ),
+    _overrides,
+  ),
+};
+
+class _Tidier implements TagTidier {
+  @override
+  Future<List<TidySuggestion>> tidy(List<String> labels) async =>
+      <TidySuggestion>[];
+}
+
+const List<(String, Size, Brightness, double)> _screenLooks =
+    <(String, Size, Brightness, double)>[
+      ('paper', Size(390, 844), Brightness.light, 1),
+      ('lava', Size(390, 844), Brightness.dark, 1),
+      ('320-largest', Size(320, 568), Brightness.light, 3.1),
+    ];
 
 const List<(String, Size, Brightness, double)> _looks =
     <(String, Size, Brightness, double)>[
@@ -148,7 +354,8 @@ TrainHue _hueOf(TrainColors train, InkArt art) => switch (art) {
   InkArt.talk ||
   InkArt.dial ||
   InkArt.clipboard ||
-  InkArt.notebook => train.accent,
+  InkArt.notebook ||
+  InkArt.tag => train.accent,
   InkArt.flag || InkArt.medal => train.dusk,
   InkArt.scale || InkArt.photo || InkArt.chart => train.tide,
   InkArt.house => train.leaf,
@@ -169,14 +376,16 @@ Future<void> _pose(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   InkArtView.forgetDrawn();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
 }
 
 Widget _app(
   GlobalKey frame,
   Widget home, [
   PenchantTheme theme = PenchantTheme.paper,
+  List<Override>? overrides,
 ]) => ProviderScope(
-  overrides: _overrides,
+  overrides: overrides ?? _overrides,
   child: RepaintBoundary(
     key: frame,
     child: MaterialApp(
@@ -267,6 +476,55 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           expect(tester.takeException(), isNull);
           await _shoot(tester, frame, '${tab.key}-${theme.id}');
+          await tester.pumpWidget(const SizedBox.shrink());
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }, skip: _dir.isEmpty);
+    }
+  }
+
+  for (final MapEntry<String, (Widget Function(), List<Override>)> screen
+      in _screens.entries) {
+    for (final (String look, Size size, Brightness brightness, double scale)
+        in _screenLooks) {
+      testWidgets('empty states, ${screen.key}, $look', (
+        WidgetTester tester,
+      ) async {
+        await withClock(Clock.fixed(_now), () async {
+          await _pose(tester, size, brightness, scale);
+          final GlobalKey frame = GlobalKey();
+          final (Widget Function() build, List<Override> overrides) =
+              screen.value;
+          await tester.pumpWidget(
+            _app(
+              frame,
+              build(),
+              look == 'lava' ? lavaTheme : PenchantTheme.paper,
+              overrides,
+            ),
+          );
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.takeException(), isNull);
+          await _shoot(tester, frame, 'screens/${screen.key}-$look');
+          final Iterable<ScrollableState> scrolls = tester
+              .stateList<ScrollableState>(find.byType(Scrollable))
+              .where(
+                (ScrollableState s) =>
+                    s.position.axis == Axis.vertical &&
+                    s.position.maxScrollExtent > 0,
+              );
+          if (scrolls.isNotEmpty) {
+            final double extra = scrolls.first.position.maxScrollExtent;
+            tester.view.physicalSize =
+                Size(size.width, size.height + extra) * 2;
+            await tester.pump(const Duration(seconds: 1));
+            expect(tester.takeException(), isNull);
+            await _shoot(tester, frame, 'screens/${screen.key}-$look-full');
+          }
           await tester.pumpWidget(const SizedBox.shrink());
           debugDefaultTargetPlatformOverride = null;
         });
