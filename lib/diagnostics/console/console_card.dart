@@ -41,7 +41,13 @@ class ConsoleCard extends ConsumerStatefulWidget {
   ConsumerState<ConsoleCard> createState() => _ConsoleCardState();
 }
 
-class _ConsoleCardState extends ConsumerState<ConsoleCard> {
+// Kept alive: the page's list would otherwise drop the probe and its result
+// once scrolled past.
+class _ConsoleCardState extends ConsumerState<ConsoleCard>
+    with AutomaticKeepAliveClientMixin<ConsoleCard> {
+  @override
+  bool get wantKeepAlive => true;
+
   final TextEditingController _probe = TextEditingController();
   final GlobalKey _shareRow = GlobalKey();
   bool _running = false;
@@ -105,6 +111,7 @@ class _ConsoleCardState extends ConsumerState<ConsoleCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final DialColors colors = DialColors.of(context);
     final TextStyle mono = DialTypeScale.bodyS.copyWith(
       fontFamily: DialFonts.mono,
