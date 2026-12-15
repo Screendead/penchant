@@ -83,7 +83,7 @@ stays with the coach's `cooked` tool, which also takes the meal's uses off the k
 `DayDial` (`lib/widgets/day_dial.dart`) is a 24-hour face with a bead per entry at its local wall-clock time. On its rim,
 in ink because colour means habits, `RimMark`s: a dot for each timed meal holding something with no bead of its own
 (`mealMarks`; a tap opens the meal's one editor, `changeMealFood`, or the Food place on its day for one an older build logged), and an arc for each session at its time and length, hollow until it is done (`sessionMarks`), filling in
-when it is. A session's arc is drawn at least 12 minutes long and stops at midnight; dots move apart only as far as
+when it is. While Mood is on, outside the rim, a petal per feeling of each mood log in its family's colour (`RimMark.mood`, `mood.md`). A session's arc is drawn at least 12 minutes long and stops at midnight; dots move apart only as far as
 they need to be told apart, and one eaten during a session is cut out of its arc. Each mark is a `Semantics` button, a
 tap goes to whichever bead or mark is nearest within 44 pt, and marks pop in with the sweep as beads do. The beads of one
 meal item's entries at one minute (`DialEntry.event`, from `eventBookProvider`) stack outward at one angle, touching, and move as

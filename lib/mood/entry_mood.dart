@@ -201,7 +201,9 @@ class EntryMoodField extends ConsumerWidget {
                 children: <Widget>[
                   MoodPetalMark(
                     fill: fill,
-                    size: MediaQuery.textScalerOf(context).scale(12).clamp(12, 20),
+                    size: MediaQuery.textScalerOf(
+                      context,
+                    ).scale(12).clamp(12, 20),
                   ),
                   const SizedBox(width: 8),
                   Flexible(

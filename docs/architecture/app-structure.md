@@ -56,7 +56,8 @@ taps), with Done, the step count and Undo log on each; what it saves, and how, i
 (`claude-features.md`) and a note, the tags panel shows the note and turns each phrase the reader quotes into a selected chip the
 person can drop; with no reader, no note, an error or 10 s without an answer it is the hand picker, which is always
 there. Nothing is saved until Done. The record sheet and the entry editor keep `showTriggerPicker`, which returns
-the triggers alone.
+the triggers alone. While Mood is on, the pickers offer no Feeling tags and the sheet takes feelings from the wheel, written
+with the entry (`mood.md`, Where moods show).
 
 Every Firebase Auth call goes through `ref.read(accountProvider)`, one `Account` (`lib/account/account.dart`):
 sign-in, register (plus verification email), Sign in with Apple, anonymous guest start, linking a guest to email and
