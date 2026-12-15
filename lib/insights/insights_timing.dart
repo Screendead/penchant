@@ -16,7 +16,13 @@ Future<T> timedInsightsStage<T>(String stage, Future<T> Function() run) async {
   } finally {
     insightsTimingLog('Insights $stage: ${watch.elapsedMilliseconds} ms');
     diag.event(DiagCode.insightsStage, <String, Object>{
-      'stage': DiagReason(stage),
+      // Each stage's name is a literal of a few words, at most with a count.
+      'stage': DiagReason(
+        stage
+            .toLowerCase()
+            .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+            .replaceAll(RegExp(r'^-|-$'), ''),
+      ),
       'ms': watch.elapsed,
       'ok': ok,
     });

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/export.dart';
@@ -25,7 +26,7 @@ class DiagnosticsPage extends ConsumerStatefulWidget {
   static const String title = 'Diagnostics';
   static const String rowSubtitle =
       'What to send when something doesn’t work as it should';
-  static const String bundleSection = 'Send a debug bundle';
+  static const String bundleSection = 'Debug bundle';
   static const String sendLabel = 'Send a debug bundle';
   static const String stateOnly = 'State only';
   static const String full = 'Full';
@@ -166,7 +167,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
     final List<DiagEvent> shown = all
         .take(DiagnosticsPage.shownEvents)
         .toList();
-    final DateTime now = DateTime.now();
+    final DateTime now = clock.now();
     final TextStyle mono = TextStyle(
       fontFamily: DialFonts.mono,
       fontFeatures: DialFonts.tabular,

@@ -18,9 +18,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/about_page.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/claude/claude_settings_page.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
+import 'package:tracker/diagnostics/diagnostics_page.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -71,7 +75,51 @@ final Map<String, Widget> _pages = <String, Widget>{
   'settings': const Settings(),
   'coach': const TrainCoachSettingsPage(),
   'claude': const ClaudeSettingsPage(),
+  'about': const AboutPage(),
+  'diagnostics': const DiagnosticsPage(),
 };
+
+// A morning's events for the Diagnostics page's log.
+void _seedEvents() {
+  diag.forget();
+  void at(int minutesAgo, DiagCode code, Map<String, Object> fields) =>
+      withClock(
+        Clock.fixed(_now.subtract(Duration(minutes: minutesAgo))),
+        () => diag.event(code, fields),
+      );
+  at(95, DiagCode.healthSync, <String, Object>{
+    'ms': 412,
+    'metrics': 14,
+    'spans': 2,
+    'stored': true,
+    'kept': true,
+    'whole': 0,
+    'changedDays': 3,
+    'written': true,
+  });
+  at(60, DiagCode.schedulerResult, <String, Object>{
+    'outcome': WatchScheduleOutcome.scheduled,
+    'sent': 4,
+    'built': 4,
+    'wanted': 4,
+    'held': 4,
+  });
+  at(12, DiagCode.watchStartAsked, <String, Object>{
+    'session': DiagId('2026-12-13-0'),
+    'kind': SessionKind.strength,
+    'cardio': CardioActivity.running,
+    'linked': true,
+  });
+  at(11, DiagCode.watchStartTimeout, <String, Object>{
+    'ms': const Duration(seconds: 30),
+  });
+  at(3, DiagCode.claudeCallFailed, <String, Object>{
+    'fn': DiagReason('coachTalk'),
+    'ms': const Duration(milliseconds: 40210),
+    'retried': false,
+    'code': DiagReason('deadline-exceeded'),
+  });
+}
 
 void main() {
   setUpAll(loadRenderFonts);
@@ -134,6 +182,7 @@ void main() {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final User user = FakeUser(ownerID, email: 'sam@example.com');
         final GlobalKey frame = GlobalKey();
+        if (page.key == 'diagnostics') _seedEvents();
 
         await withClock(Clock.fixed(_now), () async {
           await tester.pumpWidget(

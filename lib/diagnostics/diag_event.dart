@@ -82,15 +82,11 @@ final class DiagId {
 }
 
 /// A code from somewhere else: a Firebase or platform error code, a server's
-/// reason, a stage name. No spaces, so no sentence fits; spaces in a stage
-/// name become `-`. Anything else is stored as [diagInvalid].
+/// reason, a stage name. No spaces, so no sentence fits; anything else is
+/// stored as [diagInvalid].
 final class DiagReason {
-  DiagReason(String raw) : value = _clean(raw);
-
-  static String _clean(String raw) {
-    final String dashed = raw.trim().replaceAll(' ', '-');
-    return _reasonPattern.hasMatch(dashed) ? dashed : diagInvalid;
-  }
+  DiagReason(String raw)
+    : value = _reasonPattern.hasMatch(raw) ? raw : diagInvalid;
 
   final String value;
 }
