@@ -10,6 +10,7 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// "▲ 40 this week", "▼ 120 this week", or "Level this week".
 String changeWords(int change) => change == 0
@@ -53,7 +54,7 @@ class GradeBadge extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(size * 0.3),
+              borderRadius: skinRadius(context, size * 0.3),
             ),
             child: Center(
               child: MediaQuery.withNoTextScaling(
@@ -276,7 +277,7 @@ class MedalTile extends StatelessWidget {
       child: ExcludeSemantics(
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(DialRadius.tile),
+          borderRadius: skinRadius(context, DialRadius.tile),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             child: Column(

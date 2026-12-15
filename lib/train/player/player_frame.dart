@@ -3,6 +3,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// One moment of the player, as its frame lays it out.
 @immutable
@@ -169,7 +170,7 @@ class PlayerFrame extends StatelessWidget {
           );
 
     final BorderRadius corners = wide
-        ? BorderRadius.circular(DialRadius.sheet)
+        ? skinRadius(context, DialRadius.sheet)
         : const BorderRadius.vertical(
             bottom: Radius.circular(DialRadius.sheet),
           );

@@ -10,6 +10,8 @@ import 'package:tracker/train/photos/photo_source.dart';
 import 'package:tracker/train/photos/photo_view.dart';
 import 'package:tracker/train/photos/photo_viewer.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Whether this device has sent the coach a photo, after which the line on
 /// where photos go is no longer shown. True until read, so it never flashes.
@@ -172,7 +174,7 @@ class AttachedPhotos extends ConsumerWidget {
                       liveRegion: true,
                       label: 'Adding photos',
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(DialRadius.tile),
+                        borderRadius: skinRadius(context, DialRadius.tile),
                         child: ColoredBox(
                           color: dial.surface2,
                           child: SizedBox.square(
@@ -231,7 +233,7 @@ class _Thumb extends StatelessWidget {
               child: GestureDetector(
                 onTap: onOpen,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(DialRadius.tile),
+                  borderRadius: skinRadius(context, DialRadius.tile),
                   child: CoachPhoto(photo),
                 ),
               ),
@@ -257,7 +259,7 @@ class _Thumb extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerLow,
-                          shape: BoxShape.circle,
+                          shape: Skin.of(context).disc,
                           border: Border.all(
                             color: DialColors.of(context).line,
                           ),

@@ -5,6 +5,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// "Why 95–120 g?", under the Food page's protein aim: opens [GuideWhyPage].
 class GuideWhyLink extends StatelessWidget {
@@ -31,7 +32,7 @@ class GuideWhyLink extends StatelessWidget {
       onTap: open,
       child: InkWell(
         onTap: open,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(

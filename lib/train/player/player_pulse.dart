@@ -8,6 +8,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_words.dart';
 import 'package:tracker/train/ui/train_heart_chart.dart' as chart;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Where the workout on the Watch stands for the session in the player.
 enum WatchLink {
@@ -207,7 +208,7 @@ class PlayerPulseBar extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(DialRadius.pill),
+            borderRadius: skinRadius(context, DialRadius.pill),
             border: Border.all(color: dial.line),
             boxShadow: DialShadows.card(theme.brightness),
           ),

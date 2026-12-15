@@ -18,6 +18,8 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/trends/pane_fill.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Another habit drawn over the chosen one's chart, on the same axis:
 // [line] is its totals under the chart's moving average.
@@ -354,7 +356,7 @@ class TrendsChart extends StatelessWidget {
             position: DecorationPosition.foreground,
             decoration: ShapeDecoration(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(DialRadius.tile),
+                borderRadius: skinRadius(context, DialRadius.tile),
                 side: Focus.of(context).hasPrimaryFocus
                     ? BorderSide(
                         color: scheme.primary,
@@ -910,7 +912,7 @@ class TrendsChart extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: colors.surface2,
-          shape: const StadiumBorder(),
+          shape: Skin.of(context).pill(),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: sides, vertical: 5),

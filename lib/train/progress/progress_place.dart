@@ -30,6 +30,7 @@ import 'package:tracker/train/rewards/rewards_widgets.dart';
 import 'package:tracker/train/widgets/train_words.dart' show weekWords;
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 TextStyle _small(BuildContext context) =>
     DialTypeScale.bodyS.copyWith(color: DialColors.of(context).muted);
@@ -323,7 +324,7 @@ class _Block extends StatelessWidget {
     child: DecoratedBox(
       decoration: BoxDecoration(
         color: DialColors.of(context).surface2,
-        borderRadius: BorderRadius.circular(DialRadius.card),
+        borderRadius: skinRadius(context, DialRadius.card),
       ),
     ),
   );
@@ -584,7 +585,7 @@ class _LiftsRow extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(DialRadius.card),
+        borderRadius: skinRadius(context, DialRadius.card),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
@@ -807,7 +808,7 @@ class _Medals extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: dial.surface2,
-                      borderRadius: BorderRadius.circular(DialRadius.tile),
+                      borderRadius: skinRadius(context, DialRadius.tile),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),

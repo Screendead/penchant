@@ -175,7 +175,11 @@ class SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
       child: Row(
         children: <Widget>[
-          Expanded(child: Text(skinLabel(context, text), style: style)),
+          Expanded(
+            child:
+                Skin.of(context).heading(context, text, style) ??
+                Text(skinLabel(context, text), style: style),
+          ),
           if (trailing != null)
             Text(trailing!, style: style.copyWith(fontWeight: FontWeight.w500)),
         ],

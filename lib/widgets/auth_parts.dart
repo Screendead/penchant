@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/widgets/native_auth_field.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 // The pieces of the sign-in screen: pill fields with a leading glyph, the
 // error pill, the password checklist and the full-width primary button.
@@ -288,7 +289,7 @@ class _Check extends StatelessWidget {
               width: 18,
               height: 18,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: Skin.of(context).disc,
                 color: ok ? colors.clearInk : Colors.transparent,
                 // The ring marks an unmet rule, so it is outline, not line.
                 border: ok

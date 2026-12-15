@@ -393,7 +393,7 @@ class PenchantMenu extends ConsumerWidget {
       minimumSize: const Size(228, DialSize.minTapTarget),
       // Padded, Material grows each row to 48; the mock-up's rows are 44.
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: skinRadius(context, 16)),
       textStyle: DialTypeScale.bodyL.copyWith(fontSize: 15.5, height: 1.2),
       foregroundColor: scheme.onSurface,
       iconColor: colors.muted,

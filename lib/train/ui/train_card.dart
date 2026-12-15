@@ -77,11 +77,14 @@ class TrainSectionLabel extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(
-              text.toUpperCase(),
-              style: TrainTypeScale.eyebrow.copyWith(
-                color: color ?? DialColors.of(context).muted,
-              ),
+            child: Builder(
+              builder: (BuildContext context) {
+                final TextStyle style = TrainTypeScale.eyebrow.copyWith(
+                  color: color ?? DialColors.of(context).muted,
+                );
+                return Skin.of(context).heading(context, text, style) ??
+                    Text(text.toUpperCase(), style: style);
+              },
             ),
           ),
         ),
@@ -298,7 +301,7 @@ class TrainInboxRow extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: hue?.wash ?? dial.surface2,
-                    shape: BoxShape.circle,
+                    shape: Skin.of(context).disc,
                   ),
                   child: SizedBox.square(
                     dimension: 40,

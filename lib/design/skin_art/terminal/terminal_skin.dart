@@ -11,6 +11,7 @@ import 'package:tracker/design/skin_art/terminal/glyph_rom.dart';
 import 'package:tracker/design/skin_art/terminal/occasions.dart';
 import 'package:tracker/design/skin_art/terminal/press.dart';
 import 'package:tracker/design/skin_art/terminal/term_box.dart';
+import 'package:tracker/design/skin_art/terminal/term_idioms.dart';
 import 'package:tracker/design/skin_art/terminal/term_text.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_palette.dart';
 import 'package:tracker/design/skins/skin.dart';
@@ -127,6 +128,11 @@ class TerminalSkin extends Skin {
     semanticsLabel: semanticsLabel,
   );
 
+  // `== TITLE ==`.
+  @override
+  Widget? heading(BuildContext context, String text, TextStyle style) =>
+      TermHeading(text, style: style);
+
   // What the theme leaves to Material's own shapes, squared; text selection
   // in the terminal's selection blue; and the sixteen colours (TermAnsi).
   @override
@@ -138,6 +144,12 @@ class TerminalSkin extends Skin {
     );
     return theme.copyWith(
       extensions: theme.extensions.values.followedBy(<TermAnsi>[ansi]),
+      // No ink spreads on a terminal: a pressed row is held in reverse
+      // video, a block of the selection colour.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: ansi.selection.withValues(alpha: 0.35),
+      hoverColor: ansi.selection.withValues(alpha: 0.18),
+      focusColor: ansi.selection.withValues(alpha: 0.35),
       textSelectionTheme: theme.textSelectionTheme.copyWith(
         selectionColor: ansi.selection.withValues(alpha: 0.45),
         selectionHandleColor: ansi.selection,

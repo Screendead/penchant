@@ -23,6 +23,8 @@ import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// How much of an exercise's history the page shows.
 enum LiftRange {
@@ -344,7 +346,7 @@ class _Key extends StatelessWidget {
               width: 11,
               height: 11,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: Skin.of(context).disc,
                 color: train.sun.fill,
                 border: Border.all(
                   color: Theme.of(context).colorScheme.onSurface,

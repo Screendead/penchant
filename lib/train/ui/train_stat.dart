@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_numbers.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One figure with its name: a numeral, its unit, and a label under it. On
 // surface2, or on a hue's wash with the numeral in the hue's ink. Set
@@ -37,7 +38,7 @@ class TrainStat extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: hue?.wash ?? dial.surface2,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),

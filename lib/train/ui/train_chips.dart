@@ -217,7 +217,7 @@ class TrainScale extends StatelessWidget {
                 label: '$i of $steps',
                 excludeSemantics: true,
                 child: InkWell(
-                  customBorder: const CircleBorder(),
+                  customBorder: Skin.of(context).circle(),
                   onTap: onChanged == null
                       ? null
                       : () {
@@ -229,7 +229,7 @@ class TrainScale extends StatelessWidget {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
+                      shape: Skin.of(context).disc,
                       color: value == null || i > value!
                           ? theme.colorScheme.surfaceContainerLow
                           : i == value

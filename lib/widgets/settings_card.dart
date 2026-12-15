@@ -69,7 +69,7 @@ class CircleBackButton extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        shape: Skin.of(context).disc,
         boxShadow: DialShadows.card(theme.brightness),
       ),
       child: BackButton(
@@ -121,15 +121,18 @@ class CardSectionLabel extends StatelessWidget {
     child: Semantics(
       header: true,
       headingLevel: 1,
-      child: Text(
-        skinLabel(context, text),
-        style: TextStyle(
-          fontFamily: DialFonts.text,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-          height: 1,
-          color: DialColors.of(context).muted,
-        ),
+      child: Builder(
+        builder: (BuildContext context) {
+          final TextStyle style = TextStyle(
+            fontFamily: DialFonts.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            height: 1,
+            color: DialColors.of(context).muted,
+          );
+          return Skin.of(context).heading(context, text, style) ??
+              Text(skinLabel(context, text), style: style);
+        },
       ),
     ),
   );

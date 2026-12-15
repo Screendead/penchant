@@ -61,11 +61,11 @@ class _AuthenticateState extends State<Authenticate> {
                             children: <Widget>[
                               DecoratedBox(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: skinRadius(context, 24),
                                   boxShadow: DialShadows.pop(theme.brightness),
                                 ),
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: skinRadius(context, 24),
                                   child: const PenchantMark(size: 92),
                                 ),
                               ),

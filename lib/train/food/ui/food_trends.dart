@@ -17,6 +17,7 @@ import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What a trend is drawn against: a range, or one amount with no [high].
 typedef FoodAim = ({double low, double? high, String words});
@@ -287,7 +288,7 @@ class FoodTrendChart extends StatelessWidget {
           builder: (BuildContext context) => DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: skinRadius(context, 12),
               border: Focus.of(context).hasPrimaryFocus
                   ? Border.all(
                       color: scheme.primary,
@@ -531,7 +532,7 @@ class _Key extends StatelessWidget {
     Widget block(Color color) => DecoratedBox(
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: skinRadius(context, 3),
       ),
       child: const SizedBox(width: 15, height: 11),
     );

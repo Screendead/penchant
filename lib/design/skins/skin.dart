@@ -498,6 +498,11 @@ abstract class Skin {
     String? semanticsLabel,
   }) => null;
 
+  /// A section's heading as the skin sets one, [text] as written and [style]
+  /// the app's; null keeps the app's own. The caller keeps the header's
+  /// semantics, so this need only draw.
+  Widget? heading(BuildContext context, String text, TextStyle style) => null;
+
   /// The last word on the ThemeData appTheme builds for this skin's theme,
   /// for roles no palette colour fits (text selection, say) and theme
   /// extensions of the skin's own (a palette beyond DialPalette).

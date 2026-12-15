@@ -119,7 +119,7 @@ class IntakeCard extends StatelessWidget {
                 SkinProgress(
                   value: answered / of,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(DialRadius.pill),
+                    borderRadius: skinRadius(context, DialRadius.pill),
                     child: LinearProgressIndicator(
                       value: answered / of,
                       minHeight: 4,

@@ -26,6 +26,8 @@ import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/ui/meal_sheet.dart';
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class CookbookWords {
   static const String title = 'Cookbook';
@@ -332,7 +334,7 @@ class CookbookRecipePage extends ConsumerWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: train.sun.wash,
-                      shape: BoxShape.circle,
+                      shape: Skin.of(context).disc,
                     ),
                     child: SizedBox.square(
                       dimension: 44,

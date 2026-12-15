@@ -6,6 +6,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_motion.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 // A bar that fills: the programme's weeks, standing toward the next level.
 // [divisions] cuts it into that many equal parts (a part a week). A change
@@ -329,7 +330,7 @@ class TrainZoneBar extends StatelessWidget {
                     dimension: 8,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
+                        shape: Skin.of(context).disc,
                         color: train.zone(i + 1).fill,
                       ),
                     ),

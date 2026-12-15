@@ -40,6 +40,7 @@ import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// One session, step by step, drawn from a [SessionEngine]: the page builds
 /// the engine as it opens, ticks it, forwards each tap, starts and follows
@@ -1037,7 +1038,7 @@ class _HowToSheet extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: hue.wash,
-                    borderRadius: BorderRadius.circular(DialRadius.card),
+                    borderRadius: skinRadius(context, DialRadius.card),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(12),

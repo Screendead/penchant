@@ -5,6 +5,8 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Train's heart-rate graph, in two forms: a whole session (the line over
 // spans shaded by step, zone lines, the peak, each step's target range, the
@@ -385,7 +387,7 @@ class _Key extends StatelessWidget {
     Widget dot(Color color) => SizedBox.square(
       dimension: 8,
       child: DecoratedBox(
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        decoration: BoxDecoration(shape: Skin.of(context).disc, color: color),
       ),
     );
     final List<Widget> items = <Widget>[

@@ -10,6 +10,7 @@ import 'package:tracker/train/coach/talk.dart' show TalkFailure;
 import 'package:tracker/train/debrief/debrief_changes.dart';
 import 'package:tracker/train/debrief/debrief_facts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Where the session's debrief stands.
 enum DebriefStage {
@@ -440,7 +441,7 @@ class _Waiting extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: train.accent.ink,
-                                borderRadius: BorderRadius.circular(5),
+                                borderRadius: skinRadius(context, 5),
                               ),
                               child: const SizedBox(height: 10),
                             ),

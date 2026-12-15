@@ -23,6 +23,7 @@ import 'package:tracker/providers/weekly_review_provider.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Last Monday-to-Sunday week: totals against the four before, when in the
 /// day, the triggers noted, and what the engine's findings did. Words stay
@@ -353,7 +354,7 @@ class _WeekBars extends StatelessWidget {
                 height: most == 0 ? 2 : max(2, height * w / most),
                 decoration: BoxDecoration(
                   color: i == weeks.length - 1 ? week : earlier,
-                  borderRadius: BorderRadius.circular(1.5),
+                  borderRadius: skinRadius(context, 1.5),
                 ),
               ),
             ),

@@ -6,6 +6,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/notes/day_note_route.dart';
 import 'package:tracker/providers/day_note_provider.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The shown day's note under the tallies, its first line, opening the note.
 /// Nothing while there is none or it is loading.
@@ -27,7 +28,7 @@ class DayNoteLine extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final DialColors colors = DialColors.of(context);
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
     final String body = firstLine(note);
     return Padding(
       padding: const EdgeInsets.only(top: DialSpace.s),

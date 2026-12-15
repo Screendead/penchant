@@ -26,6 +26,7 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/widgets/dial_page.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// A question asked this session, with the server's answer once it comes.
 class AskedQuestion {
@@ -694,7 +695,7 @@ class _AskCardViewState extends State<AskCardView> {
           DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surface2,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: skinRadius(context, 10),
             ),
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -723,7 +724,7 @@ class _Card extends StatelessWidget {
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       border: Border.all(color: DialColors.of(context).line),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: skinRadius(context, 18),
     ),
     child: Padding(
       padding: const EdgeInsets.all(14),
@@ -788,11 +789,11 @@ class _QuestionField extends StatelessWidget {
                 vertical: 12,
               ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: skinRadius(context, 999),
                 borderSide: BorderSide(color: colors.line),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: skinRadius(context, 999),
                 borderSide: BorderSide(color: colors.line),
               ),
             ),
@@ -822,7 +823,7 @@ class _QuestionPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surface2,
           border: Border.all(color: colors.line),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: skinRadius(context, 999),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),

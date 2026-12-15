@@ -320,7 +320,7 @@ class _CalendarSheetState extends ConsumerState<CalendarSheet> {
               '${formatDay(date)}${dots.isEmpty ? '' : ', ${dots.map((Vice v) => v.name).join(', ')}'}',
           excludeSemantics: true,
           child: InkWell(
-            customBorder: const CircleBorder(),
+            customBorder: Skin.of(context).circle(),
             onTap: future ? null : () => Navigator.of(context).pop(date),
             child: ConstrainedBox(
               constraints: const BoxConstraints(
@@ -332,8 +332,8 @@ class _CalendarSheetState extends ConsumerState<CalendarSheet> {
                   DecoratedBox(
                     decoration: ShapeDecoration(
                       color: selected ? scheme.primary : null,
-                      shape: CircleBorder(
-                        side: isToday && !selected
+                      shape: Skin.of(context).circle(
+                        isToday && !selected
                             ? BorderSide(color: scheme.primary, width: 1.5)
                             : BorderSide.none,
                       ),
@@ -361,7 +361,7 @@ class _CalendarSheetState extends ConsumerState<CalendarSheet> {
                           DecoratedBox(
                             decoration: BoxDecoration(
                               color: colors.habitInk(mark),
-                              shape: BoxShape.circle,
+                              shape: Skin.of(context).disc,
                             ),
                             child: const SizedBox.square(dimension: 4),
                           ),

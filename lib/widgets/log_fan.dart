@@ -1084,7 +1084,7 @@ class _FanHub extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: scheme.surfaceContainerLow,
-      shape: BoxShape.circle,
+      shape: Skin.of(context).disc,
     ),
     child: FittedBox(
       fit: BoxFit.scaleDown,
@@ -1131,12 +1131,12 @@ class _SayHub extends StatelessWidget {
     onTap: onTap,
     child: Material(
       color: scheme.surfaceContainerLow,
-      shape: const CircleBorder(),
+      shape: Skin.of(context).circle(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: const ValueKey<String>('fan-say-it'),
         onTap: onTap,
-        customBorder: const CircleBorder(),
+        customBorder: Skin.of(context).circle(),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(

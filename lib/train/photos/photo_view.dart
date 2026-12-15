@@ -7,6 +7,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/photos/album_provider.dart';
 import 'package:tracker/train/photos/photo_store.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// A photo to show: one kept with the chat, by its document id, or one only
 /// in memory until its message is sent.
@@ -214,7 +215,7 @@ class PhotoGrid extends ConsumerWidget {
       final double third = part(3);
       final double large = third * 2 + _gap;
       return ClipRRect(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         child: switch (photos.length) {
           1 => tile(0, w * 0.76, w * 0.95),
           2 => row(const <int>[0, 1]),

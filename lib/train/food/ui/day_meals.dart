@@ -18,6 +18,7 @@ import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The day's meals, the latest first and those without a time last. A tap
 /// opens a meal's one editor ([changeMealFood]); one an older Penchant
@@ -220,7 +221,7 @@ class _Item extends ConsumerWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: dial.surface2,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: skinRadius(context, 12),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

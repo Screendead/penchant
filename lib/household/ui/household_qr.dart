@@ -1,5 +1,6 @@
 import 'package:barcode/barcode.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// [data] as a QR code: dark modules on a light field with a four-module
 /// quiet zone, in dark mode too, since scanners expect dark on light.
@@ -26,7 +27,7 @@ class HouseholdQr extends StatelessWidget {
       label: label,
       image: true,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: skinRadius(context, 16),
         child: CustomPaint(
           size: Size.square(size),
           painter: _QrPainter(data, ink: ink, field: field),

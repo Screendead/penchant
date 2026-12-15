@@ -25,6 +25,8 @@ import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// How much of the history the graph shows.
 enum WeightRange {
@@ -337,7 +339,7 @@ class _Key extends StatelessWidget {
       width: 9,
       height: 9,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        shape: Skin.of(context).disc,
         color: hollow ? null : hue.fill,
         border: hollow ? Border.all(color: hue.fill, width: 1.5) : null,
       ),

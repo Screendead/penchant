@@ -4,6 +4,8 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/train/food/ui/count_chips.dart';
 import 'package:tracker/train/food/ui/food_day.dart' show spokenFigure;
 import 'package:tracker/train/food/ui/food_parts.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// One thing to log or choose again.
 @immutable
@@ -144,7 +146,9 @@ class _Row extends StatelessWidget {
                   DecoratedBox(
                     decoration: ShapeDecoration(
                       color: scheme.surfaceContainerHigh,
-                      shape: CircleBorder(side: BorderSide(color: colors.line)),
+                      shape: Skin.of(
+                        context,
+                      ).circle(BorderSide(color: colors.line)),
                     ),
                     child: SizedBox.square(
                       dimension: 32,

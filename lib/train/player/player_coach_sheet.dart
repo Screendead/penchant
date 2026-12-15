@@ -13,6 +13,7 @@ import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/coach/voice/voice_widgets.dart';
 import 'package:tracker/train/home/home_sheets.dart' show showTrainSheet;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The coach from inside a session: this session's part of the chat, Talk
 /// on from the start where the device can listen, and a composer. Each turn
@@ -172,7 +173,7 @@ class _PlayerCoachSheetState extends ConsumerState<PlayerCoachSheet> {
         ),
     ];
     final OutlineInputBorder rim = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(DialRadius.tile + 4),
+      borderRadius: skinRadius(context, DialRadius.tile + 4),
       borderSide: BorderSide(color: dial.line),
     );
 
