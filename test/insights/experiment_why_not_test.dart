@@ -109,8 +109,7 @@ void main() {
       );
     });
 
-    test('a measure outside sleep, heart and activity, in words, or with '
-        'no unit', () {
+    test('a measure outside sleep, heart and activity, or in words', () {
       expect(
         experimentKindBlock(
           _link(InsightKind.use, metricId: 'respiratoryRate'),
@@ -123,8 +122,27 @@ void main() {
       );
       expect(
         experimentKindBlock(_link(InsightKind.use, metricId: 'stepCount')),
-        ExperimentBlock.noUnit,
+        isNull,
       );
+    });
+
+    test('every sleep, heart and activity measure has a unit to state a '
+        'plan in', () {
+      const Set<MetricFamily> testable = <MetricFamily>{
+        MetricFamily.sleep,
+        MetricFamily.heart,
+        MetricFamily.activity,
+      };
+      for (final MapEntry<
+            String,
+            ({double floor, MetricFamily family, FloorRule rule})
+          >
+          m
+          in metricFloors.entries) {
+        if (!testable.contains(m.value.family)) continue;
+        expect(experimentMeasure(m.key), isTrue, reason: m.key);
+        expect(metricCopy(m.key)!.unit, isNotEmpty, reason: m.key);
+      }
     });
 
     test('blocked exactly when no kind of plan tests it', () {
@@ -412,10 +430,10 @@ void main() {
       expect(_top(never), contains('more than 3 years'));
     });
 
-    test('to clear the bar at 8 weeks a plan must expect about 0.42 of the '
+    test('to clear the bar at 16 weeks a plan must expect about 0.29 of the '
         'measure\'s spread', () {
       expect(
-        expectedPower(0.42 * 16, 16, experimentLengths.last),
+        expectedPower(0.29 * 16, 16, experimentLengths.last),
         closeTo(experimentSuggestMinPower, 0.02),
       );
     });
@@ -441,10 +459,6 @@ void main() {
       expect(
         card(ExperimentBlock.inWords),
         'Can’t be tested: it’s about a measure shown in words',
-      );
-      expect(
-        card(ExperimentBlock.noUnit, metric: 'stepCount'),
-        'Can’t be tested: experiments can’t measure step count yet',
       );
       expect(
         card(ExperimentBlock.otherMeasure, metric: 'respiratoryRate'),

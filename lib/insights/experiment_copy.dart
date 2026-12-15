@@ -368,8 +368,6 @@ class ExperimentWhyNot {
           'experiments measure sleep, heart and activity, not '
               '${_measure(metricId)}',
         ExperimentBlock.inWords => 'it’s about a measure shown in words',
-        ExperimentBlock.noUnit =>
-          'experiments can’t measure ${_measure(metricId)} yet',
         ExperimentBlock.withRecovery =>
           'it’s shown with the recovery after heavy days',
         ExperimentBlock.noKey =>
@@ -405,8 +403,6 @@ class ExperimentWhyNot {
     ExperimentBlock.otherMeasure =>
       'each is about a measure other than sleep, heart or activity',
     ExperimentBlock.inWords => 'each is about a measure shown in words',
-    ExperimentBlock.noUnit =>
-      'each is about a measure experiments can’t measure yet',
     ExperimentBlock.withRecovery =>
       'each is shown with the recovery after heavy days',
     ExperimentBlock.tooFewDays =>

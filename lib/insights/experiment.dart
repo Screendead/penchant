@@ -31,7 +31,7 @@ enum ExperimentKind {
 const int experimentFromHour = 18;
 
 /// The lengths offered, in weeks.
-const List<int> experimentLengths = <int>[2, 4, 6, 8];
+const List<int> experimentLengths = <int>[2, 4, 6, 8, 12, 16];
 const int experimentDefaultWeeks = 6;
 
 /// What "Run it 4 more weeks" adds.
@@ -62,10 +62,6 @@ enum ExperimentBlock {
 
   /// A measure shown in words ([MetricCopy.inWords]).
   inWords,
-
-  /// A sleep, heart or activity measure with no unit to state a plan's range
-  /// in (step count).
-  noUnit,
 
   /// An amount line shown with its recovery, whose card offers no plan.
   withRecovery,
@@ -111,14 +107,8 @@ enum ExperimentBlock {
 ExperimentBlock? experimentMeasureBlock(String metricId) {
   if (experimentMeasure(metricId)) return null;
   final MetricCopy? copy = metricCopy(metricId);
-  if (copy != null && copy.inWords) return ExperimentBlock.inWords;
-  const Set<MetricFamily> testable = <MetricFamily>{
-    MetricFamily.sleep,
-    MetricFamily.heart,
-    MetricFamily.activity,
-  };
-  return copy != null && testable.contains(metricFloors[metricId]?.family)
-      ? ExperimentBlock.noUnit
+  return copy != null && copy.inWords
+      ? ExperimentBlock.inWords
       : ExperimentBlock.otherMeasure;
 }
 
@@ -1439,15 +1429,23 @@ const double experimentSureEnough = 0.7;
 /// [ExperimentIdea.expected] from no difference.
 typedef ExperimentSuggestion = ({ExperimentIdea idea, int weeks, double power});
 
+/// Up to this many weeks a suggestion looks for a length that is
+/// [experimentSureEnough]; from it, for the shortest that clears
+/// [experimentSuggestMinPower].
+const int experimentSureWithinWeeks = 8;
+
 /// [ideas] that would settle something, most first. Each is given the
 /// shortest of [experimentLengths] at which it would tell its expected
 /// difference ([ExperimentIdea.expected], so diluted by how often the rule
-/// changes a day) from no difference [experimentSureEnough] of the time, else
-/// the longest, with the measure's spread ([spreadOf]) and the share of
-/// nights it has a value ([coverageOf], so a measure with more nights is
-/// surer); an idea with no spread, or under [experimentSuggestMinPower] at
-/// that length, is left out. Ranked by that chance, then the shorter plan,
-/// then the larger expected difference against the measure's floor, then
+/// changes a day) from no difference [experimentSureEnough] of the time, up
+/// to [experimentSureWithinWeeks]; else the shortest from there that clears
+/// [experimentSuggestMinPower], so a plan 8 weeks would tell keeps its 8 and
+/// one only 12 or 16 would tell gets the shorter of those. The chance comes
+/// from the measure's spread ([spreadOf]) and the share of nights it has a
+/// value ([coverageOf], so a measure with more nights is surer); an idea
+/// with no spread, or under [experimentSuggestMinPower] at every length, is
+/// left out. Ranked by that chance, then the shorter plan, then the larger
+/// expected difference against the measure's floor, then
 /// [ExperimentIdea.key].
 List<ExperimentSuggestion> rankExperimentIdeas(
   Iterable<ExperimentIdea> ideas, {
@@ -1462,13 +1460,17 @@ List<ExperimentSuggestion> rankExperimentIdeas(
     if (spread == null || coverage <= 0) continue;
     double power(int w) =>
         expectedPower(idea.expected, spread, w, coverage: coverage);
-    final int weeks = experimentLengths.firstWhere(
-      (int w) => power(w) >= experimentSureEnough,
-      orElse: () => experimentLengths.last,
-    );
-    final double p = power(weeks);
-    if (p < experimentSuggestMinPower) continue;
-    out.add((idea: idea, weeks: weeks, power: p));
+    final int? weeks = experimentLengths
+        .where(
+          (int w) =>
+              power(w) >=
+              (w < experimentSureWithinWeeks
+                  ? experimentSureEnough
+                  : experimentSuggestMinPower),
+        )
+        .firstOrNull;
+    if (weeks == null) continue;
+    out.add((idea: idea, weeks: weeks, power: power(weeks)));
   }
   double size(ExperimentIdea i) =>
       i.expected.abs() / metricFloor(i.metricId, floors);
