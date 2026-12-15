@@ -29,6 +29,7 @@ import 'package:tracker/providers/log_zone_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
@@ -360,88 +361,99 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final DialColors colors = DialColors.of(context);
     final String? status = _flash ?? _capture.status;
     final bool undoable = _flash == null && _capture.canUndo;
+    final MediaQueryData media = MediaQuery.of(context);
+    final TextScaler scaler = media.textScaler.clamp(maxScaleFactor: 1.5);
     // One height for the title and the status that replaces it, so the
     // wheel under them never moves.
-    final double height = math.max(
-      48,
-      MediaQuery.textScalerOf(context).scale(22) * 1.3,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(DialSpace.m, 10, DialSpace.s, 4),
-      child: SizedBox(
-        height: height,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: status == null
-                  ? Semantics(
-                      header: true,
-                      child: Text(
-                        _opening.prompt == null
-                            ? MoodSheetCopy.title
-                            : MoodSheetCopy.promptedTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: DialTypeScale.displayM.copyWith(fontSize: 22),
-                      ),
-                    )
-                  // The last change and its Undo take the title's place, never
-                  // an overlay: one covers the chips under the wheel at 320 pt.
-                  : Container(
-                      height: height,
-                      padding: const EdgeInsets.only(left: DialSpace.s),
-                      decoration: ShapeDecoration(
-                        color: undoable ? scheme.primary : colors.surface2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: skinRadius(context, 12),
+    final double height = math.max(48, scaler.scale(13) * 1.25 * 2 + 8);
+    // Held to one and a half times the text size: past that the status and
+    // its Undo have no room beside Done at 320 pt.
+    return MediaQuery(
+      data: media.copyWith(textScaler: scaler),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(DialSpace.m, 10, DialSpace.s, 4),
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: status == null
+                    ? Semantics(
+                        header: true,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            _opening.prompt == null
+                                ? MoodSheetCopy.title
+                                : MoodSheetCopy.promptedTitle,
+                            maxLines: 1,
+                            style: DialTypeScale.displayM.copyWith(
+                              fontSize: 22,
+                            ),
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                status,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: DialTypeScale.bodyS.copyWith(
-                                  fontWeight: undoable ? FontWeight.w600 : null,
-                                  color: undoable
-                                      ? scheme.onPrimary
-                                      : colors.muted,
+                      )
+                    // The last change and its Undo take the title's place, never
+                    // an overlay: one covers the chips under the wheel at 320 pt.
+                    : Container(
+                        height: height,
+                        padding: const EdgeInsets.only(left: DialSpace.s),
+                        decoration: ShapeDecoration(
+                          color: undoable ? scheme.primary : colors.surface2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: skinRadius(context, 12),
+                          ),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  status,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: DialTypeScale.bodyS.copyWith(
+                                    fontWeight: undoable
+                                        ? FontWeight.w600
+                                        : null,
+                                    color: undoable
+                                        ? scheme.onPrimary
+                                        : colors.muted,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (undoable)
-                            TextButton(
-                              key: MoodSheet.undoKey,
-                              style: TextButton.styleFrom(
-                                foregroundColor: scheme.onPrimary,
-                                minimumSize: const Size(44, 44),
-                                textStyle: DialTypeScale.label.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.underline,
+                            if (undoable)
+                              TextButton(
+                                key: MoodSheet.undoKey,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: scheme.onPrimary,
+                                  minimumSize: const Size(44, 44),
+                                  textStyle: DialTypeScale.label.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    decoration: TextDecoration.underline,
+                                  ),
                                 ),
-                              ),
-                              onPressed: () => _change(_capture.undo),
-                              child: const Text(MoodSheetCopy.undo),
-                            )
-                          else
-                            const SizedBox(width: DialSpace.s),
-                        ],
+                                onPressed: () => _change(_capture.undo),
+                                child: const Text(MoodSheetCopy.undo),
+                              )
+                            else
+                              const SizedBox(width: DialSpace.s),
+                          ],
+                        ),
                       ),
-                    ),
-            ),
-            const SizedBox(width: DialSpace.xs),
-            FilledButton(
-              key: MoodSheet.doneKey,
-              style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-              onPressed: _done,
-              child: const Text(MoodSheetCopy.done),
-            ),
-          ],
+              ),
+              const SizedBox(width: DialSpace.xs),
+              FilledButton(
+                key: MoodSheet.doneKey,
+                style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+                onPressed: _done,
+                child: const Text(MoodSheetCopy.done),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -508,9 +520,9 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final TextStyle hint = DialTypeScale.bodyS.copyWith(color: colors.muted);
     final Widget row;
     if (d.cantSay) {
-      row = Text(MoodSheetCopy.cantSayHint, style: hint, maxLines: 1);
+      row = Text(MoodSheetCopy.cantSayHint, style: hint, maxLines: 2);
     } else if (d.feelings.isEmpty) {
-      row = Text(MoodSheetCopy.startHint, style: hint, maxLines: 1);
+      row = Text(MoodSheetCopy.startHint, style: hint, maxLines: 2);
     } else {
       row = Row(
         children: <Widget>[
@@ -540,18 +552,35 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
         ],
       );
     }
-    // One line at one height, scrolling sideways, whatever it holds: the
-    // wheel under it never moves.
+    // One height whatever it holds, a line of chips scrolling sideways or
+    // two lines of hint: the wheel under it never moves.
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double height = math.max(
+      44,
+      math.max(
+        scaler.scale(14) * 1.2 + 14,
+        scaler.scale(hint.fontSize ?? 13) * (hint.height ?? 1.3) * 2 + 4,
+      ),
+    );
+    const EdgeInsets inset = EdgeInsets.symmetric(horizontal: DialSpace.s);
     return SizedBox(
-      height: math.max(
-        44,
-        MediaQuery.textScalerOf(context).scale(14) * 1.2 + 14,
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: DialSpace.s),
-        child: Align(alignment: AlignmentDirectional.centerStart, child: row),
-      ),
+      height: height,
+      child: d.feelings.isEmpty
+          ? Padding(
+              padding: inset,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: row,
+              ),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: inset,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: row,
+              ),
+            ),
     );
   }
 
@@ -666,9 +695,13 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
           if (habits.isNotEmpty)
             MoodChip(
               key: MoodSheet.habitKey,
-              label:
-                  '${picked.isEmpty ? MoodSheetCopy.aHabit : picked.map((Vice v) => v.name).join(', ')} '
-                  '${_habitsOpen ? '▴' : '▾'}',
+              label: picked.isEmpty
+                  ? MoodSheetCopy.aHabit
+                  : picked.map((Vice v) => v.name).join(', '),
+              trailing: Transform.rotate(
+                angle: _habitsOpen ? 0 : math.pi,
+                child: const TrainIcon(TrainGlyph.up, size: 16),
+              ),
               on: picked.isNotEmpty,
               expanded: _habitsOpen,
               dense: true,
@@ -820,9 +853,11 @@ class MoodChip extends StatelessWidget {
     this.outlined = false,
     this.dense = false,
     this.expanded,
+    this.trailing,
   });
 
   final String label;
+  final Widget? trailing;
   final VoidCallback onTap;
   final bool on;
   final bool outlined;
@@ -869,15 +904,32 @@ class MoodChip extends StatelessWidget {
                   horizontal: dense ? 12 : 14,
                   vertical: 6,
                 ),
-                child: Text(
-                  skinLabel(context, label),
-                  textAlign: TextAlign.center,
-                  style: DialTypeScale.label.copyWith(
-                    color: ink,
-                    fontSize: dense ? 13 : 14,
-                    fontWeight: outlined ? FontWeight.w500 : FontWeight.w600,
-                    height: 1.2,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        skinLabel(context, label),
+                        textAlign: TextAlign.center,
+                        style: DialTypeScale.label.copyWith(
+                          color: ink,
+                          fontSize: dense ? 13 : 14,
+                          fontWeight: outlined
+                              ? FontWeight.w500
+                              : FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    if (trailing case final Widget t)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 4),
+                        child: IconTheme.merge(
+                          data: IconThemeData(color: ink),
+                          child: t,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

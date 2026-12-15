@@ -212,7 +212,11 @@ class _MoodWheelState extends State<MoodWheel> {
     final Path outline = shape.wedge(i);
     final Rect bounds = outline.getBounds();
     final Offset label = shape.labelPoint(i);
-    final double width = shape.band * 3.2;
+    final double width =
+        2 *
+        (shape.inner + MoodWheelGeometry.labelBands * shape.band) *
+        math.sin(math.pi / shape.count) *
+        0.85;
     void pick() => widget.onPick(family.id, null, null);
 
     return Positioned.fill(
@@ -272,7 +276,9 @@ class _MoodWheelState extends State<MoodWheel> {
                       top: label.dy - 30,
                       width: width,
                       height: 60,
-                      child: Center(
+                      // A wide face at large text shrinks to the wedge.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Text(
                           family.label,
                           maxLines: 1,

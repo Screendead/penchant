@@ -129,9 +129,10 @@ class MoodWheelShape {
     return path;
   }
 
-  /// Strength band [k] (1 to 5) of wedge [i].
+  /// Strength band [k] (1 to 5) of wedge [i], a point in from each of its
+  /// edges so lit bands read as steps.
   Path bandOf(int i, int k) =>
-      wedge(i, from: inner + (k - 1) * band, to: inner + k * band);
+      wedge(i, from: inner + (k - 1) * band + 1, to: inner + k * band - 1);
 
   /// The ring between bands [k] and [k] + 1, as a closed outline.
   Path ring(int k) {
