@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 
 /// The field that holds a document's content fields (a vice's name, unit,
@@ -382,6 +384,12 @@ class SealedOpener {
           as Map<String, Object?>?;
     } catch (e, stack) {
       if (_reported.add(context)) {
+        diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+          'collection': DiagReason(collection),
+          'doc': DiagId(id),
+          'error': DiagReason(e.runtimeType.toString()),
+          'key': sealer != null,
+        });
         reportError(e, stack, context: 'while opening $context');
       }
       return null;

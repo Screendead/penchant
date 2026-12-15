@@ -15,6 +15,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_providers.dart';
@@ -156,6 +158,11 @@ class FirestoreMealPlanStore implements MealPlanStore {
         await opener.openBesideFile(envelope.bytes, context: ticksContext(id)),
       );
     } on Object catch (e, stack) {
+      diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+        'collection': DiagReason('mealPlans.ticks'),
+        'doc': DiagId(id),
+        'error': DiagReason(e.runtimeType.toString()),
+      });
       reportError(e, stack, context: 'while opening a plan\'s ticks');
       return null;
     }

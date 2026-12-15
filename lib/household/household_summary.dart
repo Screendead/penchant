@@ -12,6 +12,8 @@ import 'dart:typed_data';
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/household/household_remote.dart';
@@ -371,6 +373,11 @@ Future<HouseholdSummary?> openSummary(
     );
     return HouseholdSummary.fromJson(jsonDecode(utf8.decode(bytes)));
   } catch (e, stack) {
+    // The member's uid stays out: it is the other person's.
+    diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+      'collection': DiagReason('household.summaries'),
+      'error': DiagReason(e.runtimeType.toString()),
+    });
     reportError(e, stack, context: 'while opening a household summary');
     return null;
   }

@@ -18,9 +18,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/about_page.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/claude/claude_settings_page.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/data/day_note.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/diagnostics/console/console_card.dart';
+import 'package:tracker/diagnostics/console/console_snapshot.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
+import 'package:tracker/diagnostics/diagnostics_page.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -71,7 +80,73 @@ final Map<String, Widget> _pages = <String, Widget>{
   'settings': const Settings(),
   'coach': const TrainCoachSettingsPage(),
   'claude': const ClaudeSettingsPage(),
+  'about': const AboutPage(),
+  'diagnostics': const DiagnosticsPage(),
+  // The same page with Full chosen, its warning showing.
+  'diagnostics-full': const DiagnosticsPage(),
+  // Diagnostics again, scrolled to the console after a probe ran.
+  'console': const DiagnosticsPage(),
+  // Diagnostics again, scrolled to the event log.
+  'diagnostics-log': const DiagnosticsPage(),
 };
+
+const String _probe =
+    'sql: select area, code, count(*) as n from events group by code '
+    'order by n desc, code';
+
+ConsoleSnapshot _consoleSnapshot() => ConsoleSnapshot(
+  version: '0.2.0',
+  build: '212',
+  now: _now,
+  today: DateTime(2026, 12, 13),
+  vices: const <Vice>[],
+  entries: const <ViceActivity>[],
+  notes: const <DayNote>[],
+  events: diag.events,
+  runs: diag.runs,
+);
+
+// A morning's events for the Diagnostics page's log.
+void _seedEvents() {
+  diag.forget();
+  void at(int minutesAgo, DiagCode code, Map<String, Object> fields) =>
+      withClock(
+        Clock.fixed(_now.subtract(Duration(minutes: minutesAgo))),
+        () => diag.event(code, fields),
+      );
+  at(95, DiagCode.healthSync, <String, Object>{
+    'ms': 412,
+    'metrics': 14,
+    'spans': 2,
+    'stored': true,
+    'kept': true,
+    'whole': 0,
+    'changedDays': 3,
+    'written': true,
+  });
+  at(60, DiagCode.schedulerResult, <String, Object>{
+    'outcome': WatchScheduleOutcome.scheduled,
+    'sent': 4,
+    'built': 4,
+    'wanted': 4,
+    'held': 4,
+  });
+  at(12, DiagCode.watchStartAsked, <String, Object>{
+    'session': DiagId('2026-12-13-0'),
+    'kind': SessionKind.strength,
+    'cardio': CardioActivity.running,
+    'linked': true,
+  });
+  at(11, DiagCode.watchStartTimeout, <String, Object>{
+    'ms': const Duration(seconds: 30),
+  });
+  at(3, DiagCode.claudeCallFailed, <String, Object>{
+    'fn': DiagReason('coachTalk'),
+    'ms': const Duration(milliseconds: 40210),
+    'retried': false,
+    'code': DiagReason('deadline-exceeded'),
+  });
+}
 
 void main() {
   setUpAll(loadRenderFonts);
@@ -134,6 +209,8 @@ void main() {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final User user = FakeUser(ownerID, email: 'sam@example.com');
         final GlobalKey frame = GlobalKey();
+        final bool console = page.key == 'console';
+        if (page.key.startsWith('diagnostics') || console) _seedEvents();
 
         await withClock(Clock.fixed(_now), () async {
           await tester.pumpWidget(
@@ -178,6 +255,9 @@ void main() {
                 calendarSourceProvider.overrideWithValue(null),
                 watchWorkoutsProvider.overrideWithValue(null),
                 liveWorkoutProvider.overrideWithValue(null),
+                consoleSnapshotProvider.overrideWithValue(
+                  (ProviderContainer _) async => _consoleSnapshot(),
+                ),
               ],
               child: RepaintBoundary(
                 key: frame,
@@ -192,6 +272,26 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          if (page.key == 'diagnostics-full') {
+            await tester.tap(find.text(DiagnosticsPage.full));
+            await tester.pumpAndSettle();
+            expect(find.text(DiagnosticsPage.fullSubtitle), findsOneWidget);
+          }
+          if (console) {
+            final Finder field = find.byKey(ConsoleCard.fieldKey);
+            await tester.scrollUntilVisible(
+              field,
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.enterText(field, _probe);
+            await tester.ensureVisible(find.text(ConsoleCard.run));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(ConsoleCard.run));
+            await tester.pumpAndSettle();
+            FocusManager.instance.primaryFocus?.unfocus();
+            await tester.pumpAndSettle();
+          }
           // Down to the foot, so every row is laid out and checked.
           final Finder list = find.byType(Scrollable).first;
           final ScrollableState scroll = tester.state<ScrollableState>(list);
@@ -202,6 +302,31 @@ void main() {
           expect(tester.takeException(), isNull);
           scroll.position.jumpTo(0);
           await tester.pumpAndSettle();
+          if (page.key == 'diagnostics-log') {
+            // A skin may set the chip in capitals.
+            final Finder all = find.textContaining(
+              RegExp('^${DiagnosticsPage.allAreas}\$', caseSensitive: false),
+            );
+            await tester.scrollUntilVisible(
+              all,
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await Scrollable.ensureVisible(tester.element(all), alignment: 0.1);
+            await tester.pumpAndSettle();
+          }
+          if (console) {
+            await tester.scrollUntilVisible(
+              find.byKey(ConsoleCard.fieldKey),
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await Scrollable.ensureVisible(
+              tester.element(find.byKey(ConsoleCard.fieldKey)),
+              alignment: 0.12,
+            );
+            await tester.pumpAndSettle();
+          }
         });
 
         if (_dir.isEmpty) return;

@@ -11,9 +11,14 @@ import 'package:clock/clock.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
+import 'package:tracker/diagnostics/full_sections.dart'
+    show diagKeepCoachRequest;
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/household/household_batches.dart';
@@ -205,6 +210,10 @@ bool isLiveAction(CoachAction a, String ref) => switch (a) {
   _ => false,
 };
 
+/// [CoachTalk.packet]'s answer: the request, and the reads that never
+/// settled, which the request then holds as none or their defaults.
+typedef CoachPacket = ({Map<String, Object?>? request, List<String> unloaded});
+
 typedef CoachCall =
     Future<Object?> Function(Map<String, Object?> data, Duration timeout);
 
@@ -249,23 +258,108 @@ class CoachTalk {
     CoachState? written,
   }) async {
     _running++;
+    final Stopwatch watch = Stopwatch()..start();
     try {
-      return await _turn(ask, retryOf, written);
+      final TalkResult result = await _turn(ask, retryOf, written);
+      if (result.failure case final TalkFailure f) {
+        diag.event(DiagCode.coachTurnFailed, <String, Object>{
+          'failure': f,
+          'ms': watch.elapsed,
+          'trigger': retryOf ?? ask.triggers.first,
+        });
+      }
+      for (final ActionOutcome o in result.outcomes) {
+        if (!o.applied) {
+          diag.event(DiagCode.coachActionRefused, <String, Object>{
+            'type': DiagReason(o.type),
+            'reason': DiagReason(o.reason ?? 'none'),
+          });
+        }
+      }
+      return result;
     } finally {
       _running--;
     }
   }
 
+  /// What a turn the person started now, with no words or photos, would
+  /// send the coach: built by the turn's own path and stopped before the
+  /// call, so nothing is written or sent. [CoachPacket.request] is null when
+  /// no turn could be built (no one signed in, no training profile, or the
+  /// logs not loaded). For Diagnostics (docs/architecture/diagnostics.md).
+  Future<CoachPacket> packet({
+    Duration wait = const Duration(seconds: 10),
+  }) async {
+    // The turn reads these as they stand, falling back to none or defaults.
+    // From Diagnostics nothing may be listening to them, so each is held
+    // open and waited for, and any that never settles is named.
+    final Map<String, ProviderListenable<AsyncValue<Object?>>> reads =
+        <String, ProviderListenable<AsyncValue<Object?>>>{
+          'user': userProvider,
+          'profile': trainingProfileProvider,
+          'logs': sessionLogsProvider,
+          'coach state': coachStateProvider,
+          'chat': coachMessagesProvider,
+          'train state': trainStateProvider,
+          'household': householdProvider,
+        };
+    final List<ProviderSubscription<AsyncValue<Object?>>> held =
+        <ProviderSubscription<AsyncValue<Object?>>>[];
+    final List<Future<bool>> settled = <Future<bool>>[];
+    for (final ProviderListenable<AsyncValue<Object?>> p in reads.values) {
+      final Completer<bool> done = Completer<bool>();
+      held.add(
+        ref.listen<AsyncValue<Object?>>(p, (_, AsyncValue<Object?> next) {
+          if (done.isCompleted || (next.isLoading && !next.hasValue)) return;
+          done.complete(next.hasValue);
+        }, fireImmediately: true),
+      );
+      settled.add(done.future.timeout(wait, onTimeout: () => false));
+    }
+    try {
+      final List<bool> ok = await Future.wait(settled);
+      final Completer<Map<String, Object?>> built =
+          Completer<Map<String, Object?>>();
+      await _turn(
+        const TurnAsk(triggers: <CoachTrigger>[CoachTrigger.message]),
+        null,
+        null,
+        capture: built,
+      );
+      return (
+        request: built.isCompleted ? await built.future : null,
+        unloaded: <String>[
+          for (final (int i, String name) in reads.keys.indexed)
+            if (!ok[i]) name,
+        ],
+      );
+    } finally {
+      for (final ProviderSubscription<AsyncValue<Object?>> s in held) {
+        s.close();
+      }
+    }
+  }
+
+  /// [capture], when set, takes the request and the turn stops there: its
+  /// ask must hold no words or photos, so nothing before it writes either.
   Future<TalkResult> _turn(
     TurnAsk ask,
     CoachTrigger? retryOf,
-    CoachState? written,
-  ) async {
+    CoachState? written, {
+    Completer<Map<String, Object?>>? capture,
+  }) async {
+    assert(
+      capture == null || (ask.text == null && ask.photos.isEmpty),
+      'a captured turn writes nothing',
+    );
     final CoachCall? call = ref.read(coachCallProvider);
     final User? user = ref.read(userProvider).value;
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
     final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
-    if (call == null || user == null || profile == null || logs == null) {
+    if ((call == null && capture == null) ||
+        user == null ||
+        profile == null ||
+        logs == null) {
       return const TalkResult.failed(TalkFailure.other);
     }
     final CoachStore store = ref.read(coachStoreProvider);
@@ -584,6 +678,10 @@ class CoachTalk {
               },
             ),
     );
+    if (capture != null) {
+      capture.complete(request);
+      return const TalkResult.failed(TalkFailure.other);
+    }
     // The checks read the kitchen as the request told it.
     final KitchenContext? kitchen = KitchenContext.fromJson(
       request['kitchen'],
@@ -604,10 +702,11 @@ class CoachTalk {
         ? coachMealPlanTimeout
         : coachTalkTimeout;
 
+    diagKeepCoachRequest(user.uid, request);
     Object? answer;
     double? cost;
     try {
-      answer = await call(request, wait).timeout(wait);
+      answer = await call!(request, wait).timeout(wait);
       if (answer is Map) cost = costIn(answer['cost']);
       if (answer case {
         'reason': 'photos',
@@ -635,7 +734,16 @@ class CoachTalk {
     final CoachReply? reply = answer is Map && answer['reason'] == 'ok'
         ? CoachReply.fromJson(answer['reply'])
         : null;
-    if (reply == null) return const TalkResult.failed(TalkFailure.other);
+    if (reply == null) {
+      diag.event(DiagCode.coachReplyRefused, <String, Object>{
+        'reason': DiagReason(switch (answer) {
+          {'reason': final String r} when r != 'ok' => r,
+          Map() => 'unparsed',
+          _ => 'not_a_map',
+        }),
+      });
+      return const TalkResult.failed(TalkFailure.other);
+    }
     final List<CoachAction> actions = turnActions(reply.actions, context);
     final CoachLoads? loads = coachLoads(profile.kit);
     final List<String?> refusals = checkReply(

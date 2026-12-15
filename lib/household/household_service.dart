@@ -17,6 +17,8 @@ import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_bring_in.dart';
 import 'package:tracker/household/household_key.dart';
@@ -723,6 +725,11 @@ class HouseholdService {
         context: sealContext(householdShelfPath(household.hid, shelf), r.id),
       );
     } catch (e, stack) {
+      diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+        'collection': DiagReason('household.${shelf.name}'),
+        'doc': DiagId(r.id),
+        'error': DiagReason(e.runtimeType.toString()),
+      });
       reportError(e, stack, context: 'while opening a household document');
       return null;
     }
@@ -799,6 +806,11 @@ Future<Object?> openHouseholdJson(
       ),
     );
   } catch (e, stack) {
+    diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+      'collection': DiagReason('household.${shelf.name}'),
+      'doc': DiagId(r.id),
+      'error': DiagReason(e.runtimeType.toString()),
+    });
     reportError(e, stack, context: 'while opening a household document');
     return null;
   }

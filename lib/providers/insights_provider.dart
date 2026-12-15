@@ -408,28 +408,12 @@ final class InsightsFailed extends InsightsResult {
 // the result. The archived habits are a string, since a Set is equal only to
 // itself, so renaming a habit doesn't run the engine again.
 // A Firestore document ID never holds a '/', so it parts the IDs.
-const String _archivedSeparator = '/';
+const String engineArchivedSeparator = '/';
 
 final _engineProvider = FutureProvider.autoDispose
     .family<InsightsResult, EngineInputs>((ref, key) async {
       try {
-        final InsightsInput input = InsightsInput.from(
-          activities: key.activities,
-          health: key.health,
-          today: key.today,
-          samples: key.samples,
-          events: key.events,
-          reminders: key.reminders,
-          training: key.training,
-          stays: key.stays,
-          location: key.location,
-          dayTags: key.dayTags,
-          checkIns: key.checkIns,
-          archived: <String>{
-            if (key.archived.isNotEmpty)
-              ...key.archived.split(_archivedSeparator),
-          },
-        );
+        final InsightsInput input = key.toInput();
         final InsightsRunner run = ref.read(insightsRunnerProvider);
         return InsightsComputed(
           await timedInsightsStage(
@@ -546,7 +530,7 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
     final String archived = ([
       for (final Vice v in vices)
         if (v.archived) v.id,
-    ]..sort()).join(_archivedSeparator);
+    ]..sort()).join(engineArchivedSeparator);
     final Map<String, List<HealthSample>>? samples = ref
         .watch(
           _samplesProvider((

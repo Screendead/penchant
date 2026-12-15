@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/diagnostics/diag_keeper.dart';
 import 'package:tracker/ask/ask_from_siri.dart';
 import 'package:tracker/train/coach/siri.dart';
 import 'package:tracker/train/rewards/standing_widget.dart';
@@ -298,6 +299,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(nightOutSyncProvider, (_, _) {});
     ref.listen(widgetLogFlushProvider, (_, _) {});
     ref.listen(oneEventKeeperProvider, (_, _) {});
+    ref.listen(diagKeeperProvider, (_, _) {});
     ref.listen(entryPromptListenerProvider, (_, _) {});
     ref.listen(askQuestionListenerProvider, (_, _) {});
     ref.listen(coachWordsListenerProvider, (_, _) {});

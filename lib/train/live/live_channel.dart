@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/train/live/live_wire.dart';
 import 'package:tracker/train/live/live_workout.dart';
@@ -96,6 +98,10 @@ class ChannelLiveWorkout implements LiveWorkout {
     } on MissingPluginException {
       return null;
     } on PlatformException catch (e, stack) {
+      diag.event(DiagCode.watchChannelError, <String, Object>{
+        'method': DiagReason(method),
+        'code': DiagReason(e.code),
+      });
       reportError(e, stack, context: 'while talking to the Watch workout');
       return null;
     }
@@ -122,6 +128,11 @@ class ChannelLiveWorkout implements LiveWorkout {
 
   void _set(LiveWorkoutState next) {
     if (next == _state) return;
+    diag.event(DiagCode.watchState, <String, Object>{
+      'from': _state,
+      'to': next,
+      'linked': _linked,
+    });
     _state = next;
     if (!_states.isClosed) _states.add(next);
   }
@@ -130,6 +141,10 @@ class ChannelLiveWorkout implements LiveWorkout {
   void take(LiveEvent? event) {
     if (event == null || _states.isClosed) return;
     if (event.failed) {
+      diag.event(DiagCode.watchFailed, <String, Object>{
+        'problem': event.problem ?? DiagReason('none'),
+        'state': _state,
+      });
       if (_state == LiveWorkoutState.starting) {
         _startProblem = event.problem ?? LiveStartProblem.noAnswer;
         _sessionId = null;
@@ -240,9 +255,20 @@ class ChannelLiveWorkout implements LiveWorkout {
       return false;
     }
     _startProblem = null;
+    final Stopwatch watch = Stopwatch()..start();
+    diag.event(DiagCode.watchStartAsked, <String, Object>{
+      'session': DiagId(session.id),
+      'kind': session.plan.kind,
+      'cardio': cardio,
+      'linked': _linked,
+    });
     // The Health sheet, the first time, before any clock runs.
     if (!await requestAccess()) {
       _startProblem = LiveStartProblem.phoneHealth;
+      diag.event(DiagCode.watchStartRefused, <String, Object>{
+        'problem': LiveStartProblem.phoneHealth,
+        'ms': watch.elapsed,
+      });
       return false;
     }
     final ({String name, bool indoor}) activity = liveActivity(
@@ -256,8 +282,14 @@ class ChannelLiveWorkout implements LiveWorkout {
         liveBeginWire(session, hrMax: hrMax, stopBpm: stopBpm),
       ),
     }).timeout(startTimeout, onTimeout: () => _timedOut);
-    if (answer == true) return true;
+    if (answer == true) {
+      diag.event(DiagCode.watchStarted, <String, Object>{'ms': watch.elapsed});
+      return true;
+    }
     if (identical(answer, _timedOut)) {
+      diag.event(DiagCode.watchStartTimeout, <String, Object>{
+        'ms': watch.elapsed,
+      });
       _startProblem = LiveStartProblem.noAnswer;
       // The native side never answered: have it stop waiting too.
       unawaited(end(save: false));
@@ -268,6 +300,10 @@ class ChannelLiveWorkout implements LiveWorkout {
       return false;
     }
     _startProblem = LiveStartProblem.fromWire(answer);
+    diag.event(DiagCode.watchStartRefused, <String, Object>{
+      'problem': _startProblem ?? DiagReason(answer == null ? 'none' : 'other'),
+      'ms': watch.elapsed,
+    });
     return false;
   }
 
@@ -285,8 +321,13 @@ class ChannelLiveWorkout implements LiveWorkout {
   Future<void> resume() => _call<void>('resume');
 
   @override
-  Future<void> end({required bool save}) =>
-      _call<void>('end', <String, Object?>{'save': save});
+  Future<void> end({required bool save}) {
+    diag.event(DiagCode.watchEnd, <String, Object>{
+      'save': save,
+      'state': _state,
+    });
+    return _call<void>('end', <String, Object?>{'save': save});
+  }
 
   @override
   Future<void> clearStop() => _call<void>('clear');

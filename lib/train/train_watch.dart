@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/data/day.dart';
@@ -257,9 +259,19 @@ class TrainWatch extends Notifier<TrainWatchState> {
         cardio: profile.cardio,
       );
     } on PlatformException catch (e, stack) {
+      diag.event(DiagCode.schedulerError, <String, Object>{
+        'code': DiagReason(e.code),
+      });
       reportError(e, stack, context: 'while scheduling Watch workouts');
       done = const WatchSchedule(WatchScheduleOutcome.failed);
     }
+    diag.event(DiagCode.schedulerResult, <String, Object>{
+      'outcome': done.outcome,
+      'sent': done.sent,
+      'built': done.built,
+      'wanted': done.wanted,
+      'held': done.held,
+    });
     // A week the scheduler did not take all it could of is tried again at
     // the next change.
     if (done.settled) _sent = signature;

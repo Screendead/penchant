@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 
 /// Seals a whole file with the journal key. [context] names the user and the
 /// file, so a file copied from another user or renamed fails to open.
@@ -154,7 +156,11 @@ class SealedFiles {
         await file.readAsBytes(),
         context: deviceFileContext(uid, name),
       );
-    } catch (_) {
+    } catch (e) {
+      diag.event(DiagCode.sealedFileUnreadable, <String, Object>{
+        'name': DiagReason(name.startsWith('samples-') ? 'samples' : name),
+        'error': DiagReason(e.runtimeType.toString()),
+      });
       try {
         await file?.delete();
       } catch (_) {
