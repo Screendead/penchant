@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:intl/intl.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/insights/experiment.dart';
@@ -18,7 +20,7 @@ class ExperimentWords {
   static const String planIt = 'Plan it';
   static const String notNow = 'Not now';
   static const String buttonNote =
-      'The app picks the evenings at random, so a busy week or a late night '
+      'The app picks the days at random, so a busy week or a late night '
       'can’t explain the result.';
   static const String newTag = 'New';
   static const String howLong = 'How long';
@@ -249,11 +251,15 @@ class ExperimentWords {
   String before(ExperimentPlan plan) {
     final double effect = -plan.finding.effect;
     final double a = -plan.finding.high, b = -plan.finding.low;
+    final double lo = min(a, b), hi = max(a, b);
+    final String range = lo < 0 && hi > 0
+        ? '${_amount(lo)} ${copy.direction(lo)} to ${_amount(hi)} '
+              '${copy.direction(hi)}'
+        : '${_number(a.abs() < b.abs() ? a : b, copy.decimals)} to '
+              '${_number(a.abs() < b.abs() ? b : a, copy.decimals)}';
     return 'Before the experiment your journal pointed to ${_amount(effect)} '
-        '${copy.direction(effect)} '
-        '(${_number(a.abs() < b.abs() ? a : b, copy.decimals)} to '
-        '${_number(a.abs() < b.abs() ? b : a, copy.decimals)}). Because the '
-        'days were picked at random, this one is the stronger evidence.';
+        '${copy.direction(effect)} ($range). Because the days were picked at '
+        'random, this one is the stronger evidence.';
   }
 
   static const String tooFew =

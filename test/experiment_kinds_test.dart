@@ -558,14 +558,20 @@ void main() {
           final String text = '${n.title} ${n.body}';
           expect(text, isNot(contains('coffee')));
           expect(text, isNot(contains('cup')));
-          if (kind == ExperimentKind.less && plan.noneOn(n.at)!) {
-            expect(n.body, ExperimentCopy.noticeLess);
+          if (kind != ExperimentKind.none && plan.noneOn(n.at)!) {
+            expect(n.body, ExperimentCopy.noticeTest);
           }
         }
       }
+    });
+
+    test('a range across zero says both ends\' directions', () {
       expect(
-        ExperimentCopy.noticeCutoff(14 * 60),
-        'Today is a test day, from 14:00.',
+        ExperimentWords('sleepDeep', 'en').before(_plan(ExperimentKind.cutoff)),
+        startsWith(
+          'Before the experiment your journal pointed to 12 min more (2 min '
+          'less to 26 min more).',
+        ),
       );
     });
 

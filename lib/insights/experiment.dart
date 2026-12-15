@@ -942,10 +942,8 @@ List<ExperimentNotice> experimentNotices(ExperimentPlan plan, DateTime now) {
               ExperimentKind.none => ExperimentCopy.noticeNone(
                 plan.fromMinutes ~/ 60,
               ),
-              ExperimentKind.cutoff => ExperimentCopy.noticeCutoff(
-                plan.fromMinutes,
-              ),
-              ExperimentKind.less => ExperimentCopy.noticeLess,
+              ExperimentKind.cutoff ||
+              ExperimentKind.less => ExperimentCopy.noticeTest,
             },
     ));
     if (out.length == experimentNoticesAhead) break;
@@ -963,9 +961,8 @@ class ExperimentCopy {
   static String noticeTitle(int day, int of) => 'Experiment, day $day of $of';
   static String noticeNone(int fromHour) =>
       'Today is a none day, from ${fromHour.toString().padLeft(2, '0')}:00.';
-  static String noticeCutoff(int fromMinutes) =>
-      'Today is a test day, from ${experimentClock(fromMinutes)}.';
-  static const String noticeLess =
+  // A cut-off's time is the person's own, so it stays in the app too.
+  static const String noticeTest =
       'Today is a test day. Penchant shows its rule.';
   static const String noticeUsual = 'Today is an as-usual day.';
 }

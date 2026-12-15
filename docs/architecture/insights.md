@@ -101,13 +101,17 @@ floor for the measure; the interval it was refused on reaches the floor on the e
 `leanMaxPValue` (0.5; a line's is already multiplied by the cuts tried); and its habit and measure have no finding
 shown. They are picked after the false-discovery step, so they change no finding and add nothing to the family. In a
 simulation of five weeks with the habit on about half the days and a night-to-night spread of 16 min, 2.75% of
-no-effect comparisons leaned (4.5% were shown); with a 12 min effect, 50% were shown and 15% more leaned.
+no-effect comparisons leaned (4.5% were shown; 34% leaned at a spread of 35 min); with a 12 min effect, 50% were
+shown and 15% more leaned.
 
 *The suggestion* (`experimentSuggestionProvider`, `ExperimentSuggestionCard`) heads Insights while no plan runs: the
 leaning links' plans ranked by `rankExperimentIdeas`. Each gets the shortest length at which it would tell its expected
 difference from none 70% of the time, else 8 weeks, with the measure's spread and coverage; one under 30% at that length,
 or with no spread, is left out; then most likely first, the shorter plan, the larger expected difference against the
-floor, the key. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
+floor, the key. Because a rule changes only the days it binds, the expected difference is diluted: for a daily habit
+whose last use after 16:00 costs 12 min of deep sleep, over 8 weeks (`test/insights/experiment_suggestion_sim_test.dart`),
+a plan was offered in 65% of runs (mostly "Test this" on a finding shown) but the suggestion only in 4%, against 3% with
+no effect. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
 sealed file, so it names no link outside it).
 
 The days come from a stored seed (mulberry32, since `dart:math`'s `Random` promises no sequence across SDKs), the same
@@ -127,8 +131,8 @@ before the kinds, which requires `fromHour`, reads it as no plan rather than as 
 running plan and offers a new one, notifications already scheduled still arrive for up to a week, and saving any plan
 there drops the other kinds' plans and the dismissals. A kind this build does not know reads as no plan. Its optional
 notification (`experimentNotices`, ids from 1000, a week ahead, topped up on each launch, cancelled on stop, finish and
-sign-out) says "Experiment, day 9 of 42" and what kind of day it is ("a none day, from 18:00", "a test day, from
-14:00", "a test day"), never the habit or an amount; the instruction is shown in the app. Permission is asked only
+sign-out) says "Experiment, day 9 of 42" and what kind of day it is ("a none day, from 18:00", or
+"a test day"), never the habit, an amount or the person's own time; the instruction is shown in the app. Permission is asked only
 when it is turned on. Stopping removes the plan with no result.
 
 **Places** (iOS only; Core Location visits, opt-in from a card on Insights: When In Use first, then the upgrade to

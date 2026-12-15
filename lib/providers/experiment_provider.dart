@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/insights/daily_series.dart' as series;
@@ -16,6 +17,7 @@ import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 
@@ -245,7 +247,14 @@ final experimentSuggestionProvider =
       final HealthState? health = view?.health;
       if (result is! InsightsComputed || health is! HealthReady) return null;
       final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
-      if (habits == null) return null;
+      final List<Vice>? vices = ref.watch(viceListProvider).value;
+      if (habits == null || vices == null) return null;
+      // A legacy entry's habit that is gone, or one archived, is never
+      // suggested.
+      final Set<String> live = <String>{
+        for (final Vice v in vices)
+          if (!v.archived) v.id,
+      };
       final DateTime today = startOfDay(ref.watch(todayProvider));
       final Map<String, Map<DateTime, double>> outcomes =
           <String, Map<DateTime, double>>{};
@@ -256,10 +265,11 @@ final experimentSuggestionProvider =
       final List<ExperimentSuggestion> ranked = rankExperimentIdeas(
         <ExperimentIdea>[
           for (final HabitRefusal link in result.report.leaning)
-            if (experimentIdea(link, habits, today: today)
-                case final ExperimentIdea idea
-                when !store.putOff(idea.key, today))
-              idea,
+            if (live.contains(link.habitId))
+              if (experimentIdea(link, habits, today: today)
+                  case final ExperimentIdea idea
+                  when !store.putOff(idea.key, today))
+                idea,
         ],
         spreadOf: (String metricId) => experimentSpread(of(metricId), today),
         coverageOf: (String metricId) =>
