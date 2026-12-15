@@ -514,6 +514,7 @@ class DialMotion {
   static const Duration daySweep = Duration(milliseconds: 600);
   static const Duration cleanDayGlow = Duration(milliseconds: 600);
   static const Duration fadeThrough = Duration(milliseconds: 320);
+  static const Duration placeSwitch = Duration(milliseconds: 240);
   static const Duration containerTransform = Duration(milliseconds: 450);
   static const Duration chartMorph = Duration(milliseconds: 450);
   static const Duration pendingFill = Duration(milliseconds: 240);

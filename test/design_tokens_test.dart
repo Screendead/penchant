@@ -174,6 +174,7 @@ void main() {
       'daySweep': DialMotion.daySweep.inMilliseconds,
       'cleanDayGlow': DialMotion.cleanDayGlow.inMilliseconds,
       'fadeThrough': DialMotion.fadeThrough.inMilliseconds,
+      'placeSwitch': DialMotion.placeSwitch.inMilliseconds,
       'containerTransform': DialMotion.containerTransform.inMilliseconds,
       'chartMorph': DialMotion.chartMorph.inMilliseconds,
       'pendingFill': DialMotion.pendingFill.inMilliseconds,
