@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart';
 
@@ -171,16 +173,31 @@ Future<HealthRead?> syncHealthDaily({
   required DateTime today,
   bool Function()? alive,
 }) async {
+  final Stopwatch watch = Stopwatch()..start();
   final HealthChanges? changes = await source.changes(metrics);
-  if (changes == null) return const HealthUnavailable();
+  if (changes == null) {
+    diag.event(DiagCode.healthUnavailable, <String, Object>{
+      'at': DiagReason('changes'),
+    });
+    return const HealthUnavailable();
+  }
   final Set<String> ids = {for (final m in metrics) m.id};
   HealthDailyStore? stored;
   try {
     final String? contents = await file.read();
     stored = contents == null ? null : HealthDailyStore.decode(contents);
-  } catch (_) {
+    if (contents != null && stored == null) {
+      diag.event(DiagCode.healthStoreUnreadable, <String, Object>{
+        'error': DiagReason('decode'),
+      });
+    }
+  } catch (e) {
+    diag.event(DiagCode.healthStoreUnreadable, <String, Object>{
+      'error': DiagReason(e.runtimeType.toString()),
+    });
     stored = null;
   }
+  final bool hadStore = stored != null;
   if (stored != null &&
       (!setEquals(stored.metrics, ids) ||
           stored.through.isAfter(range.end) ||
@@ -254,6 +271,10 @@ Future<HealthRead?> syncHealthDaily({
     );
     switch (read) {
       case HealthUnavailable():
+        diag.event(DiagCode.healthUnavailable, <String, Object>{
+          'at': DiagReason('read'),
+          'ms': watch.elapsed,
+        });
         return read;
       case HealthValues(values: final List<DailyOutcome> got):
         for (final String id in wanted) {
@@ -275,12 +296,30 @@ Future<HealthRead?> syncHealthDaily({
     built: stored?.built ?? startOfDay(today),
     values: values,
   );
+  bool written = true;
   try {
     await file.write(next.encode());
     await source.changesHandled(changes.generation);
-  } catch (_) {
+  } catch (e) {
+    written = false;
+    diag.event(DiagCode.healthStoreWriteFailed, <String, Object>{
+      'error': DiagReason(e.runtimeType.toString()),
+    });
     // Named again next time.
   }
+  diag.event(DiagCode.healthSync, <String, Object>{
+    'ms': watch.elapsed,
+    'metrics': ids.length,
+    'spans': order.length,
+    'stored': hadStore,
+    'kept': stored != null,
+    'whole': changes.whole.length,
+    'changedDays': changes.days.values.fold<int>(
+      0,
+      (int n, Set<DateTime> d) => n + d.length,
+    ),
+    'written': written,
+  });
   // In one order for the same values, so an unchanged read reuses the report.
   return HealthValues(<DailyOutcome>[
     for (final String id in ids.toList()..sort())

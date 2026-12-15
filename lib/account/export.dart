@@ -752,10 +752,14 @@ String _csvField(Object? value) {
 class ExportShare {
   const ExportShare();
 
-  Future<void> share(List<ExportFile> files, {Rect? origin}) async {
+  Future<void> share(
+    List<ExportFile> files, {
+    Rect? origin,
+    String subject = AccountCopy.exportSubject,
+  }) async {
     await SharePlus.instance.share(
       ShareParams(
-        subject: AccountCopy.exportSubject,
+        subject: subject,
         files: <XFile>[
           for (final ExportFile file in files)
             XFile.fromData(

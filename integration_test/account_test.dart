@@ -23,7 +23,11 @@ class _CapturedShare implements ExportShare {
   final List<List<ExportFile>> shared = <List<ExportFile>>[];
 
   @override
-  Future<void> share(List<ExportFile> files, {Rect? origin}) async {
+  Future<void> share(
+    List<ExportFile> files, {
+    Rect? origin,
+    String subject = AccountCopy.exportSubject,
+  }) async {
     shared.add(files);
   }
 }

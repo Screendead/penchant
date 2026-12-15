@@ -10,6 +10,14 @@ import 'package:tracker/writes/queued_write_journal.dart';
 
 typedef StoredDocument = ({String id, Map<String, dynamic> data});
 
+/// One collection in a debug bundle: [Account.census].
+typedef CollectionCensus = ({
+  int? server,
+  int? cached,
+  DateTime? first,
+  DateTime? last,
+});
+
 @immutable
 class AccountData {
   const AccountData({
@@ -335,6 +343,56 @@ class Account {
           collection: await _readOwned(collection, uid, open: false),
     };
   }
+
+  /// For a debug bundle: per owned collection, how many documents the
+  /// server counts and the cache holds, and the earliest and latest
+  /// `createdAt` among those cached. A count that fails is null; coach
+  /// photos are counted, never read.
+  Future<Map<String, CollectionCensus>> census() async {
+    final String uid = _signedInUser().uid;
+    final Map<String, CollectionCensus> out = <String, CollectionCensus>{};
+    for (final String collection in ownedCollections) {
+      final Query<Map<String, dynamic>> owned = _firestore
+          .collection(collection)
+          .where('ownerID', isEqualTo: uid);
+      int? server;
+      try {
+        server = (await owned.count().get().timeout(_censusWait)).count;
+      } catch (_) {
+        server = null;
+      }
+      int? cached;
+      DateTime? first;
+      DateTime? last;
+      if (collection != coachPhotosCollection) {
+        try {
+          final QuerySnapshot<Map<String, dynamic>> snapshot = await owned
+              .get(const GetOptions(source: Source.cache))
+              .timeout(_censusWait);
+          cached = snapshot.size;
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+              in snapshot.docs) {
+            if (doc.data()['createdAt'] case final Timestamp t) {
+              final DateTime at = t.toDate();
+              if (first == null || at.isBefore(first)) first = at;
+              if (last == null || at.isAfter(last)) last = at;
+            }
+          }
+        } catch (_) {
+          cached = null;
+        }
+      }
+      out[collection] = (
+        server: server,
+        cached: cached,
+        first: first,
+        last: last,
+      );
+    }
+    return out;
+  }
+
+  static const Duration _censusWait = Duration(seconds: 10);
 
   // Data goes before the Auth user: Firebase never reissues a uid, so
   // documents left behind a deleted user could never be reached again.

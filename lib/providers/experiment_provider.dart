@@ -5,6 +5,8 @@ import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/insights/daily_series.dart' as series;
 import 'package:tracker/insights/daily_series.dart' show DailyHabitSeries;
@@ -44,6 +46,9 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
     final ExperimentStore loaded = await file.load();
     final ExperimentStore settled = loaded.settled(today);
     if (!identical(settled, loaded)) {
+      if (loaded.active != null && settled.active == null) {
+        diag.event(DiagCode.experimentSettled, _planFields(loaded.active!));
+      }
       await _save(settled);
       if (loaded.active != null && settled.active == null) await _cancel();
     }
@@ -54,11 +59,15 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
   ExperimentStore get _current => state.value ?? ExperimentStore.empty;
 
   Future<void> start(ExperimentPlan plan) async {
+    diag.event(DiagCode.experimentStarted, _planFields(plan));
     await _commit(_current.running(plan));
     await _schedule(plan);
   }
 
   Future<void> stop() async {
+    if (_current.active case final ExperimentPlan plan) {
+      diag.event(DiagCode.experimentStopped, _planFields(plan));
+    }
     await _commit(_current.running(null));
     await _cancel();
   }
@@ -74,6 +83,7 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
       experimentExtendWeeks,
       today: ref.read(todayProvider),
     );
+    diag.event(DiagCode.experimentRunOn, _planFields(next));
     await _commit(
       _current.running(
         next,
@@ -114,6 +124,10 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
     try {
       await _file?.save(next);
     } catch (e, stack) {
+      diag.event(DiagCode.experimentSaveFailed, <String, Object>{
+        'kept': _file != null,
+        'error': DiagReason(e.runtimeType.toString()),
+      });
       // Kept in memory until the app closes.
       reportError(e, stack, context: 'while saving the experiment');
     }
@@ -138,6 +152,13 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
     }
   }
 }
+
+Map<String, Object> _planFields(ExperimentPlan plan) => <String, Object>{
+  'habit': DiagId(plan.habitId),
+  'metric': DiagReason(plan.metricId),
+  'kind': plan.kind,
+  'weeks': plan.weekStarts.length,
+};
 
 /// [metricId]'s Health values by local day, several in a day averaged.
 Map<DateTime, double> experimentOutcomes(

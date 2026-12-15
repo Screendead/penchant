@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:tracker/account/account.dart';
+import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/account/export.dart';
 import 'package:tracker/household/household_lifecycle.dart';
 
@@ -109,6 +110,14 @@ class FakeAccount implements Account {
     return stored;
   }
 
+  Map<String, CollectionCensus> counted = const <String, CollectionCensus>{};
+
+  @override
+  Future<Map<String, CollectionCensus>> census() async {
+    await _call('census');
+    return counted;
+  }
+
   List<HouseholdBackup> households = const <HouseholdBackup>[];
 
   @override
@@ -123,7 +132,11 @@ class FakeExportShare implements ExportShare {
   final List<List<ExportFile>> shared = <List<ExportFile>>[];
 
   @override
-  Future<void> share(List<ExportFile> files, {Rect? origin}) async {
+  Future<void> share(
+    List<ExportFile> files, {
+    Rect? origin,
+    String subject = AccountCopy.exportSubject,
+  }) async {
     shared.add(files);
   }
 }

@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/household/household_batches.dart';
@@ -249,8 +251,25 @@ class CoachTalk {
     CoachState? written,
   }) async {
     _running++;
+    final Stopwatch watch = Stopwatch()..start();
     try {
-      return await _turn(ask, retryOf, written);
+      final TalkResult result = await _turn(ask, retryOf, written);
+      if (result.failure case final TalkFailure f) {
+        diag.event(DiagCode.coachTurnFailed, <String, Object>{
+          'failure': f,
+          'ms': watch.elapsed,
+          'trigger': retryOf ?? ask.triggers.first,
+        });
+      }
+      for (final ActionOutcome o in result.outcomes) {
+        if (!o.applied) {
+          diag.event(DiagCode.coachActionRefused, <String, Object>{
+            'type': DiagReason(o.type),
+            'reason': DiagReason(o.reason ?? 'none'),
+          });
+        }
+      }
+      return result;
     } finally {
       _running--;
     }
@@ -635,7 +654,16 @@ class CoachTalk {
     final CoachReply? reply = answer is Map && answer['reason'] == 'ok'
         ? CoachReply.fromJson(answer['reply'])
         : null;
-    if (reply == null) return const TalkResult.failed(TalkFailure.other);
+    if (reply == null) {
+      diag.event(DiagCode.coachReplyRefused, <String, Object>{
+        'reason': DiagReason(switch (answer) {
+          {'reason': final String r} when r != 'ok' => r,
+          Map() => 'unparsed',
+          _ => 'not_a_map',
+        }),
+      });
+      return const TalkResult.failed(TalkFailure.other);
+    }
     final List<CoachAction> actions = turnActions(reply.actions, context);
     final CoachLoads? loads = coachLoads(profile.kit);
     final List<String?> refusals = checkReply(

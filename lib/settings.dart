@@ -6,6 +6,7 @@ import 'package:tracker/account/account.dart';
 import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/account/auth_errors.dart';
 import 'package:tracker/account/export_action.dart';
+import 'package:tracker/about_page.dart';
 import 'package:tracker/account/sign_out.dart';
 import 'package:tracker/account_settings.dart';
 import 'package:tracker/app_lock/app_lock.dart';
@@ -33,7 +34,6 @@ import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
 import 'package:tracker/report/report_page.dart';
 import 'package:tracker/settings_food_rows.dart';
-import 'package:tracker/train/coach/coach_data_copy_setting.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
@@ -426,7 +426,6 @@ class _SettingsState extends ConsumerState<Settings> {
               ),
             if (sealing != null)
               CardRow(label: 'Encryption', value: Text(sealing)),
-            ...coachDataCopyRows(ref),
           ],
         ),
         const CardFoot(Settings.dataFoot),
@@ -464,14 +463,7 @@ class _SettingsState extends ConsumerState<Settings> {
                       ),
                     ),
               glyph: DialGlyph.right,
-              onTap: () {
-                showAboutDialog(
-                  context: context,
-                  applicationVersion: version == null
-                      ? null
-                      : 'Version $version',
-                );
-              },
+              onTap: () => pushSettings<void>(context, const AboutPage()),
             ),
           ],
         ),
