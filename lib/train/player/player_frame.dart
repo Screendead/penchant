@@ -171,8 +171,8 @@ class PlayerFrame extends StatelessWidget {
 
     final BorderRadius corners = wide
         ? skinRadius(context, DialRadius.sheet)
-        : const BorderRadius.vertical(
-            bottom: Radius.circular(DialRadius.sheet),
+        : BorderRadius.vertical(
+            bottom: Radius.circular(skinCorner(context, DialRadius.sheet)),
           );
     final Widget stage = TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: hue.wash),

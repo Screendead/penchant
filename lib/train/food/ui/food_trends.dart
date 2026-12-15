@@ -477,7 +477,9 @@ class FoodTrendChart extends StatelessWidget {
                           },
                           width: bar,
                           borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(math.min(4, bar / 2)),
+                            top: Radius.circular(
+                              skinCorner(context, math.min(4, bar / 2)),
+                            ),
                           ),
                           color: hue.fill.withValues(
                             alpha: trend.shares[i] < 1 ? 0.45 : 1,
