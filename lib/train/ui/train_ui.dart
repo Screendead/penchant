@@ -1,6 +1,6 @@
 // Train's kit: every Train screen is built from these and the tokens in
 // lib/design (docs/architecture/design.md, "Train").
-export 'package:tracker/design/ink_art.dart' show InkArt, InkArtView;
+export 'package:tracker/design/ink_art.dart' show InkArt, InkArtView, InkEmpty;
 export 'package:tracker/design/train_theme.dart';
 export 'train_buttons.dart';
 export 'train_card.dart';

@@ -1,21 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
 
 /// A section with nothing to say yet: an outlined box, not a card, so it
 /// never reads as a finding. [progress], 0 to 1, draws a meter under it.
+/// [art] heads it with that drawing over [wash].
 class NotYetBox extends StatelessWidget {
-  const NotYetBox(this.title, {super.key, required this.body, this.progress});
+  const NotYetBox(
+    this.title, {
+    super.key,
+    required this.body,
+    this.progress,
+    this.art,
+    this.wash,
+  }) : assert(art == null || wash != null);
 
   final String title;
   final String body;
   final double? progress;
+  final InkArt? art;
+  final Color? wash;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
     final double? progress = this.progress;
+    final InkArt? art = this.art;
+    // At large text the drawing gives the words the room.
+    final bool large = MediaQuery.textScalerOf(context).scale(16) > 24;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(DialRadius.card),
@@ -26,6 +40,10 @@ class NotYetBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            if (art != null) ...<Widget>[
+              InkArtView(art, size: large ? 64 : 80, wash: wash!),
+              const SizedBox(height: DialSpace.s),
+            ],
             Text(
               title,
               style: DialTypeScale.bodyL.copyWith(color: scheme.onSurface),

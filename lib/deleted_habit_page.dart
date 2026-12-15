@@ -8,7 +8,9 @@ import 'package:tracker/data/trigger_usage.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
@@ -181,7 +183,11 @@ class _DeletedHabitPageState extends ConsumerState<DeletedHabitPage> {
       children: <Widget>[
         const PageFootnote(DeletedHabitPage.about),
         if (left.isEmpty)
-          const PageFootnote(DeletedHabitPage.empty)
+          InkEmpty(
+            art: InkArt.clipboard,
+            wash: TrainColors.of(context).accent.wash,
+            title: DeletedHabitPage.empty,
+          )
         else ...<Widget>[
           const SizedBox(height: DialSpace.l),
           DialCard(

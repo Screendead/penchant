@@ -5,12 +5,6 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 
-// How the empty-state drawings are coloured: quiet ink alone, or ink over one
-// soft wash of the place's hue.
-enum InkArtStyle { quiet, wash }
-
-const InkArtStyle inkArtStyle = InkArtStyle.quiet;
-
 // One line of a drawing, in ink or in the muted ink of a detail.
 class InkStroke {
   const InkStroke(this.d, {this.muted = false});
@@ -21,7 +15,7 @@ class InkStroke {
 
 // The empty places' drawings: SVG paths on a 96-unit grid in the glyphs'
 // language (round caps and joins, corners of 8 to 12 units), drawn in order.
-// [wash] is the closed shape the wash style fills under the lines.
+// [wash] is the closed shape filled with the place's hue under the lines.
 enum InkArt {
   // Food: a day with nothing logged.
   plate(<InkStroke>[
@@ -111,6 +105,174 @@ enum InkArt {
     wash:
         'M24 14h48a12 12 0 0112 12v28a12 12 0 01-12 12H42L28 79V66h-4a12 12 '
         '0 01-12-12V26a12 12 0 0112-12z',
+  ),
+  // Shopping: a basket with nothing in it.
+  basket(
+    <InkStroke>[
+      InkStroke('M28 40C28 26 37 16 48 16C59 16 68 26 68 40'),
+      InkStroke('M10 40h76'),
+      InkStroke('M14 40h68l-7 35a7 7 0 01-7 5H28a7 7 0 01-7-5z'),
+      InkStroke('M36 50v20M48 50v20M60 50v20', muted: true),
+    ],
+    wash: 'M14 40h68l-7 35a7 7 0 01-7 5H28a7 7 0 01-7-5z',
+  ),
+  // Saved foods: a recipe card kept with a ribbon, its lines still blank.
+  card(
+    <InkStroke>[
+      InkStroke(
+        'M18 22h60a8 8 0 018 8v42a8 8 0 01-8 8H18a8 8 0 01-8-8V30a8 8 0 '
+        '018-8z',
+      ),
+      InkStroke('M62 22v22l7-5 7 5V22'),
+      InkStroke('M20 38h30M20 48h24M20 58h34M20 68h20', muted: true),
+    ],
+    wash:
+        'M18 22h60a8 8 0 018 8v42a8 8 0 01-8 8H18a8 8 0 01-8-8V30a8 8 0 '
+        '018-8z',
+  ),
+  // Children: a small bowl and spoon beside a lidded cup.
+  child(
+    <InkStroke>[
+      InkStroke('M10 60h36a18 18 0 01-36 0z'),
+      InkStroke('M23.3 18.5a5 8 -20 105.5 15 5 8 -20 10-5.5-15z'),
+      InkStroke('M28.8 33.5L38 58', muted: true),
+      InkStroke('M58 42h24l-3 36a4 4 0 01-4 4H65a4 4 0 01-4-4z'),
+      InkStroke('M57 42c0-7 5-11 13-11c8 0 13 4 13 11'),
+      InkStroke('M70 31v-8'),
+      InkStroke('M58 54h-3a4 4 0 00-4 4v6a4 4 0 004 4h4', muted: true),
+      InkStroke('M82 54h3a4 4 0 014 4v6a4 4 0 01-4 4h-4', muted: true),
+    ],
+    wash: 'M10 60h36a18 18 0 01-36 0z',
+  ),
+  // Progress: a path from the first step up to a flag.
+  flag(
+    <InkStroke>[
+      InkStroke('M8 82h80'),
+      InkStroke('M20 82C30 72 54 76 58 64C62 52 50 48 64 42', muted: true),
+      InkStroke('M66 44V12'),
+      InkStroke('M66 12h20l-6 7 6 7H66z'),
+    ],
+    wash: 'M66 12h20l-6 7 6 7H66z',
+  ),
+  // Weight: a bathroom scale with nobody on it.
+  scale(
+    <InkStroke>[
+      InkStroke(
+        'M22 18h52a10 10 0 0110 10v46a10 10 0 01-10 10H22a10 10 0 '
+        '01-10-10V28a10 10 0 0110-10z',
+      ),
+      InkStroke('M32 44a16 16 0 0132 0z'),
+      InkStroke('M48 32v3M38 35l2 2.5M58 35l-2 2.5', muted: true),
+      InkStroke('M48 44l5-7'),
+      InkStroke(
+        'M34 56a6 8 0 110 16 6 8 0 010-16zM62 56a6 8 0 110 16 6 8 0 010-16z',
+        muted: true,
+      ),
+    ],
+    wash:
+        'M22 18h52a10 10 0 0110 10v46a10 10 0 01-10 10H22a10 10 0 '
+        '01-10-10V28a10 10 0 0110-10z',
+  ),
+  // Body photos: a print with the outline of someone, still to be taken.
+  photo(
+    <InkStroke>[
+      InkStroke(
+        'M24 12h48a6 6 0 016 6v62a6 6 0 01-6 6H24a6 6 0 01-6-6V18a6 6 0 '
+        '016-6z',
+      ),
+      InkStroke(
+        'M28 22h40a2 2 0 012 2v42a2 2 0 01-2 2H28a2 2 0 01-2-2V24a2 2 0 '
+        '012-2z',
+        muted: true,
+      ),
+      InkStroke('M48 30a8 8 0 110 16 8 8 0 010-16z'),
+      InkStroke('M33 68c0-9 7-15 15-15c8 0 15 6 15 15'),
+    ],
+    wash:
+        'M28 22h40a2 2 0 012 2v42a2 2 0 01-2 2H28a2 2 0 01-2-2V24a2 2 0 '
+        '012-2z',
+  ),
+  // Rewards: a medal on its ribbon, not yet won.
+  medal(
+    <InkStroke>[
+      InkStroke('M34 12l12 30M62 12L50 42'),
+      InkStroke('M30 12h36'),
+      InkStroke('M48 40a21 21 0 110 42 21 21 0 010-42z'),
+      InkStroke('M48 48a13 13 0 110 26 13 13 0 010-26z', muted: true),
+    ],
+    wash: 'M48 40a21 21 0 110 42 21 21 0 010-42z',
+  ),
+  // A household: one house with a door and a window for each of two.
+  house(
+    <InkStroke>[
+      InkStroke('M12 44L48 14l36 30'),
+      InkStroke('M22 38v38a6 6 0 006 6h40a6 6 0 006-6V38'),
+      InkStroke('M42 82V66a6 6 0 0112 0v16', muted: true),
+      InkStroke(
+        'M28 50h8v8h-8zM60 50h8v8h-8z',
+        muted: true,
+      ),
+    ],
+    wash: 'M48 18L22 40v36a6 6 0 006 6h40a6 6 0 006-6V40z',
+  ),
+  // Habits: the day's dial with its ticks and nothing on it yet.
+  dial(
+    <InkStroke>[
+      InkStroke('M48 16a32 32 0 110 64 32 32 0 010-64z'),
+      InkStroke(
+        'M48 28L48 21M59 28.9L61.5 24.6M67.1 37L71.4 34.5M68 48L75 48M67.1 '
+        '59L71.4 61.5M59 67.1L61.5 71.4M48 68L48 75M37 67.1L34.5 71.4M28.9 '
+        '59L24.6 61.5M28 48L21 48M28.9 37L24.6 34.5M37 28.9L34.5 24.6',
+        muted: true,
+      ),
+      InkStroke('M48 41v14M41 48h14'),
+    ],
+    wash: 'M48 16a32 32 0 110 64 32 32 0 010-64z',
+  ),
+  // A habit's history: a clipboard of days with nothing on them.
+  clipboard(
+    <InkStroke>[
+      InkStroke(
+        'M24 18h48a8 8 0 018 8v52a8 8 0 01-8 8H24a8 8 0 01-8-8V26a8 8 0 '
+        '018-8z',
+      ),
+      InkStroke('M38 11h20a4 4 0 014 4v8H34v-8a4 4 0 014-4z'),
+      InkStroke(
+        'M28 40h3M38 40h28M28 54h3M38 54h22M28 68h3M38 68h26',
+        muted: true,
+      ),
+    ],
+    wash:
+        'M24 18h48a8 8 0 018 8v52a8 8 0 01-8 8H24a8 8 0 01-8-8V26a8 8 0 '
+        '018-8z',
+  ),
+  // Notes: a notebook and a lens to look through it.
+  notebook(
+    <InkStroke>[
+      InkStroke(
+        'M24 10h40a6 6 0 016 6v60a6 6 0 01-6 6H24a6 6 0 01-6-6V16a6 6 0 '
+        '016-6z',
+      ),
+      InkStroke('M30 10v72', muted: true),
+      InkStroke('M38 28h22M38 38h22M38 48h14', muted: true),
+      InkStroke('M70 54a13 13 0 110 26 13 13 0 010-26z'),
+      InkStroke('M79.5 76.5L88 85'),
+    ],
+    wash:
+        'M24 10h40a6 6 0 016 6v60a6 6 0 01-6 6H24a6 6 0 01-6-6V16a6 6 0 '
+        '016-6z',
+  ),
+  // Insights: two measures side by side, not yet enough of either.
+  chart(
+    <InkStroke>[
+      InkStroke('M12 14v62a4 4 0 004 4h70'),
+      InkStroke(
+        'M20 50C28 50 32 64 42 64C52 64 54 44 64 44C74 44 76 54 82 54',
+        muted: true,
+      ),
+      InkStroke('M20 62C28 62 30 40 40 40C50 40 52 56 62 56C72 56 72 32 82 32'),
+    ],
+    wash: 'M20 62C28 62 30 40 40 40C50 40 52 56 62 56C72 56 72 32 82 32V76H20z',
   );
 
   const InkArt(this.strokes, {required this.wash});
@@ -127,15 +289,14 @@ class InkArtView extends StatefulWidget {
     this.art, {
     super.key,
     this.size = 112,
-    this.wash,
-    this.style = inkArtStyle,
+    required this.wash,
   });
 
   final InkArt art;
   final double size;
-  // The place's wash, for [InkArtStyle.wash].
-  final Color? wash;
-  final InkArtStyle style;
+  // The place's hue wash, filled under the drawing's lines. Never a habit's
+  // colour: those mean habits.
+  final Color wash;
 
   // Drawings already drawn on this run, so a page reopened or a day revisited
   // shows them still.
@@ -191,7 +352,7 @@ class _InkArtViewState extends State<InkArtView>
               art: widget.art,
               ink: ink,
               muted: muted,
-              wash: widget.style == InkArtStyle.wash ? widget.wash : null,
+              wash: widget.wash,
               progress: _draw,
             ),
           ),
@@ -239,7 +400,7 @@ class _InkArtPainter extends CustomPainter {
   final InkArt art;
   final Color ink;
   final Color muted;
-  final Color? wash;
+  final Color wash;
   final Animation<double> progress;
 
   // The glyphs' 2-unit stroke on 24 units, kept near 2.5 pt at this size.
@@ -256,8 +417,7 @@ class _InkArtPainter extends CustomPainter {
     canvas
       ..save()
       ..scale(size.width / 96, size.height / 96);
-    final Color? wash = this.wash;
-    if (wash != null && t > washFrom) {
+    if (t > washFrom) {
       final double w = ((t - washFrom) / (1 - washFrom)).clamp(0, 1);
       canvas.drawPath(
         parsed.wash.shift(washOffset),
@@ -301,4 +461,78 @@ class _InkArtPainter extends CustomPainter {
       old.muted != muted ||
       old.wash != wash ||
       old.progress != progress;
+}
+
+// A place with nothing in it yet: its drawing, what is missing, how it fills,
+// and the action that fills it, centred on the page ground. Never a card or a
+// notice, so it reads as the page and not as a message on it.
+class InkEmpty extends StatelessWidget {
+  const InkEmpty({
+    super.key,
+    required this.art,
+    required this.wash,
+    this.title,
+    this.body,
+    this.action,
+  });
+
+  final InkArt art;
+  final Color wash;
+  final String? title;
+  final String? body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DialColors dial = DialColors.of(context);
+    // At large text the drawing gives the words the room.
+    final bool large = MediaQuery.textScalerOf(context).scale(16) > 24;
+    final String? title = this.title;
+    final String? body = this.body;
+    final Widget? action = this.action;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        DialSpace.xs,
+        DialSpace.xl,
+        DialSpace.xs,
+        DialSpace.l,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Column(
+            children: <Widget>[
+              InkArtView(art, size: large ? 84 : 112, wash: wash),
+              if (title != null) ...<Widget>[
+                const SizedBox(height: DialSpace.l),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: DialTypeScale.displayM.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+              if (body != null) ...<Widget>[
+                SizedBox(height: title == null ? DialSpace.l : 6),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: DialTypeScale.body.copyWith(color: dial.muted),
+                ),
+              ],
+              if (action != null) ...<Widget>[
+                const SizedBox(height: DialSpace.l),
+                action,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

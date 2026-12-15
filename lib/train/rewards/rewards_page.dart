@@ -47,10 +47,11 @@ class RewardsPage extends ConsumerWidget {
             view: v,
             today: today,
           ),
-          AsyncData<RewardsView?>() => const TrainNotice(
+          AsyncData<RewardsView?>() => TrainEmpty(
+            art: InkArt.medal,
+            hue: TrainColors.of(context).dusk,
             title: 'Nothing here yet',
             body: none,
-            icon: TrainIcon(TrainGlyph.medal),
           ),
           AsyncError<RewardsView?>() => const TrainNotice(
             title: 'Your record didn’t load',

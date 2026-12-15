@@ -12,8 +12,10 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/insights/after_event.dart';
 import 'package:tracker/insights/after_event_copy.dart';
@@ -748,7 +750,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
           ),
       ],
       const CardSectionLabel(InsightsPage.costsHeading),
-      if (costCards.isEmpty) costs.emptyBox(),
+      if (costCards.isEmpty) costs.emptyBox(context),
       for (int i = 0; i < shown; i++) costCards[i](i == 0 ? 0 : DialSpace.xs),
       // Always there: the drill-in also holds the refusals, the hours-after
       // note and, once settled, the Health card.
@@ -980,7 +982,7 @@ class InsightsCostsPage extends ConsumerWidget {
       children: <Widget>[
         const CardFoot(lede),
         if (view != null && result is InsightsComputed && vices != null)
-          ..._body(_Costs(result, vices), view)
+          ..._body(context, _Costs(result, vices), view)
         else
           const _MessageCard(InsightsPage.loadingLabel, busy: true),
         if (view?.health case final HealthState health
@@ -992,7 +994,11 @@ class InsightsCostsPage extends ConsumerWidget {
     );
   }
 
-  List<Widget> _body(_Costs costs, InsightsView view) => <Widget>[
+  List<Widget> _body(
+    BuildContext context,
+    _Costs costs,
+    InsightsView view,
+  ) => <Widget>[
     if (view.updating)
       const CardFoot(InsightsPage.updating)
     else if (view.hoursPending)
@@ -1002,7 +1008,7 @@ class InsightsCostsPage extends ConsumerWidget {
     if (costs.cards.isEmpty && costs.recovery.isEmpty)
       Padding(
         padding: const EdgeInsets.only(top: DialSpace.l),
-        child: costs.emptyBox(),
+        child: costs.emptyBox(context),
       ),
     for (final (int i, InsightCard card) in costs.cards.indexed)
       costs.card(card, top: i == 0 ? DialSpace.l : DialSpace.xs),
@@ -1305,9 +1311,15 @@ class _Costs {
     );
   }
 
-  Widget emptyBox() {
+  Widget emptyBox(BuildContext context) {
     final ({String title, String body, double? progress}) copy = emptyCopy();
-    return NotYetBox(copy.title, body: copy.body, progress: copy.progress);
+    return NotYetBox(
+      copy.title,
+      body: copy.body,
+      progress: copy.progress,
+      art: InkArt.chart,
+      wash: TrainColors.of(context).tide.wash,
+    );
   }
 
   String text(List<String> lastNight) {

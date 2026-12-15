@@ -450,8 +450,9 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
         onTick == null ? null : () => onTick(l);
     if (list == null) {
       return <Widget>[
-        TrainNotice(
-          icon: const TrainIcon(TrainGlyph.basket),
+        TrainEmpty(
+          art: InkArt.basket,
+          hue: TrainColors.of(context).sun,
           title: ShoppingWords.noPlanTitle,
           body: ShoppingWords.noPlanBody,
           action: 'Ask your coach for a plan',
@@ -461,8 +462,9 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     }
     if (list.isEmpty && list.covered == 0) {
       return <Widget>[
-        TrainNotice(
-          icon: const TrainIcon(TrainGlyph.basket),
+        TrainEmpty(
+          art: InkArt.basket,
+          hue: TrainColors.of(context).sun,
           title: ShoppingWords.nothingLeft,
           body: ShoppingWords.nothingLeftBody,
           action: 'Ask your coach for next week',
@@ -472,8 +474,8 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     }
     if (list.isEmpty) {
       return <Widget>[
-        TrainNotice(
-          icon: const TrainIcon(TrainGlyph.fridge),
+        TrainEmpty(
+          art: InkArt.basket,
           hue: TrainColors.of(context).leaf,
           title: ShoppingWords.allIn,
           body: ShoppingWords.allInBody,

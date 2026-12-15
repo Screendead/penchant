@@ -128,8 +128,9 @@ class _WeightPageState extends ConsumerState<WeightPage> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           )
         else if (series.isEmpty)
-          const TrainNotice(
-            icon: TrainIcon(TrainGlyph.scale),
+          TrainEmpty(
+            art: InkArt.scale,
+            hue: TrainColors.of(context).tide,
             title: WeightWords.none,
             body: WeightWords.noneBody,
           )

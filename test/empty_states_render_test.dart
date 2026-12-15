@@ -21,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/skins/themes/lava.dart';
@@ -100,55 +99,43 @@ const List<(String, Size, Brightness, double)> _looks =
       ('320-largest', Size(320, 568), Brightness.light, 3.1),
     ];
 
-// Every drawing in both styles, side by side, as the choice between them.
+// Every drawing, each in the wash of the place it stands for, as a contact
+// sheet.
 class _Sheet extends StatelessWidget {
   const _Sheet();
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);
-    Widget head(String text) => Expanded(
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TrainTypeScale.eyebrow.copyWith(color: dial.muted),
-      ),
-    );
+    final List<InkArt> all = InkArt.values;
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DialSpace.gutter),
+          padding: const EdgeInsets.all(DialSpace.s),
           child: Column(
             children: <Widget>[
-              const SizedBox(height: DialSpace.m),
-              Row(children: <Widget>[head('QUIET INK'), head('SOFT WASH')]),
-              for (final InkArt art in InkArt.values)
+              for (int row = 0; row < (all.length + 2) ~/ 3; row++)
                 Expanded(
                   child: Row(
                     children: <Widget>[
-                      for (final InkArtStyle style in InkArtStyle.values)
+                      for (int col = 0; col < 3; col++)
                         Expanded(
-                          child: Center(
-                            child: InkArtView(
-                              art,
-                              style: style,
-                              size: 112,
-                              wash: art == InkArt.talk
-                                  ? train.accent.wash
-                                  : train.sun.wash,
-                            ),
-                          ),
+                          child: row * 3 + col < all.length
+                              ? Center(
+                                  child: InkArtView(
+                                    all[row * 3 + col],
+                                    size: 104,
+                                    wash: _hueOf(
+                                      train,
+                                      all[row * 3 + col],
+                                    ).wash,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                     ],
                   ),
                 ),
-              Text(
-                'Food, meals, kitchen, spend, coach',
-                style: DialTypeScale.bodyS.copyWith(color: scheme.onSurface),
-              ),
-              const SizedBox(height: DialSpace.s),
             ],
           ),
         ),
@@ -156,6 +143,17 @@ class _Sheet extends StatelessWidget {
     );
   }
 }
+
+TrainHue _hueOf(TrainColors train, InkArt art) => switch (art) {
+  InkArt.talk ||
+  InkArt.dial ||
+  InkArt.clipboard ||
+  InkArt.notebook => train.accent,
+  InkArt.flag || InkArt.medal => train.dusk,
+  InkArt.scale || InkArt.photo || InkArt.chart => train.tide,
+  InkArt.house => train.leaf,
+  _ => train.sun,
+};
 
 Future<void> _pose(
   WidgetTester tester,
@@ -276,14 +274,17 @@ void main() {
     }
   }
 
-  for (final (String look, Brightness brightness) in <(String, Brightness)>[
-    ('light', Brightness.light),
-    ('dark', Brightness.dark),
-  ]) {
+  for (final (String look, Brightness brightness, PenchantTheme theme)
+      in <(String, Brightness, PenchantTheme)>[
+        ('light', Brightness.light, PenchantTheme.paper),
+        ('dark', Brightness.dark, PenchantTheme.paper),
+        ('terminal', Brightness.dark, terminalTheme),
+        ('lava', Brightness.dark, lavaTheme),
+      ]) {
     testWidgets('empty states, sheet, $look', (WidgetTester tester) async {
       await _pose(tester, const Size(390, 844), brightness, 1);
       final GlobalKey frame = GlobalKey();
-      await tester.pumpWidget(_app(frame, const _Sheet()));
+      await tester.pumpWidget(_app(frame, const _Sheet(), theme));
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
       await _shoot(tester, frame, 'sheet-$look');

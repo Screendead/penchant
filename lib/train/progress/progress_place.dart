@@ -136,12 +136,13 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
               child: const _Block(height: 220),
             );
     } else if (weeks.isEmpty) {
-      history = const TrainNotice(
+      history = TrainEmpty(
+        art: InkArt.flag,
+        hue: TrainColors.of(context).dusk,
         title: 'No sessions yet',
         body:
             'Your first session starts the history here. Trends draw in '
             'once there are two weeks to set side by side.',
-        icon: TrainIcon(TrainGlyph.flag),
       );
     } else {
       history = Column(

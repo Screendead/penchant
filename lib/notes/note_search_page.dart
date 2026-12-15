@@ -9,7 +9,9 @@ import 'package:tracker/deleted_habit_page.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/insights/insights_report.dart';
@@ -36,8 +38,9 @@ class NoteSearchPage extends ConsumerStatefulWidget {
   static const String emptyPrompt =
       'Type a word or two to find it in your entry notes, day notes and the '
       'answers to follow-up questions.';
-  static const String noNotes =
-      'No notes yet. Notes you add to entries and days are searched here.';
+  static const String noNotes = 'No notes yet';
+  static const String noNotesBody =
+      'Notes you add to entries and days are searched here.';
   static const String loading = 'Opening your notes';
   static const String failed = 'Your notes could not be read.';
   static const String retry = 'Try again';
@@ -272,7 +275,15 @@ class _NoteSearchPageState extends ConsumerState<NoteSearchPage> {
         _Message(text: NoteSearchPage.lockedLine(corpus.locked), small: true),
     ];
     if (corpus.notes.isEmpty) {
-      return <Widget>[_Message(text: NoteSearchPage.noNotes), ...locked];
+      return <Widget>[
+        InkEmpty(
+          art: InkArt.notebook,
+          wash: TrainColors.of(context).accent.wash,
+          title: NoteSearchPage.noNotes,
+          body: NoteSearchPage.noNotesBody,
+        ),
+        ...locked,
+      ];
     }
     if (queryWords(_query).isEmpty) {
       return <Widget>[

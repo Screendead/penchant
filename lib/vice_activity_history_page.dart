@@ -9,7 +9,9 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
@@ -274,7 +276,11 @@ class _ViceActivityHistoryPageState
           value: summaryValue,
         ),
         if (activityList.isEmpty)
-          const PageFootnote(ViceActivityHistoryPage.empty)
+          InkEmpty(
+            art: InkArt.clipboard,
+            wash: TrainColors.of(context).accent.wash,
+            title: ViceActivityHistoryPage.empty,
+          )
         else ...<Widget>[
           for (final (DateTime day, List<ViceActivity> entries) in days) ...[
             SectionLabel(

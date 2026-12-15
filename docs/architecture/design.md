@@ -153,16 +153,21 @@ a bar is simply full: nothing turns red and no line comments on it. `error` is o
 a plain `TrainNotice` above Save. Wide, the day's meals sit beside its nutrients, trends beside the list of nutrients,
 and saved foods beside the one chosen. `test/train_food_render_test.dart` draws every state.
 
-**Empty places** (`TrainEmpty` in `lib/train/ui/train_card.dart`): Food's day, Meals, Kitchen and Spend with nothing
-in them show a line drawing above the title, body and one outline action, centred on the page ground (not a notice);
-the coach's empty view has its own drawing above its title. The drawings are `InkArt` (`lib/design/ink_art.dart`):
-SVG paths on a 96-unit grid in the glyphs' language (round caps and joins, a 2.25-unit stroke), ink with details in
-muted ink, parsed once. `InkArtView` draws the strokes on in order over `DialMotion.daySweep` the first time each
-drawing is on screen in a run (a place mounted hidden waits until shown); after that, and under reduce motion, it is
-complete at once. It is excluded from semantics. `inkArtStyle` picks quiet ink (the default) or `wash`, which fills
-one shape of each drawing with the place's hue wash, offset like a second print pass. At large text the drawing
-shrinks (112 to 84 pt, the coach's 96 to 72). `test/empty_states_render_test.dart` draws every empty tab, a sheet of
-both styles and a 30 fps frame sequence of one drawing.
+**Empty places** (`InkEmpty` in `lib/design/ink_art.dart`; `TrainEmpty` in `lib/train/ui/train_card.dart` adds
+Train's outline button). A screen or tab with nothing in it shows a line drawing of its subject above its title, body
+and action, centred on the page ground (not a notice): Food's day, Meals, Kitchen, Spend, Shopping (no plan, nothing
+left, all in), Saved foods and the food sheet's list, Children, Progress with no sessions, Weight, Body photos,
+Rewards, Household before one is made, Habits with none, a habit's history and a deleted habit with no entries, Search
+notes with no notes, and the coach's empty view (its own layout). Insights' "What it costs" box with no finding
+carries the chart drawing inside its `NotYetBox`. Failures, offline banners and notices on a page with content keep
+`TrainNotice`. The drawings are `InkArt`: SVG paths (M L H V A C Z only, what `parseSvgPath` reads) on a 96-unit grid
+in the glyphs' language (round caps and joins, a 2.25-unit stroke), ink with details in muted ink, over one closed
+shape filled with the place's hue wash, offset like a second print pass; never a habit's colour. Parsed once.
+`InkArtView` draws the strokes on in order over `DialMotion.daySweep` the first time each drawing is on screen in a
+run (a place mounted hidden waits until shown); after that, and under reduce motion, it is complete at once. It is
+excluded from semantics. At large text the drawing shrinks (112 to 84 pt, the coach's 96 to 72, the Insights box's 80
+to 64). `test/empty_states_render_test.dart` draws every empty screen, a contact sheet of the drawings and a 30 fps
+frame sequence of one.
 
 **Numerals.** A number that is the subject of a screen (a countdown, a load, a heart rate, a stat) is a `TrainNumeral`:
 Red Hat Display Black with tabular figures at 88, 52 or 30 pt, its unit beside it in the Text face. A clock or a count

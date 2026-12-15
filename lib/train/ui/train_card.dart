@@ -195,78 +195,42 @@ class TrainNotice extends StatelessWidget {
   }
 }
 
-// A place with nothing in it yet: its drawing, what is missing, how it fills,
-// and the one action that fills it, centred on the page ground. Never a card
-// or a notice, so it reads as the page and not as a message on it.
+// A Train place with nothing in it yet: [InkEmpty] in the place's hue, with
+// the one action that fills it as an outline button.
 class TrainEmpty extends StatelessWidget {
   const TrainEmpty({
     super.key,
     required this.art,
-    required this.title,
-    required this.body,
-    this.hue,
+    required this.hue,
+    this.title,
+    this.body,
     this.action,
     this.onAction,
   });
 
   final InkArt art;
-  final String title;
-  final String body;
-  // The place's hue, washed under the drawing in InkArtStyle.wash.
-  final TrainHue? hue;
+  final TrainHue hue;
+  final String? title;
+  final String? body;
   final String? action;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final DialColors dial = DialColors.of(context);
-    // At large text the drawing gives the words the room.
-    final bool large = MediaQuery.textScalerOf(context).scale(16) > 24;
     final String? action = this.action;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        DialSpace.xs,
-        DialSpace.xl,
-        DialSpace.xs,
-        DialSpace.l,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: Column(
-            children: <Widget>[
-              InkArtView(art, size: large ? 84 : 112, wash: hue?.wash),
-              const SizedBox(height: DialSpace.l),
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: DialTypeScale.displayM.copyWith(
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: DialTypeScale.body.copyWith(color: dial.muted),
-              ),
-              if (action != null) ...<Widget>[
-                const SizedBox(height: DialSpace.l),
-                TrainButton(
-                  label: action,
-                  onPressed: onAction,
-                  kind: TrainButtonKind.outline,
-                  expand: false,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return InkEmpty(
+      art: art,
+      wash: hue.wash,
+      title: title,
+      body: body,
+      action: action == null
+          ? null
+          : TrainButton(
+              label: action,
+              onPressed: onAction,
+              kind: TrainButtonKind.outline,
+              expand: false,
+            ),
     );
   }
 }
