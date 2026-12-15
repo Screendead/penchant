@@ -450,6 +450,13 @@ void main() {
       await tapFan(wedgeMiddle(k, n), FanGeometry.inner + 3);
       expect(chosen, <String>[wedges[k]], reason: 'wedge $k');
     }
+    // Between a wedge's straight inner edge and the arc it replaced: the
+    // middle of the edge sits at inner * cos(pi / n), inside the arc.
+    for (int k = 0; k < n; k++) {
+      chosen.clear();
+      await tapFan(wedgeMiddle(k, n), FanGeometry.inner * cos(pi / n) + 2);
+      expect(chosen, <String>[wedges[k]], reason: 'strip of wedge $k');
+    }
     // Where a square hub's corners reached over the wedges.
     for (int k = 0; k < 4; k++) {
       final double angle = pi / 4 + k * pi / 2;

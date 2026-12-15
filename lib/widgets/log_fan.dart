@@ -788,11 +788,9 @@ class _WedgeState extends State<_Wedge> {
               color: scheme.surface,
             ),
             // Inside the clip, so the detector's mouse region takes no hits
-            // outside the wedge. A straight inner edge is painted past the
-            // arc, so there the clip only bounds hits: they stay the arc's.
+            // outside the wedge.
             child: ClipPath(
-              clipper: _WedgeClipper(index, count, scale),
-              clipBehavior: square ? Clip.none : Clip.antiAlias,
+              clipper: _WedgeClipper(index, count, scale, straight: square),
               child: FocusableActionDetector(
                 actions: <Type, Action<Intent>>{
                   ActivateIntent: CallbackAction<ActivateIntent>(
@@ -971,19 +969,27 @@ class _HaloPainter extends CustomPainter {
 }
 
 class _WedgeClipper extends CustomClipper<Path> {
-  _WedgeClipper(this.index, this.count, this.scale);
+  _WedgeClipper(this.index, this.count, this.scale, {required this.straight});
 
   final int index;
   final int count;
   final double scale;
+  final bool straight;
 
   @override
-  Path getClip(Size size) =>
-      wedgePath(index, count, scale).shift(size.center(Offset.zero));
+  Path getClip(Size size) => wedgePath(
+    index,
+    count,
+    scale,
+    straight: straight,
+  ).shift(size.center(Offset.zero));
 
   @override
   bool shouldReclip(_WedgeClipper old) =>
-      old.index != index || old.count != count || old.scale != scale;
+      old.index != index ||
+      old.count != count ||
+      old.scale != scale ||
+      old.straight != straight;
 }
 
 class _WedgePainter extends CustomPainter {

@@ -99,8 +99,8 @@ beside the coach. It has up to eight wedges: the habits, More when they do not f
 (`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `training.md`
 Weigh-ins), then Food in ink, which opens `showFoodSheet`; Say it is the hub, about now or, under its own switch, earlier
 days (`claude-features.md`). Under a skin with no curves (`skinSquare`, Terminal) the wedges' inner edges are chords and
-the hub is the fan's polygon on their inner corners, so its side is their line; it takes taps only inside that shape,
-and each wedge still only inside its arc (`wedgePath(straight:)` changes paint, never the clip). Weight takes a wedge rather than a place in a sheet: a wedge is one tap, and the eight still
+the hub is the fan's polygon on their inner corners, so its side is their line; hub and wedges each take taps only
+inside the shape they paint (`wedgePath(straight:)`). Weight takes a wedge rather than a place in a sheet: a wedge is one tap, and the eight still
 leave five for habits beside Workout and Food (four and More past that). Workout opens `WorkoutSheet`
 (`lib/train/home/workout_sheet.dart`), which offers what Train's home already does (`TrainActions`): each of today's
 sessions still to do, to start or mark done without the player; an owed one to make up; the movement snack while the
