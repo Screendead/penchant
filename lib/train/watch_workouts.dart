@@ -16,14 +16,16 @@ abstract interface class WatchWorkouts {
   Future<bool> requestAccess({bool ask = true});
 
   /// Makes the scheduled set exactly [sessions]: earlier ones not in it are
-  /// removed. Does nothing until access is allowed.
-  Future<void> scheduleWeek(
+  /// removed. Does nothing until access is allowed. Says what happened.
+  Future<WatchSchedule> scheduleWeek(
     List<ScheduledSession> sessions, {
     required int hrMax,
     required CardioActivity cardio,
   });
 
-  /// WorkoutKit's preview sheet, with its button to send it to the Watch.
+  /// WorkoutKit's preview sheet, with its button to add it to the Watch;
+  /// completes when the person closes it. WorkoutKit does not say whether
+  /// they added it.
   Future<void> preview(
     ScheduledSession session, {
     required int hrMax,
@@ -32,6 +34,91 @@ abstract interface class WatchWorkouts {
 
   /// [ScheduledSession.id] of sessions finished on the Watch since [since].
   Future<Set<String>> completedIds(DateTime since);
+}
+
+enum WatchScheduleOutcome {
+  /// WorkoutKit's scheduler is not on this iPhone.
+  unsupported,
+
+  /// Penchant may not add workouts to the Workout app.
+  notAllowed,
+
+  /// The week was handed to the scheduler: see [WatchSchedule.held].
+  scheduled,
+
+  /// The channel failed.
+  failed,
+}
+
+/// What the last [WatchWorkouts.scheduleWeek] did. WorkoutKit's scheduler
+/// reports nothing per workout, so [held] is how many of the sessions it
+/// holds afterwards: that proves this iPhone has them, not that the Watch
+/// does.
+@immutable
+class WatchSchedule {
+  const WatchSchedule(
+    this.outcome, {
+    this.sent = 0,
+    this.built = 0,
+    this.wanted = 0,
+    this.held = 0,
+  });
+
+  /// The native side's map (ios/Runner/WorkoutChannel.swift, scheduleWeek).
+  factory WatchSchedule.fromWire(Object? raw) {
+    if (raw is! Map) return const WatchSchedule(WatchScheduleOutcome.failed);
+    int count(String key) => switch (raw[key]) {
+      final int n when n >= 0 => n,
+      _ => 0,
+    };
+    return WatchSchedule(
+      switch (raw['outcome']) {
+        'unsupported' => WatchScheduleOutcome.unsupported,
+        'notAuthorised' => WatchScheduleOutcome.notAllowed,
+        'scheduled' => WatchScheduleOutcome.scheduled,
+        _ => WatchScheduleOutcome.failed,
+      },
+      sent: count('sent'),
+      built: count('built'),
+      wanted: count('wanted'),
+      held: count('held'),
+    );
+  }
+
+  final WatchScheduleOutcome outcome;
+
+  /// Sessions sent, snacks left out.
+  final int sent;
+
+  /// Of them, those the Workout app can run.
+  final int built;
+
+  /// Of those, the most the scheduler takes at once.
+  final int wanted;
+
+  /// Of those, how many the scheduler holds afterwards.
+  final int held;
+
+  /// Every session sent is with the scheduler.
+  bool get complete =>
+      outcome == WatchScheduleOutcome.scheduled && held == sent;
+
+  /// Everything the scheduler could take, it holds: sending the same week
+  /// again would change nothing.
+  bool get settled =>
+      outcome == WatchScheduleOutcome.scheduled && held == wanted;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WatchSchedule &&
+      other.outcome == outcome &&
+      other.sent == sent &&
+      other.built == built &&
+      other.wanted == wanted &&
+      other.held == held;
+
+  @override
+  int get hashCode => Object.hash(outcome, sent, built, wanted, held);
 }
 
 final Provider<WatchWorkouts?> watchWorkoutsProvider = Provider<WatchWorkouts?>(
@@ -64,17 +151,19 @@ class MethodChannelWatchWorkouts implements WatchWorkouts {
       false;
 
   @override
-  Future<void> scheduleWeek(
+  Future<WatchSchedule> scheduleWeek(
     List<ScheduledSession> sessions, {
     required int hrMax,
     required CardioActivity cardio,
-  }) => _channel.invokeMethod<void>('scheduleWeek', <String, Object?>{
-    'sessions': <Map<String, Object?>>[
-      for (final ScheduledSession s in sessions)
-        if (s.plan.kind != SessionKind.snack)
-          watchSessionMap(s, hrMax: hrMax, cardio: cardio),
-    ],
-  });
+  }) async => WatchSchedule.fromWire(
+    await _channel.invokeMethod<Object?>('scheduleWeek', <String, Object?>{
+      'sessions': <Map<String, Object?>>[
+        for (final ScheduledSession s in sessions)
+          if (s.plan.kind != SessionKind.snack)
+            watchSessionMap(s, hrMax: hrMax, cardio: cardio),
+      ],
+    }),
+  );
 
   @override
   Future<void> preview(

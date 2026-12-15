@@ -21,6 +21,7 @@ class TrainWatchState {
     this.asked = false,
     this.allowed = false,
     this.completed = const <String>{},
+    this.schedule,
   });
 
   /// iOS 17 or later with WorkoutKit's scheduler.
@@ -34,16 +35,21 @@ class TrainWatchState {
   /// [ScheduledSession.id] of sessions finished on the Watch lately.
   final Set<String> completed;
 
+  /// What the last scheduling of the coming week did; null before one ran.
+  final WatchSchedule? schedule;
+
   TrainWatchState copyWith({
     bool? available,
     bool? asked,
     bool? allowed,
     Set<String>? completed,
+    WatchSchedule? schedule,
   }) => TrainWatchState(
     available: available ?? this.available,
     asked: asked ?? this.asked,
     allowed: allowed ?? this.allowed,
     completed: completed ?? this.completed,
+    schedule: schedule ?? this.schedule,
   );
 }
 
@@ -149,7 +155,8 @@ class TrainWatch extends Notifier<TrainWatchState> {
     }
   }
 
-  /// WorkoutKit's preview of [session]; false when it could not be shown.
+  /// WorkoutKit's preview of [session], once the person has closed it;
+  /// false when it could not be shown. Whether they tapped Add is not known.
   Future<bool> preview(ScheduledSession session) async {
     final WatchWorkouts? watch = ref.read(watchWorkoutsProvider);
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
@@ -242,12 +249,21 @@ class TrainWatch extends Notifier<TrainWatchState> {
     // Finished ones first: scheduling drops past plans no longer listed, and
     // their "complete" marks with them.
     await refreshCompleted();
+    WatchSchedule done;
     try {
-      await watch.scheduleWeek(sessions, hrMax: max, cardio: profile.cardio);
-      _sent = signature;
+      done = await watch.scheduleWeek(
+        sessions,
+        hrMax: max,
+        cardio: profile.cardio,
+      );
     } on PlatformException catch (e, stack) {
       reportError(e, stack, context: 'while scheduling Watch workouts');
+      done = const WatchSchedule(WatchScheduleOutcome.failed);
     }
+    // A week the scheduler did not take all it could of is tried again at
+    // the next change.
+    if (done.settled) _sent = signature;
+    if (ref.mounted) state = state.copyWith(schedule: done);
   }
 }
 

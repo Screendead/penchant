@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/live/live_heart.dart';
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_words.dart';
 import 'package:tracker/train/ui/train_heart_chart.dart' as chart;
@@ -39,6 +40,27 @@ enum WatchLink {
     WatchLink.unsupported => 'Heart rate isn’t live on this iPhone',
     WatchLink.failed => 'Your Watch didn’t start, so heart rate isn’t live',
     WatchLink.lost => 'Your Watch stopped, so heart rate isn’t live',
+  };
+}
+
+/// What the player says, in place of [WatchLink.failed]'s line, when it
+/// knows why the Watch did not start.
+extension LiveStartProblemWords on LiveStartProblem {
+  String get words => switch (this) {
+    LiveStartProblem.noAnswer =>
+      'Your Watch didn’t answer. Unlock it, open Penchant on it, and try '
+          'again.',
+    LiveStartProblem.notLaunched =>
+      'Penchant didn’t open on your Watch. Unlock it, keep it near, and try '
+          'again.',
+    LiveStartProblem.phoneHealth =>
+      'Health didn’t allow workouts. Allow Penchant in the Health app, under '
+          'Sharing, Apps.',
+    LiveStartProblem.watchHealth =>
+      'Allow Health on your Watch: open Penchant on it, then try again.',
+    LiveStartProblem.watchFailed =>
+      'Your Watch couldn’t begin the workout. Try again; if it keeps '
+          'failing, restart your Watch and iPhone.',
   };
 }
 

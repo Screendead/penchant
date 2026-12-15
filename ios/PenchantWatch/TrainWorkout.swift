@@ -132,6 +132,7 @@ final class TrainWorkout: NSObject, ObservableObject {
     guard await authorised() else {
       face = nil
       problem = .health
+      failed("health", meta)
       return
     }
     do {
@@ -157,6 +158,36 @@ final class TrainWorkout: NSObject, ObservableObject {
       session?.end()
       drop()
       problem = .failed
+      failed("failed", meta)
+    }
+  }
+
+  // Tells the iPhone that the start it asked for (startWatchApp) did not
+  // begin, so its player says why instead of waiting out its deadline. No
+  // session exists to mirror, so WatchConnectivity carries it: a message while
+  // the iPhone is reachable, else a user info, which the iPhone ignores once
+  // stale. An iPhone app from before this drops the key.
+  private func failed(_ why: String, _ meta: TrainActive) {
+    guard meta.by == "phone", WCSession.isSupported() else { return }
+    var message = LiveMessage(.failed)
+    message.id = meta.id
+    message.why = why
+    message.at = Date().timeIntervalSince1970
+    let payload: [String: Any] = [LiveMessage.failedKey: message.data]
+    Task { @MainActor in
+      let link = WCSession.default
+      // Opened by the iPhone, the app may still be activating its session.
+      for _ in 0..<30 where link.activationState != .activated {
+        try? await Task.sleep(nanoseconds: 100_000_000)
+      }
+      guard link.activationState == .activated else { return }
+      guard link.isReachable else {
+        link.transferUserInfo(payload)
+        return
+      }
+      link.sendMessage(payload, replyHandler: nil) { _ in
+        DispatchQueue.main.async { link.transferUserInfo(payload) }
+      }
     }
   }
 

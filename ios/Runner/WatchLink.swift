@@ -314,11 +314,16 @@ struct WatchSeen: Codable, Equatable {
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
       if let data = message[LiveMessage.markKey] as? Data { LiveWorkoutChannel.marked(data) }
       if let data = message[LiveMessage.stateKey] as? Data { LiveWorkoutChannel.marked(data) }
+      if let data = message[LiveMessage.failedKey] as? Data { LiveWorkoutChannel.failed(data) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
       if let ended = userInfo[LiveMessage.endedKey] as? Data {
         LiveWorkoutChannel.ended(ended)
+        return
+      }
+      if let failed = userInfo[LiveMessage.failedKey] as? Data {
+        LiveWorkoutChannel.failed(failed)
         return
       }
       guard let message = WatchMessage(dictionary: userInfo) else { return }
