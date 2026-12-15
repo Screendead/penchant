@@ -77,6 +77,24 @@ const List<String> checkInContentFields = <String>[
   'answeredVia',
 ];
 
+// A mood log or an unanswered prompt (lib/data/mood.dart). Born sealed.
+const List<String> moodContentFields = <String>[
+  'kind',
+  'feelings',
+  'cantSay',
+  'span',
+  'day',
+  'about',
+  'via',
+  'prompted',
+  'promptKind',
+  'promptedAt',
+  'odds',
+  'activity',
+  'vocab',
+  'zone',
+];
+
 // Train's profile and logged sessions (lib/data/training.dart). Born sealed.
 const List<String> trainingProfileContentFields = <String>[
   'gate',
@@ -126,6 +144,7 @@ const Map<String, List<String>> contentFields = <String, List<String>>{
   'dayNotes': dayNoteContentFields,
   'urges': urgeContentFields,
   'checkIns': checkInContentFields,
+  'moods': moodContentFields,
   'trainingProfiles': trainingProfileContentFields,
   'trainingSessions': trainingSessionContentFields,
 };
@@ -194,6 +213,7 @@ const Set<String> bornSealedCollections = <String>{
   'dayNotes',
   'urges',
   'checkIns',
+  'moods',
   'trainingProfiles',
   'trainingSessions',
   'coachState',

@@ -12,6 +12,8 @@ import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/activity_triggers.dart';
 import 'package:tracker/data/check_in.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/data/mood.dart';
+import 'package:tracker/mood/mood_display.dart' show describeMoodLog;
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/data/urge.dart';
@@ -75,6 +77,12 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         name: 'penchant-check-ins-$stamp.csv',
         mimeType: 'text/csv',
         contents: exportCheckInsCsv(data),
+      ),
+    if (data.moods.isNotEmpty)
+      ExportFile(
+        name: 'penchant-moods-$stamp.csv',
+        mimeType: 'text/csv',
+        contents: exportMoodsCsv(data),
       ),
     if (data.trainingSessions.isNotEmpty)
       ExportFile(
@@ -610,6 +618,92 @@ String exportCheckInsCsv(AccountData data) {
   return csv.toString();
 }
 
+const List<String> moodsCsvHeader = <String>[
+  'time',
+  'mood_id',
+  'kind',
+  'feelings',
+  'family_1',
+  'word_1',
+  'strength_1',
+  'touch_x_1',
+  'touch_y_1',
+  'family_2',
+  'word_2',
+  'strength_2',
+  'touch_x_2',
+  'touch_y_2',
+  'cant_say',
+  'span',
+  'day',
+  'about',
+  'via',
+  'prompted',
+  'prompt_kind',
+  'prompted_at',
+  'odds',
+  'entry_id',
+  'vocabulary',
+  'time_zone',
+];
+
+// One row per mood log or unanswered prompt, oldest first, ids as stored and
+// the feelings in words. One that would not open keeps its time and leaves
+// the rest blank; the JSON keeps its envelope.
+String exportMoodsCsv(AccountData data) {
+  final List<StoredDocument> moods = List<StoredDocument>.of(data.moods)
+    ..sort((a, b) => _sortKey(a).compareTo(_sortKey(b)));
+  final StringBuffer csv = StringBuffer()..write(_csvRow(moodsCsvHeader));
+  for (final StoredDocument mood in moods) {
+    final bool opened = !mood.data.containsKey(sealedField);
+    final MoodContent? content = opened
+        ? MoodContent.read(<String, Object?>{...mood.data})
+        : null;
+    final MoodLog? log = content is MoodLog ? content : null;
+    final MoodMiss? miss = content is MoodMiss ? content : null;
+    List<Object?> feeling(int i) {
+      final MoodFeeling? f = log == null || i >= log.feelings.length
+          ? null
+          : log.feelings[i];
+      return <Object?>[
+        f?.family,
+        f?.word,
+        f?.strength,
+        f?.touch?.x,
+        f?.touch?.y,
+      ];
+    }
+
+    csv.write(
+      _csvRow(<Object?>[
+        _plain(mood.data['createdAt']),
+        mood.id,
+        switch (content) {
+          MoodLog() => MoodRecordKind.log.name,
+          MoodMiss() => MoodRecordKind.unanswered.name,
+          null => null,
+        },
+        log == null ? null : describeMoodLog(log),
+        ...feeling(0),
+        ...feeling(1),
+        log?.cantSay,
+        log?.span.name,
+        log?.day,
+        log?.about.join('; '),
+        log?.via.name,
+        log?.prompted,
+        (log?.promptKind ?? miss?.promptKind)?.name,
+        _plain(log?.promptedAt ?? miss?.promptedAt),
+        log?.odds ?? miss?.odds,
+        log?.activityID,
+        log?.vocab,
+        content?.zone,
+      ]),
+    );
+  }
+  return csv.toString();
+}
+
 const List<String> trainingSessionsCsvHeader = <String>[
   'time',
   'session_id',
@@ -694,6 +788,7 @@ String exportJson(AccountData data, DateTime exportedAt) {
     'dayNotes': documents(data.dayNotes),
     'urges': documents(data.urges),
     'checkIns': documents(data.checkIns),
+    'moods': documents(data.moods),
     'trainingProfiles': documents(data.trainingProfiles),
     'trainingSessions': documents(data.trainingSessions),
     'coachState': documents(data.coachState),

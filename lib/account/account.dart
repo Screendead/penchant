@@ -18,6 +18,7 @@ class AccountData {
     this.dayNotes = const <StoredDocument>[],
     this.urges = const <StoredDocument>[],
     this.checkIns = const <StoredDocument>[],
+    this.moods = const <StoredDocument>[],
     this.trainingProfiles = const <StoredDocument>[],
     this.trainingSessions = const <StoredDocument>[],
     this.coachState = const <StoredDocument>[],
@@ -37,6 +38,7 @@ class AccountData {
   final List<StoredDocument> dayNotes;
   final List<StoredDocument> urges;
   final List<StoredDocument> checkIns;
+  final List<StoredDocument> moods;
   final List<StoredDocument> trainingProfiles;
   final List<StoredDocument> trainingSessions;
   final List<StoredDocument> coachState;
@@ -140,6 +142,7 @@ class Account {
     'dayNotes',
     'urges',
     'checkIns',
+    'moods',
     'trainingProfiles',
     'trainingSessions',
     'coachState',
@@ -298,6 +301,7 @@ class Account {
       dayNotes: await _readOwned('dayNotes', uid),
       urges: await _readOwned('urges', uid),
       checkIns: await _readOwned('checkIns', uid),
+      moods: await _readOwned('moods', uid),
       trainingProfiles: await _readOwned('trainingProfiles', uid),
       trainingSessions: await _readOwned('trainingSessions', uid),
       coachState: await _readOwned('coachState', uid),

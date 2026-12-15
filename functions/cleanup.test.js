@@ -347,7 +347,7 @@ describe('sweepHouseholds', () => {
 });
 
 describe('OWNED_COLLECTIONS', () => {
-  it('names every collection of owned documents, day notes, check-ins, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans, food shops and children included', () => {
+  it('names every collection of owned documents, day notes, check-ins, moods, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans, food shops and children included', () => {
     assert.deepEqual([...OWNED_COLLECTIONS].sort(), [
       'activities',
       'checkIns',
@@ -360,6 +360,7 @@ describe('OWNED_COLLECTIONS', () => {
       'kitchenItems',
       'mealPlans',
       'meals',
+      'moods',
       'trainingProfiles',
       'trainingSessions',
       'urges',
