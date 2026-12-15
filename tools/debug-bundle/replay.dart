@@ -21,6 +21,7 @@ import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/widgets/app_menu_bar.dart' show tallyOrder;
 import 'package:tracker/widgets/day_dial.dart';
 
@@ -93,6 +94,12 @@ List<String> jsonDiff(
   return out;
 }
 
+/// Settling a finished plan cancels its notifications; here there are none.
+class _NoNotifications implements NudgeScheduler {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
 class _FixedToday extends Today {
   _FixedToday(this._day);
 
@@ -129,6 +136,7 @@ Future<ExperimentSuggestion?> replaySuggestion(
   final ProviderContainer container = ProviderContainer(
     overrides: <Override>[
       todayProvider.overrideWith(() => _FixedToday(insights.inputs.today)),
+      nudgeSchedulerProvider.overrideWithValue(_NoNotifications()),
       experimentFileProvider.overrideWithValue(
         _MemoryExperimentFile(b.experiments ?? ExperimentStore.empty),
       ),

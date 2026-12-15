@@ -1,13 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/account/account.dart';
+import 'package:tracker/account/account_copy.dart';
+import 'package:tracker/account/export.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/diagnostics/diagnostics_page.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
@@ -65,6 +70,25 @@ class _MemoryExperimentFile implements ExperimentFile {
 
   @override
   Future<void> save(ExperimentStore next) async => store = next;
+}
+
+/// Shares nothing: notes what it was handed and whether the file was there.
+class _StagedShare implements ExportShare {
+  final List<ExportFile> sent = <ExportFile>[];
+  bool existedWhenShared = false;
+  String? contents;
+
+  @override
+  Future<void> share(
+    List<ExportFile> files, {
+    Rect? origin,
+    String subject = AccountCopy.exportSubject,
+  }) async {
+    sent.addAll(files);
+    final File file = File(files.single.path!);
+    existedWhenShared = file.existsSync();
+    contents = file.readAsStringSync();
+  }
 }
 
 final List<Vice> _vices = <Vice>[
@@ -207,8 +231,13 @@ void main() {
     expect(made.$1.events, isNotEmpty);
     expect(made.$1.archived, 'water');
 
+    // To run tools/debug-bundle/replay_test.dart on a synthetic bundle.
+    const String writeTo = String.fromEnvironment('WRITE_BUNDLE');
+    if (writeTo.isNotEmpty) File(writeTo).writeAsStringSync(text);
+
     final LoadedBundle b = LoadedBundle.decode(text);
     expect(b.failedSections, isEmpty);
+    expect(exportCsv(b.accountData), contains('coffee'));
 
     // What the engine was given comes back whole.
     final EngineInputs inputs = b.engineInputs!;
@@ -258,6 +287,103 @@ void main() {
     // And the report for the console says the same.
     final String report = await describeReplay(b);
     expect(report, contains('Same report as the phone.'));
+  });
+
+  test('with no Insights report it says so at once', () async {
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        ...insightsOverrides(
+          health: FakeHealthSource(),
+          uid: (Ref ref) => ownerID,
+        ),
+        healthConnectedProvider.overrideWith((ref) async => false),
+        experimentFileProvider.overrideWithValue(_MemoryExperimentFile()),
+        accountProvider.overrideWithValue(FakeAccount()),
+        diagSectionsProvider.overrideWithValue(
+          fullSections
+              .where((DiagSection s) => s.id == '${diagFullPrefix}insights')
+              .toList(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final Stopwatch took = Stopwatch()..start();
+    final DiagBundle bundle = await collectDiagBundle(
+      container,
+      DiagScope.full,
+    );
+    expect(took.elapsed, lessThan(const Duration(seconds: 10)));
+    expect(bundle.sections['${diagFullPrefix}insights'], <String, Object?>{
+      'computed': false,
+      'health': 'HealthNotConnected',
+    });
+  });
+
+  testWidgets('Send shares a staged file and removes it once sent', (
+    WidgetTester tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final Directory temp = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('diag-send'),
+    ))!;
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final _StagedShare share = _StagedShare();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          diagBundleFilesProvider.overrideWithValue(
+            DiagBundleFiles(temp: () async => temp),
+          ),
+          exportShareProvider.overrideWithValue(share),
+          packageInfoProvider.overrideWith(
+            (ref) async => PackageInfo(
+              appName: 'Penchant',
+              packageName: 'penchant',
+              version: '1.0.0',
+              buildNumber: '7',
+            ),
+          ),
+          diagSectionsProvider.overrideWithValue(<DiagSection>[
+            DiagSection(id: 'build', collect: (_) async => 1),
+            DiagSection(
+              id: '${diagFullPrefix}journal',
+              scope: DiagScope.full,
+              collect: (_) async => <String>['an entry'],
+            ),
+          ]),
+        ],
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: const DiagnosticsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(DiagnosticsPage.full));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(DiagnosticsPage.sendLabel));
+    for (int i = 0; i < 100 && share.sent.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    final ExportFile file = share.sent.single;
+    expect(file.name, endsWith('-full.json'));
+    expect(file.path, startsWith(temp.path));
+    expect(share.existedWhenShared, isTrue);
+    final DiagBundle sent = DiagBundle.decode(share.contents!);
+    expect(sent.scope, DiagScope.full);
+    expect(sent.sections['${diagFullPrefix}journal'], <Object?>['an entry']);
+    // On iOS the sheet answers once the transfer is done.
+    for (int i = 0; i < 100 && File(file.path!).existsSync(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(File(file.path!).existsSync(), isFalse);
   });
 
   test('a State only bundle holds no Full section', () async {

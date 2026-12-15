@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:tracker/account/account.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart';
 import 'package:tracker/data/sealed.dart';
@@ -60,6 +61,32 @@ class LoadedBundle {
       } when (e.value! as Map<Object?, Object?>).length == 1)
         e.key: type,
   };
+
+  List<StoredDocument> _stored(String collection) => <StoredDocument>[
+    for (final BundleDocument d in documents[collection] ?? <BundleDocument>[])
+      (id: d.id, data: d.data),
+  ];
+
+  /// Every document as [Account.fetchData] would give it (no photos, no
+  /// household), for the export's own writers: `exportJson`, `exportCsv`
+  /// and the rest read a bundle as they read an export.
+  AccountData get accountData => AccountData(
+    vices: _stored('vices'),
+    activities: _stored('activities'),
+    dayNotes: _stored('dayNotes'),
+    urges: _stored('urges'),
+    checkIns: _stored('checkIns'),
+    trainingProfiles: _stored('trainingProfiles'),
+    trainingSessions: _stored('trainingSessions'),
+    coachState: _stored('coachState'),
+    coachMessages: _stored('coachMessages'),
+    meals: _stored('meals'),
+    weighIns: _stored(weighInsCollection),
+    kitchenItems: _stored(kitchenItemsCollection),
+    mealPlans: _stored(mealPlansCollection),
+    foodSpend: _stored(foodSpendCollection),
+    dependents: _stored(dependentsCollection),
+  );
 
   /// A document opened in the bundle passes its fields as opened; one that
   /// would not open on the phone keeps its envelope and parses as locked.

@@ -124,11 +124,15 @@ Future<Object?> _healthDaily(DiagContext c) async {
   return text == null ? null : jsonDecode(text);
 }
 
-bool _settled(AsyncValue<InsightsView> v) => switch (v.value) {
-  final InsightsView view =>
-    !view.updating && !view.hoursPending && view.result != null,
-  null => false,
-};
+/// Whether Insights has finished: an error, or a view neither updating nor
+/// waiting for hours-after, whose result is null when there is no report
+/// (no Health, a locked phone, the Mac).
+bool _settled(AsyncValue<InsightsView> v) =>
+    v.hasError ||
+    switch (v.value) {
+      final InsightsView view => !view.updating && !view.hoursPending,
+      null => false,
+    };
 
 /// What the Insights engine was last given and made: the run the page
 /// shows, or, when this launch has none, the one opening Insights makes.
@@ -209,6 +213,9 @@ void diagKeepCoachRequest(String uid, Map<String, Object?> request) {
     },
   );
 }
+
+/// Forgets the kept coach request: at sign-out and deletion.
+void diagForgetCoachRequest() => _lastCoachRequest = null;
 
 Future<Object?> _coachRequest(DiagContext c) async {
   final ({String uid, DateTime at, Map<String, Object?> request})? last =

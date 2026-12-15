@@ -77,10 +77,16 @@ class InsightsSession {
     return null;
   }
 
-  /// For a Full debug bundle, the run the page shows: the newest computed
-  /// with hours-after samples, else the newest computed.
+  /// For a Full debug bundle, the run the page shows: the one behind
+  /// [lastView], else the newest computed with hours-after samples, else the
+  /// newest computed.
   (EngineInputs, InsightsComputed)? get lastComputed {
     (EngineInputs, InsightsComputed)? daily;
+    for (final (EngineInputs inputs, InsightsResult result) in _results) {
+      if (result is InsightsComputed && identical(result, lastView?.result)) {
+        return (inputs, result);
+      }
+    }
     for (final (EngineInputs inputs, InsightsResult result)
         in _results.reversed) {
       if (result is! InsightsComputed) continue;

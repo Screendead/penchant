@@ -122,7 +122,8 @@ app reads it:
 - `full.healthDaily`: the sealed Health daily store as it holds it, every metric (Train's included) by day.
 - `full.insights`: what the Insights engine was last given and made (`lib/diagnostics/insights_capture.dart`): the
   session's run the page shows (`InsightsSession.lastComputed`: with hours-after samples, else the daily one), or, when
-  this launch has none, the run opening Insights makes, waited for up to 90 s. `inputs` is `EngineInputs` whole: the
+  this launch has none, the run opening Insights makes, waited for up to 90 s or until Insights has no report to make
+(no Health, a locked phone, the Mac: `computed: false` with the Health state's name). `inputs` is `EngineInputs` whole: the
   journal's uses (habit, time, amount, tags, urge, how logged; never a note), Health daily values, the hours-after
   samples (time in bed included, which no device file keeps), calendar events as start, end and number of people,
   reminders and training outcomes, place stays as place number and times, the rough location, day tags and check-ins.
@@ -133,11 +134,12 @@ app reads it:
 - `full.settings`: every shared_preferences value as it is.
 - `full.coachRequest`: the newest coach request this launch sent (`diagKeepCoachRequest` in `lib/train/coach/talk.dart`,
   memory only, for the signed-in uid), exactly what the coach received, each photo's bytes replaced by their length.
-  Null when no turn ran since launch.
+  Null when no turn ran since launch; forgotten at sign-out and deletion (`diagForgetCoachRequest`).
 
 **Replay on the Mac** (`tools/debug-bundle/`, code only; its `README.md` says where bundles live and how to run it):
 `flutter test tools/debug-bundle/replay_test.dart --dart-define=BUNDLE=<path>`, skipped without the define.
-`bundle_loader.dart` turns a bundle back into the app's types through its own parsers; `replay.dart` runs
+`bundle_loader.dart` turns a bundle back into the app's types through its own parsers (and into `AccountData`, so the
+export's writers read it); `replay.dart` runs
 `computeInsights` on `full.insights`'s inputs and lists every path where the result differs from the phone's report
 (doubles within one part in 10⁹), runs `experimentSuggestionProvider` in a container whose Insights view is the replayed
 one, with the bundle's plans and journal, and totals Today's tiles for the bundle's day with `dialEntries` and
