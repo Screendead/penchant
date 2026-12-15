@@ -259,7 +259,30 @@ enum InkArt {
       InkStroke('M20 62C28 62 30 40 40 40C50 40 52 56 62 56C72 56 72 32 82 32'),
     ],
     wash: 'M20 62C28 62 30 40 40 40C50 40 52 56 62 56C72 56 72 32 82 32V76H20z',
-  );
+  ),
+  // Mood: no feelings logged yet, a bloom of petals round an empty middle.
+  bloom(<InkStroke>[
+    InkStroke('M48 33C57.5 31.6 57.5 16.8 48 6C38.5 16.8 38.5 31.6 48 33z'),
+    InkStroke(
+      'M61 40.5C66.9 48.1 79.8 40.6 84.4 27C70.3 24.2 57.4 31.6 61 40.5z',
+      muted: true,
+    ),
+    InkStroke(
+      'M61 55.5C57.4 64.4 70.3 71.8 84.4 69C79.8 55.4 66.9 47.9 61 55.5z',
+    ),
+    InkStroke(
+      'M48 63C38.5 64.3 38.5 79.2 48 90C57.5 79.2 57.5 64.3 48 63z',
+      muted: true,
+    ),
+    InkStroke(
+      'M35 55.5C29.1 47.9 16.2 55.4 11.6 69C25.7 71.8 38.6 64.4 35 55.5z',
+    ),
+    InkStroke(
+      'M35 40.5C38.6 31.6 25.7 24.2 11.6 27C16.2 40.6 29.1 48.1 35 40.5z',
+      muted: true,
+    ),
+    InkStroke('M48 42a6 6 0 110 12 6 6 0 010-12z'),
+  ], wash: 'M48 16a32 32 0 110 64 32 32 0 010-64z');
 
   const InkArt(this.strokes, {required this.wash});
 

@@ -17,6 +17,10 @@ import 'package:tracker/account/guest_expiry.dart';
 import 'package:tracker/journal_key/recovery_key_screens.dart';
 import 'package:tracker/data/check_in.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/mood.dart';
+import 'package:tracker/design/mood_palette.dart';
+import 'package:tracker/mood/mood_dial.dart';
+import 'package:tracker/mood/mood_log_sheet.dart';
 import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
@@ -668,6 +672,13 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
               ? unawaited(changeMealFood(context, m))
               : FoodPage.open(context, ref, day: day),
         ),
+      ...moodRimMarks(
+        moodsShownOn(ref, day),
+        day,
+        colors: MoodColors.of(context),
+        alwaysUse24HourFormat: h24,
+        onTap: (Mood m) => MoodLogSheet.show(context, m),
+      ),
     ];
     final String? spoken = summary == null
         ? null
@@ -793,6 +804,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             ),
           ),
         DayLine(day: day),
+        MoodDayLine(day: day),
         PendingDayNote(selectedDate: day),
         if (day == today) const LastNightLine(),
         const SizedBox(height: 3),
