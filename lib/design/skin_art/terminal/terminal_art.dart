@@ -12,3 +12,4 @@ export 'term_box.dart';
 export 'term_text.dart';
 export 'terminal_palette.dart';
 export 'transitions.dart';
+export 'term_session.dart';
