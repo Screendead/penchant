@@ -91,7 +91,7 @@ Future<Map<String, Object?>> insightsTraceOf(DiagContext c) async {
   final InsightsTrace trace;
   try {
     trace = await c
-        .read(insightsTraceRunnerProvider)(engineInput(inputs))
+        .read(insightsTraceRunnerProvider)(inputs.toInput())
         .timeout(insightsTraceBudget - watch.elapsed);
   } on TimeoutException {
     return <String, Object?>{

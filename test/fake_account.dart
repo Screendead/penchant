@@ -118,6 +118,21 @@ class FakeAccount implements Account {
     return counted;
   }
 
+  /// What [readOpened] answers, by collection.
+  Map<String, List<StoredDocument>> opened =
+      const <String, List<StoredDocument>>{};
+
+  @override
+  Future<List<StoredDocument>> readOpened(String collection) async {
+    await _call('readOpened', <String, Object?>{'collection': collection});
+    return opened[collection] ?? const <StoredDocument>[];
+  }
+
+  HouseholdExport? household;
+
+  @override
+  Future<HouseholdExport?> openedHousehold() async => household;
+
   List<HouseholdBackup> households = const <HouseholdBackup>[];
 
   @override

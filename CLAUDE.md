@@ -260,8 +260,8 @@ count in totals, Insights, Ask or the letter.
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
-and weight; Insights findings; calendar busy times; Jack, 2026-12-08; `training.md`), and a Train session's heart-rate
-summary on its sealed log. The
+and weight; Insights findings; calendar busy times; Jack, 2026-12-08; `training.md`), a Train session's heart-rate
+summary on its sealed log, and a Full debug bundle its owner sends (`diagnostics.md`). The
 only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, and the
 workouts Train's watch app runs.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
@@ -301,7 +301,8 @@ heart-rate summary, feedback, breaches and timeline are stored on it, sealed.
 
 **Diagnostics** (`diagnostics.md`). Record with `diag.event(DiagCode.x, {...})`: codes from the enum; values ids
 (`DiagId`), codes (`DiagReason`), numbers, bools, durations and enums, never text. A bundle leaves the device only
-through the share sheet; a new section joins `diagSections`.
+through the share sheet; a new section joins `diagSections`, a Full one's id starting `full.`. Bundles never enter
+the repository: `tools/debug-bundle/` replays them on the Mac.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

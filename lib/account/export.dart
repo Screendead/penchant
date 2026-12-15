@@ -34,6 +34,7 @@ class ExportFile {
     required this.mimeType,
     this.contents = '',
     this.bytes,
+    this.path,
   });
 
   final String name;
@@ -42,6 +43,10 @@ class ExportFile {
 
   /// A photo's, in place of [contents].
   final Uint8List? bytes;
+
+  /// A file already written, shared from where it is rather than copied to a
+  /// folder the share sheet never empties.
+  final String? path;
 }
 
 List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
@@ -762,11 +767,14 @@ class ExportShare {
         subject: subject,
         files: <XFile>[
           for (final ExportFile file in files)
-            XFile.fromData(
-              file.bytes ?? utf8.encode(file.contents),
-              mimeType: file.mimeType,
-              name: file.name,
-            ),
+            if (file.path case final String path)
+              XFile(path, mimeType: file.mimeType, name: file.name)
+            else
+              XFile.fromData(
+                file.bytes ?? utf8.encode(file.contents),
+                mimeType: file.mimeType,
+                name: file.name,
+              ),
         ],
         fileNameOverrides: <String>[
           for (final ExportFile file in files) file.name,

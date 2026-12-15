@@ -1,5 +1,5 @@
 // The debug bundle's format (docs/architecture/diagnostics.md). Pure Dart:
-// tools/diag-replay reads bundles on the Mac.
+// tools/debug-bundle/ reads bundles on the Mac.
 
 import 'dart:convert';
 
@@ -41,7 +41,8 @@ class DiagBundle {
     required this.scope,
     required this.sections,
     this.schemaVersion = diagBundleSchemaVersion,
-  });
+    int? utcOffsetMinutes,
+  }) : _utcOffsetMinutes = utcOffsetMinutes;
 
   final int schemaVersion;
   final String version;
@@ -51,6 +52,13 @@ class DiagBundle {
   final DateTime createdAt;
   final DiagScope scope;
 
+  final int? _utcOffsetMinutes;
+
+  /// The phone's offset from UTC when it made the bundle: days are local
+  /// midnights, so a replay runs in a zone with the same offset.
+  int get utcOffsetMinutes =>
+      _utcOffsetMinutes ?? createdAt.timeZoneOffset.inMinutes;
+
   /// By section id, each a JSON value.
   final Map<String, Object?> sections;
 
@@ -59,7 +67,7 @@ class DiagBundle {
     'app': <String, Object?>{'version': version, 'build': build},
     'platform': <String, Object?>{'os': os, 'version': osVersion},
     'createdAt': createdAt.toUtc().toIso8601String(),
-    'utcOffsetMinutes': createdAt.timeZoneOffset.inMinutes,
+    'utcOffsetMinutes': utcOffsetMinutes,
     'scope': scope.wire,
     'sections': sections,
   };
@@ -78,6 +86,7 @@ class DiagBundle {
     final Object? platform = json['platform'];
     final Object? created = json['createdAt'];
     final Object? sections = json['sections'];
+    final Object? offset = json['utcOffsetMinutes'];
     if (schema is! int ||
         schema > diagBundleSchemaVersion ||
         scope == null ||
@@ -96,6 +105,7 @@ class DiagBundle {
       createdAt: DateTime.parse(created),
       scope: scope,
       sections: sections,
+      utcOffsetMinutes: offset is int ? offset : null,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:tracker/diagnostics/diag_bundle.dart';
+import 'package:tracker/diagnostics/full_sections.dart';
 import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/diagnostics/state_sections.dart';
 import 'package:tracker/providers/package_info_provider.dart';
@@ -47,6 +48,30 @@ class DiagContext {
       sub.close();
     }
   }
+
+  /// [provider]'s first value [done] accepts, listening meanwhile; the
+  /// last value seen after [wait].
+  Future<T> until<T>(
+    ProviderListenable<T> provider,
+    bool Function(T value) done, {
+    Duration wait = const Duration(seconds: 10),
+  }) async {
+    final Completer<void> found = Completer<void>();
+    late T last;
+    final ProviderSubscription<T> sub = _container.listen(provider, (
+      _,
+      T next,
+    ) {
+      last = next;
+      if (!found.isCompleted && done(next)) found.complete();
+    }, fireImmediately: true);
+    try {
+      await found.future.timeout(wait, onTimeout: () {});
+      return last;
+    } finally {
+      sub.close();
+    }
+  }
 }
 
 /// One part of a bundle: [id] is its key under `sections`; it goes into
@@ -74,15 +99,17 @@ class DiagSection {
 final List<DiagSection> diagSections = <DiagSection>[
   ...stateSections,
   insightsTraceSection,
+  ...fullSections,
 ];
 
 final diagSectionsProvider = Provider<List<DiagSection>>((ref) => diagSections);
 
-/// How long a section may take, unless it says otherwise.
+/// How long a section may take, unless it says otherwise, before it is
+/// left as an error.
 const Duration diagSectionWait = Duration(seconds: 30);
 
 /// Collects every registered section [scope] includes. A section that
-/// throws or runs out of time holds only [diagSectionError] and the
+/// throws or runs out of its [DiagSection.wait] holds only [diagSectionError] and the
 /// error's type, so one broken part never stops the rest.
 Future<DiagBundle> collectDiagBundle(
   ProviderContainer container,

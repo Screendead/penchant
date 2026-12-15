@@ -16,6 +16,8 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
 import 'package:tracker/diagnostics/diag_log.dart';
+import 'package:tracker/diagnostics/full_sections.dart'
+    show diagKeepCoachRequest;
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/household/household_batches.dart';
@@ -623,6 +625,7 @@ class CoachTalk {
         ? coachMealPlanTimeout
         : coachTalkTimeout;
 
+    diagKeepCoachRequest(user.uid, request);
     Object? answer;
     double? cost;
     try {

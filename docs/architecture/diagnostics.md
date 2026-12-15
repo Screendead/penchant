@@ -52,9 +52,17 @@ choice shows only once a `full` section is registered.
 
 - `state` (State only, the default) holds no content: build, switches and settings, counts and dates, sync and key
   status, watch and scheduler state, the running experiment's plan, the event log.
-- `full` adds the person's own data, opened, so the engines can be replayed on the Mac. A full bundle is a plain file:
-  on the Mac it lives in a private tools folder outside git, under disk encryption, and is deleted after each
-  investigation. It never goes in the repository.
+- `full` adds the person's own data, opened, so the engines can be replayed on the Mac (`tools/debug-bundle/`). A full
+  bundle is a plain file: on the Mac it lives in a private tools folder outside git, under disk encryption, and is
+  deleted after each investigation. It never goes in the repository (`.gitignore` refuses `penchant-debug-*.json` and
+  `*.debug.json`). The page says plainly, under the Full choice, that it is everything unencrypted and for the owner's
+  own Mac.
+
+The share sheet's own copy of a file made from bytes is never removed, so a bundle is written to
+`<temporary directory>/penchant-debug/` (`DiagBundleFiles`, `lib/diagnostics/diag_share.dart`) and shared from there
+(`ExportFile.path`). The folder is emptied once the sheet answers on iOS (after the transfer), ten minutes later on
+macOS (whose sheet answers when a service is picked, before it reads the file), before every send, when the page
+opens, and at sign-out and deletion (`clearDeviceFiles`).
 
 The document:
 
@@ -144,3 +152,43 @@ JSON above, `insightsTraceTables` flattens it into `insights_comparisons`, `insi
 `insights_stages` and `insights_coverage` (cells only null, numbers, booleans or strings), and `explainExperiments` is
 the probe "explain experiments": what the top of Insights says, then each finding shown with its plan or blocking
 gate.
+
+Full sections (`lib/diagnostics/full_sections.dart`; every id starts `full.`, `diagFullPrefix`), each read the way the
+app reads it:
+
+- `full.<collection>` for every collection in `Account.ownedCollections` but `coachPhotos` (half a megabyte each; State
+  only counts them): every owned document from the server, opened as the export opens them (`Account.readOpened`), in
+  the lossless form of `lib/diagnostics/diag_values.dart` (a Timestamp as seconds and nanoseconds, bytes as base64, so
+  the app's parsers read them back; a document that will not open keeps its envelope and parses as locked). Two minutes
+  each, being server reads.
+- `full.household`: the household's kitchen, plans, own summary, children and batches, opened as the export has them
+  (`Account.openedHousehold`).
+- `full.healthDaily`: the sealed Health daily store as it holds it, every metric (Train's included) by day.
+- `full.insights`: what the Insights engine was last given and made (`lib/diagnostics/insights_capture.dart`): the
+  session's run the page shows (`InsightsSession.lastComputed`: with hours-after samples, else the daily one), or, when
+  this launch has none, the run opening Insights makes, waited for up to 90 s or until Insights has no report to make
+(no Health, a locked phone, the Mac: `computed: false` with the Health state's name). `inputs` is `EngineInputs` whole: the
+  journal's uses (habit, time, amount, tags, urge, how logged; never a note), Health daily values, the hours-after
+  samples (time in bed included, which no device file keeps), calendar events as start, end and number of people,
+  reminders and training outcomes, place stays as place number and times, the rough location, day tags and check-ins.
+  `phone` is the report as `report_codec.dart` writes it, less the Health values `inputs` holds. `suggestion` is the
+  experiment the page would suggest, read for up to 5 s (none may mean not yet loaded). `EngineInputs.toInput` is what
+  `_engineProvider` gives the engine, so the replay cannot drift from it.
+- `full.experiment`: the experiment file whole, its findings included.
+- `full.settings`: every shared_preferences value as it is.
+- `full.coachRequest`: the newest coach request this launch sent (`diagKeepCoachRequest` in `lib/train/coach/talk.dart`,
+  memory only, for the signed-in uid), exactly what the coach received, each photo's bytes replaced by their length.
+  Null when no turn ran since launch; forgotten at sign-out and deletion (`diagForgetCoachRequest`).
+
+**Replay on the Mac** (`tools/debug-bundle/`, code only; its `README.md` says where bundles live and how to run it):
+`flutter test tools/debug-bundle/replay_test.dart --dart-define=BUNDLE=<path>`, skipped without the define.
+`bundle_loader.dart` turns a bundle back into the app's types through its own parsers (and into `AccountData`, so the
+export's writers read it); `replay.dart` runs
+`computeInsights` on `full.insights`'s inputs and lists every path where the result differs from the phone's report
+(doubles within one part in 10⁹), runs `experimentSuggestionProvider` in a container whose Insights view is the replayed
+one, with the bundle's plans and journal, and totals Today's tiles for the bundle's day with `dialEntries` and
+`dayTotals`. It warns when the Mac's offset at the bundle's moment differs from `utcOffsetMinutes` (kept through
+`DiagBundle.decode`), since days are local midnights. `test/debug_bundle_replay_test.dart` seeds a fake app (a journal
+and Health with a link, hours-after samples, calendar events, an archived habit, a document that will not open), makes
+a Full bundle through the real sections with Insights unopened, and replays it to the same inputs, report and
+suggestion. A changed `insightsViewFormat` between the phone's build and the Mac's is reported, not compared.

@@ -402,7 +402,7 @@ void main() {
       if (ran) {
         session.keepResult(
           engine,
-          InsightsComputed(computeInsights(engineInput(engine))),
+          InsightsComputed(computeInsights(engine.toInput())),
         );
       }
       final ProviderContainer container = ProviderContainer(
@@ -498,9 +498,9 @@ void main() {
       final ProviderContainer container = ProviderContainer();
       addTearDown(container.dispose);
       final InsightsTrace t = await container.read(insightsTraceRunnerProvider)(
-        engineInput(engine),
+        engine.toInput(),
       );
-      expect(bytes(t.report), bytes(computeInsights(engineInput(engine))));
+      expect(bytes(t.report), bytes(computeInsights(engine.toInput())));
       expect(t.comparisons, isNotEmpty);
     });
 
