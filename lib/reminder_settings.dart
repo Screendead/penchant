@@ -39,8 +39,12 @@ class ReminderSettings extends ConsumerStatefulWidget {
   static const String checkInLabel = 'Random check-ins';
   static const String checkInFromLabel = 'From';
   static const String checkInUntilLabel = 'Until';
-  static const String checkInFoot =
-      'Three times a day, at moments drawn at random between these times, a '
+  static String checkInFoot(CheckInFrequency pace) =>
+      '${switch (pace) {
+        CheckInFrequency.once => 'Once a day',
+        CheckInFrequency.few => 'Three times a day',
+        CheckInFrequency.hourly => 'Once in each waking hour',
+      }}, at moments drawn at random between these times, a '
       'quiet notification asks “Any urge right now?” Press and hold it to '
       'answer 0 to 5. It never names a habit. Your answers are sealed in your '
       'journal, so Penchant can later compare urges at your entries with '
@@ -358,7 +362,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
               ? NudgeCopy.permissionWithdrawn
               : _checkInWindowRefused
               ? ReminderSettings.checkInWindowTooShort
-              : ReminderSettings.checkInFoot,
+              : ReminderSettings.checkInFoot(checkIns.frequency),
         ),
       ],
     );

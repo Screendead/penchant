@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/mood/mood_preview.dart';
+import 'package:tracker/mood/mood_prompt_settings.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 abstract final class PreviewCopy {
@@ -15,7 +16,12 @@ abstract final class PreviewCopy {
 /// Settings' Preview section: a switch per unfinished feature.
 List<Widget> previewSettingsRows(BuildContext context, WidgetRef ref) {
   final bool on = ref.watch(moodPreviewProvider);
-  void set(bool value) => ref.read(moodPreviewProvider.notifier).set(value);
+  Future<void> set(bool value) async {
+    await ref.read(moodPreviewProvider.notifier).set(value);
+    // With no random check-ins there is no baseline to compare moods with.
+    if (value && context.mounted) await offerCheckIns(context, ref);
+  }
+
   return <Widget>[
     const CardSectionLabel(PreviewCopy.section),
     DialCard(
@@ -36,5 +42,6 @@ List<Widget> previewSettingsRows(BuildContext context, WidgetRef ref) {
       ],
     ),
     const CardFoot(PreviewCopy.foot),
+    if (on) ...moodPromptSettingsRows(context, ref),
   ];
 }

@@ -138,3 +138,32 @@ then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
   entry's sheet takes the logs the wheel wrote back out if the entry is never recorded, and Undo log takes them too;
   deleting an entry later leaves its feelings, which stay true. The sheet opens the wheel through
   `moodSheetOpenerProvider` (`lib/mood/mood_wheel_seam.dart`), which tests replace.
+
+**Prompts** (`lib/mood/mood_prompts.dart`, settings `lib/mood/mood_prompt_settings.dart`). Under Preview's Mood switch
+while it is on: "At habit logs" every time, about 1 in 3 (drawn afresh at each log, `drawEntryPrompt`) or never
+(`moodAtEntriesProvider`, default about 1 in 3), and "Check-ins" off, once a day, a few a day (3) or every waking hour,
+which is the random check-ins' own pace (`CheckInFrequency`, `urges-and-check-ins.md`), so a mood prompt is the
+wheel after the urge question is answered and no new notification exists. Turning Mood on offers check-ins when they
+are off (`offerCheckIns`). Beside them an estimate of when findings could show: prompts a week (logs in the last 7
+days at the entry odds, plus check-ins), 60% answered, against 150 answered, never under 6 weeks
+(`moodFindingsEstimate`); a guess, and labelled one.
+- Nothing is asked until a wheel exists: `moodWheelOpenerProvider` is null until the wheel's part sets it, and
+  `moodPromptsActiveProvider` (Mood on and a wheel to open) gates every prompt.
+- Odds: an entry prompt stores 1 or 1/3; a check-in's mood prompt stores the chance its minute was the one drawn in
+  its block of the window (prompts a day over the window's minutes), since the draw is uniform within each block.
+- The ledger (`MoodPromptLedger`, shared_preferences `moodPrompts.ledger`, this device, forgotten at sign-out) holds
+  each prompt asked or due and not yet settled: kind, its own mood id, when asked, until when it can be answered, odds
+  and, for a check-in, the check-in's id. A check-in's mood id is drawn when the check-in is drawn (`CheckIns.syncMood`
+  keeps the ledger matched to the check-ins waiting, and to Mood turning on or off), never in the notification's
+  payload; it can be answered until the end of its day (late answers count, as the check-in's do; the log keeps its own
+  time), or until the check-ins are withdrawn. An entry's is answerable only while its wheel is open.
+- Flow: a log made in the app (`logOne`, the amount sheet) calls `askMoodAfterLog`; a check-in's answer calls
+  `askMoodAfterCheckIn`. Either sets `pendingMoodPromptProvider`; Today opens the wheel once signed in with a key
+  (`openPendingMoodPrompt`), passes the request (`MoodPromptRequest.asked` stamps `prompted`, `promptKind`, `promptedAt`, `odds`, `via`,
+  `activity`), and closes the prompt when the wheel closes.
+- Silences: Today sweeps at open, when the key loads and on each resume (`sweepMoodPrompts`). A prompt past answering
+  whose wheel is not open is written as unanswered at its id unless something is already there. That is read by the
+  one query the rules allow, `ownerID` and `createdAt` from the earliest due prompt (`TrackerWrites.moodIDsSince`,
+  server then cache), since a get of a missing document is denied; when neither answers they wait. Nothing touches
+  Firebase while nothing is due, and the query runs outside the ledger's lock. Tests:
+  `test/mood/mood_prompts_test.dart`.

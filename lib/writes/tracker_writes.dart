@@ -773,6 +773,30 @@ class TrackerWrites {
     );
   }
 
+  // The ids written since [since], by the one query the rules allow (a get
+  // of a missing document is denied): from the server, or else this device's
+  // cache, which holds a log made offline. Null when neither answers, so a
+  // silence is written later, never over a log. A prompt's log or silence is
+  // created no earlier than the prompt, so [since] is the earliest prompt.
+  Future<Set<String>?> moodIDsSince(String ownerID, DateTime since) async {
+    final Query<Map<String, dynamic>> query = _moods
+        .where('ownerID', isEqualTo: ownerID)
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+        .orderBy('createdAt', descending: true);
+    Set<String> ids(QuerySnapshot<Map<String, dynamic>> s) => <String>{
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d in s.docs) d.id,
+    };
+    try {
+      return ids(await query.get());
+    } on FirebaseException {
+      try {
+        return ids(await query.get(const GetOptions(source: Source.cache)));
+      } on FirebaseException {
+        return null;
+      }
+    }
+  }
+
   static void _checkMoodSize(MoodContent content) {
     if (content.encodedLength > maxSealedJsonBytes) {
       throw ArgumentError('a mood log too large to seal');

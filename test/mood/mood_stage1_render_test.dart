@@ -29,6 +29,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/mood/mood_display.dart';
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/mood_preview_settings.dart';
+import 'package:tracker/mood/mood_prompt_settings.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/calendar_provider.dart';
@@ -37,6 +38,8 @@ import 'package:tracker/providers/package_info_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/reminder/check_ins.dart';
+import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/settings.dart';
 import 'package:tracker/train/body/body_health.dart';
 import 'package:tracker/train/body/weigh_in.dart';
@@ -49,6 +52,7 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
+import '../check_in_test.dart' show FakeCheckInScheduler;
 import '../fake_account.dart';
 import '../fake_writes.dart';
 import '../fakes.dart';
@@ -93,6 +97,8 @@ List<Override> _settingsOverrides(User user) => <Override>[
   calendarSourceProvider.overrideWithValue(null),
   watchWorkoutsProvider.overrideWithValue(null),
   liveWorkoutProvider.overrideWithValue(null),
+  moodEntriesPerWeekProvider.overrideWithValue(14),
+  nudgeSchedulerProvider.overrideWithValue(FakeCheckInScheduler()),
 ];
 
 // Each family as a wedge would rest (its wash, the name in ink) beside its
@@ -181,6 +187,9 @@ void main() {
       for (final (String name, bool on) in <(String, bool)>[
         ('settings-preview-off', false),
         ('settings-preview-on', true),
+        ('mood-prompts', true),
+        ('mood-prompts-end', true),
+        ('mood-offer', false),
         ('palette', false),
       ]) {
         testWidgets('renders $name, ${theme.id} $look', (
@@ -203,6 +212,10 @@ void main() {
           addTearDown(() => debugDefaultTargetPlatformOverride = null);
           SharedPreferences.setMockInitialValues(<String, Object>{
             MoodPreview.enabledKey: on,
+            if (name == 'mood-prompts-end') ...<String, Object>{
+              CheckIns.enabledKey: true,
+              CheckIns.frequencyKey: CheckInFrequency.few.name,
+            },
           });
           final GlobalKey frame = GlobalKey();
           final bool skinned = theme.id != PenchantTheme.paper.id;
@@ -240,6 +253,11 @@ void main() {
                 alignment: 0.4,
               );
               await tester.pumpAndSettle();
+              if (name == 'mood-offer') {
+                await tester.tap(find.text(PreviewCopy.moodLabel));
+                await tester.pumpAndSettle();
+                expect(find.text(MoodPromptCopy.offerTitle), findsOneWidget);
+              }
               expect(
                 tester
                     .widget<Switch>(
@@ -252,8 +270,29 @@ void main() {
                       ),
                     )
                     .value,
-                on,
+                on || name == 'mood-offer',
               );
+              // Skins may recase a label.
+              final Finder? to = switch (name) {
+                'mood-prompts' => find.textContaining(
+                  RegExp(MoodPromptCopy.atEntries, caseSensitive: false),
+                ),
+                'mood-prompts-end' => find.textContaining('An estimate'),
+                _ => null,
+              };
+              if (to != null) {
+                await tester.scrollUntilVisible(
+                  to,
+                  300,
+                  scrollable: find.byType(Scrollable).first,
+                );
+                await tester.pumpAndSettle();
+                await Scrollable.ensureVisible(
+                  tester.element(to.first),
+                  alignment: name == 'mood-prompts' ? 0.05 : 0.7,
+                );
+                await tester.pumpAndSettle();
+              }
             }
             expect(tester.takeException(), isNull);
           });

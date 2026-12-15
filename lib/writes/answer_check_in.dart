@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/check_in.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -72,6 +73,9 @@ Future<void> answerCheckIn(
     messenger,
     TextSpan(text: offline ? queuedMessage : checkInNotedMessage(strength)),
     onUndo: undo,
+  );
+  unawaited(
+    askMoodAfterCheckIn(ref, checkInID: checkInID, heardAt: answeredAt),
   );
   try {
     final bool synced = await rejected.settle(write, 'Not saved: $what');

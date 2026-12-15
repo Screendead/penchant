@@ -115,7 +115,7 @@ void main() {
         await tester.pumpAndSettle();
         if (scene == 'settings') {
           await tester.scrollUntilVisible(
-            find.text(ReminderSettings.checkInFoot),
+            find.text(ReminderSettings.checkInFoot(CheckInFrequency.few)),
             200,
           );
           await tester.pumpAndSettle();

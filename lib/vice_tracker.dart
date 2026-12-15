@@ -8,6 +8,7 @@ import 'package:tracker/ask/ask_from_siri.dart';
 import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/providers/show_day_provider.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/experiment_page.dart';
 import 'package:tracker/household/ui/tonight_card.dart';
 import 'package:tracker/insights/experiment.dart';
@@ -136,6 +137,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
   final FocusNode _stripFocus = FocusNode(debugLabel: 'Trends strip');
 
   late final TodayLogTarget _logTarget = ref.read(todayLogTargetProvider);
+  late final AppLifecycleListener _resumed;
 
   @override
   void initState() {
@@ -192,11 +194,20 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
       (_, _) => _answerPendingCheckIn(),
       fireImmediately: true,
     );
+    ref.listenManual<MoodPromptRequest?>(
+      pendingMoodPromptProvider,
+      (_, _) => _openMoodPrompt(),
+      fireImmediately: true,
+    );
     // The answer waits for the journal key, which may load after the tap.
     ref.listenManual(sealerProvider, (_, _) {
       _answerPendingUrge();
       _answerPendingCheckIn();
+      _openMoodPrompt();
+      _sweepMoodPrompts();
     });
+    _resumed = AppLifecycleListener(onResume: _sweepMoodPrompts);
+    _sweepMoodPrompts();
     ref.listenManual<int?>(
       guestDaysLeftProvider,
       (int? _, int? days) => _warnGuest(days),
@@ -224,6 +235,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
 
   @override
   void dispose() {
+    _resumed.dispose();
     _logTarget.remove(_log);
     _logTarget.removeUrge(_urge);
     _logTarget.removeHold(_record);
@@ -447,6 +459,36 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           via: CheckInVia.notification,
         ),
       );
+    });
+  }
+
+  // A prompted wheel, after a check-in's answer or a habit log. Waits, still
+  // pending, for sign-in and the journal key. Its prompt closes with the
+  // wheel, and its silence is written if nothing was logged.
+  void _openMoodPrompt() {
+    if (ref.read(pendingMoodPromptProvider) == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        openPendingMoodPrompt(
+          context,
+          ProviderScope.containerOf(context, listen: false),
+        ),
+      );
+    });
+  }
+
+  // Unanswered prompts past answering, written once the key is here: at
+  // open, when the key loads, on each return to the app.
+  void _sweepMoodPrompts() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(
+          sweepMoodPrompts(ProviderScope.containerOf(context, listen: false)),
+        );
+      }
     });
   }
 
