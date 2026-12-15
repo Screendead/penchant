@@ -89,8 +89,8 @@ a day with the habit (`DailyHabitSeries.firstUseMinutes`); for a cut-off days wh
 for "less" days whose total is over the limit; for a line only those it would take across the cut); a slope's per-step effect is scaled to the change on a day the
 rule changes. No plan is worked out when the rule changes none of the last 28 days (`experimentRecentDays`), so a
 habit given up since gets none. A finding card (with-and-without, amount or time, a day or more later, a sleep, heart or activity
-measure in numbers: `experimentKindFor`) offers "Test this for 6 weeks" while no plan runs (one at a time).
-`ExperimentPage` sets 2, 4, 6 or 8 weeks, each with the 96% half-width to expect, t(2n − 2) × spread × √(2/n), n the
+measure in numbers, each with a unit: step count's is "steps", more or fewer; `experimentKindFor`) offers "Test this for 6 weeks" while no plan runs (one at a time).
+`ExperimentPage` sets 2, 4, 6, 8, 12 or 16 weeks, each with the 96% half-width to expect, t(2n − 2) × spread × √(2/n), n the
 days each way times the share of the last 28 days, from the measure's first value, that have one (`experimentCoverage`;
 0 for a measure no longer recorded, which is then never suggested), the spread its SD over the last 90 days (14 values at least), and words for how often that length would tell the expected difference
 from none. Every chance stated is for `ExperimentIdea.expected`, and the words say what it allows for: the finding's
@@ -107,8 +107,9 @@ from how often their as-usual days broke it, `ExperimentResult.usualBroken`), th
 draws only on findings the page shows, so on nothing the false-discovery step refused (`experimentIdeas`: each shown
 finding of a live habit a kind of plan tests, daily habits included through a cut-off or "less", except an amount line
 shown with its recovery, whose card offers no plan). Plans are ranked by `rankExperimentIdeas`: each gets the shortest
-length at which it would tell its expected difference from none 70% of the time, else 8 weeks, with the measure's
-spread and coverage; one under 30% at that length, or with no spread, is left out; then most likely first, the shorter
+length up to 8 weeks at which it would tell its expected difference from none 70% of the time, else the shortest of 8,
+12 and 16 weeks that clears the 30% bar (`experimentSureWithinWeeks`), with the measure's spread and coverage, so a plan
+suggested at 8 weeks before 12 and 16 existed still is; one under 30% at 16 weeks, or with no spread, is left out; then most likely first, the shorter
 plan, the larger expected difference against the floor, the key. Simulated (an independent check's harness, rerun
 2026-12-15) for a daily coffee whose last cup from 16:00 costs deep sleep, 56 nights, spread 16: the card shows in 3.4%
 of 3,000 runs with a 12 min effect and 0.37% with none, and with no effect over three habits and three sleep measures
@@ -120,6 +121,16 @@ still states about 50% (2% came true). A cut placed past the true step (17:00 fo
 correction sees. In the in-repo `test/insights/experiment_suggestion_sim_test.dart` a plan (mostly "Test this") is
 offered in over 40% of runs with the effect and the card shows in under 5% without one. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
 sealed file, so it names no link outside it).
+
+*Why not* (Jack, 2026-12-15). A finding card that offers no plan says why in one muted line
+(`ExperimentWhyNot.card`). The button and the line come from one call (`experimentCardOffer`: the card's gates in
+`experimentCardBlock`, then `experimentOffer`, which `experimentIdea` wraps), so they cannot disagree; neither shows
+while anything loads. Each gate is an `ExperimentBlock`. With no suggestion, the top of Insights says why in one line
+(`experimentOutlook`, `ExperimentWhyNot.top`): no key, a plan running, no findings, the reason every finding shares,
+a plan put off and when it returns, a measure with too few recent values, or the strongest lead (highest chance at 16
+weeks) and the weeks it would need to reach the 30% bar (`experimentWeeksNeeded`, up to 156). Under it, or under the
+suggestion, small: findings shown and how many a plan could test. The card puts its button on the headline finding
+only, so a testable finding among a card's others counts at the top but offers no button.
 
 The days come from a stored seed (mulberry32, since `dart:math`'s `Random` promises no sequence across SDKs), the same
 for every kind: each week draws 3 or 4 test days, each pair of weeks 4 and 3, every week from its own stream so "Run it
@@ -146,7 +157,11 @@ most 4% by the planned look, 4.4% by the first run-on and 4.8% by the second, th
 numerical integration over the looks' planned days (`experimentLevels`; a 6-week plan's run-ons are judged at 98.99%
 and 99.07%). A run-on's result says it was judged more strictly and at what level (`ExperimentWords.stricter`).
 Simulated, 30,000 runs each, with no effect: after two run-ons 4.62 to 4.86% clear at independent nights (6 weeks:
-3.97%, 4.44%, 4.86%, each ±0.13), 2.7 to 3.4% at lag-1 correlation 0.5. The planned look moved from 95% to 96%, so a
+3.97%, 4.44%, 4.86%, each ±0.13), 2.7 to 3.4% at lag-1 correlation 0.5. The 12- and 16-week plans
+need no new spend: `experimentLevels` takes any looks, and `test/insights/experiment_runon_sim_test.dart` (30,000 runs
+a cell with `--dart-define=RUNON_SIM_RUNS=30000`, 2,000 by default) finds, by the planned look, first run-on and second,
+12 weeks 3.80%, 4.15%, 4.57% at independent nights and 2.26%, 2.50%, 2.71% at lag-1 correlation 0.5; 16 weeks 3.96%,
+4.42%, 4.83% and 2.31%, 2.50%, 2.73% (each ±0.13). The planned look moved from 95% to 96%, so a
 stored result near the line can read unclear after the update. The
 plan (`ExperimentStore`, plans only; results are worked out again from Health and the journal on each open) is the
 sealed file `experiment` under Application Support, not Caches (`DeviceFiles.keptForUser`, same layout, other users'
@@ -154,7 +169,9 @@ folders removed on first use, cleared with the rest on sign-out and deletion), s
 is written as before; another kind has no `fromHour` and keeps its rule under `kind` and `param`, so a build from
 before the kinds, which requires `fromHour`, reads it as no plan rather than as "none from 18:00": there it shows no
 running plan and offers a new one, notifications already scheduled still arrive for up to a week, and saving any plan
-there drops the other kinds' plans and the dismissals. A kind this build does not know reads as no plan. Its optional
+there drops the other kinds' plans and the dismissals. A plan's length is only its `weekStarts`, so a build from before
+12 and 16 weeks reads such a plan, run on or not, as any other (`test/experiment_kinds_test.dart`), and a step-count plan
+shows its numbers without a unit there. A kind this build does not know reads as no plan. Its optional
 notification (`experimentNotices`, ids from 1000, a week ahead, topped up on each launch, cancelled on stop, finish and
 sign-out; first offered half an hour before the rule's time, between 07:00 and 17:30, or at 07:00 for "less") says
 "Experiment, day 9 of 42" and what kind of day it is ("a none day, from 18:00", or

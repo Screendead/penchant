@@ -720,6 +720,27 @@ void main() {
         <String>['beer:6', 'wine:6'],
       );
     });
+    test('past 8 weeks, the shortest length that clears the bar', () {
+      // Under the bar at 8 weeks and over it at 12, then only at 16.
+      expect(
+        order(<ExperimentIdea>[idea('wine', -7.5), idea('beer', -6.2)]),
+        <String>['wine:12', 'beer:16'],
+      );
+      for (final String s in order(<ExperimentIdea>[
+        idea('wine', -7.5),
+        idea('beer', -6.2),
+      ])) {
+        final int weeks = int.parse(s.split(':').last);
+        expect(
+          expectedPower(
+            (s.startsWith('wine') ? 7.5 : 6.2) * experimentAdherencePrior,
+            16,
+            weeks,
+          ),
+          greaterThanOrEqualTo(experimentSuggestMinPower),
+        );
+      }
+    });
   });
 
   group('not now', () {
@@ -775,6 +796,29 @@ void main() {
         expect(back.kind, kind);
         expect(back.rule, plan.rule);
         expect(back.toJson(), plan.toJson());
+      }
+    });
+
+    test('a 12- or 16-week plan, run on twice, reads in this build and an '
+        'older one', () {
+      for (final int weeks in <int>[12, 16]) {
+        ExperimentPlan plan = _plan(ExperimentKind.none, weeks: weeks);
+        for (int i = 0; i < 2; i++) {
+          plan = plan.extended(
+            experimentExtendWeeks,
+            today: plan.lastOutcomeDay,
+          );
+        }
+        final Object? json = jsonDecode(jsonEncode(plan.toJson()));
+        final ExperimentPlan back = ExperimentPlan.fromJson(json)!;
+        expect(back.weeks, weeks + 2 * experimentExtendWeeks);
+        expect(back.lookDays, plan.lookDays);
+        expect(back.toJson(), plan.toJson());
+        expect(_oldPlan(json)?.fromHour, 18);
+        final ({Object? active, List<Object> finished}) old = _oldStore(
+          ExperimentStore(active: plan).encode(),
+        )!;
+        expect(old.active, isNotNull);
       }
     });
 
