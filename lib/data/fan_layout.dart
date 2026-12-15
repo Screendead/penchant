@@ -81,9 +81,10 @@ int? wedgeAt(Offset fromCentre, int n, {double scale = 1}) {
 }
 
 // A wedge with straight outer edges between the polygon's corners, as the
-// icon draws them, and an arc inside. Below four, a polygon's edge passes
-// inside the labels, so the outer edge is an arc too.
-Path wedgePath(int k, int n, double scale) {
+// icon draws them, and an arc inside, or with [straight] a chord between the
+// inner corners. Below four, a polygon's edge passes inside the labels, so
+// both edges are arcs.
+Path wedgePath(int k, int n, double scale, {bool straight = false}) {
   if (n == 1) {
     // One habit's wedge is the whole ring.
     return Path()
@@ -115,8 +116,11 @@ Path wedgePath(int k, int n, double scale) {
         false,
       );
   }
+  path.lineTo(at(a1, ri).dx, at(a1, ri).dy);
+  if (straight && n >= 4) {
+    return path..close();
+  }
   return path
-    ..lineTo(at(a1, ri).dx, at(a1, ri).dy)
     ..arcTo(
       Rect.fromCircle(center: Offset.zero, radius: ri),
       a1,
