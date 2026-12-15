@@ -10,6 +10,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/writes/answer_check_in.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// A random check-in, opened by a tap on its notification: "Any urge right
 /// now?", 0 to 5, one tap answering. Names no habit, as the notification
@@ -177,7 +178,7 @@ class _AnswerBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final BorderRadius radius = BorderRadius.circular(12);
+    final BorderRadius radius = skinRadius(context, 12);
     return Semantics(
       label: checkInLabel(strength),
       button: true,

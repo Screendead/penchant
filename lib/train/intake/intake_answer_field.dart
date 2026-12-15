@@ -6,6 +6,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/widgets/choices.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// [typed] as `IntakeAnswer.fromJson` will read it back: no control or
 /// format characters but the newline, trimmed, and cut to
@@ -286,7 +287,7 @@ class _IntakeAnswerFieldState extends State<IntakeAnswerField> {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
     OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(DialRadius.tile),
+      borderRadius: skinRadius(context, DialRadius.tile),
       borderSide: BorderSide(color: c, width: w),
     );
     return InputDecoration(
@@ -330,7 +331,7 @@ class _ScaleTiles extends StatelessWidget {
       for (int i = 0; i < values.length; i += perRow)
         values.sublist(i, (i + perRow).clamp(0, values.length)),
     ];
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
 
     Widget tile(int v) {
       final bool on = v == value;

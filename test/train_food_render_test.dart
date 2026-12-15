@@ -4,6 +4,8 @@
 // saved foods, one of them, a correction refused, and the coach's chat with
 // a meal logged. Skipped unless a directory is given:
 //   flutter test test/train_food_render_test.dart --dart-define=RENDER_DIR=<dir>
+// THEME=<id> renders the coach's chat alone in that theme, under its skin,
+// WIDTH points wide (390 by default), at default and twice the text size.
 @Tags(<String>['render'])
 library;
 
@@ -34,9 +36,12 @@ import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/train_shell.dart';
 
 import 'render_fonts.dart';
+import 'render_theme.dart';
 import 'train_food_ui_fixtures.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+const String _theme = String.fromEnvironment('THEME');
+const int _width = int.fromEnvironment('WIDTH', defaultValue: 390);
 
 class _Scene {
   const _Scene({
@@ -241,13 +246,19 @@ void main() {
   setUpAll(loadRenderFonts);
 
   for (final MapEntry<String, _Scene> scene in _scenes.entries) {
+    if (_theme.isNotEmpty && scene.key != 'chat') continue;
     for (final (String look, Brightness brightness, double scale, bool wide)
-        in <(String, Brightness, double, bool)>[
-          ('light', Brightness.light, 1, false),
-          ('dark', Brightness.dark, 1, false),
-          ('large', Brightness.light, 2, false),
-          ('wide', Brightness.light, 1, true),
-        ]) {
+        in _theme.isNotEmpty
+            ? <(String, Brightness, double, bool)>[
+                ('dark', Brightness.dark, 1, false),
+                ('dark-large', Brightness.dark, 2, false),
+              ]
+            : <(String, Brightness, double, bool)>[
+                ('light', Brightness.light, 1, false),
+                ('dark', Brightness.dark, 1, false),
+                ('large', Brightness.light, 2, false),
+                ('wide', Brightness.light, 1, true),
+              ]) {
       testWidgets('renders Food, ${scene.key}, $look', (
         WidgetTester tester,
       ) async {
@@ -257,7 +268,10 @@ void main() {
         tester.view.physicalSize =
             (wide
                 ? const Size(1280, 900)
-                : Size(390, s.height == 844 ? 844 : s.height * scale * 0.9)) *
+                : Size(
+                    _width.toDouble(),
+                    s.height == 844 ? 844 : s.height * scale * 0.9,
+                  )) *
             2;
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -303,8 +317,9 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
+                  builder: renderSkinned,
                   home: s.home,
                 ),
               ),
@@ -327,7 +342,7 @@ void main() {
           );
           await Directory(_dir).create(recursive: true);
           await File(
-            '$_dir/food-${scene.key}-$look.png',
+            '$_dir/${_theme.isEmpty ? '' : '$_theme-'}food-${scene.key}-$look.png',
           ).writeAsBytes(png!.buffer.asUint8List());
         });
         await tester.pumpWidget(const SizedBox());

@@ -45,3 +45,7 @@ app.*.map.json
 *.cer
 *service-account*.json
 *-firebase-adminsdk-*.json
+
+# Licensed faces copied in by tools/private-fonts.sh; never committed.
+/assets/private_fonts/*
+!/assets/private_fonts/README.md

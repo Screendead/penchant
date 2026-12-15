@@ -89,6 +89,7 @@ import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/app_lock/app_lock.dart';
+import 'package:tracker/design/private_fonts.dart';
 import 'package:tracker/app_lock/app_lock_gate.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/crypto/key_wiring.dart';
@@ -143,9 +144,13 @@ Future<void> _flushInBackground({required bool diskCache}) async {
 void startApp() {
   unawaited(DeviceFiles().deleteLegacy());
   unawaited(
-    Future.wait(<Future<Object>>[readAppLockChoice(), readThemeChoice()]).then((
-      List<Object> saved,
-    ) {
+    // A private face (Terminal's) is loaded before the first frame, so the
+    // app opens in it; without one this finds nothing and returns at once.
+    Future.wait(<Future<Object>>[
+      readAppLockChoice(),
+      readThemeChoice(),
+      PrivateFonts.load(),
+    ]).then((List<Object> saved) {
       final PenchantTheme theme = saved[1] as PenchantTheme;
       runApp(
         ProviderScope(

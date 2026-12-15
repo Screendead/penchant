@@ -22,6 +22,7 @@ import 'package:tracker/train/train_setup.dart' show saveTrainingProfile;
 import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The intake, full screen: one section to a page, every question
 /// skippable, each answer saved as it is given, and a last page of every
@@ -521,13 +522,17 @@ class _IntakePageState extends ConsumerState<IntakePage> {
                   padding: const EdgeInsets.symmetric(
                     horizontal: DialSpace.gutter,
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(DialRadius.pill),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 4,
-                      backgroundColor: colors.line,
-                      semanticsLabel: 'Page ${_at + 1} of ${_pages.length}',
+                  child: SkinProgress(
+                    value: progress,
+                    semanticsLabel: 'Page ${_at + 1} of ${_pages.length}',
+                    child: ClipRRect(
+                      borderRadius: skinRadius(context, DialRadius.pill),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 4,
+                        backgroundColor: colors.line,
+                        semanticsLabel: 'Page ${_at + 1} of ${_pages.length}',
+                      ),
                     ),
                   ),
                 ),
@@ -992,7 +997,7 @@ class _PrefilledNote extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         border: Border.all(color: colors.line),
       ),
       child: Padding(

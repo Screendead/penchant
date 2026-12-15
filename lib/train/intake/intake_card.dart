@@ -6,6 +6,7 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What Train's intake card asks for, if anything.
 enum IntakeCardState { start, resume, reask }
@@ -115,12 +116,15 @@ class IntakeCard extends StatelessWidget {
               Text(body, style: theme.textTheme.bodyMedium),
               if (state == IntakeCardState.resume && of > 0) ...<Widget>[
                 const SizedBox(height: DialSpace.s),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(DialRadius.pill),
-                  child: LinearProgressIndicator(
-                    value: answered / of,
-                    minHeight: 4,
-                    backgroundColor: DialColors.of(context).line,
+                SkinProgress(
+                  value: answered / of,
+                  child: ClipRRect(
+                    borderRadius: skinRadius(context, DialRadius.pill),
+                    child: LinearProgressIndicator(
+                      value: answered / of,
+                      minHeight: 4,
+                      backgroundColor: DialColors.of(context).line,
+                    ),
                   ),
                 ),
               ],

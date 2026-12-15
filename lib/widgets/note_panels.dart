@@ -14,6 +14,8 @@ import 'package:tracker/notes/follow_up.dart';
 import 'package:tracker/notes/note_reader.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/urge_note_fields.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 /// The keys and copy shared by every sheet of note panels.
 abstract final class NotePanels {
@@ -476,7 +478,7 @@ abstract class NotePanelsState<T extends ConsumerStatefulWidget>
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: colors.surface2,
-                  borderRadius: BorderRadius.circular(DialRadius.tile),
+                  borderRadius: skinRadius(context, DialRadius.tile),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -649,7 +651,7 @@ abstract class NotePanelsState<T extends ConsumerStatefulWidget>
         DecoratedBox(
           decoration: BoxDecoration(
             color: colors.surface2,
-            borderRadius: BorderRadius.circular(DialRadius.tile),
+            borderRadius: skinRadius(context, DialRadius.tile),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -872,7 +874,7 @@ class _FlyingTag extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: scheme.primary,
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
       ),
       child: FittedBox(
         child: Padding(

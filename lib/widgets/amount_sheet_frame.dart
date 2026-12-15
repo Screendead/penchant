@@ -9,6 +9,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/circle_button.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The amount sheet's padding, its grab bar, and room for the keyboard. The
 // new-entry sheet and the entry editor both sit in one.
@@ -49,7 +50,7 @@ class AmountSheetFrame extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
                     color: ink.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: skinRadius(context, 3),
                   ),
                 ),
               ),

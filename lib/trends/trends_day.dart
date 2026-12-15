@@ -22,6 +22,8 @@ import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/tally_row.dart';
 import 'package:tracker/widgets/urge_sheet.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One day opened from the Trends chart: its dial and tallies, read only, with
 // a way back to the chart. Archived habits count here, since it is history.
@@ -280,7 +282,7 @@ class UrgeRow extends StatelessWidget {
       label: 'Urge, ${describe(urge, vice, h24: h24)}',
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         onTap: () => UrgeSheet.show(context, vice, urge: urge),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
@@ -289,8 +291,8 @@ class UrgeRow extends StatelessWidget {
               const SizedBox(width: 4),
               DecoratedBox(
                 decoration: ShapeDecoration(
-                  shape: CircleBorder(
-                    side: BorderSide(color: colors.habitInk(mark), width: 1.5),
+                  shape: Skin.of(context).circle(
+                    BorderSide(color: colors.habitInk(mark), width: 1.5),
                   ),
                 ),
                 child: const SizedBox.square(dimension: 9),

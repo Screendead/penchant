@@ -32,6 +32,7 @@ import 'package:tracker/train/watch_workouts.dart';
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'render_theme.dart';
 
 final DateTime playerT0 = DateTime(2026, 12, 8, 18);
 const String playerRef = '2026-12-08/1';
@@ -228,8 +229,9 @@ class PlayerRig {
     final Widget app = MaterialApp(
       debugShowCheckedModeBanner: false,
       navigatorKey: navigator,
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
+      theme: appTheme(Brightness.light, renderTheme),
+      darkTheme: appTheme(Brightness.dark, renderTheme),
+      builder: renderSkinned,
       home: const Scaffold(body: Text('home')),
     );
     return ProviderScope(
@@ -285,7 +287,9 @@ class PlayerRig {
 
   /// Taps the words, or the tooltip when no such words show.
   Future<void> tap(WidgetTester tester, String text) async {
-    final Finder words = find.text(text);
+    // A skin with capital labels shows the words in capitals.
+    Finder words = find.text(text);
+    if (words.evaluate().isEmpty) words = find.text(text.toUpperCase());
     await tester.tap(words.evaluate().isEmpty ? find.byTooltip(text) : words);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));

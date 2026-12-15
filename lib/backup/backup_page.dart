@@ -24,6 +24,7 @@ import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class BackupCopy {
   static const String pageTitle = 'Backup';
@@ -630,7 +631,12 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         title: BackupCopy.restoreTitle,
         children: <Widget>[
           const SizedBox(height: DialSpace.xl),
-          LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
+          SkinProgress(
+            value: _total == 0 ? null : _done / _total,
+            child: LinearProgressIndicator(
+              value: _total == 0 ? null : _done / _total,
+            ),
+          ),
           const SizedBox(height: DialSpace.s),
           Semantics(
             liveRegion: true,

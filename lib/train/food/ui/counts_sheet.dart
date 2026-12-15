@@ -13,6 +13,8 @@ import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/ui/count_edits.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/bead_painter.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What a food counts as, asked once and changed here later
 /// (docs/fitness/one-event.md, "Asked once").
@@ -263,8 +265,8 @@ class _HabitPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
-    final ShapeBorder shape = StadiumBorder(
-      side: BorderSide(
+    final ShapeBorder shape = Skin.of(context).pill(
+      BorderSide(
         color: on ? scheme.onSurface : colors.line,
         width: on ? 1.5 : 1,
       ),

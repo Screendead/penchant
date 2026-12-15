@@ -18,6 +18,9 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/trends/pane_fill.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/widgets/chart_look.dart';
 
 // Another habit drawn over the chosen one's chart, on the same axis:
 // [line] is its totals under the chart's moving average.
@@ -354,7 +357,7 @@ class TrendsChart extends StatelessWidget {
             position: DecorationPosition.foreground,
             decoration: ShapeDecoration(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(DialRadius.tile),
+                borderRadius: skinRadius(context, DialRadius.tile),
                 side: Focus.of(context).hasPrimaryFocus
                     ? BorderSide(
                         color: scheme.primary,
@@ -472,8 +475,9 @@ class TrendsChart extends StatelessWidget {
                         gridData: FlGridData(
                           drawVerticalLine: false,
                           horizontalInterval: yScale.step.toDouble(),
-                          getDrawingHorizontalLine: (double value) =>
-                              FlLine(color: colors.line, strokeWidth: 1),
+                          getDrawingHorizontalLine: (double value) => chartLook(
+                            context,
+                          ).grid(FlLine(color: colors.line, strokeWidth: 1)),
                         ),
                         borderData: FlBorderData(show: false),
                         extraLinesData: ExtraLinesData(
@@ -570,6 +574,7 @@ class TrendsChart extends StatelessWidget {
                           // First, so under the habit's line.
                           if (health != null && morph == null)
                             _healthBar(
+                              chartLook(context),
                               health!,
                               shown,
                               yScale.top.toDouble(),
@@ -597,16 +602,20 @@ class TrendsChart extends StatelessWidget {
                                     LineChartBarData _,
                                     int index,
                                   ) => index == shown
-                                  ? FlDotCirclePainter(
-                                      radius: 5,
-                                      color: ink,
-                                      strokeWidth: 2.5,
-                                      strokeColor: surface,
+                                  ? chartLook(context).dot(
+                                      FlDotCirclePainter(
+                                        radius: 5,
+                                        color: ink,
+                                        strokeWidth: 2.5,
+                                        strokeColor: surface,
+                                      ),
                                     )
-                                  : FlDotCirclePainter(
-                                      radius: n <= 7 ? 3.5 : 2.4,
-                                      color: ink,
-                                      strokeWidth: 0,
+                                  : chartLook(context).dot(
+                                      FlDotCirclePainter(
+                                        radius: n <= 7 ? 3.5 : 2.4,
+                                        color: ink,
+                                        strokeWidth: 0,
+                                      ),
                                     ),
                             ),
                           ),
@@ -618,9 +627,11 @@ class TrendsChart extends StatelessWidget {
                                         FlSpot(i.toDouble(), smoothed[i]),
                                     ]
                                   : morph!.spots(morph.smoothed!, minX, maxX),
-                              isCurved: true,
+                              isCurved: chartLook(context).curved(true),
                               preventCurveOverShooting: true,
-                              isStrokeCapRound: true,
+                              isStrokeCapRound: chartLook(
+                                context,
+                              ).roundCap(true),
                               color: ink,
                               barWidth: 3,
                               belowBarData: BarAreaData(
@@ -639,21 +650,30 @@ class TrendsChart extends StatelessWidget {
                                       double _,
                                       LineChartBarData _,
                                       int _,
-                                    ) => FlDotCirclePainter(
-                                      radius: 4.5,
-                                      color: surface,
-                                      strokeWidth: 2.5,
-                                      strokeColor: ink,
+                                    ) => chartLook(context).dot(
+                                      FlDotCirclePainter(
+                                        radius: 4.5,
+                                        color: surface,
+                                        strokeWidth: 2.5,
+                                        strokeColor: ink,
+                                      ),
                                     ),
                               ),
                             ),
                           // A morph resamples only the chosen habit's series.
                           if (morph == null)
                             for (final TrendsOverlay o in overlays)
-                              _overlayBar(o, shown, colors, surface),
+                              _overlayBar(
+                                chartLook(context),
+                                o,
+                                shown,
+                                colors,
+                                surface,
+                              ),
                           // Last, so the touch callback's bar indices hold.
                           if (morph == null && urgeXs.isNotEmpty)
                             _urgeBar(
+                              chartLook(context),
                               urgeXs,
                               yScale.top.toDouble(),
                               ink,
@@ -701,6 +721,7 @@ class TrendsChart extends StatelessWidget {
   // an entry, and these are not. Unlike a ring habit's mark they sit off the
   // series, at the urge's own time.
   static LineChartBarData _urgeBar(
+    ChartLook look,
     List<double> xs,
     double top,
     Color ink,
@@ -711,11 +732,13 @@ class TrendsChart extends StatelessWidget {
     color: ink.withValues(alpha: 0),
     dotData: FlDotData(
       getDotPainter: (FlSpot _, double _, LineChartBarData _, int _) =>
-          FlDotCirclePainter(
-            radius: 3,
-            color: surface,
-            strokeWidth: 1.5,
-            strokeColor: ink,
+          look.dot(
+            FlDotCirclePainter(
+              radius: 3,
+              color: surface,
+              strokeWidth: 1.5,
+              strokeColor: ink,
+            ),
           ),
     ),
   );
@@ -732,6 +755,7 @@ class TrendsChart extends StatelessWidget {
   };
 
   LineChartBarData _overlayBar(
+    ChartLook look,
     TrendsOverlay o,
     int shown,
     DialColors colors,
@@ -742,26 +766,29 @@ class TrendsChart extends StatelessWidget {
       spots: <FlSpot>[
         for (int i = 0; i < o.line.length; i++) FlSpot(i.toDouble(), o.line[i]),
       ],
-      isCurved: window > 1,
+      isCurved: look.curved(window > 1),
       preventCurveOverShooting: true,
-      isStrokeCapRound: true,
+      isStrokeCapRound: look.roundCap(true),
       color: ink,
       barWidth: 2,
       dashArray: _dashes(o.mark),
       dotData: FlDotData(
         checkToShowDot: (FlSpot spot, LineChartBarData _) => spot.x == shown,
         getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
-            FlDotCirclePainter(
-              radius: 3.5,
-              color: surface,
-              strokeWidth: 2,
-              strokeColor: ink,
+            look.dot(
+              FlDotCirclePainter(
+                radius: 3.5,
+                color: surface,
+                strokeWidth: 2,
+                strokeColor: ink,
+              ),
             ),
       ),
     );
   }
 
   LineChartBarData _healthBar(
+    ChartLook look,
     TrendsHealth h,
     int shown,
     double top,
@@ -782,7 +809,7 @@ class TrendsChart extends StatelessWidget {
           else
             FlSpot.nullSpot,
       ],
-      isCurved: true,
+      isCurved: look.curved(true),
       preventCurveOverShooting: true,
       color: ink.withValues(alpha: 0.7),
       barWidth: 1.5,
@@ -791,11 +818,13 @@ class TrendsChart extends StatelessWidget {
       dotData: FlDotData(
         checkToShowDot: (FlSpot spot, LineChartBarData _) => spot.x == shown,
         getDotPainter: (FlSpot spot, double _, LineChartBarData _, int _) =>
-            FlDotCirclePainter(
-              radius: 3,
-              color: surface,
-              strokeWidth: 1.5,
-              strokeColor: ink,
+            look.dot(
+              FlDotCirclePainter(
+                radius: 3,
+                color: surface,
+                strokeWidth: 1.5,
+                strokeColor: ink,
+              ),
             ),
       ),
     );
@@ -910,7 +939,7 @@ class TrendsChart extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: colors.surface2,
-          shape: const StadiumBorder(),
+          shape: Skin.of(context).pill(),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: sides, vertical: 5),

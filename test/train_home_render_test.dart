@@ -60,6 +60,7 @@ import 'package:tracker/train/widgets/session_check_in_sheet.dart';
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'render_theme.dart';
 import 'render_fonts.dart';
 import 'shell_harness.dart';
 
@@ -454,8 +455,9 @@ Widget _app(GlobalKey frame, Widget home) => RepaintBoundary(
   key: frame,
   child: MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: appTheme(Brightness.light),
-    darkTheme: appTheme(Brightness.dark),
+    theme: appTheme(Brightness.light, renderTheme),
+    darkTheme: appTheme(Brightness.dark, renderTheme),
+    builder: renderSkinned,
     home: home,
   ),
 );

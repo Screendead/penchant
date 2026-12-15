@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The design system's line icons: 24-unit SVG paths drawn with a 2-unit
 // round-capped stroke in the ambient icon colour, as the mock-up draws them.
@@ -106,25 +108,61 @@ class StrokeIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final IconThemeData theme = IconTheme.of(context);
     final double side = size ?? theme.size ?? 24;
+    final Color ink = color ?? theme.color ?? const Color(0xFF000000);
+    final Skin skin = Skin.of(context);
+    final bool square = skin.square;
+    // A skin with no curves prints the glyphs a keyboard has, in its own
+    // face, in the icon's box: the layout and the tap target stay.
+    final String? typed = square ? _typed[glyph] : null;
+    if (typed != null) {
+      return ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: side,
+          child: Center(
+            child: Text(
+              typed,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontFamily: skin.type.mono,
+                fontSize: side * 0.95,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                color: ink,
+                fontFeatures: const <FontFeature>[
+                  FontFeature.disable('liga'),
+                  FontFeature.disable('calt'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: side,
-        child: CustomPaint(
-          painter: _StrokePainter(
-            glyph,
-            color ?? theme.color ?? const Color(0xFF000000),
-          ),
-        ),
+        child: CustomPaint(painter: _StrokePainter(glyph, ink, square: square)),
       ),
     );
   }
+
+  static const Map<DialGlyph, String> _typed = <DialGlyph, String>{
+    DialGlyph.left: '<',
+    DialGlyph.right: '>',
+    DialGlyph.down: 'v',
+    DialGlyph.plus: '+',
+    DialGlyph.minus: '-',
+    DialGlyph.close: 'x',
+  };
 }
 
 class _StrokePainter extends CustomPainter {
-  _StrokePainter(this.glyph, this.color);
+  _StrokePainter(this.glyph, this.color, {this.square = false});
 
   final DialGlyph glyph;
   final Color color;
+  // Square ends and mitred corners, for a skin with no curves.
+  final bool square;
 
   static final Map<DialGlyph, Path> _cache = <DialGlyph, Path>{};
 
@@ -139,8 +177,8 @@ class _StrokePainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = square ? StrokeCap.square : StrokeCap.round
+          ..strokeJoin = square ? StrokeJoin.miter : StrokeJoin.round
           ..color = color,
       )
       ..restore();
@@ -148,7 +186,7 @@ class _StrokePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StrokePainter old) =>
-      old.glyph != glyph || old.color != color;
+      old.glyph != glyph || old.color != color || old.square != square;
 }
 
 Path _combine(List<String> paths) {

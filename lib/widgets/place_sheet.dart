@@ -11,6 +11,7 @@ import 'package:tracker/insights/places.dart';
 import 'package:tracker/insights/places_source.dart';
 import 'package:tracker/providers/photos_provider.dart';
 import 'package:tracker/providers/places_provider.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The place's coordinates and photos stay on the device unless the person
 // taps Show on map, which sends the location to Apple to draw it. Nothing
@@ -340,7 +341,7 @@ class _PhotoStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(DialRadius.tile / 2),
+                      borderRadius: skinRadius(context, DialRadius.tile / 2),
                       child: Image.memory(
                         p.jpeg,
                         width: thumb,
@@ -380,7 +381,7 @@ class _MapImage extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         child: SizedBox.fromSize(
           size: size,
           child: Stack(

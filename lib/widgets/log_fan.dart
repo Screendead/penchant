@@ -20,6 +20,7 @@ import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/writes/log_one.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 typedef FanHabit = ({Vice vice, HabitMark mark});
 
@@ -204,7 +205,7 @@ class _LogButtonState extends State<LogButton> {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: scheme.primary,
-                            shape: BoxShape.circle,
+                            shape: Skin.of(context).disc,
                           ),
                           child: Center(
                             child: StrokeIcon(
@@ -229,7 +230,7 @@ class _LogButtonState extends State<LogButton> {
       constraints: const BoxConstraints(minHeight: 48),
       decoration: ShapeDecoration(
         color: scheme.primary,
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -537,20 +538,20 @@ class _FanPageState extends State<_FanPage>
                     // The Log button turned to paper, in its own shape.
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        shape: const StadiumBorder(),
+                        shape: Skin.of(context).pill(),
                         shadows: DialShadows.logButton(
                           Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       child: Material(
                         color: scheme.surfaceContainerLow,
-                        shape: StadiumBorder(
-                          side: BorderSide(color: colors.line),
-                        ),
+                        shape: Skin.of(
+                          context,
+                        ).pill(BorderSide(color: colors.line)),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: close,
-                          customBorder: const StadiumBorder(),
+                          customBorder: Skin.of(context).pill(),
                           child: Center(
                             child: StrokeIcon(
                               DialGlyph.close,
@@ -1083,7 +1084,7 @@ class _FanHub extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: scheme.surfaceContainerLow,
-      shape: BoxShape.circle,
+      shape: Skin.of(context).disc,
     ),
     child: FittedBox(
       fit: BoxFit.scaleDown,
@@ -1130,12 +1131,12 @@ class _SayHub extends StatelessWidget {
     onTap: onTap,
     child: Material(
       color: scheme.surfaceContainerLow,
-      shape: const CircleBorder(),
+      shape: Skin.of(context).circle(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: const ValueKey<String>('fan-say-it'),
         onTap: onTap,
-        customBorder: const CircleBorder(),
+        customBorder: Skin.of(context).circle(),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(
@@ -1171,7 +1172,7 @@ class _Hint extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: scheme.surfaceContainerLow,
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
         shadows: DialShadows.pop(Theme.of(context).brightness),
       ),
       child: Padding(

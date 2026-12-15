@@ -7,6 +7,7 @@ import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One of the app's four places in the bar or the rail: its glyph in a pill,
 // ink on the ground's second surface when it is the place shown, its name,
@@ -62,7 +63,7 @@ class _PlaceButton extends StatelessWidget {
       width: row ? 48 : 52,
       height: 32,
       decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
         color: selected && !track.travelling
             ? dial.surface2
             : dial.surface2.withValues(alpha: 0),
@@ -72,7 +73,7 @@ class _PlaceButton extends StatelessWidget {
 
     final Widget badge = DecoratedBox(
       decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
         color: scheme.onSurface,
       ),
       child: Padding(
@@ -112,7 +113,7 @@ class _PlaceButton extends StatelessWidget {
         states: <WidgetState>{if (selected) WidgetState.selected},
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(DialRadius.tile),
+          borderRadius: skinRadius(context, DialRadius.tile),
           child: row
               ? Padding(
                   padding: const EdgeInsets.symmetric(
@@ -265,7 +266,7 @@ class _PillTrackState extends State<_PillTrack>
                 ),
             child: DecoratedBox(
               decoration: ShapeDecoration(
-                shape: const StadiumBorder(),
+                shape: Skin.of(context).pill(),
                 color: fill,
               ),
             ),
@@ -440,7 +441,7 @@ class PlaceRail extends StatelessWidget {
               child: InkWell(
                 key: SettingsGear.openKey,
                 onTap: onSettings,
-                borderRadius: BorderRadius.circular(DialRadius.tile),
+                borderRadius: skinRadius(context, DialRadius.tile),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: full ? 8 : 0,

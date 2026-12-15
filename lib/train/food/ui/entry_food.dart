@@ -5,6 +5,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/food/ui/count_chips.dart';
 import 'package:tracker/train/food/ui/food_day.dart' show spokenFigure;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The food that went with an entry, over the entry's fields: what it was,
 /// its figures and the other habits it counts as. A tap changes it.
@@ -112,7 +113,7 @@ class _Tile extends StatelessWidget {
       hint: onTap == null ? null : hint,
       child: Material(
         color: DialColors.of(context).surface2,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

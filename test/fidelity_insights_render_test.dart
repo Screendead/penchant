@@ -24,6 +24,7 @@ import 'package:tracker/providers/insights_provider.dart';
 
 import 'insights_harness.dart';
 import 'render_fonts.dart';
+import 'render_theme.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
@@ -93,8 +94,9 @@ void main() {
               child: MaterialApp(
                 navigatorKey: navigator,
                 debugShowCheckedModeBanner: false,
-                theme: appTheme(Brightness.light),
-                darkTheme: appTheme(Brightness.dark),
+                theme: appTheme(Brightness.light, renderTheme),
+                darkTheme: appTheme(Brightness.dark, renderTheme),
+                builder: renderSkinned,
                 home: const Scaffold(),
               ),
             ),

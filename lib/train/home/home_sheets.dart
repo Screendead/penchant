@@ -11,6 +11,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/train/widgets/placement.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Shows [sheet] (a [TrainSheet]) from the bottom, clear of the keyboard and
 /// no taller than the screen allows.
@@ -187,7 +188,7 @@ class _Option extends StatelessWidget {
       selected: on,
       child: Material(
         color: on ? scheme.primary : dial.surface2,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

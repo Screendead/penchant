@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// One choice of a set, as Train's questions offer them.
 class Choice<T> {
@@ -151,7 +152,7 @@ class _ChoiceTile<T> extends StatelessWidget {
     final Color quiet = selected
         ? scheme.onPrimary.withValues(alpha: 0.78)
         : colors.muted;
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
     final bool still = MediaQuery.disableAnimationsOf(context);
 
     final Widget words = Column(

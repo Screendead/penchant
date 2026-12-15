@@ -11,6 +11,7 @@ import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/trends/trends_chart.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Each bucket's tagged entries as one bar split by trigger area, in shades of
 // the habit's ink, with the chart's cursor: the arrow keys or a screen
@@ -162,7 +163,7 @@ class TriggerBars extends StatelessWidget {
                           color: ink.withValues(
                             alpha: shade(i, shares.areas.length),
                           ),
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: skinRadius(context, 2),
                         ),
                       ),
                       const SizedBox(width: 5),

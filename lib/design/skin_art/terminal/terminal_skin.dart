@@ -10,6 +10,8 @@ import 'package:tracker/design/skin_art/terminal/glyph_rain.dart';
 import 'package:tracker/design/skin_art/terminal/glyph_rom.dart';
 import 'package:tracker/design/skin_art/terminal/occasions.dart';
 import 'package:tracker/design/skin_art/terminal/press.dart';
+import 'package:tracker/design/skin_art/terminal/term_box.dart';
+import 'package:tracker/design/skin_art/terminal/term_idioms.dart';
 import 'package:tracker/design/skin_art/terminal/term_text.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_palette.dart';
 import 'package:tracker/design/skins/skin.dart';
@@ -99,13 +101,105 @@ class TerminalSkin extends Skin {
   @override
   SkinPhysics get physics => const SkinPhysics(gravity: 90);
 
+  // One monospace face for everything, the private one where present.
   @override
-  SkinType get type => const SkinType(
-    text: DialFonts.paperMono,
-    display: DialFonts.paperMono,
-    mono: DialFonts.paperMono,
+  SkinType get type => SkinType(
+    text: TermType.family,
+    display: TermType.family,
+    mono: TermType.family,
+    scale: TermType.scale,
     upperCaseLabels: true,
   );
+
+  // A terminal draws no curves: every corner the app rounds is square.
+  @override
+  double corner(double radius) => 0;
+
+  // A bar of characters, `[#####-----]`.
+  @override
+  Widget progress(
+    BuildContext context,
+    double? value, {
+    Color? color,
+    String? semanticsLabel,
+  }) => TermProgressBar(
+    value: value,
+    color: color,
+    semanticsLabel: semanticsLabel,
+  );
+
+  // `== TITLE ==`.
+  @override
+  Widget? heading(BuildContext context, String text, TextStyle style) =>
+      TermHeading(text, style: style);
+
+  // What the theme leaves to Material's own shapes, squared; text selection
+  // in the terminal's selection blue; and the sixteen colours (TermAnsi).
+  @override
+  ThemeData dress(ThemeData theme, DialPalette palette) {
+    const RoundedRectangleBorder square = RoundedRectangleBorder();
+    const TermAnsi ansi = TermAnsi.standard;
+    final RoundedRectangleBorder boxed = RoundedRectangleBorder(
+      side: BorderSide(color: palette.outline),
+    );
+    return theme.copyWith(
+      extensions: theme.extensions.values.followedBy(<TermAnsi>[ansi]),
+      // No ink spreads on a terminal: a pressed row is held in reverse
+      // video, a block of the selection colour.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: ansi.selection.withValues(alpha: 0.35),
+      hoverColor: ansi.selection.withValues(alpha: 0.18),
+      focusColor: ansi.selection.withValues(alpha: 0.35),
+      textSelectionTheme: theme.textSelectionTheme.copyWith(
+        selectionColor: ansi.selection.withValues(alpha: 0.45),
+        selectionHandleColor: ansi.selection,
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(square),
+        ),
+      ),
+      checkboxTheme: theme.checkboxTheme.copyWith(shape: square),
+      listTileTheme: theme.listTileTheme.copyWith(shape: square),
+      progressIndicatorTheme: theme.progressIndicatorTheme.copyWith(
+        borderRadius: BorderRadius.zero,
+        stopIndicatorRadius: 0,
+      ),
+      scrollbarTheme: theme.scrollbarTheme.copyWith(radius: Radius.zero),
+      sliderTheme: theme.sliderTheme.copyWith(
+        trackShape: const RectangularSliderTrackShape(),
+      ),
+      datePickerTheme: theme.datePickerTheme.copyWith(
+        shape: square,
+        dayShape: const WidgetStatePropertyAll<OutlinedBorder>(square),
+        yearShape: const WidgetStatePropertyAll<OutlinedBorder>(square),
+        todayBorder: BorderSide(color: palette.accent),
+      ),
+      timePickerTheme: theme.timePickerTheme.copyWith(
+        shape: square,
+        hourMinuteShape: square,
+        dayPeriodShape: square,
+      ),
+      bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+        dragHandleSize: const Size(32, 2),
+      ),
+      // Dialogs and menus are boxes drawn in a single line.
+      dialogTheme: theme.dialogTheme.copyWith(shape: boxed),
+      popupMenuTheme: theme.popupMenuTheme.copyWith(shape: boxed),
+      menuTheme: MenuThemeData(
+        style: (theme.menuTheme.style ?? const MenuStyle()).copyWith(
+          shape: WidgetStatePropertyAll<OutlinedBorder>(boxed),
+        ),
+      ),
+      tooltipTheme: theme.tooltipTheme.copyWith(
+        decoration: BoxDecoration(
+          color: palette.surface2,
+          border: Border.all(color: palette.outline),
+        ),
+        textStyle: theme.textTheme.bodySmall!.copyWith(color: palette.text),
+      ),
+    );
+  }
 
   @override
   SkinLayer get backdrop => const _Rain();
@@ -187,15 +281,12 @@ class TerminalSkin extends Skin {
           SkinPart.themeTile:
         _squareOff(canvas, s, _body(s));
       case SkinPart.trainOutline:
-        _squareOff(canvas, s, s.palette.bg);
+        _squareOff(canvas, s, s.palette.bg, edge: true);
       case SkinPart.chip:
-        // A chip is a command too: square, bracketed, a block when chosen.
-        _squareOff(
-          canvas,
-          s,
-          s.selected ? s.palette.accent : s.palette.surface,
-        );
+        // A chip is a command too: square, bracketed, a block when chosen
+        // (its own fill, edge to edge).
         if (!s.selected) {
+          _squareOff(canvas, s, s.palette.surface, edge: true);
           _brackets(canvas, termSnap(s.rect).deflate(3), s, filled: false);
         }
       default:
@@ -245,15 +336,10 @@ class TerminalSkin extends Skin {
       case SkinPart.fanTile:
         _fanEntry(canvas, s);
       case SkinPart.circleButton:
-        paintPixelRing(
-          canvas,
-          r.center,
-          r.shortestSide / 2,
-          color: s.disabled ? _ink.faint : _ink.phosphor,
-          glow: s.disabled ? null : _ink.phosphor,
-        );
+        // Square like everything else: the glyph in brackets, `[<]`.
+        _iconBox(canvas, r, s, max: r.size);
       case SkinPart.logButton:
-        _logDisc(canvas, r);
+        _logBlock(canvas, r);
       case SkinPart.placeBar:
         _statusLine(canvas, r);
       case SkinPart.placeButton:
@@ -289,12 +375,19 @@ class TerminalSkin extends Skin {
   // The app's rounded edge, covered: the band between its rounded shape and
   // the square box, filled in the body's colour, so the pane's square frame
   // is the only edge.
-  static void _squareOff(Canvas canvas, SkinSurface s, Color color) {
-    if (s.radius < 1) {
+  // With [edge] the component's own outline is covered too, square or not:
+  // a command's frame is its brackets.
+  static void _squareOff(
+    Canvas canvas,
+    SkinSurface s,
+    Color color, {
+    bool edge = false,
+  }) {
+    if (s.radius < 1 && !edge) {
       return;
     }
     final Rect box = termSnap(s.rect);
-    final double inset = math.min(2.5, s.radius);
+    final double inset = edge ? 2.5 : math.min(2.5, s.radius);
     final Path band = Path.combine(
       PathOperation.difference,
       Path()..addRect(box),
@@ -407,12 +500,17 @@ class TerminalSkin extends Skin {
   }
 
   // An icon button: square brackets round the glyph, `[?]`.
-  static void _iconBox(Canvas canvas, Rect r, SkinSurface s) {
+  static void _iconBox(
+    Canvas canvas,
+    Rect r,
+    SkinSurface s, {
+    Size max = const Size(40, 36),
+  }) {
     final Rect box = termSnap(
       Rect.fromCenter(
         center: r.center,
-        width: math.min(r.width, 40) - 2,
-        height: math.min(r.height, 36) - 2,
+        width: math.min(r.width, max.width) - 2,
+        height: math.min(r.height, max.height) - 2,
       ),
     );
     final Paint p = Paint()..color = s.disabled ? _ink.faint : _ink.phosphor;
@@ -818,11 +916,13 @@ double _beamAngle(double? time) => time == null
 // The Log button: the disc in phosphor cells, recorded once per size.
 final Map<int, ui.Picture> _discs = <int, ui.Picture>{};
 
-void _logDisc(Canvas canvas, Rect r) {
+// The Log button as a block cursor: a square of phosphor with the plus cut
+// out of it in the tube's black, bracketed, a faint square of glow round it.
+void _logBlock(Canvas canvas, Rect r) {
   final double d = r.shortestSide;
   final ui.Picture disc = _discs.putIfAbsent(d.round(), () {
     final ui.PictureRecorder rec = ui.PictureRecorder();
-    paintTermLogButton(Canvas(rec), Offset.zero, d, seconds: 1);
+    paintTermLogBlock(Canvas(rec), d);
     return rec.endRecording();
   });
   canvas.save();

@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The dial's rim marks again, small, beside the words for them: a meal's dot
 /// and a session's arc, hollow until it is done.
@@ -17,7 +19,7 @@ class RimKey extends StatelessWidget {
       height: _session ? 9 : 8,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          shape: StadiumBorder(side: BorderSide(color: ink, width: 2)),
+          shape: Skin.of(context).pill(BorderSide(color: ink, width: 2)),
           color: done ? ink : null,
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Account Settings shows a guest the form that links an email.
 void _openSaveJournal(BuildContext context) =>
@@ -27,7 +28,7 @@ class GuestExpiryBanner extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(DialRadius.tile),
+          borderRadius: skinRadius(context, DialRadius.tile),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

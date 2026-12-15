@@ -11,6 +11,7 @@ import 'package:tracker/train/debrief/debrief_words.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class DebriefFeedbackForm extends StatefulWidget {
   const DebriefFeedbackForm({
@@ -280,11 +281,11 @@ class _DebriefFeedbackFormState extends State<DebriefFeedbackForm> {
             fillColor: theme.colorScheme.surfaceContainerLow,
             contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(DialRadius.tile),
+              borderRadius: skinRadius(context, DialRadius.tile),
               borderSide: BorderSide(color: dial.line),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(DialRadius.tile),
+              borderRadius: skinRadius(context, DialRadius.tile),
               borderSide: BorderSide(
                 color: theme.colorScheme.onSurface,
                 width: 2,
@@ -365,7 +366,7 @@ class _FeelRow extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: dial.surface2,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: skinRadius(context, 10),
                 ),
                 child: SizedBox.square(
                   dimension: 36,

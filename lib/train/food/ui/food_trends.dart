@@ -17,6 +17,8 @@ import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/widgets/chart_look.dart';
 
 /// What a trend is drawn against: a range, or one amount with no [high].
 typedef FoodAim = ({double low, double? high, String words});
@@ -287,7 +289,7 @@ class FoodTrendChart extends StatelessWidget {
           builder: (BuildContext context) => DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: skinRadius(context, 12),
               border: Focus.of(context).hasPrimaryFocus
                   ? Border.all(
                       color: scheme.primary,
@@ -385,8 +387,9 @@ class FoodTrendChart extends StatelessWidget {
                 gridData: FlGridData(
                   drawVerticalLine: false,
                   horizontalInterval: scale.step / _fine,
-                  getDrawingHorizontalLine: (double _) =>
-                      FlLine(color: dial.line, strokeWidth: 1),
+                  getDrawingHorizontalLine: (double _) => chartLook(
+                    context,
+                  ).grid(FlLine(color: dial.line, strokeWidth: 1)),
                 ),
                 rangeAnnotations: RangeAnnotations(
                   horizontalRangeAnnotations: <HorizontalRangeAnnotation>[
@@ -474,7 +477,9 @@ class FoodTrendChart extends StatelessWidget {
                           },
                           width: bar,
                           borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(math.min(4, bar / 2)),
+                            top: Radius.circular(
+                              skinCorner(context, math.min(4, bar / 2)),
+                            ),
                           ),
                           color: hue.fill.withValues(
                             alpha: trend.shares[i] < 1 ? 0.45 : 1,
@@ -531,7 +536,7 @@ class _Key extends StatelessWidget {
     Widget block(Color color) => DecoratedBox(
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: skinRadius(context, 3),
       ),
       child: const SizedBox(width: 15, height: 11),
     );

@@ -8,6 +8,8 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/night_out/night_out.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/bead_painter.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 const String startNightLabel = 'Start a night';
 
@@ -165,7 +167,7 @@ class NightLockPreview extends StatelessWidget {
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
           border: Border.all(color: colors.line),
-          borderRadius: BorderRadius.circular(DialRadius.tile + 6),
+          borderRadius: skinRadius(context, DialRadius.tile + 6),
         ),
         child: Row(
           children: <Widget>[
@@ -174,7 +176,7 @@ class NightLockPreview extends StatelessWidget {
                 width: 12,
                 height: 12,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  shape: Skin.of(context).disc,
                   border: Border.all(color: scheme.onSurface, width: 2),
                 ),
               )
@@ -215,7 +217,7 @@ class NightLockPreview extends StatelessWidget {
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: Skin.of(context).disc,
                 color: colors.surface2,
                 border: Border.all(color: colors.line),
               ),
@@ -263,7 +265,7 @@ class NightStrip extends ConsumerWidget {
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
           border: Border.all(color: colors.line),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: skinRadius(context, 18),
         ),
         child: Row(
           children: <Widget>[

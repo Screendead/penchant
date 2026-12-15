@@ -6,6 +6,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The day shown, with the days either side and the calendar behind its
 /// date.
@@ -67,7 +69,7 @@ class FoodDayPicker extends StatelessWidget {
             onTap: () => _choose(context),
             child: InkWell(
               onTap: () => _choose(context),
-              borderRadius: BorderRadius.circular(DialRadius.tile),
+              borderRadius: skinRadius(context, DialRadius.tile),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Center(
@@ -227,7 +229,7 @@ class _CalendarState extends State<_Calendar> {
         excludeSemantics: true,
         onTap: open ? () => Navigator.of(context).pop(date) : null,
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: Skin.of(context).circle(),
           onTap: open ? () => Navigator.of(context).pop(date) : null,
           child: SizedBox(
             height: 52,
@@ -237,8 +239,8 @@ class _CalendarState extends State<_Calendar> {
                 DecoratedBox(
                   decoration: ShapeDecoration(
                     color: selected ? scheme.primary : null,
-                    shape: CircleBorder(
-                      side: date == widget.today && !selected
+                    shape: Skin.of(context).circle(
+                      date == widget.today && !selected
                           ? BorderSide(color: scheme.primary, width: 1.5)
                           : BorderSide.none,
                     ),
@@ -264,7 +266,7 @@ class _CalendarState extends State<_Calendar> {
                     color: dot
                         ? TrainColors.of(context).sun.fill
                         : Colors.transparent,
-                    shape: BoxShape.circle,
+                    shape: Skin.of(context).disc,
                   ),
                   child: const SizedBox.square(dimension: 5),
                 ),

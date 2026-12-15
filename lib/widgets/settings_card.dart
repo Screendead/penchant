@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // A pushed page in the card style: a back circle over the ground, then the
 // page's title as a large heading and its body.
@@ -68,7 +69,7 @@ class CircleBackButton extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        shape: Skin.of(context).disc,
         boxShadow: DialShadows.card(theme.brightness),
       ),
       child: BackButton(
@@ -120,15 +121,18 @@ class CardSectionLabel extends StatelessWidget {
     child: Semantics(
       header: true,
       headingLevel: 1,
-      child: Text(
-        skinLabel(context, text),
-        style: TextStyle(
-          fontFamily: DialFonts.text,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-          height: 1,
-          color: DialColors.of(context).muted,
-        ),
+      child: Builder(
+        builder: (BuildContext context) {
+          final TextStyle style = TextStyle(
+            fontFamily: DialFonts.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            height: 1,
+            color: DialColors.of(context).muted,
+          );
+          return Skin.of(context).heading(context, text, style) ??
+              Text(skinLabel(context, text), style: style);
+        },
       ),
     ),
   );
@@ -164,7 +168,7 @@ class DialCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
-    final BorderRadius radius = BorderRadius.circular(DialRadius.card);
+    final BorderRadius radius = skinRadius(context, DialRadius.card);
     return Padding(
       padding: EdgeInsets.only(top: top),
       child: SkinChrome(
@@ -334,7 +338,7 @@ class _CardRowState extends State<CardRow> {
                     child: Container(
                       margin: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(DialRadius.tile),
+                        borderRadius: skinRadius(context, DialRadius.tile),
                         border: Border.all(color: scheme.primary, width: 2),
                       ),
                     ),

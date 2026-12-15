@@ -8,6 +8,8 @@ import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 TextStyle trainSmall(BuildContext context) =>
     DialTypeScale.bodyS.copyWith(color: DialColors.of(context).muted);
@@ -31,7 +33,7 @@ class FigureTile extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: dial.surface2,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: skinRadius(context, 14),
         ),
         child: label != null
             ? Center(
@@ -153,7 +155,7 @@ class SessionStrip extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: train.phase(p).fill,
-                            shape: BoxShape.circle,
+                            shape: Skin.of(context).disc,
                           ),
                         ),
                       ),

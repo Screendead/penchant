@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 
@@ -13,6 +15,10 @@ import 'package:tracker/train/ui/train_glyphs.dart';
 /// Undone, the change reads the other way: the new value is struck and the
 /// old one stands again. [below] goes under the name and values (a hint, a
 /// question to answer); [actions] are the row's own small buttons.
+///
+/// Under a square skin (Terminal) it is a status line: `[ ok ]` and the
+/// name, the values as a diff, `[fail]` for a change not made, `[warn]` for
+/// one an update would make ([mendable]).
 class TrainChangeRow extends StatelessWidget {
   const TrainChangeRow({
     super.key,
@@ -27,6 +33,7 @@ class TrainChangeRow extends StatelessWidget {
     this.actions = const <Widget>[],
     this.onTap,
     this.spoken,
+    this.mendable = false,
   });
 
   final String what;
@@ -48,6 +55,9 @@ class TrainChangeRow extends StatelessWidget {
 
   /// [what] for a screen reader, where a mark in it would not be read.
   final String? spoken;
+
+  /// Not made, but a newer build would make it.
+  final bool mendable;
 
   @override
   Widget build(BuildContext context) {
@@ -84,17 +94,37 @@ class TrainChangeRow extends StatelessWidget {
       if (undone)
         Text('Undone', style: DialTypeScale.bodyS.copyWith(color: dial.muted)),
     ];
+    final String label = <String>[
+      spoken ?? what,
+      if (was != null) 'was $was',
+      if (now != null) 'now $now',
+      if (undone) 'undone',
+    ].join(', ');
+    if (skinSquare(context)) {
+      return TermStatus(
+        tag: undone
+            ? TermTag.off
+            : !quiet
+            ? TermTag.ok
+            : mendable
+            ? TermTag.warn
+            : TermTag.fail,
+        text: undone ? '$what (undone)' : what,
+        textColor: undone || (quiet && mendable) ? dial.muted : null,
+        removed: gone,
+        added: stands,
+        semanticsLabel: label,
+        below: below,
+        actions: actions,
+        onTap: onTap,
+      );
+    }
     final Widget name = Text(what, style: strong);
     final Widget said = Semantics(
       container: true,
       button: onTap != null,
       onTap: onTap,
-      label: <String>[
-        spoken ?? what,
-        if (was != null) 'was $was',
-        if (now != null) 'now $now',
-        if (undone) 'undone',
-      ].join(', '),
+      label: label,
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) =>
@@ -135,7 +165,7 @@ class TrainChangeRow extends StatelessWidget {
     );
     return Material(
       color: dial.surface2,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: skinRadius(context, 12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

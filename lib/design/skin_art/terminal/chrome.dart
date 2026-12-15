@@ -513,6 +513,46 @@ void paintTermStatusLine(
 
 /// The Log button: a disc rasterised in phosphor cells with a plus cut out
 /// of it, haloed by the cells the beam bleeds into. Held, it inverts.
+/// The Log button as a square block of [side], centred on the origin: the
+/// phosphor filled in, the plus cut out of it in the tube's black, square
+/// brackets standing off it and a faint square of glow. No curve anywhere.
+void paintTermLogBlock(
+  Canvas canvas,
+  double side, {
+  TermInk ink = TermInk.standard,
+}) {
+  final double h = (side / 2).roundToDouble();
+  final Rect box = Rect.fromLTRB(-h, -h, h, h);
+  canvas.drawRect(
+    box.inflate(6),
+    Paint()..color = ink.phosphor.withValues(alpha: 0.07),
+  );
+  canvas.drawRect(
+    box.inflate(3),
+    Paint()..color = ink.phosphor.withValues(alpha: 0.12),
+  );
+  canvas.drawRect(box, Paint()..color = ink.phosphor);
+  // Scanlines across the block, as on every lit surface of the tube.
+  final Paint scan = Paint()..color = ink.tube.withValues(alpha: 0.18);
+  for (double y = box.top + 2; y < box.bottom; y += 3) {
+    canvas.drawRect(Rect.fromLTWH(box.left, y, box.width, 1), scan);
+  }
+  final double arm = (side * 0.24).roundToDouble();
+  const double t = 4;
+  final Paint cut = Paint()..color = ink.tube;
+  canvas.drawRect(Rect.fromLTRB(-arm, -t / 2, arm, t / 2), cut);
+  canvas.drawRect(Rect.fromLTRB(-t / 2, -arm, t / 2, arm), cut);
+  final Paint edge = Paint()..color = ink.bright;
+  final double g = h + 4, serif = (side * 0.2).roundToDouble();
+  for (final double x in <double>[-g, g - 2]) {
+    termVLine(canvas, x, -g, g, 2, edge);
+  }
+  for (final double y in <double>[-g, g - 2]) {
+    termHLine(canvas, -g, -g + serif, y, 2, edge);
+    termHLine(canvas, g - serif, g, y, 2, edge);
+  }
+}
+
 void paintTermLogButton(
   Canvas canvas,
   Offset center,

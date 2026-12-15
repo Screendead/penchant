@@ -3,6 +3,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // A pill that is one of a set: a habit chip, or a segment of [PillSegments].
 // It is announced as selected or not, and focus draws the accent edge.
@@ -64,7 +65,7 @@ class PillToggle extends StatelessWidget {
                   minimumSize: Size(DialSize.minTapTarget, minHeight),
                   padding: padding,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: const StadiumBorder(),
+                  shape: Skin.of(context).pill(),
                   textStyle: Theme.of(context).textTheme.labelMedium,
                 ).copyWith(
                   side: WidgetStateProperty.resolveWith(
@@ -114,7 +115,7 @@ class PillSegments<T> extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: colors.surface2,
-          shape: const StadiumBorder(),
+          shape: Skin.of(context).pill(),
         ),
         child: Padding(
           padding: const EdgeInsets.all(3),
