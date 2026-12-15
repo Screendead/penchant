@@ -275,7 +275,8 @@ ticks' snapshots, so a step changed by the Watch or the coach sounds the same as
 `LiveWorkout.start` with the engine's stop ceiling and attaches the engine; with no Watch, or a start that fails,
 the session runs the same and one quiet line under the ring says why heart rate is not live (`WatchLink`; a failed
 start says its `LiveStartProblem` in words, `player_pulse.dart`), and "Starting on your Watch…" while the workout has
-not yet come back. A single
+not yet come back. After a failed start, a workout for the session that comes up on the Watch later (late, or begun
+again on the wrist) is followed from then (`_followLate`). A single
 timed step with a heart target shows the live rate, its zone and range over the session's graph shaded by step
 (`PlayerHeartCard`); other steps keep the small pulse bar. While `engine.breach` is set `BreachOverlay` covers the
 page, with the session's name and held clock, and the page takes no pointer or semantics; the panel's "End session"
@@ -412,7 +413,8 @@ Dart `{"t": "fail", "why": …}`. Dart's own `.timeout` (30 s, `liveStartTimeout
 answers and ends the native wait. On the watch, `begin()`'s Health-refused and failed exits send a `LiveMessage` of
 kind `f` (`why`: `health` or `failed`) by WatchConnectivity under `trainFailed` (a message while reachable, else a
 user info) for a start the iPhone asked for. The iPhone takes it only while that start is waiting and the word is under
-2 minutes old, as `watchHealth` or `watchFailed`. Either app from before this drops the other's new key, and an old
+2 minutes old, as `watchHealth` or `watchFailed`; its id is not compared, since the watch only guesses it from today's
+list. Either app from before this drops the other's new key, and an old
 watch app's failure ends at the deadline as `noAnswer`. The watch reports no OS version. Every watch target's
 deployment target is watchOS 10.0, the documented floor of mirroring and WorkoutKit, so an installed watch app is
 never too old for either.
@@ -926,6 +928,7 @@ marks, and publishes today's sessions to the watch app (Live workout). Access is
 (`WatchSchedule`: unsupported, not allowed, failed, or how many of the sessions sent the Workout app could run, the
 scheduler's cap took, and the scheduler holds when re-read afterwards, since `schedule` and `remove` report nothing).
 The Watch page says it in words (`TrainWatchPage.scheduleWords`). That proves what this iPhone's scheduler holds, not
-what reached the Watch, and is worded so; a week not wholly held is tried again at the next change. Send to your Watch
+what reached the Watch, and is worded so; a week the scheduler did not take all it could of is tried again at the
+next change. Send to your Watch
 is WorkoutKit's preview sheet, whose `workoutPreview` modifier reports nothing of Add. The channel answers when the
 sheet closes, and the app then says "If you tapped Add, look for it in the Workout app on your Watch", never "Sent".

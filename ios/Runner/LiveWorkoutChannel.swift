@@ -346,8 +346,9 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
 
   func failed(_ data: Data) {
     guard let message = LiveMessage(data: data), message.kindRead == .failed,
+      // The watch's id is a guess from today's list, so it is not compared:
+      // a start from here waiting, and a fresh word, identify it.
       state == "starting", by == "phone", session == nil,
-      message.id == nil || id == nil || message.id == id,
       // A user info can arrive long after: only a fresh word counts.
       let at = message.at, abs(Date().timeIntervalSince1970 - at) < 120
     else { return }

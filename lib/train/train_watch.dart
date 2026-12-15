@@ -260,8 +260,9 @@ class TrainWatch extends Notifier<TrainWatchState> {
       reportError(e, stack, context: 'while scheduling Watch workouts');
       done = const WatchSchedule(WatchScheduleOutcome.failed);
     }
-    // An incomplete week is tried again at the next change.
-    if (done.complete) _sent = signature;
+    // A week the scheduler did not take all it could of is tried again at
+    // the next change.
+    if (done.settled) _sent = signature;
     if (ref.mounted) state = state.copyWith(schedule: done);
   }
 }

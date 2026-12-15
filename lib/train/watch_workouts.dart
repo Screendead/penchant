@@ -103,6 +103,11 @@ class WatchSchedule {
   bool get complete =>
       outcome == WatchScheduleOutcome.scheduled && held == sent;
 
+  /// Everything the scheduler could take, it holds: sending the same week
+  /// again would change nothing.
+  bool get settled =>
+      outcome == WatchScheduleOutcome.scheduled && held == wanted;
+
   @override
   bool operator ==(Object other) =>
       other is WatchSchedule &&
