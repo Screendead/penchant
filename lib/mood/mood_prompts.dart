@@ -370,9 +370,11 @@ class MoodPromptLedger {
   /// Writes the silence of every prompt past answering whose wheel is not
   /// open and at whose id nothing is written; drops the ones answered. One
   /// that cannot be told yet (offline, nothing cached) waits for the next.
+  /// [writes] and [rejected] are read only once a prompt is due, so a
+  /// launch with nothing to settle touches no Firebase.
   Future<void> sweep({
-    required TrackerWrites writes,
-    required RejectedWrites rejected,
+    required TrackerWrites Function() writes,
+    required RejectedWrites Function() rejected,
     required String ownerID,
     required bool Function(String id) isOpen,
   }) => _locked(() async {
@@ -389,14 +391,15 @@ class MoodPromptLedger {
       if (e.promptedAt.isAfter(now) || e.until.isAfter(now) || isOpen(e.id)) {
         continue;
       }
-      final bool? written = await writes.moodWritten(e.id);
-      if (written == null || !writes.canCreate) continue;
+      final TrackerWrites w = writes();
+      final bool? written = await w.moodWritten(e.id);
+      if (written == null || !w.canCreate) continue;
       settled.add(e.id);
       if (written) continue;
       unawaited(
-        rejected
+        rejected()
             .settle(
-              writes.recordUnansweredMoodPrompt(
+              w.recordUnansweredMoodPrompt(
                 e.id,
                 ownerID: ownerID,
                 promptedAt: e.promptedAt,
@@ -498,20 +501,17 @@ Future<void> askMoodAfterCheckIn(
   );
 }
 
-/// Writes the silences now due, once signed in with the journal key.
-Future<void> sweepMoodPrompts(WidgetRef ref) async {
-  final User? user = ref.read(userProvider).value;
-  final TrackerWrites writes = ref.read(trackerWritesProvider);
-  if (user == null || !writes.canCreate) return;
-  final PendingMoodPrompt pending = ref.read(
-    pendingMoodPromptProvider.notifier,
-  );
-  await ref
+/// Writes the silences now due, once signed in with the journal key. Takes
+/// the app's container, which outlives the screen that asks.
+Future<void> sweepMoodPrompts(ProviderContainer c) async {
+  final User? user = c.read(userProvider).value;
+  if (user == null) return;
+  await c
       .read(moodPromptLedgerProvider)
       .sweep(
-        writes: writes,
-        rejected: ref.read(rejectedWritesProvider.notifier),
+        writes: () => c.read(trackerWritesProvider),
+        rejected: () => c.read(rejectedWritesProvider.notifier),
         ownerID: user.uid,
-        isOpen: pending.isOpen,
+        isOpen: c.read(pendingMoodPromptProvider.notifier).isOpen,
       );
 }

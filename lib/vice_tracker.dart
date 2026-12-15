@@ -494,7 +494,11 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
   // open, when the key loads, on each return to the app.
   void _sweepMoodPrompts() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(sweepMoodPrompts(ref));
+      if (mounted) {
+        unawaited(
+          sweepMoodPrompts(ProviderScope.containerOf(context, listen: false)),
+        );
+      }
     });
   }
 

@@ -31,7 +31,10 @@ notification permission. `CheckIns` (`lib/reminder/check_ins.dart`) draws `check
 `Random.secure()`, one uniform to the second in each third of the window (`drawCheckInTimes`), for
 `checkInDaysAhead` (5) days, and keeps them in shared_preferences with the last day drawn: launch (via
 `dailyNudgeStartupProvider`) and each answer only add days, never redraw a waiting prompt (redrawing on each open
-would tie prompt times to app use); a new window redraws all. Each prompt is a quiet notification "Any urge right
+would tie prompt times to app use); a new window or pace redraws all. With Mood on, Settings › Preview sets the pace
+(`CheckInFrequency`: once a day, a few, every waking hour; kept whatever Mood says), the window cut into that many
+blocks, and fewer days drawn ahead so no more than `checkInNoticeBudget` (24) wait (an hourly pace keeps one or two);
+an answer then opens the mood wheel (`mood.md`, Prompts). Each prompt is a quiet notification "Any urge right
 now?" (`scheduleCheckIns`, ids 5000 to 5999 rolling, category `check-in`, payload `check-in:<answer id>:<prompt
 ms>`, never a habit) with foreground actions 0 to 5 (as urges', for the journal key); a tap on its body opens
 `CheckInSheet` (`lib/widgets/check_in_sheet.dart`, 0 to 5, one tap answers, Not now, Turn off check-ins). The press

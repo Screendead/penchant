@@ -262,8 +262,8 @@ void main() {
     Future<void> sweep({Set<String> open = const <String>{}}) =>
         withClock(Clock.fixed(now), () async {
           await ledger.sweep(
-            writes: writes,
-            rejected: container.read(rejectedWritesProvider.notifier),
+            writes: () => writes,
+            rejected: () => container.read(rejectedWritesProvider.notifier),
             ownerID: ownerID,
             isOpen: open.contains,
           );

@@ -16,10 +16,11 @@ abstract final class MoodPromptCopy {
   static const String atEntries = 'At habit logs';
   static String entryOption(MoodAtEntries a) => switch (a) {
     MoodAtEntries.everyTime => 'Every time',
-    MoodAtEntries.sometimes => 'Sometimes',
+    // Not "Sometimes": at 320 pt and the largest text it breaks mid-word.
+    MoodAtEntries.sometimes => 'About 1 in 3',
     MoodAtEntries.never => 'Never',
   };
-  static const String sometimesDetail = 'About 1 in 3 logs, chosen at random';
+  static const String sometimesDetail = 'Logs chosen at random';
   static const String atEntriesFoot =
       'After you log a habit here, the wheel asks how you feel.';
 
@@ -47,7 +48,7 @@ abstract final class MoodPromptCopy {
         'of them, findings could start to show in $when. An estimate.';
   }
 
-  static const String offerTitle = 'Turn on check-ins too?';
+  static const String offerTitle = 'Turn on check-ins?';
   static const String offerBody =
       'Moods asked at random moments are the baseline that shows what '
       'changes how you feel.';
@@ -103,6 +104,7 @@ Future<void> offerCheckIns(BuildContext context, WidgetRef ref) async {
   final bool? yes = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
+      scrollable: true,
       title: const Text(MoodPromptCopy.offerTitle),
       content: const Text(MoodPromptCopy.offerBody),
       actions: <Widget>[
