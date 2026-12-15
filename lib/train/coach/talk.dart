@@ -275,16 +275,43 @@ class CoachTalk {
     }
   }
 
+  /// What a turn the person started now, with no words or photos, would
+  /// send the coach: built by the turn's own path and stopped before the
+  /// call, so nothing is written or sent. Null when no turn could be built
+  /// (no one signed in, no training profile, or the logs not loaded). For
+  /// Diagnostics (docs/architecture/diagnostics.md).
+  Future<Map<String, Object?>?> packet() async {
+    final Completer<Map<String, Object?>> built =
+        Completer<Map<String, Object?>>();
+    await _turn(
+      const TurnAsk(triggers: <CoachTrigger>[CoachTrigger.message]),
+      null,
+      null,
+      capture: built,
+    );
+    return built.isCompleted ? built.future : null;
+  }
+
+  /// [capture], when set, takes the request and the turn stops there: its
+  /// ask must hold no words or photos, so nothing before it writes either.
   Future<TalkResult> _turn(
     TurnAsk ask,
     CoachTrigger? retryOf,
-    CoachState? written,
-  ) async {
+    CoachState? written, {
+    Completer<Map<String, Object?>>? capture,
+  }) async {
+    assert(
+      capture == null || (ask.text == null && ask.photos.isEmpty),
+      'a captured turn writes nothing',
+    );
     final CoachCall? call = ref.read(coachCallProvider);
     final User? user = ref.read(userProvider).value;
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
     final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
-    if (call == null || user == null || profile == null || logs == null) {
+    if ((call == null && capture == null) ||
+        user == null ||
+        profile == null ||
+        logs == null) {
       return const TalkResult.failed(TalkFailure.other);
     }
     final CoachStore store = ref.read(coachStoreProvider);
@@ -603,6 +630,10 @@ class CoachTalk {
               },
             ),
     );
+    if (capture != null) {
+      capture.complete(request);
+      return const TalkResult.failed(TalkFailure.other);
+    }
     // The checks read the kitchen as the request told it.
     final KitchenContext? kitchen = KitchenContext.fromJson(
       request['kitchen'],
@@ -626,7 +657,7 @@ class CoachTalk {
     Object? answer;
     double? cost;
     try {
-      answer = await call(request, wait).timeout(wait);
+      answer = await call!(request, wait).timeout(wait);
       if (answer is Map) cost = costIn(answer['cost']);
       if (answer case {
         'reason': 'photos',

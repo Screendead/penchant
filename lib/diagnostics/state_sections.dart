@@ -42,10 +42,10 @@ final List<DiagSection> stateSections = <DiagSection>[
   const DiagSection(id: 'build', collect: _build),
   const DiagSection(id: 'settings', collect: _settings),
   const DiagSection(id: 'collections', collect: _collections),
-  const DiagSection(id: 'health', collect: _health),
+  const DiagSection(id: 'health', collect: diagHealth),
   const DiagSection(id: 'sealing', collect: _sealing),
-  const DiagSection(id: 'watch', collect: _watch),
-  const DiagSection(id: 'scheduler', collect: _scheduler),
+  const DiagSection(id: 'watch', collect: diagWatch),
+  const DiagSection(id: 'scheduler', collect: diagScheduler),
   const DiagSection(id: 'experiment', collect: _experiment),
   const DiagSection(id: 'events', collect: _events),
 ];
@@ -103,17 +103,21 @@ Map<String, Object?> diagPrefs(Map<String, Object?> prefs, String? uid) {
   };
 }
 
-Future<Object?> _settings(DiagContext c) async {
+/// Every shared_preferences key on the device as [diagPrefs] gives it.
+Future<Map<String, Object?>> diagDevicePrefs(DiagContext c) async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
-  final String? uid = c.read(insightsUidProvider);
+  return diagPrefs(<String, Object?>{
+    for (final String k in prefs.getKeys()) k: prefs.get(k),
+  }, c.read(insightsUidProvider));
+}
+
+Future<Object?> _settings(DiagContext c) async {
   final TrainingProfile? p = await c.value<TrainingProfile?>(
     trainingProfileProvider,
   );
   final CoachState? s = await c.value<CoachState?>(coachStateProvider);
   return <String, Object?>{
-    'device': diagPrefs(<String, Object?>{
-      for (final String k in prefs.getKeys()) k: prefs.get(k),
-    }, uid),
+    'device': await diagDevicePrefs(c),
     'training': p == null
         ? null
         : <String, Object?>{
@@ -215,7 +219,8 @@ Map<String, Object?> diagHealthStore(HealthDailyStore? store) {
   };
 }
 
-Future<Object?> _health(DiagContext c) async {
+/// The `health` section, which the console's `health coverage` shows too.
+Future<Map<String, Object?>> diagHealth(DiagContext c) async {
   Object? sync;
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
     try {
@@ -318,7 +323,8 @@ Future<Object?> _sealing(DiagContext c) async {
   };
 }
 
-Future<Object?> _watch(DiagContext c) async {
+/// The `watch` section, also the console's `watch_link` table.
+Future<Map<String, Object?>> diagWatch(DiagContext c) async {
   final LiveWorkout? live = c.read(liveWorkoutProvider);
   if (live == null) return <String, Object?>{'supported': false};
   return <String, Object?>{
@@ -345,7 +351,8 @@ Future<Object?> _watch(DiagContext c) async {
   };
 }
 
-Future<Object?> _scheduler(DiagContext c) async {
+/// The `scheduler` section, also the console's `scheduler` table.
+Future<Map<String, Object?>> diagScheduler(DiagContext c) async {
   final WatchWorkouts? workouts = c.read(watchWorkoutsProvider);
   if (workouts == null) return <String, Object?>{'supported': false};
   final TrainWatchState s = c.read(trainWatchProvider);

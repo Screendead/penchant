@@ -187,24 +187,31 @@ final experimentResultsProvider = Provider.autoDispose<List<ExperimentCard>?>((
       .watch(viceActivityRangeProvider(insightsRange(today)))
       .value;
   if (journal == null) return null;
-  return <ExperimentCard>[
-    for (final ExperimentPlan plan in finished)
-      (
-        plan: plan,
-        result: analyseExperiment(
-          plan,
-          outcomes: experimentOutcomes(health.values, plan.metricId),
-          uses: <ExperimentUse>[
-            for (final ViceActivity a in journal)
-              if (a.viceID == plan.habitId &&
-                  a.measure > 0 &&
-                  !a.createdAt.toDate().isBefore(plan.start))
-                (at: a.createdAt.toDate(), amount: a.measure.toDouble()),
-          ],
-        ),
-      ),
-  ];
+  return experimentCards(finished, health.values, journal);
 });
+
+/// Each of [finished]'s results from [health] and [journal].
+List<ExperimentCard> experimentCards(
+  List<ExperimentPlan> finished,
+  List<DailyOutcome> health,
+  List<ViceActivity> journal,
+) => <ExperimentCard>[
+  for (final ExperimentPlan plan in finished)
+    (
+      plan: plan,
+      result: analyseExperiment(
+        plan,
+        outcomes: experimentOutcomes(health, plan.metricId),
+        uses: <ExperimentUse>[
+          for (final ViceActivity a in journal)
+            if (a.viceID == plan.habitId &&
+                a.measure > 0 &&
+                !a.createdAt.toDate().isBefore(plan.start))
+              (at: a.createdAt.toDate(), amount: a.measure.toDouble()),
+        ],
+      ),
+    ),
+];
 
 /// [metricId]'s spread over the last 90 days, for the plan screen; null
 /// while Health loads or with too few values.

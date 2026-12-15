@@ -7,6 +7,7 @@ import 'package:tracker/account/export.dart';
 import 'package:tracker/account/export_action.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/diagnostics/console/console_text.dart';
 import 'package:tracker/diagnostics/diag_bundle.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
 import 'package:tracker/diagnostics/diag_keeper.dart';
@@ -86,12 +87,6 @@ String diagEventTime(DateTime at, DateTime now) {
   return l.year == n.year && l.month == n.month && l.day == n.day
       ? clock
       : '${l.day} ${_months[l.month - 1]} $clock';
-}
-
-/// An event's fields on one line, in key order.
-String diagEventFields(DiagEvent e) {
-  final List<String> keys = e.fields.keys.toList()..sort();
-  return <String>[for (final String k in keys) '$k ${e.fields[k]}'].join(' · ');
 }
 
 class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
