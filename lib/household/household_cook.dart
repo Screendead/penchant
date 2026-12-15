@@ -114,33 +114,12 @@ Future<String?> cookInHousehold(
     }
     final Map<ShelfDoc, SealedChange> changes = <ShelfDoc, SealedChange>{};
     if (made == null) {
-      final MealPlan marked = MealPlan(
-        weekStart: plan.weekStart,
-        kcal: plan.kcal,
-        why: plan.why,
-        avoid: plan.avoid,
-        kcals: plan.kcals,
-        at: plan.at,
-        prices: plan.prices,
-        currency: plan.currency,
-        days: <PlanDay>[
-          for (final PlanDay d in plan.days)
-            d != day
-                ? d
-                : PlanDay(
-                    day: d.day,
-                    kcal: d.kcal,
-                    offTarget: d.offTarget,
-                    meals: <PlannedMeal>[
-                      for (final (int i, PlannedMeal m) in d.meals.indexed)
-                        i == at
-                            ? m.copyWith(
-                                made: () => MealMade(at: c.at, by: c.by),
-                              )
-                            : m,
-                    ],
-                  ),
-        ],
+      final MealPlan marked = plan.withMeal(
+        day,
+        at,
+        day.meals[at].copyWith(
+          made: () => MealMade(at: c.at, by: c.by),
+        ),
       );
       changes[planDoc] = SealedPut(
         await sealHouseholdJson(
