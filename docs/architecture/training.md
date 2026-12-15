@@ -433,7 +433,7 @@ with long keys. It cannot record "nothing hurt" as an answer, nor be cleared onc
 `test/train_progress_test.dart`). Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
 distance once Health gives a kilometre), trends, medals and history. `totals` counts a session done or partly done,
 with its minutes as it went (Health's, else the planned). `progressTrends` gives sessions and minutes per whole week
-since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and for the 3 exercises logged in
+since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and for the 3 loaded exercises logged in
 most sessions (`liftSessions`, each needing two) up to 12 sessions: the line is each session's strength estimate, the
 figure its top load, the words the change in top load or, when it has not moved (fixed dumbbells), in the reps done at
 it. `historyWeeks` lists every log, plus
@@ -444,10 +444,21 @@ end. The standing and medals cards open the record, `RewardsPage` (`/train/recor
 verdicts and settled commitments. Owed sessions and making one up belong to Today. The Weight card opens the weight
 page (Weigh-ins).
 
-*A lift's page* (`LiftPage`, `/train/progress/lift`, `lift_page.dart`, opened from a load trend; renders in
+*Every lift* (`LiftsPage`, `/train/progress/lifts`, `lifts_page.dart`, opened from the "All n lifts" card under the
+trends, which shows whenever any lift is logged, trend or not). `liftList`: every exercise in `liftSessions`, the one
+done most recently first, each with its latest best set, its sessions and its line in small, opening its page. A lift
+is a step whose menu id is a strength item in any kit (`isLiftVariant`; a withdrawn id counts when its sets have reps,
+and takes the name its snapshot kept); two of one name are told apart by kit. Each lift has one `LiftMeasure` over its
+whole history, so a line never mixes units: `load` (the estimate below) once any set has a load and reps, and then
+only such sets count; else `reps`, the most reps in a set (the player records no load on a bodyweight step, so there
+is no added load to read, and a harder version is another menu id with its own page); else `hold`, the longest hold in
+seconds. Logs kept without a snapshot have no step names and are left out.
+
+*A lift's page* (`LiftPage`, `/train/progress/lift`, `lift_page.dart`, opened from a load trend or the list; renders in
 `test/train_lift_render_test.dart`). 3 months, 6 months, 1 year or all: each session's estimate as a dot against real
 time, a line through them, the best set ringed (the first session that reached the range's highest estimate), the
-latest estimate as the figure, `liftSummary`'s change in words, and every session of the exercise newest first (12, then
+latest estimate as the figure (with no load, the most reps or the longest hold, and the note says what that is),
+`liftSummary`'s change in words, and every session of the exercise newest first (12, then
 all), each opening its detail. The estimate is Epley's (`estimatedMax`: kg × (1 + reps ÷ 30)) on the session's best
 set, read at every rep count; around 8 to 12 reps it is about 2 % of the one-rep max a rep, as
 `docs/fitness/evidence.md` has it. Past about 15 reps it overstates a true one-rep max, and the page says so, but it
