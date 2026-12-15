@@ -18,6 +18,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/photos/body_photos_page.dart';
 import 'package:tracker/train/progress/lift_page.dart';
+import 'package:tracker/train/progress/lifts_page.dart';
 import 'package:tracker/train/progress/progress_data.dart';
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
@@ -88,6 +89,13 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
     ),
   );
 
+  void _openLifts() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: LiftsPage.route),
+      builder: (BuildContext context) => const LiftsPage(),
+    ),
+  );
+
   void _openSession(String id) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (BuildContext context) => SessionDetailPage(logId: id),
@@ -130,6 +138,9 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
             pounds: profile?.liftsInPounds ?? false,
             nameOf: (String id) => variantName(id) ?? id,
           );
+    final List<LiftRow> lifts = all == null
+        ? const <LiftRow>[]
+        : liftList(all, nameOf: variantName);
 
     final Widget history;
     if (all == null) {
@@ -261,6 +272,15 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
                         ),
                     ],
                   ),
+                ),
+              ],
+              // Every lift, whether or not it has a trend: one logged once,
+              // or without a load, opens from here alone.
+              if (lifts.isNotEmpty) ...<Widget>[
+                const SizedBox(height: DialSpace.s),
+                TrainCard(
+                  padding: EdgeInsets.zero,
+                  child: _LiftsRow(lifts: lifts, onTap: _openLifts),
                 ),
               ],
               const SizedBox(height: DialSpace.xl),
@@ -483,7 +503,7 @@ class _TrendRow extends StatelessWidget {
         Text(trend.change, style: DialTypeScale.bodyS.copyWith(color: hue.ink)),
       ],
     );
-    final Widget line = _TrendLine(values: trend.values, hue: hue);
+    final Widget line = TrendLine(values: trend.values, hue: hue);
     final Widget now = Text(
       trend.now,
       textAlign: TextAlign.right,
@@ -544,8 +564,61 @@ class _TrendRow extends StatelessWidget {
 
 // A trend as a small line that draws in from the left once, with a dot on
 // its latest value.
-class _TrendLine extends StatelessWidget {
-  const _TrendLine({required this.values, required this.hue});
+/// Opens the list of every lift: how many, and the latest few by name.
+class _LiftsRow extends StatelessWidget {
+  const _LiftsRow({required this.lifts, required this.onTap});
+
+  final List<LiftRow> lifts;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title =
+        'All ${formatCount(lifts.length)} '
+        '${pluralWord(lifts.length, one: 'lift', other: 'lifts')}';
+    final String brief = liftsInBrief(lifts);
+    return Semantics(
+      button: true,
+      label: '$title: $brief. Opens the list',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DialRadius.card),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: _label(
+                        context,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(brief, style: _small(context)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StrokeIcon(
+                DialGlyph.right,
+                size: 18,
+                color: DialColors.of(context).muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A trend's line in small, drawn in once.
+class TrendLine extends StatelessWidget {
+  const TrendLine({super.key, required this.values, required this.hue});
 
   final List<double> values;
   final TrainHue hue;

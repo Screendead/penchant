@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:tracker/data/day.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart' show coachMenu;
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_words.dart';
 import 'package:tracker/train/loads.dart';
@@ -82,8 +84,8 @@ String _moved(num now, num before, String Function(num) words) => now == before
 /// The trends there is enough to draw: sessions and minutes for each whole
 /// week since the first log (the last [trendWeeks], this week left out as
 /// unfinished), once there are two such weeks; and the top load of each
-/// session for the [trendLifts] exercises logged in the most sessions, once
-/// an exercise has two, drawn as each session's strength estimate and told
+/// session for the [trendLifts] loaded exercises ([LiftMeasure.load]) logged
+/// in the most sessions, once an exercise has two, drawn as each session's strength estimate and told
 /// in reps when the load has not moved. [nameOf] names a menu id.
 List<Trend> progressTrends(
   List<SessionLog> logs,
@@ -145,7 +147,8 @@ List<Trend> progressTrends(
         for (final MapEntry<String, List<LiftSession>> e in liftSessions(
           done,
         ).entries)
-          if (e.value.length >= 2) (variant: e.key, sessions: e.value),
+          if (e.value.length >= 2 && e.value.first.measure == LiftMeasure.load)
+            (variant: e.key, sessions: e.value),
       ]..sort((a, b) {
         final int byCount = b.sessions.length.compareTo(a.sessions.length);
         return byCount != 0
@@ -183,7 +186,7 @@ List<Trend> progressTrends(
             ? 'reps ${repsNow > repsBefore ? 'up' : 'down'} from '
                   '$repsBefore to $repsNow in $span'
             : 'level over $span',
-        values: <double>[for (final LiftSession s in shown) s.estimate],
+        values: <double>[for (final LiftSession s in shown) s.value],
       ),
     );
   }
@@ -200,13 +203,44 @@ List<Trend> progressTrends(
 double? estimatedMax(double kg, int reps) =>
     kg <= 0 || reps < 1 ? null : kg * (1 + reps / 30);
 
+/// What a lift's line follows. One per exercise over its whole history, so
+/// a line never mixes units.
+enum LiftMeasure {
+  /// The strength estimate of the best loaded set, in kilograms.
+  load,
+
+  /// The most reps in one set, for an exercise logged without a load.
+  reps,
+
+  /// The longest hold, in seconds, for one logged only as holds.
+  hold,
+}
+
+// Every menu item under any kit and cardio, by id: what says a variant is a
+// strength exercise. Built once; a menu is a few hundred items.
+final Map<String, MenuItem> _everyItem = <String, MenuItem>{
+  for (final CardioActivity c in CardioActivity.values)
+    ...coachMenu(Equipment.values.toSet(), cardio: c).items,
+};
+
+/// Whether [variant] is an exercise of sets, reps or holds. An id no menu
+/// holds (withdrawn) counts when its sets have reps ([liftSessions]).
+bool? isLiftVariant(String variant) => switch (_everyItem[variant]) {
+  null => null,
+  final MenuItem m => m.variantClass == VariantClass.strength,
+};
+
+/// [variant]'s menu item under any kit; null for a withdrawn id.
+MenuItem? menuItemOf(String variant) => _everyItem[variant];
+
 /// One session of one exercise, as its page shows it.
 class LiftSession {
   const LiftSession({
     required this.log,
     required this.day,
+    required this.measure,
     required this.best,
-    required this.estimate,
+    required this.value,
     required this.sets,
     required this.topKg,
     required this.topReps,
@@ -214,77 +248,187 @@ class LiftSession {
 
   final SessionLog log;
   final DateTime day;
+  final LiftMeasure measure;
 
-  /// The set with the highest [estimate].
+  /// The set with the highest [value].
   final SetLog best;
 
-  /// [estimatedMax] of [best].
-  final double estimate;
+  /// The [measure] of [best]: its [estimatedMax] in kilograms, its reps, or
+  /// its seconds.
+  final double value;
 
-  /// Loaded sets of this exercise logged in the session.
+  /// Sets of this exercise logged in the session that the measure reads.
   final int sets;
 
-  /// The heaviest load, and the most reps done at it.
+  /// The heaviest load, and the most reps done at it; for a lift without a
+  /// load, 0 and the most reps in a set.
   final double topKg;
   final int topReps;
 }
 
-/// Each exercise's sessions, oldest first: every loaded set (a load and at
-/// least one rep) of every session not skipped, by the menu id of the step
-/// it was logged against. Bodyweight and timed sets have no load and are
-/// left out, as is a set whose step the served session does not have.
+/// Each exercise's sessions, oldest first, from every session not skipped,
+/// by the menu id of the step each set was logged against: strength
+/// exercises only (a withdrawn id when one of its sets has reps). Its
+/// [LiftMeasure] is [LiftMeasure.load] once any set of it carries a load and
+/// reps, and then only such sets count; else [LiftMeasure.reps] once any
+/// has reps; else [LiftMeasure.hold]. A set whose step the served session
+/// does not have, and a log kept without the session it was served as, are
+/// left out.
 Map<String, List<LiftSession>> liftSessions(List<SessionLog> logs) {
   final List<SessionLog> done = <SessionLog>[
     for (final SessionLog l in logs)
       if (l.outcome != SessionOutcome.skipped) l,
   ]..sort((SessionLog a, SessionLog b) => doneDay(a).compareTo(doneDay(b)));
-  final Map<String, List<LiftSession>> out = <String, List<LiftSession>>{};
+  final List<(SessionLog, Map<String, List<SetLog>>)> bySession =
+      <(SessionLog, Map<String, List<SetLog>>)>[];
+  final Map<String, LiftMeasure> measures = <String, LiftMeasure>{};
   for (final SessionLog l in done) {
     final List<StepSpec> steps = l.served?.spec.steps ?? const <StepSpec>[];
     final Map<String, List<SetLog>> here = <String, List<SetLog>>{};
     for (final SetLog r in l.results) {
-      final double? kg = r.kg;
-      if (r.step >= steps.length || kg == null || kg <= 0) continue;
-      if ((r.reps ?? 0) <= 0) continue;
-      (here[steps[r.step].variant] ??= <SetLog>[]).add(r);
+      if (r.step >= steps.length) continue;
+      final LiftMeasure? m = _measureOf(r);
+      if (m == null) continue;
+      final String variant = steps[r.step].variant;
+      if (!(isLiftVariant(variant) ?? m != LiftMeasure.hold)) continue;
+      (here[variant] ??= <SetLog>[]).add(r);
+      final LiftMeasure? had = measures[variant];
+      if (had == null || m.index < had.index) measures[variant] = m;
     }
+    bySession.add((l, here));
+  }
+  final Map<String, List<LiftSession>> out = <String, List<LiftSession>>{};
+  for (final (SessionLog l, Map<String, List<SetLog>> here) in bySession) {
     for (final MapEntry<String, List<SetLog>> e in here.entries) {
-      (out[e.key] ??= <LiftSession>[]).add(_liftSession(l, e.value));
+      final LiftMeasure m = measures[e.key]!;
+      final List<SetLog> sets = <SetLog>[
+        for (final SetLog s in e.value)
+          if (_measureOf(s) == m) s,
+      ];
+      if (sets.isEmpty) continue;
+      (out[e.key] ??= <LiftSession>[]).add(_liftSession(l, m, sets));
     }
   }
   return out;
+}
+
+// The measure a set can be read by at best; null for one that holds none.
+LiftMeasure? _measureOf(SetLog s) {
+  final int reps = s.reps ?? 0;
+  if (reps > 0 && (s.kg ?? 0) > 0) return LiftMeasure.load;
+  if (reps > 0) return LiftMeasure.reps;
+  if ((s.seconds ?? 0) > 0) return LiftMeasure.hold;
+  return null;
 }
 
 /// [variant]'s sessions, oldest first ([liftSessions]).
 List<LiftSession> liftHistory(List<SessionLog> logs, String variant) =>
     liftSessions(logs)[variant] ?? const <LiftSession>[];
 
-LiftSession _liftSession(SessionLog log, List<SetLog> sets) {
-  // [liftSessions] passes only sets with a load and at least one rep, so
-  // every set has an estimate.
+/// One row of the list of lifts.
+typedef LiftRow = ({String variant, String name, List<LiftSession> sessions});
+
+/// Every exercise in [liftSessions], the one done most recently first.
+/// [nameOf] names a menu id; a withdrawn one takes the name its log kept,
+/// else its id. Two of one name are told apart by their kit.
+List<LiftRow> liftList(
+  List<SessionLog> logs, {
+  required String? Function(String variant) nameOf,
+}) {
+  final List<LiftRow> rows =
+      <LiftRow>[
+        for (final MapEntry<String, List<LiftSession>> e in liftSessions(
+          logs,
+        ).entries)
+          (
+            variant: e.key,
+            name: nameOf(e.key) ?? _keptName(e.value, e.key) ?? e.key,
+            sessions: e.value,
+          ),
+      ]..sort((LiftRow a, LiftRow b) {
+        final int byDay = b.sessions.last.day.compareTo(a.sessions.last.day);
+        return byDay != 0 ? byDay : a.name.compareTo(b.name);
+      });
+  final Map<String, int> named = <String, int>{};
+  for (final LiftRow r in rows) {
+    named[r.name] = (named[r.name] ?? 0) + 1;
+  }
+  return <LiftRow>[
+    for (final LiftRow r in rows)
+      if (named[r.name]! > 1)
+        (
+          variant: r.variant,
+          name: '${r.name}, ${_kitWords(r.variant)}',
+          sessions: r.sessions,
+        )
+      else
+        r,
+  ];
+}
+
+String? _keptName(List<LiftSession> sessions, String variant) {
+  for (final LiftSession s in sessions.reversed) {
+    for (final StepSpec step
+        in s.log.served?.spec.steps ?? const <StepSpec>[]) {
+      if (step.variant == variant && step.name != null) return step.name;
+    }
+  }
+  return null;
+}
+
+String _kitWords(String variant) {
+  final MenuItem? item = menuItemOf(variant);
+  if (item == null) return variant;
+  if (item.needs.isEmpty) return 'no kit';
+  return <String>[
+    for (final Equipment e in item.needs)
+      switch (e) {
+        Equipment.pullUpBar => 'pull-up bar',
+        Equipment.dumbbells => 'dumbbells',
+        Equipment.kettlebell => 'kettlebell',
+        Equipment.band => 'band',
+        Equipment.bench => 'bench',
+        Equipment.gym => 'gym',
+      },
+  ].join(' and ');
+}
+
+LiftSession _liftSession(
+  SessionLog log,
+  LiftMeasure measure,
+  List<SetLog> sets,
+) {
+  // [liftSessions] passes only sets the measure reads.
+  double valueOf(SetLog s) => switch (measure) {
+    LiftMeasure.load => estimatedMax(s.kg!, s.reps!)!,
+    LiftMeasure.reps => s.reps!.toDouble(),
+    LiftMeasure.hold => s.seconds!.toDouble(),
+  };
   SetLog heaviest = sets.first;
   SetLog best = sets.first;
-  double estimate = estimatedMax(best.kg!, best.reps!)!;
+  double value = valueOf(best);
   for (final SetLog s in sets) {
-    final double kg = s.kg!;
-    final int reps = s.reps!;
-    if (kg > heaviest.kg! || (kg == heaviest.kg! && reps > heaviest.reps!)) {
+    final double kg = s.kg ?? 0;
+    final int reps = s.reps ?? 0;
+    final double topKg = heaviest.kg ?? 0;
+    if (kg > topKg || (kg == topKg && reps > (heaviest.reps ?? 0))) {
       heaviest = s;
     }
-    final double e = estimatedMax(kg, reps)!;
-    if (e > estimate) {
-      estimate = e;
+    final double v = valueOf(s);
+    if (v > value) {
+      value = v;
       best = s;
     }
   }
   return LiftSession(
     log: log,
     day: doneDay(log),
+    measure: measure,
     best: best,
-    estimate: estimate,
+    value: value,
     sets: sets.length,
-    topKg: heaviest.kg!,
-    topReps: heaviest.reps!,
+    topKg: measure == LiftMeasure.load ? heaviest.kg! : 0,
+    topReps: heaviest.reps ?? 0,
   );
 }
 
@@ -296,12 +440,42 @@ String estimateNumber(double kg, {bool pounds = false}) => weightNumber(
 
 /// "16 kg × 12", held on one line.
 String setWords(SetLog set, {bool pounds = false}) =>
-    '${loadNumber(set.kg ?? 0, pounds: pounds)}\u00A0${loadUnit(pounds: pounds)}'
-    '\u00A0×\u00A0${set.reps ?? 0}';
+    '${loadNumber(set.kg ?? 0, pounds: pounds)} ${loadUnit(pounds: pounds)}'
+    ' × ${set.reps ?? 0}';
 
-/// How the estimate moved from the first to the last of [sessions] (oldest
-/// first, each with an estimate): "Up 9 % in 14 weeks: 16 kg × 8 to
-/// 16 kg × 12". Null with fewer than two.
+/// [s]'s best set: "16 kg × 12", "12 reps" or "45 s".
+String bestWords(LiftSession s, {bool pounds = false}) => switch (s.measure) {
+  LiftMeasure.load => setWords(s.best, pounds: pounds),
+  LiftMeasure.reps => _count(s.best.reps ?? 0, 'rep', 'reps'),
+  LiftMeasure.hold => '${s.best.seconds ?? 0} s',
+};
+
+/// [s]'s figure without its unit: the estimate ([estimateNumber]), the
+/// reps or the seconds.
+String valueNumber(LiftSession s, {bool pounds = false}) =>
+    s.measure == LiftMeasure.load
+    ? estimateNumber(s.value, pounds: pounds)
+    : '${s.value.round()}';
+
+/// The unit [valueNumber] is in, short ("kg", "reps", "s") or spoken.
+String valueUnit(
+  LiftMeasure measure, {
+  bool pounds = false,
+  bool spoken = false,
+  int count = 2,
+}) => switch (measure) {
+  LiftMeasure.load =>
+    spoken ? (pounds ? 'pounds' : 'kilograms') : loadUnit(pounds: pounds),
+  LiftMeasure.reps => count == 1 ? 'rep' : 'reps',
+  LiftMeasure.hold => spoken ? (count == 1 ? 'second' : 'seconds') : 's',
+};
+
+String _count(int n, String one, String other) =>
+    '$n ${pluralWord(n, one: one, other: other)}';
+
+/// How the line moved from the first to the last of [sessions] (oldest
+/// first): "Up 9 % in 14 weeks: 16 kg × 8 to 16 kg × 12", or with no load
+/// "Up 4 reps in 14 weeks: 8 to 12". Null with fewer than two.
 String? liftSummary(List<LiftSession> sessions, {bool pounds = false}) {
   if (sessions.length < 2) return null;
   final LiftSession first = sessions.first;
@@ -310,7 +484,21 @@ String? liftSummary(List<LiftSession> sessions, {bool pounds = false}) {
   final String span = weeks < 1
       ? '${sessions.length} sessions'
       : '$weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
-  final int pct = ((last.estimate / first.estimate - 1) * 100).round();
+  if (last.measure != LiftMeasure.load) {
+    final int from = first.value.round();
+    final int to = last.value.round();
+    final String unit = last.measure == LiftMeasure.reps
+        ? pluralWord(to, one: 'rep', other: 'reps')
+        : 's';
+    if (from == to) return 'Level over $span: $to $unit each time';
+    final int by = (to - from).abs();
+    final String moved = last.measure == LiftMeasure.reps
+        ? _count(by, 'rep', 'reps')
+        : '$by s';
+    return '${to > from ? 'Up' : 'Down'} $moved in $span: $from to '
+        '$to $unit';
+  }
+  final int pct = ((last.value / first.value - 1) * 100).round();
   final String from = setWords(first.best, pounds: pounds);
   final String to = setWords(last.best, pounds: pounds);
   if (pct == 0) return 'Level over $span: $from to $to';

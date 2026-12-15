@@ -1,6 +1,6 @@
-// Renders a lift's page and the Progress trends that open it to PNGs on
-// invented data: nine months at fixed dumbbells with the reps rising, at
-// 390x844 in light and dark, at twice the text size, and under reduce
+// Renders a lift's page, the list of every lift, and the Progress trends
+// that open them to PNGs on invented data: nine months at fixed dumbbells
+// with the reps rising, push-ups rising and lunges level, at 390x844 in light and dark, at twice the text size, and under reduce
 // motion; a screen that scrolls is also written at its full height (-full).
 // The range change is written frame by frame at 30 fps (frames-<scene>/).
 // Skipped unless a directory is given:
@@ -40,6 +40,7 @@ import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/progress/lift_page.dart';
+import 'package:tracker/train/progress/lifts_page.dart';
 import 'package:tracker/train/progress/progress_place.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart' show LogFact;
 import 'package:tracker/train/rewards/rewards_source.dart';
@@ -254,6 +255,11 @@ Future<void> _chooseRange(WidgetTester tester, String label) async {
 final Map<String, _Scene> _scenes = <String, _Scene>{
   'progress': _Scene(() => Scaffold(body: ProgressPlace(shell: _shell))),
   'lift': _Scene(_squat),
+  'lifts': _Scene(() => const LiftsPage()),
+  // No load: the most reps in a set.
+  'lift-push': _Scene(
+    () => const LiftPage(variant: 'push-up', name: 'Push-up'),
+  ),
   'lift-year': _Scene(
     _squat,
     act: (WidgetTester tester) async {

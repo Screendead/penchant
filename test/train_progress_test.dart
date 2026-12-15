@@ -415,7 +415,7 @@ void main() {
       final List<LiftSession> squat = liftHistory(logs, 'goblet-squat-db');
       expect(squat, hasLength(reps.length));
       final List<double> line = <double>[
-        for (final LiftSession s in squat) s.estimate,
+        for (final LiftSession s in squat) s.value,
       ];
       for (int i = 1; i < line.length; i++) {
         expect(line[i], greaterThan(line[i - 1]), reason: '${reps[i]} reps');
@@ -430,8 +430,8 @@ void main() {
       expect(liftSummary(squat), startsWith('Up 19 %'));
     });
 
-    test('each session gives its best set; bodyweight, timed, skipped and '
-        'stray sets are left out', () {
+    test('each session gives its best set; unloaded, timed, skipped and '
+        'stray sets are left out of a loaded lift', () {
       final List<LiftSession> squat = liftHistory(<SessionLog>[
         _log(
           id: 'b',
@@ -467,18 +467,164 @@ void main() {
       // 20 x 6 (24) outranks 16 x 12 (22.4).
       expect(b.best.kg, 20);
       expect(b.best.reps, 6);
-      expect(b.estimate, closeTo(24, 1e-9));
+      expect(b.value, closeTo(24, 1e-9));
       expect(b.sets, 3);
       expect(b.topKg, 20);
       expect(b.topReps, 6);
       expect(liftHistory(<SessionLog>[_log()], 'push-up'), isEmpty);
     });
 
+    test('a lift without a load follows its most reps in a set, and stays '
+        'out of the trends', () {
+      final List<SessionLog> logs = <SessionLog>[
+        for (final (int i, List<int> reps) in <List<int>>[
+          <int>[8, 7],
+          <int>[10, 9, 11],
+          <int>[12, 10],
+        ].indexed)
+          _log(
+            id: 'p$i',
+            day: DateTime(2026, 11, 18 + 7 * i),
+            results: <SetLog>[
+              for (final int r in reps) SetLog(step: 1, reps: r),
+            ],
+          ),
+      ];
+      final List<LiftSession> push = liftHistory(logs, 'push-up');
+      expect(
+        <LiftMeasure>{for (final LiftSession s in push) s.measure},
+        <LiftMeasure>{LiftMeasure.reps},
+      );
+      expect(
+        <double>[for (final LiftSession s in push) s.value],
+        <double>[8, 11, 12],
+      );
+      expect(push[1].sets, 3);
+      expect(bestWords(push.last), '12\u00A0reps');
+      expect(liftSummary(push), 'Up 4\u00A0reps in 2 weeks: 8 to 12\u00A0reps');
+      expect(
+        progressTrends(
+          logs,
+          _day,
+          pounds: false,
+          nameOf: (String id) => id,
+        ).where((Trend t) => t.kind == TrendKind.load),
+        isEmpty,
+      );
+    });
+
+    test('one measure for a lift across its history: a load once any set '
+        'has one', () {
+      final List<LiftSession> squat = liftHistory(<SessionLog>[
+        _log(
+          id: 'a',
+          day: DateTime(2026, 11, 25),
+          results: const <SetLog>[SetLog(step: 0, reps: 15)],
+        ),
+        _log(
+          id: 'b',
+          day: DateTime(2026, 12, 2),
+          results: const <SetLog>[
+            SetLog(step: 0, reps: 10, kg: 10),
+            SetLog(step: 0, reps: 20),
+          ],
+        ),
+      ], 'goblet-squat-db');
+      expect(
+        <String>[for (final LiftSession s in squat) s.log.id],
+        <String>['b'],
+      );
+      expect(squat.single.measure, LiftMeasure.load);
+      expect(squat.single.sets, 1);
+    });
+
+    test('a hold follows its longest; timed steps that are not lifts are '
+        'left out', () {
+      const SessionSpec core = SessionSpec(
+        kind: SessionKind.strength,
+        title: 'Core',
+        warmup: <StepSpec>[StepSpec(variant: 'walk', seconds: 300)],
+        groups: <GroupSpec>[
+          GroupSpec(
+            steps: <StepSpec>[
+              StepSpec(variant: 'hollow-hold', sets: 3, reps: '20 s'),
+            ],
+          ),
+        ],
+      );
+      final Map<String, List<LiftSession>> lifts = liftSessions(<SessionLog>[
+        for (final (int i, int held) in <int>[20, 30].indexed)
+          _log(
+            id: 'h$i',
+            day: DateTime(2026, 11, 25 + 7 * i),
+            spec: core,
+            results: <SetLog>[
+              const SetLog(step: 0, seconds: 300),
+              SetLog(step: 1, seconds: held),
+              SetLog(step: 1, seconds: held - 5),
+            ],
+          ),
+      ]);
+      expect(lifts.keys, <String>['hollow-hold']);
+      final List<LiftSession> hold = lifts['hollow-hold']!;
+      expect(hold.last.measure, LiftMeasure.hold);
+      expect(hold.last.value, 30);
+      expect(bestWords(hold.last), '30\u00A0s');
+      expect(liftSummary(hold), 'Up 10\u00A0s in 1 week: 20 to 30\u00A0s');
+    });
+
+    test('the list holds every lift, the latest done first, two of one name '
+        'told apart', () {
+      const SessionSpec spec = SessionSpec(
+        kind: SessionKind.strength,
+        title: 'Strength',
+        groups: <GroupSpec>[
+          GroupSpec(
+            steps: <StepSpec>[
+              StepSpec(variant: 'goblet-squat-db', sets: 3, reps: '10'),
+              StepSpec(variant: 'push-up', sets: 3, reps: '8-12'),
+              StepSpec(variant: 'gone-lift', name: 'Old lift', sets: 3),
+            ],
+          ),
+        ],
+      );
+      final List<LiftRow> rows = liftList(
+        <SessionLog>[
+          _log(
+            id: 'a',
+            day: DateTime(2026, 11, 25),
+            spec: spec,
+            results: const <SetLog>[
+              SetLog(step: 0, reps: 10, kg: 10),
+              SetLog(step: 2, reps: 5),
+            ],
+          ),
+          _log(
+            id: 'b',
+            day: DateTime(2026, 12, 2),
+            spec: spec,
+            results: const <SetLog>[SetLog(step: 1, reps: 9)],
+          ),
+        ],
+        nameOf: (String id) => switch (id) {
+          'goblet-squat-db' || 'push-up' => 'Same name',
+          _ => null,
+        },
+      );
+      expect(
+        <String>[for (final LiftRow r in rows) r.variant],
+        <String>['push-up', 'gone-lift', 'goblet-squat-db'],
+      );
+      expect(rows[1].name, 'Old lift');
+      expect(rows[0].name, isNot(rows[2].name));
+      expect(rows[0].name, startsWith('Same name, '));
+    });
+
     test('a session of only long sets still has an estimate', () {
       final LiftSession s = liftHistory(<SessionLog>[
         _log(results: const <SetLog>[SetLog(step: 0, reps: 20, kg: 8)]),
       ], 'goblet-squat-db').single;
-      expect(s.estimate, closeTo(13.33, 0.01));
+      expect(s.value, closeTo(13.33, 0.01));
     });
 
     test('the summary runs from the first estimate to the last', () {
