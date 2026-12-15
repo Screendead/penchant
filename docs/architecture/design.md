@@ -58,12 +58,32 @@ of hooks, each doing nothing by default, carried to every surface by the `SkinTh
 `test/skin_render_test.dart` draws every theme's screens and its press, push, switch-over and at-rest frames
 (`--dart-define=SKIN=<id>`).
 
+**Terminal** (`lib/design/skins/themes/terminal.dart`, art in `lib/design/skin_art/terminal/`): a CRT, square
+everywhere (`Skin.corner` is 0: every shape the theme and the shared components draw through `skin_shape.dart`), in
+a terminal's sixteen ANSI colours. `TermAnsi` is a `ThemeExtension` only Terminal's theme carries (`TermAnsi.of`,
+null elsewhere): green is the text and the prompt, bright black secondary text (`muted`), red errors (`danger`), blue
+text selection; `warning` (yellow), `link` (cyan) and `highlight` (magenta) are there for screens to use. Train's
+five hues are blue, cyan, green, yellow and magenta (`terminalTrain`); habit colours stay Paper's. Dialogs, menus and
+tooltips are single-line boxes, circle buttons brackets, the Log button a block, progress bars `[#####-----]`
+(`TermProgressBar`, through `SkinProgress`); `TermBox`, `termBar` and `termBracket` (`term_box.dart`) are the idioms
+for a screen that draws itself as a terminal. Its face is the licensed Comic Code Ligatures where the build carries
+it, else Red Hat Mono (below).
+
 **Midwinter** (`lib/design/skins/midwinter/`): pine, cranberry and gold. Snow lies in drifts on buttons, chips, cards,
 tiles, the bar (in a band of the bar's own, so nothing is under it), the Log button, sheets and the dial's crown (`snow_cap.dart`, from a rectangle, a radius and a seed); a press
 rocks the control, the drift breaks into clumps and flakes that fall off the window, and it settles back over five
 seconds. Snow falls at three depths behind every place over a line of pines, fairy lights twinkle along the bar,
 frost grows in from the window's corners, a saved entry brings a flurry, and picking the theme slides a slab of snow
 over the window.
+
+Private faces (`lib/design/private_fonts.dart`): a licensed face the public repository must never carry goes in
+`assets/private_fonts/`, git-ignored but for its README and declared as an asset folder, so a build with it empty
+works. `tools/private-fonts.sh` copies Terminal's six cuts from the Mac's font folder there (the device install
+scripts run it); `startApp` loads every `.otf` and `.ttf` it finds under one family before the first frame
+(`PrivateFonts.load`, which never throws), each cut's weight and slant read from the file. Terminal uses it where
+loaded (`TermType.family`), set at 600/620 of the size (`TermType.scale`) since its cells are 620 units wide to Red
+Hat Mono's 600; ligatures stay on. CI has none, so its renders are in Red Hat Mono; `loadRenderFonts` loads whatever
+the checkout has. A file once built stays in `build/unit_test_assets/` until removed there.
 
 Fonts: Red Hat Display (titles), Text (everything else) and Mono (changing numbers), variable fonts bundled with their
 OFL in `assets/fonts/`, so nothing is fetched at runtime; `FontWeight` drives `wght`. `main()` registers the OFL

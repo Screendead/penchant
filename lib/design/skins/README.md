@@ -39,7 +39,10 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `SkinLayer.bakeAreas(size)` | | Where the still paint lies when it is not the whole window; only those rectangles are kept. `[Rect.fromLTRB(0, size.height - 104, size.width, size.height)]` |
 | `SkinLayer.nextActiveIn(time)` | | For an animated layer that rests between bursts: how long until it next moves (zero while moving). The clock stops and nothing repaints until then. |
 | `pageTransitions`, `placeSwitch`, `placeReveal` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another; the same with a picture of the place being left (`ui.Image`, disposed by the engine), to reveal one over the other. |
-| `type` | a `SkinType` | Font families and capitals for labels; `heaviest` is the heaviest cut the named faces have (700 by default: Red Hat Text and Mono stop there), and heavier styles are set in it. |
+| `type` | a `SkinType` | Font families and capitals for labels; `heaviest` is the heaviest cut the named faces have (700 by default: Red Hat Text and Mono stop there), and heavier styles are set in it; `scale` sets a face wider than Red Hat's smaller (`SkinHost` multiplies the text scaler by it), so a line holds what it held. |
+| `corner(radius)` | | The radius a shape of `radius` takes; the app's by default, 0 to square everything. Components take theirs through `skin_shape.dart`: `skinRadius(context, r)`, `skinCorner`, `skinSquare`, and on a `Skin`, `radius`, `top`, `pill`, `circle`, `rounded` and `disc` (`BoxShape`). Under a skin that keeps the app's corners each returns the very shape the app had. `SkinChrome` passes its `radius` through it. |
+| `progress(context, value)` | | A progress bar in the skin's idiom (null keeps the app's). A bar joins by wrapping itself in `SkinProgress(value:, child: <the app's bar>)`. |
+| `dress(theme, palette)` | `ThemeData` | The last word on the theme `appTheme` built: Material shapes it does not set, roles no palette colour fits (text selection), the skin's own `ThemeExtension`s. |
 | `undoBar(palette)` | | The undo bar's fill, ink and shape (`SkinBar`). Particles and overlays are clipped off the bar. |
 | `keepsInk(part)` | | A dressed part has no Material ink of its own (highlight, splash): the press is the skin's. Return true to keep it. |
 | `onOccasion`, `overlay`, `overlayAt` | `SkinOccasion`, `SkinFx` | App launch, this theme picked, an entry saved: particles, and a full-window `SkinOverlay`. `fx.where` (and `overlayAt`'s `SkinOccasionContext`) says where it happened, in global coordinates: `source` (the theme's tile; the control or sheet that saved) and `at` (the tap, when known); `origin` is whichever there is. `dial`, `logButton` and `placeBar` (together, `anchors`) are where those are showing. |
@@ -111,6 +114,9 @@ class LavaSkin extends Skin {
 ```
 
 ## How it reaches the screen
+
+- **Shapes.** A component draws its corners with `skinRadius(context, r)` (or a `Skin.of(context)` shape), never
+  `BorderRadius.circular` or a `StadiumBorder`, so a skin with square corners squares it. Under Paper nothing changes.
 
 - **Text and icon buttons** take the skin through the theme too, but keep their own Material: the skin paints inside
   the button's shape (`clipped`) and answers its presses.
