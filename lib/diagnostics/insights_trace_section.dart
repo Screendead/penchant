@@ -1,6 +1,7 @@
 // The Insights engine trace as a bundle section and as the console's data
 // (docs/architecture/diagnostics.md, Insights trace).
 
+import 'dart:async';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
@@ -12,7 +13,8 @@ import 'package:tracker/diagnostics/diag_sections.dart';
 import 'package:tracker/insights/daily_series.dart' show DailyHabitSeries;
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/from_journal.dart';
-import 'package:tracker/insights/health_source.dart' show DailyOutcome;
+import 'package:tracker/insights/health_source.dart'
+    show DailyOutcome, HealthSample;
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/insights_trace.dart';
 import 'package:tracker/insights/report_codec.dart';
@@ -24,6 +26,7 @@ import 'package:tracker/providers/vice_list_provider.dart';
 final DiagSection insightsTraceSection = DiagSection(
   id: 'insights',
   collect: insightsTraceOf,
+  wait: insightsTraceBudget + const Duration(seconds: 5),
 );
 
 typedef InsightsTraceRunner = Future<InsightsTrace> Function(InsightsInput);
@@ -54,6 +57,10 @@ final _settledViewProvider = Provider.autoDispose<AsyncValue<InsightsView>>((
 /// last ran on.
 const Duration insightsTraceWait = Duration(seconds: 20);
 
+/// How long the whole section may take, the wait and the traced run: a run
+/// still going then is left to finish unread, and `status` says so.
+const Duration insightsTraceBudget = Duration(seconds: 90);
+
 Uint8List? _bytes(InsightsReport report) => encodeInsightsView((
   health: const HealthReady(<DailyOutcome>[]),
   result: InsightsComputed(report),
@@ -67,6 +74,7 @@ Uint8List? _bytes(InsightsReport report) => encodeInsightsView((
 /// Insights' reads when this launch has not yet, waiting up to
 /// [insightsTraceWait]. `status` says why there is no trace.
 Future<Map<String, Object?>> insightsTraceOf(DiagContext c) async {
+  final Stopwatch watch = Stopwatch()..start();
   final InsightsSession? session = c.read(insightsSessionProvider);
   if (session == null) return <String, Object?>{'status': 'signedOut'};
   final InsightsView? view = await c.value(
@@ -80,9 +88,23 @@ Future<Map<String, Object?>> insightsTraceOf(DiagContext c) async {
       'health': view?.health.runtimeType.toString(),
     };
   }
-  final InsightsTrace trace = await c.read(insightsTraceRunnerProvider)(
-    engineInput(inputs),
-  );
+  final InsightsTrace trace;
+  try {
+    trace = await c
+        .read(insightsTraceRunnerProvider)(engineInput(inputs))
+        .timeout(insightsTraceBudget - watch.elapsed);
+  } on TimeoutException {
+    return <String, Object?>{
+      'status': 'traceTimedOut',
+      'waitedMs': watch.elapsedMilliseconds,
+      'entries': inputs.activities.length,
+      'healthValues': inputs.health.length,
+      'samples': inputs.samples.values.fold<int>(
+        0,
+        (int n, List<HealthSample> s) => n + s.length,
+      ),
+    };
+  }
   final InsightsResult? kept = session.resultFor(inputs);
   final bool full = c.scope.includes(DiagScope.full);
   final List<Vice>? vices = await c.value(viceListProvider);
@@ -104,7 +126,16 @@ Future<Map<String, Object?>> insightsTraceOf(DiagContext c) async {
         for (final Vice v in vices)
           if (!v.archived) v.id,
       },
-      adherence: c.read(experimentAdherenceProvider),
+      // From the same reads as the trace, as experimentAdherenceProvider
+      // works it out.
+      adherence: experimentAdherence(<ExperimentResult>[
+        for (final ExperimentCard card in experimentCards(
+          store.finished,
+          health: inputs.health,
+          journal: inputs.activities,
+        ))
+          card.result,
+      ]),
       hasKey: c.read(experimentFileProvider) != null,
       store: store,
       spreadOf: (String metricId) => experimentSpread(of(metricId), today),

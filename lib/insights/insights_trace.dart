@@ -278,7 +278,10 @@ List<TraceGate> _hoursAfterGates(HabitInsight r) {
         'intervalClearOfZero',
         !interval.crossesZero,
         value: <double>[interval.low, interval.high],
-      ),
+      )
+    else if (r.exposedDays >= g.minEventDays && without >= g.minControlDays)
+      // Enough days each side and still refused: the fit had no solution.
+      const TraceGate('fit', false),
   ];
 }
 

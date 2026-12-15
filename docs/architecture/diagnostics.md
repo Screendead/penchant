@@ -104,8 +104,11 @@ State only sections (`lib/diagnostics/state_sections.dart`):
 **The Insights trace** (section `insights`, `lib/diagnostics/insights_trace_section.dart`; engine side pure Dart in
 `lib/insights/insights_trace.dart` and `insights_recorder.dart`). Collecting it runs the engine again, traced, in
 another isolate, on what the page last ran it on (`InsightsSession.lastInputs`, set wherever the page takes a
-result); a launch that has not opened Insights starts its reads and waits up to 20 s for the view to settle, else
-`status` says why (`signedOut`, `notLoaded`, `notRun`). Nothing of it is kept.
+result); a launch that has not opened Insights starts its reads (the whole journal among them) and waits up to 20 s for
+the view to settle, else `status` says why (`signedOut`, `notLoaded`, `notRun`). The section may take 95 s
+(`DiagSection.wait`; others keep 30 s); a traced run still going at 90 s is left to finish unread and `status` is
+`traceTimedOut` with the input's counts. Experiment adherence comes from the finished plans over the same reads
+(`experimentCards`), not the screen's provider. Nothing of it is kept.
 
 - No result changes. While `recordInsights` runs, a zone holds an `InsightsRecorder`, and the engine writes into it
   and never reads it: each comparison's `_Judged` takes down every gate it meets (`check`, which returns the gate's
@@ -125,7 +128,7 @@ result); a launch that has not opened Insights starts its reads and waits up to 
   the page gives for its habit, and experiment eligibility: for a finding shown, the plan or the first gate that stops
   one, exactly as its card composes them (`experimentCardBlock`, then `experimentOffers`, the why-not functions), else
   `notShown` with the kind's own block (`experimentKindBlock`). Hours-after gates are read from its result (days with,
-  days without, the interval). The other twelve families give one row per comparison from their results (`families`:
+  days without, the interval, else a fit with no solution). The other twelve families give one row per comparison from their results (`families`:
   ids, counts, estimate, interval, p-value, verdict), not their gates.
 - Also: the window, coverage per stream (each habit's entries, days, first and last day; each outcome's days; Health
   samples; calendar events, place stays, tagged days, check-ins; conditions held fixed), each stage's milliseconds,

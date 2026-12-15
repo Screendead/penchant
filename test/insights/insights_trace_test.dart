@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -7,12 +8,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/diagnostics/diag_bundle.dart';
 import 'package:tracker/diagnostics/diag_sections.dart';
 import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/day_tags.dart';
 import 'package:tracker/insights/experiment.dart';
+import 'package:tracker/insights/experiment_file.dart';
 import 'package:tracker/insights/health_source.dart'
     show HealthMetric, HealthSample;
 import 'package:tracker/insights/health_source.dart' as hs show DailyOutcome;
@@ -26,6 +30,8 @@ import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 
+import '../fake_sealer.dart';
+import '../fakes.dart';
 import '../insights_harness.dart';
 import 'hours_after_synthetic.dart';
 
@@ -366,10 +372,19 @@ void main() {
   });
 
   group('the bundle section', () {
-    final ({List<dynamic> activities, List<hs.DailyOutcome> health}) journal =
-        insightsJournal();
+    final ({List<ViceActivity> activities, List<hs.DailyOutcome> health})
+    journal = insightsJournal();
+    // In the evening, so a "none from 18:00" plan has days to change.
+    final List<ViceActivity> evening = <ViceActivity>[
+      for (final ViceActivity a in journal.activities)
+        fakeActivity(
+          a.viceID,
+          a.measure.toInt(),
+          a.createdAt.toDate().add(const Duration(hours: 11)),
+        ),
+    ];
     final EngineInputs engine = EngineInputs(
-      activities: insightsJournal().activities,
+      activities: evening,
       health: journal.health,
       samples: const <String, List<HealthSample>>{},
       today: insightsToday,
@@ -380,6 +395,8 @@ void main() {
     Future<Map<String, Object?>> collect(
       DiagScope scope, {
       bool ran = true,
+      ExperimentStore store = ExperimentStore.empty,
+      bool hasKey = false,
     }) async {
       final InsightsSession session = InsightsSession('uid');
       if (ran) {
@@ -400,10 +417,16 @@ void main() {
             )),
           ),
           viceListProvider.overrideWithValue(AsyncData(insightsVices)),
-          experimentProvider.overrideWith(_NoPlans.new),
-          experimentFileProvider.overrideWithValue(null),
-          experimentAdherenceProvider.overrideWithValue(
-            experimentAdherencePrior,
+          experimentProvider.overrideWith(() => _Plans(store)),
+          experimentFileProvider.overrideWithValue(
+            hasKey
+                ? ExperimentFile(
+                    DeviceFiles(
+                      caches: () async => Directory.systemTemp,
+                      support: () async => Directory.systemTemp,
+                    ).keptForUser('trace', FakeFileSealer()),
+                  )
+                : null,
           ),
           insightsTraceRunnerProvider.overrideWithValue(
             (InsightsInput input) async => traceInsights(input),
@@ -431,6 +454,56 @@ void main() {
       expect(jsonEncode(full), contains('Coffee'));
     });
 
+    test('a plan is worked out with the adherence of the plans finished, '
+        'from the same reads', () async {
+      // Coffee on a coin's days: as-usual days broke a "none" rule about
+      // half the time, far from the prior's 80% kept.
+      final ExperimentPlan done = ExperimentPlan(
+        habitId: 'coffee',
+        metricId: HealthMetric.sleepDeep.id,
+        lagDays: 1,
+        seed: 7,
+        weekStarts: <DateTime>[
+          for (int w = 0; w < 6; w++) addDays(insightsToday, -100 + 7 * w),
+        ],
+        finding: (effect: -18, low: -25, high: -11),
+        fromMinutes: 6 * 60,
+      );
+      final double expected = experimentAdherence(<ExperimentResult>[
+        for (final ExperimentCard card in experimentCards(
+          <ExperimentPlan>[done],
+          health: journal.health,
+          journal: evening,
+        ))
+          card.result,
+      ]);
+      expect(expected, isNot(experimentAdherencePrior));
+      final Map<String, Object?> state = await collect(
+        DiagScope.state,
+        store: ExperimentStore(finished: <ExperimentPlan>[done]),
+        hasKey: true,
+      );
+      final List<double> adherence = <double>[
+        for (final Object? c in state['comparisons']! as List<Object?>)
+          if (((c! as Map<String, Object?>)['experiment']
+                  as Map<String, Object?>)['plan']
+              case final Map<String, Object?> plan)
+            plan['adherence']! as double,
+      ];
+      expect(adherence, isNotEmpty);
+      expect(adherence, everyElement(closeTo(expected, 1e-12)));
+    });
+
+    test('runs the traced engine in another isolate', () async {
+      final ProviderContainer container = ProviderContainer();
+      addTearDown(container.dispose);
+      final InsightsTrace t = await container.read(insightsTraceRunnerProvider)(
+        engineInput(engine),
+      );
+      expect(bytes(t.report), bytes(computeInsights(engineInput(engine))));
+      expect(t.comparisons, isNotEmpty);
+    });
+
     test('says why when Insights has not run', () async {
       final Map<String, Object?> none = await collect(
         DiagScope.state,
@@ -445,7 +518,11 @@ void main() {
   });
 }
 
-class _NoPlans extends Experiments {
+class _Plans extends Experiments {
+  _Plans(this.store);
+
+  final ExperimentStore store;
+
   @override
-  Future<ExperimentStore> build() async => ExperimentStore.empty;
+  Future<ExperimentStore> build() async => store;
 }

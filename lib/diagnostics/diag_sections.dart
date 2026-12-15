@@ -58,10 +58,14 @@ class DiagSection {
     required this.id,
     required this.collect,
     this.scope = DiagScope.state,
+    this.wait = diagSectionWait,
   });
 
   final String id;
   final DiagScope scope;
+
+  /// How long [collect] may take before the section is left as an error.
+  final Duration wait;
   final Future<Object?> Function(DiagContext c) collect;
 }
 
@@ -74,7 +78,7 @@ final List<DiagSection> diagSections = <DiagSection>[
 
 final diagSectionsProvider = Provider<List<DiagSection>>((ref) => diagSections);
 
-/// How long one section may take before it is left as an error.
+/// How long a section may take, unless it says otherwise.
 const Duration diagSectionWait = Duration(seconds: 30);
 
 /// Collects every registered section [scope] includes. A section that
@@ -91,7 +95,7 @@ Future<DiagBundle> collectDiagBundle(
   for (final DiagSection s in container.read(diagSectionsProvider)) {
     if (!scope.includes(s.scope)) continue;
     try {
-      sections[s.id] = await s.collect(c).timeout(diagSectionWait);
+      sections[s.id] = await s.collect(c).timeout(s.wait);
     } catch (e) {
       sections[s.id] = <String, Object?>{
         diagSectionError: e.runtimeType.toString(),
