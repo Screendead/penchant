@@ -99,8 +99,11 @@ The dial is one `Semantics` node labelled `DayDial.summary` (day, each total, fi
 follows `DialMotion`: a day change contracts the beads, then a hand sweeps round and each bead springs in as it
 passes; a logged bead flies in from the `+` or wedge via `beadArrivalsProvider`; an edited one travels round the rim to its
 new time, starting on the first frame the dial draws (the editor sheet leaves it ticking, so behind the sheet); a pending bead's dashed rim turns
-until it syncs; under `MediaQuery.disableAnimations` all of it is a 150 ms fade and the clock ticks once a minute, so
-widget tests of pending entries cannot `pumpAndSettle` with animations on. Day navigation is `DayPicker`
+until it syncs; under `MediaQuery.disableAnimations` all of it is a 150 ms fade, so
+widget tests of pending entries cannot `pumpAndSettle` with animations on. The hand and hub clock show the minute: a
+one-shot timer to each minute's turn moves them, none runs while `TickerMode` is off (a place or page over Today), and
+an app resume reads the clock at once, since iOS holds timers while the app sleeps. The day change itself comes from
+`todayProvider`, not this timer (`test/day_dial_clock_test.dart` counts both). Day navigation is `DayPicker`
 (`lib/widgets/day_picker.dart`): arrows, a sideways swipe on the dial, and the date pill's `CalendarSheet`; no oldest
 day, no future one. Habits list oldest first everywhere, the order colours are given in, so Today reads
 `viceListProvider` as well as the unarchived list and tests override both (`habitOverrides`, `test/fakes.dart`).

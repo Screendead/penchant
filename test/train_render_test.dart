@@ -301,7 +301,7 @@ final List<_Scene> _scenes = <_Scene>[
     },
     watch: LiveAvailability.noWatch,
     lastTime: false,
-    looks: const <_Look>[_light],
+    looks: const <_Look>[_light, _dark, _large],
   ),
   _Scene(
     'set-pounds',
@@ -580,4 +580,50 @@ void main() {
       }, skip: _dir.isEmpty);
     }
   }
+
+  // A set with no Watch, every 33 ms: its clock turns each second, Done
+  // fills the set, and the rest's ring sweeps from the tap. Writes
+  // <dir>/player-set-frames/NNN.png.
+  testWidgets('frames of a set without a Watch, Done and the rest', (
+    WidgetTester tester,
+  ) async {
+    final PlayerRig rig = PlayerRig(plan: _strength, logs: _lastTime(_strength))
+      ..live.available = LiveAvailability.noWatch;
+    await rig.open(tester, pixelRatio: 2);
+    final _Stage s = _Stage(tester, rig);
+    await s.start();
+    await s.skipTo(_firstSet);
+    await tester.pump(const Duration(milliseconds: 800));
+    final Directory out = Directory('$_dir/player-set-frames')
+      ..createSync(recursive: true);
+    int n = 0;
+    Future<void> capture() => tester.runAsync(() async {
+      final ui.Image image =
+          await (rig.frame.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary)
+              .toImage(pixelRatio: 2);
+      final ByteData? png = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      await File(
+        '${out.path}/${(n++).toString().padLeft(3, '0')}.png',
+      ).writeAsBytes(png!.buffer.asUint8List());
+    });
+    Future<void> frames(int count) async {
+      for (int i = 0; i < count; i++) {
+        rig.t = rig.t.add(const Duration(milliseconds: 33));
+        await tester.pump(const Duration(milliseconds: 33));
+        await capture();
+      }
+    }
+
+    await capture();
+    await frames(75);
+    await tester.tap(find.text(PlayerViews.doneLabel));
+    await frames(75);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 40));
+  }, skip: _dir.isEmpty);
 }

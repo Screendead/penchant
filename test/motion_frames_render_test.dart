@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -230,6 +231,34 @@ void main() {
     await capture();
     await tester.tap(find.byTooltip('Previous day'));
     await _run(tester, capture, 22);
+  }, skip: _dir.isEmpty);
+
+  // Today left open over midnight, every 33 ms: the hub and hand turn to
+  // 00:00 on the minute's timer, then the new day sweeps in.
+  testWidgets('midnight on Today', (WidgetTester tester) async {
+    final DateTime from = DateTime(2026, 12, 14, 23, 59, 50);
+    final DateTime origin = tester.binding.clock.now();
+    await withClock(
+      Clock(() => from.add(tester.binding.clock.now().difference(origin))),
+      () async {
+        final GlobalKey frame = await _pumpToday(tester, reduced: false);
+        while (clock.now().isBefore(DateTime(2026, 12, 14, 23, 59, 59))) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final Future<void> Function() capture = _recorder(
+          tester,
+          frame,
+          'midnight',
+        );
+        await capture();
+        for (int i = 0; i < 90; i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+          await capture();
+        }
+        await tester.pumpAndSettle();
+        debugDisableShadows = true;
+      },
+    );
   }, skip: _dir.isEmpty);
 
   for (final bool reduced in <bool>[false, true]) {

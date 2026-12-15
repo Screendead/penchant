@@ -381,8 +381,14 @@ class _DayDialState extends ConsumerState<DayDial>
   Duration? _clearStart;
   double _clearFrom = 0;
 
-  final ValueNotifier<DateTime> _clock = ValueNotifier<DateTime>(clock.now());
+  // The minute the hand and the hub show, its seconds dropped so that
+  // setting it within the minute repaints nothing.
+  final ValueNotifier<DateTime> _clock = ValueNotifier<DateTime>(
+    _minuteOf(clock.now()),
+  );
   Timer? _clockTimer;
+  late final AppLifecycleListener _lifecycle;
+  bool _onStage = true;
   double _drag = 0;
   // Where a drag caught the dial while it was still easing back.
   double _dragFrom = 0;
@@ -399,11 +405,13 @@ class _DayDialState extends ConsumerState<DayDial>
     super.initState();
     _ticker = createTicker(_onTick);
     _awaitingSweep = true;
+    _lifecycle = AppLifecycleListener(onResume: _armClock);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _onStage = TickerMode.valuesOf(context).enabled;
     _armClock();
     _absorb();
   }
@@ -438,6 +446,7 @@ class _DayDialState extends ConsumerState<DayDial>
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _lifecycle.dispose();
     _clock.dispose();
     _spin.dispose();
     for (final OverlayEntry flight in _flights) {
@@ -449,16 +458,33 @@ class _DayDialState extends ConsumerState<DayDial>
     super.dispose();
   }
 
+  static Duration _intoMinute(DateTime t) => Duration(
+    seconds: t.second,
+    milliseconds: t.millisecond,
+    microseconds: t.microsecond,
+  );
+
+  static DateTime _minuteOf(DateTime t) => t.subtract(_intoMinute(t));
+
+  // The clock moves on at each minute's turn, and keeps no timer while the
+  // dial is hidden (a place or page over it turns TickerMode off). iOS holds
+  // timers while the app sleeps, so a resume reads the clock again.
   void _armClock() {
     _clockTimer?.cancel();
     _clockTimer = null;
-    if (!_isToday) {
+    if (!mounted || !_isToday || !_onStage) {
       return;
     }
-    _clock.value = clock.now();
-    _clockTimer = Timer.periodic(
-      _reduced ? const Duration(minutes: 1) : const Duration(seconds: 1),
-      (_) => _clock.value = clock.now(),
+    final DateTime now = clock.now();
+    _clock.value = _minuteOf(now);
+    // A timer that fires a hair before the turn re-arms for what is left of
+    // the minute, never less than a millisecond.
+    final Duration toNext = const Duration(minutes: 1) - _intoMinute(now);
+    _clockTimer = Timer(
+      toNext < const Duration(milliseconds: 1)
+          ? const Duration(milliseconds: 1)
+          : toNext,
+      _armClock,
     );
   }
 
