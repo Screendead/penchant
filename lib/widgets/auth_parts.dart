@@ -3,6 +3,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/widgets/native_auth_field.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The pieces of the sign-in screen: pill fields with a leading glyph, the
 // error pill, the password checklist and the full-width primary button.
@@ -177,7 +178,7 @@ class AuthErrorPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: scheme.errorContainer,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: skinRadius(context, 26),
           ),
           child: Row(
             children: <Widget>[
@@ -235,7 +236,7 @@ class PasswordChecklist extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: skinRadius(context, 22),
           border: Border.all(color: DialColors.of(context).line),
         ),
         child: Column(

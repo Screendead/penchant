@@ -13,6 +13,7 @@ import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/widgets/dial_segments.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Settings › Appearance: the theme, each shown as a small dial in its own
 /// colours, and light or dark in the design system's segmented control.
@@ -212,7 +213,7 @@ class _ThemeTileState extends State<ThemeTile> {
     final ColorScheme page = Theme.of(context).colorScheme;
     final ThemeData own = appTheme(widget.brightness, widget.theme);
     final DialPalette p = widget.theme.palette(widget.brightness);
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
     final bool ring =
         _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
@@ -318,7 +319,7 @@ class _ThemeTileState extends State<ThemeTile> {
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(DialRadius.tile + 4),
+                    borderRadius: skinRadius(context, DialRadius.tile + 4),
                     border: Border.all(
                       color: page.primary,
                       width: 2,

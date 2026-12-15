@@ -55,6 +55,7 @@ import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/home_sheets.dart';
@@ -430,9 +431,46 @@ class _InputsState extends State<_Inputs> {
                 value: 0.6,
                 child: LinearProgressIndicator(value: 0.6),
               ),
+              const SizedBox(height: 12),
+              // A bar in a slot too short for a line (an app bar's foot).
+              const SizedBox(
+                height: 4,
+                child: SkinProgress(
+                  value: 0.4,
+                  child: LinearProgressIndicator(value: 0.4, minHeight: 4),
+                ),
+              ),
               const SizedBox(height: 16),
               TrainMeter(value: 0.35, hue: train.sun, divisions: 4),
               const SizedBox(height: 16),
+              if (TermAnsi.of(context) case final TermAnsi ansi) ...<Widget>[
+                TermBox(
+                  title: 'Coach',
+                  child: Text(
+                    '${termBracket('START')} ${termBar(0.3, 10)}',
+                    style: TextStyle(
+                      color: ansi.warning,
+                      fontFeatures: termLiteral,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TermBox(
+                  child: Text(
+                    'An untitled box, its words wrapping inside it at any '
+                    'width.',
+                    style: TextStyle(color: ansi.secondary),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  children: <Widget>[
+                    for (final Color c in ansi.colors)
+                      Container(width: 20, height: 20, color: c),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               Text('Zones', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               Row(
