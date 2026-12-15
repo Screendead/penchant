@@ -25,6 +25,7 @@ import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/one_event/one_event.dart';
+import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -63,6 +64,11 @@ class HadThisWords {
       'Your shared kitchen could not be reached, so nothing was taken out. '
       'Tell your coach once you are back online.';
   static const String notChanged = 'Your kitchen was not changed.';
+  static const String notLoaded =
+      'Your kitchen had not loaded, so nothing was taken out. Tell your '
+      'coach if you cooked it.';
+  static const String notPutBack =
+      'Your kitchen could not be put back. Check it on the kitchen page.';
 
   /// What [m] does to the kitchen, or did once had.
   static String kitchenFor(PlannedMeal m, {required bool had}) => !m.cooked
@@ -96,9 +102,7 @@ class HadThisWords {
       :final List<KitchenGap> gaps,
     ) =>
       <String>[
-        if (took.isNotEmpty)
-          'Took from your kitchen: ${<String>[for (final KitchenTook t in took) '${t.before.name}, '
-                '${amountWords(t.amount, _measure(t.before.unit!))}'].join('; ')}.',
+        if (took.isNotEmpty) 'Took from your kitchen: ${_took(took)}.',
         for (final KitchenGap g in gaps)
           if (g.kind == KitchenGapKind.short)
             'Not enough ${g.name}: took all '
@@ -112,15 +116,24 @@ class HadThisWords {
       ].join(' '),
     KitchenAlreadyCooked() => cookedAlready,
     KitchenLeftover() => leftovers,
-    KitchenNotReached() => notReached,
+    KitchenNotReached(:final bool shared) => shared ? notReached : notLoaded,
   };
+
+  static String _took(List<KitchenTook> took) => fitNames(
+    <String>[
+      for (final KitchenTook t in took)
+        '${t.before.name}, ${amountWords(t.amount, _measure(t.before.unit!))}',
+    ],
+    max: 100,
+    join: '; ',
+  );
 
   static String? _names(List<KitchenGap> gaps, KitchenGapKind kind) {
     final List<String> names = <String>[
       for (final KitchenGap g in gaps)
         if (g.kind == kind) g.name,
     ];
-    return names.isEmpty ? null : names.join(', ');
+    return names.isEmpty ? null : fitNames(names, max: 80);
   }
 }
 
@@ -168,6 +181,7 @@ HadThisKitchen? hadThisKitchen(ProviderContainer c) {
         ? null
         : c.read(householdSummariesProvider).value?[uid],
     profile: c.read(trainingProfileProvider).value,
+    offline: c.read(offlineProvider).value ?? false,
   );
 }
 
@@ -196,6 +210,12 @@ Future<void> logHadThis(
     listen: false,
   );
   final OneEvent events = ref.read(oneEventProvider);
+  // Read before the sheet closes: its watch may be what keeps them loaded.
+  final HadThisKitchen? kitchen = hadThisKitchen(container);
+  final LoggedMealPlan? week = _week(container, plan.weekStart);
+  final List<LoggedKitchenItem>? items = container
+      .read(kitchenItemsProvider)
+      .value;
   if (closing) navigator.pop();
   void say(String words) {
     if (messenger.mounted) showUndoBar(messenger, TextSpan(text: words));
@@ -212,8 +232,6 @@ Future<void> logHadThis(
     say(FoodEdits.failed);
     return;
   }
-  final HadThisKitchen? kitchen = hadThisKitchen(container);
-  final LoggedMealPlan? week = _week(container, plan.weekStart);
   final PlanDay? live = week?.plan.dayOf(day.day);
   HadThisKitchenResult? done;
   if (kitchen != null && week != null && live != null) {
@@ -222,9 +240,7 @@ Future<void> logHadThis(
         plan: week,
         day: live,
         meal: meal,
-        items:
-            container.read(kitchenItemsProvider).value ??
-            const <LoggedKitchenItem>[],
+        items: items,
         now: clock.now(),
       );
     } on CoachStateRefused catch (e, stack) {
@@ -251,6 +267,7 @@ Future<void> logHadThis(
         stack,
         context: 'while putting a meal back in the kitchen',
       );
+      say(HadThisWords.notPutBack);
     }
   }
 

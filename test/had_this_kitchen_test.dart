@@ -306,6 +306,21 @@ void main() {
       expect(kitchen.amountOf('Rice'), 900);
     });
 
+    test('a kitchen not loaded yet takes nothing and marks nothing, so a '
+        'later tap or the coach can still take it', () async {
+      final HadThisKitchenResult r = await had.take(
+        plan: plans.plan,
+        day: plans.plan.plan.dayOf(kitchenPlanDay(0))!,
+        meal: chilli,
+        items: null,
+        now: _now,
+      );
+      expect(r, isA<KitchenNotReached>());
+      expect((r as KitchenNotReached).shared, isFalse);
+      expect(kitchen.writes, 0);
+      expect(plans.plan.plan.dayOf(kitchenPlanDay(0))!.meals[2].made, isNull);
+    });
+
     test('a leftover takes nothing', () async {
       final PlanDay tuesday = plans.plan.plan.dayOf(kitchenPlanDay(1))!;
       final HadThisKitchenResult r = await had.take(
@@ -587,6 +602,32 @@ void main() {
       expect(await mark(), isNull);
       expect(await take('bob', bob), isA<KitchenTookOut>());
       expect((await mark())?.by, 'bob');
+    });
+
+    test('known offline, the transaction is not started at all', () async {
+      final HadThisKitchen offline = HadThisKitchen(
+        uid: 'alice',
+        kitchen: _Kitchen(const <LoggedKitchenItem>[]),
+        plans: _Plans(
+          LoggedMealPlan(plan, id: dayKey(monday), createdAt: monday),
+        ),
+        household: alice,
+        remote: remote,
+        offline: true,
+      );
+      final int attempts = remote.transactionAttempts;
+      expect(
+        await offline.take(
+          plan: LoggedMealPlan(plan, id: dayKey(monday), createdAt: monday),
+          day: plan.days.single,
+          meal: stew,
+          items: await items(),
+          now: at,
+        ),
+        isA<KitchenNotReached>(),
+      );
+      expect(remote.transactionAttempts, attempts);
+      expect(await mark(), isNull);
     });
 
     test('offline, nothing is taken or marked, and it says so', () async {

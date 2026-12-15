@@ -51,20 +51,6 @@ String _measure(double amount, KitchenUnit unit) => switch (unit) {
   KitchenUnit.item => _amount(amount),
 };
 
-/// Names that fit in 160 characters, and how many more.
-String _names(Iterable<String> names) {
-  final List<String> all = names.toList();
-  final List<String> shown = <String>[];
-  int length = 0;
-  for (final String n in all) {
-    if (shown.isNotEmpty && length + n.length + 2 > 160) break;
-    shown.add(n);
-    length += n.length + 2;
-  }
-  final int more = all.length - shown.length;
-  return shown.join(', ') + (more > 0 ? ' and $more more' : '');
-}
-
 /// A household turn's members: this phone's and the partner's uid, which
 /// the request names `you` and `partner`.
 class HouseholdTurn {
@@ -271,7 +257,7 @@ class KitchenLog {
       _write(KitchenWrite(id, createdAt: now, creates: creates, entry: item));
       _stored.add(id);
     }
-    return 'Kitchen: added ${_names(a.items.map((KitchenEntry e) => e.name))}';
+    return 'Kitchen: added ${fitNames(a.items.map((KitchenEntry e) => e.name))}';
   }
 
   String _use(KitchenUse a, DateTime now) {

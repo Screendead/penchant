@@ -22,6 +22,20 @@ KitchenItem? takeFrom(
   return item.copyWith(measure: () => (left, item.unit!), at: at, via: via);
 }
 
+/// [names] joined, as many as fit in [max] characters, and how many more.
+String fitNames(Iterable<String> names, {int max = 160, String join = ', '}) {
+  final List<String> all = names.toList();
+  final List<String> shown = <String>[];
+  int length = 0;
+  for (final String n in all) {
+    if (shown.isNotEmpty && length + n.length + join.length > max) break;
+    shown.add(n);
+    length += n.length + join.length;
+  }
+  final int more = all.length - shown.length;
+  return shown.join(join) + (more > 0 ? ' and $more more' : '');
+}
+
 /// What one take did to one item, so it can be put back.
 class KitchenTook {
   const KitchenTook({

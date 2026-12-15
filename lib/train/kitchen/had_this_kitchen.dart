@@ -58,9 +58,14 @@ class KitchenLeftover extends HadThisKitchenResult {
   const KitchenLeftover();
 }
 
-/// The shared kitchen could not be reached: nothing taken or marked.
+/// The shared kitchen could not be reached, or this phone had not loaded
+/// the kitchen: nothing taken or marked.
 class KitchenNotReached extends HadThisKitchenResult {
-  const KitchenNotReached();
+  const KitchenNotReached({this.shared = true});
+
+  /// The household's kitchen, which needs a connection; else this phone's
+  /// copy of the kitchen was not there to take from.
+  final bool shared;
 }
 
 /// The kitchen as "I had this" sees it at a tap, and where it writes.
@@ -75,7 +80,12 @@ class HadThisKitchen {
     this.summaries,
     this.summary,
     this.profile,
+    this.offline = false,
   });
+
+  /// Whether the phone is offline now: a household's transaction is not
+  /// started then, so a tap never waits on one.
+  final bool offline;
 
   final String uid;
   final KitchenStore kitchen;
@@ -94,12 +104,14 @@ class HadThisKitchen {
   final TrainingProfile? profile;
 
   /// [meal] of [day] in [plan] cooked now: its recipe out of [items] and
-  /// the meal marked, unless it is marked already or a leftover.
+  /// the meal marked, unless it is marked already or a leftover. With no
+  /// [items] (the kitchen not loaded) nothing is taken or marked, since a
+  /// mark over nothing taken would stop anyone taking it later.
   Future<HadThisKitchenResult> take({
     required LoggedMealPlan plan,
     required PlanDay day,
     required PlannedMeal meal,
-    required List<LoggedKitchenItem> items,
+    required List<LoggedKitchenItem>? items,
     required DateTime now,
   }) async {
     if (!meal.cooked) return const KitchenLeftover();
@@ -107,6 +119,7 @@ class HadThisKitchen {
     if (at < 0 || day.meals[at].made != null) {
       return const KitchenAlreadyCooked();
     }
+    if (items == null) return const KitchenNotReached(shared: false);
     final SlotRef slot = (
       week: plan.weekStart,
       day: day.day,
@@ -116,6 +129,7 @@ class HadThisKitchen {
     final MealMade mark = MealMade(at: now, by: uid);
     final HouseholdOpen? home = household;
     if (home != null) {
+      if (offline) return const KitchenNotReached();
       return _takeShared(home, slot, mark, meal, items);
     }
     final RecipeTakes takes = recipeTakes(meal, items);
