@@ -103,8 +103,9 @@ class _MoodWheelState extends State<MoodWheel> {
     final DialColors dial = DialColors.of(context);
     final bool square = skinSquare(context);
     final List<MoodFamilyDef> families = _families;
-    final TextScaler labels = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: 1.3);
+    final TextScaler labels = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.3);
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {

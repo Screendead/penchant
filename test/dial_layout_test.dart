@@ -458,6 +458,18 @@ void main() {
       expect(ten.shown, <int>[0, 1, 2, 3, 4, 5, 6]);
     });
 
+    test(
+      'with Workout, Weight, Mood and Food offers three habits and More',
+      () {
+        final ({List<int> shown, bool more}) five = fanSlots(<int>[
+          for (int i = 0; i < 5; i++) i,
+        ], others: 4);
+        expect(five.shown, <int>[0, 1, 2]);
+        expect(five.more, isTrue);
+        expect(fanSlots(<int>[0, 1, 2, 3], others: 4).more, isFalse);
+      },
+    );
+
     test('finds the wedge under a point, clockwise from the top', () {
       Offset towards(double degrees, double r) =>
           Offset(cos(degrees * pi / 180), sin(degrees * pi / 180)) * r;
