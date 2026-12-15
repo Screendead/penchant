@@ -25,6 +25,7 @@ import 'package:tracker/train/train_actions.dart' show movedToWeek;
 import 'package:tracker/train/train_setup.dart' show TrainSetupWords;
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
@@ -98,7 +99,9 @@ String watchSummary(
     LiveAvailability.noWatch => 'No Apple Watch paired',
     LiveAvailability.noApp => 'Penchant is not on your Watch yet',
     LiveAvailability.unsupported || null =>
-      workoutApp.allowed ? 'Sessions go to the Workout app' : 'Not available',
+      workoutApp.allowed
+          ? 'Sessions are scheduled for the Workout app'
+          : 'Not available',
   };
 }
 
@@ -133,11 +136,43 @@ class TrainWatchPage extends ConsumerStatefulWidget {
       'The fallback: each week’s sessions appear in Apple’s Workout app with '
       'their heart-rate targets, to start there when Penchant’s Watch app is '
       'not used.';
-  static const String workoutAppOn = 'On. This week is in the Workout app.';
+  static const String workoutAppOn = 'Allowed. Scheduling the coming week.';
   static const String workoutAppRefused =
       'Penchant is not allowed to add workouts. You can allow it in the '
       'Settings app.';
   static const String workoutAppUnavailable = 'This needs iOS 17 or later.';
+
+  /// What the last scheduling of the coming week did, in plain words. It can
+  /// say what this iPhone's scheduler holds, never what reached the Watch.
+  static String scheduleWords(WatchSchedule schedule) {
+    String sessions(int n) => n == 1 ? '1 session' : '$n sessions';
+    return switch (schedule.outcome) {
+      WatchScheduleOutcome.unsupported => workoutAppUnavailable,
+      WatchScheduleOutcome.notAllowed => workoutAppRefused,
+      WatchScheduleOutcome.failed =>
+        'The coming week could not be scheduled. Penchant tries again when '
+            'your plan changes.',
+      WatchScheduleOutcome.scheduled when schedule.sent == 0 =>
+        'Nothing to schedule in the coming week.',
+      WatchScheduleOutcome.scheduled when schedule.complete =>
+        'This iPhone has scheduled the coming week’s '
+            '${sessions(schedule.sent)}. They appear in the Workout app on '
+            'your Watch once it syncs.',
+      WatchScheduleOutcome.scheduled => <String>[
+        'Only ${schedule.held} of the coming week’s '
+            '${sessions(schedule.sent)} are scheduled.',
+        if (schedule.sent - schedule.built case final int n when n > 0)
+          n == 1
+              ? '1 is a kind the Workout app can’t run.'
+              : '$n are kinds the Workout app can’t run.',
+        if (schedule.wanted < schedule.built)
+          'It takes ${schedule.wanted} at most.',
+        if (schedule.wanted - schedule.held case final int n when n > 0)
+          '${n == 1 ? '1 was' : '$n were'} not taken; Penchant tries again '
+              'when your plan changes.',
+      ].join(' '),
+    };
+  }
 
   @override
   ConsumerState<TrainWatchPage> createState() => _TrainWatchPageState();
@@ -261,6 +296,9 @@ class _TrainWatchPageState extends ConsumerState<TrainWatchPage> {
                 const SizedBox(height: DialSpace.s),
                 if (!workoutApp.available)
                   const SettingsFoot(TrainWatchPage.workoutAppUnavailable)
+                else if (workoutApp.schedule case final WatchSchedule done
+                    when workoutApp.allowed)
+                  SettingsFoot(TrainWatchPage.scheduleWords(done))
                 else if (workoutApp.allowed)
                   const SettingsFoot(TrainWatchPage.workoutAppOn)
                 else if (workoutApp.asked)

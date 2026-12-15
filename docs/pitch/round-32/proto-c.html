@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mood, option C: Penchant guesses, you correct</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F4EF;--surface:#FFFFFF;--surface2:#EFECE5;--text:#1D1C1A;--muted:#635E56;--line:#1D1C1A1A;
+  --outline:#1D1C1A8C;--accent:#1D1C1A;--onAccent:#F6F4EF;--scrim:#1D1C1A33;--desk:#E2DED5;
+  --disp:"Red Hat Display",-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;
+  --body:"Red Hat Text",-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --t:180ms;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#151412;--surface:#1F1D1B;--surface2:#2A2825;--text:#F3F0EA;--muted:#ACA79D;--line:#F3F0EA1F;
+  --outline:#F3F0EA66;--accent:#F3F0EA;--onAccent:#1D1C1A;--scrim:#0A0908A6;--desk:#0B0A09;
+}}
+@media (prefers-reduced-motion:reduce){:root{--t:0ms}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--desk);color:var(--text);font-family:var(--body);}
+body{display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:8px 0 24px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Control bar (outside the phone) */
+#bar{width:min(360px,100vw);display:flex;flex-wrap:wrap;gap:6px 8px;padding:0 8px 8px;font-size:12px;color:var(--muted)}
+#bar label{display:flex;flex-direction:column;gap:2px;flex:1 1 140px}
+#bar select{font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line);
+  border-radius:8px;padding:6px 6px;min-height:32px}
+#bar .row{display:flex;gap:8px;align-items:center;width:100%;justify-content:space-between}
+#bar .pill{font-size:12px;border:1px solid var(--outline);border-radius:999px;padding:4px 10px;min-height:28px}
+#taps{font-variant-numeric:tabular-nums}
+
+/* Phone */
+#phone{width:min(360px,100vw);height:min(740px,calc(100vh - 8px));min-height:560px;background:var(--bg);
+  border-radius:28px;overflow:hidden;position:relative;box-shadow:0 0 0 1px var(--line),0 12px 40px #0002}
+@media (max-width:360px){#phone{border-radius:0}}
+#stage{position:absolute;inset:0;display:flex;flex-direction:column}
+.screen{flex:1;display:flex;flex-direction:column;min-height:0;animation:in var(--t) ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.top{padding:44px 16px 8px}
+.kicker{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--disp);font-weight:700;font-size:26px;line-height:1.15;margin:6px 0 0}
+h2{font-family:var(--disp);font-weight:700;font-size:20px;margin:0}
+.muted{color:var(--muted)}
+.scroll{overflow:auto;flex:1;min-height:0;padding:0 16px 16px}
+
+/* Three-word card */
+.guesses{display:flex;flex-direction:column;gap:10px;padding:16px}
+.guess{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;text-align:left}
+.guess:active{background:var(--surface2)}
+.guess .w{font-family:var(--disp);font-weight:700;font-size:20px;flex:1}
+.guess .f{font-size:13px;color:var(--muted)}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--text);flex:none}
+.dot.fill{background:var(--text)}
+.links{display:flex;flex-direction:column;gap:4px;padding:0 16px}
+.link{min-height:48px;text-align:left;font-weight:500;font-size:16px;padding:0 4px;border-radius:10px}
+.link.quiet{color:var(--muted);font-weight:400}
+
+/* Fan */
+.fanwrap{flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:0 16px 20px;min-height:0}
+.fan{width:100%;height:auto;display:block;touch-action:manipulation}
+.fan .sec path{fill:var(--surface);stroke:var(--bg);stroke-width:3}
+.fan .sec:hover path,.fan .sec:active path{fill:var(--surface2)}
+.fan .sec text{font-family:var(--disp);font-weight:700;font-size:17px;fill:var(--text)}
+.fan .sec circle{stroke:var(--text);stroke-width:2}
+.fan .hub path{fill:var(--surface2);stroke:var(--bg);stroke-width:3}
+.fan .hub text{font-size:13px;fill:var(--muted);font-family:var(--body)}
+.fan .sec:focus{outline:none}.fan .sec:focus-visible path{stroke:var(--accent)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:6px 4px 0}
+.famlist{display:flex;flex-direction:column;gap:8px;padding:8px 16px 16px;overflow:auto}
+.famrow{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;font-family:var(--disp);font-weight:700;font-size:18px;text-align:left}
+.famrow .muted{font-family:var(--body);font-weight:400;font-size:13px;margin-left:auto}
+.back{min-height:44px;min-width:44px;font-size:15px;color:var(--muted);text-align:left;padding:0 4px}
+
+/* Word rows */
+.wrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid var(--line);min-height:52px}
+.wbtn{flex:1 0 auto;min-height:44px;text-align:left;font-family:var(--disp);font-weight:700;font-size:16px;padding:0 4px;border-radius:10px}
+.chip{min-height:44px;padding:0 10px;border:1px solid var(--outline);border-radius:999px;font-size:13.5px;white-space:nowrap}
+.wbtn:active,.chip:active{background:var(--surface2)}
+
+/* Saved sheet */
+.saved{padding:16px}
+.savedword{font-family:var(--disp);font-weight:700;font-size:30px;margin:4px 0 2px}
+.seg{display:flex;border:1px solid var(--outline);border-radius:12px;overflow:hidden;margin:6px 0 14px}
+.seg button{flex:1;min-height:44px;font-size:15px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.primary{min-height:50px;width:100%;border-radius:14px;background:var(--accent);color:var(--onAccent);font-weight:700;font-size:17px}
+.secondary{min-height:44px;width:100%;border-radius:14px;border:1px solid var(--outline);font-weight:500;font-size:15px;margin-bottom:12px}
+.timer{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:2px 0 12px}
+.timer i{display:block;height:100%;background:var(--text);width:100%;transform-origin:left;animation:shrink 4s linear forwards}
+.timer.stopped i{animation:none;opacity:.25}
+@keyframes shrink{to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.timer i{animation-name:none}}
+.label{font-size:13px;color:var(--muted);margin-top:4px}
+
+/* Record */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.card p{margin:4px 0;font-size:14px;line-height:1.4}
+.card ul{margin:4px 0;padding-left:18px;font-size:14px;line-height:1.45}
+pre{font-family:var(--mono);font-size:11px;line-height:1.45;background:var(--surface2);border-radius:12px;padding:10px;
+  overflow:auto;margin:8px 0;white-space:pre}
+.big{font-family:var(--disp);font-weight:700;font-size:22px}
+
+/* Lock screen */
+.lock{flex:1;display:flex;flex-direction:column;align-items:center;padding:56px 12px 16px;
+  background:linear-gradient(180deg,var(--surface2),var(--bg))}
+.lock .clock{font-family:var(--disp);font-weight:700;font-size:72px;line-height:1;letter-spacing:-.02em}
+.lock .date{font-size:16px;margin:6px 0 36px;color:var(--muted)}
+.notif{width:100%;text-align:left;background:var(--surface);border-radius:18px;padding:12px 14px;
+  box-shadow:0 1px 0 var(--line),0 6px 20px #0001;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.notif .app{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.notif .msg{font-weight:500;font-size:16px;margin-top:2px}
+.actions{width:100%;margin-top:8px;background:var(--surface);border-radius:14px;overflow:hidden}
+.actions button{display:block;width:100%;min-height:46px;text-align:left;padding:0 16px;border-bottom:1px solid var(--line);font-size:16px}
+.actions button:last-child{border-bottom:0}
+.hint{font-size:12px;color:var(--muted);margin-top:10px;text-align:center}
+
+/* Watch */
+.wstage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
+.watch{width:198px;height:242px;border-radius:52px;background:#000;padding:14px;box-shadow:0 0 0 6px #2a2826,0 10px 30px #0004;
+  color:#fff;font-family:-apple-system,system-ui,var(--body);overflow:hidden;display:flex;flex-direction:column}
+.wscr{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:6px 4px}
+.wscr .wk{font-size:11px;color:#9a9a9a;text-transform:uppercase;letter-spacing:.04em}
+.wscr .wq{font-size:15px;font-weight:600;margin-bottom:2px}
+.wpill{min-height:38px;border-radius:19px;background:#262626;color:#fff;font-size:15px;font-weight:600;text-align:left;padding:0 14px;flex:none}
+.wpill.sub{background:#1a1a1a;font-weight:400;padding-left:24px}
+.wpill:active{background:#3a3a3a}
+.caption{font-size:12px;color:var(--muted);text-align:center;max-width:260px}
+
+#selftest{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="bar">
+  <label>Scenario
+    <select id="scen" aria-label="Scenario"></select>
+  </label>
+  <label>Where the prompt appears
+    <select id="entry" aria-label="Where the prompt appears">
+      <option value="app">In the app</option>
+      <option value="lock">Lock screen</option>
+      <option value="watch">Apple Watch</option>
+    </select>
+  </label>
+  <label>Prompt type
+    <select id="arm" aria-label="Prompt type">
+      <option value="random">Real mix (1 in 4 blind)</option>
+      <option value="suggested">Always show guesses</option>
+      <option value="blind">Always blind</option>
+    </select>
+  </label>
+  <label>Wheel
+    <select id="style" aria-label="Wheel style">
+      <option value="fan">Fan</option>
+      <option value="list">List</option>
+    </select>
+  </label>
+  <div class="row"><span id="taps" aria-live="polite">Taps: 0</span><button class="pill" id="restart">Start again</button></div>
+</div>
+<div id="phone"><div id="stage" aria-live="polite"></div></div>
+<pre id="selftest"></pre>
+
+<script>
+'use strict';
+const LEX_VERSION = 1;
+const MODEL = 'guess-0.1';
+// Starting pleasantness (v) and energy (e), -1..1. Placeholders: the build takes them from published word norms.
+const RAW = [
+  ['sadness','Sadness',[['Suffering',-.8,.1,'Agony','Hurt'],['Sad',-.7,-.3,'Depressed','Sorrow'],
+    ['Disappointed',-.6,-.1,'Dismayed','Displeased'],['Ashamed',-.7,0,'Regretful','Guilty'],
+    ['Neglected',-.6,-.3,'Isolated','Lonely'],['Despairing',-.85,-.2,'Grief','Powerless']]],
+  ['fear','Fear',[['Scared',-.7,.5,'Helpless','Frightened'],['Terrified',-.85,.85,'Hysterical','Panic'],
+    ['Insecure',-.5,.1,'Inferior','Inadequate'],['Nervous',-.5,.5,'Worried','Anxious'],
+    ['Horrified',-.8,.7,'Mortified','Dread'],['Stressed',-.6,.6,'Overwhelmed','Pressured']]],
+  ['anger','Anger',[['Rage',-.85,.9,'Hate','Hostile'],['Exasperated',-.6,.6,'Agitated','Frustrated'],
+    ['Irritable',-.5,.4,'Annoyed','Aggravated'],['Envious',-.5,.3,'Resentful','Jealous'],
+    ['Disgusted',-.7,.4,'Contempt','Revolted']]],
+  ['surprise','Surprise',[['Stunned',0,.7,'Shocked','Startled'],['Confused',-.3,.3,'Disillusioned','Perplexed'],
+    ['Amazed',.6,.7,'Astonished','Awe-struck'],['Overcome',.1,.7,'Speechless','Astounded'],
+    ['Moved',.6,.4,'Stimulated','Touched']]],
+  ['joy','Joy',[['Content',.6,-.1,'Pleased','Satisfied'],['Happy',.8,.4,'Amused','Delighted'],
+    ['Cheerful',.75,.5,'Jovial','Blissful'],['Proud',.7,.5,'Triumphant','Illustrious'],
+    ['Optimistic',.7,.3,'Eager','Hopeful'],['Enthusiastic',.75,.75,'Excited','Zeal'],
+    ['Elated',.9,.8,'Euphoric','Jubilant'],['Enthralled',.8,.6,'Enchanted','Rapture']]],
+  ['love','Love',[['Peaceful',.7,-.5,'Relieved','Serene'],['Tender',.7,-.1,'Compassionate','Caring'],
+    ['Desire',.5,.6,'Infatuation','Passion'],['Longing',.1,.1,'Attracted','Sentimental'],
+    ['Affectionate',.8,.2,'Fondness','Romantic']]],
+  ['low','Low',[['Calm',.4,-.7,'Relaxed','Settled'],['Tired',-.2,-.8,'Drained','Sleepy'],
+    ['Bored',-.4,-.4,'Listless','Restless'],['Numb',-.4,-.6,'Empty','Detached'],
+    ['Meh',-.1,-.4,'Indifferent','Flat']]],
+];
+const slug = s => s.toLowerCase().replace(/[^a-z]+/g,'-');
+const FAMILIES = [], WORD = {};
+for (const [fid,fname,list] of RAW) {
+  const fam = {id:fid,name:fname,words:[]};
+  for (const [label,v,e,f1,f2] of list) {
+    const id = fid+'.'+slug(label);
+    const w = {id,label,v,e,fam:fid,fine:[]};
+    WORD[id] = w;
+    for (const fl of [f1,f2]) {
+      const fidd = id+'.'+slug(fl);
+      WORD[fidd] = {id:fidd,label:fl,v,e,fam:fid,parent:id};
+      w.fine.push(WORD[fidd]);
+    }
+    fam.words.push(w);
+  }
+  FAMILIES.push(fam);
+}
+const FAM = Object.fromEntries(FAMILIES.map(f=>[f.id,f]));
+const famPleasant = f => { const m = FAM[f].words.reduce((s,w)=>s+w.v,0)/FAM[f].words.length; return m>.2?'fill':m<-.2?'open':'half'; };
+
+const SCEN = {
+  meetings:{label:'Mon 15:10 · short night, meetings since 9', clock:'15:10', date:'Monday 14 December',
+    probs:{low:.30,fear:.27,anger:.15,joy:.13,sadness:.08,love:.04,surprise:.03},
+    pick:{low:'low.tired.drained',fear:'fear.stressed.overwhelmed',anger:'anger.irritable',joy:'joy.content',
+      sadness:'sadness.disappointed',love:'love.peaceful',surprise:'surprise.confused'},
+    why:['Slept 5 h 40 (your usual is 7 h 10)','HRV 31 ms, below your usual 44','4 h of meetings since 09:00',
+      'Two coffees since 08:00','Last mood: Tired, at 08:10'],
+    prompt:{kind:'random',chance:.33}, ageMin:150},
+  run:{label:'Sat 11:30 · after a 12 km run', clock:'11:30', date:'Saturday 12 December',
+    probs:{joy:.46,low:.22,love:.18,surprise:.05,anger:.04,fear:.03,sadness:.02},
+    pick:{joy:'joy.proud',low:'low.tired',love:'love.peaceful',surprise:'surprise.moved',anger:'anger.irritable',
+      fear:'fear.nervous',sadness:'sadness.disappointed'},
+    why:['Ran 12 km in 58 min; you said it felt Good','Slept 7 h 50','HRV at your usual',
+      'Nothing in the calendar','Last mood: Calm, at 08:40'],
+    prompt:{kind:'afterEvent',chance:1}, ageMin:40},
+  night:{label:'Fri 23:40 · two drinks since 21:00', clock:'23:40', date:'Friday 11 December',
+    probs:{joy:.28,low:.24,love:.16,sadness:.14,anger:.07,fear:.07,surprise:.04},
+    pick:{joy:'joy.cheerful.jovial',low:'low.tired.sleepy',love:'love.affectionate',sadness:'sadness.neglected.lonely',
+      anger:'anger.irritable',fear:'fear.nervous.anxious',surprise:'surprise.stunned'},
+    why:['Two drinks logged since 21:00','Heart rate 84, above your evening usual of 66','Up since 06:50',
+      'Dinner at 19:30','Last mood: Cheerful, at 19:05'],
+    prompt:{kind:'likelyUse',chance:1}, ageMin:95},
+};
+
+function rnd(n){ const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+function shuffle(a){ a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const r2 = x => Math.round(x*100)/100;
+
+// The three words: best word, a word from a different family, then the next family when the model is sure,
+// or a word from the other side of pleasant/unpleasant when it is not. Shown in a random order.
+function chooseThree(sc){
+  const fams = Object.entries(sc.probs).sort((a,b)=>b[1]-a[1]).map(([f,p])=>({f,p,id:sc.pick[f]}));
+  const sure = fams[0].p >= .4;
+  const a = fams[0], b = fams[1];
+  const sign = x => WORD[x.id].v >= 0 ? 1 : -1;
+  let c, role;
+  if (sure) { c = fams[2]; role = 'third family'; }
+  else if (sign(a) === sign(b)) { c = fams.find(x => x !== a && x !== b && sign(x) !== sign(a)); role = 'contrast'; }
+  else { c = fams[2]; role = 'third family'; }
+  const three = [{...a,role:'best'},{...b,role:'second family'},{...c,role}];
+  return {sure, words: shuffle(three).map(x => ({id:x.id, p:r2(x.p*.55), role:x.role}))};
+}
+
+const $ = s => document.querySelector(s);
+const stage = $('#stage');
+let S;
+
+function start(){
+  const sc = SCEN[$('#scen').value];
+  const armSel = $('#arm').value;
+  const arm = armSel === 'random' ? (rnd(4) === 0 ? 'blind' : 'suggested') : armSel;
+  const entry = $('#entry').value;
+  if (S && S.timer) clearTimeout(S.timer);
+  S = {sc, arm, entry, style:$('#style').value, offer:chooseThree(sc), taps:0, tapsToSave:null, words:[],
+    about:[], strength:null, via:null, adding:false, fam:null, from:null, shownAt:Date.now(), savedAt:null,
+    lockOpen:false, timer:null, record:null};
+  if (entry === 'lock') S.screen = 'lock';
+  else if (entry === 'watch') S.screen = 'w-notif';
+  else S.screen = arm === 'blind' ? 'fan' : 'card';
+  if (S.screen === 'fan') S.from = 'start';
+  render();
+}
+
+function tap(){ S.taps++; $('#taps').textContent = 'Taps: ' + S.taps + (S.tapsToSave!=null ? ' (saved at ' + S.tapsToSave + ')' : ''); }
+
+function dot(cls){ return '<span class="dot '+(cls==='fill'?'fill':'')+'" aria-hidden="true"'+(cls==='half'?' style="background:linear-gradient(90deg,var(--text) 50%,transparent 50%)"':'')+'></span>'; }
+const wordDot = id => dot(WORD[id].v > .15 ? 'fill' : WORD[id].v < -.15 ? 'open' : 'half');
+
+function screenCard(){
+  const q = S.adding ? 'Add another word' : 'How are you right now?';
+  return '<div class="screen"><div class="top"><div class="kicker">Penchant · '+S.sc.clock+'</div><h1>'+q+'</h1></div>'+
+    '<div class="guesses">'+S.offer.words.map((w,i)=>
+      '<button class="guess" data-act="pick" data-arg="'+i+'">'+wordDot(w.id)+
+      '<span class="w">'+WORD[w.id].label+'</span><span class="f">'+FAM[WORD[w.id].fam].name+'</span></button>').join('')+
+    '</div><div class="links"><button class="link" data-act="wheel">Something else</button>'+
+    '<button class="link quiet" data-act="dismiss">Not now</button></div></div>';
+}
+
+function fanSvg(){
+  // A half-ellipse: taller than wide so the labels get room and the fan uses the screen's height within thumb reach.
+  const cx=170, cy=262, rx=166, ry=250, ix=50, iy=64, n=FAMILIES.length, step=180/n;
+  const P = (kx,ky,a) => { const t=a*Math.PI/180; return [ (cx+kx*Math.cos(t)).toFixed(1), (cy-ky*Math.sin(t)).toFixed(1) ]; };
+  let g = '';
+  FAMILIES.forEach((f,i)=>{
+    const a0 = 180 - i*step, a1 = a0 - step, am = a0 - step/2;
+    const [x0,y0]=P(ix,iy,a0),[x1,y1]=P(rx,ry,a0),[x2,y2]=P(rx,ry,a1),[x3,y3]=P(ix,iy,a1);
+    const d = 'M'+x0+' '+y0+'L'+x1+' '+y1+'A'+rx+' '+ry+' 0 0 1 '+x2+' '+y2+'L'+x3+' '+y3+'A'+ix+' '+iy+' 0 0 0 '+x0+' '+y0+'Z';
+    const [lx,ly] = P((ix+rx)/2+14,(iy+ry)/2+14, am);
+    const [ox,oy] = P(rx,ry,am), [jx,jy] = P(ix,iy,am);
+    let rot = Math.atan2(-(oy-jy), ox-jx)*180/Math.PI; rot = rot > 90 ? 180-rot : -rot;
+    const [dx,dy] = P(ix+14,iy+16, am), pl = famPleasant(f.id);
+    const fill = pl==='fill' ? 'var(--text)' : pl==='half' ? 'url(#half)' : 'none';
+    g += '<g class="sec" role="button" tabindex="0" aria-label="'+f.name+'" data-act="fam" data-arg="'+f.id+'">'+
+      '<path d="'+d+'"/><text x="0" y="0" text-anchor="middle" dominant-baseline="central" transform="translate('+lx+' '+ly+') rotate('+rot.toFixed(1)+')">'+f.name+'</text>'+
+      '<circle cx="'+dx+'" cy="'+dy+'" r="4.5" fill="'+fill+'"/></g>';
+  });
+  const hx=ix-6, hy=iy-6, [h0x,h0y]=P(hx,hy,180),[h1x,h1y]=P(hx,hy,0);
+  const hub = S.from === 'card' || S.adding ?
+    '<g class="hub sec" role="button" tabindex="0" aria-label="Back" data-act="back"><path d="M'+h0x+' '+h0y+'A'+hx+' '+hy+' 0 0 1 '+h1x+' '+h1y+'Z"/><text x="'+cx+'" y="'+(cy-18)+'" text-anchor="middle">Back</text></g>' : '';
+  return '<svg class="fan" viewBox="0 0 340 266" role="group" aria-label="Families"><defs><linearGradient id="half"><stop offset=".5" stop-color="var(--text)"/><stop offset=".5" stop-color="transparent"/></linearGradient></defs>'+g+hub+'</svg>';
+}
+
+function screenFan(){
+  const title = S.adding ? 'Add another word' : S.from === 'start' || S.from === 'lock' ? 'How are you right now?' : 'Closest family?';
+  const head = '<div class="top"><div class="kicker">Penchant · '+S.sc.clock+'</div><h1>'+title+'</h1>'+
+    '<p class="muted" style="margin:6px 0 0;font-size:14px">Pick a family, then the word.</p></div>';
+  if (S.style === 'list') {
+    return '<div class="screen">'+head+'<div class="famlist">'+FAMILIES.map(f=>
+      '<button class="famrow" data-act="fam" data-arg="'+f.id+'">'+dot(famPleasant(f.id))+f.name+
+      '<span class="muted">'+f.words.slice(0,3).map(w=>w.label).join(', ')+'…</span></button>').join('')+
+      ((S.from==='card'||S.adding)?'<button class="back" data-act="back">‹ Back</button>':'')+'</div></div>';
+  }
+  return '<div class="screen">'+head+'<div class="fanwrap">'+fanSvg()+
+    '<div class="axis"><span>unpleasant</span><span>more energy ↑</span><span>pleasant</span></div></div></div>';
+}
+
+function screenWords(){
+  const f = FAM[S.fam];
+  return '<div class="screen"><div class="top" style="padding-bottom:4px"><button class="back" data-act="tofan">‹ Families</button>'+
+    '<h1>'+f.name+'</h1><p class="muted" style="margin:4px 0 0;font-size:13px">Tap a word, or a finer one beside it.</p></div>'+
+    '<div class="scroll">'+f.words.map(w=>'<div class="wrow"><button class="wbtn" data-act="word" data-arg="'+w.id+'">'+w.label+'</button>'+
+      w.fine.map(x=>'<button class="chip" data-act="word" data-arg="'+x.id+'">'+x.label+'</button>').join('')+'</div>').join('')+
+    '</div></div>';
+}
+
+const ABOUT = ['Work','People','Body','Sleep','Food','Training','Money','A habit','Other'];
+function screenSaved(){
+  const names = S.words.map(w=>WORD[w.id].label).join(' + ');
+  return '<div class="screen"><div class="top"><div class="kicker">Saved · sealed with your key</div>'+
+    '<div class="savedword">'+names+'</div></div><div class="scroll saved" style="padding-top:0">'+
+    '<div class="timer'+(S.timer?'':' stopped')+'" aria-hidden="true"><i></i></div>'+
+    '<div class="label">How strong? (optional)</div><div class="seg" role="group" aria-label="Strength">'+
+    ['A little','Quite','Very'].map((t,i)=>'<button data-act="str" data-arg="'+(i+1)+'" aria-pressed="'+(S.strength===i+1)+'">'+t+'</button>').join('')+'</div>'+
+    '<button class="secondary" data-act="more"'+(S.words.length>=3?' disabled style="opacity:.4"':'')+'>+ Another word</button>'+
+    '<div class="label">What\'s it about? (optional)</div><div class="chips">'+
+    ABOUT.map(a=>'<button class="chip" data-act="about" data-arg="'+a+'" aria-pressed="'+S.about.includes(a)+'">'+a+'</button>').join('')+'</div>'+
+    '<button class="primary" data-act="done">Done</button>'+
+    '<p class="muted" style="font-size:12px;text-align:center">Closes by itself in 4 s unless you touch something.</p></div></div>';
+}
+
+function buildRecord(){
+  const o = S.offer, first = S.words[0];
+  const offered = o.words.map(w=>w.id);
+  const pickIdx = S.arm === 'suggested' ? offered.indexOf(first.id) : -1;
+  const now = new Date(S.savedAt);
+  const tzMin = -now.getTimezoneOffset(), tz = (tzMin>=0?'+':'-')+String(Math.floor(Math.abs(tzMin)/60)).padStart(2,'0')+':'+String(Math.abs(tzMin)%60).padStart(2,'0');
+  const words = S.words.map((w,i)=> i===0 && S.strength ? {id:w.id, i:S.strength} : {id:w.id});
+  const sealed = {v:1, lex:LEX_VERSION, at:now.toISOString(), tz, words};
+  if (S.about.length) sealed.about = S.about.map(slug);
+  sealed.via = S.via;
+  sealed.prompt = {kind:S.sc.prompt.kind, chance:S.sc.prompt.chance, answerS:Math.max(1,Math.round((S.savedAt-S.shownAt)/1000)),
+    guessAgeMin: S.entry==='app' ? 0 : S.sc.ageMin};
+  sealed.offer = S.arm === 'suggested'
+    ? {arm:'shown', words:offered, p:o.words.map(w=>w.p), model:MODEL, picked: pickIdx>=0 ? pickIdx : null}
+    : {arm:'blind', hidden:offered, p:o.words.map(w=>w.p), model:MODEL};
+  return {collection:'moods', plaintext:{ownerID:'(your user id)', createdAt:S.savedAt}, sealed};
+}
+
+function screenRecord(){
+  const rec = S.record, o = S.offer, first = WORD[S.words[0].id];
+  const offeredIds = o.words.map(w=>w.id);
+  const inThree = offeredIds.includes(first.id) || offeredIds.some(id=>WORD[id].parent===first.id || first.parent===id);
+  let check;
+  if (S.arm === 'suggested') {
+    const k = offeredIds.indexOf(first.id);
+    check = k>=0 ? '<p>You picked an offered word (the '+o.words[k].role+' guess).</p>' : '<p>None of the three fitted. That correction trains the guesser.</p>';
+  } else {
+    check = '<p><b>This was a blind prompt.</b> It showed no guesses. The hidden three were <b>'+offeredIds.map(id=>WORD[id].label).join(', ')+
+      '</b>, and your answer '+(inThree?'was':'was not')+' among them, or a finer word under one. Blind answers measure how often the guess is truly right, and how much showing words pulls your answers.</p>';
+  }
+  const why = '<div class="card"><p class="big" style="font-size:17px">Why '+(S.arm==='suggested'?'these three':'the hidden three')+'?</p>'+
+    '<p class="muted" style="font-size:13px">Shown only after you answer, so the reasons never steer the answer.</p><ul>'+
+    S.sc.why.map(x=>'<li>'+x+'</li>').join('')+'</ul><p style="font-size:13px" class="muted">The model was '+(o.sure?'fairly sure':'unsure')+
+    ', so the third word was '+(o.words.find(w=>w.role!=='best'&&w.role!=='second family').role==='contrast'?'a contrast from the other side of pleasant and unpleasant':'from the next most likely family')+'.</p></div>';
+  const fw = S.words.map(w=>WORD[w.id]);
+  const derived = '<div class="card"><p class="muted" style="font-size:13px">Worked out at analysis time from the word list, not stored:</p>'+
+    fw.map(w=>'<p>'+w.label+': pleasantness '+w.v.toFixed(2)+', energy '+w.e.toFixed(2)+', family '+FAM[w.fam].name+'</p>').join('')+'</div>';
+  return '<div class="screen"><div class="top"><div class="kicker">What would be stored</div>'+
+    '<h1>Saved in '+S.tapsToSave+' tap'+(S.tapsToSave===1?'':'s')+'</h1>'+
+    '<p class="muted" style="margin:4px 0 0;font-size:14px">'+(S.taps>S.tapsToSave?(S.taps-S.tapsToSave)+' optional tap'+(S.taps-S.tapsToSave===1?'':'s')+' after saving. ':'')+'Via '+S.via+'.</p></div>'+
+    '<div class="scroll"><div class="card">'+check+'</div>'+why+derived+
+    '<p class="label">The record. Only ownerID and createdAt are plaintext; everything under "sealed" is one sealed blob.</p>'+
+    '<pre id="record">'+JSON.stringify(rec,null,2).replace(/</g,'&lt;')+'</pre>'+
+    '<button class="primary" data-act="restart">Log again</button></div></div>';
+}
+
+function screenLock(){
+  const acts = !S.lockOpen ? '' : '<div class="actions" role="group" aria-label="Quick answers">'+
+    (S.arm==='suggested' ? S.offer.words.map((w,i)=>'<button data-act="pick" data-arg="'+i+'">'+WORD[w.id].label+'</button>').join('') : '')+
+    '<button data-act="notif">'+(S.arm==='suggested'?'Something else…':'Answer')+'</button></div>';
+  return '<div class="screen lock"><div class="clock">'+S.sc.clock+'</div><div class="date">'+S.sc.date+'</div>'+
+    '<button class="notif" id="notif" data-act="notif" aria-label="Penchant: How are you right now? Hold for quick answers">'+
+    '<div class="app"><span>PENCHANT</span><span>now</span></div><div class="msg">How are you right now?</div></button>'+acts+
+    (S.lockOpen?'':'<div class="hint">Tap to answer, or hold for quick answers. Face ID unlocks first.</div>')+'</div>';
+}
+
+function watchWrap(inner, caption){
+  return '<div class="screen wstage"><div class="watch"><div class="wscr">'+inner+'</div></div><div class="caption">'+caption+'</div></div>';
+}
+function screenWNotif(){
+  if (S.arm === 'suggested') return watchWrap('<div class="wk">Penchant</div><div class="wq">How are you right now?</div>'+
+    S.offer.words.map((w,i)=>'<button class="wpill" data-act="pick" data-arg="'+i+'">'+WORD[w.id].label+'</button>').join('')+
+    '<button class="wpill sub" style="padding-left:14px" data-act="wfam">Other</button>',
+    'Wrist raised as the prompt arrives. The three words came from the iPhone when it planned this prompt.');
+  return watchWrap('<div class="wk">Penchant</div><div class="wq">How are you right now?</div><button class="wpill" data-act="wfam">Answer</button>',
+    'Wrist raised as the prompt arrives.');
+}
+function screenWFam(){
+  return watchWrap(FAMILIES.map(f=>'<button class="wpill" data-act="fam" data-arg="'+f.id+'">'+f.name+'</button>').join(''), 'Turn the crown or swipe to scroll.');
+}
+function screenWWords(){
+  const f = FAM[S.fam];
+  return watchWrap('<div class="wk">'+f.name+'</div>'+f.words.map(w=>'<button class="wpill" data-act="word" data-arg="'+w.id+'">'+w.label+'</button>'+
+    w.fine.map(x=>'<button class="wpill sub" data-act="word" data-arg="'+x.id+'">'+x.label+'</button>').join('')).join(''), 'Finer words are indented under each word.');
+}
+function screenWSaved(){
+  return watchWrap('<div class="wk">Saved</div><div class="wq" style="font-size:22px">'+WORD[S.words[0].id].label+'</div>'+
+    '<div style="font-size:12px;color:#9a9a9a">Your iPhone seals it.</div><button class="wpill" data-act="done">Done</button>', 'The tap travels to the iPhone like any watch log.');
+}
+
+function render(){
+  const m = {card:screenCard, fan:screenFan, words:screenWords, saved:screenSaved, record:screenRecord, lock:screenLock,
+    'w-notif':screenWNotif, 'w-fam':screenWFam, 'w-words':screenWWords, 'w-saved':screenWSaved}[S.screen];
+  stage.innerHTML = m();
+  $('#taps').textContent = 'Taps: ' + S.taps + (S.tapsToSave!=null ? ' (saved at ' + S.tapsToSave + ')' : '');
+  const n = document.getElementById('notif');
+  if (n) wireHold(n);
+}
+
+function save(id, via){
+  if (S.adding) { if (!S.words.some(w=>w.id===id)) S.words.push({id}); S.adding = false; S.screen = 'saved'; armTimer(); render(); return; }
+  S.words = [{id}]; S.via = via; S.savedAt = Date.now(); S.tapsToSave = S.taps;
+  S.screen = S.entry === 'watch' ? 'w-saved' : 'saved';
+  if (S.screen === 'saved') armTimer();
+  render();
+}
+function armTimer(){ stopTimer(); S.timer = setTimeout(()=>{ S.timer=null; finish(); }, 4000); }
+function stopTimer(){ if (S.timer) { clearTimeout(S.timer); S.timer = null; } }
+function finish(){ stopTimer(); S.record = buildRecord(); S.screen = 'record'; render(); }
+
+function act(name, arg){
+  switch(name){
+    case 'pick': { tap(); const id = S.offer.words[+arg].id;
+      save(id, S.entry==='lock' ? (S.screen==='lock'?'lock-action':'lock-card') : S.entry==='watch' ? 'watch' : S.adding ? 'card' : 'card'); break; }
+    case 'wheel': tap(); S.from = 'card'; S.screen = 'fan'; render(); break;
+    case 'dismiss': tap(); stage.innerHTML = '<div class="screen top"><h1>Not now</h1><p class="muted">The skipped prompt is kept with no words: skips are not random, so the analysis needs them.</p><button class="primary" data-act="restart">Start again</button></div>'; break;
+    case 'notif': tap(); S.lockOpen = false;
+      if (S.arm === 'suggested') { S.screen = 'card'; } else { S.screen = 'fan'; S.from = 'lock'; }
+      render(); break;
+    case 'fam': tap(); S.fam = arg; S.screen = S.entry==='watch' && !S.adding ? 'w-words' : 'words'; render(); break;
+    case 'tofan': tap(); S.screen = 'fan'; render(); break;
+    case 'back': tap(); if (S.adding) { S.adding = false; S.screen = 'saved'; } else S.screen = 'card'; render(); break;
+    case 'word': tap(); save(arg, S.entry==='watch' ? 'watch-list' : S.entry==='lock' ? 'lock-wheel' : 'wheel'); break;
+    case 'wfam': tap(); S.screen = 'w-fam'; render(); break;
+    case 'str': tap(); stopTimer(); S.strength = S.strength === +arg ? null : +arg; render(); break;
+    case 'about': tap(); stopTimer(); { const i = S.about.indexOf(arg); i>=0 ? S.about.splice(i,1) : S.about.push(arg); } render(); break;
+    case 'more': tap(); stopTimer(); S.adding = true; S.from = 'more';
+      S.screen = S.arm === 'suggested' ? 'card' : 'fan'; render(); break;
+    case 'done': finish(); break;
+    case 'restart': start(); break;
+  }
+}
+
+stage.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !stage.contains(el)) return;
+  if (el.id === 'notif' && Date.now() < (S.holdUntil||0)) return;
+  act(el.dataset.act, el.dataset.arg);
+});
+stage.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest('g[data-act]');
+  if (el) { e.preventDefault(); act(el.dataset.act, el.dataset.arg); }
+});
+function openQuick(){ if (S.lockOpen) return; S.holdUntil = Date.now() + 700; tap(); S.lockOpen = true; render(); }
+function wireHold(n){
+  let t = null;
+  n.addEventListener('pointerdown', () => { t = setTimeout(openQuick, 450); });
+  const cancel = () => { if (t) { clearTimeout(t); t = null; } };
+  n.addEventListener('pointerup', cancel); n.addEventListener('pointerleave', cancel); n.addEventListener('pointercancel', cancel);
+  n.addEventListener('contextmenu', e => { e.preventDefault(); cancel(); openQuick(); });
+}
+
+$('#scen').innerHTML = Object.entries(SCEN).map(([k,v])=>'<option value="'+k+'">'+v.label+'</option>').join('');
+for (const id of ['scen','entry','arm','style']) $('#'+id).addEventListener('change', start);
+$('#restart').addEventListener('click', start);
+start();
+
+// Review aids: ?w=320 narrows the phone; ?go=act:arg,act:arg replays taps (e.g. go=wheel,fam:joy).
+{ const q = new URLSearchParams(location.search);
+  if (q.get('w')) { $('#phone').style.width = q.get('w')+'px'; $('#bar').style.width = q.get('w')+'px'; }
+  for (const k of ['scen','entry','arm','style']) if (q.get(k)) { $('#'+k).value = q.get(k); }
+  if (q.get('scen')||q.get('entry')||q.get('arm')||q.get('style')) start();
+  if (q.get('go')) for (const step of q.get('go').split(',')) { const [a,b] = step.split(':'); act(a, b); } }
+
+// Self-test: open with ?selftest to drive every path and print the results.
+if (/[?&]selftest/.test(location.search)) (async () => {
+  const out = [], errors = [];
+  window.addEventListener('error', e => errors.push(String(e.message)));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const click = sel => { const el = stage.querySelector(sel); if (!el) throw new Error('missing ' + sel); el.dispatchEvent(new MouseEvent('click',{bubbles:true})); };
+  const setup = (scen, entry, arm, style) => { $('#scen').value=scen; $('#entry').value=entry; $('#arm').value=arm; $('#style').value=style||'fan'; start(); };
+  const check = (name, cond, extra) => out.push((cond?'PASS ':'FAIL ')+name+(extra?' '+extra:''));
+  const fineOf = f => '[data-act=word][data-arg="'+FAM[f].words[0].fine[0].id+'"]';
+  for (const scen of Object.keys(SCEN)) {
+    try {
+      setup(scen,'app','suggested'); click('[data-act=pick][data-arg="0"]'); click('[data-act=done]');
+      check(scen+' card hit', S.tapsToSave===1 && S.record.sealed.offer.picked===0 && S.record.sealed.offer.words.length===3 && stage.querySelector('#record'));
+      const fams = S.offer.words.map(w=>WORD[w.id].fam);
+      check(scen+' three families differ', new Set(fams).size===3, fams.join(','));
+      setup(scen,'app','suggested'); click('[data-act=wheel]'); click('g[data-act=fam][data-arg=joy]'); click(fineOf('joy'));
+      check(scen+' card miss via fan', S.tapsToSave===3 && S.via==='wheel');
+      click('[data-act=str][data-arg="2"]'); click('[data-act=about][data-arg=Work]'); click('[data-act=more]');
+      click('[data-act=wheel]'); click('g[data-act=fam][data-arg=low]'); click('[data-act=word][data-arg="low.tired"]'); click('[data-act=done]');
+      check(scen+' extras', S.record.sealed.words.length===2 && S.record.sealed.words[0].i===2 && S.record.sealed.about[0]==='work' && S.tapsToSave===3);
+      setup(scen,'app','blind'); click('g[data-act=fam][data-arg=fear]'); click('[data-act=word][data-arg="fear.nervous"]'); click('[data-act=done]');
+      check(scen+' blind', S.tapsToSave===2 && S.record.sealed.offer.arm==='blind' && S.record.sealed.offer.hidden.length===3);
+      setup(scen,'app','blind','list'); click('[data-act=fam][data-arg=love]'); click('[data-act=word][data-arg="love.peaceful"]'); click('[data-act=done]');
+      check(scen+' list wheel', S.tapsToSave===2);
+      setup(scen,'lock','suggested'); click('#notif'); click('[data-act=pick][data-arg="1"]'); click('[data-act=done]');
+      check(scen+' lock tap', S.tapsToSave===2 && S.via==='lock-card');
+      setup(scen,'lock','suggested'); const n = stage.querySelector('#notif');
+      n.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await wait(520); n.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));
+      stage.querySelector('#notif').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      click('[data-act=pick][data-arg="2"]'); click('[data-act=done]');
+      check(scen+' lock hold', S.tapsToSave===2 && S.via==='lock-action');
+      setup(scen,'lock','blind'); click('#notif'); click('g[data-act=fam][data-arg=anger]'); click('[data-act=word][data-arg="anger.irritable"]'); click('[data-act=done]');
+      check(scen+' lock blind', S.tapsToSave===3);
+      setup(scen,'watch','suggested'); click('[data-act=pick][data-arg="0"]'); click('[data-act=done]');
+      check(scen+' watch hit', S.tapsToSave===1 && S.via==='watch');
+      setup(scen,'watch','blind'); click('[data-act=wfam]'); click('[data-act=fam][data-arg=sadness]'); click('[data-act=word][data-arg="sadness.sad"]'); click('[data-act=done]');
+      check(scen+' watch blind', S.tapsToSave===3 && S.via==='watch-list');
+      setup(scen,'app','suggested'); click('[data-act=pick][data-arg="0"]'); await wait(4200);
+      check(scen+' auto close', S.screen==='record');
+    } catch (e) { out.push('FAIL '+scen+' threw '+e.message); }
+  }
+  let blind = 0; for (let i=0;i<400;i++){ setup('meetings','app','random'); if (S.arm==='blind') blind++; }
+  check('random arm near 1 in 4', blind>60 && blind<140, String(blind)+'/400');
+  const wrapped = [];
+  for (const f of FAMILIES) { setup('meetings','app','blind'); click('g[data-act=fam][data-arg='+f.id+']');
+    for (const r of stage.querySelectorAll('.wrow')) if (r.getBoundingClientRect().height > 60) wrapped.push(r.querySelector('.wbtn').textContent); }
+  check('word rows on one line', wrapped.length === 0, wrapped.join(','));
+  const w = stage.getBoundingClientRect().width;
+  setup('meetings','app','suggested'); click('[data-act=wheel]');
+  const secs = [...stage.querySelectorAll('g.sec[data-act=fam]')].map(g=>g.getBoundingClientRect());
+  check('fan sectors at least 44 px deep', secs.every(r=>Math.max(r.width,r.height)>=44), 'phone '+Math.round(w)+' px wide');
+  out.push(errors.length ? 'FAIL script errors: '+errors.join(' | ') : 'PASS no script errors');
+  const fails = out.filter(l=>l.startsWith('FAIL')).length;
+  $('#selftest').textContent = out.join('\n');
+  document.title = 'SELFTEST ' + (fails ? 'FAILED ' + fails : 'PASSED ' + out.length);
+  console.log(document.title + '\n' + out.join('\n'));
+})();
+</script>
+</body>
+</html>

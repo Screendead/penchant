@@ -41,6 +41,34 @@ enum LiveAvailability {
   unsupported,
 }
 
+/// Why the last [LiveWorkout.start] from this device did not reach a workout
+/// on the Watch. The names cross the channel as they are
+/// (ios/Runner/LiveWorkoutChannel.swift).
+enum LiveStartProblem {
+  /// The Watch did not answer in time: asleep, locked, out of reach or off,
+  /// or its app opened and its workout never came back.
+  noAnswer,
+
+  /// HealthKit could not open Penchant on the Watch.
+  notLaunched,
+
+  /// Sharing workouts is not allowed on this iPhone.
+  phoneHealth,
+
+  /// The Watch said it is not allowed to record workouts.
+  watchHealth,
+
+  /// The Watch said its workout would not begin.
+  watchFailed;
+
+  static LiveStartProblem? fromWire(Object? name) {
+    for (final LiveStartProblem p in values) {
+      if (p.name == name) return p;
+    }
+    return null;
+  }
+}
+
 /// One heart-rate reading from the Watch.
 @immutable
 class VitalSample {
@@ -330,9 +358,14 @@ abstract class LiveWorkout {
   });
 
   /// Starts [session] as a workout on the Watch: its app opens and begins
-  /// recording. False when the Watch could not be asked (no Watch, Health
-  /// refused). [state] is [LiveWorkoutState.starting] until the Watch
-  /// answers, and back to idle if it has not within 30 seconds.
+  /// recording. Asks Health first ([requestAccess]), untimed, since the sheet
+  /// is the person's to read. Then true once the Watch app opened, and false,
+  /// with [startProblem] saying why, when Health refused, the Watch could not
+  /// open it, or nothing answered within about 25 seconds (the Watch's
+  /// completion is reported never to come with it off or out of reach). After
+  /// true, [state] is [LiveWorkoutState.starting] until the workout comes
+  /// back from the Watch, and back to idle, [startProblem] set, if the Watch
+  /// says it failed or nothing comes within 30 seconds.
   Future<bool> start(
     ScheduledSession session, {
     required CardioActivity cardio,
@@ -402,6 +435,10 @@ abstract class LiveWorkout {
 
   /// How the last workout ended, once [state] is ended.
   LiveSummary? get summary;
+
+  /// Why the last [start] from here did not reach a workout on the Watch;
+  /// null while one is starting or running, and once it has.
+  LiveStartProblem? get startProblem;
 }
 
 /// The workout on this device's Apple Watch; null off iOS.
@@ -447,8 +484,12 @@ class FakeLiveWorkout implements LiveWorkout {
   /// What [requestAccess] answers.
   bool access;
 
-  /// Whether [start] reaches the Watch; with false it answers false.
+  /// Whether [start] reaches the Watch; with false it answers false, with
+  /// [startProblem] set to [failsWith].
   bool starts;
+
+  /// Why a start fails while [starts] is false.
+  LiveStartProblem failsWith = LiveStartProblem.noAnswer;
 
   /// The lists [publishToday] was given, in order.
   final List<List<ScheduledSession>> published = <List<ScheduledSession>>[];
@@ -493,6 +534,9 @@ class FakeLiveWorkout implements LiveWorkout {
 
   @override
   LiveSummary? summary;
+
+  @override
+  LiveStartProblem? startProblem;
 
   @override
   List<VitalSample> get samples => List<VitalSample>.unmodifiable(_samples);
@@ -554,6 +598,14 @@ class FakeLiveWorkout implements LiveWorkout {
     _commands.add(RemoteCommand.start(id));
   }
 
+  /// A start the Watch took up and then gave up on, for [why]: the
+  /// workout never came back, or the Watch said it failed.
+  void failStart(LiveStartProblem why) {
+    startProblem = why;
+    sessionId = null;
+    setState(LiveWorkoutState.idle);
+  }
+
   /// The Watch finished the workout.
   void finish({bool saved = true, Duration length = Duration.zero}) {
     summary = LiveSummary(sessionId: sessionId, saved: saved, length: length);
@@ -587,7 +639,13 @@ class FakeLiveWorkout implements LiveWorkout {
     int? hrMax,
     int? stopBpm,
   }) async {
-    if (!starts || !access || available != LiveAvailability.ready) {
+    startProblem = null;
+    if (!access) {
+      startProblem = LiveStartProblem.phoneHealth;
+      return false;
+    }
+    if (!starts || available != LiveAvailability.ready) {
+      startProblem = available == LiveAvailability.ready ? failsWith : null;
       return false;
     }
     started.add(session);

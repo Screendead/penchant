@@ -372,6 +372,22 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
     setState(() => _link = started ? WatchLink.live : WatchLink.failed);
   }
 
+  // After a start the Watch app opened for, its workout may still not come
+  // back: then the start failed, and [LiveWorkout.startProblem] says why.
+  // A start that failed here may still come up on the Watch: late, or begun
+  // again on the wrist as the failure's words suggest. Followed from then.
+  void _followLate() {
+    final LiveWorkout? live = _live;
+    if (_link != WatchLink.failed || live == null || _run.finished) return;
+    final bool running =
+        live.sessionId == _id &&
+        (live.state == LiveWorkoutState.running ||
+            live.state == LiveWorkoutState.paused);
+    if (!running) return;
+    _engine.attach(live, sessionId: _id);
+    _link = WatchLink.live;
+  }
+
   WatchLink get _linkNow {
     final LiveWorkout? live = _live;
     if (_link != WatchLink.live || live == null) return _link;
@@ -379,7 +395,12 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
         live.sessionId == _id &&
         live.state != LiveWorkoutState.idle &&
         live.state != LiveWorkoutState.unavailable;
-    return mine ? WatchLink.live : WatchLink.lost;
+    if (!mine) {
+      return live.startProblem == null ? WatchLink.lost : WatchLink.failed;
+    }
+    return live.state == LiveWorkoutState.starting
+        ? WatchLink.starting
+        : WatchLink.live;
   }
 
   PlayerPulse? _pulse() {
@@ -434,6 +455,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
 
   void _tick() {
     if (_left) return;
+    _followLate();
     _engine.tick();
     _changed(tick: true);
   }
@@ -893,7 +915,11 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
           ? SessionPlayerPage.startsOnWatch
           : null;
     }
-    return _linkNow.words;
+    final WatchLink link = _linkNow;
+    if (link == WatchLink.failed) {
+      return _live?.startProblem?.words ?? link.words;
+    }
+    return link.words;
   }
 
   Widget _strip() {

@@ -324,11 +324,17 @@ class _FakeWatch implements WatchWorkouts {
   @override
   Future<bool> requestAccess({bool ask = true}) async => true;
   @override
-  Future<void> scheduleWeek(
+  Future<WatchSchedule> scheduleWeek(
     List<ScheduledSession> sessions, {
     required int hrMax,
     required CardioActivity cardio,
-  }) async {}
+  }) async => WatchSchedule(
+    WatchScheduleOutcome.scheduled,
+    sent: sessions.length,
+    built: sessions.length,
+    wanted: sessions.length,
+    held: sessions.length,
+  );
   @override
   Future<void> preview(
     ScheduledSession session, {

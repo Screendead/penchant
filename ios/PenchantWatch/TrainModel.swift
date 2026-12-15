@@ -194,13 +194,17 @@ struct LiveMessage: Codable, Equatable {
   // down, so the iPhone still knows the workout runs and sends its cues.
   static let markKey = "trainMark"
   static let stateKey = "trainState"
+  // And the watch's word that a start asked from the iPhone could not begin,
+  // as a message while the iPhone is reachable, else a user info.
+  static let failedKey = "trainFailed"
 
   enum Kind: String {
     // iPhone to watch.
     case hello, begin, cue, end, clear
     // Watch to iPhone. A mark is the watch's word that step `s` is about to
     // end (`w` "soon") or has begun ("now"), so the iPhone can sound it.
-    case vitals = "v", state = "s", command = "c", stop, ended = "e", mark = "m"
+    // Failed says a start the iPhone asked for did not begin, and `why`.
+    case vitals = "v", state = "s", command = "c", stop, ended = "e", mark = "m", failed = "f"
   }
 
   enum Command: String {
@@ -236,6 +240,8 @@ struct LiveMessage: Codable, Equatable {
   // A mark's step and which word: soon or now.
   var s: String?
   var w: String?
+  // Why a start failed: health (not allowed to record workouts) or failed.
+  var why: String?
 
   init(_ kind: Kind) {
     t = kind.rawValue

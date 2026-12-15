@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/train/live/live_channel.dart';
@@ -230,14 +232,19 @@ void main() {
 
     // The native side, with [held] waiting for Dart as after a launch by
     // the Watch.
-    void native({List<Object?> held = const <Object?>[]}) {
+    void native({
+      List<Object?> held = const <Object?>[],
+      bool access = true,
+      Future<Object?> Function()? start,
+    }) {
       calls = <MethodCall>[];
       messenger.setMockMethodCallHandler(methods, (MethodCall call) async {
         calls.add(call);
         return switch (call.method) {
           'availability' => 'ready',
           'status' => <String, Object?>{'t': 's', 'st': 'idle'},
-          'start' => true,
+          'requestAccess' => access,
+          'start' => start == null ? true : await start(),
           _ => null,
         };
       });
@@ -255,10 +262,13 @@ void main() {
       });
     }
 
-    ChannelLiveWorkout made() {
+    ChannelLiveWorkout made({
+      Duration startTimeout = ChannelLiveWorkout.liveStartTimeout,
+    }) {
       final ChannelLiveWorkout live = ChannelLiveWorkout(
         methods: methods,
         events: events,
+        startTimeout: startTimeout,
       );
       addTearDown(live.dispose);
       return live;
@@ -357,8 +367,88 @@ void main() {
         live.take(liveEventFrom(<String, Object?>{'t': 'fail'}));
         expect(live.state, LiveWorkoutState.idle);
         expect(live.sessionId, isNull);
+        expect(live.startProblem, LiveStartProblem.noAnswer);
       },
     );
+
+    test('a native side that never answers is given up on, and told so', () {
+      fakeAsync((FakeAsync async) {
+        native(start: () => Completer<Object?>().future);
+        final ChannelLiveWorkout live = made(
+          startTimeout: const Duration(seconds: 30),
+        );
+        async.flushMicrotasks();
+        bool? started;
+        unawaited(
+          live
+              .start(_intervals, cardio: CardioActivity.running)
+              .then((bool v) => started = v),
+        );
+        async.flushMicrotasks();
+        live.take(
+          liveEventFrom(<String, Object?>{
+            't': 's',
+            'st': 'starting',
+            'id': _intervals.id,
+            'by': 'phone',
+          }),
+        );
+        async.elapse(const Duration(seconds: 29));
+        expect(started, isNull);
+        async.elapse(const Duration(seconds: 2));
+        expect(started, isFalse);
+        expect(live.startProblem, LiveStartProblem.noAnswer);
+        expect(live.state, LiveWorkoutState.idle);
+        expect(calls.map((MethodCall c) => c.method), contains('end'));
+      });
+    });
+
+    test(
+      'Health is asked first, and a refusal asks the Watch nothing',
+      () async {
+        native(access: false);
+        final ChannelLiveWorkout live = made();
+        await pumpEventQueue();
+        expect(
+          await live.start(_intervals, cardio: CardioActivity.running),
+          isFalse,
+        );
+        expect(live.startProblem, LiveStartProblem.phoneHealth);
+        expect(calls.map((MethodCall c) => c.method), isNot(contains('start')));
+      },
+    );
+
+    test('the native side’s reason is kept, and the Watch’s own', () async {
+      native(start: () async => 'notLaunched');
+      final ChannelLiveWorkout live = made();
+      await pumpEventQueue();
+      expect(
+        await live.start(_intervals, cardio: CardioActivity.running),
+        isFalse,
+      );
+      expect(live.startProblem, LiveStartProblem.notLaunched);
+
+      // A start the Watch app opened for, which it then could not begin.
+      native();
+      expect(
+        await live.start(_intervals, cardio: CardioActivity.running),
+        isTrue,
+      );
+      expect(live.startProblem, isNull);
+      live.take(
+        liveEventFrom(<String, Object?>{
+          't': 's',
+          'st': 'starting',
+          'id': _intervals.id,
+          'by': 'phone',
+        }),
+      );
+      live.take(
+        liveEventFrom(<String, Object?>{'t': 'fail', 'why': 'watchHealth'}),
+      );
+      expect(live.state, LiveWorkoutState.idle);
+      expect(live.startProblem, LiveStartProblem.watchHealth);
+    });
 
     test('an end heard before how it ended is said again with it', () async {
       native();

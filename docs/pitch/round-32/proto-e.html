@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mood, option E: the hybrid wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F4EF; --surface: #FFFFFF; --surface2: #EFECE5; --text: #1D1C1A; --muted: #635E56;
+    --line: #1D1C1A1A; --outline: #1D1C1A8C; --accent: #1D1C1A; --onAccent: #F6F4EF; --scrim: #1D1C1A33;
+    --display: "Red Hat Display", system-ui, sans-serif;
+    --body: "Red Hat Text", system-ui, sans-serif;
+    --mono: "Red Hat Mono", ui-monospace, monospace;
+    --t: 200ms;
+    /* Family tints: soft, told apart by hue and lightness, kept off the five habit hues (amber, coral, red, violet, blue). */
+    --f-surprise: #CFE6E1; --d-surprise: #74AEA4;
+    --f-joy: #EEE5AE;      --d-joy: #C7B552;
+    --f-love: #F0D2D8;     --d-love: #C98B9A;
+    --f-flat: #E2DDD3;     --d-flat: #A8A091;
+    --f-sadness: #CDD5DF;  --d-sadness: #8597AC;
+    --f-fear: #D5DFC6;     --d-fear: #90A473;
+    --f-anger: #ECD0C1;    --d-anger: #C48D70;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412; --surface: #1F1D1B; --surface2: #2A2825; --text: #F3F0EA; --muted: #ACA79D;
+      --line: #F3F0EA1F; --outline: #F3F0EA66; --accent: #F3F0EA; --onAccent: #1D1C1A; --scrim: #0A0908A6;
+      --f-surprise: #233F3A; --d-surprise: #3F7A70;
+      --f-joy: #433E20;      --d-joy: #86772C;
+      --f-love: #452E34;     --d-love: #8A5664;
+      --f-flat: #34312C;     --d-flat: #6C665B;
+      --f-sadness: #2B3441;  --d-sadness: #55667C;
+      --f-fear: #313B28;     --d-fear: #5D7046;
+      --f-anger: #46322A;    --d-anger: #8A5B45;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --t: 0ms; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--body); }
+  body { display: flex; flex-direction: column; align-items: center; }
+  button { font: inherit; color: inherit; }
+
+  .proto-bar { width: 100%; max-width: 360px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 6px 8px; font-size: 12px; color: var(--muted); }
+  .proto-bar button { color: var(--text); background: var(--surface2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+  .phone { position: relative; width: var(--pw, 360px); max-width: 100vw; height: min(calc(100dvh - 44px), 740px); min-height: 500px;
+    background: var(--bg); overflow: hidden; border: 1px solid var(--line); border-radius: 22px; }
+  @media (max-width: 360px) { .phone { border-radius: 0; border-left: 0; border-right: 0; } }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .screen[hidden] { display: none; }
+  h1 { font-family: var(--display); font-weight: 700; font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-family: var(--display); font-weight: 700; font-size: 18px; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .top { padding: 18px 16px 6px; }
+
+  /* Today stub */
+  .today-body { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .bar { height: 84px; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--line); position: relative; }
+  .logbtn { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: var(--onAccent); border: 0;
+    font: 700 15px var(--display); cursor: pointer; }
+  .fan { position: absolute; left: 0; right: 0; bottom: 92px; display: flex; justify-content: center; gap: 8px; opacity: 0;
+    pointer-events: none; transform: translateY(8px); transition: opacity var(--t), transform var(--t); }
+  .fan.open { opacity: 1; pointer-events: auto; transform: none; }
+  .fan button { height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
+    font-weight: 600; font-size: 14px; cursor: pointer; }
+  .fan button.mood { background: var(--accent); color: var(--onAccent); border-color: var(--accent); }
+  .notif { position: absolute; left: 10px; right: 10px; top: 10px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 16px; padding: 10px 12px; box-shadow: 0 6px 20px #0002; transform: translateY(-140%);
+    transition: transform var(--t); z-index: 5; }
+  .notif.show { transform: none; }
+  .notif .app { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+  .notif .q { font-weight: 600; margin: 2px 0 8px; }
+  .notif .acts { display: flex; gap: 8px; }
+  .notif .acts button { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); font-weight: 600; cursor: pointer; }
+  .toast { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--accent); color: var(--onAccent);
+    padding: 8px 12px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity var(--t); pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  /* The mood sheet */
+  #sheet { background: var(--bg); transition: transform var(--t) ease; }
+  #sheet.enter { transform: translateY(100%); }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding: 6px 12px 0 16px; flex: none; }
+  .sheet-head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .done-btn { height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: var(--accent); color: var(--onAccent);
+    font: 700 15px var(--display); cursor: pointer; }
+  .sheet-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: 16px; -webkit-overflow-scrolling: touch; }
+  .controls { display: flex; gap: 8px; align-items: center; padding: 4px 12px; height: 48px; }
+  .seg { display: flex; flex: 1; min-width: 0; background: var(--surface2); border-radius: 12px; padding: 3px; height: 40px; }
+  .seg button { flex: 1; min-width: 0; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 13px;
+    cursor: pointer; color: var(--muted); white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px #0002; }
+  .cant { height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--outline); background: transparent;
+    font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; flex: none; }
+  .cant[aria-pressed="true"] { background: var(--accent); color: var(--onAccent); border-color: var(--accent); }
+
+  .feelings { display: flex; gap: 6px; align-items: center; padding: 0 12px; height: 44px; overflow-x: auto; flex-wrap: nowrap; }
+  .feelings .hint { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 2px 0 10px; border-radius: 18px;
+    border: 1px solid var(--outline); background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; flex: none; white-space: nowrap; }
+  .fchip.active { border: 2px solid var(--accent); padding-left: 9px; }
+  .fchip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .fchip .lvl { color: var(--muted); font-weight: 500; }
+  .fchip .x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 17px; cursor: pointer; }
+  .mixed { height: 36px; padding: 0 12px; border-radius: 18px; border: 1px dashed var(--outline); background: transparent;
+    font-weight: 600; font-size: 13px; cursor: pointer; flex: none; white-space: nowrap; }
+  .mixed[aria-pressed="true"] { border-style: solid; background: var(--accent); color: var(--onAccent); }
+
+  .wheelwrap { display: flex; justify-content: center; padding: 4px 8px 0; }
+  svg.wheel { width: 100%; max-width: 330px; height: auto; aspect-ratio: 1; display: block; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+  .wedge path.bg { stroke: var(--bg); stroke-width: 2; }
+  .wedge path.band { opacity: 0; transition: opacity var(--t); pointer-events: none; }
+  .wedge path.band.on { opacity: 1; }
+  .wedge path.band.live { opacity: .75; }
+  .wedge text { fill: var(--text); font: 600 13px var(--body); text-anchor: middle; pointer-events: none; }
+  .wedge:focus { outline: none; }
+  .wedge:focus-visible path.bg { stroke: var(--accent); stroke-width: 3; }
+  .rings circle { fill: none; stroke: var(--text); stroke-opacity: .13; stroke-width: 1; stroke-dasharray: 2 4; pointer-events: none; }
+  .hub circle { fill: var(--bg); stroke: var(--line); }
+  .hub text { fill: var(--text); text-anchor: middle; pointer-events: none; }
+  .hub .h1 { font: 700 12px var(--display); }
+  .hub .h2 { font: 500 10px var(--body); fill: var(--muted); }
+  .mark circle.o { fill: none; stroke: var(--text); stroke-width: 2.5; }
+  .mark text { font: 700 9px var(--body); fill: var(--text); text-anchor: middle; pointer-events: none; }
+  .mark.live circle.o { fill: var(--text); fill-opacity: .35; }
+
+  .section { padding: 6px 12px 0; }
+  .section .lab { font-size: 12px; color: var(--muted); font-weight: 600; margin: 0 4px 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; align-items: center; }
+  .chip { height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface);
+    font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--accent); color: var(--onAccent); border-color: var(--accent); }
+  .chip.all { background: transparent; border: 1px dashed var(--outline); font-weight: 500; }
+  .chip.small { height: 36px; font-size: 13px; padding: 0 12px; }
+  .guide { color: var(--muted); font-size: 13px; line-height: 1.4; margin: 0 4px; }
+
+  /* Takes the title's place in the header, never an overlay: an overlay covers the chips under the wheel at 320 x 568. */
+  .undo { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 40px; flex: 1; min-width: 0;
+    padding: 0 2px 0 12px; border-radius: 12px; color: var(--muted); font-size: 13px; background: var(--surface2); }
+  .undo[hidden] { display: none; }
+  .undo.show { background: var(--accent); color: var(--onAccent); font-weight: 600; }
+  .undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .undo button { height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: inherit;
+    font: 700 15px var(--display); text-decoration: underline; cursor: pointer; flex: none; }
+
+  /* Word sheet (one row per everyday word, finer words as chips on the row) */
+  .scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 6; opacity: 0; transition: opacity var(--t); }
+  .scrim.show { opacity: 1; }
+  .wsheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 82%; background: var(--bg); z-index: 7;
+    border-radius: 18px 18px 0 0; display: flex; flex-direction: column; transform: translateY(100%); transition: transform var(--t); }
+  .wsheet.show { transform: none; }
+  .wsheet[hidden], .scrim[hidden] { display: none; }
+  .wsheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 8px 16px; flex: none; }
+  .wsheet-head button { height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; cursor: pointer; }
+  .wlist { overflow-y: auto; padding: 0 0 16px; }
+  .wrow { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 8px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .wrow .main { height: 44px; padding: 0 8px; margin-right: auto; border: 0; border-radius: 10px; background: transparent;
+    font: 700 15px var(--display); cursor: pointer; text-align: left; }
+  .wrow .main[aria-pressed="true"], .wrow .fine[aria-pressed="true"] { background: var(--accent); color: var(--onAccent); }
+  .wrow .fine { height: 36px; padding: 0 9px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface);
+    font-weight: 500; font-size: 13px; cursor: pointer; }
+
+  /* Stored record */
+  .done { padding: 0 16px 16px; overflow: auto; flex: 1; }
+  .stat { font: 700 17px/1.3 var(--display); margin: 4px 0 2px; }
+  pre { font: 11px/1.45 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+    overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 6px 0; }
+  .lbl { font-size: 12px; color: var(--muted); margin-top: 12px; font-weight: 600; }
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font: 700 15px var(--display); cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--onAccent); border-color: var(--accent); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="proto-bar" aria-label="Prototype controls">
+  <span>Option E</span>
+  <button id="promptBtn" type="button">Send a check-in</button>
+  <button id="widthBtn" type="button">Width: 360</button>
+</div>
+
+<div class="phone" id="phone">
+  <section class="screen" id="today">
+    <div class="top"><h1>Today</h1><div class="sub">Tap Log, then Mood. Or send a check-in from the bar above.</div></div>
+    <div class="today-body">
+      <svg width="220" height="220" viewBox="0 0 300 300" aria-hidden="true">
+        <circle cx="150" cy="150" r="120" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="18"/>
+        <circle cx="150" cy="150" r="70" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="1"/>
+      </svg>
+    </div>
+    <div class="fan" id="fan">
+      <button type="button" data-stub>Coffee</button>
+      <button type="button" data-stub>Wine</button>
+      <button type="button" data-stub>Food</button>
+      <button type="button" class="mood" id="moodWedge">Mood</button>
+    </div>
+    <div class="bar"><button class="logbtn" id="logBtn" type="button" aria-expanded="false">Log</button></div>
+    <div class="notif" id="notif" role="alert" aria-hidden="true">
+      <div class="app">PENCHANT · now</div>
+      <div class="q">Any urge right now?</div>
+      <div class="acts"><button type="button" id="urgeNo">No</button><button type="button" id="urgeYes">Yes</button></div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+  </section>
+
+  <section class="screen" id="sheet" hidden aria-label="How do you feel?">
+    <div class="sheet-head">
+      <h1 id="sheetTitle">How do you feel?</h1>
+      <div class="undo" id="undo" hidden><span id="status" aria-live="polite"></span><button type="button" id="undoBtn" hidden>Undo</button></div>
+      <button class="done-btn" id="doneBtn" type="button">Done</button>
+    </div>
+    <div class="sheet-body" id="sheetBody">
+      <div class="controls">
+        <div class="seg" role="group" aria-label="When">
+          <button type="button" id="kindMoment" aria-pressed="true">Right now</button>
+          <button type="button" id="kindDay" aria-pressed="false">Today overall</button>
+        </div>
+        <button class="cant" id="cantBtn" type="button" aria-pressed="false">Can't say</button>
+      </div>
+      <div class="feelings" id="feelings" aria-live="polite"></div>
+      <div class="wheelwrap">
+        <svg class="wheel" id="wheel" viewBox="0 0 300 300" role="group" aria-label="Feelings wheel. Touch a family; further from the centre is stronger."></svg>
+      </div>
+      <div class="section" id="wordSection">
+        <div class="lab" id="wordLab">Words</div>
+        <div class="chips" id="wordChips"></div>
+      </div>
+      <div class="section" id="aboutSection">
+        <div class="lab">What's it about? Optional</div>
+        <div class="chips" id="aboutChips"></div>
+        <div class="chips" id="habitChips" hidden style="margin-top:6px"></div>
+      </div>
+    </div>
+    <div class="scrim" id="scrim" hidden></div>
+    <div class="wsheet" id="wsheet" role="dialog" aria-modal="true" aria-labelledby="wsTitle" hidden>
+      <div class="wsheet-head"><h2 id="wsTitle">Words</h2><button type="button" id="wsClose">Close</button></div>
+      <div class="wlist" id="wlist"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="done" hidden>
+    <div class="top"><h1>Logged</h1><div class="sub" id="doneSub"></div></div>
+    <div class="done">
+      <div class="stat" id="doneStat"></div>
+      <div class="lbl">Stored, sealed (the server sees only owner and created time)</div>
+      <pre id="record"></pre>
+      <div class="lbl">Worked out on the device from the vocabulary, never stored</div>
+      <pre id="derived"></pre>
+      <div class="row-btns">
+        <button class="btn" id="todayBtn" type="button">Back to Today</button>
+        <button class="btn primary" id="againBtn" type="button">Log another</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="application/json" id="vocab">{"version":1,"about":"Penchant mood vocabulary. One flat list; ids are permanent once a log is sealed, labels may change. pleasantness and energy are hand-set starting values in -1..1 (no licensed norms). ref is the reference wheel's word where the label differs; added marks words the reference wheel lacks.","families":[{"id":"surprise","label":"Surprise","order":0,"pleasantness":0.15,"energy":0.7},{"id":"joy","label":"Joy","order":1,"pleasantness":0.75,"energy":0.45},{"id":"love","label":"Love","order":2,"pleasantness":0.7,"energy":-0.1},{"id":"flat","label":"Flat","order":3,"pleasantness":-0.3,"energy":-0.65,"added":true},{"id":"sadness","label":"Sadness","order":4,"pleasantness":-0.7,"energy":-0.35},{"id":"fear","label":"Fear","order":5,"pleasantness":-0.65,"energy":0.6},{"id":"anger","label":"Anger","order":6,"pleasantness":-0.7,"energy":0.7}],"words":[{"id":"stunned","label":"Stunned","family":"surprise","parent":null,"pleasantness":-0.05,"energy":0.65},{"id":"shocked","label":"Shocked","family":"surprise","parent":"stunned","pleasantness":-0.25,"energy":0.8},{"id":"startled","label":"Startled","family":"surprise","parent":"stunned","pleasantness":-0.1,"energy":0.75,"added":true},{"id":"confused","label":"Confused","family":"surprise","parent":null,"pleasantness":-0.35,"energy":0.25},{"id":"disillusioned","label":"Disillusioned","family":"surprise","parent":"confused","pleasantness":-0.55,"energy":-0.1},{"id":"perplexed","label":"Perplexed","family":"surprise","parent":"confused","pleasantness":-0.25,"energy":0.3},{"id":"amazed","label":"Amazed","family":"surprise","parent":null,"pleasantness":0.65,"energy":0.7},{"id":"astonished","label":"Astonished","family":"surprise","parent":"amazed","pleasantness":0.35,"energy":0.8},{"id":"awestruck","label":"Awestruck","family":"surprise","parent":"amazed","pleasantness":0.65,"energy":0.6,"ref":"Awe-struck"},{"id":"overcome","label":"Overcome","family":"surprise","parent":null,"pleasantness":0.0,"energy":0.6},{"id":"speechless","label":"Speechless","family":"surprise","parent":"overcome","pleasantness":0.05,"energy":0.45},{"id":"astounded","label":"Astounded","family":"surprise","parent":"overcome","pleasantness":0.3,"energy":0.75},{"id":"moved","label":"Moved","family":"surprise","parent":null,"pleasantness":0.55,"energy":0.3},{"id":"stimulated","label":"Stimulated","family":"surprise","parent":"moved","pleasantness":0.5,"energy":0.65},{"id":"touched","label":"Touched","family":"surprise","parent":"moved","pleasantness":0.65,"energy":0.15},{"id":"content","label":"Content","family":"joy","parent":null,"pleasantness":0.65,"energy":-0.3},{"id":"pleased","label":"Pleased","family":"joy","parent":"content","pleasantness":0.65,"energy":0.05},{"id":"satisfied","label":"Satisfied","family":"joy","parent":"content","pleasantness":0.65,"energy":-0.2},{"id":"happy","label":"Happy","family":"joy","parent":null,"pleasantness":0.85,"energy":0.4},{"id":"amused","label":"Amused","family":"joy","parent":"happy","pleasantness":0.7,"energy":0.45},{"id":"delighted","label":"Delighted","family":"joy","parent":"happy","pleasantness":0.9,"energy":0.6},{"id":"cheerful","label":"Cheerful","family":"joy","parent":null,"pleasantness":0.8,"energy":0.45},{"id":"jovial","label":"Jovial","family":"joy","parent":"cheerful","pleasantness":0.75,"energy":0.55},{"id":"blissful","label":"Blissful","family":"joy","parent":"cheerful","pleasantness":0.9,"energy":0.1},{"id":"proud","label":"Proud","family":"joy","parent":null,"pleasantness":0.75,"energy":0.45},{"id":"triumphant","label":"Triumphant","family":"joy","parent":"proud","pleasantness":0.85,"energy":0.75},{"id":"confident","label":"Confident","family":"joy","parent":"proud","pleasantness":0.65,"energy":0.35,"ref":"Illustrious"},{"id":"optimistic","label":"Optimistic","family":"joy","parent":null,"pleasantness":0.7,"energy":0.3},{"id":"eager","label":"Eager","family":"joy","parent":"optimistic","pleasantness":0.55,"energy":0.65},{"id":"hopeful","label":"Hopeful","family":"joy","parent":"optimistic","pleasantness":0.65,"energy":0.15},{"id":"enthusiastic","label":"Enthusiastic","family":"joy","parent":null,"pleasantness":0.75,"energy":0.75},{"id":"excited","label":"Excited","family":"joy","parent":"enthusiastic","pleasantness":0.75,"energy":0.85},{"id":"driven","label":"Driven","family":"joy","parent":"enthusiastic","pleasantness":0.45,"energy":0.7,"ref":"Zeal"},{"id":"elated","label":"Elated","family":"joy","parent":null,"pleasantness":0.9,"energy":0.85,"ref":"Elation"},{"id":"euphoric","label":"Euphoric","family":"joy","parent":"elated","pleasantness":0.9,"energy":0.95},{"id":"jubilant","label":"Jubilant","family":"joy","parent":"elated","pleasantness":0.9,"energy":0.85,"ref":"Jubilation"},{"id":"enthralled","label":"Enthralled","family":"joy","parent":null,"pleasantness":0.75,"energy":0.65},{"id":"enchanted","label":"Enchanted","family":"joy","parent":"enthralled","pleasantness":0.8,"energy":0.45},{"id":"rapt","label":"Rapt","family":"joy","parent":"enthralled","pleasantness":0.65,"energy":0.55,"ref":"Rapture"},{"id":"peaceful","label":"Peaceful","family":"love","parent":null,"pleasantness":0.7,"energy":-0.65},{"id":"relieved","label":"Relieved","family":"love","parent":"peaceful","pleasantness":0.6,"energy":-0.35},{"id":"calm","label":"Calm","family":"love","parent":"peaceful","pleasantness":0.55,"energy":-0.7,"added":true},{"id":"relaxed","label":"Relaxed","family":"love","parent":"peaceful","pleasantness":0.65,"energy":-0.6,"added":true},{"id":"tender","label":"Tender","family":"love","parent":null,"pleasantness":0.7,"energy":-0.2,"ref":"Tenderness"},{"id":"compassionate","label":"Compassionate","family":"love","parent":"tender","pleasantness":0.6,"energy":0.0},{"id":"caring","label":"Caring","family":"love","parent":"tender","pleasantness":0.7,"energy":-0.05},{"id":"desire","label":"Desire","family":"love","parent":null,"pleasantness":0.45,"energy":0.7},{"id":"infatuated","label":"Infatuated","family":"love","parent":"desire","pleasantness":0.55,"energy":0.75,"ref":"Infatuation"},{"id":"passionate","label":"Passionate","family":"love","parent":"desire","pleasantness":0.65,"energy":0.8,"ref":"Passion"},{"id":"longing","label":"Longing","family":"love","parent":null,"pleasantness":0.05,"energy":0.05},{"id":"attracted","label":"Attracted","family":"love","parent":"longing","pleasantness":0.55,"energy":0.55},{"id":"sentimental","label":"Sentimental","family":"love","parent":"longing","pleasantness":0.3,"energy":-0.25},{"id":"affectionate","label":"Affectionate","family":"love","parent":null,"pleasantness":0.8,"energy":0.1},{"id":"fond","label":"Fond","family":"love","parent":"affectionate","pleasantness":0.75,"energy":-0.1,"ref":"Fondness"},{"id":"romantic","label":"Romantic","family":"love","parent":"affectionate","pleasantness":0.75,"energy":0.35},{"id":"tired","label":"Tired","family":"flat","parent":null,"pleasantness":-0.3,"energy":-0.8,"added":true},{"id":"sleepy","label":"Sleepy","family":"flat","parent":"tired","pleasantness":-0.1,"energy":-0.9,"added":true},{"id":"drained","label":"Drained","family":"flat","parent":"tired","pleasantness":-0.5,"energy":-0.8,"added":true},{"id":"bored","label":"Bored","family":"flat","parent":null,"pleasantness":-0.4,"energy":-0.55,"added":true},{"id":"listless","label":"Listless","family":"flat","parent":"bored","pleasantness":-0.4,"energy":-0.75,"added":true},{"id":"restless","label":"Restless","family":"flat","parent":"bored","pleasantness":-0.4,"energy":0.3,"added":true},{"id":"numb","label":"Numb","family":"flat","parent":null,"pleasantness":-0.45,"energy":-0.7,"added":true},{"id":"empty","label":"Empty","family":"flat","parent":"numb","pleasantness":-0.65,"energy":-0.65,"added":true},{"id":"detached","label":"Detached","family":"flat","parent":"numb","pleasantness":-0.4,"energy":-0.55,"added":true},{"id":"meh","label":"Meh","family":"flat","parent":null,"pleasantness":-0.15,"energy":-0.4,"added":true},{"id":"indifferent","label":"Indifferent","family":"flat","parent":"meh","pleasantness":-0.15,"energy":-0.45,"added":true},{"id":"unmotivated","label":"Unmotivated","family":"flat","parent":"meh","pleasantness":-0.35,"energy":-0.6,"added":true},{"id":"suffering","label":"Suffering","family":"sadness","parent":null,"pleasantness":-0.85,"energy":0.05},{"id":"agonised","label":"Agonised","family":"sadness","parent":"suffering","pleasantness":-0.9,"energy":0.45,"ref":"Agony"},{"id":"hurt","label":"Hurt","family":"sadness","parent":"suffering","pleasantness":-0.75,"energy":0.05},{"id":"sad","label":"Sad","family":"sadness","parent":null,"pleasantness":-0.75,"energy":-0.4,"ref":"Sadness"},{"id":"depressed","label":"Depressed","family":"sadness","parent":"sad","pleasantness":-0.85,"energy":-0.65},{"id":"sorrowful","label":"Sorrowful","family":"sadness","parent":"sad","pleasantness":-0.75,"energy":-0.45,"ref":"Sorrow"},{"id":"disappointed","label":"Disappointed","family":"sadness","parent":null,"pleasantness":-0.6,"energy":-0.2},{"id":"dismayed","label":"Dismayed","family":"sadness","parent":"disappointed","pleasantness":-0.6,"energy":0.05},{"id":"displeased","label":"Displeased","family":"sadness","parent":"disappointed","pleasantness":-0.55,"energy":0.1},{"id":"ashamed","label":"Ashamed","family":"sadness","parent":null,"pleasantness":-0.75,"energy":-0.05,"ref":"Shameful"},{"id":"regretful","label":"Regretful","family":"sadness","parent":"ashamed","pleasantness":-0.6,"energy":-0.2},{"id":"guilty","label":"Guilty","family":"sadness","parent":"ashamed","pleasantness":-0.7,"energy":0.05},{"id":"neglected","label":"Neglected","family":"sadness","parent":null,"pleasantness":-0.65,"energy":-0.3},{"id":"isolated","label":"Isolated","family":"sadness","parent":"neglected","pleasantness":-0.65,"energy":-0.4},{"id":"lonely","label":"Lonely","family":"sadness","parent":"neglected","pleasantness":-0.7,"energy":-0.35},{"id":"despairing","label":"Despairing","family":"sadness","parent":null,"pleasantness":-0.9,"energy":-0.2,"ref":"Despair"},{"id":"grieving","label":"Grieving","family":"sadness","parent":"despairing","pleasantness":-0.85,"energy":-0.25,"ref":"Grief"},{"id":"powerless","label":"Powerless","family":"sadness","parent":"despairing","pleasantness":-0.75,"energy":-0.35},{"id":"scared","label":"Scared","family":"fear","parent":null,"pleasantness":-0.7,"energy":0.75},{"id":"helpless","label":"Helpless","family":"fear","parent":"scared","pleasantness":-0.75,"energy":0.1},{"id":"frightened","label":"Frightened","family":"fear","parent":"scared","pleasantness":-0.7,"energy":0.8},{"id":"terrified","label":"Terrified","family":"fear","parent":null,"pleasantness":-0.85,"energy":0.95,"ref":"Terror"},{"id":"hysterical","label":"Hysterical","family":"fear","parent":"terrified","pleasantness":-0.65,"energy":0.95},{"id":"panicked","label":"Panicked","family":"fear","parent":"terrified","pleasantness":-0.8,"energy":0.95,"ref":"Panic"},{"id":"insecure","label":"Insecure","family":"fear","parent":null,"pleasantness":-0.55,"energy":0.2},{"id":"inferior","label":"Inferior","family":"fear","parent":"insecure","pleasantness":-0.6,"energy":-0.1},{"id":"inadequate","label":"Inadequate","family":"fear","parent":"insecure","pleasantness":-0.65,"energy":-0.1},{"id":"nervous","label":"Nervous","family":"fear","parent":null,"pleasantness":-0.45,"energy":0.6},{"id":"worried","label":"Worried","family":"fear","parent":"nervous","pleasantness":-0.55,"energy":0.45},{"id":"anxious","label":"Anxious","family":"fear","parent":"nervous","pleasantness":-0.6,"energy":0.65},{"id":"stressed","label":"Stressed","family":"fear","parent":null,"pleasantness":-0.6,"energy":0.6,"added":true},{"id":"overwhelmed","label":"Overwhelmed","family":"fear","parent":"stressed","pleasantness":-0.7,"energy":0.55,"added":true},{"id":"pressured","label":"Pressured","family":"fear","parent":"stressed","pleasantness":-0.5,"energy":0.55,"added":true},{"id":"horrified","label":"Horrified","family":"fear","parent":null,"pleasantness":-0.85,"energy":0.8,"ref":"Horror"},{"id":"mortified","label":"Mortified","family":"fear","parent":"horrified","pleasantness":-0.75,"energy":0.55},{"id":"dread","label":"Dread","family":"fear","parent":"horrified","pleasantness":-0.75,"energy":0.4},{"id":"furious","label":"Furious","family":"anger","parent":null,"pleasantness":-0.85,"energy":0.95,"ref":"Rage"},{"id":"hateful","label":"Hateful","family":"anger","parent":"furious","pleasantness":-0.85,"energy":0.75,"ref":"Hate"},{"id":"hostile","label":"Hostile","family":"anger","parent":"furious","pleasantness":-0.75,"energy":0.75},{"id":"exasperated","label":"Exasperated","family":"anger","parent":null,"pleasantness":-0.6,"energy":0.6},{"id":"agitated","label":"Agitated","family":"anger","parent":"exasperated","pleasantness":-0.55,"energy":0.7},{"id":"frustrated","label":"Frustrated","family":"anger","parent":"exasperated","pleasantness":-0.6,"energy":0.5},{"id":"irritable","label":"Irritable","family":"anger","parent":null,"pleasantness":-0.55,"energy":0.4},{"id":"annoyed","label":"Annoyed","family":"anger","parent":"irritable","pleasantness":-0.5,"energy":0.35},{"id":"aggravated","label":"Aggravated","family":"anger","parent":"irritable","pleasantness":-0.6,"energy":0.5},{"id":"envious","label":"Envious","family":"anger","parent":null,"pleasantness":-0.55,"energy":0.35,"ref":"Envy"},{"id":"resentful","label":"Resentful","family":"anger","parent":"envious","pleasantness":-0.65,"energy":0.35},{"id":"jealous","label":"Jealous","family":"anger","parent":"envious","pleasantness":-0.65,"energy":0.5},{"id":"disgusted","label":"Disgusted","family":"anger","parent":null,"pleasantness":-0.75,"energy":0.4,"ref":"Disgust"},{"id":"contemptuous","label":"Contemptuous","family":"anger","parent":"disgusted","pleasantness":-0.65,"energy":0.3,"ref":"Contempt"},{"id":"revolted","label":"Revolted","family":"anger","parent":"disgusted","pleasantness":-0.8,"energy":0.5}],"entryFeelingTags":{"about":"The habit entry sheet's existing Feeling tags, read as vocabulary words so old entries and new logs share one list. A family-only target is written family:<id>.","map":{"stressed":"stressed","bored":"bored","low":"sad","anxious":"anxious","lonely":"lonely","happy":"happy","restless":"restless","angry":"family:anger","frustrated":"frustrated","overwhelmed":"overwhelmed","sad":"sad","grieving":"grieving","guilty":"guilty","embarrassed":"mortified","jealous":"jealous","numb":"numb","irritable":"irritable","hopeless":"despairing","excited":"excited","relieved":"relieved","proud":"proud","content":"content","nostalgic":"sentimental"}}}</script>
+<script>
+(function () {
+  'use strict';
+  var VOCAB = JSON.parse(document.getElementById('vocab').textContent);
+  var FAMS = VOCAB.families.slice().sort(function (a, b) { return a.order - b.order; });
+  var FAM = {}; FAMS.forEach(function (f) { FAM[f.id] = f; });
+  var WORD = {}; VOCAB.words.forEach(function (w) { WORD[w.id] = w; });
+  var STRENGTH = ['A little', 'Somewhat', 'Quite', 'Very', 'Extremely'];
+  var ABOUT = [['work', 'Work'], ['people', 'People'], ['body', 'Body'], ['food', 'Food'], ['sleep', 'Sleep'], ['training', 'Training']];
+  var HABITS = [['coffee', 'Coffee'], ['wine', 'Wine'], ['vaping', 'Vaping']];
+
+  // Seeded personal use counts: what "most-used words" draws on. Bumped on Done.
+  var USE = { anxious: 14, stressed: 11, overwhelmed: 6, nervous: 4, worried: 3,
+    content: 9, happy: 8, proud: 5, excited: 4, hopeful: 2,
+    calm: 7, relieved: 5, affectionate: 3, caring: 2,
+    tired: 18, drained: 9, bored: 7, meh: 5, restless: 3,
+    sad: 6, lonely: 4, disappointed: 3, guilty: 2,
+    frustrated: 8, irritable: 7, annoyed: 5,
+    confused: 3, amazed: 2, moved: 2 };
+
+  // ---------- geometry: viewBox 300, centre 150, angle 0 at 12 o'clock, clockwise ----------
+  var C = 150, R = 148, HUB = 39, BANDS = 5, BAND = (R - HUB) / BANDS, SLOP = 14;
+  var STEP = 2 * Math.PI / FAMS.length;
+  function pt(a, r) { return [C + r * Math.sin(a), C - r * Math.cos(a)]; }
+  function sectorPath(a0, a1, r0, r1) {
+    var p0 = pt(a0, r1), p1 = pt(a1, r1), p2 = pt(a1, r0), p3 = pt(a0, r0);
+    return 'M' + p0 + 'A' + r1 + ',' + r1 + ' 0 0 1 ' + p1 + 'L' + p2 + 'A' + r0 + ',' + r0 + ' 0 0 0 ' + p3 + 'Z';
+  }
+  // Pure hit test in viewBox units. Inside the hub or beyond the rim's slop is "no pick".
+  function hit(x, y) {
+    var dx = x - C, dy = y - C, r = Math.hypot(dx, dy);
+    var a = Math.atan2(dx, -dy); if (a < 0) a += 2 * Math.PI;
+    var i = Math.round(a / STEP) % FAMS.length;
+    var zone = r < HUB ? 'hub' : (r > R + SLOP ? 'off' : 'wheel');
+    var strength = Math.min(BANDS, Math.max(1, Math.ceil((Math.min(r, R) - HUB) / BAND)));
+    return { zone: zone, family: FAMS[i].id, strength: zone === 'wheel' ? strength : null,
+      touch: { x: round3(dx / R), y: round3(-dy / R) } };
+  }
+  function round3(v) { return Math.round(v * 1000) / 1000; }
+
+  // ---------- log state ----------
+  var S;
+  function newLog(opts) {
+    S = { kind: 'moment', cantSay: false, feelings: [], active: -1, armed: false, about: [], habitOpen: false,
+      prompted: !!opts.prompted, via: opts.via, openedAt: new Date(), savedAt: null, history: [], live: null };
+  }
+  function snapshot() { return JSON.stringify({ c: S.cantSay, f: S.feelings, a: S.active }); }
+  function remember(label) { S.history.push({ snap: snapshot(), label: label }); }
+  function isSaved() { return S.cantSay || S.feelings.length > 0; }
+  function famLabel(id) { return FAM[id].label; }
+  function describe(f) { return famLabel(f.family) + (f.strength ? ', ' + STRENGTH[f.strength - 1].toLowerCase() : '') + (f.word ? ' · ' + WORD[f.word].label : ''); }
+
+  // One touch (or a keyboard pick, strength null) sets a family. It corrects the active feeling unless
+  // "+ Mixed" is armed, so a second touch never silently makes a mixed log.
+  function applyPick(family, strength, touch) {
+    var f = { family: family, strength: strength, word: null, touch: touch };
+    var label;
+    if (S.cantSay || S.feelings.length === 0) {
+      remember('Saved: ' + describe(f));
+      S.cantSay = false; S.feelings = [f]; S.active = 0; label = 'Saved: ' + describe(f);
+    } else if (S.armed && S.feelings.length < 2) {
+      remember('Added: ' + describe(f));
+      S.feelings.push(f); S.active = S.feelings.length - 1; label = 'Added: ' + describe(f);
+    } else {
+      var old = S.feelings[S.active];
+      if (old.family === family) f.word = old.word;
+      remember('Changed to ' + describe(f));
+      S.feelings[S.active] = f; label = 'Changed to ' + describe(f);
+    }
+    S.armed = false;
+    touchSaved();
+    return label;
+  }
+  function setWord(id) {
+    var f = S.feelings[S.active]; if (!f) return;
+    if (WORD[id].family !== f.family) return;
+    if (f.word === id) { remember('Removed ' + WORD[id].label); f.word = null; }
+    else { remember(WORD[id].label + ' added to ' + famLabel(f.family)); f.word = id; }
+    touchSaved();
+  }
+  function setCantSay() {
+    if (S.cantSay) { remember('Can\'t say cleared'); S.cantSay = false; }
+    else { remember('Saved: can\'t say'); S.cantSay = true; S.feelings = []; S.active = -1; S.armed = false; }
+    touchSaved();
+  }
+  function removeFeeling(i) {
+    remember('Removed ' + describe(S.feelings[i]));
+    S.feelings.splice(i, 1);
+    if (!S.feelings.length) S.active = -1;
+    else if (S.active >= i) S.active = Math.max(0, S.active - 1);
+    touchSaved();
+  }
+  function undo() {
+    var h = S.history.pop(); if (!h) return;
+    var o = JSON.parse(h.snap); S.cantSay = o.c; S.feelings = o.f; S.active = o.a; S.armed = false;
+    if (!isSaved()) S.savedAt = null;
+  }
+  function touchSaved() { if (isSaved()) S.savedAt = new Date(); else S.savedAt = null; }
+  function toggleAbout(tag) {
+    var i = S.about.indexOf(tag);
+    if (i >= 0) S.about.splice(i, 1); else S.about.push(tag);
+  }
+
+  function isoLocal(d) {
+    var off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
+    function p(n) { return String(n).padStart(2, '0'); }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) +
+      ':' + p(d.getSeconds()) + sign + p(Math.floor(a / 60)) + ':' + p(a % 60);
+  }
+  // The stored record: flat word ids, no path ids, nothing derived.
+  function buildRecord(s) {
+    return {
+      v: 1,
+      vocab: VOCAB.version,
+      kind: s.kind,
+      at: isoLocal(s.openedAt),
+      prompted: s.prompted,
+      via: s.via,
+      cantSay: s.cantSay,
+      feelings: s.cantSay ? [] : s.feelings.map(function (f) {
+        return { family: f.family, strength: f.strength, word: f.word, touch: f.touch };
+      }),
+      about: s.about.slice()
+    };
+  }
+  function derive(rec) {
+    return rec.feelings.map(function (f) {
+      var src = f.word ? WORD[f.word] : FAM[f.family];
+      return { family: f.family, word: f.word, from: f.word ? 'word' : 'family',
+        pleasantness: src.pleasantness, energy: src.energy, strength: f.strength,
+        parentWord: f.word ? WORD[f.word].parent : null };
+    });
+  }
+  function shortlist(family, n) {
+    return VOCAB.words.filter(function (w) { return w.family === family && USE[w.id]; })
+      .sort(function (a, b) { return USE[b.id] - USE[a.id]; }).slice(0, n).map(function (w) { return w.id; });
+  }
+  function rowsFor(family) {
+    var parents = VOCAB.words.filter(function (w) { return w.family === family && !w.parent; });
+    function use(p) { return VOCAB.words.reduce(function (s, w) { return s + ((w.id === p.id || w.parent === p.id) ? (USE[w.id] || 0) : 0); }, 0); }
+    var idx = parents.map(function (p, i) { return { p: p, u: use(p), i: i }; });
+    idx.sort(function (a, b) { return b.u - a.u || a.i - b.i; });
+    return idx.map(function (o) {
+      return { word: o.p, finer: VOCAB.words.filter(function (w) { return w.parent === o.p.id; }) };
+    });
+  }
+
+  // ---------- DOM ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, parent, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function h(tag, attrs, parent, text) {
+    var e = document.createElement(tag);
+    for (var k in attrs) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  var wheel = $('wheel'), wedgeEls = [], bandEls = {}, hubT1, hubT2, marksG;
+  function drawWheel() {
+    var rings = el('g', { 'class': 'rings' }, null);
+    FAMS.forEach(function (f, i) {
+      var a0 = i * STEP - STEP / 2, a1 = i * STEP + STEP / 2;
+      var g = el('g', { 'class': 'wedge', tabindex: '0', role: 'button', 'aria-label': f.label, 'data-family': f.id }, wheel);
+      el('path', { 'class': 'bg', d: sectorPath(a0, a1, HUB, R), fill: 'var(--f-' + f.id + ')' }, g);
+      bandEls[f.id] = [];
+      for (var k = 1; k <= BANDS; k++) {
+        bandEls[f.id].push(el('path', { 'class': 'band', d: sectorPath(a0 + 0.012, a1 - 0.012, HUB + (k - 1) * BAND + 1, HUB + k * BAND - 1),
+          fill: 'var(--d-' + f.id + ')' }, g));
+      }
+      var lp = pt(i * STEP, HUB + 2.6 * BAND);
+      el('text', { x: lp[0].toFixed(1), y: (lp[1] + 4.5).toFixed(1) }, g, f.label);
+      g.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); var lab = applyPick(f.id, null, null); afterChange(lab); }
+      });
+      wedgeEls.push(g);
+    });
+    wheel.appendChild(rings);
+    for (var k = 1; k < BANDS; k++) el('circle', { cx: C, cy: C, r: HUB + k * BAND }, rings);
+    marksG = el('g', {}, wheel);
+    var hub = el('g', { 'class': 'hub' }, wheel);
+    el('circle', { cx: C, cy: C, r: HUB - 2 }, hub);
+    hubT1 = el('text', { 'class': 'h1', x: C, y: C - 1 }, hub, '');
+    hubT2 = el('text', { 'class': 'h2', x: C, y: C + 12 }, hub, '');
+  }
+
+  function paintWheel() {
+    var lit = {};
+    S.feelings.forEach(function (f) { if (f.strength) lit[f.family] = Math.max(lit[f.family] || 0, f.strength); });
+    FAMS.forEach(function (f) {
+      bandEls[f.id].forEach(function (b, k) {
+        var liveFam = S.live && S.live.zone === 'wheel' && S.live.family === f.id;
+        b.classList.toggle('live', !!(liveFam && k < S.live.strength));
+        b.classList.toggle('on', !liveFam && k < (lit[f.id] || 0));
+      });
+    });
+    while (marksG.firstChild) marksG.removeChild(marksG.firstChild);
+    if (!S.live) S.feelings.forEach(function (f, i) {
+      if (!f.touch) return;
+      var g = el('g', { 'class': 'mark' }, marksG);
+      var x = C + f.touch.x * R, y = C - f.touch.y * R;
+      el('circle', { 'class': 'o', cx: x, cy: y, r: 8 }, g);
+      el('text', { x: x, y: y + 3 }, g, S.feelings.length > 1 ? String(i + 1) : '');
+    });
+    if (S.live) {
+      var g2 = el('g', { 'class': 'mark live' }, marksG);
+      el('circle', { 'class': 'o', cx: C + S.live.touch.x * R, cy: C - S.live.touch.y * R, r: 6 }, g2);
+    }
+    if (S.live && S.live.zone === 'wheel') { hubT1.textContent = famLabel(S.live.family); hubT2.textContent = STRENGTH[S.live.strength - 1]; }
+    else if (S.live) { hubT1.textContent = 'Let go'; hubT2.textContent = 'to cancel'; }
+    else if (S.armed) { hubT1.textContent = 'Second'; hubT2.textContent = 'feeling'; }
+    else if (!isSaved()) { hubT1.textContent = 'Out is'; hubT2.textContent = 'stronger'; }
+    else { var a = S.feelings[S.active]; hubT1.textContent = a ? famLabel(a.family) : ''; hubT2.textContent = a && a.strength ? STRENGTH[a.strength - 1] : (S.cantSay ? '' : 'no strength'); }
+  }
+
+  function renderFeelings() {
+    var box = $('feelings'); box.textContent = '';
+    if (S.cantSay) { h('span', { 'class': 'hint' }, box, 'Saved as "can\'t say". Touch the wheel to place it after all.'); return; }
+    if (!S.feelings.length) { h('span', { 'class': 'hint' }, box, 'Touch where you are. Lifting saves.'); return; }
+    S.feelings.forEach(function (f, i) {
+      var c = h('span', { 'class': 'fchip' + (i === S.active ? ' active' : ''), role: 'button', tabindex: '0',
+        'aria-pressed': String(i === S.active), 'aria-label': 'Feeling ' + (i + 1) + ': ' + describe(f) }, box);
+      var dot = h('span', { 'class': 'dot' }, c); dot.style.background = 'var(--d-' + f.family + ')';
+      h('span', {}, c, f.word ? WORD[f.word].label : famLabel(f.family));
+      h('span', { 'class': 'lvl' }, c, f.strength ? f.strength + '/5' : '–');
+      var x = h('button', { 'class': 'x', type: 'button', 'aria-label': 'Remove ' + describe(f) }, c, '×');
+      x.addEventListener('click', function (e) { e.stopPropagation(); removeFeeling(i); afterChange(S.history[S.history.length - 1].label); });
+      function act() { S.active = i; S.armed = false; render(); }
+      c.addEventListener('click', act);
+      c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
+    });
+    if (S.feelings.length < 2) {
+      var m = h('button', { 'class': 'mixed', type: 'button', 'aria-pressed': String(S.armed) }, box, S.armed ? 'Touch a second…' : '+ Mixed');
+      m.addEventListener('click', function () { S.armed = !S.armed; render(); });
+    }
+  }
+
+  function renderWords() {
+    var box = $('wordChips'), lab = $('wordLab'); box.textContent = '';
+    var f = S.feelings[S.active];
+    if (!f || S.cantSay) {
+      lab.textContent = 'Words';
+      h('p', { 'class': 'guide' }, box, S.cantSay ? 'Nothing to name. That is an answer too.'
+        : 'Each wedge is a family. Further from the centre is stronger. A word is optional.');
+      return;
+    }
+    lab.textContent = 'A word for it? Optional';
+    shortlist(f.family, 3).forEach(function (id) {
+      var b = h('button', { 'class': 'chip', type: 'button', 'aria-pressed': String(f.word === id) }, box, WORD[id].label);
+      b.addEventListener('click', function () { setWord(id); afterChange(S.history[S.history.length - 1].label); });
+    });
+    if (f.word && shortlist(f.family, 3).indexOf(f.word) < 0) {
+      var cur = h('button', { 'class': 'chip', type: 'button', 'aria-pressed': 'true' }, box, WORD[f.word].label);
+      cur.addEventListener('click', function () { setWord(f.word); afterChange(S.history[S.history.length - 1].label); });
+    }
+    var all = h('button', { 'class': 'chip all', type: 'button', id: 'allWords' }, box, 'All ' + famLabel(f.family) + ' words');
+    all.addEventListener('click', function () { openWordSheet(f.family); });
+  }
+
+  function renderAbout() {
+    var box = $('aboutChips'); box.textContent = '';
+    ABOUT.forEach(function (a) {
+      var b = h('button', { 'class': 'chip small', type: 'button', 'aria-pressed': String(S.about.indexOf(a[0]) >= 0) }, box, a[1]);
+      b.addEventListener('click', function () { toggleAbout(a[0]); render(); });
+    });
+    var picked = HABITS.filter(function (x) { return S.about.indexOf('habit:' + x[0]) >= 0; });
+    var hb = h('button', { 'class': 'chip small', type: 'button', 'aria-expanded': String(S.habitOpen),
+      'aria-pressed': String(picked.length > 0) }, box, picked.length ? picked.map(function (x) { return x[1]; }).join(', ') + ' ▾' : 'A habit ▾');
+    hb.addEventListener('click', function () { S.habitOpen = !S.habitOpen; render(); });
+    var hbox = $('habitChips'); hbox.textContent = ''; hbox.hidden = !S.habitOpen;
+    HABITS.forEach(function (x) {
+      var b = h('button', { 'class': 'chip small', type: 'button', 'aria-pressed': String(S.about.indexOf('habit:' + x[0]) >= 0) }, hbox, x[1]);
+      b.addEventListener('click', function () { toggleAbout('habit:' + x[0]); render(); });
+    });
+  }
+
+  function render() {
+    $('kindMoment').setAttribute('aria-pressed', String(S.kind === 'moment'));
+    $('kindDay').setAttribute('aria-pressed', String(S.kind === 'day'));
+    $('cantBtn').setAttribute('aria-pressed', String(S.cantSay));
+    var last = S.history[S.history.length - 1];
+    $('status').textContent = last ? last.label : '';
+    $('undo').classList.toggle('show', !!last);
+    $('undo').hidden = !last; $('sheetTitle').hidden = !!last;
+    $('undoBtn').hidden = !last;
+    renderFeelings(); paintWheel(); renderWords(); renderAbout();
+  }
+  function afterChange(label) {
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+    render();
+  }
+
+  // ---------- touch: pointer events with capture ----------
+  var pid = null, lastBand = null;
+  function toBox(e) {
+    var r = wheel.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * 300, (e.clientY - r.top) / r.height * 300];
+  }
+  wheel.addEventListener('pointerdown', function (e) {
+    if (pid !== null) return;
+    var p = toBox(e), t = hit(p[0], p[1]);
+    if (t.zone !== 'wheel') return;
+    pid = e.pointerId;
+    try { wheel.setPointerCapture(pid); } catch (err) {}
+    e.preventDefault();
+    S.live = t; lastBand = t.strength; paintWheel();
+  });
+  wheel.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== pid) return;
+    var p = toBox(e), t = hit(p[0], p[1]);
+    if (t.zone === 'wheel' && (t.strength !== lastBand || t.family !== S.live.family) && navigator.vibrate) { try { navigator.vibrate(5); } catch (er) {} }
+    lastBand = t.strength; S.live = t; paintWheel();
+  });
+  function endTouch(e, cancelled) {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    var t = S.live; S.live = null;
+    if (!cancelled && t && t.zone === 'wheel') { afterChange(applyPick(t.family, t.strength, t.touch)); }
+    else { render(); flashStatus(t && t.zone === 'hub' ? 'Let go in the centre: nothing changed' : 'Let go off the wheel: nothing changed'); }
+  }
+  wheel.addEventListener('pointerup', function (e) { endTouch(e, false); });
+  wheel.addEventListener('pointercancel', function (e) { endTouch(e, true); });
+  function flashStatus(msg) { $('status').textContent = msg; $('undo').hidden = false; $('sheetTitle').hidden = true; }
+
+  // ---------- word sheet ----------
+  function openWordSheet(family) {
+    var f = S.feelings[S.active]; if (!f) return;
+    $('wsTitle').textContent = famLabel(family) + ' words';
+    var list = $('wlist'); list.textContent = '';
+    rowsFor(family).forEach(function (row) {
+      var r = h('div', { 'class': 'wrow' }, list);
+      [row.word].concat(row.finer).forEach(function (w, j) {
+        var b = h('button', { 'class': j ? 'fine' : 'main', type: 'button', 'aria-pressed': String(f.word === w.id), 'data-word': w.id }, r, w.label);
+        b.addEventListener('click', function () {
+          if (f.word !== w.id) setWord(w.id);
+          closeWordSheet(); afterChange();
+        });
+      });
+    });
+    $('scrim').hidden = false; $('wsheet').hidden = false;
+    requestAnimationFrame(function () { $('scrim').classList.add('show'); $('wsheet').classList.add('show'); });
+    var first = list.querySelector('button'); if (first) first.focus({ preventScroll: true });
+  }
+  function closeWordSheet() {
+    $('scrim').classList.remove('show'); $('wsheet').classList.remove('show');
+    $('scrim').hidden = true; $('wsheet').hidden = true;
+    var a = $('allWords'); if (a) a.focus({ preventScroll: true });
+  }
+  $('wsClose').addEventListener('click', closeWordSheet);
+  $('scrim').addEventListener('click', closeWordSheet);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('wsheet').hidden) closeWordSheet(); });
+
+  // ---------- screens ----------
+  function show(id) {
+    ['today', 'sheet', 'done'].forEach(function (s) { $(s).hidden = s !== id; });
+  }
+  function openSheet(opts) {
+    newLog(opts);
+    $('fan').classList.remove('open'); $('logBtn').setAttribute('aria-expanded', 'false');
+    $('sheetTitle').textContent = opts.prompted ? 'And how do you feel?' : 'How do you feel?';
+    $('sheetBody').scrollTop = 0;
+    show('sheet'); render();
+    var sh = $('sheet'); sh.classList.add('enter');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sh.classList.remove('enter'); }); });
+  }
+  var lastRecord = null;
+  function finish() {
+    closeWordSheet();
+    if (!isSaved()) { show('today'); toast('Nothing logged'); return; }
+    var rec = buildRecord(S); lastRecord = rec;
+    rec.feelings.forEach(function (f) { if (f.word) USE[f.word] = (USE[f.word] || 0) + 1; });
+    var secs = ((Date.now() - S.openedAt.getTime()) / 1000).toFixed(1);
+    $('doneStat').textContent = rec.cantSay ? 'Can\'t say' : S.feelings.map(describe).join('  +  ');
+    $('doneSub').textContent = (rec.kind === 'day' ? 'Today overall' : 'Right now') + ' · ' + (rec.prompted ? 'asked by a check-in' : 'your own log') +
+      ' · ' + secs + ' s from open to Done (not stored)';
+    $('record').textContent = JSON.stringify(rec, null, 2);
+    $('derived').textContent = JSON.stringify(derive(rec), null, 2);
+    show('done');
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 1600);
+  }
+
+  $('logBtn').addEventListener('click', function () {
+    var open = !$('fan').classList.contains('open');
+    $('fan').classList.toggle('open', open); this.setAttribute('aria-expanded', String(open));
+  });
+  $('moodWedge').addEventListener('click', function () { openSheet({ prompted: false, via: 'fan' }); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-stub]'), function (b) {
+    b.addEventListener('click', function () { toast('Only Mood works in this prototype'); });
+  });
+  $('promptBtn').addEventListener('click', function () {
+    show('today'); var n = $('notif'); n.classList.add('show'); n.setAttribute('aria-hidden', 'false');
+  });
+  function answerUrge(ans) {
+    var n = $('notif'); n.classList.remove('show'); n.setAttribute('aria-hidden', 'true');
+    openSheet({ prompted: true, via: 'checkIn' });
+    flashStatus('Urge answer "' + ans + '" kept. A check-in asked');
+  }
+  $('urgeNo').addEventListener('click', function () { answerUrge('no'); });
+  $('urgeYes').addEventListener('click', function () { answerUrge('yes'); });
+  $('kindMoment').addEventListener('click', function () { S.kind = 'moment'; render(); });
+  $('kindDay').addEventListener('click', function () { S.kind = 'day'; render(); });
+  $('cantBtn').addEventListener('click', function () { setCantSay(); afterChange(); });
+  $('undoBtn').addEventListener('click', function () { undo(); render(); });
+  $('doneBtn').addEventListener('click', finish);
+  $('todayBtn').addEventListener('click', function () { show('today'); });
+  $('againBtn').addEventListener('click', function () { openSheet({ prompted: false, via: 'fan' }); });
+  var narrow = /[?&]w=320\b/.test(location.search);
+  function applyWidth() { $('phone').style.setProperty('--pw', narrow ? '320px' : '360px'); $('widthBtn').textContent = 'Width: ' + (narrow ? 320 : 360); }
+  $('widthBtn').addEventListener('click', function () { narrow = !narrow; applyWidth(); });
+  applyWidth();
+
+  drawWheel();
+  newLog({ prompted: false, via: 'fan' });
+
+  // Hooks for the check script.
+  window.__moodE = {
+    VOCAB: VOCAB, geometry: { C: C, R: R, HUB: HUB, BAND: BAND, SLOP: SLOP }, hit: hit, buildRecord: buildRecord, derive: derive,
+    shortlist: shortlist, rowsFor: rowsFor, state: function () { return S; }, lastRecord: function () { return lastRecord; }
+  };
+})();
+</script>
+</body>
+</html>
