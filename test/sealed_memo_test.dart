@@ -22,9 +22,13 @@ import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 
 import 'fake_sealer.dart';
 import 'household/fake_household_remote.dart';
+import 'kitchen_fixtures.dart';
 
 class _Firestore extends Mock implements FirebaseFirestore {}
 
@@ -288,6 +292,152 @@ void main() {
       await ViceActivity.openQuerySnapshot(day(lastPending: true), opener);
       await ViceActivity.openQuerySnapshot(day(lastPending: false), opener);
       expect(sealer.opened, hasLength(40));
+    });
+  });
+
+  group('this week and next week\'s plans, each with shopping ticks', () {
+    test(
+      'a tick opens only the ticks it changed, and shows the tick',
+      () async {
+        final _CountingSealer sealer = _CountingSealer();
+        final StreamController<QuerySnapshot<Map<String, dynamic>>> server =
+            StreamController<QuerySnapshot<Map<String, dynamic>>>();
+        addTearDown(server.close);
+        final List<LoggedMealPlan> plans = kitchenPlans();
+        final Map<String, Map<String, dynamic>> stored =
+            <String, Map<String, dynamic>>{};
+        Future<Blob> ticks(LoggedMealPlan p, List<String> keys) async => Blob(
+          await sealer.sealFile(
+            utf8.encode(
+              jsonEncode(
+                ShoppingTicks(
+                  planAt: p.plan.at.millisecondsSinceEpoch,
+                  lines: <String, ShopTick>{
+                    for (final String k in keys) k: ShopTick(item: 'i$k'),
+                  },
+                ).toJson(),
+              ),
+            ),
+            context: ticksContext(p.id),
+          ),
+        );
+        for (final LoggedMealPlan p in plans) {
+          stored[p.id] = <String, dynamic>{
+            'ownerID': 'u',
+            'createdAt': Timestamp.fromDate(p.createdAt),
+            sealedField: Blob(
+              await sealer.sealFile(
+                utf8.encode(jsonEncode(p.plan.toJson())),
+                context: sealContext(mealPlansCollection, p.id),
+              ),
+            ),
+            ticksField: await ticks(p, <String>['eggs']),
+          };
+        }
+        final List<List<LoggedMealPlan>> seen = <List<LoggedMealPlan>>[];
+        Future<int> deliver() async {
+          final int before = sealer.opens;
+          server.add(
+            _snapshot(<_Doc>[
+              for (final MapEntry<String, Map<String, dynamic>>(:key, :value)
+                  in stored.entries)
+                _doc(key, value),
+            ]),
+          );
+          await pumpEventQueue();
+          return sealer.opens - before;
+        }
+
+        final _Firestore firestore = _Firestore();
+        final _Collection collection = _Collection();
+        final _Query query = _Query();
+        when(() => firestore.collection('mealPlans')).thenReturn(collection);
+        when(
+          () => collection.where('ownerID', isEqualTo: 'u'),
+        ).thenReturn(query);
+        when(
+          () => query.where(
+            'createdAt',
+            isGreaterThanOrEqualTo: any(named: 'isGreaterThanOrEqualTo'),
+          ),
+        ).thenReturn(query);
+        when(
+          () => query.orderBy('createdAt', descending: true),
+        ).thenReturn(query);
+        when(query.snapshots).thenAnswer((_) => server.stream);
+        FirestoreMealPlanStore(
+          firestore,
+          sealer,
+        ).watch('u', DateTime(2026, 11, 30)).listen(seen.add);
+
+        final int first = await deliver();
+        final LoggedMealPlan next = plans.last;
+        stored[next.id]![ticksField] = await ticks(next, <String>[
+          'eggs',
+          'milk',
+        ]);
+        final int ticked = await deliver();
+
+        expect(first, 2 * plans.length);
+        expect(ticked, 1);
+        expect(
+          seen.last
+              .singleWhere((LoggedMealPlan p) => p.id == next.id)
+              .storedTicks
+              ?.ticked('milk'),
+          isTrue,
+        );
+      },
+    );
+  });
+
+  group('a habit\'s history of 50 entries', () {
+    test('a note edited on the other phone opens only that entry', () async {
+      final FakeSealer sealer = FakeSealer();
+      final Map<String, Map<String, dynamic>> stored =
+          <String, Map<String, dynamic>>{};
+      Future<void> put(int i, String note) async {
+        final String id = 'a$i';
+        stored[id] = <String, dynamic>{
+          'ownerID': 'u',
+          'viceID': 'coffee',
+          'quantity': 1,
+          'createdAt': Timestamp.fromDate(DateTime(2026, 11, 1 + i % 28, i)),
+          sealedField: Blob(
+            await sealer.seal(<String, Object?>{
+              'note': note,
+            }, context: sealContext('activities', id)),
+          ),
+        };
+      }
+
+      for (int i = 0; i < 50; i++) {
+        await put(i, 'Cup $i');
+      }
+      // As viceActivityHistoryForUserProvider opens each snapshot.
+      final SealedOpener opener = SealedOpener(sealer);
+      Future<List<ViceActivity>> open() => opener.snapshot(
+        () => ViceActivity.openQuerySnapshot(
+          _snapshot(<_Doc>[
+            for (final MapEntry<String, Map<String, dynamic>>(:key, :value)
+                in stored.entries)
+              _doc(key, value),
+          ]),
+          opener,
+        ),
+      );
+
+      await open();
+      final int first = sealer.opened.length;
+      await put(30, 'Decaf');
+      final List<ViceActivity> edited = await open();
+
+      expect(first, 50);
+      expect(sealer.opened.length - first, 1);
+      expect(
+        edited.singleWhere((ViceActivity a) => a.id == 'a30').note,
+        'Decaf',
+      );
     });
   });
 
