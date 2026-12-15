@@ -5,7 +5,6 @@ import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
-import 'package:tracker/design/skins/skin_shape.dart';
 
 /// One thing the coach changed: its name, what it was (struck through) and
 /// what it is now, on surface2. The chat, the debrief and Today all draw a

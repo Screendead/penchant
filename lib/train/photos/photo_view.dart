@@ -8,7 +8,6 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/photos/album_provider.dart';
 import 'package:tracker/train/photos/photo_store.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/design/skins/skin_shape.dart';
 
 /// A photo to show: one kept with the chat, by its document id, or one only
 /// in memory until its message is sent.

@@ -22,8 +22,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/design/skins/skin_host.dart';
-import 'package:tracker/design/themes.dart';
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
