@@ -177,6 +177,28 @@ String kitchenAmountWords(KitchenItem item) => switch (item.unit) {
   }),
 };
 
+/// What [meals]' recipes use, by name and measure (a spoon in tsp), named
+/// as first given; a leftover uses nothing.
+Map<(String, ShopMeasure), ({String name, double need})> recipeNeeds(
+  Iterable<PlannedMeal> meals,
+) {
+  final Map<(String, ShopMeasure), ({String name, double need})> needs =
+      <(String, ShopMeasure), ({String name, double need})>{};
+  for (final PlannedMeal m in meals) {
+    if (!m.cooked) continue;
+    for (final Ingredient i in m.ingredients) {
+      final ShopMeasure measure = ShopMeasure.of(i.unit);
+      final double amount = i.unit == IngredientUnit.tbsp
+          ? i.amount * 3
+          : i.amount;
+      final (String, ShopMeasure) key = (sameName(i.name), measure);
+      final ({String name, double need})? had = needs[key];
+      needs[key] = (name: had?.name ?? i.name, need: (had?.need ?? 0) + amount);
+    }
+  }
+  return needs;
+}
+
 /// What [plan]'s cooked meals from [today] (or its first day, if later) to
 /// its Sunday need, less what [kitchen] holds.
 ShoppingList shoppingList(
@@ -189,25 +211,10 @@ ShoppingList shoppingList(
   final DateTime from = t.isAfter(plan.weekStart) ? t : plan.weekStart;
 
   final Map<(String, ShopMeasure), ({String name, double need})> needs =
-      <(String, ShopMeasure), ({String name, double need})>{};
-  for (final PlanDay d in plan.days) {
-    if (d.day.isBefore(from) || d.day.isAfter(sunday)) continue;
-    for (final PlannedMeal m in d.meals) {
-      if (!m.cooked) continue;
-      for (final Ingredient i in m.ingredients) {
-        final ShopMeasure measure = ShopMeasure.of(i.unit);
-        final double amount = i.unit == IngredientUnit.tbsp
-            ? i.amount * 3
-            : i.amount;
-        final (String, ShopMeasure) key = (sameName(i.name), measure);
-        final ({String name, double need})? had = needs[key];
-        needs[key] = (
-          name: had?.name ?? i.name,
-          need: (had?.need ?? 0) + amount,
-        );
-      }
-    }
-  }
+      recipeNeeds(<PlannedMeal>[
+        for (final PlanDay d in plan.days)
+          if (!d.day.isBefore(from) && !d.day.isAfter(sunday)) ...d.meals,
+      ]);
 
   final Map<String, List<KitchenItem>> held = <String, List<KitchenItem>>{};
   for (final KitchenItem k in kitchen) {

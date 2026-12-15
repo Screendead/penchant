@@ -14,6 +14,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
@@ -26,6 +27,7 @@ import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping.dart';
 import 'package:tracker/train/kitchen/ui/cookbook_page.dart';
 import 'package:tracker/train/kitchen/ui/cost_line.dart';
+import 'package:tracker/train/kitchen/ui/had_this.dart';
 import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
 import 'package:tracker/train/kitchen/ui/meal_sheet.dart';
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
@@ -346,8 +348,8 @@ class _DayCardState extends State<_DayCard> {
 }
 
 /// A planned meal: when, which meal, its name and its figures. A tap opens
-/// its recipe.
-class PlannedMealRow extends StatelessWidget {
+/// its recipe. Today's carry "I had this", or when it was had.
+class PlannedMealRow extends ConsumerWidget {
   const PlannedMealRow({
     super.key,
     required this.plan,
@@ -360,10 +362,14 @@ class PlannedMealRow extends StatelessWidget {
   final PlannedMeal meal;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final DialColors dial = DialColors.of(context);
     final MealFigures? per = plan.figuresOf(meal);
     final PlannedMeal? cooked = plan.cookedOf(meal);
+    final MealEntry? entry = hadThisEntry(ref, plan, day, meal);
+    final LoggedMeal? had = day.day == ref.watch(todayProvider)
+        ? hadThisLogged(ref, meal, day.day)
+        : null;
     final String when = <String>[?meal.time, slotWord(meal.slot)].join(' · ');
     final String detail = <String>[
       if (!meal.cooked) leftoverWords(plan, meal),
@@ -373,43 +379,87 @@ class PlannedMealRow extends StatelessWidget {
       ],
       if (meal.cooked && cooked?.minutes != null) '${cooked!.minutes} min',
     ].join(' · ');
+    final bool button = had == null && entry != null;
     void open() =>
         unawaited(showMealSheet(context, plan: plan, day: day, meal: meal));
-    return Semantics(
-      button: true,
-      label: '$when, ${meal.name}, ${detail.replaceAll('~', 'about ')}',
-      hint: 'Shows the recipe',
-      excludeSemantics: true,
-      onTap: open,
-      child: InkWell(
-        onTap: open,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(DialSpace.m, 12, 12, 12),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      when,
-                      style: DialTypeScale.monoM.copyWith(
-                        fontSize: 13,
-                        color: dial.muted,
-                      ),
-                    ),
-                    Text(meal.name, style: foodTitle(context)),
-                    Text(detail, style: foodSmall(context)),
-                    ChildPortions(meal: meal),
-                  ],
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Semantics(
+          button: true,
+          label: <String>[
+            when,
+            meal.name,
+            detail.replaceAll('~', 'about '),
+            if (had != null) HadThisWords.had(hadTime(context, had)),
+          ].join(', '),
+          hint: 'Shows the recipe',
+          excludeSemantics: true,
+          onTap: open,
+          child: InkWell(
+            onTap: open,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                DialSpace.m,
+                12,
+                12,
+                button ? DialSpace.s : 12,
               ),
-              const SizedBox(width: 10),
-              StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
-            ],
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          when,
+                          style: DialTypeScale.monoM.copyWith(
+                            fontSize: 13,
+                            color: dial.muted,
+                          ),
+                        ),
+                        Text(meal.name, style: foodTitle(context)),
+                        Text(detail, style: foodSmall(context)),
+                        ChildPortions(meal: meal),
+                        if (had != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: HadThisLine(meal: had),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
+        if (button)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(DialSpace.m, 0, DialSpace.m, 12),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TrainButton(
+                label: HadThisWords.label,
+                kind: TrainButtonKind.outline,
+                expand: false,
+                icon: const StrokeIcon(DialGlyph.check),
+                onPressed: () => unawaited(
+                  logHadThis(
+                    context,
+                    ref,
+                    entry,
+                    plan: plan,
+                    day: day,
+                    meal: meal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

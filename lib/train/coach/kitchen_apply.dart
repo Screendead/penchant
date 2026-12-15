@@ -13,6 +13,7 @@ import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/kitchen_take.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 
@@ -49,20 +50,6 @@ String _measure(double amount, KitchenUnit unit) => switch (unit) {
   KitchenUnit.ml => '${_amount(amount)} ml',
   KitchenUnit.item => _amount(amount),
 };
-
-/// Names that fit in 160 characters, and how many more.
-String _names(Iterable<String> names) {
-  final List<String> all = names.toList();
-  final List<String> shown = <String>[];
-  int length = 0;
-  for (final String n in all) {
-    if (shown.isNotEmpty && length + n.length + 2 > 160) break;
-    shown.add(n);
-    length += n.length + 2;
-  }
-  final int more = all.length - shown.length;
-  return shown.join(', ') + (more > 0 ? ' and $more more' : '');
-}
 
 /// A household turn's members: this phone's and the partner's uid, which
 /// the request names `you` and `partner`.
@@ -270,7 +257,7 @@ class KitchenLog {
       _write(KitchenWrite(id, createdAt: now, creates: creates, entry: item));
       _stored.add(id);
     }
-    return 'Kitchen: added ${_names(a.items.map((KitchenEntry e) => e.name))}';
+    return 'Kitchen: added ${fitNames(a.items.map((KitchenEntry e) => e.name))}';
   }
 
   String _use(KitchenUse a, DateTime now) {
@@ -283,27 +270,16 @@ class KitchenLog {
         throw KitchenRefused('no_item', t.item);
       }
       final double? amount = t.amount;
-      if (amount == null) {
-        changes.add((id, null));
-        words.add('${had.name} used up');
-        continue;
+      if (amount != null && had.amount == null) {
+        throw KitchenRefused('no_amount', t.item);
       }
-      if (had.amount == null) throw KitchenRefused('no_amount', t.item);
-      final double left = had.amount! - amount;
-      if (left <= 1e-9) {
-        changes.add((id, null));
-        words.add('${had.name} used up');
-      } else {
-        changes.add((
-          id,
-          had.copyWith(
-            measure: () => (left, had.unit!),
-            at: now,
-            via: KitchenVia.coach,
-          ),
-        ));
-        words.add('Used ${_measure(amount, had.unit!)} of ${had.name}');
-      }
+      final KitchenItem? left = takeFrom(had, amount, now);
+      changes.add((id, left));
+      words.add(
+        left == null
+            ? '${had.name} used up'
+            : 'Used ${_measure(amount!, had.unit!)} of ${had.name}',
+      );
     }
     for (final (String id, KitchenItem? item) in changes) {
       if (item == null) {
@@ -401,11 +377,7 @@ class KitchenLog {
     final Map<String, double?> uses = _takes(a.uses);
     final MealMade made = MealMade(at: now, by: h.uid);
     _cooked.add(a.slot);
-    _plans[ref.week] = (
-      had.$1,
-      plan.withMeal(day, at, meal.copyWith(made: () => made)),
-      had.$3,
-    );
+    _plans[ref.week] = (had.$1, plan.withMade(day, at, made), had.$3);
     cooks.add(
       CookWrite(
         slot: ref,

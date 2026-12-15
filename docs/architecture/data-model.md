@@ -168,7 +168,8 @@ by itself, firebase.google.com/docs/firestore/query-data/index-overview) and sor
 or orders on `createdAt`. `kitchenItems` and `mealPlans` (round 28; `docs/fitness/coach-kitchen.md`) are born sealed in
 the file envelope with plaintext `ownerID` and `createdAt` only, at most 4 KiB an item and 256 KiB a plan, an update
 changing `sealed` alone (a plan's may also change `ticks`, the shopping list's ticks in a second envelope of at most
-64 KiB, never set on create); quantities are sealed too. The kitchen is read whole by `ownerID`; a plan's `createdAt` is its
+64 KiB, never set on create); quantities are sealed too. A personal plan's meal may carry `made` (`{at, by}`, the
+cooked mark "I had this" sets) inside the envelope, as a household plan's does. The kitchen is read whole by `ownerID`; a plan's `createdAt` is its
 Monday's local midnight, and the plans are read by `ownerID` with `createdAt` from last week's Monday, newest first: an
 equality and a range on two fields need a composite index (`mealPlans`: `ownerID` asc, `createdAt` desc;
 firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
