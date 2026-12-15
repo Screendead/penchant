@@ -27,15 +27,13 @@ final dayNoteForUserProvider = StreamProvider.autoDispose
           // the note's pending mark.
           .snapshots(includeMetadataChanges: true)
           .asyncMap(
-            (QuerySnapshot<Map<String, dynamic>> snapshot) =>
-                switch (snapshot.docs) {
-                  [] => null,
-                  [
-                    final QueryDocumentSnapshot<Map<String, dynamic>> doc,
-                    ...,
-                  ] =>
-                    DayNote.open(doc, doc.data(), opener),
-                },
+            (QuerySnapshot<Map<String, dynamic>> snapshot) => opener.snapshot(
+              () async => switch (snapshot.docs) {
+                [] => null,
+                [final QueryDocumentSnapshot<Map<String, dynamic>> doc, ...] =>
+                  await DayNote.open(doc, doc.data(), opener),
+              },
+            ),
           );
     });
 

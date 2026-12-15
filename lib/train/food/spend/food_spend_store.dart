@@ -84,11 +84,13 @@ class FirestoreFoodSpendStore implements FoodSpendStore {
         .snapshots()
         .asyncMap(
           (QuerySnapshot<Map<String, dynamic>> snapshot) async =>
-              spendNewestFirst(<LoggedFoodSpend>[
-                for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                    in snapshot.docs)
-                  ?await _open(opener, doc.id, doc.data()),
-              ]),
+              spendNewestFirst(
+                await opener.openSnapshot(
+                  snapshot.docs,
+                  (String id, Map<String, dynamic> data) =>
+                      _open(opener, id, data),
+                ),
+              ),
         );
   }
 

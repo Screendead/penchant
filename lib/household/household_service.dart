@@ -741,6 +741,47 @@ Future<Uint8List> sealHouseholdJson(
   context: sealContext(householdShelfPath(household.hid, shelf), id),
 );
 
+/// Opens what one household listener receives from [shelf]: every record of
+/// a snapshot at once, and each envelope only when it changed since the last
+/// snapshot (EnvelopeMemo, keyed on the full envelope).
+class HouseholdShelfOpener {
+  HouseholdShelfOpener(this.household, this.shelf);
+
+  final HouseholdOpen household;
+  final HouseholdShelf shelf;
+  final EnvelopeMemo<Object> _memo = EnvelopeMemo<Object>();
+
+  /// Every record opened by [open], in order, leaving out those it gives
+  /// null for.
+  Future<List<T>> openSnapshot<T extends Object>(
+    List<SealedRecord> records,
+    Future<T?> Function(SealedRecord r) open,
+  ) => _memo.snapshot(
+    () async => <T>[
+      for (final T? item in await Future.wait(<Future<T?>>[
+        for (final SealedRecord r in records) open(r),
+      ]))
+        ?item,
+    ],
+  );
+
+  /// [openHouseholdJson] of [r].
+  Future<Object?> json(SealedRecord r) => _memo.open(
+    sealContext(householdShelfPath(household.hid, shelf), r.id),
+    r.sealed,
+    () => openHouseholdJson(household, shelf, r),
+  );
+
+  /// The JSON in a file envelope kept beside a record's own (a plan's
+  /// ticks); throws when it will not open.
+  Future<Object?> besideFile(List<int> envelope, {required String context}) =>
+      _memo.open(
+        context,
+        envelope,
+        () => openStateFile(household.sealer, envelope, context: context),
+      );
+}
+
 /// The JSON a household document holds, or null when it will not open.
 /// Never throws; reports each failure.
 Future<Object?> openHouseholdJson(

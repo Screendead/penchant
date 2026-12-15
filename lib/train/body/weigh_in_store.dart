@@ -84,12 +84,12 @@ class FirestoreWeighInStore implements WeighInStore {
         .where('ownerID', isEqualTo: uid)
         .snapshots()
         .asyncMap(
-          (QuerySnapshot<Map<String, dynamic>> snapshot) async =>
-              newestFirst(<LoggedWeighIn>[
-                for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                    in snapshot.docs)
-                  ?await _open(opener, doc.id, doc.data()),
-              ]),
+          (QuerySnapshot<Map<String, dynamic>> snapshot) async => newestFirst(
+            await opener.openSnapshot(
+              snapshot.docs,
+              (String id, Map<String, dynamic> data) => _open(opener, id, data),
+            ),
+          ),
         );
   }
 

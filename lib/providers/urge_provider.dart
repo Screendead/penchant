@@ -29,11 +29,13 @@ final urgesForUserProvider = StreamProvider.autoDispose
             // pending mark.
             .snapshots(includeMetadataChanges: true)
             .asyncMap(
-              (QuerySnapshot<Map<String, dynamic>> snapshot) async => <Urge>[
-                for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                    in snapshot.docs)
-                  await Urge.open(doc, doc.data(), opener),
-              ],
+              (QuerySnapshot<Map<String, dynamic>> snapshot) => opener.snapshot(
+                () => Future.wait(<Future<Urge>>[
+                  for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+                      in snapshot.docs)
+                    Urge.open(doc, doc.data(), opener),
+                ]),
+              ),
             );
       },
     );
