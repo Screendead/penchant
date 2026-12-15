@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/fan_layout.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
@@ -381,6 +383,81 @@ void main() {
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
     expect(food, 1);
+  });
+
+  testWidgets("under Terminal the fan's hub takes taps only inside itself", (
+    WidgetTester tester,
+  ) async {
+    final List<Vice> vices = <Vice>[
+      fakeVice('coffee', name: 'Coffee'),
+      fakeVice('tea', name: 'Tea'),
+      fakeVice('water', name: 'Water'),
+    ];
+    final Map<String, HabitMark> marks = habitMarks(vices);
+    final List<String> chosen = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.dark, PenchantTheme.byId('terminal')),
+        builder: (BuildContext context, Widget? child) =>
+            SkinHost(child: child!),
+        home: Scaffold(
+          body: Align(
+            alignment: const Alignment(0, 0.8),
+            child: LogButton(
+              habits: <FanHabit>[
+                for (final Vice v in vices) (vice: v, mark: marks[v.id]!),
+              ],
+              onLog: (Vice v, _) => chosen.add(v.name),
+              onRecord: (_) {},
+              onFood: () => chosen.add('food'),
+              onWorkout: () => chosen.add('workout'),
+              onWeight: () => chosen.add('weight'),
+              onSay: () => chosen.add('say'),
+            ),
+          ),
+        ),
+      ),
+    );
+    const int n = 6;
+    Future<void> tapFan(double angle, double radius) async {
+      await tester.tap(find.byType(LogButton));
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final Finder hub = find.byKey(const ValueKey<String>('fan-say-it'));
+      final double scale = tester.getSize(hub).width / 2 / FanGeometry.inner;
+      await tester.tapAt(
+        tester.getCenter(hub) + Offset(cos(angle), sin(angle)) * radius * scale,
+      );
+      for (int i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await tapFan(0, 0);
+    expect(chosen, <String>['say']);
+    // Just past the hub's side, each wedge's own.
+    final List<String> wedges = <String>[
+      'Coffee',
+      'Tea',
+      'Water',
+      'workout',
+      'weight',
+      'food',
+    ];
+    for (int k = 0; k < n; k++) {
+      chosen.clear();
+      await tapFan(wedgeMiddle(k, n), FanGeometry.inner + 3);
+      expect(chosen, <String>[wedges[k]], reason: 'wedge $k');
+    }
+    // Where a square hub's corners reached over the wedges.
+    for (int k = 0; k < 4; k++) {
+      final double angle = pi / 4 + k * pi / 2;
+      chosen.clear();
+      await tapFan(angle, FanGeometry.inner * 1.15);
+      final int slot = wedgeAt(Offset(cos(angle), sin(angle)) * 60, n)!;
+      expect(chosen, <String>[wedges[slot]], reason: 'corner $k');
+    }
   });
 
   testWidgets('the clock stops while every animated layer rests', (

@@ -422,6 +422,17 @@ class _FanPageState extends State<_FanPage>
       ..scale = scale;
     final int n = route.count;
     final TextScaler labels = media.textScaler.clamp(maxScaleFactor: 1.3);
+    // Under a skin with no curves the hub fills the wedges' inner edge, so
+    // its line is theirs: the fan's polygon, its corners the wedges' inner
+    // corners, or round in a fan of fewer than four, which is all arcs.
+    final bool square = skinSquare(context);
+    final int? hubSides = square && n >= 4 ? n : null;
+    final ShapeBorder hub = _hubShape(context, hubSides);
+    // The share of the hub's box its words may take: there, the square
+    // inside the polygon's or circle's inscribed circle.
+    final double face = square
+        ? (hubSides == null ? 1 : cos(pi / hubSides)) / sqrt2
+        : 1;
 
     void close() => Navigator.of(context).maybePop();
 
@@ -509,17 +520,24 @@ class _FanPageState extends State<_FanPage>
               Positioned.fromRect(
                 rect: Rect.fromCircle(
                   center: centre,
-                  radius: (FanGeometry.inner - 6) * scale,
+                  radius: (FanGeometry.inner - (square ? 0 : 6)) * scale,
                 ),
                 child: route.onSay == null
                     ? IgnorePointer(
-                        child: _FanHub(scheme: scheme, colors: colors),
+                        child: _FanHub(
+                          scheme: scheme,
+                          colors: colors,
+                          shape: hub,
+                          face: face,
+                        ),
                       )
                     : FocusTraversalOrder(
                         order: NumericFocusOrder(n - 0.5),
                         child: _SayHub(
                           scheme: scheme,
                           colors: colors,
+                          shape: hub,
+                          face: face,
                           onTap: () {
                             Navigator.of(context).pop();
                             route.onSay!();
@@ -589,7 +607,12 @@ class _FanPageState extends State<_FanPage>
         : null;
     final bool hot = route.hot.value == k;
     // The wedge's own outline and bounds inside the fan's box, for a skin.
-    final Path outline = wedgePath(k, n, scale).shift(Offset(box, box));
+    final Path outline = wedgePath(
+      k,
+      n,
+      scale,
+      straight: skinSquare(context),
+    ).shift(Offset(box, box));
     final Rect bounds = outline.getBounds();
 
     return Positioned.fromRect(
@@ -713,6 +736,9 @@ class _WedgeState extends State<_Wedge> {
     final bool workout = widget.workout;
     // Food, Weight and Workout are drawn alike, in ink: colour means habits.
     final bool ink = food || weight || workout;
+    // A skin with no curves draws each wedge's one line itself, and the
+    // inner edge as a chord to meet the hub's sides.
+    final bool square = skinSquare(context);
     final String name = food
         ? LogButton.food
         : weight
@@ -758,12 +784,15 @@ class _WedgeState extends State<_Wedge> {
               index: index,
               count: count,
               scale: scale,
+              straight: square,
               color: scheme.surface,
             ),
             // Inside the clip, so the detector's mouse region takes no hits
-            // outside the wedge.
+            // outside the wedge. A straight inner edge is painted past the
+            // arc, so there the clip only bounds hits: they stay the arc's.
             child: ClipPath(
               clipper: _WedgeClipper(index, count, scale),
+              clipBehavior: square ? Clip.none : Clip.antiAlias,
               child: FocusableActionDetector(
                 actions: <Type, Action<Intent>>{
                   ActivateIntent: CallbackAction<ActivateIntent>(
@@ -801,6 +830,7 @@ class _WedgeState extends State<_Wedge> {
                       index: index,
                       count: count,
                       scale: scale,
+                      straight: square,
                       fill: habit == null
                           ? scheme.surfaceContainerLow
                           : colors.habit(habit.mark),
@@ -811,7 +841,9 @@ class _WedgeState extends State<_Wedge> {
                           : colors
                                 .habitInk(habit.mark)
                                 .withValues(alpha: colors.bead.rimAlpha),
-                      rimWidth: ink
+                      rimWidth: square
+                          ? 0
+                          : ink
                           ? 1.5
                           : habit == null
                           ? 1
@@ -899,17 +931,24 @@ class _HaloPainter extends CustomPainter {
     required this.index,
     required this.count,
     required this.scale,
+    required this.straight,
     required this.color,
   });
 
   final int index;
   final int count;
   final double scale;
+  final bool straight;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
-    wedgePath(index, count, scale).shift(size.center(Offset.zero)),
+    wedgePath(
+      index,
+      count,
+      scale,
+      straight: straight,
+    ).shift(size.center(Offset.zero)),
     Paint()
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
@@ -925,6 +964,7 @@ class _HaloPainter extends CustomPainter {
   @override
   bool shouldRepaint(_HaloPainter old) =>
       old.color != color ||
+      old.straight != straight ||
       old.scale != scale ||
       old.index != index ||
       old.count != count;
@@ -951,6 +991,7 @@ class _WedgePainter extends CustomPainter {
     required this.index,
     required this.count,
     required this.scale,
+    required this.straight,
     required this.fill,
     required this.rim,
     required this.rimWidth,
@@ -961,6 +1002,7 @@ class _WedgePainter extends CustomPainter {
   final int index;
   final int count;
   final double scale;
+  final bool straight;
   final Color fill;
   final Color rim;
   final double rimWidth;
@@ -974,6 +1016,7 @@ class _WedgePainter extends CustomPainter {
       index,
       count,
       scale,
+      straight: straight,
     ).shift(size.center(Offset.zero));
     canvas.drawPath(path, Paint()..color = fill);
     canvas.save();
@@ -1033,6 +1076,7 @@ class _WedgePainter extends CustomPainter {
       old.rim != rim ||
       old.gap != gap ||
       old.focus != focus ||
+      old.straight != straight ||
       old.scale != scale ||
       old.index != index ||
       old.count != count;
@@ -1074,37 +1118,113 @@ class _SpokesPainter extends CustomPainter {
       old.count != count || old.scale != scale || old.color != color;
 }
 
+// The hub's shape: the theme's circle, or under a skin with no curves a
+// polygon of [sides] (a circle where null) in one line of the wedges' ink.
+ShapeBorder _hubShape(BuildContext context, int? sides) {
+  if (!skinSquare(context)) {
+    return Skin.of(context).circle();
+  }
+  final BorderSide line = BorderSide(
+    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.75),
+    width: 1.2,
+    strokeAlign: BorderSide.strokeAlignCenter,
+  );
+  return sides == null ? CircleBorder(side: line) : _HubBorder(sides, line);
+}
+
+// A regular polygon filling its box's inscribed circle, a corner on each of
+// the fan's spokes (wedgeStart), its side drawn on the edge, over the
+// wedges' own line there.
+class _HubBorder extends ShapeBorder {
+  const _HubBorder(this.sides, this.side);
+
+  final int sides;
+  final BorderSide side;
+
+  Path _polygon(Rect rect, double inset) {
+    final double r = rect.shortestSide / 2 - inset / cos(pi / sides);
+    final Path path = Path();
+    for (int k = 0; k < sides; k++) {
+      final double a = wedgeStart(k, sides);
+      final Offset p = rect.center + Offset(cos(a), sin(a)) * r;
+      k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    return path..close();
+  }
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.width);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      _polygon(rect, 0);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _polygon(rect, side.width);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none) {
+      return;
+    }
+    canvas.drawPath(_polygon(rect, 0), side.toPaint());
+  }
+
+  @override
+  ShapeBorder scale(double t) => _HubBorder(sides, side.scale(t));
+
+  @override
+  bool operator ==(Object other) =>
+      other is _HubBorder && other.sides == sides && other.side == side;
+
+  @override
+  int get hashCode => Object.hash(sides, side);
+}
+
 class _FanHub extends StatelessWidget {
-  const _FanHub({required this.scheme, required this.colors});
+  const _FanHub({
+    required this.scheme,
+    required this.colors,
+    required this.shape,
+    required this.face,
+  });
 
   final ColorScheme scheme;
   final DialColors colors;
+  final ShapeBorder shape;
+  final double face;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: scheme.surfaceContainerLow,
-      shape: Skin.of(context).disc,
-    ),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              formatClock(clock.now()),
-              style: DialTypeScale.monoM.copyWith(color: scheme.onSurface),
-            ),
-            Text(
-              'now',
-              style: DialTypeScale.bodyS.copyWith(
-                fontSize: 10,
-                color: colors.muted,
+    decoration: skinSquare(context)
+        ? ShapeDecoration(color: scheme.surfaceContainerLow, shape: shape)
+        : BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            shape: Skin.of(context).disc,
+          ),
+    child: _hubFace(
+      face,
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                formatClock(clock.now()),
+                style: DialTypeScale.monoM.copyWith(color: scheme.onSurface),
               ),
-            ),
-          ],
+              Text(
+                'now',
+                style: DialTypeScale.bodyS.copyWith(
+                  fontSize: 10,
+                  color: colors.muted,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -1116,11 +1236,15 @@ class _SayHub extends StatelessWidget {
   const _SayHub({
     required this.scheme,
     required this.colors,
+    required this.shape,
+    required this.face,
     required this.onTap,
   });
 
   final ColorScheme scheme;
   final DialColors colors;
+  final ShapeBorder shape;
+  final double face;
   final VoidCallback onTap;
 
   @override
@@ -1129,30 +1253,41 @@ class _SayHub extends StatelessWidget {
     label: LogButton.sayItLabel,
     excludeSemantics: true,
     onTap: onTap,
-    child: Material(
-      color: scheme.surfaceContainerLow,
-      shape: Skin.of(context).circle(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey<String>('fan-say-it'),
-        onTap: onTap,
-        customBorder: Skin.of(context).circle(),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                StrokeIcon(DialGlyph.mic, size: 22, color: scheme.onSurface),
-                Text(
-                  LogButton.sayIt,
-                  style: DialTypeScale.bodyS.copyWith(
-                    fontSize: 10,
-                    color: colors.muted,
-                  ),
+    child: _hitInside(
+      context,
+      shape,
+      Material(
+        color: scheme.surfaceContainerLow,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey<String>('fan-say-it'),
+          onTap: onTap,
+          customBorder: shape,
+          child: _hubFace(
+            face,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    StrokeIcon(
+                      DialGlyph.mic,
+                      size: 22,
+                      color: scheme.onSurface,
+                    ),
+                    Text(
+                      LogButton.sayIt,
+                      style: DialTypeScale.bodyS.copyWith(
+                        fontSize: 10,
+                        color: colors.muted,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1160,6 +1295,24 @@ class _SayHub extends StatelessWidget {
     ),
   );
 }
+
+// The hub's words in the middle [face] of its box, or the whole box at 1.
+Widget _hubFace(double face, Widget child) => face < 1
+    ? Center(
+        child: FractionallySizedBox(
+          widthFactor: face,
+          heightFactor: face,
+          child: child,
+        ),
+      )
+    : child;
+
+// Under a skin with no curves the hub takes touches only inside its own
+// shape: its box's corners would reach over the wedges.
+Widget _hitInside(BuildContext context, ShapeBorder shape, Widget child) =>
+    skinSquare(context)
+    ? ClipPath.shape(shape: shape, clipBehavior: Clip.none, child: child)
+    : child;
 
 class _Hint extends StatelessWidget {
   const _Hint({required this.scheme});
