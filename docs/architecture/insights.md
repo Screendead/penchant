@@ -247,3 +247,8 @@ draw; no card is zero-filled. `buildYearSummary` is a pure fold; the journal com
 `viceActivityRangeProvider(insightsRange(today))` key Insights reads, so opening it costs no second read. A journal
 begun mid-year says "Since <day>"; nothing is stored or sent. The dial draws round once over 1.6 s when its card first
 shows; under reduce motion it fades in over 150 ms (`AnimationBehavior.preserve`).
+
+**The trace** (Diagnostics' Insights section, `diagnostics.md`). A new gate in `what_follows.dart` goes through
+`_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new family
+is timed with `insightsStage` and joins `InsightsRecorder.alongside`. The recorder is only ever written: the engine
+never reads it, and `test/insights/insights_trace_test.dart` compares a traced report with an untraced one.

@@ -101,4 +101,43 @@ State only sections (`lib/diagnostics/state_sections.dart`):
   how many finished and are put off.
 - `events`: the log as its file holds it.
 
-**The console** has a place on the page and no probes yet.
+**The Insights trace** (section `insights`, `lib/diagnostics/insights_trace_section.dart`; engine side pure Dart in
+`lib/insights/insights_trace.dart` and `insights_recorder.dart`). Collecting it runs the engine again, traced, in
+another isolate, on what the page last ran it on (`InsightsSession.lastInputs`, set wherever the page takes a
+result); a launch that has not opened Insights starts its reads and waits up to 20 s for the view to settle, else
+`status` says why (`signedOut`, `notLoaded`, `notRun`). Nothing of it is kept.
+
+- No result changes. While `recordInsights` runs, a zone holds an `InsightsRecorder`, and the engine writes into it
+  and never reads it: each comparison's `_Judged` takes down every gate it meets (`check`, which returns the gate's
+  own boolean) and notes the level, widening, covariates and estimate; `computeInsights` times each family
+  (`insightsStage`) and hands over its day-after and hours-after comparisons before and after the false-discovery step
+  with every other family's count of p-values. Outside a traced run `insightsRecorder` is null and nothing is kept.
+  `test/insights/insights_trace_test.dart` checks a traced run's report against an untraced one, byte for byte through
+  the report codec; on adding the recorder the reports of seven synthetic journals were also compared byte for byte
+  with the engine from before it.
+- Each comparison of the page's family (`comparisons`, in the family's order): habit id and alias, measure, kind, lag,
+  window, cut, step, days, with and without days; every gate as `{gate, pass, value, limit}` (`pass` null for a note)
+  and `stoppedAt`, the first that failed (the days and each side's days are checked together, so all three are taken
+  down); the engine's verdict and refusal reason (and hours-after's shortfall, the habit it is entangled with); estimate,
+  interval, p-value, the bootstrap's verdict (`passed`, `failed`, `noBlocks`, `notReached`); for the minutes of sleep,
+  the same-bedtime run's gates; the false-discovery line and whether it kept the comparison; the size against the
+  outcome's floor; `status` (`shown`, `refused`, `chance`, `tooSmall`, `hiddenBySlopeOrLine`), whether it is the refusal
+  the page gives for its habit, and experiment eligibility: for a finding shown, the plan or the first gate that stops
+  one, exactly as its card composes them (`experimentCardBlock`, then `experimentOffers`, the why-not functions), else
+  `notShown` with the kind's own block (`experimentKindBlock`). Hours-after gates are read from its result (days with,
+  days without, the interval). The other twelve families give one row per comparison from their results (`families`:
+  ids, counts, estimate, interval, p-value, verdict), not their gates.
+- Also: the window, coverage per stream (each habit's entries, days, first and last day; each outcome's days; Health
+  samples; calendar events, place stays, tagged days, check-ins; conditions held fixed), each stage's milliseconds,
+  the false-discovery step (q, family size, each family's p-values, the line, how many it kept), the report's counts
+  and floors, what the top of Insights says about experiments (`experimentOutlook`), `sameAsShown` (the page's report
+  from the same inputs, byte for byte) and `withHoursAfter`.
+- Names. In State only a habit is `habit n` by its place in the habit list (creation order, archived included; one not
+  in it `other habit n`), and a trigger or day-note tag, which may be free text, `tag n`. A full bundle adds
+  `habitNames` and shows tags as written, and the raw means of each side.
+
+**The console** has a place on the page and no probes yet. Its Insights data: `insightsTraceOf(DiagContext)` gives the
+JSON above, `insightsTraceTables` flattens it into `insights_comparisons`, `insights_gates`, `insights_families`,
+`insights_stages` and `insights_coverage` (cells only null, numbers, booleans or strings), and `explainExperiments` is
+the probe "explain experiments": what the top of Insights says, then each finding shown with its plan or blocking
+gate.

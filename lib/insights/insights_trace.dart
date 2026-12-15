@@ -73,6 +73,15 @@ class ComparisonTrace {
       ? 'tooSmall'
       : 'hiddenBySlopeOrLine';
 
+  /// The first gate it failed; null for a finding. Gates checked together
+  /// (the days, and the days on each side) are all taken down.
+  String? get stoppedAt {
+    for (final TraceGate g in gates) {
+      if (g.pass == false) return g.gate;
+    }
+    return null;
+  }
+
   /// Why the page does not show it; null when it does.
   String? get reason => switch (status) {
     'shown' => null,
@@ -501,6 +510,7 @@ Map<String, Object?> _comparison(
         'interval': _interval(r.raw!.interval),
       },
     'gates': <Object?>[for (final TraceGate g in c.gates) _gate(g)],
+    'stoppedAt': c.stoppedAt,
     'engine': switch (r) {
       HabitFinding() => 'finding',
       HabitRefusal(:final RefusalReason reason) => reason.name,
