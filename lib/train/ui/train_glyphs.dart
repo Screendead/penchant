@@ -76,6 +76,13 @@ enum TrainGlyph {
     'M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 '
         '1.5z',
     'M12 6.5v13',
+  ]),
+  // The mood wheel: a ring cut into wedges about a hub.
+  mood(<String>[
+    'M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17z',
+    'M12 9a3 3 0 110 6 3 3 0 010-6z',
+    'M12 3.5V9M18.6 6.7l-4.3 3.4M20.3 14l-5.4-1.2M15.7 19.6L13.3 14.7'
+        'M8.3 19.6l2.4-4.9M3.7 14l5.4-1.2M5.4 6.7l4.3 3.4',
   ]);
 
   const TrainGlyph(this.paths);

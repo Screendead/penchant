@@ -27,6 +27,9 @@ typedef FanHabit = ({Vice vice, HabitMark mark});
 /// A disc, for the bar and the narrow rail, or a pill with its word.
 enum LogButtonLook { disc, pill }
 
+// The fan's wedges that log something other than a habit, drawn in ink.
+enum _Extra { workout, weight, mood, food }
+
 // The app's one Log button: a tap opens a fan of the habits, then Workout and
 // Food. A tap on a habit's wedge logs one now, a hold opens the record dialog
 // with that habit, and a press on the button dragged onto a wedge logs it on
@@ -41,6 +44,7 @@ class LogButton extends StatefulWidget {
     this.onWorkout,
     this.onSay,
     this.onWeight,
+    this.onMood,
     this.look = LogButtonLook.disc,
   });
 
@@ -53,6 +57,8 @@ class LogButton extends StatefulWidget {
   final VoidCallback? onSay;
   // Opens the weigh-in sheet from a wedge before Food; null leaves it out.
   final VoidCallback? onWeight;
+  // Opens the mood wheel from a wedge before Food; null leaves it out.
+  final VoidCallback? onMood;
   // [from] is where the bead leaves from, in global coordinates.
   final void Function(Vice vice, Offset from) onLog;
   // Opens the record dialog, with [vice] chosen when there is one.
@@ -71,6 +77,8 @@ class LogButton extends StatefulWidget {
   static const String workoutLabel = 'Log a workout';
   static const String weight = 'Weight';
   static const String weightLabel = 'Log a weigh-in';
+  static const String mood = 'Mood';
+  static const String moodLabel = 'Log how you feel';
   static const String word = 'Log';
 
   @override
@@ -88,7 +96,8 @@ class _LogButtonState extends State<LogButton> {
   bool get _foodOnly =>
       widget.habits.isEmpty &&
       widget.onWorkout == null &&
-      widget.onWeight == null;
+      widget.onWeight == null &&
+      widget.onMood == null;
 
   Rect _anchor() {
     final RenderBox box = context.findRenderObject()! as RenderBox;
@@ -112,6 +121,7 @@ class _LogButtonState extends State<LogButton> {
       onWorkout: widget.onWorkout,
       onSay: widget.onSay,
       onWeight: widget.onWeight,
+      onMood: widget.onMood,
     );
     _fan = fan;
     Navigator.of(context).push(fan).whenComplete(() {
@@ -176,6 +186,8 @@ class _LogButtonState extends State<LogButton> {
           const CustomSemanticsAction(label: LogButton.workoutLabel): onWorkout,
         if (widget.onWeight case final VoidCallback weigh)
           const CustomSemanticsAction(label: LogButton.weightLabel): weigh,
+        if (widget.onMood case final VoidCallback mood)
+          const CustomSemanticsAction(label: LogButton.moodLabel): mood,
         const CustomSemanticsAction(label: LogButton.foodLabel): widget.onFood,
       },
       child: FocusableActionDetector(
@@ -260,9 +272,20 @@ class _FanRoute extends PopupRoute<void> {
     this.onWorkout,
     this.onSay,
     this.onWeight,
-  }) : slots = fanSlots(
+    this.onMood,
+  }) : extras = <_Extra>[
+         if (onWorkout != null) _Extra.workout,
+         if (onWeight != null) _Extra.weight,
+         if (onMood != null) _Extra.mood,
+         _Extra.food,
+       ],
+       slots = fanSlots(
          habits,
-         others: 1 + (onWorkout == null ? 0 : 1) + (onWeight == null ? 0 : 1),
+         others:
+             1 +
+             (onWorkout == null ? 0 : 1) +
+             (onWeight == null ? 0 : 1) +
+             (onMood == null ? 0 : 1),
        );
 
   final Rect anchor;
@@ -274,19 +297,24 @@ class _FanRoute extends PopupRoute<void> {
   final VoidCallback? onWorkout;
   final VoidCallback? onSay;
   final VoidCallback? onWeight;
+  final VoidCallback? onMood;
   final ValueNotifier<int?> hot = ValueNotifier<int?>(null);
 
-  // The habits, More when there are others, Workout, Weight, then Food.
-  int get count =>
-      slots.shown.length +
-      (slots.more ? 1 : 0) +
-      (onWorkout == null ? 0 : 1) +
-      (onWeight == null ? 0 : 1) +
-      1;
-  bool isFood(int slot) => slot == count - 1;
-  bool isWeight(int slot) => onWeight != null && slot == count - 2;
-  bool isWorkout(int slot) =>
-      onWorkout != null && slot == count - (onWeight == null ? 2 : 3);
+  // The wedges after the habits and More, in order: Workout, Weight, Mood,
+  // then Food.
+  final List<_Extra> extras;
+
+  int get count => slots.shown.length + (slots.more ? 1 : 0) + extras.length;
+
+  _Extra? extraAt(int slot) {
+    final int k = slot - (count - extras.length);
+    return k >= 0 && k < extras.length ? extras[k] : null;
+  }
+
+  bool isFood(int slot) => extraAt(slot) == _Extra.food;
+  bool isWeight(int slot) => extraAt(slot) == _Extra.weight;
+  bool isWorkout(int slot) => extraAt(slot) == _Extra.workout;
+  bool isMood(int slot) => extraAt(slot) == _Extra.mood;
 
   // Set by the page once laid out: the fan's centre and scale, globally.
   Offset centre = Offset.zero;
@@ -304,6 +332,8 @@ class _FanRoute extends PopupRoute<void> {
     }
     if (isFood(slot)) {
       onFood();
+    } else if (isMood(slot)) {
+      onMood!();
     } else if (isWeight(slot)) {
       onWeight!();
     } else if (isWorkout(slot)) {
@@ -563,9 +593,8 @@ class _FanPageState extends State<_FanPage>
                       ),
                       child: Material(
                         color: scheme.surfaceContainerLow,
-                        shape: Skin.of(
-                          context,
-                        ).pill(BorderSide(color: colors.line)),
+                        shape: Skin.of(context)
+                            .pill(BorderSide(color: colors.line)),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: close,
@@ -645,6 +674,8 @@ class _FanPageState extends State<_FanPage>
             count: n,
             label: route.isFood(k)
                 ? 'food'
+                : route.isMood(k)
+                ? 'mood'
                 : route.isWeight(k)
                 ? 'weight'
                 : route.isWorkout(k)
@@ -654,6 +685,8 @@ class _FanPageState extends State<_FanPage>
               key: ValueKey<String>(
                 'fan-wedge-${route.isFood(k)
                     ? 'food'
+                    : route.isMood(k)
+                    ? 'mood'
                     : route.isWeight(k)
                     ? 'weight'
                     : route.isWorkout(k)
@@ -661,6 +694,7 @@ class _FanPageState extends State<_FanPage>
                     : habit?.vice.id ?? 'more'}',
               ),
               food: route.isFood(k),
+              mood: route.isMood(k),
               weight: route.isWeight(k),
               workout: route.isWorkout(k),
               index: k,
@@ -694,11 +728,13 @@ class _Wedge extends StatefulWidget {
     required this.onTap,
     required this.onHold,
     this.food = false,
+    this.mood = false,
     this.weight = false,
     this.workout = false,
   });
 
   final bool food;
+  final bool mood;
   final bool weight;
   final bool workout;
   final int index;
@@ -732,15 +768,19 @@ class _WedgeState extends State<_Wedge> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final Vice? vice = habit?.vice;
     final bool food = widget.food;
+    final bool mood = widget.mood;
     final bool weight = widget.weight;
     final bool workout = widget.workout;
-    // Food, Weight and Workout are drawn alike, in ink: colour means habits.
-    final bool ink = food || weight || workout;
+    // Food, Mood, Weight and Workout are drawn alike, in ink: colour means
+    // habits.
+    final bool ink = food || mood || weight || workout;
     // A skin with no curves draws each wedge's one line itself, and the
     // inner edge as a chord to meet the hub's sides.
     final bool square = skinSquare(context);
     final String name = food
         ? LogButton.food
+        : mood
+        ? LogButton.mood
         : weight
         ? LogButton.weight
         : workout
@@ -768,6 +808,8 @@ class _WedgeState extends State<_Wedge> {
               ? LogButton.weightLabel
               : food
               ? LogButton.foodLabel
+              : mood
+              ? LogButton.moodLabel
               : workout
               ? LogButton.workoutLabel
               : vice == null
@@ -858,9 +900,8 @@ class _WedgeState extends State<_Wedge> {
                           height: 120,
                           width: width,
                           child: MediaQuery(
-                            data: MediaQuery.of(
-                              context,
-                            ).copyWith(textScaler: labels),
+                            data: MediaQuery.of(context)
+                                .copyWith(textScaler: labels),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
@@ -870,6 +911,8 @@ class _WedgeState extends State<_Wedge> {
                                     child: TrainIcon(
                                       food
                                           ? TrainGlyph.food
+                                          : mood
+                                          ? TrainGlyph.mood
                                           : weight
                                           ? TrainGlyph.scale
                                           : TrainGlyph.dumbbell,
