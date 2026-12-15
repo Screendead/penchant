@@ -66,3 +66,26 @@ touched band), `ink` 4.5:1 on those and on `wash` (the family as text), `wash` t
 text at 4.5:1. A new theme needs nothing here. `test/mood/mood_palette_test.dart` holds every theme in every
 brightness to those floors, keeps every fill and ink at least 0.06 in OKLab from every habit colour and ink (habit
 colours mean habits only), and the families 0.03 apart.
+
+**The coach** (`docs/fitness/coach-contract.md`, "What is sent"; `train11`). "Share my mood and what drives it" in
+Coach's settings (`coachState.seesMood`, `moodWords`, `coachMoodWords` 1), off by default and shown only while the
+preview is on (it keeps its value while hidden). Its words name exactly what goes: for each of the last 14 days with a
+log, the count, mean pleasantness and energy (`lib/mood/mood_point.dart`: a feeling's word's coordinates, else its
+family's; a mixed log the mean of both), up to three vocabulary ids and the share prompted (`coachMoodDays`,
+`lib/train/coach/coach_mood.dart`). Never times, about tags, touches, linked entries, odds or misses. Words 2 will add
+what drives it, asked again before it goes.
+
+**Apple Health** (`lib/mood/state_of_mind.dart`, `state_of_mind_sync.dart`, `mood_health_settings.dart`). Settings ›
+Preview › "Write moods to Apple Health", under Mood while it is on, iPhone on iOS 18+ only (`stateOfMindAvailable`),
+off by default, per device and user in shared_preferences `healthStateOfMind.<uid>`. Turning it on asks Health for
+State of Mind write access alone (`requestMoodWrite`); a refusal leaves it off and says where to change it. Off asks
+once whether to remove what was written (`deleteMoods`, own samples only). Each log becomes one `HKStateOfMind`:
+valence the log's pleasantness; `today` a daily mood placed on the day it describes (23:59 when written after it),
+`now` a momentary emotion at its time; labels from `stateOfMindLabels` (each id's nearest of Apple's 38, Claude's
+mapping; ids with no fair match write none); associations only for `work` (work), `training` (fitness) and `body`
+(health). Energy, strength, the word and habits never go. Sync identifier `penchant.mood.<id>`, version the device
+clock in ms. `stateOfMindSyncProvider` (kept by `MyApp`) keeps the last 7 days' logs in step while the app runs: new
+and edited logs are written, a log gone from the window (Undo) or turned "can't say" is removed; memory only, so each
+launch rewrites the window once. A log deleted while the app is closed, or older than the window, keeps its sample.
+`HealthDays.moodWrite` refuses malformed arguments (`tools/health-days.test.sh`), and the mood read skips Penchant's
+own samples (`insights.md`).

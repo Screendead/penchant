@@ -63,9 +63,8 @@ List<CoachMoodDay> coachMoodDays(Iterable<Mood> moods, DateTime today) {
       dayKey(addDays(last, -i)): addDays(last, -i),
   };
   final Map<String, List<Mood>> byDay = <String, List<Mood>>{};
-  final List<Mood> sorted =
-      moods.where((Mood m) => m.log != null).toList()
-        ..sort((Mood a, Mood b) => a.at.compareTo(b.at));
+  final List<Mood> sorted = moods.where((Mood m) => m.log != null).toList()
+    ..sort((Mood a, Mood b) => a.at.compareTo(b.at));
   for (final Mood m in sorted) {
     if (days.containsKey(m.dayKeyOf)) {
       (byDay[m.dayKeyOf] ??= <Mood>[]).add(m);
@@ -98,15 +97,13 @@ CoachMoodDay _day(DateTime day, List<Mood> moods) {
       final int byCount = named[b]!.compareTo(named[a]!);
       return byCount != 0 ? byCount : order.indexOf(a) - order.indexOf(b);
     });
-  double mean(double Function(MoodPoint) of) =>
-      _round(points.map(of).reduce((double a, double b) => a + b) /
-          points.length);
+  double mean(double Function(MoodPoint) of) => _round(
+    points.map(of).reduce((double a, double b) => a + b) / points.length,
+  );
   return CoachMoodDay(
     day: day,
     logs: moods.length,
-    pleasantness: points.isEmpty
-        ? null
-        : mean((MoodPoint p) => p.pleasantness),
+    pleasantness: points.isEmpty ? null : mean((MoodPoint p) => p.pleasantness),
     energy: points.isEmpty ? null : mean((MoodPoint p) => p.energy),
     words: words.take(moodDayWords).toList(),
     prompted: (prompted / moods.length * 100).roundToDouble() / 100,

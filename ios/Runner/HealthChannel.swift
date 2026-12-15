@@ -135,8 +135,10 @@ enum HealthChannel {
     return types
   }
 
-  // The only types Penchant writes, never in readTypes: Insights must not
-  // read its own entries back as a Health outcome.
+  // The quantity types Penchant writes, never in readTypes: Insights must not
+  // read its own entries back as a Health outcome. State of Mind, the one
+  // written type that is also read, is filtered by source on the read
+  // (HealthDays.ownMood) instead.
   private static func writeType(_ kind: String) -> (type: HKQuantityType, unit: HKUnit)? {
     switch kind {
     case "alcohol": return (HKQuantityType(.numberOfAlcoholicBeverages), .count())
@@ -146,6 +148,82 @@ enum HealthChannel {
   }
 
   private static let habitKey = "PenchantHabit"
+
+  @available(iOS 18.0, *)
+  private static func stateOfMindLabel(_ name: String) -> HKStateOfMind.Label? {
+    switch name {
+    case "amazed": return .amazed
+    case "amused": return .amused
+    case "angry": return .angry
+    case "anxious": return .anxious
+    case "ashamed": return .ashamed
+    case "brave": return .brave
+    case "calm": return .calm
+    case "content": return .content
+    case "disappointed": return .disappointed
+    case "discouraged": return .discouraged
+    case "disgusted": return .disgusted
+    case "embarrassed": return .embarrassed
+    case "excited": return .excited
+    case "frustrated": return .frustrated
+    case "grateful": return .grateful
+    case "guilty": return .guilty
+    case "happy": return .happy
+    case "hopeless": return .hopeless
+    case "irritated": return .irritated
+    case "jealous": return .jealous
+    case "joyful": return .joyful
+    case "lonely": return .lonely
+    case "passionate": return .passionate
+    case "peaceful": return .peaceful
+    case "proud": return .proud
+    case "relieved": return .relieved
+    case "sad": return .sad
+    case "scared": return .scared
+    case "stressed": return .stressed
+    case "surprised": return .surprised
+    case "worried": return .worried
+    case "annoyed": return .annoyed
+    case "confident": return .confident
+    case "drained": return .drained
+    case "hopeful": return .hopeful
+    case "indifferent": return .indifferent
+    case "overwhelmed": return .overwhelmed
+    case "satisfied": return .satisfied
+    default: return nil
+    }
+  }
+
+  @available(iOS 18.0, *)
+  private static func stateOfMindAssociation(_ name: String) -> HKStateOfMind.Association? {
+    switch name {
+    case "work": return .work
+    case "fitness": return .fitness
+    case "health": return .health
+    default: return nil
+    }
+  }
+
+  // Deletes the State of Mind samples this app saved that match predicate,
+  // when it may write them; nothing to do below iOS 18 or without access.
+  private static func deleteOwnMoods(_ predicate: NSPredicate?, _ result: @escaping FlutterResult) {
+    guard #available(iOS 18.0, *) else {
+      result(nil)
+      return
+    }
+    let type = HKSampleType.stateOfMindType()
+    guard store.authorizationStatus(for: type) == .sharingAuthorized else {
+      result(nil)
+      return
+    }
+    let own = HKQuery.predicateForObjects(from: HKSource.default())
+    let match = predicate.map { NSCompoundPredicate(andPredicateWithSubpredicates: [$0, own]) } ?? own
+    store.deleteObjects(of: type, predicate: match) { _, _, error in
+      DispatchQueue.main.async {
+        if let error { result(flutterError(error)) } else { result(nil) }
+      }
+    }
+  }
 
   // HealthKit deletes only samples this app saved; the source predicate says
   // so outright. Types never allowed are skipped, since deleting needs share
@@ -235,6 +313,61 @@ enum HealthChannel {
           return
         }
         deleteOwn(HKQuery.predicateForObjects(withMetadataKey: habitKey, allowedValues: [habit]), result)
+      case "stateOfMindAvailable":
+        if #available(iOS 18.0, *) { result(true) } else { result(false) }
+      case "requestMoodWrite":
+        guard #available(iOS 18.0, *) else {
+          result(false)
+          return
+        }
+        let type = HKSampleType.stateOfMindType()
+        store.requestAuthorization(toShare: [type], read: []) { _, error in
+          DispatchQueue.main.async {
+            if let error {
+              result(FlutterError(code: "authorization-failed", message: error.localizedDescription, details: nil))
+            } else {
+              result(store.authorizationStatus(for: type) == .sharingAuthorized)
+            }
+          }
+        }
+      case "writeMood":
+        guard #available(iOS 18.0, *) else {
+          result(false)
+          return
+        }
+        guard let mood = HealthDays.moodWrite(call.arguments) else {
+          result(FlutterError(code: "bad-arguments", message: "writeMood takes a well-formed mood", details: nil))
+          return
+        }
+        let type = HKSampleType.stateOfMindType()
+        guard store.authorizationStatus(for: type) == .sharingAuthorized else {
+          result(false)
+          return
+        }
+        // A sample with this sync identifier and a lower version is replaced.
+        let sample = HKStateOfMind(
+          date: mood.at, kind: mood.daily ? .dailyMood : .momentaryEmotion, valence: mood.valence,
+          labels: mood.labels.compactMap(stateOfMindLabel),
+          associations: mood.associations.compactMap(stateOfMindAssociation),
+          metadata: [
+            HKMetadataKeySyncIdentifier: mood.syncID,
+            HKMetadataKeySyncVersion: NSNumber(value: mood.version),
+          ])
+        store.save(sample) { success, error in
+          DispatchQueue.main.async {
+            if let error { result(flutterError(error)) } else { result(success) }
+          }
+        }
+      case "deleteMood":
+        let syncID = (call.arguments as? [String: Any])?["syncID"]
+        guard HealthDays.isID(syncID, HealthDays.moodPrefix), let syncID = syncID as? String else {
+          result(FlutterError(code: "bad-arguments", message: "deleteMood takes syncID", details: nil))
+          return
+        }
+        deleteOwnMoods(
+          HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [syncID]), result)
+      case "deleteMoods":
+        deleteOwnMoods(nil, result)
       case "requestAuthorization":
         // Completes the same way whether the person allowed or refused each
         // type: HealthKit does not tell an app that read access was denied.
@@ -705,7 +838,14 @@ enum HealthChannel {
           finish([], nil)
           return
         }
-        let logs = (samples ?? []).compactMap { $0 as? HKStateOfMind }.map {
+        // Penchant's own samples are left out: its mood logs stay in the
+        // journal, and read back from Health they would count twice.
+        let app = HKSource.default().bundleIdentifier
+        let logs = (samples ?? []).compactMap { $0 as? HKStateOfMind }.filter {
+          !HealthDays.ownMood(
+            source: $0.sourceRevision.source.bundleIdentifier, app: app,
+            syncID: $0.metadata?[HKMetadataKeySyncIdentifier] as? String)
+        }.map {
           (at: $0.startDate, daily: $0.kind == .dailyMood, valence: $0.valence)
         }
         finish(HealthDays.moodRows(logs, metric: moodMetric, start: start, end: end, calendar), error)
