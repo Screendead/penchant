@@ -33,6 +33,8 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write_sync.dart';
+import 'package:tracker/mood/mood_prompts.dart';
+import 'package:tracker/mood/mood_wheel_seam.dart';
 import 'package:tracker/mood/state_of_mind_sync.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/household/household_food_providers.dart';
@@ -162,6 +164,7 @@ void startApp() {
             ...keyServiceOverrides,
             appLockSavedProvider.overrideWithValue(saved[0] as bool),
             savedThemeProvider.overrideWithValue(theme),
+            moodWheelOpenerProvider.overrideWithValue(openPromptedMoodWheel),
           ],
           // Every provider reaches Firebase when first read, and nothing
           // reads one until MyApp builds, after Firebase has started.

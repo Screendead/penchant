@@ -148,8 +148,9 @@ class MoodPromptRequest {
 typedef MoodWheelOpener =
     Future<void> Function(BuildContext context, MoodPromptRequest request);
 
-/// The wheel's way in, set where the wheel is built. Until then nothing is
-/// asked: a prompt with no wheel to show would only be a silence.
+/// The wheel's way in: the app sets `openPromptedMoodWheel` at its root, and
+/// a test sets its own. Unset, nothing is asked: a prompt with no wheel to
+/// show would only be a silence.
 final moodWheelOpenerProvider = Provider<MoodWheelOpener?>((Ref ref) => null);
 
 /// Whether prompts are drawn: Mood on in Preview, and a wheel to open.

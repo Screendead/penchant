@@ -147,8 +147,10 @@ wheel after the urge question is answered and no new notification exists. Turnin
 are off (`offerCheckIns`). Beside them an estimate of when findings could show: prompts a week (logs in the last 7
 days at the entry odds, plus check-ins), 60% answered, against 150 answered, never under 6 weeks
 (`moodFindingsEstimate`); a guess, and labelled one.
-- Nothing is asked until a wheel exists: `moodWheelOpenerProvider` is null until the wheel's part sets it, and
-  `moodPromptsActiveProvider` (Mood on and a wheel to open) gates every prompt.
+- The app's root sets `moodWheelOpenerProvider` to `openPromptedMoodWheel` (`lib/mood/mood_wheel_seam.dart`: the
+  wheel opened `MoodOpening.prompted` at the prompt's id, an entry's about its habit and linked to it); it is null in
+  tests that set none, and `moodPromptsActiveProvider` (Mood on and a wheel to open) gates every prompt. An entry
+  recorded with feelings from its own sheet is not prompted again.
 - Odds: an entry prompt stores 1 or 1/3; a check-in's mood prompt stores the chance its minute was the one drawn in
   its block of the window (prompts a day over the window's minutes), since the draw is uniform within each block.
 - The ledger (`MoodPromptLedger`, shared_preferences `moodPrompts.ledger`, this device, forgotten at sign-out) holds
