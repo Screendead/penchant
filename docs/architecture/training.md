@@ -778,7 +778,9 @@ the coach's `kitchen_use` and `cooked` use. Alone, the plan and items are plain 
 settled in the background, so they queue offline. In a household it is the coach's `cooked` transaction
 (`cookInHousehold`, `via: person`), so a meal cooked once for both is taken once: the second phone, or a coach after
 it, finds the mark and takes nothing; its uses join the member's summary as the coach's do. That transaction needs a
-connection: offline in a household the meal is logged and the kitchen and mark are left, and the bar says so. Undo
+connection: offline in a household (`offlineProvider`, so none is started) the meal is logged and the kitchen and mark
+are left, and the bar says so. The kitchen is read before the sheet closes; with no copy loaded nothing is taken or
+marked. Undo
 removes the log and puts back what each item gave (`putBack`: the item as it was when nothing changed it since, else
 the amount added, made again when gone), and unmarks the meal while the mark is still this tap's (`uncookInHousehold`
 in a household; the summary's uses go too). The row and the meal sheet then read "Had at 13:05", matched by name
