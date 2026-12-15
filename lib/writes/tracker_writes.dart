@@ -779,7 +779,8 @@ class TrackerWrites {
   // silence is written later, never over a log. A prompt's log or silence is
   // created no earlier than the prompt, so [since] is the earliest prompt.
   Future<Set<String>?> moodIDsSince(String ownerID, DateTime since) async {
-    final Query<Map<String, dynamic>> query = _moods
+    final Query<Map<String, dynamic>> query = _firestore
+        .collection('moods')
         .where('ownerID', isEqualTo: ownerID)
         .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
         .orderBy('createdAt', descending: true);
