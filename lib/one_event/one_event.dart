@@ -91,7 +91,8 @@ abstract interface class OneEvent {
   });
 
   /// [meal] eaten again now, or at [at]: each item counts as its food does, or
-  /// as it did then where the food does not say.
+  /// as it did then where the food does not say. Only its text and items are
+  /// read, so "I had this" logs a planned meal through it too.
   Future<LoggedEvent> logAgain(MealEntry meal, {DateTime? at});
 
   /// The food entry [entry] was: another, or with no [food] none. Null when

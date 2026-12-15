@@ -115,12 +115,12 @@ class FirestoreMealPlanStore implements MealPlanStore {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .asyncMap(
-          (QuerySnapshot<Map<String, dynamic>> snapshot) async =>
-              planByWeek(<LoggedMealPlan>[
-                for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                    in snapshot.docs)
-                  ?await _open(opener, doc.id, doc.data()),
-              ]),
+          (QuerySnapshot<Map<String, dynamic>> snapshot) async => planByWeek(
+            await opener.openSnapshot(
+              snapshot.docs,
+              (String id, Map<String, dynamic> data) => _open(opener, id, data),
+            ),
+          ),
         );
   }
 
@@ -136,7 +136,7 @@ class FirestoreMealPlanStore implements MealPlanStore {
     return LoggedMealPlan(
       plan,
       id: id,
-      storedTicks: await _ticks(id, data[ticksField]),
+      storedTicks: await _ticks(opener, id, data[ticksField]),
       createdAt: switch (data['createdAt']) {
         final Timestamp t => t.toDate(),
         _ => plan.weekStart,
@@ -145,16 +145,15 @@ class FirestoreMealPlanStore implements MealPlanStore {
   }
 
   // Ticks that will not open are none: they only ever save a few taps.
-  Future<ShoppingTicks?> _ticks(String id, Object? envelope) async {
-    final FieldSealer? sealer = _sealer;
-    if (envelope is! Blob || sealer is! FileSealer) return null;
+  Future<ShoppingTicks?> _ticks(
+    SealedOpener opener,
+    String id,
+    Object? envelope,
+  ) async {
+    if (envelope is! Blob || _sealer is! FileSealer) return null;
     try {
       return ShoppingTicks.fromJson(
-        await openStateFile(
-          sealer as FileSealer,
-          envelope.bytes,
-          context: ticksContext(id),
-        ),
+        await opener.openBesideFile(envelope.bytes, context: ticksContext(id)),
       );
     } on Object catch (e, stack) {
       reportError(e, stack, context: 'while opening a plan\'s ticks');
@@ -303,5 +302,41 @@ final Provider<AsyncValue<List<LoggedMealPlan>>> mealPlansProvider =
       return watchForSignedInUser(
         ref,
         (String uid) => mealPlansForUserProvider((uid: uid, since: since)),
+      );
+    });
+
+/// How far back the cookbook reads: a year of plans, one document a week.
+const int cookbookWeeks = 52;
+
+/// [mealPlanStoreProvider]'s store, but a household's is an instance of its
+/// own: a household store's writes check the `rev` its last watch saw, which
+/// the book's wider watch must not stand in for.
+final Provider<MealPlanStore> _cookbookStoreProvider =
+    Provider.autoDispose<MealPlanStore>(
+      (Ref ref) => switch (ref.watch(mealPlanStoreProvider)) {
+        final HouseholdMealPlanStore h => HouseholdMealPlanStore(
+          ref.watch(householdRemoteProvider),
+          h.household,
+        ),
+        final MealPlanStore other => other,
+      },
+    );
+
+final _cookbookPlansForUserProvider = StreamProvider.autoDispose
+    .family<List<LoggedMealPlan>, ({String uid, DateTime since})>(
+      retry: firestoreRetry,
+      (ref, key) => ref.watch(_cookbookStoreProvider).watch(key.uid, key.since),
+    );
+
+/// The plans of the last [cookbookWeeks] weeks to this one, one a week,
+/// oldest first, for the cookbook.
+final Provider<AsyncValue<List<LoggedMealPlan>>> cookbookPlansProvider =
+    Provider.autoDispose<AsyncValue<List<LoggedMealPlan>>>((ref) {
+      final DateTime today = ref.watch(todayProvider);
+      final DateTime monday = addDays(today, -(today.weekday - 1));
+      final DateTime since = addDays(monday, -7 * cookbookWeeks);
+      return watchForSignedInUser(
+        ref,
+        (String uid) => _cookbookPlansForUserProvider((uid: uid, since: since)),
       );
     });

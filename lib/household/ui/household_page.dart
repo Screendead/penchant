@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/design/ink_art.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart' show coachStoreProvider;
 import 'package:tracker/train/food/food.dart';
@@ -244,6 +246,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
   List<Widget> _none(BuildContext context) {
     final bool hasKey = ref.watch(householdJournalKeyProvider) != null;
     return <Widget>[
+      InkEmpty(art: InkArt.house, wash: TrainColors.of(context).leaf.wash),
       const _Lead(HouseholdCopy.intro),
       const SizedBox(height: DialSpace.l),
       FilledButton(

@@ -695,6 +695,19 @@ class MealPlan {
   /// `partnerKcal`; [kcal] is the planner's own).
   final Map<String, int> kcals;
 
+  /// The index in [day]'s meals of the cooked meal at [slot] named [name]
+  /// (case and spacing ignored), or -1.
+  static int cookedAt(PlanDay day, MealSlot slot, String name) =>
+      day.meals.indexWhere(
+        (PlannedMeal m) =>
+            m.cooked && m.slot == slot && sameName(m.name) == sameName(name),
+      );
+
+  /// This plan with the meal at [index] of [day]'s meals marked [made], or
+  /// unmarked with none.
+  MealPlan withMade(PlanDay day, int index, MealMade? made) =>
+      withMeal(day, index, day.meals[index].copyWith(made: () => made));
+
   /// Whether any part is a household plan's.
   bool get shared =>
       kcals.isNotEmpty ||

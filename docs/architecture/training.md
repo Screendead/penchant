@@ -168,6 +168,12 @@ steps through a step's moves. With animations disabled or `animate: false` it sh
 `ExerciseFigureFrame` paints one frame. `test/train_figures_render_test.dart` pumps every id across its loop and,
 given `RENDER_DIR`, writes a contact sheet (light and dark), a four-frame strip per id and `drift.txt` (how far each
 hand and foot moves over its loop): look at those after changing a pose, since a wrong pose passes every test.
+Every catalogued exercise has a drawing of its own, not `generic` (`test/train_figure_match_test.dart`). A stored step
+this build has no entry for (a newer build's id, a retired one) is drawn from its id and name by `figureForExercise`
+(`lib/train/figures/figure_match.dart`): ordered word rules, most specific first (a leg swing before a kettlebell swing,
+a walking lunge before a walk), with the kit the words name choosing the variant (a dumbbell or kettlebell goblet
+squat). Nothing matched leaves the figure null, as before. The server refuses an off-menu id in an action, so the coach's
+live plans never reach it; read by id and name alone, every catalogued item but `step-up` gets its own drawing back.
 
 **A session's steps** (`lib/train/model.dart`, `lib/train/coach/session_spec.dart`). A `Block` may carry `kg` (a
 strength step's planned load of one implement), `bounds` and `moves` (`BlockMove`: 2 to 8 mobility or cardio moves of
@@ -434,14 +440,38 @@ with long keys. It cannot record "nothing hurt" as an answer, nor be cleared onc
 `test/train_progress_test.dart`). Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
 distance once Health gives a kilometre), trends, medals and history. `totals` counts a session done or partly done,
 with its minutes as it went (Health's, else the planned). `progressTrends` gives sessions and minutes per whole week
-since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and the top load per session, up
-to 12 sessions, for the 3 exercises logged in most sessions, each needing two. `historyWeeks` lists every log, plus
+since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and for the 3 loaded exercises logged in
+most sessions (`liftSessions`, each needing two) up to 12 sessions: the line is each session's strength estimate, the
+figure its top load, the words the change in top load or, when it has not moved (fixed dumbbells), in the reps done at
+it. `historyWeeks` lists every log, plus
 the ledger's sessions owed, excused or written off and never logged, newest first under their Monday's week; history
 reads `everySessionLogProvider` once and lays out 4 more weeks (`ProgressPlace.weeksAtATime`) as the scroll nears its
 end. The standing and medals cards open the record, `RewardsPage` (`/train/record`): the standing chart and its rule
 (`standingRuleWords`, worded from the ledger's constants), streaks, the block, the medal cabinet, commendations,
 verdicts and settled commitments. Owed sessions and making one up belong to Today. The Weight card opens the weight
 page (Weigh-ins).
+
+*Every lift* (`LiftsPage`, `/train/progress/lifts`, `lifts_page.dart`, opened from the "All n lifts" card under the
+trends, which shows whenever any lift is logged, trend or not). `liftList`: every exercise in `liftSessions`, the one
+done most recently first, each with its latest best set, its sessions and its line in small, opening its page. A lift
+is a step whose menu id is a strength item in any kit (`isLiftVariant`; a withdrawn id counts when its sets have reps,
+and takes the name its snapshot kept); two of one name are told apart by kit. Each lift has one `LiftMeasure` over its
+whole history, so a line never mixes units: `load` (the estimate below) once any set has a load and reps, and then
+only such sets count; else `reps`, the most reps in a set (the player records no load on a bodyweight step, so there
+is no added load to read, and a harder version is another menu id with its own page); else `hold`, the longest hold in
+seconds. Logs kept without a snapshot have no step names and are left out.
+
+*A lift's page* (`LiftPage`, `/train/progress/lift`, `lift_page.dart`, opened from a load trend or the list; renders in
+`test/train_lift_render_test.dart`). 3 months, 6 months, 1 year or all: each session's estimate as a dot against real
+time, a line through them, the best set ringed (the first session that reached the range's highest estimate), the
+latest estimate as the figure (with no load, the most reps or the longest hold, and the note says what that is),
+`liftSummary`'s change in words, and every session of the exercise newest first (12, then
+all), each opening its detail. The estimate is Epley's (`estimatedMax`: kg × (1 + reps ÷ 30)) on the session's best
+set, read at every rep count; around 8 to 12 reps it is about 2 % of the one-rep max a rep, as
+`docs/fitness/evidence.md` has it. Past about 15 reps it overstates a true one-rep max, and the page says so, but it
+stays read: the programme's light-dumbbell ranges run to 20, and at a fixed load the line must keep rising with the reps,
+so every session with a loaded set has a dot and the Progress trend plots the same figure. Shown to the half kilogram or the whole pound (`estimateNumber`). A range
+change crossfades the chart, since another range has other points. Nothing is stored: it is all worked out from the logs.
 
 **A session's detail** (`SessionDetailPage(logId)`). It watches `sessionLogByIdProvider` and, on iOS,
 `sessionWorkoutHeartProvider`, which matches the log to a Health workout (`matchWorkout`, taking the one Penchant's
@@ -740,8 +770,9 @@ the coach states, checked on both sides (`plan_check.dart`, the fixture's train7
 they avoid. Each item is a `kitchenItems` document and each week a `mealPlans` document, sealed in the file envelope
 and never part of `coachState`, so a household could later share them (the contract's last section). Like weigh-ins,
 the writes come back from `applyActions` and are made after the state, settled into the banner; none leaves an undo.
-The Food place shows the week's meals (today first; a meal's recipe; "Log this" opens the coach's composer prefilled,
-the one way to log), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
+The Food place shows the week's meals (today first; a meal's recipe; "Tell my coach" opens the coach's composer
+prefilled, so the coach logs it and takes what it used out of the kitchen; today's meals also carry "I had this", which
+logs it and takes its recipe out of the kitchen itself), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
 the plan's cooked meals to Sunday less the kitchen, matched by name; a spoonful is never to buy) with Share. Its lines
 tick off as bought: a tick adds the line to the kitchen and records what it added, unticking takes that back, and the
 ticks are a second sealed field `ticks` on the plan document, written by a plain update so they queue offline, reset by
@@ -753,6 +784,15 @@ profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitc
 and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
 "est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 24000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
+The cookbook (`cookbook.dart`, `ui/cookbook_page.dart`; the first row of the Kitchen and the last of the Meals links card, neither counting
+its dishes, since a count would open the year-long watch) folds the plans of the
+last 52 weeks (`cookbookPlansProvider`, the same query as `mealPlansProvider` with an earlier `since`; a household store
+gets an instance of its own so its write `rev`s are not the book's) into one entry per dish: cooked meals on days up to
+today, matched by `sameName`, the latest day's recipe kept. Its "last" says today, yesterday, a weekday within the
+week, else the date. A household's cooked marks give "Cooked N times, last by you
+or the other member"; without marks (any personal plan) it says "Planned", never "Cooked". A recipe shows no prices
+(they were for their week); "Cook it again" opens the coach with a draft asking for it in next week's plan. Nothing is
+stored; in a household only the household's plans are read, not ones written before joining.
 Children (`train9`; `coach-kitchen.md`, "Children"; `children_pages.dart`, `dependent.dart`, `child_food.dart`): each
 child the household cooks for is a sealed `dependents` document (a household shelf in a household), sent as
 `dependents` by `c<n>` with age in months; set_meal_plan's `children` and `childOnly` give their servings, and both sides
@@ -765,6 +805,28 @@ allow and the last 48 hours of uses, under `you` and `partner`, never a uid; `ki
 marks a planned meal and takes its uses in one transaction (`lib/household/household_cook.dart`), the second coach
 refused as `already_cooked`. Each member's phone keeps its summary (`lib/household/household_summary.dart`,
 `householdSummaryWriterProvider`). `functions/tools/coach-household-trial.js` runs one two-person week (about $0.50).
+"I had this" (`plan_log.dart`, `ui/had_this.dart`) logs today's planned meal at once through `OneEvent.logAgain`,
+offline too, with Undo: one item named after the meal, `serving` unit, the plan's per-serving figures (a leftover's from
+its source) times the person's servings (their `portions` entry by uid in a household plan, else 1; none for a meal
+they eat none of or only the children eat). Then (Jack, 2026-12-15) it takes the meal's whole recipe out of the kitchen
+and marks it cooked (`made`), unless it is a leftover or marked already, when it only logs (`had_this_kitchen.dart`).
+`recipeTakes` (`kitchen_take.dart`) matches ingredients to items by name and measure as the shopping list does
+(`recipeNeeds`): a spoonful is a staple and never taken; of several items of a name the soonest use-by goes first, then
+fridge, cupboard, freezer. An item short gives all it has, so nothing goes below nothing; one not held, or held with no
+amount or in another unit, is left alone; the bar names each. Each item's arithmetic is `takeFrom`, the same function
+the coach's `kitchen_use` and `cooked` use. Alone, the plan and items are plain writes made on the device at once and
+settled in the background, so they queue offline. In a household it is the coach's `cooked` transaction
+(`cookInHousehold`, `via: person`), so a meal cooked once for both is taken once: the second phone, or a coach after
+it, finds the mark and takes nothing; its uses join the member's summary as the coach's do. That transaction needs a
+connection: offline in a household (`offlineProvider`, so none is started) the meal is logged and the kitchen and mark
+are left, and the bar says so. The kitchen is read before the sheet closes; with no copy loaded nothing is taken or
+marked. Undo
+removes the log and puts back what each item gave (`putBack`: the item as it was when nothing changed it since, else
+the amount added, made again when gone), and unmarks the meal while the mark is still this tap's (`uncookInHousehold`
+in a household; the summary's uses go too). The row and the meal sheet then read "Had at 13:05", matched by name
+against the day's logged meals (the coach's too), and the coach draft says it is logged, and out of the kitchen when
+it is marked cooked. The coach's request shows a cooked mark only in a household plan (`cooked: true`); alone, the
+draft's words are what tell it. Stills: `test/had_this_render_test.dart`; logic: `test/had_this_kitchen_test.dart`.
 
 **Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
 shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,

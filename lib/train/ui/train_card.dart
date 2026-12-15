@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/train/ui/train_buttons.dart';
 
 // Train's one card: surface with a line rim (and the card shadow in light),
 // or, with [hue], that hue's wash with no rim. Everything boxed on a Train
@@ -189,6 +191,50 @@ class TrainNotice extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// A Train place with nothing in it yet: [InkEmpty] in the place's hue, with
+// the one action that fills it as an outline button.
+class TrainEmpty extends StatelessWidget {
+  const TrainEmpty({
+    super.key,
+    required this.art,
+    required this.hue,
+    this.title,
+    this.body,
+    this.action,
+    this.onAction,
+  });
+
+  final InkArt art;
+  final TrainHue hue;
+  final String? title;
+  final String? body;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? action = this.action;
+    final bool large = MediaQuery.textScalerOf(context).scale(16) > 24;
+    return InkEmpty(
+      art: art,
+      wash: hue.wash,
+      title: title,
+      body: body,
+      action: action == null
+          ? null
+          : TrainButton(
+              label: action,
+              onPressed: onAction,
+              kind: TrainButtonKind.outline,
+              // At large text the words take the full width and wrap
+              // rather than being cut.
+              expand: large,
+              maxLines: large ? 4 : 2,
+            ),
     );
   }
 }

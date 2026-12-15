@@ -72,8 +72,9 @@ class SpendView extends ConsumerWidget {
       ];
     } else if (all.requireValue.isEmpty) {
       body = <Widget>[
-        TrainNotice(
-          icon: const TrainIcon(TrainGlyph.basket),
+        TrainEmpty(
+          art: InkArt.receipt,
+          hue: TrainColors.of(context).sun,
           title: SpendWords.emptyTitle,
           body: SpendWords.emptyBody,
           action: SpendWords.log,

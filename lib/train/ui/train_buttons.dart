@@ -27,6 +27,7 @@ class TrainButton extends StatefulWidget {
     this.expand = true,
     this.danger = false,
     this.flush = false,
+    this.maxLines = 2,
   });
 
   final String label;
@@ -42,6 +43,7 @@ class TrainButton extends StatefulWidget {
   // A quiet button under a block of text: moved left by its own padding so
   // that its label starts where the text does.
   final bool flush;
+  final int maxLines;
 
   @override
   State<TrainButton> createState() => _TrainButtonState();
@@ -125,7 +127,7 @@ class _TrainButtonState extends State<TrainButton> {
             skinLabel(context, widget.label),
             style: style,
             textAlign: TextAlign.center,
-            maxLines: 2,
+            maxLines: widget.maxLines,
             overflow: TextOverflow.ellipsis,
           ),
         ),

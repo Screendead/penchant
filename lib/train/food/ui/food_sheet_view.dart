@@ -118,8 +118,9 @@ class FoodSheetView extends StatelessWidget {
               child: Center(child: CircularProgressIndicator.adaptive()),
             )
           else if (foods.isEmpty)
-            const TrainNotice(
-              icon: TrainIcon(TrainGlyph.food),
+            TrainEmpty(
+              art: InkArt.card,
+              hue: TrainColors.of(context).sun,
               title: none,
               body: noneBody,
             )

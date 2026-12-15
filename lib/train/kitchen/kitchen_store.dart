@@ -85,12 +85,12 @@ class FirestoreKitchenStore implements KitchenStore {
         .where('ownerID', isEqualTo: uid)
         .snapshots()
         .asyncMap(
-          (QuerySnapshot<Map<String, dynamic>> snapshot) async =>
-              byPlace(<LoggedKitchenItem>[
-                for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                    in snapshot.docs)
-                  ?await _open(opener, doc.id, doc.data()),
-              ]),
+          (QuerySnapshot<Map<String, dynamic>> snapshot) async => byPlace(
+            await opener.openSnapshot(
+              snapshot.docs,
+              (String id, Map<String, dynamic> data) => _open(opener, id, data),
+            ),
+          ),
         );
   }
 
@@ -121,11 +121,10 @@ class FirestoreKitchenStore implements KitchenStore {
         .collection(kitchenItemsCollection)
         .where('ownerID', isEqualTo: uid)
         .get(const GetOptions(source: Source.server));
-    return <LoggedKitchenItem>[
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in snapshot.docs)
-        ?await _open(opener, doc.id, doc.data()),
-    ];
+    return opener.openSnapshot(
+      snapshot.docs,
+      (String id, Map<String, dynamic> data) => _open(opener, id, data),
+    );
   }
 
   @override

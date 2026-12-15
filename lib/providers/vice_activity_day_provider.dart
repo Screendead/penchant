@@ -42,7 +42,9 @@ final viceActivityDayForUserProvider = StreamProvider.autoDispose
             // metadata, and clears an entry's not-yet-synced mark.
             .snapshots(includeMetadataChanges: true)
             .asyncMap(
-              (snapshot) => ViceActivity.openQuerySnapshot(snapshot, opener),
+              (snapshot) => opener.snapshot(
+                () => ViceActivity.openQuerySnapshot(snapshot, opener),
+              ),
             );
       },
     );
@@ -66,7 +68,9 @@ final viceActivityMonthForUserProvider = StreamProvider.autoDispose
           DateTime(key.month.year, key.month.month),
           DateTime(key.month.year, key.month.month + 1),
         ).snapshots().asyncMap(
-          (snapshot) => ViceActivity.openQuerySnapshot(snapshot, opener),
+          (snapshot) => opener.snapshot(
+            () => ViceActivity.openQuerySnapshot(snapshot, opener),
+          ),
         );
       },
     );
@@ -93,7 +97,9 @@ final viceActivityRecentForUserProvider = StreamProvider.autoDispose
           addDays(end, -key.days),
           end,
         ).snapshots().asyncMap(
-          (snapshot) => ViceActivity.openQuerySnapshot(snapshot, opener),
+          (snapshot) => opener.snapshot(
+            () => ViceActivity.openQuerySnapshot(snapshot, opener),
+          ),
         );
       },
     );
@@ -111,7 +117,9 @@ final viceActivitySinceForUserProvider = StreamProvider.autoDispose
           key.start,
           key.end,
         ).snapshots().asyncMap(
-          (snapshot) => ViceActivity.openQuerySnapshot(snapshot, opener),
+          (snapshot) => opener.snapshot(
+            () => ViceActivity.openQuerySnapshot(snapshot, opener),
+          ),
         );
       },
     );

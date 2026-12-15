@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/account/claude_access.dart';
@@ -41,6 +42,7 @@ import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/place_bar.dart';
+import 'package:tracker/widgets/place_switch.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
 
 class Homepage extends ConsumerStatefulWidget {
@@ -57,7 +59,8 @@ class Homepage extends ConsumerStatefulWidget {
   ConsumerState<Homepage> createState() => _HomepageState();
 }
 
-class _HomepageState extends ConsumerState<Homepage> {
+class _HomepageState extends ConsumerState<Homepage>
+    with SingleTickerProviderStateMixin {
   // Today's day and the Trends selection outlive their widgets here, as when
   // a load error replaces them. It lives and dies with the signed-in session.
   final PageStorageBucket tabState = PageStorageBucket();
@@ -77,11 +80,40 @@ class _HomepageState extends ConsumerState<Homepage> {
   // another place is built when it is first shown.
   final Set<TrainPlace> _built = <TrainPlace>{TrainPlace.today};
 
+  // The place being left stays painted, inert, until the switch is over.
+  // Its own clock ignores the platform's flag, which would cut it to 5%:
+  // the saved Reduce motion choice picks the length instead.
+  late final AnimationController _switch =
+      AnimationController(
+        vsync: this,
+        value: 1,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addStatusListener((AnimationStatus status) {
+        if (status.isCompleted && _leaving != null) {
+          setState(() => _leaving = null);
+        }
+      });
+  TrainPlace? _leaving;
+  bool _reduced = false;
+  // A theme with its own place transition (SkinPlaceTransition) moves the
+  // places itself; running this one inside it would play both at once.
+  bool _skinMoves = false;
+
   @override
   void initState() {
     super.initState();
     // A hidden place gives up the keyboard, so the one shown takes it.
-    ref.listenManual<TrainPlace>(trainPlaceProvider, (_, TrainPlace place) {
+    ref.listenManual<TrainPlace>(trainPlaceProvider, (
+      TrainPlace? was,
+      TrainPlace place,
+    ) {
+      if (was != null && was != place && !(_skinMoves && !_reduced)) {
+        setState(() => _leaving = was);
+        _switch.duration = _reduced
+            ? DialMotion.reducedFade
+            : DialMotion.placeSwitch;
+        _switch.forward(from: 0);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // After any field in the place that asked for it in this frame, as
         // the coach's does to take a reply, has got it.
@@ -95,6 +127,7 @@ class _HomepageState extends ConsumerState<Homepage> {
 
   @override
   void dispose() {
+    _switch.dispose();
     for (final FocusNode node in _focus.values) {
       node.dispose();
     }
@@ -119,26 +152,44 @@ class _HomepageState extends ConsumerState<Homepage> {
       onPlace: _go,
       onSettings: () => Navigator.of(context).pushNamed(Settings.route),
     );
+    final TrainPlace? leaving = _leaving == shown ? null : _leaving;
+    Widget one(TrainPlace p) => Offstage(
+      key: ValueKey<TrainPlace>(p),
+      offstage: p != shown && p != leaving,
+      child: TickerMode(
+        enabled: p == shown,
+        child: ExcludeFocus(
+          excluding: p != shown,
+          child: IgnorePointer(
+            ignoring: p != shown,
+            child: ExcludeSemantics(
+              excluding: p != shown,
+              child: PlaceMotion(
+                switching: _switch,
+                role: p == leaving
+                    ? PlaceRole.leaving
+                    : leaving == null
+                    ? PlaceRole.shown
+                    : PlaceRole.entering,
+                reduced: _reduced,
+                // Today places its own node, under its arrow keys.
+                child: p == TrainPlace.today
+                    ? _place(p, shell)
+                    : Focus(focusNode: _focus[p], child: _place(p, shell)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     return Stack(
       key: _placesKey,
       fit: StackFit.expand,
       children: <Widget>[
+        // The place shown is painted last, over the one it replaces.
         for (final TrainPlace p in TrainPlace.values)
-          if (_built.contains(p))
-            Offstage(
-              key: ValueKey<TrainPlace>(p),
-              offstage: p != shown,
-              child: TickerMode(
-                enabled: p == shown,
-                child: ExcludeFocus(
-                  excluding: p != shown,
-                  // Today places its own node, under its arrow keys.
-                  child: p == TrainPlace.today
-                      ? _place(p, shell)
-                      : Focus(focusNode: _focus[p], child: _place(p, shell)),
-                ),
-              ),
-            ),
+          if (_built.contains(p) && p != shown) one(p),
+        one(shown),
       ],
     );
   }
@@ -169,6 +220,9 @@ class _HomepageState extends ConsumerState<Homepage> {
     }
 
     final TrainPlace place = ref.watch(trainPlaceProvider);
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    final Skin skin = Skin.of(context);
+    _skinMoves = skin.placeReveal != null || skin.placeSwitch != null;
     final int waiting = ref.watch(
       trainHomeProvider.select(
         (AsyncValue<TrainHome?> home) => home.value?.waiting.length ?? 0,

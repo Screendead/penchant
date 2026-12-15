@@ -17,6 +17,8 @@ import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/photos/body_photos_page.dart';
+import 'package:tracker/train/progress/lift_page.dart';
+import 'package:tracker/train/progress/lifts_page.dart';
 import 'package:tracker/train/progress/progress_data.dart';
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
@@ -80,6 +82,20 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
     ),
   );
 
+  void _openLift(String variant, String name) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: LiftPage.route),
+      builder: (BuildContext context) => LiftPage(variant: variant, name: name),
+    ),
+  );
+
+  void _openLifts() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: LiftsPage.route),
+      builder: (BuildContext context) => const LiftsPage(),
+    ),
+  );
+
   void _openSession(String id) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (BuildContext context) => SessionDetailPage(logId: id),
@@ -122,6 +138,9 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
             pounds: profile?.liftsInPounds ?? false,
             nameOf: (String id) => variantName(id) ?? id,
           );
+    final List<LiftRow> lifts = all == null
+        ? const <LiftRow>[]
+        : liftList(all, nameOf: variantName);
 
     final Widget history;
     if (all == null) {
@@ -136,12 +155,13 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
               child: const _Block(height: 220),
             );
     } else if (weeks.isEmpty) {
-      history = const TrainNotice(
+      history = TrainEmpty(
+        art: InkArt.flag,
+        hue: TrainColors.of(context).dusk,
         title: 'No sessions yet',
         body:
             'Your first session starts the history here. Trends draw in '
             'once there are two weeks to set side by side.',
-        icon: TrainIcon(TrainGlyph.flag),
       );
     } else {
       history = Column(
@@ -244,9 +264,24 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
                   child: TrainRows(
                     inset: 0,
                     children: <Widget>[
-                      for (final Trend t in trends) _TrendRow(t),
+                      for (final Trend t in trends)
+                        _TrendRow(
+                          t,
+                          onTap: t.variant == null
+                              ? null
+                              : () => _openLift(t.variant!, t.name),
+                        ),
                     ],
                   ),
+                ),
+              ],
+              // Every lift, whether or not it has a trend: one logged once,
+              // or without a load, opens from here alone.
+              if (lifts.isNotEmpty) ...<Widget>[
+                const SizedBox(height: DialSpace.s),
+                TrainCard(
+                  padding: EdgeInsets.zero,
+                  child: _LiftsRow(lifts: lifts, onTap: _openLifts),
                 ),
               ],
               const SizedBox(height: DialSpace.xl),
@@ -392,9 +427,13 @@ class _StandingState extends State<_Standing> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: DialSpace.s,
+              runSpacing: DialSpace.xs,
               children: <Widget>[
-                Expanded(child: eyebrow),
+                eyebrow,
                 if (s.streak > 0)
                   TrainTag(
                     '${s.streak} '
@@ -443,9 +482,12 @@ class _StandingState extends State<_Standing> {
 }
 
 class _TrendRow extends StatelessWidget {
-  const _TrendRow(this.trend);
+  const _TrendRow(this.trend, {this.onTap});
 
   final Trend trend;
+
+  /// Opens the exercise's page, for a load trend.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -462,53 +504,122 @@ class _TrendRow extends StatelessWidget {
         Text(trend.change, style: DialTypeScale.bodyS.copyWith(color: hue.ink)),
       ],
     );
-    final Widget line = _TrendLine(values: trend.values, hue: hue);
+    final Widget line = TrendLine(values: trend.values, hue: hue);
     final Widget now = Text(
       trend.now,
       textAlign: TextAlign.right,
       style: _label(context).copyWith(fontWeight: FontWeight.w700),
     );
+    final List<Widget> chevron = onTap == null
+        ? const <Widget>[]
+        : <Widget>[
+            const SizedBox(width: 6),
+            StrokeIcon(
+              DialGlyph.right,
+              size: 18,
+              color: DialColors.of(context).muted,
+            ),
+          ];
+    final Widget row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: _largeText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                words,
+                const SizedBox(height: 6),
+                Row(
+                  children: <Widget>[
+                    line,
+                    const SizedBox(width: 12),
+                    Expanded(child: now),
+                    ...chevron,
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                Expanded(child: words),
+                const SizedBox(width: 10),
+                line,
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 66),
+                  child: now,
+                ),
+                ...chevron,
+              ],
+            ),
+    );
     return Semantics(
-      label: '${trend.name}: ${trend.now}, ${trend.change}',
+      button: onTap != null,
+      label:
+          '${trend.name}: ${trend.now}, ${trend.change}'
+          '${onTap == null ? '' : '. Opens its page'}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: _largeText(context)
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  words,
-                  const SizedBox(height: 6),
-                  Row(
-                    children: <Widget>[
-                      line,
-                      const SizedBox(width: 12),
-                      Expanded(child: now),
-                    ],
-                  ),
-                ],
-              )
-            : Row(
-                children: <Widget>[
-                  Expanded(child: words),
-                  const SizedBox(width: 10),
-                  line,
-                  const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 66),
-                    child: now,
-                  ),
-                ],
-              ),
-      ),
+      child: onTap == null ? row : InkWell(onTap: onTap, child: row),
     );
   }
 }
 
 // A trend as a small line that draws in from the left once, with a dot on
 // its latest value.
-class _TrendLine extends StatelessWidget {
-  const _TrendLine({required this.values, required this.hue});
+/// Opens the list of every lift: how many, and the latest few by name.
+class _LiftsRow extends StatelessWidget {
+  const _LiftsRow({required this.lifts, required this.onTap});
+
+  final List<LiftRow> lifts;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title =
+        'All ${formatCount(lifts.length)} '
+        '${pluralWord(lifts.length, one: 'lift', other: 'lifts')}';
+    final String brief = liftsInBrief(lifts);
+    return Semantics(
+      button: true,
+      label: '$title: $brief. Opens the list',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DialRadius.card),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: _label(
+                        context,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(brief, style: _small(context)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StrokeIcon(
+                DialGlyph.right,
+                size: 18,
+                color: DialColors.of(context).muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A trend's line in small, drawn in once.
+class TrendLine extends StatelessWidget {
+  const TrendLine({super.key, required this.values, required this.hue});
 
   final List<double> values;
   final TrainHue hue;

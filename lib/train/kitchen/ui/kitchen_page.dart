@@ -25,6 +25,7 @@ import 'package:tracker/train/food/ui/tell_coach.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/shopping.dart' show kitchenAmountWords;
+import 'package:tracker/train/kitchen/ui/cookbook_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/undo_bar.dart';
@@ -133,8 +134,9 @@ class KitchenView extends ConsumerWidget {
       ];
     } else if (items.requireValue.isEmpty) {
       body = <Widget>[
-        TrainNotice(
-          icon: const TrainIcon(TrainGlyph.camera),
+        TrainEmpty(
+          art: InkArt.shelf,
+          hue: TrainColors.of(context).sun,
           title: KitchenWords.emptyTitle,
           body: KitchenWords.emptyBody,
           action: KitchenWords.send,
@@ -183,7 +185,22 @@ class KitchenView extends ConsumerWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: body,
+      children: <Widget>[
+        // First, since people come here to decide what to cook. No count: one
+        // would open the book's year-long watch on every visit.
+        TrainCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: TrainInboxRow(
+            icon: const TrainIcon(TrainGlyph.book),
+            hue: TrainColors.of(context).sun,
+            title: CookbookWords.title,
+            detail: CookbookWords.link,
+            onTap: () => unawaited(CookbookPage.open(context)),
+          ),
+        ),
+        const SizedBox(height: DialSpace.l),
+        ...body,
+      ],
     );
   }
 }

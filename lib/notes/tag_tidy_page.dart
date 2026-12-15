@@ -11,7 +11,9 @@ import 'package:tracker/data/free_text_triggers.dart';
 import 'package:tracker/data/trigger_tree.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/insights/insights_report.dart';
@@ -57,8 +59,9 @@ class TagTidyPage extends ConsumerStatefulWidget {
   static const String off =
       'This needs a verified email, and isn’t available in this build.';
   static const String readFailed = 'Penchant couldn’t read your journal.';
-  static const String tooFew =
-      'Nothing to tidy yet: you have fewer than two tags in your own words.';
+  static const String tooFew = 'Nothing to tidy yet';
+  static const String tooFewBody =
+      'You have fewer than two tags in your own words.';
   static const Object resultTag = ('tidy-tags', 'suggestions');
 
   static String found(int labels) =>
@@ -361,7 +364,12 @@ class _TagTidyPageState extends ConsumerState<TagTidyPage> {
             child: ClaudeWorkingCard(status: TagTidyPage.sending),
           )
         else if (labels.length < 2)
-          const CardFoot(TagTidyPage.tooFew)
+          InkEmpty(
+            art: InkArt.tag,
+            wash: TrainColors.of(context).accent.wash,
+            title: TagTidyPage.tooFew,
+            body: TagTidyPage.tooFewBody,
+          )
         else ...<Widget>[
           CardFoot(TagTidyPage.found(words.length)),
           if (sendable.length > tidyMaxLabels)

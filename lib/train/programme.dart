@@ -5,6 +5,7 @@
 
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/figures/figure_match.dart';
 import 'package:tracker/train/gym_menu.dart';
 import 'package:tracker/train/home_menu.dart';
 import 'package:tracker/train/loads.dart';
@@ -1881,12 +1882,17 @@ _Lift? _liftById(String id) {
 
 /// The block a coach's [step] serves as: the doses from the step, the
 /// figure, how-to, cue and needs from the programme by id. A step [menu]
-/// lacks keeps the name it was stored with.
+/// lacks keeps the name it was stored with; one this build has no entry for
+/// is drawn as the movement its id and name read as.
 Block blockForStep(StepSpec step, CoachMenu menu) {
   final MenuItem? item = menu[step.variant];
   final _Lift? lift = _liftById(step.variant);
   final TimedMove? timed = timedMove(step.variant);
   final String name = item?.name ?? step.name ?? lift?.name ?? 'Step';
+  final String? figure =
+      timed?.figure ??
+      lift?.figure ??
+      figureForExercise('${step.variant} ${step.name ?? ''}');
   final int? seconds = step.seconds;
   if (seconds != null) {
     return Block(
@@ -1894,7 +1900,7 @@ Block blockForStep(StepSpec step, CoachMenu menu) {
       duration: Duration(seconds: seconds),
       target: _target(step.zone),
       cue: step.cue ?? timed?.cue,
-      figure: timed?.figure ?? lift?.figure,
+      figure: figure,
       howTo: timed?.howTo ?? lift?.howTo ?? const <String>[],
       variant: step.variant,
       bounds: step.bounds,
@@ -1916,7 +1922,7 @@ Block blockForStep(StepSpec step, CoachMenu menu) {
     target: _target(step.zone),
     needs: lift?.needs ?? const <Equipment>{},
     cue: step.cue ?? lift?.cue,
-    figure: lift?.figure,
+    figure: figure,
     howTo: lift?.howTo ?? const <String>[],
     variant: step.variant,
     kg: step.kg,
