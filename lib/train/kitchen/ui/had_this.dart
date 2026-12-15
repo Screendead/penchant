@@ -1,6 +1,6 @@
 // "I had this" on today's planned meals: logs the meal at once through
-// OneEvent (offline too, with Undo), and says when it was had. The kitchen
-// is left as it is; the coach's kitchen_use is what takes food out of it.
+// OneEvent (offline too, with Undo), takes what its recipe uses out of the
+// kitchen and marks it cooked (HadThisKitchen), and says when it was had.
 
 import 'dart:async';
 
@@ -11,6 +11,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/household_summary_providers.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/kitchen/had_this_kitchen.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/kitchen_take.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/shopping.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
@@ -27,14 +37,39 @@ import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/plan_log.dart';
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/widgets/undo_bar.dart';
+import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 
 class HadThisWords {
   static const String label = 'I had this';
-  static const String kitchen =
+  static String had(String time) => 'Had at $time';
+
+  /// Before a tap, what it does to the kitchen.
+  static const String takes =
+      'Takes what the recipe uses out of your kitchen and marks it cooked.';
+  static const String cookedAlready =
+      'Already marked cooked, so your kitchen stays as it is.';
+  static const String leftovers = 'Leftovers, so your kitchen stays as it is.';
+
+  /// Once had, and marked cooked.
+  static const String outOfKitchen =
+      'Marked cooked: what it used is out of your kitchen.';
+
+  /// Once had, and not marked cooked.
+  static const String notTaken =
       'Your kitchen stays as it is. Tell your coach if you cooked it, so it '
       'takes out what you used.';
-  static String had(String time) => 'Had at $time';
+  static const String notReached =
+      'Your shared kitchen could not be reached, so nothing was taken out. '
+      'Tell your coach once you are back online.';
+  static const String notChanged = 'Your kitchen was not changed.';
+
+  /// What [m] does to the kitchen, or did once had.
+  static String kitchenFor(PlannedMeal m, {required bool had}) => !m.cooked
+      ? leftovers
+      : m.made != null
+      ? (had ? outOfKitchen : cookedAlready)
+      : (had ? notTaken : takes);
 
   /// "1 serving", "1½ servings".
   static String servings(double n) =>
@@ -46,6 +81,46 @@ class HadThisWords {
     final MealItem item = e.items.single;
     return 'Logs ${servings(item.amount)} now: '
         '${mealFigures(item.nutrients, est: true)}.';
+  }
+
+  static ShopMeasure _measure(KitchenUnit u) => switch (u) {
+    KitchenUnit.g => ShopMeasure.g,
+    KitchenUnit.ml => ShopMeasure.ml,
+    KitchenUnit.item => ShopMeasure.item,
+  };
+
+  /// What a tap did to the kitchen, in a sentence or a few.
+  static String result(HadThisKitchenResult r) => switch (r) {
+    KitchenTookOut(
+      :final List<KitchenTook> took,
+      :final List<KitchenGap> gaps,
+    ) =>
+      <String>[
+        if (took.isNotEmpty)
+          'Took from your kitchen: ${<String>[for (final KitchenTook t in took) '${t.before.name}, '
+                '${amountWords(t.amount, _measure(t.before.unit!))}'].join('; ')}.',
+        for (final KitchenGap g in gaps)
+          if (g.kind == KitchenGapKind.short)
+            'Not enough ${g.name}: took all '
+                '${amountWords(g.have, g.measure)} of the '
+                '${amountWords(g.need, g.measure)} it needs.',
+        if (_names(gaps, KitchenGapKind.missing) case final String n)
+          'Not in your kitchen: $n.',
+        if (_names(gaps, KitchenGapKind.kept) case final String n)
+          'Left as they are, with no amount to take from: $n.',
+        if (took.isEmpty && gaps.isEmpty) 'Marked cooked.',
+      ].join(' '),
+    KitchenAlreadyCooked() => cookedAlready,
+    KitchenLeftover() => leftovers,
+    KitchenNotReached() => notReached,
+  };
+
+  static String? _names(List<KitchenGap> gaps, KitchenGapKind kind) {
+    final List<String> names = <String>[
+      for (final KitchenGap g in gaps)
+        if (g.kind == kind) g.name,
+    ];
+    return names.isEmpty ? null : names.join(', ');
   }
 }
 
@@ -68,53 +143,140 @@ MealEntry? hadThisEntry(
 LoggedMeal? hadThisLogged(WidgetRef ref, PlannedMeal meal, DateTime day) =>
     hadOn(ref.watch(mealsProvider).value ?? const <LoggedMeal>[], meal, day);
 
-/// Logs [entry] now and says so over the page, with Undo and Change. With
+/// The kitchen as this phone has it now, and where "I had this" writes;
+/// null while the household is still loading or will not open, when nothing
+/// is taken.
+HadThisKitchen? hadThisKitchen(ProviderContainer c) {
+  final String? uid = c.read(userProvider).value?.uid;
+  final HouseholdState? h = switch (c.read(householdProvider)) {
+    AsyncData(:final HouseholdState value) => value,
+    _ => null,
+  };
+  if (uid == null || h == null || h is! NoHousehold && h is! HouseholdOpen) {
+    return null;
+  }
+  final HouseholdOpen? home = h is HouseholdOpen ? h : null;
+  return HadThisKitchen(
+    uid: uid,
+    kitchen: c.read(kitchenStoreProvider),
+    plans: c.read(mealPlanStoreProvider),
+    rejected: c.read(rejectedWritesProvider.notifier),
+    household: home,
+    remote: home == null ? null : c.read(householdRemoteProvider),
+    summaries: home == null ? null : c.read(householdSummaryWritesProvider),
+    summary: home == null
+        ? null
+        : c.read(householdSummariesProvider).value?[uid],
+    profile: c.read(trainingProfileProvider).value,
+  );
+}
+
+LoggedMealPlan? _week(ProviderContainer c, DateTime weekStart) => c
+    .read(mealPlansProvider)
+    .value
+    ?.where((LoggedMealPlan p) => p.weekStart == weekStart)
+    .firstOrNull;
+
+/// Logs [entry], [meal] of [day] in [plan], now; takes its recipe out of
+/// the kitchen; and says both over the page, with Undo and Change. With
 /// [closing], [context] is a sheet over the page, closed first.
 Future<void> logHadThis(
   BuildContext context,
   WidgetRef ref,
   MealEntry entry, {
+  required MealPlan plan,
+  required PlanDay day,
+  required PlannedMeal meal,
   bool closing = false,
 }) async {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   final NavigatorState navigator = Navigator.of(context);
+  final ProviderContainer container = ProviderScope.containerOf(
+    context,
+    listen: false,
+  );
   final OneEvent events = ref.read(oneEventProvider);
   if (closing) navigator.pop();
   void say(String words) {
     if (messenger.mounted) showUndoBar(messenger, TextSpan(text: words));
   }
 
+  final LoggedEvent event;
   try {
-    final LoggedEvent event = await events.logAgain(entry);
-    if (!messenger.mounted) return;
-    final LoggedMeal? meal = event.meal;
-    showUndoBar(
-      messenger,
-      TextSpan(
-        children: <InlineSpan>[
-          const TextSpan(text: 'Logged '),
-          TextSpan(text: entry.text, style: undoBarBold),
-        ],
-      ),
-      detail:
-          '${HadThisWords.servings(entry.items.single.amount)}, '
-          '${mealFigures(entry.totals.sum, est: true).replaceAll(' · ', ', ')}. '
-          'Your kitchen stays as it is.',
-      onUndo: () => unawaited(event.undo()),
-      steps: <BarStep>[
-        if (meal != null && navigator.mounted)
-          (
-            label: changeFoodLabel,
-            onPressed: () => unawaited(changeMealFood(navigator.context, meal)),
-          ),
-      ],
-    );
+    event = await events.logAgain(entry);
   } on CoachStateRefused catch (e) {
     say(e.reason == 'no_key' ? noJournalKeyMessage : FoodEdits.failed);
+    return;
   } on FirebaseException catch (e, stack) {
     reportError(e, stack, context: 'while logging a planned meal');
     say(FoodEdits.failed);
+    return;
   }
+  final HadThisKitchen? kitchen = hadThisKitchen(container);
+  final LoggedMealPlan? week = _week(container, plan.weekStart);
+  final PlanDay? live = week?.plan.dayOf(day.day);
+  HadThisKitchenResult? done;
+  if (kitchen != null && week != null && live != null) {
+    try {
+      done = await kitchen.take(
+        plan: week,
+        day: live,
+        meal: meal,
+        items:
+            container.read(kitchenItemsProvider).value ??
+            const <LoggedKitchenItem>[],
+        now: clock.now(),
+      );
+    } on CoachStateRefused catch (e, stack) {
+      reportError(e, stack, context: 'while taking a meal from the kitchen');
+    }
+  }
+  final HadThisKitchenResult? took = done;
+  Future<void> undo() async {
+    await event.undo();
+    if (kitchen == null || took is! KitchenTookOut) return;
+    try {
+      await kitchen.undo(
+        took,
+        items: container.read(kitchenItemsProvider).value,
+        plan: _week(container, plan.weekStart),
+        summary: kitchen.household == null
+            ? null
+            : container.read(householdSummariesProvider).value?[kitchen.uid],
+        now: clock.now(),
+      );
+    } on Object catch (e, stack) {
+      reportError(
+        e,
+        stack,
+        context: 'while putting a meal back in the kitchen',
+      );
+    }
+  }
+
+  if (!messenger.mounted) return;
+  final LoggedMeal? logged = event.meal;
+  showUndoBar(
+    messenger,
+    TextSpan(
+      children: <InlineSpan>[
+        const TextSpan(text: 'Logged '),
+        TextSpan(text: entry.text, style: undoBarBold),
+      ],
+    ),
+    detail:
+        '${HadThisWords.servings(entry.items.single.amount)}, '
+        '${mealFigures(entry.totals.sum, est: true).replaceAll(' · ', ', ')}. '
+        '${took == null ? HadThisWords.notChanged : HadThisWords.result(took)}',
+    onUndo: () => unawaited(undo()),
+    steps: <BarStep>[
+      if (logged != null && navigator.mounted)
+        (
+          label: changeFoodLabel,
+          onPressed: () => unawaited(changeMealFood(navigator.context, logged)),
+        ),
+    ],
+  );
 }
 
 /// "13:05", or "1:05 PM", from the meal's own time where it has one.

@@ -1,8 +1,8 @@
 // A planned meal opened: its figures, its ingredients (marked where the
 // kitchen holds them) and its steps; today, "I had this", which logs it at
-// once and leaves the kitchen alone, and on any day "Tell my coach", which
-// opens the coach's composer prefilled so the coach logs it and takes what
-// it used out of the kitchen.
+// once and takes its recipe out of the kitchen, and on any day "Tell my
+// coach", which opens the coach's composer prefilled so the coach logs it
+// and takes what it used out of the kitchen.
 
 import 'dart:async';
 
@@ -38,6 +38,9 @@ class MealSheetWords {
   static const String logFootHad =
       'Opens your coach with it written out, saying it is logged, so your '
       'coach only takes what it used out of your kitchen.';
+  static const String logFootDone =
+      'Opens your coach with it written out, saying it is logged and out '
+      'of your kitchen.';
   static String forServings(int n) =>
       'Ingredients for ${formatCount(n)} '
       '${pluralWord(n, one: 'serving', other: 'servings')}';
@@ -191,7 +194,7 @@ class MealSheet extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: HadThisLine(meal: had),
             ),
-            const FoodFoot(HadThisWords.kitchen),
+            FoodFoot(HadThisWords.kitchenFor(meal, had: true)),
           ] else if (entry != null) ...<Widget>[
             const SizedBox(height: DialSpace.l),
             TrainButton(
@@ -199,10 +202,22 @@ class MealSheet extends ConsumerWidget {
               large: true,
               hue: train.sun,
               icon: const StrokeIcon(DialGlyph.check),
-              onPressed: () =>
-                  unawaited(logHadThis(context, ref, entry, closing: true)),
+              onPressed: () => unawaited(
+                logHadThis(
+                  context,
+                  ref,
+                  entry,
+                  plan: plan,
+                  day: day,
+                  meal: meal,
+                  closing: true,
+                ),
+              ),
             ),
-            FoodFoot('${HadThisWords.logs(entry)} ${HadThisWords.kitchen}'),
+            FoodFoot(
+              '${HadThisWords.logs(entry)} '
+              '${HadThisWords.kitchenFor(meal, had: false)}',
+            ),
           ],
           if (cooked != null) ...<Widget>[
             const SizedBox(height: DialSpace.l),
@@ -272,11 +287,20 @@ class MealSheet extends ConsumerWidget {
             icon: const TrainIcon(TrainGlyph.coach),
             onPressed: () => tellCoach(
               Navigator.of(context),
-              draft: logDraft(plan, meal, logged: had != null),
+              draft: logDraft(
+                plan,
+                meal,
+                logged: had != null,
+                cooked: meal.made != null,
+              ),
             ),
           ),
           FoodFoot(
-            had == null ? MealSheetWords.logFoot : MealSheetWords.logFootHad,
+            had == null
+                ? MealSheetWords.logFoot
+                : meal.made != null
+                ? MealSheetWords.logFootDone
+                : MealSheetWords.logFootHad,
           ),
         ],
       ),

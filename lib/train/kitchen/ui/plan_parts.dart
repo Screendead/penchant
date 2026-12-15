@@ -57,12 +57,23 @@ String leftoverWords(MealPlan plan, PlannedMeal m) {
       : 'Leftovers from $day’s $slot';
 }
 
-/// What the composer opens with for "Tell my coach"; once [logged], it says
-/// so, so that the coach does not log it again.
-String logDraft(MealPlan plan, PlannedMeal m, {bool logged = false}) =>
+/// What the composer opens with for "Tell my coach"; once [logged] or
+/// [cooked] (its recipe out of the kitchen), it says so, so that the coach
+/// does neither again.
+String logDraft(
+  MealPlan plan,
+  PlannedMeal m, {
+  bool logged = false,
+  bool cooked = false,
+}) =>
     'I had ${m.name} for ${slotWord(m.slot).toLowerCase()} from my plan'
     '${m.cooked || _sameAgain(m, plan.cookedOf(m)) ? '' : ' (leftovers)'}.'
-    '${logged ? ' It’s logged already.' : ''}';
+    '${switch ((logged, cooked)) {
+      (true, true) => ' It’s logged and out of the kitchen already.',
+      (true, false) => ' It’s logged already.',
+      (false, true) => ' It’s out of the kitchen already.',
+      _ => '',
+    }}';
 
 /// The draft "Ask your coach for one" opens with.
 const String askForPlan = 'Make me a meal plan for next week.';

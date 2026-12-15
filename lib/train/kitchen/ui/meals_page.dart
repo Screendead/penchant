@@ -444,7 +444,16 @@ class PlannedMealRow extends ConsumerWidget {
                 kind: TrainButtonKind.outline,
                 expand: false,
                 icon: const StrokeIcon(DialGlyph.check),
-                onPressed: () => unawaited(logHadThis(context, ref, entry)),
+                onPressed: () => unawaited(
+                  logHadThis(
+                    context,
+                    ref,
+                    entry,
+                    plan: plan,
+                    day: day,
+                    meal: meal,
+                  ),
+                ),
               ),
             ),
           ),

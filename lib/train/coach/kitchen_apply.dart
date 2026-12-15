@@ -13,6 +13,7 @@ import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/kitchen_take.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 
@@ -283,27 +284,16 @@ class KitchenLog {
         throw KitchenRefused('no_item', t.item);
       }
       final double? amount = t.amount;
-      if (amount == null) {
-        changes.add((id, null));
-        words.add('${had.name} used up');
-        continue;
+      if (amount != null && had.amount == null) {
+        throw KitchenRefused('no_amount', t.item);
       }
-      if (had.amount == null) throw KitchenRefused('no_amount', t.item);
-      final double left = had.amount! - amount;
-      if (left <= 1e-9) {
-        changes.add((id, null));
-        words.add('${had.name} used up');
-      } else {
-        changes.add((
-          id,
-          had.copyWith(
-            measure: () => (left, had.unit!),
-            at: now,
-            via: KitchenVia.coach,
-          ),
-        ));
-        words.add('Used ${_measure(amount, had.unit!)} of ${had.name}');
-      }
+      final KitchenItem? left = takeFrom(had, amount, now);
+      changes.add((id, left));
+      words.add(
+        left == null
+            ? '${had.name} used up'
+            : 'Used ${_measure(amount!, had.unit!)} of ${had.name}',
+      );
     }
     for (final (String id, KitchenItem? item) in changes) {
       if (item == null) {
@@ -401,34 +391,7 @@ class KitchenLog {
     final Map<String, double?> uses = _takes(a.uses);
     final MealMade made = MealMade(at: now, by: h.uid);
     _cooked.add(a.slot);
-    _plans[ref.week] = (
-      had.$1,
-      MealPlan(
-        weekStart: plan.weekStart,
-        kcal: plan.kcal,
-        why: plan.why,
-        avoid: plan.avoid,
-        kcals: plan.kcals,
-        at: plan.at,
-        prices: plan.prices,
-        currency: plan.currency,
-        days: <PlanDay>[
-          for (final PlanDay d in plan.days)
-            d != day
-                ? d
-                : PlanDay(
-                    day: d.day,
-                    kcal: d.kcal,
-                    offTarget: d.offTarget,
-                    meals: <PlannedMeal>[
-                      for (final (int i, PlannedMeal m) in d.meals.indexed)
-                        i == at ? m.copyWith(made: () => made) : m,
-                    ],
-                  ),
-        ],
-      ),
-      had.$3,
-    );
+    _plans[ref.week] = (had.$1, plan.withMade(day, at, made), had.$3);
     cooks.add(
       CookWrite(
         slot: ref,
