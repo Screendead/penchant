@@ -127,7 +127,8 @@ class ExperimentWords {
     return 'How sure the answer will be, in $_unitWords either way, from how '
         'much your $name already varies $swing '
         '(${measureAmount(spread, copy, copy.decimals, locale)}). Your journal '
-        'points to ${measureAmount(finding, copy, copy.decimals, locale)}: '
+        'points to ${measureAmount(finding, copy, copy.decimals, locale)} '
+        '${copy.direction(finding)} after a test day: '
         '$weeks weeks $told$two.';
   }
 

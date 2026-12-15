@@ -77,23 +77,59 @@ drill-in page (`InsightsSetsOffPage`) as What it costs keeps its refusals: `sets
 (`lib/insights/sets_off_refusal.dart`) picks the most telling refused comparison by `refusalRank`, else says the habit
 has no entries or nothing to compare against.
 
-**Self-experiments** (iOS only; round 17 option C, Jack, 2026-11-13). A "what follows" finding (`InsightKind.use`, lag
-of a day or more) on a sleep, heart or activity measure shown in numbers (`canExperiment`) offers "Test this for 6
-weeks" while no plan runs (one at a time). `ExperimentPage` sets 2, 4, 6 or 8 weeks, each with the 95% half-width to
-expect, t(2n − 2) × spread × √(2/n), the spread being the measure's SD over the last 90 days (14 values at least).
-The days come from a stored seed (`lib/insights/experiment.dart`, mulberry32, since `dart:math`'s `Random` promises no
-sequence across SDKs): each week draws 3 or 4 "none" days, each pair of weeks 4 and 3, every week from its own stream
-so "Run it 4 more weeks" keeps the days planned. The rule is always "none after 18:00" against "as usual", never "have
-it". Today shows the day's strip above the dial and shades 18:00 to midnight on "none" days. Once the last measure is
-in, Insights' "Your experiment" compares the measure after "none" days with after "as usual" days by a 95% Welch
-interval, intention to treat: a "none" day with the habit logged from 18:00 to 05:00 is a missed day and still counts
-as "none" (`analyseExperiment`; `test/experiment_test.dart` runs a null simulation and a planted effect). The plan
-(`ExperimentStore`, plans only; results are worked out again from Health and the journal on each open, so the report's
-types and `insightsViewFormat` are unchanged) is the sealed file `experiment` under Application Support, not Caches
-(`DeviceFiles.keptForUser`, same layout, other users' folders removed on first use, cleared with the rest on sign-out
-and deletion), so the Mac never sees it. Its optional notification (`experimentNotices`, ids from 1000, a week ahead,
-topped up on each launch, cancelled on stop, finish and sign-out) says "Experiment, day 9 of 42" and never names the
-habit; permission is asked only when it is turned on. Stopping removes the plan with no result.
+**Self-experiments** (iOS only; round 17 option C, Jack, 2026-11-13; kinds and the suggestion, Jack, 2026-12-15).
+Three kinds of plan (`ExperimentKind`, `lib/insights/experiment.dart`): "none" (none of the habit from 18:00), for a
+with-and-without link; "cut-off" (none after a time of the person's own: a time-of-use line's cut, else the median
+last use down to the hour), for a time of last use; "less" (at most half the usual day's total, the median on days with
+it, down to a whole amount when every amount is whole and under an amount line's cut; a usual of 1 gives none), for an
+amount. A daily habit, which never has the without-days a with-and-without comparison needs, can take a cut-off or
+"less". `experimentIdea` works the rule out from the last 90 days of the journal and the share of them it would have
+changed (`ExperimentIdea.share`: days whose last use is at or after the time, or whose total is over the limit, or
+for a line only those it would take across the cut); a slope's per-step effect is scaled to the change on a day the
+rule changes. A finding card (with-and-without, amount or time, a day or more later, a sleep, heart or activity
+measure in numbers: `experimentKindFor`) offers "Test this for 6 weeks" while no plan runs (one at a time).
+`ExperimentPage` sets 2, 4, 6 or 8 weeks, each with the 95% half-width to expect, t(2n − 2) × spread × √(2/n), n the
+days each way times the share of the last 90 days the measure has a value (`experimentCoverage`), the spread its SD
+over those 90 days (14 values at least), and words for how often that length would tell the expected difference
+(`ExperimentIdea.expected`: the link's effect on `share` of the days) from none.
+
+*Leaning links* (`isLeaning`, `InsightsReport.leaning`): a comparison the page does not show that an experiment
+could settle. All of: its kind compares two sets of days (with and without, or either side of an amount or time line;
+a slope is per step and its line runs on the same days); its measure is one a plan can test; it was fitted and refused
+only for certainty (within the noise, possibly chance, or resting on one day); its estimate is at least the person's
+floor for the measure; the interval it was refused on reaches the floor on the estimate's side; its p-value is at most
+`leanMaxPValue` (0.5; a line's is already multiplied by the cuts tried); and its habit and measure have no finding
+shown. They are picked after the false-discovery step, so they change no finding and add nothing to the family. In a
+simulation of five weeks with the habit on about half the days and a night-to-night spread of 16 min, 2.75% of
+no-effect comparisons leaned (4.5% were shown); with a 12 min effect, 50% were shown and 15% more leaned.
+
+*The suggestion* (`experimentSuggestionProvider`, `ExperimentSuggestionCard`) heads Insights while no plan runs: the
+leaning links' plans ranked by `rankExperimentIdeas`. Each gets the shortest length at which it would tell its expected
+difference from none 70% of the time, else 8 weeks, with the measure's spread and coverage; one under 30% at that length,
+or with no spread, is left out; then most likely first, the shorter plan, the larger expected difference against the
+floor, the key. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
+sealed file, so it names no link outside it).
+
+The days come from a stored seed (mulberry32, since `dart:math`'s `Random` promises no sequence across SDKs), the same
+for every kind: each week draws 3 or 4 test days, each pair of weeks 4 and 3, every week from its own stream so "Run it
+4 more weeks" keeps the days planned. The rule is always a limit against "as usual", never "have it". Today shows the
+day's strip above the dial and shades the dial from the rule's time on "none" and cut-off test days. Once the last
+measure is in, Insights' "Your experiment" compares the measure after test days with after "as usual" days by a 95%
+Welch interval, intention to treat: a test day the journal shows broken (a use from the time to 05:00, or a total to
+05:00 over the limit: `brokeOn`) is reported as missed and still counts as a test day (`analyseExperiment`;
+`test/experiment_test.dart` and `test/experiment_kinds_test.dart` run a null simulation per kind, 4.6 to 4.9% clear,
+and a 14 min effect on the 80% of test days kept, found 59% of the time against 60% expected, centred on 11.2). The
+plan (`ExperimentStore`, plans only; results are worked out again from Health and the journal on each open) is the
+sealed file `experiment` under Application Support, not Caches (`DeviceFiles.keptForUser`, same layout, other users'
+folders removed on first use, cleared with the rest on sign-out and deletion), so the Mac never sees it. A "none" plan
+is written as before; another kind has no `fromHour` and keeps its rule under `kind` and `param`, so a build from
+before the kinds, which requires `fromHour`, reads it as no plan rather than as "none from 18:00": there it shows no
+running plan and offers a new one, notifications already scheduled still arrive for up to a week, and saving any plan
+there drops the other kinds' plans and the dismissals. A kind this build does not know reads as no plan. Its optional
+notification (`experimentNotices`, ids from 1000, a week ahead, topped up on each launch, cancelled on stop, finish and
+sign-out) says "Experiment, day 9 of 42" and what kind of day it is ("a none day, from 18:00", "a test day, from
+14:00", "a test day"), never the habit or an amount; the instruction is shown in the app. Permission is asked only
+when it is turned on. Stopping removes the plan with no result.
 
 **Places** (iOS only; Core Location visits, opt-in from a card on Insights: When In Use first, then the upgrade to
 Always, which Apple shows at most once; `NSLocation...UsageDescription` strings, no background mode or paid

@@ -1,11 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'dart:convert';
-
 import 'package:tracker/data/day.dart';
-import 'package:tracker/data/unit.dart';
-import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_copy.dart';
 import 'package:tracker/insights/stats.dart';
