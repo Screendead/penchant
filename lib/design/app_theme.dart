@@ -5,6 +5,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
@@ -167,13 +168,13 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
     );
   }
 
-  const StadiumBorder pill = StadiumBorder();
-  final RoundedRectangleBorder card = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(DialRadius.card),
-  );
+  // Every shape here takes the skin's corners (Skin.corner), which are the
+  // app's own unless the skin squares them.
+  final OutlinedBorder pill = skin.pill();
+  final RoundedRectangleBorder card = skin.rounded(DialRadius.card);
   OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(DialRadius.input),
+        borderRadius: skin.radius(DialRadius.input),
         borderSide: BorderSide(color: color, width: width),
       );
 
@@ -214,7 +215,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
     padding: const WidgetStatePropertyAll<EdgeInsets>(
       EdgeInsets.symmetric(horizontal: DialSpace.xl),
     ),
-    shape: const WidgetStatePropertyAll<OutlinedBorder>(pill),
+    shape: WidgetStatePropertyAll<OutlinedBorder>(pill),
     side: sideWhenFocused(focusRing),
   );
   final ButtonStyle skinnedPrimary = dressed(
@@ -230,11 +231,11 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       s.contains(WidgetState.selected) && !s.contains(WidgetState.focused);
   OutlineInputBorder timeFieldBorder(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: skin.radius(8),
         borderSide: BorderSide(color: color, width: width),
       );
 
-  return ThemeData(
+  final ThemeData theme = ThemeData(
     useMaterial3: true,
     brightness: p.brightness,
     colorScheme: scheme,
@@ -386,7 +387,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       focusElevation: 0,
       hoverElevation: 0,
       highlightElevation: 0,
-      shape: const CircleBorder(),
+      shape: skin.circle(),
       largeSizeConstraints: const BoxConstraints.tightFor(
         width: DialSize.logButton,
         height: DialSize.logButton,
@@ -407,7 +408,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
         ),
         textStyle: WidgetStatePropertyAll<TextStyle>(textTheme.labelMedium!),
         side: const WidgetStatePropertyAll<BorderSide>(BorderSide.none),
-        shape: const WidgetStatePropertyAll<OutlinedBorder>(pill),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(pill),
       ),
     ),
     chipTheme: ChipThemeData(
@@ -446,11 +447,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       ),
       // Half the pill height: a one-line bar is a pill, a longer one stays
       // rounded without clipping its text.
-      shape:
-          bar?.shape ??
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(DialSize.pillHeight / 2),
-          ),
+      shape: bar?.shape ?? skin.rounded(DialSize.pillHeight / 2),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
@@ -474,24 +471,15 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
               skin: skin,
               palette: p,
               part: SkinPart.sheet,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(DialRadius.sheet),
-              ),
+              borderRadius: skin.top(DialRadius.sheet),
             )
-          : const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(DialRadius.sheet),
-              ),
-            ),
+          : RoundedRectangleBorder(borderRadius: skin.top(DialRadius.sheet)),
     ),
     cardTheme: CardThemeData(
       color: p.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DialRadius.card),
-        side: BorderSide(color: p.line),
-      ),
+      shape: skin.rounded(DialRadius.card, BorderSide(color: p.line)),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: p.muted,
@@ -516,7 +504,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: p.text,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skin.radius(DialRadius.tile),
       ),
       textStyle: textTheme.bodySmall!.copyWith(color: p.bg),
     ),
@@ -535,13 +523,12 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
         ),
         elevation: const WidgetStatePropertyAll<double>(2),
         shape: WidgetStatePropertyAll<OutlinedBorder>(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(DialRadius.tile),
-          ),
+          skin.rounded(DialRadius.tile),
         ),
       ),
     ),
   );
+  return skin.dress(theme, p);
 }
 
 // The slider's hover, focus and drag halo as a 2 pt accent ring round the

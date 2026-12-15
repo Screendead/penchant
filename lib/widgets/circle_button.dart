@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The 40 pt round button for day arrows, close and back, with a 44 pt target
 // and the card shadow in light. [flat] is the 36 pt `surface2` circle a sheet's
@@ -56,7 +57,7 @@ class CircleButton extends StatelessWidget {
             if (!flat)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  shape: Skin.of(context).disc,
                   boxShadow: DialShadows.card(theme.brightness),
                 ),
                 child: const SizedBox.square(dimension: DialSize.circleButton),

@@ -9,6 +9,8 @@ import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/stats.dart' as stats;
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 TextStyle _small(BuildContext context) =>
     DialTypeScale.bodyS.copyWith(color: DialColors.of(context).muted);
@@ -60,7 +62,7 @@ class _NewTag extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: scheme.primary,
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -270,7 +272,7 @@ class ExperimentStrip extends StatelessWidget {
       index == null ? null : index + 1,
       plan.days,
     );
-    final BorderRadius radius = BorderRadius.circular(18);
+    final BorderRadius radius = skinRadius(context, 18);
     return Padding(
       padding: const EdgeInsets.only(bottom: DialSpace.xs),
       child: Semantics(
@@ -312,7 +314,7 @@ class ExperimentStrip extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
+                      shape: Skin.of(context).disc,
                       color: colors.surface2,
                     ),
                     child: Icon(

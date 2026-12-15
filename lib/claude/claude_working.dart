@@ -14,6 +14,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// How a Claude call in flight is drawn. Every look shares the same
 /// behaviour, text and timing; only the picture differs.
@@ -669,7 +671,7 @@ class WorkingPlate extends StatelessWidget {
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       border: Border.all(color: DialColors.of(context).line),
-      borderRadius: BorderRadius.circular(DialRadius.tile),
+      borderRadius: skinRadius(context, DialRadius.tile),
     ),
   );
 }
@@ -704,7 +706,7 @@ class _Steps extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                    shape: Skin.of(context).disc,
                     color: i < done ? scheme.onSurface : null,
                     border: Border.all(
                       color: i <= done ? scheme.onSurface : colors.line,
@@ -828,7 +830,7 @@ class _ClaudeWorkingCardState extends ConsumerState<ClaudeWorkingCard>
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         border: Border.all(color: colors.line),
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
       ),
       child: Padding(
         padding: const EdgeInsets.all(DialSpace.s),

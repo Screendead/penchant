@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:tracker/data/limits.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The two optional rows an entry can carry beside its triggers: how strong
 // the urge was, and a one-line note. The amount sheet, the entry editor and
@@ -153,7 +154,7 @@ class _UrgeBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius radius = BorderRadius.circular(12);
+    final BorderRadius radius = skinRadius(context, 12);
     return Semantics(
       label: _semanticLabel,
       button: true,
@@ -219,7 +220,7 @@ class NoteField extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
     final OutlineInputBorder border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: skinRadius(context, 14),
       borderSide: BorderSide.none,
     );
     return Column(

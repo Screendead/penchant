@@ -5,6 +5,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // A small labelled pill: a phase, a zone, a state. On its hue's wash with the
 // hue's ink, or, [filled], on the hue itself. With no hue it is surface2.
@@ -47,7 +49,10 @@ class TrainTag extends StatelessWidget {
         ? TrainColors.of(context).onFill
         : hue!.ink;
     return DecoratedBox(
-      decoration: ShapeDecoration(color: ground, shape: const StadiumBorder()),
+      decoration: ShapeDecoration(
+        color: ground,
+        shape: Skin.of(context).pill(),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         child: Row(

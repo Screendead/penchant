@@ -26,6 +26,7 @@ import 'package:tracker/train/kitchen/ui/meals_page.dart' show ChildPortions;
 import 'package:tracker/train/kitchen/ui/plan_parts.dart' show leftoverWords;
 import 'package:tracker/train/ui/train_buttons.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 abstract final class TonightWords {
   static const String tonight = 'Tonight';
@@ -172,7 +173,7 @@ class _TonightCardState extends ConsumerState<TonightCard> {
         child: Material(
           color: scheme.surfaceContainerLow,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(DialRadius.tile),
+            borderRadius: skinRadius(context, DialRadius.tile),
             side: BorderSide(color: dial.line),
           ),
           clipBehavior: Clip.antiAlias,

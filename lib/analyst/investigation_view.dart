@@ -10,6 +10,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// One investigation this session: its question, the steps run so far and,
 /// once over, how it ended.
@@ -162,7 +163,7 @@ class _InvestigationViewState extends State<InvestigationView> {
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
               border: Border.all(color: colors.line),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: skinRadius(context, 18),
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),

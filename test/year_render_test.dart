@@ -41,6 +41,7 @@ import 'package:tracker/year/year_page.dart';
 import 'fakes.dart';
 import 'insights_harness.dart';
 import 'render_fonts.dart';
+import 'render_theme.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
@@ -184,7 +185,7 @@ Future<GlobalKey> _pump(
   bool reduced = false,
   DateTime? journalFrom,
   List<Vice>? habits,
-  PenchantTheme theme = PenchantTheme.paper,
+  PenchantTheme? theme,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -214,8 +215,8 @@ Future<GlobalKey> _pump(
         key: frame,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: appTheme(Brightness.light, theme),
-          darkTheme: appTheme(Brightness.dark, theme),
+          theme: appTheme(Brightness.light, theme ?? renderTheme),
+          darkTheme: appTheme(Brightness.dark, theme ?? renderTheme),
           builder: (BuildContext context, Widget? child) =>
               SkinHost(child: child!),
           home: const YearPage(),

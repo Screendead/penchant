@@ -23,6 +23,7 @@ import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/dial_page.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/widgets/settings_card.dart' show CardRow;
 
 /// Search over entry notes, day notes and follow-up answers, on the device.
@@ -238,11 +239,11 @@ class _NoteSearchPageState extends ConsumerState<NoteSearchPage> {
               vertical: 12,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: skinRadius(context, 999),
               borderSide: BorderSide(color: colors.line),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: skinRadius(context, 999),
               borderSide: BorderSide(color: colors.line),
             ),
           ),
@@ -572,7 +573,7 @@ class _ResultRow extends StatelessWidget {
       hint: isEntry ? 'Opens the entry' : 'Opens the day note',
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         onTap: () => Navigator.of(context).pushNamed(note.route),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, DialSpace.xs, 4, DialSpace.xs),

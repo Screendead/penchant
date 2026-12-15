@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 /// The design system's segmented control: one thumb sliding between the
 /// choices, each at least a tap target tall.
@@ -33,7 +35,7 @@ class DialSegments<T> extends StatelessWidget {
       padding: const EdgeInsets.all(DialSpace.xxs),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(DialRadius.pill),
+        borderRadius: skinRadius(context, DialRadius.pill),
         border: Border.all(color: colors.line),
         boxShadow: DialShadows.card(brightness),
       ),
@@ -50,7 +52,7 @@ class DialSegments<T> extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: scheme.primary,
-                    borderRadius: BorderRadius.circular(DialRadius.pill),
+                    borderRadius: skinRadius(context, DialRadius.pill),
                   ),
                 ),
               ),
@@ -106,14 +108,14 @@ class _SegmentState extends State<_Segment> {
       child: InkWell(
         onTap: widget.onTap,
         onFocusChange: (bool focused) => setState(() => _focused = focused),
-        customBorder: const StadiumBorder(),
+        customBorder: Skin.of(context).pill(),
         child: Container(
           constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
           alignment: Alignment.center,
           decoration: ring
               ? ShapeDecoration(
-                  shape: StadiumBorder(
-                    side: BorderSide(
+                  shape: Skin.of(context).pill(
+                    BorderSide(
                       // The selected thumb is accent, which primary matches.
                       color: widget.selected
                           ? scheme.onPrimary

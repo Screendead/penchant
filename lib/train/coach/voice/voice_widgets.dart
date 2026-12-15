@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -28,6 +31,40 @@ class CoachMicButton extends StatelessWidget {
       final DialColors dial = DialColors.of(context);
       final TrainColors train = TrainColors.of(context);
       final bool on = voice.dictating;
+      if (skinSquare(context)) {
+        // A command line's mic: `[mic]`, lit while it listens.
+        final TermColors c = TermColors.of(context);
+        return Semantics(
+          button: true,
+          toggled: on,
+          label: on ? stop : listen,
+          excludeSemantics: true,
+          onTap: enabled ? voice.toggleDictation : null,
+          child: InkWell(
+            key: buttonKey,
+            onTap: enabled ? voice.toggleDictation : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Text(
+                  on ? '[stop]' : '[mic]',
+                  style: termSessionStyle(context).copyWith(
+                    color: !enabled
+                        ? c.dim
+                        : on
+                        ? c.onInverse
+                        : c.link,
+                    backgroundColor: on ? c.fail : null,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: termLiteral,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.only(left: 6),
         child: Semantics(
@@ -96,6 +133,37 @@ class CoachTalkToggle extends StatelessWidget {
       final TrainColors train = TrainColors.of(context);
       final bool on = voice.talk;
       final Color ink = on ? train.onFill : scheme.onSurface;
+      if (skinSquare(context)) {
+        // `[talk]`, in inverse video while it is on.
+        final TermColors c = TermColors.of(context);
+        return Semantics(
+          button: true,
+          toggled: on,
+          label: label,
+          hint: on ? onHint : offHint,
+          excludeSemantics: true,
+          onTap: () => voice.setTalk(!on),
+          child: InkWell(
+            key: buttonKey,
+            onTap: () => voice.setTalk(!on),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Text(
+                  '[talk]',
+                  style: termSessionStyle(context).copyWith(
+                    color: on ? c.onInverse : c.coach,
+                    backgroundColor: on ? c.coach : null,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: termLiteral,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       return Semantics(
         button: true,
         toggled: on,
@@ -108,8 +176,8 @@ class CoachTalkToggle extends StatelessWidget {
           curve: DialMotion.enter,
           decoration: ShapeDecoration(
             color: on ? train.accent.fill : scheme.surfaceContainerLow,
-            shape: StadiumBorder(
-              side: BorderSide(
+            shape: Skin.of(context).pill(
+              BorderSide(
                 color: on ? train.accent.fill : scheme.outline,
                 width: 1.5,
               ),
@@ -117,7 +185,7 @@ class CoachTalkToggle extends StatelessWidget {
           ),
           child: Material(
             type: MaterialType.transparency,
-            shape: const StadiumBorder(),
+            shape: Skin.of(context).pill(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: buttonKey,
@@ -190,13 +258,54 @@ class CoachVoiceStrip extends StatelessWidget {
       };
       final bool live =
           phase == VoicePhase.listening || phase == VoicePhase.speaking;
+      if (skinSquare(context)) {
+        // A terminal's status line: what the voice is doing, tagged.
+        final TermColors c = TermColors.of(context);
+        final (String tag, Color ink) = switch (phase) {
+          VoicePhase.listening => ('rec', c.fail),
+          VoicePhase.thinking => ('...', c.dim),
+          VoicePhase.speaking => ('say', c.coach),
+          VoicePhase.idle => ('mic', c.dim),
+        };
+        return Padding(
+          padding: const EdgeInsets.only(bottom: DialSpace.xs),
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text.rich(
+                  TextSpan(
+                    style: termSessionStyle(context),
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: '[$tag] ',
+                        semanticsLabel: '',
+                        style: TextStyle(
+                          color: ink,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: termLiteral,
+                        ),
+                      ),
+                      TextSpan(text: words),
+                    ],
+                  ),
+                ),
+                if (note != null) TermNote(note, color: c.fail),
+                if (action case (final String label, final VoidCallback tap))
+                  TermAction(label: label, onTap: tap),
+              ],
+            ),
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.only(bottom: DialSpace.xs),
         child: AnimatedContainer(
           duration: trainDuration(context, TrainMotion.chipSelect),
           decoration: BoxDecoration(
             color: live ? train.accent.wash : dial.surface2,
-            borderRadius: BorderRadius.circular(DialRadius.tile),
+            borderRadius: skinRadius(context, DialRadius.tile),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),

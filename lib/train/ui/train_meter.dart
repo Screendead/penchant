@@ -5,6 +5,8 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 // A bar that fills: the programme's weeks, standing toward the next level.
 // [divisions] cuts it into that many equal parts (a part a week). A change
@@ -33,13 +35,17 @@ class TrainMeter extends StatelessWidget {
       tween: Tween<double>(end: value.clamp(0, 1).toDouble()),
       duration: trainStill(context) ? Duration.zero : TrainMotion.setDone,
       curve: DialMotion.enter,
-      builder: (BuildContext context, double shown, Widget? _) => CustomPaint(
-        size: Size(double.infinity, height),
-        painter: _MeterPainter(
-          value: shown,
-          fill: hue.fill,
-          track: hue.fill.withValues(alpha: 0.2),
-          divisions: divisions,
+      builder: (BuildContext context, double shown, Widget? _) => SkinProgress(
+        value: shown,
+        color: hue.fill,
+        child: CustomPaint(
+          size: Size(double.infinity, height),
+          painter: _MeterPainter(
+            value: shown,
+            fill: hue.fill,
+            track: hue.fill.withValues(alpha: 0.2),
+            divisions: divisions,
+          ),
         ),
       ),
     ),
@@ -165,6 +171,7 @@ class TrainRangeBar extends StatelessWidget {
             scaler: MediaQuery.textScalerOf(
               context,
             ).clamp(maxScaleFactor: TrainTypeScale.numeralMaxScale),
+            corner: skinCorner(context, 7),
           ),
         ),
       ),
@@ -188,6 +195,7 @@ class _RangePainter extends CustomPainter {
     required this.rangeWords,
     required this.stopWords,
     required this.scaler,
+    required this.corner,
   });
 
   final double min;
@@ -204,6 +212,8 @@ class _RangePainter extends CustomPainter {
   final String? rangeWords;
   final String? stopWords;
   final TextScaler scaler;
+  // The bar's corners: half its height, or the skin's.
+  final double corner;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -213,7 +223,7 @@ class _RangePainter extends CustomPainter {
         size.width * ((v - min) / (max - min)).clamp(0, 1).toDouble();
     final RRect whole = RRect.fromRectAndRadius(
       Rect.fromLTWH(0, barTop, size.width, barHeight),
-      const Radius.circular(barHeight / 2),
+      Radius.circular(corner),
     );
     canvas
       ..drawRRect(whole, Paint()..color = track)
@@ -320,7 +330,7 @@ class TrainZoneBar extends StatelessWidget {
                     dimension: 8,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
+                        shape: Skin.of(context).disc,
                         color: train.zone(i + 1).fill,
                       ),
                     ),
@@ -355,7 +365,7 @@ class TrainZoneBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         ClipRRect(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: skinRadius(context, 7),
           child: SizedBox(
             height: 14,
             child: Row(

@@ -6,6 +6,7 @@ import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/sync_status.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // A pushed page in the Day Dial style: a back circle and an optional action
 // circle over a scrolling body that opens with a Display title.
@@ -131,7 +132,7 @@ class DialCard extends StatelessWidget {
       fill: theme.colorScheme.surfaceContainerLow,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(DialRadius.card),
+          borderRadius: skinRadius(context, DialRadius.card),
           boxShadow: DialShadows.card(theme.brightness),
         ),
         child: Card(
@@ -174,7 +175,11 @@ class SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
       child: Row(
         children: <Widget>[
-          Expanded(child: Text(skinLabel(context, text), style: style)),
+          Expanded(
+            child:
+                Skin.of(context).heading(context, text, style) ??
+                Text(skinLabel(context, text), style: style),
+          ),
           if (trailing != null)
             Text(trailing!, style: style.copyWith(fontWeight: FontWeight.w500)),
         ],

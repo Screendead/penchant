@@ -28,6 +28,7 @@ import 'package:tracker/train/widgets/train_words.dart'
     show sameDay, sessionWhenWords;
 import 'package:tracker/widgets/day_dial.dart' show RimMark;
 import 'package:tracker/widgets/rim_key.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What a tap on a session does, from its arc or its row: one to do opens
 /// its preview, one done today its debrief, an older one its detail, one
@@ -132,7 +133,7 @@ class TodaySession extends ConsumerWidget {
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DialRadius.tile),
+          borderRadius: skinRadius(context, DialRadius.tile),
           side: BorderSide(color: DialColors.of(context).line),
         ),
         clipBehavior: Clip.antiAlias,

@@ -13,6 +13,8 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/train_words.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What the person chose on a session's preview.
 enum SessionPreviewChoice { start, log, watch }
@@ -285,7 +287,7 @@ class _StepRow extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: train.phase(phase).fill,
-                        shape: BoxShape.circle,
+                        shape: Skin.of(context).disc,
                       ),
                     ),
                   ),

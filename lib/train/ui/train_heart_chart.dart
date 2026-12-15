@@ -5,6 +5,8 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Train's heart-rate graph, in two forms: a whole session (the line over
 // spans shaded by step, zone lines, the peak, each step's target range, the
@@ -286,6 +288,7 @@ class _TrainHeartChartState extends State<TrainHeartChart> {
       scaler: MediaQuery.textScalerOf(
         context,
       ).clamp(maxScaleFactor: TrainTypeScale.numeralMaxScale),
+      square: skinSquare(context),
     );
   }
 
@@ -385,7 +388,7 @@ class _Key extends StatelessWidget {
     Widget dot(Color color) => SizedBox.square(
       dimension: 8,
       child: DecoratedBox(
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        decoration: BoxDecoration(shape: Skin.of(context).disc, color: color),
       ),
     );
     final List<Widget> items = <Widget>[
@@ -471,6 +474,7 @@ class _HeartPainter extends CustomPainter {
     required this.danger,
     required this.dark,
     required this.scaler,
+    this.square = false,
   });
 
   final List<List<HeartReading>> runs;
@@ -492,6 +496,10 @@ class _HeartPainter extends CustomPainter {
   final Color danger;
   final bool dark;
   final TextScaler scaler;
+  // Square corners, for a skin with no curves.
+  final bool square;
+
+  double _r(double r) => square ? 0 : r;
 
   TextPainter _text(String words, Color color, {FontWeight? weight}) =>
       TextPainter(
@@ -614,10 +622,7 @@ class _HeartPainter extends CustomPainter {
     double y(double bpm) =>
         plot.bottom - (bpm - lowest) / (highest - lowest) * plot.height;
 
-    final RRect frame = RRect.fromRectAndRadius(
-      plot,
-      const Radius.circular(10),
-    );
+    final RRect frame = RRect.fromRectAndRadius(plot, Radius.circular(_r(10)));
     canvas
       ..save()
       ..clipRRect(frame)
@@ -805,7 +810,7 @@ class _HeartPainter extends CustomPainter {
         words.height + 6,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(pill, Radius.circular(pill.height / 2)),
+        RRect.fromRectAndRadius(pill, Radius.circular(_r(pill.height / 2))),
         Paint()..color = ink,
       );
       words.paint(canvas, Offset(pill.left + 8, pill.top + 3));
@@ -862,7 +867,7 @@ class _HeartPainter extends CustomPainter {
 
     final RRect frame = RRect.fromRectAndRadius(
       plot,
-      Radius.circular(small ? 6 : 10),
+      Radius.circular(_r(small ? 6 : 10)),
     );
     canvas
       ..save()
@@ -889,7 +894,7 @@ class _HeartPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTRB(box.left, bandTop, box.right, bandBottom),
-            const Radius.circular(4),
+            Radius.circular(_r(4)),
           ),
           Paint()..color = fill.withValues(alpha: dark ? 0.36 : 0.3),
         );

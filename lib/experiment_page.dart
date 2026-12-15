@@ -13,6 +13,8 @@ import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The plan screen: a new plan ([idea], from a finding or a suggestion), or
 /// the one running ([running]), which can be stopped.
@@ -464,7 +466,7 @@ class _LengthChip extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
-          customBorder: const StadiumBorder(),
+          customBorder: Skin.of(context).pill(),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Center(
@@ -474,8 +476,8 @@ class _LengthChip extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: ShapeDecoration(
                   color: selected ? scheme.primary : null,
-                  shape: StadiumBorder(
-                    side: BorderSide(
+                  shape: Skin.of(context).pill(
+                    BorderSide(
                       color: selected ? scheme.primary : scheme.outline,
                     ),
                   ),

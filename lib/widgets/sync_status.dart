@@ -8,6 +8,7 @@ import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/widgets/banner_scroll.dart';
 import 'package:tracker/widgets/pill_drop.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class NotSyncedMarker extends StatelessWidget {
   const NotSyncedMarker({super.key, this.label = defaultLabel});
@@ -83,12 +84,12 @@ class OfflineBanner extends ConsumerWidget {
           frame: (Widget scroll) => DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(PillDrop.radius),
+              borderRadius: skinRadius(context, PillDrop.radius),
               border: Border.all(color: DialColors.of(context).line),
               boxShadow: DialShadows.pop(Theme.of(context).brightness),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(PillDrop.radius),
+              borderRadius: skinRadius(context, PillDrop.radius),
               child: scroll,
             ),
           ),

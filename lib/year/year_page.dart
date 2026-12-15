@@ -21,6 +21,8 @@ import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/settings_card.dart';
 import 'package:tracker/year/year_data.dart';
 import 'package:tracker/year/year_painters.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The year as a short run of cards, each one dial: the whole journal on the
 /// first, then each habit, training and weigh-ins where there is enough to
@@ -262,7 +264,7 @@ class _Segments extends StatelessWidget {
                 height: 3,
                 decoration: BoxDecoration(
                   color: i <= at ? scheme.onSurface : colors.line,
-                  borderRadius: BorderRadius.circular(DialRadius.pill),
+                  borderRadius: skinRadius(context, DialRadius.pill),
                 ),
               ),
             ),
@@ -624,7 +626,10 @@ class _HabitRow extends StatelessWidget {
               child: Container(
                 width: 10,
                 height: 10,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: Skin.of(context).disc,
+                ),
               ),
             ),
             const SizedBox(width: DialSpace.s),

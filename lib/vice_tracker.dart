@@ -73,6 +73,7 @@ import 'package:tracker/widgets/check_in_sheet.dart';
 import 'package:tracker/widgets/urge_sheet.dart';
 import 'package:tracker/writes/answer_check_in.dart';
 import 'package:tracker/writes/note_urge.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Today: the day as a 24-hour dial with its meals and sessions on the rim,
 // the line of the day's figures, a tally for each habit with a + that logs
@@ -1063,7 +1064,7 @@ class _AddHabit extends StatelessWidget {
       child: Material(
         color: scheme.surface.withValues(alpha: 0),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DialRadius.tile),
+          borderRadius: skinRadius(context, DialRadius.tile),
           side: BorderSide(color: colors.line),
         ),
         clipBehavior: Clip.antiAlias,

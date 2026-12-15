@@ -6,6 +6,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_buttons.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Train's one card: surface with a line rim (and the card shadow in light),
 // or, with [hue], that hue's wash with no rim. Everything boxed on a Train
@@ -28,7 +29,7 @@ class TrainCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
-    final BorderRadius radius = BorderRadius.circular(DialRadius.card);
+    final BorderRadius radius = skinRadius(context, DialRadius.card);
     return SkinChrome(
       part: SkinPart.card,
       radius: DialRadius.card,
@@ -76,11 +77,14 @@ class TrainSectionLabel extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(
-              text.toUpperCase(),
-              style: TrainTypeScale.eyebrow.copyWith(
-                color: color ?? DialColors.of(context).muted,
-              ),
+            child: Builder(
+              builder: (BuildContext context) {
+                final TextStyle style = TrainTypeScale.eyebrow.copyWith(
+                  color: color ?? DialColors.of(context).muted,
+                );
+                return Skin.of(context).heading(context, text, style) ??
+                    Text(text.toUpperCase(), style: style);
+              },
             ),
           ),
         ),
@@ -125,7 +129,7 @@ class TrainNotice extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: ground,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -169,7 +173,7 @@ class TrainNotice extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 6),
                       child: InkWell(
                         onTap: onAction,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: skinRadius(context, 8),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
@@ -294,10 +298,14 @@ class TrainInboxRow extends StatelessWidget {
           child: Row(
             children: <Widget>[
               if (!bare) ...<Widget>[
+                // Under a square skin the mark stands bare, as a glyph on a
+                // terminal's line does.
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: hue?.wash ?? dial.surface2,
-                    shape: BoxShape.circle,
+                    color: skinSquare(context)
+                        ? null
+                        : hue?.wash ?? dial.surface2,
+                    shape: Skin.of(context).disc,
                   ),
                   child: SizedBox.square(
                     dimension: 40,

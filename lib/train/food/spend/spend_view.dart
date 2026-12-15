@@ -17,6 +17,7 @@ import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/food/spend/shop_sheet.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class SpendWords {
   static const String log = 'Log a shop';
@@ -290,22 +291,26 @@ class _Bar extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
     return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: SizedBox(
-          height: 6,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              ColoredBox(color: colors.line),
-              FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: share.clamp(0, 1),
-                child: ColoredBox(
-                  color: over ? scheme.error : scheme.onSurface,
+      child: SizedBox(
+        height: 6,
+        child: SkinProgress(
+          value: share.clamp(0, 1),
+          color: over ? scheme.error : scheme.onSurface,
+          child: ClipRRect(
+            borderRadius: skinRadius(context, 3),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ColoredBox(color: colors.line),
+                FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: share.clamp(0, 1),
+                  child: ColoredBox(
+                    color: over ? scheme.error : scheme.onSurface,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

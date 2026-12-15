@@ -6,6 +6,7 @@ import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One step of a session as the strip draws it: its phase and its length.
 @immutable
@@ -47,6 +48,7 @@ class TrainStepStrip extends StatelessWidget {
         progress: progress,
         height: height,
         notch: notch,
+        corner: skinCorner(context, height / 2),
       ),
     );
     return SkinChrome(
@@ -79,6 +81,7 @@ class _StripPainter extends CustomPainter {
     required this.progress,
     required this.height,
     required this.notch,
+    required this.corner,
   });
 
   final List<TrainStepSegment> segments;
@@ -86,6 +89,8 @@ class _StripPainter extends CustomPainter {
   final double? progress;
   final double height;
   final Color notch;
+  // A phase's corners: half its height, or the skin's.
+  final double corner;
 
   static const double _gap = 2;
   static const double _least = 3;
@@ -106,7 +111,7 @@ class _StripPainter extends CustomPainter {
     // Every segment gets at least [_least]; the rest is shared by time.
     final double spare = math.max(room - _least * segments.length, 0);
     final double top = (size.height - height) / 2;
-    final Radius round = Radius.circular(height / 2);
+    final Radius round = Radius.circular(corner);
     final double? nowX = progress == null ? null : size.width * progress!;
     double x = 0;
     for (final TrainStepSegment s in segments) {
@@ -151,5 +156,6 @@ class _StripPainter extends CustomPainter {
       old.segments != segments ||
       old.colors != colors ||
       old.height != height ||
-      old.notch != notch;
+      old.notch != notch ||
+      old.corner != corner;
 }

@@ -13,6 +13,7 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/widgets/tally_row.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The accent ring the theme gives focused buttons, for chips and tiles, which
 // the chip theme leaves without one.
@@ -771,7 +772,7 @@ class _RootTile extends StatelessWidget {
         ? scheme.primary
         : DialColors.of(context).surface2;
     final Color ink = active ? scheme.onPrimary : scheme.onSurface;
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
 
     return Semantics(
       button: true,

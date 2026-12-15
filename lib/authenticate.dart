@@ -13,6 +13,8 @@ import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/widgets/auth_parts.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 // One screen for signing in and creating an account: the icon and wordmark,
 // Sign in with Apple first (Jack, 2026-12-11: the preferred way), then email
@@ -59,11 +61,11 @@ class _AuthenticateState extends State<Authenticate> {
                             children: <Widget>[
                               DecoratedBox(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: skinRadius(context, 24),
                                   boxShadow: DialShadows.pop(theme.brightness),
                                 ),
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: skinRadius(context, 24),
                                   child: const PenchantMark(size: 92),
                                 ),
                               ),
@@ -155,7 +157,7 @@ class _AuthSegments extends StatelessWidget {
       padding: const EdgeInsets.all(DialSpace.xxs),
       decoration: BoxDecoration(
         color: colors.surface2,
-        borderRadius: BorderRadius.circular(DialRadius.pill),
+        borderRadius: skinRadius(context, DialRadius.pill),
       ),
       child: Stack(
         children: <Widget>[
@@ -172,7 +174,7 @@ class _AuthSegments extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(DialRadius.pill),
+                    borderRadius: skinRadius(context, DialRadius.pill),
                     // The thumb alone marks the choice, so its ring is
                     // outline (3:1 on the track), not the mock-up's shadow.
                     border: Border.all(color: theme.colorScheme.outline),
@@ -240,15 +242,15 @@ class _SegmentState extends State<_Segment> {
       child: InkWell(
         onTap: widget.onTap,
         onFocusChange: (bool focused) => setState(() => _focused = focused),
-        customBorder: const StadiumBorder(),
+        customBorder: Skin.of(context).pill(),
         child: Container(
           constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
           alignment: Alignment.center,
           decoration: ring
               ? ShapeDecoration(
-                  shape: StadiumBorder(
-                    side: BorderSide(color: scheme.primary, width: 2),
-                  ),
+                  shape: Skin.of(
+                    context,
+                  ).pill(BorderSide(color: scheme.primary, width: 2)),
                 )
               : null,
           child: Text(

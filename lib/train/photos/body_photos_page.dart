@@ -9,6 +9,7 @@ import 'package:tracker/train/photos/album_provider.dart';
 import 'package:tracker/train/photos/photo_view.dart';
 import 'package:tracker/train/photos/photo_viewer.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The day in short, with the year when it is not [today]'s.
 String _dayWords(DateTime at, DateTime today) =>
@@ -191,7 +192,7 @@ class _Pane extends StatelessWidget {
           child: GestureDetector(
             onTap: onOpen,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(DialRadius.tile),
+              borderRadius: skinRadius(context, DialRadius.tile),
               child: AspectRatio(
                 aspectRatio: 3 / 4,
                 child: CoachPhoto(ShownPhoto.kept(photo.doc, at: photo.at)),
@@ -275,7 +276,8 @@ class _Shelf extends StatelessWidget {
                           child: DecoratedBox(
                             position: DecorationPosition.foreground,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
+                              borderRadius: skinRadius(
+                                context,
                                 DialRadius.tile,
                               ),
                               border: p.doc == shown
@@ -286,7 +288,8 @@ class _Shelf extends StatelessWidget {
                                   : Border.all(color: dial.line),
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
+                              borderRadius: skinRadius(
+                                context,
                                 DialRadius.tile,
                               ),
                               child: CoachPhoto(
