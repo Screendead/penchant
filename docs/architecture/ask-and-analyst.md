@@ -35,6 +35,10 @@ beside the others; every card shows its title and sentence as plain text, "Show 
 the ends and each year change, hours 00 to 23, weekday names; a tap, drag, arrow key or screen reader's adjust moves
 a read-out; on a day, week or month "Open … in Today" hands the day to Today through `pendingShowDayProvider`, and a
 habit-named series takes its colour. Nothing about question, SQL or answer is logged or reported, on either side.
+A third kind of database is the Diagnostics console's, `JournalDb.build(diag: ...)`: the same tables and every layer,
+plus the console's own tables (`diagTables`) under their own allow-list (`consoleTables`), built only by the console
+(`diagnostics.md`). Ask's and the Analyst's databases never hold those tables (`test/diag_console_test.dart`), and a
+figures-only database refuses them.
 `functions/tools/ask-journal-trial.js` builds the same tables with `node:sqlite` over made-up data, sends 40
 questions (Jack's five among them, follow-ups, why-questions, nonsense, injections) to the chosen model with an API
 key, runs each card's SQL and prints times, rows, charts and pass or fail.

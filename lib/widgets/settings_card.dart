@@ -43,10 +43,17 @@ class CardPage extends StatelessWidget {
             child: Semantics(
               header: true,
               headingLevel: 1,
-              // Grown further, a one-word title breaks mid-word at 320 pt.
+              // Grown further, a one-word title breaks mid-word at 320 pt;
+              // a long one (Diagnostics) still does at 1.6, so it shrinks to fit.
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.6,
-                child: Text(title, style: CardStyles.heading(context)),
+                child: title.contains(' ')
+                    ? Text(title, style: CardStyles.heading(context))
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(title, style: CardStyles.heading(context)),
+                      ),
               ),
             ),
           ),

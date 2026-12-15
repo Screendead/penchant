@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/unit.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -101,7 +103,16 @@ class RejectedWrites extends Notifier<List<RejectedWrite>> {
         creates: creates ? write.id : null,
         changes: creates ? null : write.id,
       ),
-    );
+    ).onError<FirebaseException>((FirebaseException e, StackTrace stack) {
+      diag.event(DiagCode.writeRejected, <String, Object>{
+        'code': DiagReason(e.code),
+        'collection': DiagReason(write.collection.split('/').last),
+        'creates': ?(creates ? DiagId(write.id) : null),
+        'changes': ?(creates ? null : DiagId(write.id)),
+        'when': DiagReason('answered'),
+      });
+      Error.throwWithStackTrace(e, stack);
+    });
   }
 
   // Once the earlier launches' queue has drained, checks the server's copy of
@@ -191,10 +202,15 @@ class RejectedWrites extends Notifier<List<RejectedWrite>> {
     String what, {
     FirebaseException? error,
     String? because,
-  }) => state = <RejectedWrite>[
-    ...state,
-    RejectedWrite(what, error, because: because),
-  ];
+  }) {
+    diag.event(DiagCode.writeHeldRefused, <String, Object>{
+      'code': DiagReason(error?.code ?? 'none'),
+    });
+    state = <RejectedWrite>[
+      ...state,
+      RejectedWrite(what, error, because: because),
+    ];
+  }
 
   void _report(
     String what,
@@ -202,6 +218,13 @@ class RejectedWrites extends Notifier<List<RejectedWrite>> {
     String? creates,
     String? changes,
   }) {
+    diag.event(DiagCode.writeRejected, <String, Object>{
+      'code': DiagReason(error?.code ?? 'none'),
+      'creates': ?(creates == null ? null : DiagId(creates)),
+      'changes': ?(changes == null ? null : DiagId(changes)),
+      // With no error, an earlier launch's write the server's copy lacks.
+      'when': DiagReason(error == null ? 'earlierLaunch' : 'queued'),
+    });
     if (changes != null && _refusedCreates.contains(changes)) {
       return;
     }

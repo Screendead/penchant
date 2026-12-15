@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/account.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/widgets/settings_card.dart';
@@ -47,12 +51,36 @@ Future<Object?> callClaude(
               .call<Object?>(data)
               .timeout(timeout + const Duration(seconds: 10)))
           .data;
+  final Stopwatch watch = Stopwatch()..start();
+  bool retried = false;
   try {
-    return await call();
-  } on FirebaseFunctionsException catch (e) {
-    if (e.code != 'permission-denied') rethrow;
-    await FirebaseAuth.instance.currentUser?.getIdToken(true);
-    return await call();
+    Object? answer;
+    try {
+      answer = await call();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      retried = true;
+      await FirebaseAuth.instance.currentUser?.getIdToken(true);
+      answer = await call();
+    }
+    diag.event(DiagCode.claudeCall, <String, Object>{
+      'fn': DiagReason(name),
+      'ms': watch.elapsed,
+      'retried': retried,
+    });
+    return answer;
+  } catch (e) {
+    diag.event(DiagCode.claudeCallFailed, <String, Object>{
+      'fn': DiagReason(name),
+      'ms': watch.elapsed,
+      'retried': retried,
+      'code': DiagReason(switch (e) {
+        FirebaseFunctionsException(:final String code) => code,
+        TimeoutException() => 'timeout',
+        _ => e.runtimeType.toString(),
+      }),
+    });
+    rethrow;
   }
 }
 

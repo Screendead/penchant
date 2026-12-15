@@ -207,6 +207,7 @@ exist; raise the cap only with Jack's say-so.
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
 | `design.md` | `lib/design/`, fonts, habit colours, `lib/report/`, `lib/app_lock/` |
+| `diagnostics.md` | `lib/diagnostics/`, Settings > About, the event log, debug bundles, `diag.event` calls anywhere |
 | `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
 
 Flutter over Firebase Auth + Firestore (project `screendead-vice-tracker`) for iOS 15+ and macOS 12+ only; both
@@ -259,8 +260,8 @@ count in totals, Insights, Ask or the letter.
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
-and weight; Insights findings; calendar busy times; Jack, 2026-12-08; `training.md`), and a Train session's heart-rate
-summary on its sealed log. The
+and weight; Insights findings; calendar busy times; Jack, 2026-12-08; `training.md`), a Train session's heart-rate
+summary on its sealed log, and a Full debug bundle its owner sends (`diagnostics.md`). The
 only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, and the
 workouts Train's watch app runs.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
@@ -297,6 +298,12 @@ the player Start opens does not use it yet. The coach acts only through tool cal
 except through the coach's off-by-default switches (Jack, 2026-12-08): Health by the words agreed to (live heart rate
 only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only. A log's
 heart-rate summary, feedback, breaches and timeline are stored on it, sealed.
+
+**Diagnostics** (`diagnostics.md`). Record with `diag.event(DiagCode.x, {...})`: codes from the enum; values ids
+(`DiagId`), codes (`DiagReason`), numbers, bools, durations and enums, never text. A bundle leaves the device only
+through the share sheet; a new section joins `diagSections`, a Full one's id starting `full.`. Bundles never enter
+the repository: `tools/debug-bundle/` replays them on the Mac. The console's tables (`diagTables`) go only into its own
+`JournalDb`, never Ask's; a probe sends nothing and logs no SQL or result.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

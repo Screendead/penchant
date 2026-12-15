@@ -275,6 +275,9 @@ class DayCondition {
 
   bool get isMeasure => levels == 0;
 
+  /// The days it has a level or a value for.
+  int get days => isMeasure ? _value.length : _level.length;
+
   int? level(DateTime day) => _level[startOfDay(day)];
 
   double? value(DateTime day) => _value[startOfDay(day)];

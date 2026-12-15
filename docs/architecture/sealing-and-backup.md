@@ -68,7 +68,10 @@ it all. In it: `health-daily` (the Health daily store) and `samples-<random>` (o
 Insights view with a computed report, `lib/insights/last_report_file.dart` over `report_codec.dart`; a cold open with
 no view in the session shows it, updating, until the fresh one lands; raise `insightsViewFormat` with any change to
 the report's types), and `places` (Places' visits and names, which nothing can read again: Caches being emptied
-restarts them). The Swift-written
+restarts them). Under Application Support (`keptForUser`, same layout) are `experiment` (`insights.md`) and
+`diag-events`, the event log (`diagnostics.md`), which holds codes and ids only but is sealed all the same. A Full debug
+bundle (Jack, 2026-12-15: a plain file) is journal content in plaintext, staged in the temporary directory only while
+the share sheet sends it and removed after (`diagnostics.md`). The Swift-written
 `Caches/health-sync.json` (anchors and changed days, no values) stays plaintext. Most of `integration_test/` pumps `e2eApp()` (`integration_test/support.dart`):
 `MyApp` sealing with `e2eSealer`, a fixed-key `FakeSealer`, and the first-launch migrator off so it cannot seal a test's
 legacy documents midway; legacy plaintext goes in past the rules (`createBypassingRules`). Files launching through
