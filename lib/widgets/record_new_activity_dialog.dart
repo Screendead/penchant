@@ -393,6 +393,7 @@ class _RecordNewActivityDialogState
                           activityID: () => activityID,
                           viceID: chosen?.id,
                           since: openedAt,
+                          at: () => timeController.value,
                           enabled: !loading,
                           onWritten: (String id) {
                             // Held now: the sheet may be gone when they are

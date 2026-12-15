@@ -41,6 +41,7 @@ Future<List<String>?> showTriggerPicker(
   DateTime? at,
   VoidCallback? onUndoLog,
   bool feelings = true,
+  int reserved = 0,
 }) => showModalBottomSheet<List<String>>(
   context: context,
   isScrollControlled: true,
@@ -56,6 +57,7 @@ Future<List<String>?> showTriggerPicker(
           : withoutFeelingTriggers(offers.promoted),
       suggested: offers.suggested,
       roots: feelings ? triggerTree : triggerTreeWithoutFeelings,
+      reserved: reserved,
       initial: initial,
       onDone: (List<String> picked) => Navigator.of(context).pop(picked),
       onUndoLog: onUndoLog == null
@@ -150,6 +152,7 @@ class TriggerPickerSheet extends StatefulWidget {
     this.initial = const <String>[],
     this.roots = triggerTree,
     this.onUndoLog,
+    this.reserved = 0,
   });
 
   final String viceName;
@@ -158,6 +161,9 @@ class TriggerPickerSheet extends StatefulWidget {
   final List<String> suggested;
   final List<String> initial;
   final List<TriggerNode> roots;
+
+  // Places already taken by triggers this sheet does not show.
+  final int reserved;
   final ValueChanged<List<String>> onDone;
   final VoidCallback? onUndoLog;
 
@@ -224,6 +230,7 @@ class _TriggerPickerSheetState extends State<TriggerPickerSheet> {
                     promoted: widget.promoted,
                     suggested: widget.suggested,
                     roots: widget.roots,
+                    reserved: widget.reserved,
                     selected: selected,
                     onChanged: changed,
                   ),
@@ -364,6 +371,7 @@ class TriggerChoices extends StatefulWidget {
     this.promoted = const <String>[],
     this.suggested = const <String>[],
     this.roots = triggerTree,
+    this.reserved = 0,
   });
 
   static const String searchHint = 'Search tags, or add your own';
@@ -375,6 +383,10 @@ class TriggerChoices extends StatefulWidget {
   final List<String> promoted;
   final List<String> suggested;
   final List<TriggerNode> roots;
+
+  // Places already taken by triggers not shown here (an old entry's Feeling
+  // tags while Mood is on).
+  final int reserved;
 
   @override
   State<TriggerChoices> createState() => _TriggerChoicesState();
@@ -388,7 +400,7 @@ class _TriggerChoicesState extends State<TriggerChoices> {
 
   List<String> get selected => widget.selected;
 
-  bool get full => selected.length >= maxTriggers;
+  bool get full => selected.length + widget.reserved >= maxTriggers;
 
   String get query => freeText.text.trim();
 
@@ -919,6 +931,7 @@ class TriggersField extends StatelessWidget {
     this.at,
     this.enabled = true,
     this.feelings = true,
+    this.reserved = 0,
   });
 
   final List<String> value;
@@ -932,6 +945,7 @@ class TriggersField extends StatelessWidget {
 
   // False while Mood takes feelings on the wheel instead.
   final bool feelings;
+  final int reserved;
 
   Future<void> _open(BuildContext context) async {
     final List<String>? picked = await showTriggerPicker(
@@ -941,6 +955,7 @@ class TriggersField extends StatelessWidget {
       initial: value,
       at: at?.call(),
       feelings: feelings,
+      reserved: reserved,
     );
     if (picked != null) onChanged(picked);
   }

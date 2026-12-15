@@ -37,6 +37,7 @@ Mood _log(
   List<(String, String?)> feelings, {
   bool cantSay = false,
   MoodSpan span = MoodSpan.now,
+  String? activity,
 }) => Mood(
   id: id,
   ownerID: ownerID,
@@ -48,6 +49,7 @@ Mood _log(
     ],
     cantSay: cantSay,
     span: span,
+    activityID: activity,
   ),
 );
 
@@ -103,7 +105,12 @@ Future<void> _open(
             activityID: opening.activityID,
             about: opening.about,
           );
-          writes.recordMood(id, ownerID: ownerID, createdAt: _now, log: log);
+          writes.recordMood(
+            id,
+            ownerID: ownerID,
+            createdAt: opening.at!,
+            log: log,
+          );
           return (id: id, log: log);
         }),
       ],
@@ -153,8 +160,8 @@ void main() {
       _entry('coffee', DateTime(2026, 12, 10, 9)),
     ];
 
-    test('counts what was logged in the two hours up to an entry, once a log '
-        'per habit', () {
+    test('counts what was logged in the two hours up to an entry or made from '
+        'it, once a log per habit', () {
       final List<MoodsBeforeHabit> counted = moodsBeforeHabits(
         <String>['coffee', 'wine', 'gone'],
         entries,
@@ -175,6 +182,10 @@ void main() {
           _log('d', DateTime(2026, 12, 12, 21, 1), <(String, String?)>[
             ('joy', 'content'),
           ]),
+          // Made from the 12th's entry, whose time later moved back an hour.
+          _log('g', DateTime(2026, 12, 12, 22), <(String, String?)>[
+            ('sadness', 'lonely'),
+          ], activity: entries[2].id),
           // Nothing named, or about the day overall.
           _log(
             'e',
@@ -191,18 +202,22 @@ void main() {
       final MoodsBeforeHabit w = counted.single;
       expect(w.viceID, 'wine');
       expect(w.entries, 3);
-      expect(w.withFeelings, 2);
+      expect(w.withFeelings, 3);
       expect(
         <(String, String?, int)>[
           for (final f in w.feelings) (f.family, f.word, f.count),
         ],
-        <(String, String?, int)>[('fear', 'stressed', 2), ('flat', null, 1)],
+        <(String, String?, int)>[
+          ('fear', 'stressed', 2),
+          ('flat', null, 1),
+          ('sadness', 'lonely', 1),
+        ],
       );
     });
   });
 
-  testWidgets('feelings from the entry sheet are linked to its entry, and '
-      'taken back out if it is never recorded or with Undo log', (
+  testWidgets('feelings from the entry sheet are linked to its entry at its '
+      'time, and taken back out if it is never recorded or with Undo log', (
     tester,
   ) async {
     final FakeTrackerWrites writes = FakeTrackerWrites();
@@ -224,7 +239,10 @@ void main() {
       final Write entry = writes.writes.firstWhere(
         (Write w) => w.op == 'recordActivity',
       );
-      expect(writes.moods.values.single.log!.activityID, entry.id);
+      final Mood linked = writes.moods.values.single;
+      expect(linked.log!.activityID, entry.id);
+      // Beside the entry on the dial, at its time, not when the wheel lifted.
+      expect(linked.at, entry.fields['createdAt']);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(writes.moods, isEmpty);

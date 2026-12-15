@@ -18,6 +18,7 @@ import 'package:tracker/mood/mood_counts.dart';
 import 'package:tracker/mood/mood_display.dart';
 import 'package:tracker/mood/mood_log_sheet.dart';
 import 'package:tracker/mood/mood_marks.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -26,6 +27,7 @@ import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// The last 30 days of feelings: a week strip, where they sat between
 /// pleasant and unpleasant and how much energy, what was logged before each
@@ -65,6 +67,8 @@ class MoodHistoryPage extends ConsumerStatefulWidget {
   static const String emptyBody =
       'What you log on the wheel shows here, day by day.';
   static const String locked = 'These feelings will not open on this device.';
+  static const String offTitle = 'Mood is off on this device';
+  static const String offBody = 'Turn it on in Settings, under Preview.';
   static const String unsynced = 'Not yet synced';
 
   static String beforeEntries(int withFeelings, int entries) =>
@@ -111,6 +115,20 @@ class _MoodHistoryPageState extends ConsumerState<MoodHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Reached by its route with Mood off: nothing is read.
+    if (!ref.watch(moodPreviewProvider)) {
+      return CardPage(
+        title: MoodHistoryPage.title,
+        children: <Widget>[
+          InkEmpty(
+            art: InkArt.bloom,
+            wash: MoodColors.of(context).family('love').wash,
+            title: MoodHistoryPage.offTitle,
+            body: MoodHistoryPage.offBody,
+          ),
+        ],
+      );
+    }
     final DateTime today = ref.watch(todayProvider);
     final DateTime first = addDays(today, 1 - MoodHistoryPage.days);
     // A day's "overall" log may be written after its midnight.
@@ -273,13 +291,13 @@ class _WeekStrip extends StatelessWidget {
                       excludeSemantics: true,
                       child: InkWell(
                         onTap: ms.isEmpty ? null : () => onDay(dayKey(day)),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: skinRadius(context, 12),
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           decoration: BoxDecoration(
                             color: isFocus ? colors.surface2 : null,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: skinRadius(context, 12),
                           ),
                           child: Column(
                             children: <Widget>[
@@ -396,6 +414,7 @@ class _MoodMap extends StatelessWidget {
                 aspectRatio: 1.25,
                 child: CustomPaint(
                   painter: _MapPainter(
+                    frame: skinRadius(context, 10),
                     dots: dots,
                     grid: colors.line,
                     axis: colors.muted,
@@ -427,6 +446,7 @@ class _MoodMap extends StatelessWidget {
 
 class _MapPainter extends CustomPainter {
   const _MapPainter({
+    required this.frame,
     required this.dots,
     required this.grid,
     required this.axis,
@@ -437,6 +457,7 @@ class _MapPainter extends CustomPainter {
   final Color grid;
   final Color axis;
   final Color ground;
+  final BorderRadius frame;
 
   static const double radius = 5;
 
@@ -452,7 +473,7 @@ class _MapPainter extends CustomPainter {
       ..strokeWidth = 1;
     canvas
       ..drawRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)),
+        frame.toRRect(Offset.zero & size),
         Paint()
           ..style = PaintingStyle.stroke
           ..color = grid,
@@ -480,6 +501,7 @@ class _MapPainter extends CustomPainter {
       old.grid != grid ||
       old.axis != axis ||
       old.ground != ground ||
+      old.frame != frame ||
       old.dots.length != dots.length ||
       !Iterable<int>.generate(
         dots.length,

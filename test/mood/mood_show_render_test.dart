@@ -100,6 +100,8 @@ final List<Mood> _moods = <Mood>[
     activity: _editing.id,
   ),
   _mood(_at(0, 14, 30), const <(String, String?, int?)>[], cantSay: true),
+  // Just now, under the hand.
+  _mood(_at(0, 15, 29), <(String, String?, int?)>[('joy', 'proud', 4)]),
   _mood(
     _at(0, 0, 30),
     <(String, String?, int?)>[('sadness', 'disappointed', 2)],
@@ -153,14 +155,14 @@ final List<ViceActivity> _month = <ViceActivity>[
   ],
 ];
 
-List<Override> _moodOverrides() => <Override>[
+List<Override> _moodOverrides({bool none = false}) => <Override>[
   viceActivityProvider.overrideWith(
     (Ref ref, String id) => AsyncData<ViceActivity?>(_editing),
   ),
   moodRecordsProvider.overrideWith(
     (Ref ref, MoodWindow w) => AsyncData<List<Mood>>(
       <Mood>[
-        for (final Mood m in _moods)
+        for (final Mood m in none ? const <Mood>[] : _moods)
           if (!m.at.isBefore(w.start) && m.at.isBefore(w.end)) m,
       ]..sort((Mood a, Mood b) => b.at.compareTo(a.at)),
     ),
@@ -214,8 +216,10 @@ void main() {
       if (theme.resolve(brightness) != brightness) continue;
       for (final String scene in <String>[
         'today',
+        'today-empty',
         'yesterday',
         'history',
+        'history-empty',
         'history-counts',
         'history-days',
         'sheet',
@@ -251,7 +255,7 @@ void main() {
                 overrides: <Override>[
                   ...todayOverrides(),
                   savedThemeProvider.overrideWithValue(theme),
-                  ..._moodOverrides(),
+                  ..._moodOverrides(none: scene.endsWith('-empty')),
                 ],
                 child: todayApp(
                   frame,

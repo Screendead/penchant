@@ -58,7 +58,7 @@ what training asks of the shell. Logs from the button, the keys (`HabitKeys`: Cm
 Log menu go through `TodayLogTarget`, which Today registers on; a bead flies only while its dial is in sight.
 
 **Today.** `ViceTracker` is Today, top to bottom: the menu and the day picker in one row that stays; the Day Dial; the
-day's line; a tally row per unarchived habit (`TallyRow`); the day's note; on today, in a household of two, Tonight; the
+day's line; while Mood is on, the day's feelings (`MoodDayLine`, `mood.md`); a tally row per unarchived habit (`TallyRow`); the day's note; on today, in a household of two, Tonight; the
 session card; and Trends' strip. A tile
 shows the day's total and logs nothing (Jack, 2026-12-11, round 27 call 1B: one way to log, the Log button, plus the
 coach): a tap opens the habit's entries (`/vices/:viceID/activities`), each opening the one editor; a long press (a

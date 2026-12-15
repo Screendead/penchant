@@ -476,6 +476,7 @@ class _ViceActivityEditorPageState
                           activityID: () => activity.id,
                           viceID: vice.id,
                           since: activity.createdAt.toDate(),
+                          at: () => timeController.value,
                           enabled: !loading && !activity.locked,
                         ),
                       ),

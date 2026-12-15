@@ -201,6 +201,7 @@ class AmountFields extends ConsumerWidget {
             at: () => timeController.value,
             enabled: enabled,
             feelings: !wheel,
+            reserved: oldFeelings.length,
           ),
         ),
         if (wheel)

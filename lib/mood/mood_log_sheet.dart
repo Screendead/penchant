@@ -20,9 +20,10 @@ import 'package:tracker/widgets/pill_toggle.dart';
 /// One mood log, to read and change: each feeling's word and strength, what it
 /// was about; Delete with Undo.
 class MoodLogSheet extends ConsumerStatefulWidget {
-  const MoodLogSheet({super.key, required this.mood});
+  const MoodLogSheet({super.key, required this.mood, this.canDelete = true});
 
   final Mood mood;
+  final bool canDelete;
 
   static const String title = 'How you felt';
   static const String wordLabel = 'Word';
@@ -53,13 +54,16 @@ class MoodLogSheet extends ConsumerStatefulWidget {
     );
   }
 
-  static Future<void> show(BuildContext context, Mood mood) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => MoodLogSheet(mood: mood),
-      );
+  static Future<void> show(
+    BuildContext context,
+    Mood mood, {
+    bool canDelete = true,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => MoodLogSheet(mood: mood, canDelete: canDelete),
+  );
 
   @override
   ConsumerState<MoodLogSheet> createState() => _MoodLogSheetState();
@@ -241,16 +245,18 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
           if (log != null)
             Row(
               children: <Widget>[
-                TextButton(
-                  key: MoodLogSheet.deleteKey,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    foregroundColor: scheme.error,
+                if (widget.canDelete) ...<Widget>[
+                  TextButton(
+                    key: MoodLogSheet.deleteKey,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      foregroundColor: scheme.error,
+                    ),
+                    onPressed: _delete,
+                    child: const Text(MoodLogSheet.deleteLabel),
                   ),
-                  onPressed: _delete,
-                  child: const Text(MoodLogSheet.deleteLabel),
-                ),
-                const SizedBox(width: DialSpace.xs),
+                  const SizedBox(width: DialSpace.xs),
+                ],
                 Expanded(
                   child: FilledButton(
                     key: MoodLogSheet.saveKey,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/trigger_tree.dart';
+import 'package:tracker/data/trigger_usage.dart' show triggerDisplay;
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/mood_palette.dart';
 import 'package:tracker/design/skins/skin.dart';
@@ -18,7 +19,6 @@ import 'package:tracker/mood/mood_sheet.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/mood/mood_wheel_seam.dart';
 import 'package:tracker/providers/mood_provider.dart';
-import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
@@ -48,9 +48,9 @@ List<String> withoutFeelingTriggers(List<String> paths) => <String>[
     if (!isFeelingTrigger(p)) p,
 ];
 
-/// The log made from habit entry [activityID], newest first if several. The
-/// wheel writes it when the finger lifts, so it is looked for around the
-/// entry's own time [at] and around today. Nothing is read while Mood is off.
+/// The log made from habit entry [activityID], newest first if several,
+/// looked for from the day before [at], the entry's time, to the day after:
+/// the wheel writes it at the entry's time. Nothing is read while Mood is off.
 final entryMoodProvider = Provider.autoDispose
     .family<AsyncValue<Mood?>, ({String activityID, DateTime at})>((
       Ref ref,
@@ -59,34 +59,19 @@ final entryMoodProvider = Provider.autoDispose
       if (!ref.watch(moodPreviewProvider)) {
         return const AsyncData<Mood?>(null);
       }
-      MoodWindow around(DateTime at) {
-        final DateTime day = startOfDay(at);
-        return (start: addDays(day, -1), end: addDays(day, 2));
-      }
-
-      final MoodWindow entry = around(key.at);
-      final MoodWindow today = around(ref.watch(todayProvider));
-      final List<AsyncValue<List<Mood>>> reads = <AsyncValue<List<Mood>>>[
-        ref.watch(moodRecordsProvider(entry)),
-        if (today != entry) ref.watch(moodRecordsProvider(today)),
-      ];
-      for (final AsyncValue<List<Mood>> r in reads) {
-        if (r case AsyncError(
-          :final Object error,
-          :final StackTrace stackTrace,
-        )) {
-          return AsyncError<Mood?>(error, stackTrace);
-        }
-      }
-      if (reads.any((AsyncValue<List<Mood>> r) => !r.hasValue)) {
-        return const AsyncLoading<Mood?>();
-      }
-      final List<Mood> linked = <Mood>[
-        for (final AsyncValue<List<Mood>> r in reads)
-          for (final Mood m in r.value!)
-            if (m.log?.activityID == key.activityID) m,
-      ]..sort((Mood a, Mood b) => b.at.compareTo(a.at));
-      return AsyncData<Mood?>(linked.firstOrNull);
+      final DateTime day = startOfDay(key.at);
+      return ref
+          .watch(
+            moodRecordsProvider((
+              start: addDays(day, -1),
+              end: addDays(day, 2),
+            )),
+          )
+          .whenData(
+            (List<Mood> all) => all
+                .where((Mood m) => m.log?.activityID == key.activityID)
+                .firstOrNull,
+          );
     });
 
 /// Takes [mood] out of the journal with no bar: the entry sheet's own Undo
@@ -112,6 +97,7 @@ class EntryMoodField extends ConsumerWidget {
     required this.activityID,
     required this.viceID,
     required this.since,
+    required this.at,
     this.onWritten,
     this.onRemoved,
     this.enabled = true,
@@ -120,7 +106,7 @@ class EntryMoodField extends ConsumerWidget {
   static const String label = 'How you felt';
   static const String addLabel = 'How did you feel? (optional)';
   static const String changeLabel = 'Change feelings';
-  static const String oldNote = 'Tagged before the wheel';
+  static const String oldNote = 'From the entry’s tags';
 
   final List<String> oldFeelings;
 
@@ -130,8 +116,12 @@ class EntryMoodField extends ConsumerWidget {
   /// Null until a habit is chosen; the wheel's log is about it.
   final String? viceID;
 
-  /// The entry's time as stored, or when a new entry's sheet opened.
+  /// The entry's time as stored, or when a new entry's sheet opened: where
+  /// its log is looked for.
   final DateTime since;
+
+  /// The entry's time as the sheet shows it now: where the wheel's log lands.
+  final DateTime Function() at;
   final ValueChanged<String>? onWritten;
   final ValueChanged<String>? onRemoved;
   final bool enabled;
@@ -150,13 +140,19 @@ class EntryMoodField extends ConsumerWidget {
         <({String family, String? word})>[
           for (final String path in oldFeelings) ?moodOfFeelingTag(path),
         ];
+    // A tag the vocabulary has no word for (the bare Feeling area) still
+    // shows, as its own label.
+    final List<String> unmapped = <String>[
+      for (final String path in oldFeelings)
+        if (moodOfFeelingTag(path) == null) triggerDisplay(path),
+    ];
 
     Future<void> openWheel() async {
       final String? vice = viceID;
       if (vice == null) return;
       final MoodSheetResult result = await ref.read(moodSheetOpenerProvider)(
         context,
-        MoodOpening.forEntry(activityID: activityID(), viceID: vice),
+        MoodOpening.forEntry(activityID: activityID(), viceID: vice, at: at()),
       );
       if (result.log != null) onWritten?.call(result.id);
     }
@@ -234,7 +230,7 @@ class EntryMoodField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (old.isNotEmpty || has) ...<Widget>[
+        if (old.isNotEmpty || unmapped.isNotEmpty || has) ...<Widget>[
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: DialSpace.xxs),
             child: Text(label, style: moodMuted(context)),
@@ -271,9 +267,11 @@ class EntryMoodField extends ConsumerWidget {
                     ).label,
                   ),
                 ),
+              for (final String label in unmapped)
+                Semantics(hint: oldNote, child: chip(null, label)),
             ],
           ),
-          if (old.isNotEmpty)
+          if (old.isNotEmpty || unmapped.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 4, top: DialSpace.xxs),
               child: Text(
@@ -289,7 +287,9 @@ class EntryMoodField extends ConsumerWidget {
           onPressed: !enabled || viceID == null
               ? null
               : has
-              ? () => MoodLogSheet.show(context, mood!)
+              // Its Delete would show Undo under this sheet; a feeling is
+              // taken off here instead.
+              ? () => MoodLogSheet.show(context, mood!, canDelete: false)
               : () => unawaited(openWheel()),
           icon: const Icon(Icons.add),
           label: Text(has ? changeLabel : addLabel),
