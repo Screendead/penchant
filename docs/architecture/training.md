@@ -740,7 +740,8 @@ they avoid. Each item is a `kitchenItems` document and each week a `mealPlans` d
 and never part of `coachState`, so a household could later share them (the contract's last section). Like weigh-ins,
 the writes come back from `applyActions` and are made after the state, settled into the banner; none leaves an undo.
 The Food place shows the week's meals (today first; a meal's recipe; "Tell my coach" opens the coach's composer
-prefilled, so the coach logs it and takes what it used out of the kitchen; today's meals also carry "I had this"), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
+prefilled, so the coach logs it and takes what it used out of the kitchen; today's meals also carry "I had this", which
+logs it and takes its recipe out of the kitchen itself), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
 the plan's cooked meals to Sunday less the kitchen, matched by name; a spoonful is never to buy) with Share. Its lines
 tick off as bought: a tick adds the line to the kitchen and records what it added, unticking takes that back, and the
 ticks are a second sealed field `ticks` on the plan document, written by a plain update so they queue offline, reset by
@@ -767,9 +768,23 @@ refused as `already_cooked`. Each member's phone keeps its summary (`lib/househo
 "I had this" (`plan_log.dart`, `ui/had_this.dart`) logs today's planned meal at once through `OneEvent.logAgain`,
 offline too, with Undo: one item named after the meal, `serving` unit, the plan's per-serving figures (a leftover's from
 its source) times the person's servings (their `portions` entry by uid in a household plan, else 1; none for a meal
-they eat none of or only the children eat). It never touches the kitchen, cooked marks or the coach state. The row and
-the meal sheet then read "Had at 13:05", matched by name against the day's logged meals (the coach's too), and the
-coach draft says it is logged already. Stills: `test/had_this_render_test.dart`.
+they eat none of or only the children eat). Then (Jack, 2026-12-15) it takes the meal's whole recipe out of the kitchen
+and marks it cooked (`made`), unless it is a leftover or marked already, when it only logs (`had_this_kitchen.dart`).
+`recipeTakes` (`kitchen_take.dart`) matches ingredients to items by name and measure as the shopping list does
+(`recipeNeeds`): a spoonful is a staple and never taken; of several items of a name the soonest use-by goes first, then
+fridge, cupboard, freezer. An item short gives all it has, so nothing goes below nothing; one not held, or held with no
+amount or in another unit, is left alone; the bar names each. Each item's arithmetic is `takeFrom`, the same function
+the coach's `kitchen_use` and `cooked` use. Alone, the plan and items are plain writes made on the device at once and
+settled in the background, so they queue offline. In a household it is the coach's `cooked` transaction
+(`cookInHousehold`, `via: person`), so a meal cooked once for both is taken once: the second phone, or a coach after
+it, finds the mark and takes nothing; its uses join the member's summary as the coach's do. That transaction needs a
+connection: offline in a household the meal is logged and the kitchen and mark are left, and the bar says so. Undo
+removes the log and puts back what each item gave (`putBack`: the item as it was when nothing changed it since, else
+the amount added, made again when gone), and unmarks the meal while the mark is still this tap's (`uncookInHousehold`
+in a household; the summary's uses go too). The row and the meal sheet then read "Had at 13:05", matched by name
+against the day's logged meals (the coach's too), and the coach draft says it is logged, and out of the kitchen when
+it is marked cooked. The coach's request shows a cooked mark only in a household plan (`cooked: true`); alone, the
+draft's words are what tell it. Stills: `test/had_this_render_test.dart`; logic: `test/had_this_kitchen_test.dart`.
 
 **Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
 shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,

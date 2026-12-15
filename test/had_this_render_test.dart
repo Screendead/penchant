@@ -1,8 +1,9 @@
 // Renders "I had this" on invented data: today's meals with the button, the
 // same once two are had, a meal opened today before and after, a household
-// portion, and the bar after a tap, 390x844 in light and dark and at twice
-// the text size; and the tap as frames at 30 fps. Skipped unless a directory
-// is given:
+// portion, and the bar after a tap on a leftover and on a recipe the
+// kitchen partly holds, 390x844 in light and dark and at twice the text
+// size; and the tap as frames at 30 fps. Skipped unless a directory is
+// given:
 //   flutter test test/had_this_render_test.dart --dart-define=RENDER_DIR=<dir>
 // Add --dart-define=RENDER_THEME=<id> (terminal, lava, neon...) to render
 // under that theme and its skin.
@@ -21,6 +22,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/skins/skin_host.dart';
@@ -45,6 +48,9 @@ import 'package:tracker/train/kitchen/ui/had_this.dart';
 import 'package:tracker/train/kitchen/ui/meal_sheet.dart';
 import 'package:tracker/train/kitchen/ui/meals_page.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 import 'fake_sealer.dart';
 import 'fakes.dart';
@@ -94,6 +100,76 @@ class _Logs extends FakeOneEvent {
     onLog(meal);
     return event;
   }
+}
+
+/// The kitchen and the plan a tap writes to, held in memory.
+class _Kitchen implements KitchenStore {
+  final Map<String, LoggedKitchenItem> items = <String, LoggedKitchenItem>{
+    for (final LoggedKitchenItem i in kitchenItems()) i.id: i,
+  };
+
+  @override
+  Stream<List<LoggedKitchenItem>> watch(String uid) =>
+      Stream<List<LoggedKitchenItem>>.value(items.values.toList());
+
+  @override
+  String newId() => 'new';
+
+  @override
+  Future<SentWrite> write(String uid, KitchenWrite change) async {
+    final KitchenItem? entry = change.entry;
+    if (entry == null) {
+      items.remove(change.id);
+    } else {
+      items[change.id] = LoggedKitchenItem(
+        entry,
+        id: change.id,
+        createdAt: change.createdAt,
+      );
+    }
+    return SentWrite(
+      Future<void>.value(),
+      collection: kitchenItemsCollection,
+      id: change.id,
+      op: WriteOp.update,
+    );
+  }
+}
+
+class _Plans implements MealPlanStore {
+  @override
+  Stream<List<LoggedMealPlan>> watch(String uid, DateTime since) =>
+      Stream<List<LoggedMealPlan>>.value(kitchenPlans());
+
+  @override
+  String newId() => 'p';
+
+  @override
+  Future<SentWrite> write(String uid, MealPlanWrite change) async => SentWrite(
+    Future<void>.value(),
+    collection: mealPlansCollection,
+    id: change.id,
+    op: WriteOp.update,
+  );
+
+  @override
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) =>
+      throw UnimplementedError();
+}
+
+class _Rejected extends RejectedWrites {
+  @override
+  List<RejectedWrite> build() => const <RejectedWrite>[];
+
+  @override
+  Future<bool> settle(SentWrite write, String what) async => true;
+
+  @override
+  void Function(Object) reporter(
+    String what, {
+    String? creates,
+    String? changes,
+  }) => (_) {};
 }
 
 MealPlan get _plan => kitchenPlans().first.plan;
@@ -164,6 +240,12 @@ List<Override> _overrides({
   kitchenItemsProvider.overrideWithValue(
     AsyncData<List<LoggedKitchenItem>>(kitchenItems()),
   ),
+  householdProvider.overrideWithValue(
+    const AsyncData<HouseholdState>(NoHousehold()),
+  ),
+  kitchenStoreProvider.overrideWithValue(_Kitchen()),
+  mealPlanStoreProvider.overrideWithValue(_Plans()),
+  rejectedWritesProvider.overrideWith(_Rejected.new),
   mealsProvider.overrideWith(
     (ref) => AsyncData<List<LoggedMeal>>(<LoggedMeal>[
       ...ref.watch(_logProvider),
@@ -190,6 +272,11 @@ class _Scene {
   /// The time of day; the fixtures' afternoon when null.
   final DateTime? at;
 }
+
+/// Lunch time, for a tap on lunch.
+final DateTime _lunch = kitchenToday.add(
+  const Duration(hours: 12, minutes: 40),
+);
 
 /// Dinner time, for a tap on dinner.
 final DateTime _dinner = kitchenToday.add(
@@ -260,6 +347,18 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       ),
     ),
     large: false,
+  ),
+  'undo-bar-kitchen': _Scene(
+    () => const MealsPage(),
+    at: _lunch,
+    act: (WidgetTester t) async {
+      final Finder button = _hadThisButton.at(1);
+      await _bringUp(t, button);
+      await t.tap(button);
+      for (int i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    },
   ),
   'undo-bar': _Scene(
     () => const MealsPage(),
