@@ -6,6 +6,7 @@ import 'package:tracker/claude/claude_working.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 enum GalleryRun { short, long, staged }
 
@@ -188,7 +189,7 @@ class _ClaudeWorkingGalleryState extends State<ClaudeWorkingGallery> {
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
                   border: Border.all(color: DialColors.of(context).line),
-                  borderRadius: BorderRadius.circular(DialRadius.tile),
+                  borderRadius: skinRadius(context, DialRadius.tile),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(DialSpace.m),

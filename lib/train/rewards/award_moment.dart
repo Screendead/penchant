@@ -8,6 +8,7 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What lands: a medal, or a commendation from the coach.
 class AwardMomentData {
@@ -152,7 +153,7 @@ class AwardMomentFrame extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 360),
           child: Material(
             color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(DialRadius.sheet),
+            borderRadius: skinRadius(context, DialRadius.sheet),
             clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),

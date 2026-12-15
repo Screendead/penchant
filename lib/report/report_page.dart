@@ -23,6 +23,7 @@ import 'package:tracker/report/report_output.dart';
 import 'package:tracker/report/report_pdf.dart';
 import 'package:tracker/widgets/dial_segments.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Settings › Report: which habits, how far back, and whether notes go in.
 class ReportOptionsPage extends ConsumerStatefulWidget {
@@ -290,7 +291,7 @@ class _ReportPreviewPageState extends ConsumerState<ReportPreviewPage> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(DialRadius.card),
+              borderRadius: skinRadius(context, DialRadius.card),
               border: Border.all(color: colors.line),
             ),
             child: Padding(

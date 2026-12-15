@@ -526,7 +526,7 @@ class _IntakePageState extends ConsumerState<IntakePage> {
                     value: progress,
                     semanticsLabel: 'Page ${_at + 1} of ${_pages.length}',
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(DialRadius.pill),
+                      borderRadius: skinRadius(context, DialRadius.pill),
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 4,
@@ -997,7 +997,7 @@ class _PrefilledNote extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         border: Border.all(color: colors.line),
       ),
       child: Padding(

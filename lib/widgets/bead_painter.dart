@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One habit mark: a filled disc for habits 1-5, a ring for 6-10 and a dotted
 // ring for 11-15, and a pending entry's a turning dashed rim. [fill] grows a
@@ -248,9 +249,60 @@ class HabitPip extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
     child: CustomPaint(
-      painter: _PipPainter(mark, DialColors.of(context), dim: dim),
+      painter: skinSquare(context)
+          ? _BlockPipPainter(mark, DialColors.of(context), dim: dim)
+          : _PipPainter(mark, DialColors.of(context), dim: dim),
     ),
   );
+}
+
+// A pip as a character cell's block, for a skin with no curves: filled,
+// an outline (ring) or a dotted outline, in the habit's hue.
+class _BlockPipPainter extends CustomPainter {
+  _BlockPipPainter(this.mark, this.colors, {required this.dim});
+
+  final HabitMark mark;
+  final DialColors colors;
+  final bool dim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect box = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: size.shortestSide,
+      height: size.shortestSide,
+    );
+    final Color ink = colors.habitInk(mark);
+    switch (mark.style) {
+      case HabitMarkStyle.filled:
+        canvas.drawRect(
+          box,
+          Paint()..color = colors.habit(mark).withValues(alpha: dim ? 0.4 : 1),
+        );
+      case HabitMarkStyle.ring:
+        canvas.drawRect(
+          box.deflate(1),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = ink,
+        );
+      default:
+        final Paint dot = Paint()..color = ink;
+        final double side = box.width;
+        for (double t = 0; t < side - 1; t += 4) {
+          canvas
+            ..drawRect(Rect.fromLTWH(box.left + t, box.top, 2, 2), dot)
+            ..drawRect(Rect.fromLTWH(box.left + t, box.bottom - 2, 2, 2), dot)
+            ..drawRect(Rect.fromLTWH(box.left, box.top + t, 2, 2), dot)
+            ..drawRect(Rect.fromLTWH(box.right - 2, box.top + t, 2, 2), dot);
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BlockPipPainter old) =>
+      old.mark != mark || old.colors != colors || old.dim != dim;
 }
 
 class _PipPainter extends CustomPainter {

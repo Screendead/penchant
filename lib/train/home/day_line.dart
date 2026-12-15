@@ -15,6 +15,7 @@ import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/widgets/day_dial.dart' show RimMark;
 import 'package:tracker/widgets/rim_key.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// [day]'s food log; null while it loads, and without the journal key, when
 /// every meal reads as missing. Nothing is read for someone who has never
@@ -121,7 +122,7 @@ class DayLine extends ConsumerWidget {
       onTap: open,
       child: InkWell(
         onTap: open,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
           child: Center(

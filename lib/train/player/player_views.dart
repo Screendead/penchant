@@ -13,6 +13,7 @@ import 'package:tracker/train/player/session_engine.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/progress/set_fix_sheet.dart' show setFixLoads;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/train/widgets/train_words.dart' show durationWords;
 
 /// What the person can do in the player; the page carries each out.
@@ -570,7 +571,7 @@ class PlayerViews {
     final Widget tile = DecoratedBox(
       decoration: BoxDecoration(
         color: hue.wash,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
       ),
       child: Padding(
         padding: const EdgeInsets.all(6),
@@ -964,7 +965,7 @@ class _GlanceLine extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: hue.wash,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: skinRadius(context, 12),
             ),
             child: Padding(
               padding: const EdgeInsets.all(3),

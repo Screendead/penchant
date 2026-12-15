@@ -21,6 +21,7 @@ import 'package:tracker/train/progress/session_workout_heart.dart';
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/ui/train_heart_chart.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The parts of a session's detail, top to bottom.
 
@@ -159,7 +160,7 @@ class _Block extends StatelessWidget {
     child: DecoratedBox(
       decoration: BoxDecoration(
         color: DialColors.of(context).surface2,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
       ),
     ),
   );
@@ -447,12 +448,12 @@ class DetailHeart extends StatelessWidget {
                 button: true,
                 onTapHint: 'show the moment on the graph',
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(DialRadius.tile),
+                  borderRadius: skinRadius(context, DialRadius.tile),
                   onTap: () => onSelect(on ? null : mark.seconds),
                   child: DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(DialRadius.tile),
+                      borderRadius: skinRadius(context, DialRadius.tile),
                       border: Border.all(
                         color: on
                             ? theme.colorScheme.onSurface
@@ -592,7 +593,7 @@ class _DidRowState extends State<_DidRow> {
           DecoratedBox(
             decoration: BoxDecoration(
               color: dial.surface2,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: skinRadius(context, 12),
             ),
             child: SizedBox.square(
               dimension: 44,
@@ -716,7 +717,7 @@ class _SetRow extends StatelessWidget {
       hint: set == null ? 'Add it' : 'Correct it',
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: skinRadius(context, 12),
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),

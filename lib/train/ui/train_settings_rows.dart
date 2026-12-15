@@ -8,6 +8,8 @@ import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/ui/train_motion.dart';
 import 'package:tracker/train/ui/train_stepper.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Rows of a settings card (docs/architecture/design.md, "Train"), for the
 // pages behind the gear and first run: a switch, a pick, a value set by the
@@ -131,7 +133,7 @@ class TrainPickRow extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: dial.surface2,
-                    shape: BoxShape.circle,
+                    shape: Skin.of(context).disc,
                   ),
                   child: SizedBox.square(
                     dimension: 40,
@@ -157,8 +159,8 @@ class TrainPickRow extends StatelessWidget {
                 height: 26,
                 decoration: ShapeDecoration(
                   color: picked ? accent.fill : Colors.transparent,
-                  shape: CircleBorder(
-                    side: BorderSide(
+                  shape: Skin.of(context).circle(
+                    BorderSide(
                       color: picked ? accent.fill : theme.colorScheme.outline,
                       width: 1.5,
                     ),
@@ -295,8 +297,8 @@ class TrainDayPicker extends StatelessWidget {
                     color: selected.contains(day)
                         ? train.accent.fill
                         : theme.colorScheme.surfaceContainerLow,
-                    shape: CircleBorder(
-                      side: BorderSide(
+                    shape: Skin.of(context).circle(
+                      BorderSide(
                         color: selected.contains(day)
                             ? train.accent.fill
                             : theme.colorScheme.outline,

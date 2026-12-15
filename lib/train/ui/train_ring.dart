@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One arc of a TrainRing: its share of the circle, its hue, and how much of
 // it is filled (0 to 1). The unfilled part shows as a faint track in the hue.
@@ -300,7 +302,7 @@ class TrainBreath extends StatelessWidget {
               scale: 0.86 + 0.14 * swell,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  shape: Skin.of(context).disc,
                   color: hue.fill.withValues(alpha: 0.10 + 0.10 * swell),
                 ),
                 child: SizedBox.square(dimension: size),

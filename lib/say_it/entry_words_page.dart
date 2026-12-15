@@ -28,6 +28,8 @@ import 'package:tracker/writes/log_one.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Say it to log: the person's words about now ([EntryMode.now]) or about
 /// days they missed ([EntryMode.days]), read by Claude into draft entries,
@@ -573,7 +575,7 @@ class _MicButton extends StatelessWidget {
       onTap: onPressed,
       child: Material(
         color: on ? scheme.primary : scheme.surfaceContainerHighest,
-        shape: const CircleBorder(),
+        shape: Skin.of(context).circle(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: EntryWordsPage.micKey,

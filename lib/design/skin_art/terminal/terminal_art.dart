@@ -9,6 +9,7 @@ export 'occasions.dart';
 export 'press.dart';
 export 'radar_rim.dart';
 export 'term_box.dart';
+export 'term_idioms.dart';
 export 'term_text.dart';
 export 'terminal_palette.dart';
 export 'transitions.dart';

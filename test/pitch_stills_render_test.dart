@@ -47,6 +47,7 @@ import 'package:tracker/widgets/trigger_picker.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
 import 'render_fonts.dart';
+import 'render_theme.dart';
 import 'trends_harness.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -229,7 +230,8 @@ Widget _app(GlobalKey frame, List<Override> overrides, Widget home) =>
         key: frame,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: appTheme(Brightness.light),
+          theme: appTheme(Brightness.light, renderTheme),
+          builder: renderSkinned,
           home: home,
           onGenerateRoute: generateRoute,
         ),
@@ -415,7 +417,8 @@ void main() {
           child: MaterialApp(
             navigatorKey: navigator,
             debugShowCheckedModeBanner: false,
-            theme: appTheme(Brightness.light),
+            theme: appTheme(Brightness.light, renderTheme),
+            builder: renderSkinned,
             home: const Scaffold(),
           ),
         ),

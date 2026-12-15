@@ -294,6 +294,7 @@ const List<(String, Size, Brightness, double)> _screenLooks =
     <(String, Size, Brightness, double)>[
       ('paper', Size(390, 844), Brightness.light, 1),
       ('lava', Size(390, 844), Brightness.dark, 1),
+      ('terminal', Size(390, 844), Brightness.dark, 1),
       ('320-largest', Size(320, 568), Brightness.light, 3.1),
     ];
 
@@ -496,12 +497,11 @@ void main() {
           final (Widget Function() build, List<Override> overrides) =
               screen.value;
           await tester.pumpWidget(
-            _app(
-              frame,
-              build(),
-              look == 'lava' ? lavaTheme : PenchantTheme.paper,
-              overrides,
-            ),
+            _app(frame, build(), switch (look) {
+              'lava' => lavaTheme,
+              'terminal' => terminalTheme,
+              _ => PenchantTheme.paper,
+            }, overrides),
           );
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),

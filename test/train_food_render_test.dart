@@ -38,6 +38,7 @@ import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/train_shell.dart';
 
 import 'render_fonts.dart';
+import 'render_theme.dart';
 import 'train_food_ui_fixtures.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -318,16 +319,9 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: _theme.isEmpty
-                      ? appTheme(Brightness.light)
-                      : appTheme(Brightness.light, PenchantTheme.byId(_theme)),
-                  darkTheme: _theme.isEmpty
-                      ? appTheme(Brightness.dark)
-                      : appTheme(Brightness.dark, PenchantTheme.byId(_theme)),
-                  builder: _theme.isEmpty
-                      ? null
-                      : (BuildContext context, Widget? child) =>
-                            SkinHost(child: child!),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
+                  builder: renderSkinned,
                   home: s.home,
                 ),
               ),

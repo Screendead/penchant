@@ -13,6 +13,8 @@ import 'package:tracker/train/debrief/debrief_vitals.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart' show ruleFor;
 import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Standing after the session, for its card.
 class DebriefStanding {
@@ -493,7 +495,7 @@ class _Bests extends StatelessWidget {
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: train.done.wash,
-                          shape: BoxShape.circle,
+                          shape: Skin.of(context).disc,
                         ),
                         child: SizedBox.square(
                           dimension: 34,

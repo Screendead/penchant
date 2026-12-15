@@ -11,6 +11,7 @@ import 'package:tracker/design/skin_art/terminal/glyph_rom.dart';
 import 'package:tracker/design/skin_art/terminal/occasions.dart';
 import 'package:tracker/design/skin_art/terminal/press.dart';
 import 'package:tracker/design/skin_art/terminal/term_box.dart';
+import 'package:tracker/design/skin_art/terminal/term_idioms.dart';
 import 'package:tracker/design/skin_art/terminal/term_text.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_palette.dart';
 import 'package:tracker/design/skins/skin.dart';
@@ -127,6 +128,11 @@ class TerminalSkin extends Skin {
     semanticsLabel: semanticsLabel,
   );
 
+  // `== TITLE ==`.
+  @override
+  Widget? heading(BuildContext context, String text, TextStyle style) =>
+      TermHeading(text, style: style);
+
   // What the theme leaves to Material's own shapes, squared; text selection
   // in the terminal's selection blue; and the sixteen colours (TermAnsi).
   @override
@@ -138,6 +144,12 @@ class TerminalSkin extends Skin {
     );
     return theme.copyWith(
       extensions: theme.extensions.values.followedBy(<TermAnsi>[ansi]),
+      // No ink spreads on a terminal: a pressed row is held in reverse
+      // video, a block of the selection colour.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: ansi.selection.withValues(alpha: 0.35),
+      hoverColor: ansi.selection.withValues(alpha: 0.18),
+      focusColor: ansi.selection.withValues(alpha: 0.35),
       textSelectionTheme: theme.textSelectionTheme.copyWith(
         selectionColor: ansi.selection.withValues(alpha: 0.45),
         selectionHandleColor: ansi.selection,
@@ -269,15 +281,12 @@ class TerminalSkin extends Skin {
           SkinPart.themeTile:
         _squareOff(canvas, s, _body(s));
       case SkinPart.trainOutline:
-        _squareOff(canvas, s, s.palette.bg);
+        _squareOff(canvas, s, s.palette.bg, edge: true);
       case SkinPart.chip:
-        // A chip is a command too: square, bracketed, a block when chosen.
-        _squareOff(
-          canvas,
-          s,
-          s.selected ? s.palette.accent : s.palette.surface,
-        );
+        // A chip is a command too: square, bracketed, a block when chosen
+        // (its own fill, edge to edge).
         if (!s.selected) {
+          _squareOff(canvas, s, s.palette.surface, edge: true);
           _brackets(canvas, termSnap(s.rect).deflate(3), s, filled: false);
         }
       default:
@@ -366,12 +375,19 @@ class TerminalSkin extends Skin {
   // The app's rounded edge, covered: the band between its rounded shape and
   // the square box, filled in the body's colour, so the pane's square frame
   // is the only edge.
-  static void _squareOff(Canvas canvas, SkinSurface s, Color color) {
-    if (s.radius < 1) {
+  // With [edge] the component's own outline is covered too, square or not:
+  // a command's frame is its brackets.
+  static void _squareOff(
+    Canvas canvas,
+    SkinSurface s,
+    Color color, {
+    bool edge = false,
+  }) {
+    if (s.radius < 1 && !edge) {
       return;
     }
     final Rect box = termSnap(s.rect);
-    final double inset = math.min(2.5, s.radius);
+    final double inset = edge ? 2.5 : math.min(2.5, s.radius);
     final Path band = Path.combine(
       PathOperation.difference,
       Path()..addRect(box),

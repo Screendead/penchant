@@ -66,14 +66,20 @@ text selection; `warning` (yellow), `link` (cyan) and `highlight` (magenta) are 
 five hues are blue, cyan, green, yellow and magenta (`terminalTrain`); habit colours stay Paper's. Dialogs, menus and
 tooltips are single-line boxes, circle buttons brackets, the Log button a block, progress bars `[#####-----]`
 (`TermProgressBar`, through `SkinProgress`); `TermBox`, `termBar` and `termBracket` (`term_box.dart`) are the idioms
-for a screen that draws itself as a terminal. The coach's conversation is a terminal session under it
+for a screen that draws itself as a terminal, with `TermHeading` (`term_idioms.dart`). Section
+labels (`SectionLabel`, `CardSectionLabel`, `TrainSectionLabel`) print as `== TITLE ==` through the `Skin.heading`
+hook; `StrokeIcon` prints its arrows, plus, minus and close as typed characters in the icon's box; a habit's pip is a
+block; charts go through `chartLook(context)` (`lib/widgets/chart_look.dart`: straight runs, square points, dotted
+grid lines); a press is held in reverse video, with no ink splash. A `SkinChrome` with no radius (a pill or circle)
+reports 0 under a skin with no curves. The coach's conversation is a terminal session under it
 (`term_session.dart`, branched on `skinSquare` in `chat_page.dart` and the voice widgets): the person's words are
 prompt lines (`21:14 $ ...`), the coach's are plain output with Markdown set as a terminal sets it (`TermOutput`,
 typed in over at most a second when it arrives, at once under reduce motion), what it did are status lines
 (`[ ok ]`, `[warn]`, `[fail]`, with was and now as `-` and `+`; `TrainChangeRow` draws this under Terminal everywhere),
 the thinking state a `|/-\` spinner on a timer, the composer a command line with a block cursor, every action a
 bracketed word with a 44 pt target. Its face is the licensed Comic Code Ligatures where the build carries it, else
-Red Hat Mono (below).
+Red Hat Mono (below). `tools/render-theme.sh <dir> terminal` renders the app's screens under it (the render tests
+take `THEME`).
 
 **Midwinter** (`lib/design/skins/midwinter/`): pine, cranberry and gold. Snow lies in drifts on buttons, chips, cards,
 tiles, the bar (in a band of the bar's own, so nothing is under it), the Log button, sheets and the dial's crown (`snow_cap.dart`, from a rectangle, a radius and a seed); a press

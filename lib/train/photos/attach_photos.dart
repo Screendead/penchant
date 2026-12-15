@@ -12,6 +12,8 @@ import 'package:tracker/train/photos/photo_source.dart';
 import 'package:tracker/train/photos/photo_view.dart';
 import 'package:tracker/train/photos/photo_viewer.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Whether this device has sent the coach a photo, after which the line on
 /// where photos go is no longer shown. True until read, so it never flashes.

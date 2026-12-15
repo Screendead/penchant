@@ -8,6 +8,9 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/widgets/chart_text.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/widgets/chart_look.dart';
 
 /// How a checked answer is drawn. The spec and rows are untrusted, so the
 /// plan only ever narrows them: anything that does not fit becomes a table.
@@ -766,7 +769,7 @@ class _AskChartState extends State<AskChart> {
                 position: DecorationPosition.foreground,
                 decoration: ShapeDecoration(
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(DialRadius.tile),
+                    borderRadius: skinRadius(context, DialRadius.tile),
                     side: Focus.of(context).hasPrimaryFocus
                         ? BorderSide(
                             color: scheme.primary,
@@ -905,8 +908,9 @@ class _AskChartState extends State<AskChart> {
           final FlGridData grid = FlGridData(
             drawVerticalLine: false,
             horizontalInterval: scale.step,
-            getDrawingHorizontalLine: (double _) =>
-                FlLine(color: colors.line, strokeWidth: 1),
+            getDrawingHorizontalLine: (double _) => chartLook(
+              context,
+            ).grid(FlLine(color: colors.line, strokeWidth: 1)),
           );
 
           final Widget chart = line
@@ -1012,7 +1016,7 @@ class _Swatch extends StatelessWidget {
     width: 10,
     height: 10,
     child: DecoratedBox(
-      decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: colour, shape: Skin.of(context).disc),
     ),
   );
 }

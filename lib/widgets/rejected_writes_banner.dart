@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/widgets/banner_scroll.dart';
 import 'package:tracker/widgets/pill_drop.dart';
 import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // For MaterialApp.builder: a refusal can arrive on any screen, long after the
 // one that made the change has closed, so the banner sits above the navigator
@@ -98,7 +99,7 @@ class RejectedWritesBanner extends ConsumerWidget {
         frame: (Widget scroll) => Material(
           color: colors.errorContainer,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(PillDrop.radius),
+            borderRadius: skinRadius(context, PillDrop.radius),
             side: BorderSide(color: colors.error.withValues(alpha: 0.3)),
           ),
           clipBehavior: Clip.antiAlias,

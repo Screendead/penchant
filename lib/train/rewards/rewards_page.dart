@@ -14,6 +14,7 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/train_words.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 TextStyle _quiet(BuildContext context) =>
     DialTypeScale.bodyS.copyWith(color: DialColors.of(context).muted);
@@ -65,7 +66,7 @@ class RewardsPage extends ConsumerWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: DialColors.of(context).surface2,
-                  borderRadius: BorderRadius.circular(DialRadius.card),
+                  borderRadius: skinRadius(context, DialRadius.card),
                 ),
               ),
             ),

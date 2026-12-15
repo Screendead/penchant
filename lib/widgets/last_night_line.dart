@@ -6,6 +6,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/insights/last_night.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/providers/last_night_provider.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Today's morning line under the dial: last night's sleeping heart rate
 /// against the person's usual. Opens Insights, where the full check leads.
@@ -43,7 +44,7 @@ class LastNightLine extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final DialColors colors = DialColors.of(context);
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
     final TextStyle text = DialTypeScale.bodyS.copyWith(
       fontSize: 14,
       height: 1.4,

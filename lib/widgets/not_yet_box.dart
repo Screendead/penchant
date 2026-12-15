@@ -61,7 +61,7 @@ class NotYetBox extends StatelessWidget {
                   value: progress.clamp(0.0, 1.0),
                   semanticsLabel: title,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(DialRadius.pill),
+                    borderRadius: skinRadius(context, DialRadius.pill),
                     child: LinearProgressIndicator(
                       value: progress.clamp(0.0, 1.0),
                       minHeight: 8,

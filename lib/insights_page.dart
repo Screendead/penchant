@@ -81,6 +81,7 @@ import 'package:tracker/widgets/replacement_card.dart';
 import 'package:tracker/widgets/settings_card.dart';
 import 'package:tracker/year/year_data.dart';
 import 'package:tracker/year/year_page.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// What follows each habit, from the whole journal and Apple Health, worked
 /// out on the device.
@@ -1959,6 +1960,7 @@ class _FindingCard extends ConsumerWidget {
                       surface: scheme.surfaceContainerLow,
                       zero: colors.spoke,
                       track: colors.line,
+                      square: skinSquare(context),
                     ),
                   ),
                 ),
@@ -2033,6 +2035,7 @@ class _RangePainter extends CustomPainter {
     required this.surface,
     required this.zero,
     required this.track,
+    this.square = false,
   });
 
   final HabitFinding finding;
@@ -2040,6 +2043,8 @@ class _RangePainter extends CustomPainter {
   final Color surface;
   final Color zero;
   final Color track;
+  // Square ends and a square mark, for a skin with no curves.
+  final bool square;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2072,10 +2077,24 @@ class _RangePainter extends CustomPainter {
         Paint()
           ..color = ink
           ..strokeWidth = 6
-          ..strokeCap = StrokeCap.round,
-      )
-      ..drawCircle(Offset(x(finding.effect), mid), 6, Paint()..color = ink)
-      ..drawCircle(Offset(x(finding.effect), mid), 3, Paint()..color = surface);
+          ..strokeCap = square ? StrokeCap.butt : StrokeCap.round,
+      );
+    final Offset at = Offset(x(finding.effect), mid);
+    if (square) {
+      canvas
+        ..drawRect(
+          Rect.fromCenter(center: at, width: 12, height: 12),
+          Paint()..color = ink,
+        )
+        ..drawRect(
+          Rect.fromCenter(center: at, width: 6, height: 6),
+          Paint()..color = surface,
+        );
+      return;
+    }
+    canvas
+      ..drawCircle(at, 6, Paint()..color = ink)
+      ..drawCircle(at, 3, Paint()..color = surface);
   }
 
   @override
@@ -2084,7 +2103,8 @@ class _RangePainter extends CustomPainter {
       old.ink != ink ||
       old.surface != surface ||
       old.zero != zero ||
-      old.track != track;
+      old.track != track ||
+      old.square != square;
 }
 
 /// How many of the journal's entries were caught up, whose times of day the

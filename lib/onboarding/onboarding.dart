@@ -19,6 +19,8 @@ import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 enum OnboardingStep { intro, picker, disclaimer, firstLog }
 
@@ -293,7 +295,8 @@ class _Frame extends StatelessWidget {
                                   color: i <= step
                                       ? scheme.primary
                                       : scheme.outline,
-                                  borderRadius: BorderRadius.circular(
+                                  borderRadius: skinRadius(
+                                    context,
                                     DialRadius.pill,
                                   ),
                                 ),
@@ -342,7 +345,7 @@ class _Intro extends StatelessWidget {
             height: 72,
             decoration: BoxDecoration(
               color: colors.surface2,
-              shape: BoxShape.circle,
+              shape: Skin.of(context).disc,
             ),
             child: Icon(
               Icons.auto_stories_outlined,
@@ -477,7 +480,7 @@ class PresetTile extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     final bool on = selected ?? false;
     final Color foreground = on ? scheme.onPrimary : scheme.onSurface;
-    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final BorderRadius radius = skinRadius(context, DialRadius.tile);
 
     return Semantics(
       selected: selected,
@@ -601,7 +604,7 @@ class _FirstLog extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(DialRadius.tile),
+                borderRadius: skinRadius(context, DialRadius.tile),
                 border: Border.all(color: colors.line),
                 boxShadow: DialShadows.card(theme.brightness),
               ),

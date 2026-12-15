@@ -44,6 +44,7 @@ import 'package:tracker/train/watch_workouts.dart';
 import 'fake_account.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'render_theme.dart';
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -94,7 +95,8 @@ void main() {
           calendarSourceProvider.overrideWithValue(null),
         ],
         child: MaterialApp(
-          theme: appTheme(Brightness.light),
+          theme: appTheme(Brightness.light, renderTheme),
+          builder: renderSkinned,
           home: const TrainCoachSettingsPage(),
         ),
       ),
@@ -181,8 +183,9 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
+                  builder: renderSkinned,
                   home: page.value,
                 ),
               ),

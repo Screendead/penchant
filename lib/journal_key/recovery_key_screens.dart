@@ -21,6 +21,7 @@ import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class RecoveryKeyCopy {
   static const String cardTitle = 'Save your recovery key';
@@ -201,11 +202,16 @@ class _KeyGroups extends StatelessWidget {
 
   static const int _perRow = 4;
 
-  Widget _tile(String group, ThemeData theme, DialColors colors) => Container(
+  Widget _tile(
+    BuildContext context,
+    String group,
+    ThemeData theme,
+    DialColors colors,
+  ) => Container(
     padding: const EdgeInsets.symmetric(vertical: 10),
     decoration: BoxDecoration(
       color: colors.surface2,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: skinRadius(context, 12),
     ),
     child: FittedBox(
       fit: BoxFit.scaleDown,
@@ -240,7 +246,7 @@ class _KeyGroups extends StatelessWidget {
                   if (i > row) const SizedBox(width: DialSpace.xs),
                   Expanded(
                     child: i < groups.length
-                        ? _tile(groups[i], theme, colors)
+                        ? _tile(context, groups[i], theme, colors)
                         : const SizedBox.shrink(),
                   ),
                 ],

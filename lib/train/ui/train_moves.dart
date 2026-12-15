@@ -4,6 +4,8 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_ring.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // One move of a timed step that holds several.
 @immutable
@@ -77,7 +79,7 @@ class TrainMoveSequence extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: i == current ? hue.wash : null,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: skinRadius(context, 14),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -90,7 +92,7 @@ class TrainMoveSequence extends StatelessWidget {
                       dimension: 24,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
+                          shape: Skin.of(context).disc,
                           color: i < current
                               ? train.done.fill
                               : i == current
