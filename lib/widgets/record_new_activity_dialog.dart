@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/free_text_triggers.dart';
 import 'package:tracker/data/habit_strength.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -17,6 +20,7 @@ import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -84,6 +88,8 @@ class _RecordNewActivityDialogState
   );
   List<String> triggers = const <String>[];
   int? urge;
+  // From the wheel while Mood is on; written with the entry, linked to it.
+  MoodLog? mood;
   final TextEditingController noteController = TextEditingController();
   final TextEditingController strengthController = TextEditingController();
   bool loading = false;
@@ -167,9 +173,19 @@ class _RecordNewActivityDialogState
     SkinHost.mark(context, SkinOccasion.entrySaved);
     final bool synced;
 
+    String? moodWritten;
     try {
       synced = await rejected.settle(event.sent!, 'Not saved: $entry');
       countFreeTextUses(freeText, user.uid, triggers);
+      if (mood case final MoodLog log) {
+        moodWritten = writeEntryMood(
+          ref,
+          activityID: activityID,
+          at: date,
+          ownerID: user.uid,
+          log: log,
+        );
+      }
     } on FirebaseException catch (e, stack) {
       reportError(e, stack, context: 'while recording an activity');
       if (mounted) {
@@ -205,7 +221,18 @@ class _RecordNewActivityDialogState
     RecordNewActivityDialog.showRecorded(
       messenger,
       synced: synced,
-      onUndo: () => undoLog(messenger, writes, rejected, written, entry),
+      onUndo: () {
+        unawaited(undoLog(messenger, writes, rejected, written, entry));
+        // The feelings were logged with this entry, and go with it.
+        if (moodWritten case final String id) {
+          rejected
+              .settle(
+                writes.deleteMood(id),
+                'Not deleted: feelings with $entry',
+              )
+              .ignore();
+        }
+      },
       event: tapBar(
         navigator.context,
         event,
@@ -367,6 +394,9 @@ class _RecordNewActivityDialogState
                         error: error,
                         strength: chosen?.strength,
                         strengthController: strengthController,
+                        mood: mood,
+                        onMoodChanged: (MoodLog? log) =>
+                            setState(() => mood = log),
                       ),
                       const SizedBox(height: 14),
                       ListenableBuilder(

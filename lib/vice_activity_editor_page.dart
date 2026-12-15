@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/data/mood.dart';
+import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/widgets/strength_field.dart';
 import 'package:tracker/data/activity_content.dart';
@@ -98,6 +100,9 @@ class _ViceActivityEditorPageState
   // Null until the user changes the triggers; until then they follow the
   // stored ones.
   List<String>? editedTriggers;
+  // Like the urge: the linked log's feelings until the wheel gives others.
+  bool moodEdited = false;
+  MoodLog? editedMood;
 
   @override
   void initState() {
@@ -227,6 +232,28 @@ class _ViceActivityEditorPageState
               changed,
             _ => null,
           };
+
+    if (moodEdited) {
+      final AsyncValue<Mood?> linked = ref.read(
+        entryMoodProvider((
+          activityID: activity.id,
+          at: activity.createdAt.toDate(),
+        )),
+      );
+      // Written only once what is linked is known, so a second log is never
+      // made beside one still loading.
+      if (linked case AsyncData<Mood?>(value: final Mood? stored)) {
+        writeEntryMood(
+          ref,
+          activityID: activity.id,
+          at: activity.createdAt.toDate(),
+          ownerID: activity.ownerID,
+          log: editedMood,
+          stored: stored,
+        );
+        moodEdited = false;
+      }
+    }
 
     if (createdAt == null && measure == null && content == null) {
       Navigator.of(context).pop();
@@ -470,6 +497,22 @@ class _ViceActivityEditorPageState
                         error: error,
                         strength: vice.strength,
                         strengthController: strengthController,
+                        mood: moodEdited
+                            ? editedMood
+                            : ref
+                                  .watch(
+                                    entryMoodProvider((
+                                      activityID: activity.id,
+                                      at: activity.createdAt.toDate(),
+                                    )),
+                                  )
+                                  .value
+                                  ?.log,
+                        onMoodChanged: (MoodLog? log) => setState(() {
+                          moodEdited = true;
+                          editedMood = log;
+                        }),
+                        entryID: activity.id,
                       ),
                       if (activity.content.followUp case final FollowUp saved
                           when !activity.locked)

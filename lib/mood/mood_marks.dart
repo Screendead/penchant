@@ -78,22 +78,32 @@ class MoodLogWords extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface,
         );
     final List<MoodFeelingDisplay> shown = moodLogDisplay(context, log);
-    final double petal = (base.fontSize ?? 15) * 0.85;
-    Widget item(Color? fill, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        MoodPetalMark(fill: fill, size: petal),
-        const SizedBox(width: 6),
-        Flexible(child: Text(text, style: base)),
-      ],
-    );
-    return Wrap(
-      spacing: DialSpace.m,
-      runSpacing: DialSpace.xxs,
-      children: <Widget>[
-        if (shown.isEmpty) item(null, moodCantSayLabel),
-        for (final MoodFeelingDisplay f in shown) item(f.hue.fill, f.text),
-      ],
+    // In the text's own run, so a long line wraps between words.
+    final double petal = MediaQuery.textScalerOf(
+      context,
+    ).scale((base.fontSize ?? 15) * 0.8);
+    List<InlineSpan> item(Color? fill, String text) => <InlineSpan>[
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: MoodPetalMark(fill: fill, size: petal),
+        ),
+      ),
+      TextSpan(text: text),
+    ];
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: <InlineSpan>[
+          if (shown.isEmpty) ...item(null, moodCantSayLabel),
+          for (final (int i, MoodFeelingDisplay f)
+              in shown.indexed) ...<InlineSpan>[
+            if (i > 0) const TextSpan(text: '    '),
+            ...item(f.hue.fill, f.text),
+          ],
+        ],
+      ),
     );
   }
 }

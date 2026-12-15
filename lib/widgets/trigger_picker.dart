@@ -8,6 +8,7 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/insights/calendar_suggestion.dart';
+import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/providers/mac_calendar_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
@@ -39,6 +40,7 @@ Future<List<String>?> showTriggerPicker(
   required List<String> initial,
   DateTime? at,
   VoidCallback? onUndoLog,
+  bool feelings = true,
 }) => showModalBottomSheet<List<String>>(
   context: context,
   isScrollControlled: true,
@@ -48,9 +50,12 @@ Future<List<String>?> showTriggerPicker(
     at: at,
     builder: (BuildContext context, TriggerOffers offers) => TriggerPickerSheet(
       viceName: viceName,
-      usual: offers.usual,
-      promoted: offers.promoted,
+      usual: feelings ? offers.usual : withoutFeelingTriggers(offers.usual),
+      promoted: feelings
+          ? offers.promoted
+          : withoutFeelingTriggers(offers.promoted),
       suggested: offers.suggested,
+      roots: feelings ? triggerTree : triggerTreeWithoutFeelings,
       initial: initial,
       onDone: (List<String> picked) => Navigator.of(context).pop(picked),
       onUndoLog: onUndoLog == null
@@ -913,6 +918,7 @@ class TriggersField extends StatelessWidget {
     required this.viceName,
     this.at,
     this.enabled = true,
+    this.feelings = true,
   });
 
   final List<String> value;
@@ -924,6 +930,9 @@ class TriggersField extends StatelessWidget {
   final DateTime Function()? at;
   final bool enabled;
 
+  // False while Mood takes feelings on the wheel instead.
+  final bool feelings;
+
   Future<void> _open(BuildContext context) async {
     final List<String>? picked = await showTriggerPicker(
       context,
@@ -931,6 +940,7 @@ class TriggersField extends StatelessWidget {
       viceName: viceName,
       initial: value,
       at: at?.call(),
+      feelings: feelings,
     );
     if (picked != null) onChanged(picked);
   }

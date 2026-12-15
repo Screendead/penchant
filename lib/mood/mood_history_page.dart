@@ -561,15 +561,17 @@ class _BeforeHabits extends ConsumerWidget {
                                 size: 12,
                               ),
                               const SizedBox(width: 5),
-                              Text(
-                                moodFeelingDisplay(
-                                  MoodFeeling(family: f.family, word: f.word),
-                                  palette,
-                                ).label,
-                                style: DialTypeScale.body.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurface,
+                              Flexible(
+                                child: Text(
+                                  moodFeelingDisplay(
+                                    MoodFeeling(family: f.family, word: f.word),
+                                    palette,
+                                  ).label,
+                                  style: DialTypeScale.body.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 4),
@@ -652,7 +654,9 @@ class _LogRow extends ConsumerWidget {
                   ],
                 ),
               ),
-              StrokeIcon(DialGlyph.right, size: 16, color: colors.muted),
+              // At the largest sizes the words take the room.
+              if (MediaQuery.textScalerOf(context).scale(16) <= 16 * 1.5)
+                StrokeIcon(DialGlyph.right, size: 16, color: colors.muted),
             ],
           ),
         ),

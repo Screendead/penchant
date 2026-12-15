@@ -92,47 +92,58 @@ class MoodDayLine extends ConsumerWidget {
         ? logs.sublist(logs.length - shown)
         : logs;
 
-    Widget item(Mood m) {
+    // One run of text, so at large sizes it wraps as words do.
+    List<InlineSpan> item(Mood m) {
       final MoodLog log = m.log!;
       final List<MoodFeelingDisplay> f = moodLogDisplay(context, log);
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (log.span == MoodSpan.today)
-            Text('$overall ', style: time)
-          else
-            Text(
-              '${formatTime(m.at, alwaysUse24HourFormat: h24)} ',
-              style: time,
-            ),
-          MoodPetalMark(fill: f.isEmpty ? null : f.first.hue.fill, size: 11),
-          const SizedBox(width: 4),
-          Text(
-            f.isEmpty ? moodCantSayLabel : f.map((x) => x.label).join(', '),
-            style: words,
+      return <InlineSpan>[
+        TextSpan(
+          text: log.span == MoodSpan.today
+              ? overall
+              : formatTime(m.at, alwaysUse24HourFormat: h24),
+          style: time,
+        ),
+        const TextSpan(text: '\u00a0'),
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: MoodPetalMark(
+            fill: f.isEmpty ? null : f.first.hue.fill,
+            size: (words.fontSize ?? 13.5) * 0.8,
           ),
-        ],
-      );
+        ),
+        TextSpan(
+          text:
+              '\u00a0${f.isEmpty ? moodCantSayLabel : f.map((x) => x.label).join(', ')}',
+        ),
+      ];
     }
 
     final bool large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final List<Widget> items = <Widget>[
+    final List<InlineSpan> spans = <InlineSpan>[
       if (recent.isEmpty)
-        Text(empty, style: words.copyWith(color: colors.muted)),
-      for (final Mood m in recent) item(m),
+        TextSpan(
+          text: empty,
+          style: TextStyle(color: colors.muted),
+        ),
+      for (final (int i, Mood m) in recent.indexed) ...<InlineSpan>[
+        if (i > 0) const TextSpan(text: '   '),
+        ...item(m),
+      ],
       if (logs.length > recent.length)
-        Text(
-          '+${formatCount(logs.length - recent.length)}',
-          style: words.copyWith(color: colors.muted),
+        TextSpan(
+          text: '   +${formatCount(logs.length - recent.length)}',
+          style: TextStyle(color: colors.muted),
         ),
     ];
+    final Widget text = Text.rich(
+      TextSpan(style: words, children: spans),
+      textAlign: TextAlign.center,
+      softWrap: large,
+    );
     final Widget line = Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (large)
-          Flexible(child: Wrap(spacing: 12, runSpacing: 4, children: items))
-        else
-          Row(mainAxisSize: MainAxisSize.min, spacing: 12, children: items),
+        if (large) Flexible(child: text) else text,
         const SizedBox(width: 4),
         StrokeIcon(DialGlyph.right, size: 14, color: colors.muted),
       ],

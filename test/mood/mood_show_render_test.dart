@@ -6,6 +6,7 @@
 //
 //   flutter test test/mood/mood_show_render_test.dart --dart-define=RENDER_DIR=<dir>
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -24,12 +25,18 @@ import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/mood/mood_history_page.dart';
+import 'package:tracker/mood/mood_wheel_seam.dart';
+import 'package:tracker/providers/vice_activity_history_provider.dart';
+import 'package:tracker/vice_activity_editor_page.dart';
+import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 
+import '../fakes.dart';
 import '../render_fonts.dart';
 import '../skin_today.dart';
 
@@ -39,6 +46,21 @@ const double _largest = 3.1;
 final DateTime _today = startOfDay(todayNow);
 
 int _ids = 0;
+
+// An older entry, tagged before the wheel, with the 13:00 log made from it.
+final ViceActivity _editing = fakeActivity(
+  'coffee',
+  1,
+  startOfDay(todayNow).add(const Duration(hours: 13)),
+  triggers: <String>['feeling/low', 'feeling/anxious', 'work/deadline'],
+);
+
+const MoodLog _picked = MoodLog(
+  feelings: <MoodFeeling>[
+    MoodFeeling(family: 'fear', word: 'nervous', strength: 3),
+    MoodFeeling(family: 'flat', word: 'tired', strength: 4),
+  ],
+);
 
 Mood _mood(
   DateTime at,
@@ -72,14 +94,19 @@ DateTime _at(int daysAgo, int hour, int minute) =>
 // on a meal's minute (13:00), "can't say", and yesterday overall written
 // after midnight. Yesterday: petals at all four numerals and 23:59.
 final List<Mood> _moods = <Mood>[
-  _mood(_at(0, 6, 0), <(String, String?, int?)>[
-    ('flat', 'tired', 4),
-    ('fear', 'anxious', 2),
-  ], about: <String>['sleep', 'work']),
+  _mood(
+    _at(0, 6, 0),
+    <(String, String?, int?)>[('flat', 'tired', 4), ('fear', 'anxious', 2)],
+    about: <String>['sleep', 'work'],
+  ),
   _mood(_at(0, 9, 10), <(String, String?, int?)>[('joy', 'content', 3)]),
   _mood(_at(0, 9, 22), <(String, String?, int?)>[('love', 'calm', 1)]),
-  _mood(_at(0, 13, 0), <(String, String?, int?)>[('fear', 'stressed', 5)],
-      about: <String>['work', 'habit:alcohol']),
+  _mood(
+    _at(0, 13, 0),
+    <(String, String?, int?)>[('fear', 'stressed', 5)],
+    about: <String>['work', 'habit:alcohol'],
+    activity: _editing.id,
+  ),
   _mood(_at(0, 14, 30), const <(String, String?, int?)>[], cantSay: true),
   _mood(
     _at(0, 0, 30),
@@ -135,11 +162,19 @@ final List<ViceActivity> _month = <ViceActivity>[
 ];
 
 List<Override> _moodOverrides() => <Override>[
+  moodWheelOpenerProvider.overrideWithValue(
+    (BuildContext context, MoodWheelRequest request) async => _picked,
+  ),
+  viceActivityProvider.overrideWith(
+    (Ref ref, String id) => AsyncData<ViceActivity?>(_editing),
+  ),
   moodRecordsProvider.overrideWith(
-    (Ref ref, MoodWindow w) => AsyncData<List<Mood>>(<Mood>[
-      for (final Mood m in _moods)
-        if (!m.at.isBefore(w.start) && m.at.isBefore(w.end)) m,
-    ]..sort((Mood a, Mood b) => b.at.compareTo(a.at))),
+    (Ref ref, MoodWindow w) => AsyncData<List<Mood>>(
+      <Mood>[
+        for (final Mood m in _moods)
+          if (!m.at.isBefore(w.start) && m.at.isBefore(w.end)) m,
+      ]..sort((Mood a, Mood b) => b.at.compareTo(a.at)),
+    ),
   ),
   viceActivityRangeProvider.overrideWith(
     (Ref ref, ActivityRange r) => AsyncData<List<ViceActivity>>(<ViceActivity>[
@@ -195,6 +230,8 @@ void main() {
         'history-counts',
         'history-days',
         'sheet',
+        'entry',
+        'entry-old',
       ]) {
         testWidgets('renders $scene, ${theme.id} $look', (
           WidgetTester tester,
@@ -242,7 +279,7 @@ void main() {
             }
             if (scene == 'history-counts') {
               await tester.scrollUntilVisible(
-                find.text(MoodHistoryPage.beforeLabel),
+                find.text(MoodHistoryPage.beforeFoot),
                 300,
                 scrollable: find.byType(Scrollable).first,
               );
@@ -250,7 +287,7 @@ void main() {
             }
             if (scene == 'history-days') {
               await tester.scrollUntilVisible(
-                find.text('Yesterday'),
+                find.textContaining('Bored'),
                 300,
                 scrollable: find.byType(Scrollable).first,
               );
@@ -258,12 +295,48 @@ void main() {
             }
             if (scene == 'sheet') {
               await tester.scrollUntilVisible(
-                find.text('Today'),
+                find.textContaining('Stressed, extremely'),
                 300,
                 scrollable: find.byType(Scrollable).first,
               );
               await _settle(tester);
-              await tester.tap(find.textContaining('Stressed').first);
+              await tester.tap(find.textContaining('Stressed, extremely'));
+              await _settle(tester);
+            }
+            if (scene == 'entry') {
+              unawaited(
+                RecordNewActivityDialog.show(
+                  tester.element(find.byType(Homepage)),
+                  initialViceID: 'coffee',
+                ),
+              );
+              await _settle(tester);
+              await tester.scrollUntilVisible(
+                find.text(EntryMoodField.addLabel),
+                200,
+                scrollable: find.byType(Scrollable).last,
+              );
+              await tester.tap(find.text(EntryMoodField.addLabel));
+              await _settle(tester);
+            }
+            if (scene == 'entry-old') {
+              unawaited(
+                Navigator.of(tester.element(find.byType(Homepage))).push(
+                  ViceActivityEditorPage.route(
+                    const RouteSettings(),
+                    ViceActivityEditorPage(
+                      viceID: 'coffee',
+                      activityID: _editing.id,
+                    ),
+                  ),
+                ),
+              );
+              await _settle(tester);
+              await tester.scrollUntilVisible(
+                find.text(EntryMoodField.oldNote),
+                200,
+                scrollable: find.byType(Scrollable).last,
+              );
               await _settle(tester);
             }
             await _shoot(tester, frame, 'mood-$scene-${theme.id}-$look');

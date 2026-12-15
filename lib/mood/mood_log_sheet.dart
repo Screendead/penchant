@@ -261,13 +261,17 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
             ),
           ],
           const SizedBox(height: DialSpace.l),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: DialSpace.xs,
-            runSpacing: DialSpace.xs,
-            children: <Widget>[
-              if (log != null)
+          if (log != null && wheel != null) ...<Widget>[
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48)),
+              onPressed: () => unawaited(_wheel(wheel)),
+              child: const Text(MoodLogSheet.wheelLabel),
+            ),
+            const SizedBox(height: DialSpace.s),
+          ],
+          if (log != null)
+            Row(
+              children: <Widget>[
                 TextButton(
                   key: MoodLogSheet.deleteKey,
                   style: TextButton.styleFrom(
@@ -277,25 +281,19 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
                   onPressed: _delete,
                   child: const Text(MoodLogSheet.deleteLabel),
                 ),
-              if (log != null && wheel != null)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(44, 48),
+                const SizedBox(width: DialSpace.xs),
+                Expanded(
+                  child: FilledButton(
+                    key: MoodLogSheet.saveKey,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(44, 48),
+                    ),
+                    onPressed: _changed ? () => unawaited(_save()) : null,
+                    child: const Text(MoodLogSheet.saveLabel),
                   ),
-                  onPressed: () => unawaited(_wheel(wheel)),
-                  child: const Text(MoodLogSheet.wheelLabel),
                 ),
-              if (log != null)
-                FilledButton(
-                  key: MoodLogSheet.saveKey,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(96, 48),
-                  ),
-                  onPressed: _changed ? () => unawaited(_save()) : null,
-                  child: const Text(MoodLogSheet.saveLabel),
-                ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
