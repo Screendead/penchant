@@ -17,6 +17,7 @@ import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -195,6 +196,7 @@ class _RecordNewActivityDialogState
     }
 
     final String written = activityID;
+    askMoodAfterLog(ref, activityID: written);
     final NavigatorState navigator = Navigator.of(context)..pop();
     // Read on this device, so it is there at once or not worth waiting for.
     final CoachHas? coachHas = await event.coachHas.timeout(

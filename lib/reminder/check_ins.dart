@@ -6,18 +6,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder/heavy_day.dart';
 
-/// Prompts a day.
+/// Prompts a day at [CheckInFrequency.few], the default.
 const int checkInsPerDay = 3;
 
-/// Days drawn ahead. iOS keeps 64 pending notifications for the whole app,
-/// shared with the reminder, the review, experiments and urges' check-ins.
+/// Days drawn ahead at most. iOS keeps 64 pending notifications for the whole
+/// app, shared with the reminder, the review, experiments and urges'
+/// check-ins.
 const int checkInDaysAhead = 5;
 
-/// The shortest waking window: an hour for each prompt.
+/// Check-in notifications waiting at most, which shortens the days drawn
+/// ahead at an hourly pace (never under one).
+const int checkInNoticeBudget = 24;
+
+/// The shortest waking window: an hour for each of [checkInsPerDay] prompts.
 const Duration minCheckInWindow = Duration(hours: checkInsPerDay);
+
+/// How often check-ins come (Settings › Preview › Mood): the pace is kept
+/// whether or not mood is on.
+enum CheckInFrequency {
+  once,
+  few,
+  hourly;
+
+  /// Prompts a day in [window]: one in each waking hour for [hourly].
+  int perDay(CheckInWindow window) => switch (this) {
+    once => 1,
+    few => checkInsPerDay,
+    hourly => max(1, window.minutes ~/ 60),
+  };
+
+  /// Days of prompts kept waiting, inside [checkInNoticeBudget].
+  int daysAhead(CheckInWindow window) =>
+      (checkInNoticeBudget ~/ perDay(window)).clamp(1, checkInDaysAhead);
+
+  /// The chance that a prompt came in the minute it did: one block of the
+  /// window holds one prompt, drawn uniformly, so each of its minutes has
+  /// one over the block's length. Stored on a mood log asked after it.
+  double minuteOdds(CheckInWindow window) =>
+      min(1, perDay(window) / window.minutes);
+}
 
 // Each prompt keeps its own id in [checkInNoticeBase, + checkInNoticeCount):
 // clear of the reminder's 1 to 3, the experiment's 1000 to 1999 and urges'
@@ -109,29 +140,41 @@ class CheckInWindow {
   int get hashCode => Object.hash(start, end);
 }
 
-/// [checkInsPerDay] moments on [day] within [window]: the window cut into
-/// equal blocks and one moment drawn uniformly, to the second, in each, so
-/// every moment of the window is equally likely and no two prompts bunch.
+/// [count] moments on [day] within [window]: the window cut into equal
+/// blocks and one moment drawn uniformly, to the second, in each, so every
+/// moment of the window is equally likely and no two prompts bunch.
 List<DateTime> drawCheckInTimes(
   DateTime day,
   CheckInWindow window,
-  Random random,
-) {
-  final int seconds = window.minutes * 60;
-  final int block = seconds ~/ checkInsPerDay;
+  Random random, {
+  int count = checkInsPerDay,
+}) {
+  final int block = window.minutes * 60 ~/ count;
   return <DateTime>[
-    for (int i = 0; i < checkInsPerDay; i++)
-      // Built from wall-clock fields, so a DST day keeps its window.
-      DateTime(
-        day.year,
-        day.month,
-        day.day,
-        window.start.hour,
-        window.start.minute,
-        i * block + random.nextInt(block),
-      ),
+    for (int i = 0; i < count; i++)
+      _windowSecond(day, window, i * block + random.nextInt(block)),
   ];
 }
+
+/// The end of the block [at] was drawn in: after it the prompt is stale,
+/// and a mood log asked after it can no longer be answered.
+DateTime checkInBlockEnd(DateTime at, CheckInWindow window, int count) {
+  final int block = window.minutes * 60 ~/ count;
+  final DateTime start = _windowSecond(at, window, 0);
+  final int i = (at.difference(start).inSeconds ~/ block).clamp(0, count - 1);
+  return _windowSecond(at, window, (i + 1) * block);
+}
+
+// Built from wall-clock fields, so a DST day keeps its window.
+DateTime _windowSecond(DateTime day, CheckInWindow window, int second) =>
+    DateTime(
+      day.year,
+      day.month,
+      day.day,
+      window.start.hour,
+      window.start.minute,
+      second,
+    );
 
 const String _idChars =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -143,7 +186,11 @@ String drawCheckInID(Random random) => String.fromCharCodes(<int>[
 
 @immutable
 class CheckInSettings {
-  const CheckInSettings({required this.enabled, required this.window});
+  const CheckInSettings({
+    required this.enabled,
+    required this.window,
+    this.frequency = CheckInFrequency.few,
+  });
 
   static const CheckInSettings off = CheckInSettings(
     enabled: false,
@@ -152,15 +199,29 @@ class CheckInSettings {
 
   final bool enabled;
   final CheckInWindow window;
+  final CheckInFrequency frequency;
+
+  int get perDay => frequency.perDay(window);
+
+  CheckInSettings copyWith({
+    bool? enabled,
+    CheckInWindow? window,
+    CheckInFrequency? frequency,
+  }) => CheckInSettings(
+    enabled: enabled ?? this.enabled,
+    window: window ?? this.window,
+    frequency: frequency ?? this.frequency,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is CheckInSettings &&
       other.enabled == enabled &&
-      other.window == window;
+      other.window == window &&
+      other.frequency == frequency;
 
   @override
-  int get hashCode => Object.hash(enabled, window);
+  int get hashCode => Object.hash(enabled, window, frequency);
 }
 
 /// The random generator prompts are drawn from; seeded in tests.
@@ -181,6 +242,7 @@ class CheckIns extends Notifier<CheckInSettings> {
   static const String promptsKey = 'checkIns.prompts';
   static const String drawnThroughKey = 'checkIns.drawnThrough';
   static const String nextIdKey = 'checkIns.nextId';
+  static const String frequencyKey = 'checkIns.frequency';
 
   late Future<void> _loaded;
 
@@ -202,6 +264,11 @@ class CheckIns extends Notifier<CheckInSettings> {
       saved = CheckInSettings(
         enabled: prefs.getBool(enabledKey) ?? false,
         window: window.valid ? window : CheckInWindow.fallback,
+        frequency:
+            CheckInFrequency.values.asNameMap()[prefs.getString(
+              frequencyKey,
+            )] ??
+            CheckInFrequency.few,
       );
     } catch (e, stack) {
       reportError(e, stack, context: 'while reading the check-in setting');
@@ -218,8 +285,9 @@ class CheckIns extends Notifier<CheckInSettings> {
 
   static int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
 
-  /// Turns check-ins on, asking for permission first. False if refused.
-  Future<bool> turnOn() async {
+  /// Turns check-ins on, at [frequency] if given, asking for permission
+  /// first. False if refused.
+  Future<bool> turnOn({CheckInFrequency? frequency}) async {
     await _loaded;
     final bool granted;
     try {
@@ -229,7 +297,7 @@ class CheckIns extends Notifier<CheckInSettings> {
       return false;
     }
     if (!granted) return false;
-    state = CheckInSettings(enabled: true, window: state.window);
+    state = state.copyWith(enabled: true, frequency: frequency);
     await _save();
     await _clearPrompts();
     await _topUp();
@@ -239,22 +307,36 @@ class CheckIns extends Notifier<CheckInSettings> {
   /// Turns them off and withdraws every prompt, waiting or shown.
   Future<void> turnOff() async {
     await _loaded;
-    state = CheckInSettings(enabled: false, window: state.window);
+    state = state.copyWith(enabled: false);
     await _save();
     await _clearPrompts();
     await _cancel();
+    await _syncMood(const <CheckInPrompt>[], withdrawn: true);
+  }
+
+  /// A new pace redraws every prompt waiting, as a new window does.
+  Future<void> setFrequency(CheckInFrequency frequency) async {
+    await _loaded;
+    if (frequency == state.frequency) return;
+    state = state.copyWith(frequency: frequency);
+    await _save();
+    if (state.enabled) {
+      await _clearPrompts();
+      await _cancel();
+      await _topUp(redrawn: true);
+    }
   }
 
   /// False, and nothing changes, for a window under [minCheckInWindow].
   Future<bool> setWindow(CheckInWindow window) async {
     await _loaded;
     if (!window.valid) return false;
-    state = CheckInSettings(enabled: state.enabled, window: window);
+    state = state.copyWith(window: window);
     await _save();
     if (state.enabled) {
       await _clearPrompts();
       await _cancel();
-      await _topUp();
+      await _topUp(redrawn: true);
     }
     return true;
   }
@@ -273,6 +355,7 @@ class CheckIns extends Notifier<CheckInSettings> {
         promptsKey,
         drawnThroughKey,
         nextIdKey,
+        frequencyKey,
       ]) {
         await prefs.remove(key);
       }
@@ -286,10 +369,16 @@ class CheckIns extends Notifier<CheckInSettings> {
   /// each answer, since an app left in memory never launches.
   Future<void> topUp() async {
     await _loaded;
-    if (state.enabled) await _topUp();
+    if (state.enabled) {
+      await _topUp();
+    } else {
+      await _syncMood(const <CheckInPrompt>[]);
+    }
   }
 
-  Future<void> _topUp() async {
+  // [redrawn]: the prompts already shown were withdrawn with the old pace or
+  // window, so their mood prompts close too.
+  Future<void> _topUp({bool redrawn = false}) async {
     final DateTime now = clock.now();
     final List<CheckInPrompt> prompts;
     try {
@@ -306,11 +395,19 @@ class CheckIns extends Notifier<CheckInSettings> {
       DateTime day = through == null || through.isBefore(today)
           ? today
           : addDays(startOfDay(through), 1);
-      final DateTime last = addDays(today, checkInDaysAhead - 1);
+      final DateTime last = addDays(
+        today,
+        state.frequency.daysAhead(state.window) - 1,
+      );
       final Random random = ref.read(checkInRandomProvider);
       int next = prefs.getInt(nextIdKey) ?? 0;
       while (!day.isAfter(last)) {
-        for (final DateTime at in drawCheckInTimes(day, state.window, random)) {
+        for (final DateTime at in drawCheckInTimes(
+          day,
+          state.window,
+          random,
+          count: state.perDay,
+        )) {
           if (!at.isAfter(now)) continue;
           kept.add(
             CheckInPrompt(
@@ -338,6 +435,42 @@ class CheckIns extends Notifier<CheckInSettings> {
     } catch (e, stack) {
       reportError(e, stack, context: 'while scheduling check-ins');
     }
+    await _syncMood(prompts, withdrawn: redrawn);
+  }
+
+  /// Gives each waiting prompt a mood prompt while mood prompts are on, and
+  /// takes them away while off: called again when mood turns on or off.
+  Future<void> syncMood() async {
+    await _loaded;
+    if (!state.enabled) return _syncMood(const <CheckInPrompt>[]);
+    final List<CheckInPrompt> waiting;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      waiting = <CheckInPrompt>[
+        for (final String s
+            in prefs.getStringList(promptsKey) ?? const <String>[])
+          ?CheckInPrompt.decode(s),
+      ];
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while reading check-ins');
+      return;
+    }
+    await _syncMood(waiting);
+  }
+
+  Future<void> _syncMood(
+    List<CheckInPrompt> waiting, {
+    bool withdrawn = false,
+  }) async {
+    final CheckInSettings s = state;
+    await ref
+        .read(moodPromptLedgerProvider)
+        .syncCheckIns(
+          ref.read(moodPromptsActiveProvider) ? waiting : const [],
+          odds: s.frequency.minuteOdds(s.window),
+          blockEnd: (DateTime at) => checkInBlockEnd(at, s.window, s.perDay),
+          withdrawn: withdrawn,
+        );
   }
 
   Future<void> _clearPrompts() async {
@@ -363,6 +496,7 @@ class CheckIns extends Notifier<CheckInSettings> {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setBool(enabledKey, state.enabled);
+      await prefs.setString(frequencyKey, state.frequency.name);
       await prefs.setInt(startKey, _minutes(state.window.start));
       await prefs.setInt(endKey, _minutes(state.window.end));
     } catch (e, stack) {

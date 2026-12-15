@@ -773,6 +773,22 @@ class TrackerWrites {
     );
   }
 
+  // Whether anything is written at a prompt's id, from the server or else
+  // this device's cache, which holds a log made offline. Null when neither
+  // can say: the silence is then written later, never over a log.
+  Future<bool?> moodWritten(String moodID) async {
+    final DocumentReference<Map<String, dynamic>> doc = _moods.doc(moodID);
+    try {
+      return (await doc.get()).exists;
+    } on FirebaseException {
+      try {
+        return (await doc.get(const GetOptions(source: Source.cache))).exists;
+      } on FirebaseException {
+        return null;
+      }
+    }
+  }
+
   static void _checkMoodSize(MoodContent content) {
     if (content.encodedLength > maxSealedJsonBytes) {
       throw ArgumentError('a mood log too large to seal');

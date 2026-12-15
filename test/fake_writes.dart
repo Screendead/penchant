@@ -364,6 +364,13 @@ class FakeTrackerWrites implements TrackerWrites {
     );
   }
 
+  // Ids [moodWritten] cannot answer for, as offline with nothing cached.
+  final Set<String> moodsUnknown = <String>{};
+
+  @override
+  Future<bool?> moodWritten(String moodID) async =>
+      moodsUnknown.contains(moodID) ? null : moods.containsKey(moodID);
+
   // Urges written here, by id, for [readUrge].
   final Map<String, Urge> urges = <String, Urge>{};
 
