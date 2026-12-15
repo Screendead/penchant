@@ -291,22 +291,26 @@ class _Bar extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
     return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: skinRadius(context, 3),
-        child: SizedBox(
-          height: 6,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              ColoredBox(color: colors.line),
-              FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: share.clamp(0, 1),
-                child: ColoredBox(
-                  color: over ? scheme.error : scheme.onSurface,
+      child: SizedBox(
+        height: 6,
+        child: SkinProgress(
+          value: share.clamp(0, 1),
+          color: over ? scheme.error : scheme.onSurface,
+          child: ClipRRect(
+            borderRadius: skinRadius(context, 3),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ColoredBox(color: colors.line),
+                FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: share.clamp(0, 1),
+                  child: ColoredBox(
+                    color: over ? scheme.error : scheme.onSurface,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// Dresses one of the app's own components in the theme's skin: the skin's
 /// paint under and over it (free to overhang, since this sits outside the
@@ -72,7 +73,10 @@ class SkinChrome extends StatelessWidget {
       skin: theme.skin,
       palette: theme.palette,
       part: part,
-      radius: radius == null ? null : theme.skin.corner(radius!),
+      // A pill or circle (null) is square too under a skin with no curves.
+      radius: radius == null
+          ? (theme.skin.square ? 0 : null)
+          : theme.skin.corner(radius!),
       interactive: interactive && !states.contains(WidgetState.disabled),
       onTap: onTap,
       onDown: onDown,
