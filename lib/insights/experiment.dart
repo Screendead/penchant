@@ -31,7 +31,7 @@ enum ExperimentKind {
 const int experimentFromHour = 18;
 
 /// The lengths offered, in weeks.
-const List<int> experimentLengths = <int>[2, 4, 6, 8];
+const List<int> experimentLengths = <int>[2, 4, 6, 8, 12, 16];
 const int experimentDefaultWeeks = 6;
 
 /// What "Run it 4 more weeks" adds.
@@ -51,15 +51,101 @@ int experimentNotifyDefault(ExperimentRule rule) => switch (rule.kind) {
   ExperimentKind.less => 7 * 60,
 };
 
-/// The kind of plan that tests [kind]'s link, or null for a link no plan
-/// tests: one read a day or more later on an [experimentMeasure], between
-/// days with and without the habit ([ExperimentKind.none]), in its amount
-/// ([ExperimentKind.less]) or in the time of its last use
-/// ([ExperimentKind.cutoff]).
-ExperimentKind? experimentKindFor(HabitInsight insight) {
-  if (insight.lagDays < 1 || !experimentMeasure(insight.metricId)) {
-    return null;
+/// Why a finding's card offers no plan, or the suggestion leaves a plan out:
+/// each gate a plan must pass, the first that stops it.
+enum ExperimentBlock {
+  /// A link read the same day or within hours: a plan reads the day after.
+  sameDay,
+
+  /// A measure outside sleep, heart and activity.
+  otherMeasure,
+
+  /// A measure shown in words ([MetricCopy.inWords]).
+  inWords,
+
+  /// An amount line shown with its recovery, whose card offers no plan.
+  withRecovery,
+
+  /// No plan can be kept sealed: no journal key on this device.
+  noKey,
+
+  /// One plan at a time.
+  running,
+
+  /// Under [experimentMinUseDays] days with the habit (or with a time of its
+  /// last use) in the last [experimentWindowDays].
+  tooFewDays,
+
+  /// A cut-off at or past [lateUseCutoffHour] the morning after.
+  tooLate,
+
+  /// Half the usual day's amount rounds down to none.
+  tooLittle,
+
+  /// The rule would have changed none of the last [experimentWindowDays].
+  changesNothing,
+
+  /// The rule would have changed none of the last [experimentRecentDays]:
+  /// the habit given up, or its days moved, since.
+  notLately,
+
+  /// "Not now" on this plan, for [experimentDismissDays].
+  putOff,
+
+  /// Under [experimentSpreadMinValues] values of the measure in the last
+  /// [experimentWindowDays].
+  tooFewValues,
+
+  /// No value of the measure in the last [experimentRecentDays].
+  notRecorded,
+
+  /// Under [experimentSuggestMinPower] at the longest length.
+  tooWeak,
+}
+
+/// Why [metricId] is no [experimentMeasure]; null when it is one.
+ExperimentBlock? experimentMeasureBlock(String metricId) {
+  if (experimentMeasure(metricId)) return null;
+  final MetricCopy? copy = metricCopy(metricId);
+  return copy != null && copy.inWords
+      ? ExperimentBlock.inWords
+      : ExperimentBlock.otherMeasure;
+}
+
+/// Why no kind of plan tests [insight]'s link; null when one does
+/// ([experimentKindFor]).
+ExperimentBlock? experimentKindBlock(HabitInsight insight) {
+  if (insight.lagDays < 1 || insight.kind == InsightKind.hoursAfter) {
+    return ExperimentBlock.sameDay;
   }
+  return experimentMeasureBlock(insight.metricId);
+}
+
+/// The gates a finding card applies before working a plan out, in order:
+/// the kind of link ([experimentKindBlock]), a line shown with its recovery,
+/// no journal key, a plan running. Null when it passes them all.
+ExperimentBlock? experimentCardBlock(
+  HabitInsight finding, {
+  required bool withRecovery,
+  required bool hasKey,
+  required bool running,
+}) =>
+    experimentKindBlock(finding) ??
+    (withRecovery
+        ? ExperimentBlock.withRecovery
+        : !hasKey
+        ? ExperimentBlock.noKey
+        : running
+        ? ExperimentBlock.running
+        : null);
+
+/// The kind of plan that tests [kind]'s link, or null for a link no plan
+/// tests ([experimentKindBlock]): one read a day or more later on an
+/// [experimentMeasure], between days with and without the habit
+/// ([ExperimentKind.none]), in its amount ([ExperimentKind.less]) or in the
+/// time of its last use ([ExperimentKind.cutoff]).
+ExperimentKind? experimentKindFor(HabitInsight insight) {
+  if (experimentKindBlock(insight) != null) return null;
   return switch (insight.kind) {
     InsightKind.use => ExperimentKind.none,
     InsightKind.dose || InsightKind.doseLine => ExperimentKind.less,
@@ -194,10 +280,32 @@ ExperimentIdea? experimentIdea(
   double? cutoff,
   Map<String, double> floors = const <String, double>{},
   double adherence = experimentAdherencePrior,
+}) => experimentOffer(
+  finding,
+  habits,
+  today: today,
+  cutoff: cutoff,
+  floors: floors,
+  adherence: adherence,
+).idea;
+
+/// A plan, or why there is none: exactly one of the two is set.
+typedef ExperimentOffer = ({ExperimentIdea? idea, ExperimentBlock? block});
+
+ExperimentOffer _blocked(ExperimentBlock block) => (idea: null, block: block);
+
+/// [experimentIdea], with the gate that stopped it when there is none.
+ExperimentOffer experimentOffer(
+  HabitFinding finding,
+  DailyHabitSeries habits, {
+  required DateTime today,
+  double? cutoff,
+  Map<String, double> floors = const <String, double>{},
+  double adherence = experimentAdherencePrior,
 }) {
   final HabitFinding insight = finding;
   final ExperimentKind? kind = experimentKindFor(insight);
-  if (kind == null) return null;
+  if (kind == null) return _blocked(experimentKindBlock(insight)!);
   final double effect = insight.effect;
   final Interval interval = insight.interval;
   final String id = insight.habitId;
@@ -209,7 +317,7 @@ ExperimentIdea? experimentIdea(
     for (final DateTime d in days) habits.lastUseMinutes(id, d),
   ];
   if (totals.where((double t) => t > 0).length < experimentMinUseDays) {
-    return null;
+    return _blocked(ExperimentBlock.tooFewDays);
   }
   final bool slope =
       insight.kind == InsightKind.dose || insight.kind == InsightKind.lastUse;
@@ -232,11 +340,13 @@ ExperimentIdea? experimentIdea(
           final List<double> seen = <double>[
             for (final int? m in lasts) ?m?.toDouble(),
           ];
-          if (seen.length < experimentMinUseDays) return null;
+          if (seen.length < experimentMinUseDays) {
+            return _blocked(ExperimentBlock.tooFewDays);
+          }
           fromMinutes = median(seen) ~/ 60 * 60;
         }
         if (fromMinutes >= Duration.minutesPerDay + lateUseCutoffHour * 60) {
-          return null;
+          return _blocked(ExperimentBlock.tooLate);
         }
       }
       for (final (int i, int? m) in lasts.indexed) {
@@ -264,7 +374,7 @@ ExperimentIdea? experimentIdea(
       if (!slope && cut != null && cap >= cut) {
         cap = whole ? (cut - 1).ceilToDouble() : cut / 2;
       }
-      if (cap <= 0) return null;
+      if (cap <= 0) return _blocked(ExperimentBlock.tooLittle);
       limit = cap;
       for (final (int i, double t) in totals.indexed) {
         if (t > cap) {
@@ -285,11 +395,14 @@ ExperimentIdea? experimentIdea(
       kind == ExperimentKind.none || (!slope && cut != null);
   final int moved = byCrossing ? crosses : binds;
   // A habit given up since would make a plan that changes nothing.
-  if (moved == 0 || !(byCrossing ? crossesLately : bindsLately)) return null;
+  if (moved == 0) return _blocked(ExperimentBlock.changesNothing);
+  if (!(byCrossing ? crossesLately : bindsLately)) {
+    return _blocked(ExperimentBlock.notLately);
+  }
   final double scale = slope ? mean(change) / insight.step : 1;
   final double a = interval.low * scale, b = interval.high * scale;
 
-  return ExperimentIdea(
+  final ExperimentIdea idea = ExperimentIdea(
     habitId: id,
     metricId: insight.metricId,
     lagDays: insight.lagDays,
@@ -306,6 +419,7 @@ ExperimentIdea? experimentIdea(
     adherence: adherence,
     source: insight,
   );
+  return (idea: idea, block: null);
 }
 
 /// The plans [report]'s findings shown could be tested by, from [habits]
@@ -314,6 +428,26 @@ ExperimentIdea? experimentIdea(
 /// recovery, whose card offers none. Only findings shown, so a suggestion
 /// rests on nothing the false-discovery step refused.
 List<ExperimentIdea> experimentIdeas(
+  InsightsReport report,
+  DailyHabitSeries habits, {
+  required DateTime today,
+  required Set<String> live,
+  double adherence = experimentAdherencePrior,
+}) => <ExperimentIdea>[
+  for (final ({HabitFinding finding, ExperimentOffer offer}) o
+      in experimentOffers(
+        report,
+        habits,
+        today: today,
+        live: live,
+        adherence: adherence,
+      ))
+    ?o.offer.idea,
+];
+
+/// Each finding [experimentIdeas] draws on, in the report's order, with its
+/// plan or why it has none.
+List<({HabitFinding finding, ExperimentOffer offer})> experimentOffers(
   InsightsReport report,
   DailyHabitSeries habits, {
   required DateTime today,
@@ -331,19 +465,196 @@ List<ExperimentIdea> experimentIdeas(
         if (live.contains(r.habitId)) r,
     ],
   ).joined;
-  return <ExperimentIdea>[
+  return <({HabitFinding finding, ExperimentOffer offer})>[
     for (final HabitFinding f in shown)
-      if (f.kind != InsightKind.doseLine ||
-          !recovered.containsKey((f.habitId, f.metricId)))
-        ?experimentIdea(
-          f,
-          habits,
-          today: today,
-          cutoff: report.findingCutoff,
-          floors: report.floors,
-          adherence: adherence,
-        ),
+      (
+        finding: f,
+        offer: switch (experimentKindBlock(f)) {
+          final ExperimentBlock block => _blocked(block),
+          null
+              when f.kind == InsightKind.doseLine &&
+                  recovered.containsKey((f.habitId, f.metricId)) =>
+            _blocked(ExperimentBlock.withRecovery),
+          null => experimentOffer(
+            f,
+            habits,
+            today: today,
+            cutoff: report.findingCutoff,
+            floors: report.floors,
+            adherence: adherence,
+          ),
+        },
+      ),
   ];
+}
+
+/// The longest plan [experimentWeeksNeeded] looks for: three years.
+const int experimentLeadMaxWeeks = 156;
+
+/// The fewest weeks at which [idea] would be told from no difference
+/// [experimentSuggestMinPower] of the time, for a measure spreading by
+/// [spread] with a value on [coverage] of the days; null past
+/// [experimentLeadMaxWeeks].
+int? experimentWeeksNeeded(
+  ExperimentIdea idea,
+  double spread, {
+  double coverage = 1,
+}) {
+  for (int w = 1; w <= experimentLeadMaxWeeks; w++) {
+    if (expectedPower(idea.expected, spread, w, coverage: coverage) >=
+        experimentSuggestMinPower) {
+      return w;
+    }
+  }
+  return null;
+}
+
+/// What the top of Insights says about experiments.
+class ExperimentOutlook {
+  const ExperimentOutlook({
+    required this.findings,
+    required this.testable,
+    this.suggestion,
+    this.block,
+    this.lead,
+    this.until,
+  });
+
+  /// Findings shown for habits still in use ([experimentOffers]).
+  final int findings;
+
+  /// Of them, those a plan could test.
+  final int testable;
+
+  /// The plan to suggest; null when none clears every gate.
+  final ExperimentSuggestion? suggestion;
+
+  /// With no suggestion, the gate that stops every plan, when one does:
+  /// [ExperimentBlock.noKey], [ExperimentBlock.running], the one reason
+  /// every finding shares, [ExperimentBlock.putOff], the measure's
+  /// [ExperimentBlock.tooFewValues] or [ExperimentBlock.notRecorded], or
+  /// [ExperimentBlock.tooWeak] with its [lead].
+  final ExperimentBlock? block;
+
+  /// For [ExperimentBlock.tooWeak]: the plan likeliest to tell at the longest
+  /// length, and the weeks it would need to clear the bar
+  /// ([experimentWeeksNeeded]; null past [experimentLeadMaxWeeks]).
+  final ({ExperimentIdea idea, int? weeks})? lead;
+
+  /// For [ExperimentBlock.putOff]: the first day a plan put off may show
+  /// again.
+  final DateTime? until;
+}
+
+/// The suggestion from [offers] ([rankExperimentIdeas] over those not put
+/// off in [store]), or why there is none, in the order the gates apply: no
+/// key, a plan running, no finding, no finding a plan tests, every plan
+/// that would clear the bar put off, then the measure's values and the bar.
+ExperimentOutlook experimentOutlook(
+  List<({HabitFinding finding, ExperimentOffer offer})> offers, {
+  required bool hasKey,
+  required ExperimentStore store,
+  required DateTime today,
+  required double? Function(String metricId) spreadOf,
+  required double Function(String metricId) coverageOf,
+  Map<String, double> floors = const <String, double>{},
+}) {
+  final List<ExperimentIdea> ideas = <ExperimentIdea>[
+    for (final ({HabitFinding finding, ExperimentOffer offer}) o in offers)
+      ?o.offer.idea,
+  ];
+  ExperimentOutlook out({
+    ExperimentSuggestion? suggestion,
+    ExperimentBlock? block,
+    ({ExperimentIdea idea, int? weeks})? lead,
+    DateTime? until,
+  }) => ExperimentOutlook(
+    findings: offers.length,
+    testable: ideas.length,
+    suggestion: suggestion,
+    block: block,
+    lead: lead,
+    until: until,
+  );
+  if (!hasKey) return out(block: ExperimentBlock.noKey);
+  if (store.active != null) return out(block: ExperimentBlock.running);
+  if (offers.isEmpty) return out();
+  if (ideas.isEmpty) {
+    final Set<ExperimentBlock?> blocks = <ExperimentBlock?>{
+      for (final ({HabitFinding finding, ExperimentOffer offer}) o in offers)
+        o.offer.block,
+    };
+    return out(block: blocks.length == 1 ? blocks.single : null);
+  }
+  List<ExperimentSuggestion> rank(Iterable<ExperimentIdea> of) =>
+      rankExperimentIdeas(
+        of,
+        spreadOf: spreadOf,
+        coverageOf: coverageOf,
+        floors: floors,
+      );
+  final List<ExperimentIdea> open = <ExperimentIdea>[
+    for (final ExperimentIdea i in ideas)
+      if (!store.putOff(i.key, today)) i,
+  ];
+  if (rank(open).firstOrNull case final ExperimentSuggestion s) {
+    return out(suggestion: s);
+  }
+  final List<ExperimentIdea> off = <ExperimentIdea>[
+    for (final ExperimentIdea i in ideas)
+      if (store.putOff(i.key, today)) i,
+  ];
+  final List<ExperimentIdea> offBlocking = open.isEmpty
+      ? off
+      : <ExperimentIdea>[
+          for (final ExperimentSuggestion s in rank(off)) s.idea,
+        ];
+  if (offBlocking.isNotEmpty) {
+    return out(
+      block: ExperimentBlock.putOff,
+      until: offBlocking
+          .map((ExperimentIdea i) => store.dismissed[i.key]!)
+          .reduce((a, b) => a.isBefore(b) ? a : b),
+    );
+  }
+  ({ExperimentIdea idea, double power, double spread, double coverage})? best;
+  bool recorded = false;
+  for (final ExperimentIdea idea in open) {
+    final double coverage = coverageOf(idea.metricId);
+    if (coverage <= 0) continue;
+    recorded = true;
+    final double? spread = spreadOf(idea.metricId);
+    if (spread == null) continue;
+    final double power = expectedPower(
+      idea.expected,
+      spread,
+      experimentLengths.last,
+      coverage: coverage,
+    );
+    if (best == null ||
+        power > best.power ||
+        (power == best.power && idea.key.compareTo(best.idea.key) < 0)) {
+      best = (idea: idea, power: power, spread: spread, coverage: coverage);
+    }
+  }
+  if (best == null) {
+    return out(
+      block: recorded
+          ? ExperimentBlock.tooFewValues
+          : ExperimentBlock.notRecorded,
+    );
+  }
+  return out(
+    block: ExperimentBlock.tooWeak,
+    lead: (
+      idea: best.idea,
+      weeks: experimentWeeksNeeded(
+        best.idea,
+        best.spread,
+        coverage: best.coverage,
+      ),
+    ),
+  );
 }
 
 /// The share of [finding]'s estimate to expect again, given that it was
@@ -1118,15 +1429,23 @@ const double experimentSureEnough = 0.7;
 /// [ExperimentIdea.expected] from no difference.
 typedef ExperimentSuggestion = ({ExperimentIdea idea, int weeks, double power});
 
+/// Up to this many weeks a suggestion looks for a length that is
+/// [experimentSureEnough]; from it, for the shortest that clears
+/// [experimentSuggestMinPower].
+const int experimentSureWithinWeeks = 8;
+
 /// [ideas] that would settle something, most first. Each is given the
 /// shortest of [experimentLengths] at which it would tell its expected
 /// difference ([ExperimentIdea.expected], so diluted by how often the rule
-/// changes a day) from no difference [experimentSureEnough] of the time, else
-/// the longest, with the measure's spread ([spreadOf]) and the share of
-/// nights it has a value ([coverageOf], so a measure with more nights is
-/// surer); an idea with no spread, or under [experimentSuggestMinPower] at
-/// that length, is left out. Ranked by that chance, then the shorter plan,
-/// then the larger expected difference against the measure's floor, then
+/// changes a day) from no difference [experimentSureEnough] of the time, up
+/// to [experimentSureWithinWeeks]; else the shortest from there that clears
+/// [experimentSuggestMinPower], so a plan 8 weeks would tell keeps its 8 and
+/// one only 12 or 16 would tell gets the shorter of those. The chance comes
+/// from the measure's spread ([spreadOf]) and the share of nights it has a
+/// value ([coverageOf], so a measure with more nights is surer); an idea
+/// with no spread, or under [experimentSuggestMinPower] at every length, is
+/// left out. Ranked by that chance, then the shorter plan, then the larger
+/// expected difference against the measure's floor, then
 /// [ExperimentIdea.key].
 List<ExperimentSuggestion> rankExperimentIdeas(
   Iterable<ExperimentIdea> ideas, {
@@ -1141,13 +1460,17 @@ List<ExperimentSuggestion> rankExperimentIdeas(
     if (spread == null || coverage <= 0) continue;
     double power(int w) =>
         expectedPower(idea.expected, spread, w, coverage: coverage);
-    final int weeks = experimentLengths.firstWhere(
-      (int w) => power(w) >= experimentSureEnough,
-      orElse: () => experimentLengths.last,
-    );
-    final double p = power(weeks);
-    if (p < experimentSuggestMinPower) continue;
-    out.add((idea: idea, weeks: weeks, power: p));
+    final int? weeks = experimentLengths
+        .where(
+          (int w) =>
+              power(w) >=
+              (w < experimentSureWithinWeeks
+                  ? experimentSureEnough
+                  : experimentSuggestMinPower),
+        )
+        .firstOrNull;
+    if (weeks == null) continue;
+    out.add((idea: idea, weeks: weeks, power: power(weeks)));
   }
   double size(ExperimentIdea i) =>
       i.expected.abs() / metricFloor(i.metricId, floors);
