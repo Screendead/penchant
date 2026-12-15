@@ -360,9 +360,22 @@ class _StandingState extends State<_Standing> {
     final String? next = s.nextLevelFrom == null
         ? null
         : standingLevels[s.level + 1].name;
-    final Widget words = Text(
-      '${s.levelName}\n${nextLevelWords(s)}',
-      style: _small(context).copyWith(color: theme.colorScheme.onSurface),
+    final TextStyle wordsStyle = _small(
+      context,
+    ).copyWith(color: theme.colorScheme.onSurface);
+    // A level name is one word; in a narrow column or a wide face it shrinks
+    // rather than breaking mid-word.
+    final Widget words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(s.levelName, maxLines: 1, style: wordsStyle),
+        ),
+        Text(nextLevelWords(s), style: wordsStyle),
+      ],
     );
     final Widget points = TrainCountUp(
       value: s.points.toDouble(),

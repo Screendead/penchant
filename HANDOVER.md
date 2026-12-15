@@ -1504,25 +1504,29 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
-Round 30, options for what next (2026-12-14; Jack asked overnight for options, each built on a branch with a PR,
-calls answered on the page). Page: https://claude.ai/artifact/1oh6NQfwtT7PN4NapPbjAq (slug
-`0684ebdd-3dd6-4997-b2ea-e4d7a1c2f2f2`), source `docs/pitch/round-30/`. Answers are in the page's database, one
-document per call at `answers/<option>-<n>` (`{choice, note, at, option, question}`); read them with `db_list` on
-collection `answers`. No option is merged or installed until Jack answers; "Merge as built" means merge, then install
-master as usual. Each is on its own branch from `4f5a217`; overlapping files are named on the page.
+Round 31, nine options walked through (2026-12-14). Jack, on the round 30 page: "I'm happy for the themes to be in
+already, but I want a more guided tour on the other options there and why (or why not) to include them." Themes
+(#479) merged that day; its older calls lapse as built (Midwinter keeps its snow; no theme turns itself on in
+December). Round 30's page (https://claude.ai/artifact/1oh6NQfwtT7PN4NapPbjAq, `docs/pitch/round-30/`) stays as the
+record, unanswered. The nine left are on a new page: https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2 (slug
+`53b926ce-2842-4692-b0fb-e5a0bb4c8f35`), source `docs/pitch/round-31/`, built by
+`~/development/tracker-tools/round-31/build.py` from the option reviews in the same folder. Answers: `db_list` on
+collection `answers`, one document per option at `answers/<option>-1` (`{choice, note, at, option, question}`).
+Every branch below has master-plus-themes merged in and was checked and rendered under Terminal, Lava and Neon; the
+year look-back's two misleading figures and the strength line past 15 reps are fixed on their branches. Nothing
+merges until Jack answers.
 
-| Option | PR | Branch |
+| Option, in the page's order (Claude's call) | PR | Branch |
 |---|---|---|
-| Themes: a theme picker in Appearance with Paper, Midwinter (snow behind Today) and Ink | #479 | `opt/themes` |
-| Your 2026: a year look-back on one dial per habit, from Insights | #477 | `opt/your-year` |
-| Tonight at home: the household's dinner on Today, with "I'll cook" | #473 | `opt/tonight-card` |
-| Strength over months: estimated strength per lift, reps rising at a fixed weight | #476 | `opt/strength-pages` |
-| "I had this": log a planned meal in one tap, offline, without the coach | #475 | `opt/had-this` |
-| The household cookbook from planned and cooked recipes | #472 | `opt/cookbook` |
-| Places that move: fade-through between places and a sliding bar pill | #474 | `opt/places-motion` |
-| Drawn empty states in the ink style | #470 | `opt/drawn-empty` |
-| Decrypt only the sealed documents that changed | #471 | `opt/sealed-once` |
-| The Day Dial wakes once a minute; the player rebuilds less | #478 | `opt/dial-minute` |
+| Your 2026: year look-back, December 1 to January 15 (ship this week) | #477 | `opt/your-year` |
+| The Day Dial wakes once a minute; the player rebuilds less (yes) | #478 | `opt/dial-minute` |
+| Tonight at home: the household's dinner on Today (yes) | #473 | `opt/tonight-card` |
+| "I had this": log a planned meal in one tap; relaxes 1B one-way-to-log (yes) | #475 | `opt/had-this` |
+| The household cookbook (yes, with a second way in) | #472 | `opt/cookbook` |
+| Strength over months: estimated strength per lift (yes) | #476 | `opt/strength-pages` |
+| Drawn empty states (yes, plain ink; drop the wash) | #470 | `opt/drawn-empty` |
+| Places that move: fade on Paper and Ink only, stands down under skins (yes, plain themes) | #474 | `opt/places-motion` |
+| Decrypt only the sealed documents that changed (time it on the Simulator first) | #471 | `opt/sealed-once` |
 
 
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.
