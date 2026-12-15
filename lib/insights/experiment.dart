@@ -38,6 +38,17 @@ const int experimentExtendWeeks = 4;
 /// The notification's default time, before the evening the rule covers.
 const int experimentDefaultNotifyMinutes = 17 * 60 + 30;
 
+/// The notification's first time for [rule]: half an hour before its time,
+/// between 07:00 and [experimentDefaultNotifyMinutes]; 07:00 for
+/// [ExperimentKind.less], whose limit runs from the morning.
+int experimentNotifyDefault(ExperimentRule rule) => switch (rule.kind) {
+  ExperimentKind.none || ExperimentKind.cutoff => (rule.fromMinutes - 30).clamp(
+    7 * 60,
+    experimentDefaultNotifyMinutes,
+  ),
+  ExperimentKind.less => 7 * 60,
+};
+
 /// The kind of plan that tests [kind]'s link, or null for a link no plan
 /// tests: one read a day or more later on an [experimentMeasure], between
 /// days with and without the habit ([ExperimentKind.none]), in its amount
@@ -65,6 +76,10 @@ const int experimentWindowDays = 90;
 /// The fewest days with the habit in the window for a plan to be worked out:
 /// a usual amount or time needs a week of them.
 const int experimentMinUseDays = 7;
+
+/// The days before today that stand for the weeks a plan would run: the rule
+/// must change one of them, and a measure's coverage is read from them.
+const int experimentRecentDays = 28;
 
 /// What a test day asks: [ExperimentPlan.kind] and its time or limit.
 typedef ExperimentRule = ({
@@ -164,7 +179,8 @@ List<DateTime> experimentWindow(
 
 /// The plan that would test [insight], its rule worked out from the
 /// person's own days of [habits] before [today]; null when no plan tests it,
-/// or the rule would change none of those days:
+/// or the rule would change none of those days or none of the last
+/// [experimentRecentDays]:
 /// - [ExperimentKind.none] from 18:00 for a with-and-without link;
 /// - [ExperimentKind.cutoff] at a time-of-use line's cut, else at the
 ///   median time of the last use, down to the hour;
@@ -208,6 +224,8 @@ ExperimentIdea? experimentIdea(
   // across the link's line, and by how much it changes the habit's column.
   final List<double> change = <double>[];
   int binds = 0, crosses = 0;
+  final DateTime recent = addDays(startOfDay(today), -experimentRecentDays);
+  bool bindsLately = false;
   switch (kind) {
     case ExperimentKind.none:
     case ExperimentKind.cutoff:
@@ -225,8 +243,9 @@ ExperimentIdea? experimentIdea(
           return null;
         }
       }
-      for (final int? m in lasts) {
+      for (final (int i, int? m) in lasts.indexed) {
         if (m != null && m >= fromMinutes) {
+          if (!days[i].isBefore(recent)) bindsLately = true;
           binds++;
           crosses++;
           change.add((m - fromMinutes).toDouble());
@@ -246,15 +265,17 @@ ExperimentIdea? experimentIdea(
       }
       if (cap <= 0) return null;
       limit = cap;
-      for (final double t in totals) {
+      for (final (int i, double t) in totals.indexed) {
         if (t > cap) {
+          if (!days[i].isBefore(recent)) bindsLately = true;
           binds++;
           change.add(t - cap);
           if (cut != null && t >= cut) crosses++;
         }
       }
   }
-  if (binds == 0) return null;
+  // A habit given up since would make a plan that changes nothing.
+  if (binds == 0 || !bindsLately) return null;
   // A with-and-without link or a line moves only the days it takes across;
   // a slope moves every day the rule binds, by as much as it binds.
   final double scale = slope ? mean(change) / insight.step : 1;
@@ -837,19 +858,20 @@ double? experimentSpread(
   return sqrt(sampleVariance(recent));
 }
 
-/// Of the days before [today] in the window, from the measure's first value,
-/// the share that have one; 0 with none.
+/// Of the [experimentRecentDays] days before [today], from the measure's
+/// first value, the share that have one: what the next weeks will likely
+/// have. 0 with none, so a measure no longer recorded is never planned on.
 double experimentCoverage(Map<DateTime, double> values, DateTime today) {
+  if (values.isEmpty) return 0;
   final DateTime end = addDays(startOfDay(today), -1);
-  DateTime from = addDays(startOfDay(today), -experimentWindowDays);
-  final List<DateTime> seen = <DateTime>[
-    for (final DateTime d in values.keys)
-      if (!d.isBefore(from) && !d.isAfter(end)) d,
-  ];
-  if (seen.isEmpty) return 0;
-  final DateTime first = seen.reduce((a, b) => a.isBefore(b) ? a : b);
-  if (first.isAfter(from)) from = first;
-  return min(1, seen.length / (daysBetween(from, end) + 1));
+  DateTime from = addDays(startOfDay(today), -experimentRecentDays);
+  final DateTime first = values.keys.reduce((a, b) => a.isBefore(b) ? a : b);
+  if (first.isAfter(from)) from = startOfDay(first);
+  if (from.isAfter(end)) return 0;
+  final int seen = values.keys
+      .where((DateTime d) => !d.isBefore(from) && !d.isAfter(end))
+      .length;
+  return min(1, seen / (daysBetween(from, end) + 1));
 }
 
 /// How likely a plan must be to settle its link before it is suggested, at

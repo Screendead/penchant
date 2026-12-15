@@ -379,6 +379,53 @@ void main() {
         isNull,
       );
     });
+
+    test('no plan for a habit given up a month ago', () {
+      final DailyHabitSeries stopped = DailyHabitSeries.fromUses(
+        _uses(
+          days: 90,
+          used: (int i) => i > experimentRecentDays,
+          lastMinutes: (int _) => 20 * 60,
+          total: (int _) => 4,
+        ),
+      );
+      for (final InsightKind kind in <InsightKind>[
+        InsightKind.use,
+        InsightKind.lastUse,
+        InsightKind.dose,
+      ]) {
+        expect(
+          experimentIdea(_link(kind), stopped, today: _today),
+          isNull,
+          reason: kind.name,
+        );
+      }
+    });
+  });
+
+  group('coverage', () {
+    test('a measure no longer recorded covers none of the next weeks', () {
+      final Map<DateTime, double> stopped = <DateTime, double>{
+        for (int i = 90; i > experimentRecentDays; i--) addDays(_today, -i): 70,
+      };
+      expect(experimentCoverage(stopped, _today), 0);
+      expect(
+        rankExperimentIdeas(
+          <ExperimentIdea>[_idea(ExperimentKind.cutoff)],
+          spreadOf: (String _) => 16,
+          coverageOf: (String _) => experimentCoverage(stopped, _today),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a measure begun lately counts from its first value', () {
+      final Map<DateTime, double> fresh = <DateTime, double>{
+        for (int i = 10; i >= 1; i--)
+          if (i != 5) addDays(_today, -i): 70,
+      };
+      expect(experimentCoverage(fresh, _today), closeTo(0.9, 1e-9));
+    });
   });
 
   group('ranking', () {
@@ -563,6 +610,18 @@ void main() {
           }
         }
       }
+    });
+
+    test('the notification comes before the rule starts', () {
+      int at(ExperimentKind kind, int fromMinutes) => experimentNotifyDefault((
+        kind: kind,
+        fromMinutes: fromMinutes,
+        limit: 1,
+      ));
+      expect(at(ExperimentKind.none, 18 * 60), 17 * 60 + 30);
+      expect(at(ExperimentKind.cutoff, 14 * 60), 13 * 60 + 30);
+      expect(at(ExperimentKind.cutoff, 25 * 60), 17 * 60 + 30);
+      expect(at(ExperimentKind.less, 18 * 60), 7 * 60);
     });
 
     test('a range across zero says both ends\' directions', () {

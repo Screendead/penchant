@@ -53,7 +53,9 @@ class ExperimentPage extends ConsumerStatefulWidget {
 class _ExperimentPageState extends ConsumerState<ExperimentPage> {
   late int weeks = widget.weeks;
   bool notify = false;
-  int notifyMinutes = experimentDefaultNotifyMinutes;
+  late int notifyMinutes = widget.idea == null
+      ? experimentDefaultNotifyMinutes
+      : experimentNotifyDefault(widget.idea!.rule);
   bool busy = false;
 
   @override

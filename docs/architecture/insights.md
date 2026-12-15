@@ -86,11 +86,12 @@ amount. A daily habit, which never has the without-days a with-and-without compa
 "less". `experimentIdea` works the rule out from the last 90 days of the journal and the share of them it would have
 changed (`ExperimentIdea.share`: days whose last use is at or after the time, or whose total is over the limit, or
 for a line only those it would take across the cut); a slope's per-step effect is scaled to the change on a day the
-rule changes. A finding card (with-and-without, amount or time, a day or more later, a sleep, heart or activity
+rule changes. No plan is worked out when the rule changes none of the last 28 days (`experimentRecentDays`), so a
+habit given up since gets none. A finding card (with-and-without, amount or time, a day or more later, a sleep, heart or activity
 measure in numbers: `experimentKindFor`) offers "Test this for 6 weeks" while no plan runs (one at a time).
 `ExperimentPage` sets 2, 4, 6 or 8 weeks, each with the 95% half-width to expect, t(2n − 2) × spread × √(2/n), n the
-days each way times the share of the last 90 days the measure has a value (`experimentCoverage`), the spread its SD
-over those 90 days (14 values at least), and words for how often that length would tell the expected difference
+days each way times the share of the last 28 days, from the measure's first value, that have one (`experimentCoverage`;
+0 for a measure no longer recorded, which is then never suggested), the spread its SD over the last 90 days (14 values at least), and words for how often that length would tell the expected difference
 (`ExperimentIdea.expected`: the link's effect on `share` of the days) from none.
 
 *Leaning links* (`isLeaning`, `InsightsReport.leaning`): a comparison the page does not show that an experiment
@@ -122,7 +123,13 @@ measure is in, Insights' "Your experiment" compares the measure after test days 
 Welch interval, intention to treat: a test day the journal shows broken (a use from the time to 05:00, or a total to
 05:00 over the limit: `brokeOn`) is reported as missed and still counts as a test day (`analyseExperiment`;
 `test/experiment_test.dart` and `test/experiment_kinds_test.dart` run a null simulation per kind, 4.6 to 4.9% clear,
-and a 14 min effect on the 80% of test days kept, found 59% of the time against 60% expected, centred on 11.2). The
+and a 14 min effect on the 80% of test days kept, found 59% of the time against 60% expected, centred on 11.2). An
+independent check (2026-12-15) found the verdict at or under 5% with no effect at every length under lag-1
+correlation 0.5 or 0.8, a weekly cycle, nights missing more at weekends and adherence that falls on weekends and after
+bad nights (2.8 to 4.8%), and found effects at the promised rate when the effect is the one promised. The promise
+assumes every test day kept: at 80% kept, a time line's 8 weeks found 21% against 37% promised. "Run it 4 more weeks"
+on an unclear result tests again: with no effect, 4.9% clear at 6 weeks became 7.8% after one run-on and 9.7% after
+two. The
 plan (`ExperimentStore`, plans only; results are worked out again from Health and the journal on each open) is the
 sealed file `experiment` under Application Support, not Caches (`DeviceFiles.keptForUser`, same layout, other users'
 folders removed on first use, cleared with the rest on sign-out and deletion), so the Mac never sees it. A "none" plan
@@ -131,7 +138,8 @@ before the kinds, which requires `fromHour`, reads it as no plan rather than as 
 running plan and offers a new one, notifications already scheduled still arrive for up to a week, and saving any plan
 there drops the other kinds' plans and the dismissals. A kind this build does not know reads as no plan. Its optional
 notification (`experimentNotices`, ids from 1000, a week ahead, topped up on each launch, cancelled on stop, finish and
-sign-out) says "Experiment, day 9 of 42" and what kind of day it is ("a none day, from 18:00", or
+sign-out; first offered half an hour before the rule's time, between 07:00 and 17:30, or at 07:00 for "less") says
+"Experiment, day 9 of 42" and what kind of day it is ("a none day, from 18:00", or
 "a test day"), never the habit, an amount or the person's own time; the instruction is shown in the app. Permission is asked only
 when it is turned on. Stopping removes the plan with no result.
 
