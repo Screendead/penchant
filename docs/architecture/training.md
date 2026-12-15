@@ -168,6 +168,12 @@ steps through a step's moves. With animations disabled or `animate: false` it sh
 `ExerciseFigureFrame` paints one frame. `test/train_figures_render_test.dart` pumps every id across its loop and,
 given `RENDER_DIR`, writes a contact sheet (light and dark), a four-frame strip per id and `drift.txt` (how far each
 hand and foot moves over its loop): look at those after changing a pose, since a wrong pose passes every test.
+Every catalogued exercise has a drawing of its own, not `generic` (`test/train_figure_match_test.dart`). A stored step
+this build has no entry for (a newer build's id, a retired one) is drawn from its id and name by `figureForExercise`
+(`lib/train/figures/figure_match.dart`): ordered word rules, most specific first (a leg swing before a kettlebell swing,
+a walking lunge before a walk), with the kit the words name choosing the variant (a dumbbell or kettlebell goblet
+squat). Nothing matched leaves the figure null, as before. The server refuses an off-menu id in an action, so the coach's
+live plans never reach it; read by id and name alone, every catalogued item but `step-up` gets its own drawing back.
 
 **A session's steps** (`lib/train/model.dart`, `lib/train/coach/session_spec.dart`). A `Block` may carry `kg` (a
 strength step's planned load of one implement), `bounds` and `moves` (`BlockMove`: 2 to 8 mobility or cardio moves of
