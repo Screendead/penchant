@@ -59,6 +59,95 @@ final Map<String, List<String>> figuresTables = <String, List<String>>{
 
 const Set<String> _freeText = <String>{'entries.note', 'day_notes.text'};
 
+/// The Diagnostics console's own tables and their column types, built only
+/// into a console database ([JournalDb.build]'s `diag`); Ask's databases and
+/// the model never see them. Each holds what the owner's device already
+/// holds (lib/diagnostics/console/console_tables.dart fills them).
+// insights_tests joins here, with its rows in the console's snapshot, once
+// the Insights trace exists.
+const Map<String, Map<String, String>> diagTables =
+    <String, Map<String, String>>{
+      'habit_ids': <String, String>{'id': 'INTEGER', 'doc_id': 'TEXT'},
+      'runs': <String, String>{
+        'run': 'TEXT',
+        'build': 'TEXT',
+        'started_at': 'TEXT',
+      },
+      'events': <String, String>{
+        'run': 'TEXT',
+        'seq': 'INTEGER',
+        'at': 'TEXT',
+        'code': 'TEXT',
+        'area': 'TEXT',
+        'timing': 'INTEGER',
+      },
+      'event_fields': <String, String>{
+        'run': 'TEXT',
+        'seq': 'INTEGER',
+        'name': 'TEXT',
+        'value': 'TEXT',
+        'number': 'REAL',
+      },
+      'settings': <String, String>{'name': 'TEXT', 'value': 'TEXT'},
+      'health_days': <String, String>{
+        'metric': 'TEXT',
+        'day': 'TEXT',
+        'value': 'REAL',
+      },
+      'experiments': <String, String>{
+        'state': 'TEXT',
+        'habit_doc': 'TEXT',
+        'habit_id': 'INTEGER',
+        'metric': 'TEXT',
+        'kind': 'TEXT',
+        'lag_days': 'INTEGER',
+        'from_minutes': 'INTEGER',
+        'limit_amount': 'REAL',
+        'first_day': 'TEXT',
+        'weeks': 'INTEGER',
+        'plan_key': 'TEXT',
+        'put_off_until': 'TEXT',
+      },
+      'findings': <String, String>{
+        'habit_doc': 'TEXT',
+        'habit_id': 'INTEGER',
+        'metric': 'TEXT',
+        'kind': 'TEXT',
+        'lag_days': 'INTEGER',
+        'usable_days': 'INTEGER',
+        'exposed_days': 'INTEGER',
+        'effect': 'REAL',
+        'low': 'REAL',
+        'high': 'REAL',
+        'p_value': 'REAL',
+        'standardized': 'REAL',
+        'step': 'REAL',
+        'cut': 'REAL',
+      },
+      'refusals': <String, String>{
+        'habit_doc': 'TEXT',
+        'habit_id': 'INTEGER',
+        'metric': 'TEXT',
+        'kind': 'TEXT',
+        'lag_days': 'INTEGER',
+        'usable_days': 'INTEGER',
+        'exposed_days': 'INTEGER',
+        'reason': 'TEXT',
+        'entangled_with': 'TEXT',
+        'effect': 'REAL',
+        'p_value': 'REAL',
+      },
+      'watch_link': <String, String>{'name': 'TEXT', 'value': 'TEXT'},
+      'scheduler': <String, String>{'name': 'TEXT', 'value': 'TEXT'},
+    };
+
+/// What a console database's SQL may read: [askTables] and [diagTables].
+final Map<String, List<String>> consoleTables = <String, List<String>>{
+  ...askTables,
+  for (final MapEntry<String, Map<String, String>> t in diagTables.entries)
+    t.key: t.value.keys.toList(),
+};
+
 const Map<String, String> _types = <String, String>{
   'id': 'INTEGER',
   'habit_id': 'INTEGER',
@@ -71,6 +160,15 @@ const Map<String, String> _types = <String, String>{
   'amount': 'REAL',
   'urge': 'INTEGER',
 };
+
+String _typeOf(String table, String column) =>
+    diagTables[table]?[column] ?? _types[column] ?? 'TEXT';
+
+const List<String> _diagIndexes = <String>[
+  'CREATE INDEX events_run_seq ON events(run, seq)',
+  'CREATE INDEX event_fields_run_seq ON event_fields(run, seq)',
+  'CREATE INDEX health_days_metric_day ON health_days(metric, day)',
+];
 
 const List<String> _indexes = <String>[
   'CREATE INDEX entries_habit_day ON entries(habit_id, day)',
@@ -188,6 +286,15 @@ int _authorizeFigures(
   Pointer<Utf8> a4,
 ) => _authorizeOver(figuresTables, action, a1, a2, a3);
 
+int _authorizeConsole(
+  Pointer<Void> _,
+  int action,
+  Pointer<Utf8> a1,
+  Pointer<Utf8> a2,
+  Pointer<Utf8> a3,
+  Pointer<Utf8> a4,
+) => _authorizeOver(consoleTables, action, a1, a2, a3);
+
 int _authorizeOver(
   Map<String, List<String>> tables,
   int action,
@@ -233,6 +340,8 @@ final Pointer<NativeFunction<AuthorizerNative>> _authorizer =
     Pointer.fromFunction<AuthorizerNative>(_authorize, Sq.authDeny);
 final Pointer<NativeFunction<AuthorizerNative>> _figuresAuthorizer =
     Pointer.fromFunction<AuthorizerNative>(_authorizeFigures, Sq.authDeny);
+final Pointer<NativeFunction<AuthorizerNative>> _consoleAuthorizer =
+    Pointer.fromFunction<AuthorizerNative>(_authorizeConsole, Sq.authDeny);
 final Pointer<NativeFunction<ProgressNative>> _progressHandler =
     Pointer.fromFunction<ProgressNative>(_progress, 1);
 
@@ -254,9 +363,13 @@ final RegExp _selectStart = RegExp(r'^(select|with)\b', caseSensitive: false);
 /// 4. a progress handler stopping a query after [budget], [maxRows] rows and
 ///    [maxBytes] of results.
 class JournalDb {
-  JournalDb._(this._db, this.figuresOnly);
+  JournalDb._(this._db, this.figuresOnly, {this.console = false});
 
   final bool figuresOnly;
+
+  /// Built with the Diagnostics console's tables ([diagTables]), which its
+  /// SQL may also read.
+  final bool console;
 
   static const Duration budget = Duration(milliseconds: 250);
   static const int maxRows = 500;
@@ -278,12 +391,19 @@ class JournalDb {
   /// refuses those columns ([figuresTables]); each own-words tag is stored as
   /// "own words 1", "own words 2"..., numbered by first use over entries then
   /// day notes, the same text in tag and label wherever it recurs.
+  ///
+  /// [diag] is the Diagnostics console's: rows for [diagTables] by table
+  /// name, each value null, an int, a double or a String in the table's
+  /// column order. With it every one of those tables is made (empty when it
+  /// has no rows) and the authorizer allows them too; it never comes with
+  /// [figuresOnly].
   static JournalDb build({
     required List<Vice> vices,
     required List<ViceActivity> entries,
     required List<DayNote> notes,
     required DateTime today,
     bool figuresOnly = false,
+    Map<String, List<List<Object?>>>? diag,
     // Off only for the tests of the layers under it.
     @visibleForTesting bool authorize = true,
   }) {
@@ -307,9 +427,18 @@ class JournalDb {
       }
       return out.value;
     });
-    final JournalDb db = JournalDb._(handle, figuresOnly);
+    if (diag != null &&
+        (figuresOnly || !diagTables.keys.toSet().containsAll(diag.keys))) {
+      sq.closeV2(handle);
+      throw ArgumentError.value(diag.keys, 'diag');
+    }
+    final JournalDb db = JournalDb._(
+      handle,
+      figuresOnly,
+      console: diag != null,
+    );
     try {
-      db._fill(vices, entries, notes, today);
+      db._fill(vices, entries, notes, today, diag);
       db._lockDown(authorize: authorize);
     } catch (_) {
       db.close();
@@ -343,7 +472,7 @@ class JournalDb {
   }
 
   void _insert(String table, Iterable<List<Object?>> rows) {
-    final List<String> columns = askTables[table]!;
+    final List<String> columns = consoleTables[table]!;
     using((Arena arena) {
       final Pointer<Pointer<Void>> out = arena<Pointer<Void>>();
       final String sql =
@@ -396,6 +525,7 @@ class JournalDb {
     List<ViceActivity> entries,
     List<DayNote> notes,
     DateTime today,
+    Map<String, List<List<Object?>>>? diag,
   ) {
     _config(Sq.configDefensive, 1);
     _config(Sq.configTrustedSchema, 0);
@@ -409,8 +539,16 @@ class JournalDb {
     _exec('PRAGMA temp_store = MEMORY');
     for (final MapEntry<String, List<String>> t in askTables.entries) {
       _exec(
-        'CREATE TABLE ${t.key} (${t.value.map((String c) => '$c ${_types[c] ?? 'TEXT'}').join(', ')})',
+        'CREATE TABLE ${t.key} (${t.value.map((String c) => '$c ${_typeOf(t.key, c)}').join(', ')})',
       );
+    }
+    if (diag != null) {
+      for (final MapEntry<String, Map<String, String>> t
+          in diagTables.entries) {
+        _exec(
+          'CREATE TABLE ${t.key} (${t.value.keys.map((String c) => '$c ${_typeOf(t.key, c)}').join(', ')})',
+        );
+      }
     }
 
     final List<({int id, Vice vice})> habits = numberedHabits(vices);
@@ -515,8 +653,14 @@ class JournalDb {
     _insert('day_notes', noteRows);
     _insert('day_note_tags', noteTagRows);
     _insert('days', dayRows);
+    if (diag != null) {
+      for (final String table in diagTables.keys) {
+        _insert(table, diag[table] ?? const <List<Object?>>[]);
+      }
+    }
     _exec('COMMIT');
     _indexes.forEach(_exec);
+    if (diag != null) _diagIndexes.forEach(_exec);
     _exec('ANALYZE');
   }
 
@@ -536,7 +680,11 @@ class JournalDb {
     if (authorize &&
         _sq.setAuthorizer(
               _db,
-              figuresOnly ? _figuresAuthorizer : _authorizer,
+              console
+                  ? _consoleAuthorizer
+                  : figuresOnly
+                  ? _figuresAuthorizer
+                  : _authorizer,
               nullptr,
             ) !=
             Sq.ok) {

@@ -102,6 +102,9 @@ import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
 import 'package:tracker/widgets/urge_note_fields.dart';
 
+import 'package:tracker/diagnostics/console/console_card.dart';
+import 'package:tracker/diagnostics/diagnostics_page.dart';
+
 import 'backup_fakes.dart';
 import 'fake_account.dart';
 import 'fake_intake_store.dart';
@@ -730,6 +733,27 @@ void main() {
         },
         fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],
         action: find.widgetWithText(FilledButton, AskPage.ask),
+      ),
+    );
+  });
+
+  testWidgets('diagnostics console', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'diagnostics console',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+            ], home: const DiagnosticsPage()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('probe', _plain(find.byKey(ConsoleCard.fieldKey))),
+        ],
+        action: find.text(ConsoleCard.run),
       ),
     );
   });

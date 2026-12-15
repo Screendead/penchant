@@ -30,6 +30,9 @@ class _CapturedShare implements ExportShare {
   }) async {
     shared.add(files);
   }
+
+  @override
+  Future<void> shareText(String text, {Rect? origin, String? subject}) async {}
 }
 
 Future<String> _get(Uri uri, {bool admin = false}) async {

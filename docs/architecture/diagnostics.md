@@ -147,7 +147,7 @@ the view to settle, else `status` says why (`signedOut`, `notLoaded`, `notRun`).
   in it `other habit n`), and a trigger or day-note tag, which may be free text, `tag n`. A full bundle adds
   `habitNames` and shows tags as written, and the raw means of each side.
 
-**The console** has a place on the page and no probes yet. Its Insights data: `insightsTraceOf(DiagContext)` gives the
+**The console's Insights data**: `insightsTraceOf(DiagContext)` gives the
 JSON above, `insightsTraceTables` flattens it into `insights_comparisons`, `insights_gates`, `insights_families`,
 `insights_stages` and `insights_coverage` (cells only null, numbers, booleans or strings), and `explainExperiments` is
 the probe "explain experiments": what the top of Insights says, then each finding shown with its plan or blocking
@@ -192,3 +192,48 @@ one, with the bundle's plans and journal, and totals Today's tiles for the bundl
 and Health with a link, hours-after samples, calendar events, an archived habit, a document that will not open), makes
 a Full bundle through the real sections with Insights unopened, and replays it to the same inputs, report and
 suggestion. A changed `insightsViewFormat` between the phone's build and the Mac's is reported, not compared.
+
+**The console** (`lib/diagnostics/console/`): a text box for a probe Claude gives the owner, Run, and the result as
+plain text with Copy and Share. Run gathers one snapshot (`console_snapshot.dart`, `gatherConsoleSnapshot`) of what the
+device already holds: the journal as Ask reads it, the event log, the preferences as `settings.device` has them, the
+`health`, `watch` and `scheduler` sections, the sealed Health daily store, the experiment file, and the Insights view
+last shown (this launch's, else the sealed last-report file), never computed; it does not ask for the Health daily
+sync. A probe sends nothing, writes no document and records no event of its own, and its SQL, the probe and the result
+go into no log or report; the reads it makes do what they do anywhere (a journal read logs its Insights stage timings
+and moves its read cursor, the experiment file settles a finished plan, `coach packet` reads Health while the coach
+shares it). The probe, the snapshot and the result live only in the card's memory.
+The result can hold the owner's own words and values; it leaves the device only through Copy (the clipboard) or Share,
+which sends it as text, never a file (`ExportShare.shareText`), so nothing unsealed is left in the share folder. Every
+result starts `# Penchant <version> (<build>) · <local time and offset> · <probe>`; a table prints at most 200 rows (SQL
+500) and counts the rest, cells cut at 60 or 200 characters; the card lays out 20,000 characters and Copy and Share
+carry all of it. The probes (`console_probes.dart`, pure functions of a snapshot, each tested on fake data in
+`test/diag_console_test.dart`):
+
+- `help`: the probes, and every table with its columns.
+- `sql: <statement>` (or a bare SELECT or WITH): read-only SQL over `JournalDb.build(diag: consoleRows(snapshot))`,
+  Ask's tables and every one of Ask's layers (`ask-and-analyst.md`), plus the console's own tables, filled by
+  `console_tables.dart`: `habit_ids` (the tables' habit numbers to document ids), `runs`, `events` and `event_fields`
+  (one row per field, `number` set for a number or boolean, since SQL here has no JSON functions), `settings`,
+  `health_days` (the daily store's values), `experiments` (running, finished, put off), `findings` and `refusals` (the
+  last view's report), `watch_link` and `scheduler` (the sections flattened to name and value). Times are local text as
+  `entries.at`. `insights_tests` joins `diagTables` with the Insights trace.
+- `explain experiments`: the running plan, what is put off, whether a plan can be kept, the suggestion, and per finding
+  shown whether a plan tests it and why not (archived, read the same day, a measure no plan tests, an amount line shown
+  with its recovery: `whyNoPlan`), else its rule and, against the suggestion's own ranking (`rankExperimentIdeas`), why
+  it is left out (put off, too few values, not recorded lately, too weak) or its rank, length and power. Where
+  `experimentIdea` itself gives none it says so without the gate: the experiment reasons (`ExperimentBlock`), once
+  merged, replace `whyNoPlan` and that line. Adherence is worked out as `experimentAdherenceProvider` does, through
+  `experimentCards`.
+- `explain finding <habit> <measure>`: the habit by number, id or name, the measure by id; its findings in the last
+  view with their numbers and plan, its refusals with their reason, or that it was neither (which comparisons ran needs
+  the Insights trace).
+- `coach packet [<part> | all]`: what the coach would be sent now, from `CoachTalk.packet`: the turn's own path for a
+  turn the person starts with no words or photos, stopped at `coachTurnRequest` before the call, so it writes nothing,
+  needs no Claude access, and matches what a turn sends (`test/train_proactive_test.dart`). The reads the turn takes as
+  they stand (profile, logs, coach state, chat, train state, household) are held open and waited for first, since
+  nothing may be listening from Settings; one that never settles is named, as the request then holds none or a
+  default. Its parts and sizes, one part, or all of it as JSON. It is also what a Full scope bundle section would
+  carry; none is registered yet.
+- `health coverage`: the sync state, and per measure the days held, first and last, days in the last 28 and 90,
+  coverage as a plan reads it, and whether a plan can test it; no values.
+- `events [<area> | all] [<n>]`: the newest n (50) events, of one area or all.

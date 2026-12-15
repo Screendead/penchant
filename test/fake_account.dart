@@ -154,4 +154,11 @@ class FakeExportShare implements ExportShare {
   }) async {
     shared.add(files);
   }
+
+  final List<String> texts = <String>[];
+
+  @override
+  Future<void> shareText(String text, {Rect? origin, String? subject}) async {
+    texts.add(text);
+  }
 }

@@ -22,6 +22,11 @@ import 'package:tracker/about_page.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/claude/claude_settings_page.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/data/day_note.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/diagnostics/console/console_card.dart';
+import 'package:tracker/diagnostics/console/console_snapshot.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
 import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/diagnostics/diagnostics_page.dart';
@@ -79,7 +84,25 @@ final Map<String, Widget> _pages = <String, Widget>{
   'diagnostics': const DiagnosticsPage(),
   // The same page with Full chosen, its warning showing.
   'diagnostics-full': const DiagnosticsPage(),
+  // Diagnostics again, scrolled to the console after a probe ran.
+  'console': const DiagnosticsPage(),
 };
+
+const String _probe =
+    'sql: select area, code, count(*) as n from events group by code '
+    'order by n desc, code';
+
+ConsoleSnapshot _consoleSnapshot() => ConsoleSnapshot(
+  version: '0.2.0',
+  build: '212',
+  now: _now,
+  today: DateTime(2026, 12, 13),
+  vices: const <Vice>[],
+  entries: const <ViceActivity>[],
+  notes: const <DayNote>[],
+  events: diag.events,
+  runs: diag.runs,
+);
 
 // A morning's events for the Diagnostics page's log.
 void _seedEvents() {
@@ -184,7 +207,8 @@ void main() {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final User user = FakeUser(ownerID, email: 'sam@example.com');
         final GlobalKey frame = GlobalKey();
-        if (page.key.startsWith('diagnostics')) _seedEvents();
+        final bool console = page.key == 'console';
+        if (page.key.startsWith('diagnostics') || console) _seedEvents();
 
         await withClock(Clock.fixed(_now), () async {
           await tester.pumpWidget(
@@ -229,6 +253,9 @@ void main() {
                 calendarSourceProvider.overrideWithValue(null),
                 watchWorkoutsProvider.overrideWithValue(null),
                 liveWorkoutProvider.overrideWithValue(null),
+                consoleSnapshotProvider.overrideWithValue(
+                  (ProviderContainer _) async => _consoleSnapshot(),
+                ),
               ],
               child: RepaintBoundary(
                 key: frame,
@@ -248,6 +275,21 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text(DiagnosticsPage.fullSubtitle), findsOneWidget);
           }
+          if (console) {
+            final Finder field = find.byKey(ConsoleCard.fieldKey);
+            await tester.scrollUntilVisible(
+              field,
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.enterText(field, _probe);
+            await tester.ensureVisible(find.text(ConsoleCard.run));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(ConsoleCard.run));
+            await tester.pumpAndSettle();
+            FocusManager.instance.primaryFocus?.unfocus();
+            await tester.pumpAndSettle();
+          }
           // Down to the foot, so every row is laid out and checked.
           final Finder list = find.byType(Scrollable).first;
           final ScrollableState scroll = tester.state<ScrollableState>(list);
@@ -258,6 +300,18 @@ void main() {
           expect(tester.takeException(), isNull);
           scroll.position.jumpTo(0);
           await tester.pumpAndSettle();
+          if (console) {
+            await tester.scrollUntilVisible(
+              find.byKey(ConsoleCard.fieldKey),
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await Scrollable.ensureVisible(
+              tester.element(find.byKey(ConsoleCard.fieldKey)),
+              alignment: 0.12,
+            );
+            await tester.pumpAndSettle();
+          }
         });
 
         if (_dir.isEmpty) return;

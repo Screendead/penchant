@@ -783,4 +783,11 @@ class ExportShare {
       ),
     );
   }
+
+  /// [text] as text, with no file: nothing is left in the share folder.
+  Future<void> shareText(String text, {Rect? origin, String? subject}) async {
+    await SharePlus.instance.share(
+      ShareParams(text: text, subject: subject, sharePositionOrigin: origin),
+    );
+  }
 }
