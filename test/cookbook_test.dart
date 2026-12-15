@@ -2,12 +2,13 @@
 // and which version of it is kept. The renders show the rest.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/formats.dart' show formatLocale;
 import 'package:tracker/train/kitchen/cookbook.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/ui/cookbook_page.dart';
-import 'package:tracker/train/kitchen/ui/plan_parts.dart' show planDayWords;
 
 import 'cookbook_fixtures.dart';
 
@@ -119,19 +120,20 @@ void main() {
 
     expect(
       words('Beef chilli with rice'),
-      'Cooked twice · Last by the other member on ${planDayWords(DateTime(2026, 12, 14))}',
+      'Cooked twice · Last by the other member on Monday',
     );
     expect(
       words('Beef chilli with rice', self: cookbookOther),
-      'Cooked twice · Last by you on ${planDayWords(DateTime(2026, 12, 14))}',
+      'Cooked twice · Last by you on Monday',
     );
     expect(
       words('Chicken and chickpea traybake'),
-      'Cooked twice · Last by you on ${planDayWords(DateTime(2026, 12, 15))}',
+      'Cooked twice · Last by you on Tuesday',
     );
     expect(
       words('Tofu and vegetable stir-fry'),
-      'Planned once · Last on ${planDayWords(DateTime(2026, 12, 8))}',
+      'Planned once · Last on '
+      '${DateFormat.MMMd(formatLocale).format(DateTime(2026, 12, 8))}',
     );
     expect(words('Tuna and bean salad'), 'Planned twice · Last today');
   });

@@ -752,10 +752,12 @@ profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitc
 and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
 "est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 24000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
-The cookbook (`cookbook.dart`, `ui/cookbook_page.dart`; the last row of the Meals links card) folds the plans of the
+The cookbook (`cookbook.dart`, `ui/cookbook_page.dart`; the first row of the Kitchen and the last of the Meals links card, neither counting
+its dishes, since a count would open the year-long watch) folds the plans of the
 last 52 weeks (`cookbookPlansProvider`, the same query as `mealPlansProvider` with an earlier `since`; a household store
 gets an instance of its own so its write `rev`s are not the book's) into one entry per dish: cooked meals on days up to
-today, matched by `sameName`, the latest day's recipe kept. A household's cooked marks give "Cooked N times, last by you
+today, matched by `sameName`, the latest day's recipe kept. Its "last" says today, yesterday, a weekday within the
+week, else the date. A household's cooked marks give "Cooked N times, last by you
 or the other member"; without marks (any personal plan) it says "Planned", never "Cooked". A recipe shows no prices
 (they were for their week); "Cook it again" opens the coach with a draft asking for it in next week's plan. Nothing is
 stored; in a household only the household's plans are read, not ones written before joining.

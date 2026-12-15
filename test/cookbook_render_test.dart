@@ -1,5 +1,5 @@
 // Renders the cookbook, a recipe of it, the empty book and the week's meals
-// with the way in to PNGs on invented data, 390x844 in light, dark and at
+// and the kitchen with the ways in to PNGs on invented data, 390x844 in light, dark and at
 // twice the text size, and at full height where they scroll, in the theme
 // THEME names (Paper by default) under main.dart's SkinHost. Skipped unless
 // a directory is given:
@@ -36,6 +36,7 @@ import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/ui/cookbook_page.dart';
+import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
 import 'package:tracker/train/kitchen/ui/meals_page.dart';
 import 'package:tracker/train/model.dart';
 
@@ -106,6 +107,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     () => CookbookRecipePage(recipe: _recipe('Tofu and vegetable stir-fry')),
   ),
   'meals': _Scene(() => const MealsPage()),
+  'kitchen': _Scene(() => const KitchenPage()),
 };
 
 void main() {

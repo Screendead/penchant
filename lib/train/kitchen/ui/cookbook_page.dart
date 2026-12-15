@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
@@ -57,13 +58,17 @@ class CookbookWords {
   };
 }
 
-/// [day] as the book says when: "today", "yesterday", "on Sunday 13 Dec".
+/// [day] as the book says when: "today", "yesterday", "on Tuesday" within
+/// the week, else "on 7 Dec", with the year once it is another year's.
 String _when(DateTime day, DateTime today) {
   final int ago = daysBetween(startOfDay(day), startOfDay(today));
   return switch (ago) {
     0 => 'today',
     1 => 'yesterday',
-    _ => 'on ${planDayWords(day)}',
+    < 7 => 'on ${DateFormat.EEEE(formatLocale).format(day)}',
+    _ when day.year == today.year =>
+      'on ${DateFormat.MMMd(formatLocale).format(day)}',
+    _ => 'on ${DateFormat.yMMMd(formatLocale).format(day)}',
   };
 }
 
