@@ -46,6 +46,8 @@ Mood _mood(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('every label is one of Apple’s, keyed by a vocabulary id', () {
     final Set<String> apple = _swiftSet('stateOfMindLabels');
     expect(apple, hasLength(38));
