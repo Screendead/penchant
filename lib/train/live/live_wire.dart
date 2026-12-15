@@ -127,6 +127,7 @@ class LiveEvent {
     this.command,
     this.summary,
     this.failed = false,
+    this.problem,
   });
 
   /// The workout's state, when the event says.
@@ -139,8 +140,11 @@ class LiveEvent {
   final RemoteCommand? command;
   final LiveSummary? summary;
 
-  /// A start from this device that the Watch never answered.
+  /// A start from this device that did not reach a workout on the Watch.
   final bool failed;
+
+  /// Why, when [failed] and the native side said.
+  final LiveStartProblem? problem;
 }
 
 DateTime? _time(Object? seconds) => seconds is num && seconds > 0
@@ -251,7 +255,10 @@ LiveEvent? liveEventFrom(Object? raw) {
         ),
       );
     case 'fail':
-      return const LiveEvent(failed: true);
+      return LiveEvent(
+        failed: true,
+        problem: LiveStartProblem.fromWire(raw['why']),
+      );
     default:
       return null;
   }

@@ -295,6 +295,43 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a Watch start that fails says why, and the session runs on', (
+    WidgetTester tester,
+  ) async {
+    final PlayerRig rig = PlayerRig()
+      ..live.starts = false
+      ..live.failsWith = LiveStartProblem.noAnswer;
+    await rig.open(tester);
+    await rig.tap(tester, PlayerViews.startLabel);
+    await rig.after(tester, 1);
+    expect(find.text(LiveStartProblem.noAnswer.words), findsOneWidget);
+
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveDiscard);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a start the Watch opened for and then refused says why', (
+    WidgetTester tester,
+  ) async {
+    final PlayerRig rig = PlayerRig();
+    await rig.open(tester);
+    await rig.tap(tester, PlayerViews.startLabel);
+    expect(rig.live.started, hasLength(1));
+    rig.live.failStart(LiveStartProblem.watchHealth);
+    await rig.after(tester, 1);
+    expect(find.text(LiveStartProblem.watchHealth.words), findsOneWidget);
+    expect(find.text(WatchLink.lost.words!), findsNothing);
+
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveDiscard);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('with no Watch to start, the session runs and saves the same', (
     WidgetTester tester,
   ) async {

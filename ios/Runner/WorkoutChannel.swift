@@ -95,14 +95,13 @@ enum WorkoutChannel {
           result(await authorized(asking: args["ask"] as? Bool ?? true))
         case "scheduleWeek":
           let sessions = args["sessions"] as? [[String: Any]] ?? []
-          await scheduleWeek(sessions)
-          result(nil)
+          result(await scheduleWeek(sessions))
         case "preview":
           guard let session = args["session"] as? [String: Any], let built = plan(for: session) else {
             return result(FlutterError(code: "unsupported", message: "No Watch workout for this session", details: nil))
           }
           remember([(built.plan.id, built.id)])
-          result(present(built.plan))
+          present(built.plan, result)
         case "completedIds":
           let since = Date(timeIntervalSince1970: ((args["since"] as? NSNumber)?.doubleValue ?? 0) / 1000)
           result(Array(await completedIds(since: since)))
@@ -120,10 +119,17 @@ enum WorkoutChannel {
       let date: DateComponents
     }
 
+    // What happened, for Train's Watch page (WatchSchedule in
+    // lib/train/watch_workouts.dart): schedule and remove report nothing, so
+    // `held` is a count of the wanted plans the scheduler holds afterwards.
+    // That is this iPhone's scheduler; whether the Watch has them, WorkoutKit
+    // does not say.
     @MainActor
-    private static func scheduleWeek(_ sessions: [[String: Any]]) async {
-      guard await authorized(asking: false) else { return }
-      let wanted = Array(sessions.compactMap(plan(for:)).prefix(WorkoutScheduler.maxAllowedScheduledWorkoutCount))
+    private static func scheduleWeek(_ sessions: [[String: Any]]) async -> [String: Any] {
+      guard WorkoutScheduler.isSupported else { return ["outcome": "unsupported"] }
+      guard await authorized(asking: false) else { return ["outcome": "notAuthorised"] }
+      let built = sessions.compactMap(plan(for:))
+      let wanted = Array(built.prefix(WorkoutScheduler.maxAllowedScheduledWorkoutCount))
       let scheduler = WorkoutScheduler.shared
       let existing = await scheduler.scheduledWorkouts
       for old in existing
@@ -135,6 +141,11 @@ enum WorkoutChannel {
       where !existing.contains(where: { $0.plan == new.plan && sameMinute($0.date, new.date) }) {
         await scheduler.schedule(new.plan, at: new.date)
       }
+      let now = await scheduler.scheduledWorkouts
+      let held = wanted.filter { new in now.contains { $0.plan == new.plan && sameMinute($0.date, new.date) } }.count
+      return [
+        "outcome": "scheduled", "sent": sessions.count, "built": built.count, "wanted": wanted.count, "held": held,
+      ]
     }
 
     // Off the main actor: AuthorizationState is not Sendable.
@@ -302,22 +313,27 @@ enum WorkoutChannel {
 
     // MARK: Preview
 
+    // Answers once the person closes the sheet: WorkoutKit's preview says
+    // nothing of whether they tapped Add, so Dart never claims it was sent.
     @MainActor
-    private static func present(_ plan: WorkoutPlan) -> Any? {
+    private static func present(_ plan: WorkoutPlan, _ result: @escaping FlutterResult) {
       guard previewHost == nil, let top = topController() else {
-        return FlutterError(code: "busy", message: "A preview is already showing", details: nil)
+        return result(FlutterError(code: "busy", message: "A preview is already showing", details: nil))
       }
+      var answered = false
       let host = UIHostingController(
         rootView: WorkoutPreviewHost(plan: plan) {
+          guard !answered else { return }
+          answered = true
           // From the presenter, so the clear host leaves too and the app takes touches again.
           previewHost?.presentingViewController?.dismiss(animated: false)
           previewHost = nil
+          result("closed")
         })
       host.view.backgroundColor = .clear
       host.modalPresentationStyle = .overFullScreen
       previewHost = host
       top.present(host, animated: false)
-      return nil
     }
 
     private static func topController() -> UIViewController? {

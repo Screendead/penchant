@@ -369,7 +369,11 @@ do {
   (ended.id, ended.at, ended.save, ended.secs) = (id, 1_765_276_084, true, 2284)
   (ended.avg, ended.peak, ended.kcal, ended.st) = (148, 176, 412.3, "ended")
   (ended.t0, ended.by) = (1_765_273_800, "watch")
-  for (name, message) in [("vitals", vitals), ("state", state), ("command", command), ("stop", stop), ("ended", ended)] {
+  var failed = LiveMessage(.failed)
+  (failed.id, failed.at, failed.why) = (id, 1_765_273_790, "health")
+  for (name, message) in [
+    ("vitals", vitals), ("state", state), ("command", command), ("stop", stop), ("ended", ended), ("failed", failed),
+  ] {
     let sent = (try? JSONSerialization.jsonObject(with: message.data)) as? NSDictionary
     check("the watch's \(name) is the fixture's", sent == fromWatch[name] as? NSDictionary, "\(sent ?? [:])")
     check("and reads back", LiveMessage(data: message.data) == message)

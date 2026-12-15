@@ -40,6 +40,16 @@ enum LiveWorkoutChannel {
     }
   }
 
+  // The watch's word that a start asked from here could not begin there
+  // (WatchLink): Health refused on the watch, or the session would not start.
+  // A watch app from before this never sends it; the start's deadline covers
+  // that.
+  static func failed(_ data: Data) {
+    if #available(iOS 17.0, *) {
+      DispatchQueue.main.async { LiveMirror.shared.failed(data) }
+    }
+  }
+
   static func register(with registrar: FlutterPluginRegistrar) {
     FlutterEventChannel(name: eventsName, binaryMessenger: registrar.messenger())
       .setStreamHandler(LiveEvents.shared)
@@ -122,7 +132,12 @@ final class LiveEvents: NSObject, FlutterStreamHandler {
 @available(iOS 17.0, *)
 final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   static let shared = LiveMirror()
-  // How long a start waits for the watch to mirror its session back.
+  // How long a start waits for the watch app to open (startWatchApp), whose
+  // completion is reported never to come with the watch off or out of reach.
+  // Dart waits a little longer (liveStartTimeout in live_channel.dart).
+  private static let answerWait: TimeInterval = 25
+  // How long a start the watch app opened for waits for its session to be
+  // mirrored back.
   private static let startWait: TimeInterval = 30
 
   private let store = HKHealthStore()
@@ -139,6 +154,8 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   private var cue: Data?
   private var ending: Data?
   private var starting: DispatchWorkItem?
+  // The start Dart is waiting on, answered exactly once (answer).
+  private var pending: FlutterResult?
   // When the workout last heard to have ended did, by the watch's clock:
   // its end arrives twice, over the mirror and by WatchConnectivity.
   private var endedAt: Double?
@@ -204,6 +221,7 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
       begin = nil
       cue = nil
       starting?.cancel()
+      answer("ended")
       if let session {
         send(message.data)
         // The watch saves and ends once its session has stopped; this
@@ -243,10 +261,31 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     return store.authorizationStatus(for: workouts) == .sharingAuthorized
   }
 
+  // Answers the start Dart waits on: true once the watch app opened, else
+  // the reason it did not (Dart's LiveStartProblem). Later answers are dropped.
+  private func answer(_ value: Any) {
+    let result = pending
+    pending = nil
+    result?(value)
+  }
+
+  // Runs [then] after [seconds] unless the start for [id] has moved on.
+  private func arm(_ seconds: TimeInterval, for id: String, _ then: @escaping () -> Void) {
+    let wait = DispatchWorkItem { [weak self] in
+      guard let self, self.id == id, self.state == "starting", self.session == nil else { return }
+      then()
+    }
+    starting?.cancel()
+    starting = wait
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: wait)
+  }
+
   private func start(_ activity: TrainActivity, id: String, begin: Data, _ result: @escaping FlutterResult) {
     if self.id == id, session != nil, ["starting", "running", "paused"].contains(state) {
       return result(true)
     }
+    answer("replaced")
+    pending = result
     self.begin = begin
     cue = nil
     ending = nil
@@ -255,36 +294,66 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     by = "phone"
     state = "starting"
     tell()
+    // Armed before anything is awaited: whichever comes first, the deadline
+    // or HealthKit's answer, settles the start.
+    arm(Self.answerWait, for: id) { [weak self] in
+      self?.answer("noAnswer")
+      self?.gaveUp("noAnswer")
+    }
     Task {
+      // Dart asks for access first (requestAccess), so no Health sheet shows
+      // here under the deadline.
+      let allowed = await self.authorised()
       var launched = false
-      if await self.authorised() {
-        launched = (try? await self.store.startWatchApp(toHandle: HKWorkoutConfiguration(activity))) != nil
+      var stillOurs = true
+      if allowed {
+        stillOurs = await MainActor.run { self.id == id && self.state == "starting" && self.pending != nil }
+        if stillOurs {
+          launched = (try? await self.store.startWatchApp(toHandle: HKWorkoutConfiguration(activity))) != nil
+        }
       }
       await MainActor.run {
-        result(launched)
-        guard self.id == id, self.state == "starting" else { return }
-        guard launched else { return self.gaveUp() }
-        // The start handler is known not to fire on some pairs.
-        let wait = DispatchWorkItem { [weak self] in
-          guard let self, self.id == id, self.state == "starting", self.session == nil else { return }
-          self.gaveUp()
+        guard stillOurs, self.id == id, self.state == "starting", self.pending != nil else { return }
+        guard allowed else {
+          self.answer("phoneHealth")
+          return self.gaveUp("phoneHealth")
         }
-        self.starting?.cancel()
-        self.starting = wait
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.startWait, execute: wait)
+        guard launched else {
+          self.answer("notLaunched")
+          return self.gaveUp("notLaunched")
+        }
+        self.answer(true)
+        // The start handler is known not to fire on some pairs.
+        self.arm(Self.startWait, for: id) { [weak self] in self?.gaveUp("noAnswer") }
       }
     }
   }
 
-  private func gaveUp() {
+  // [why] is Dart's LiveStartProblem. Only a start the watch never answered
+  // may still be running there, and say so later (askedFor).
+  private func gaveUp(_ why: String) {
+    starting?.cancel()
+    starting = nil
     begin = nil
     cue = nil
-    askedFor = id
+    askedFor = why == "noAnswer" ? id : nil
     id = nil
     by = nil
     state = "idle"
-    LiveEvents.shared.emit(["t": "fail"])
+    LiveEvents.shared.emit(["t": "fail", "why": why])
     tell()
+  }
+
+  func failed(_ data: Data) {
+    guard let message = LiveMessage(data: data), message.kindRead == .failed,
+      state == "starting", by == "phone", session == nil,
+      message.id == nil || id == nil || message.id == id,
+      // A user info can arrive long after: only a fresh word counts.
+      let at = message.at, abs(Date().timeIntervalSince1970 - at) < 120
+    else { return }
+    let why = message.why == "health" ? "watchHealth" : "watchFailed"
+    answer(why)
+    gaveUp(why)
   }
 
   private func status() -> [String: Any] {
@@ -334,6 +403,8 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     mirrored.delegate = self
     starting?.cancel()
     starting = nil
+    // The watch runs it: a start still waiting on startWatchApp reached it.
+    answer(true)
     if let word = Self.word(mirrored.state) {
       state = word
     } else if [.notStarted, .prepared].contains(mirrored.state), state == "idle" || state == "ended" {
@@ -400,6 +471,7 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
       // The watch runs the workout with no mirror here: the state still
       // reaches Dart, which keeps sending cues, by the second road.
       starting?.cancel()
+      answer(true)
       var message = message
       var raw = raw
       if message.id == nil, id == nil, let asked = askedFor {

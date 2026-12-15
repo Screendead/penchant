@@ -21,10 +21,17 @@ class ChannelLiveWorkout implements LiveWorkout {
     EventChannel events = const EventChannel(
       'com.screendead.penchant/live_workout/events',
     ),
+    this.startTimeout = liveStartTimeout,
   }) : _methods = methods,
        _events = events {
     unawaited(_attach());
   }
+
+  /// How long [start] waits for the native side, which gives up by itself
+  /// after 25 s; this only covers a native side that never answers.
+  static const Duration liveStartTimeout = Duration(seconds: 30);
+
+  final Duration startTimeout;
 
   /// The most readings kept: four hours at one every 3 seconds.
   static const int maxSamples = 4800;
@@ -46,6 +53,7 @@ class ChannelLiveWorkout implements LiveWorkout {
   DateTime? _startedAt;
   bool _linked = false;
   LiveSummary? _summary;
+  LiveStartProblem? _startProblem;
   // The wrist-started session [commands] has already announced.
   String? _announced;
 
@@ -78,6 +86,9 @@ class ChannelLiveWorkout implements LiveWorkout {
 
   @override
   LiveSummary? get summary => _summary;
+
+  @override
+  LiveStartProblem? get startProblem => _startProblem;
 
   Future<T?> _call<T>(String method, [Map<String, Object?>? args]) async {
     try {
@@ -120,6 +131,7 @@ class ChannelLiveWorkout implements LiveWorkout {
     if (event == null || _states.isClosed) return;
     if (event.failed) {
       if (_state == LiveWorkoutState.starting) {
+        _startProblem = event.problem ?? LiveStartProblem.noAnswer;
         _sessionId = null;
         _set(LiveWorkoutState.idle);
       }
@@ -152,6 +164,7 @@ class ChannelLiveWorkout implements LiveWorkout {
         _state == LiveWorkoutState.ended;
     if (event.summary != null) _summary = event.summary;
     if (event.state != null && _state != LiveWorkoutState.unavailable) {
+      if (event.state == LiveWorkoutState.running) _startProblem = null;
       _set(event.state!);
     }
     // The end was known before how it ended: say ended again, now that
@@ -226,21 +239,39 @@ class ChannelLiveWorkout implements LiveWorkout {
         _state == LiveWorkoutState.unavailable) {
       return false;
     }
+    _startProblem = null;
+    // The Health sheet, the first time, before any clock runs.
+    if (!await requestAccess()) {
+      _startProblem = LiveStartProblem.phoneHealth;
+      return false;
+    }
     final ({String name, bool indoor}) activity = liveActivity(
       session.plan.kind,
       cardio,
     );
-    final bool asked =
-        await _call<bool>('start', <String, Object?>{
-          'activity': activity.name,
-          'indoor': activity.indoor,
-          'begin': jsonEncode(
-            liveBeginWire(session, hrMax: hrMax, stopBpm: stopBpm),
-          ),
-        }) ??
-        false;
-    return asked;
+    final Object? answer = await _call<Object?>('start', <String, Object?>{
+      'activity': activity.name,
+      'indoor': activity.indoor,
+      'begin': jsonEncode(
+        liveBeginWire(session, hrMax: hrMax, stopBpm: stopBpm),
+      ),
+    }).timeout(startTimeout, onTimeout: () => _timedOut);
+    if (answer == true) return true;
+    if (identical(answer, _timedOut)) {
+      _startProblem = LiveStartProblem.noAnswer;
+      // The native side never answered: have it stop waiting too.
+      unawaited(end(save: false));
+      if (_state == LiveWorkoutState.starting) {
+        _sessionId = null;
+        _set(LiveWorkoutState.idle);
+      }
+      return false;
+    }
+    _startProblem = LiveStartProblem.fromWire(answer);
+    return false;
   }
+
+  static const Object _timedOut = Object();
 
   @override
   Future<void> cue(LiveCue cue) => _call<void>('cue', <String, Object?>{

@@ -69,8 +69,10 @@ class TrainActions {
       'Penchant is not allowed to add workouts to your Watch. You can allow '
       'it in the Settings app.';
   static const String sendFailed =
-      'That session could not be sent to your Watch.';
-  static const String sentToWatch = 'Sent to the Workout app on your Watch.';
+      'Apple’s Workout preview could not open for that session.';
+  // WorkoutKit's preview never says whether Add was tapped.
+  static const String previewClosed =
+      'If you tapped Add, look for it in the Workout app on your Watch.';
   static const String moveFull = 'That day already has two sessions.';
   static const String moveFailed = 'Not moved. Try again when you are online.';
   static const String undoFailed = 'That change can no longer be undone.';
@@ -301,7 +303,7 @@ class TrainActions {
     final bool sent = await ref
         .read(trainWatchProvider.notifier)
         .preview(session);
-    _say(messenger, sent ? sentToWatch : sendFailed);
+    _say(messenger, sent ? previewClosed : sendFailed);
   }
 
   Future<void> askWatch() async {
