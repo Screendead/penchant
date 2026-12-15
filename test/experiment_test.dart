@@ -1,7 +1,11 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:convert';
+
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/unit.dart';
+import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_copy.dart';
 import 'package:tracker/insights/stats.dart';
@@ -26,7 +30,7 @@ HabitFinding _finding({
 );
 
 ExperimentPlan _plan({int weeks = 6, int seed = 42}) => ExperimentPlan.start(
-  _finding(),
+  ExperimentIdea.ofFinding(_finding()),
   today: DateTime(2026, 11, 13),
   weeks: weeks,
   seed: seed,
@@ -127,13 +131,29 @@ void main() {
   });
 
   group('which findings', () {
-    test('a sleep, heart or activity day-with finding, in numbers', () {
+    test('a sleep, heart or activity finding read later, in numbers', () {
       expect(canExperiment(_finding()), isTrue);
       expect(canExperiment(_finding(metricId: 'restingHeartRate')), isTrue);
       expect(canExperiment(_finding(metricId: 'workoutMinutes')), isTrue);
       expect(canExperiment(_finding(metricId: 'moodValence')), isFalse);
       expect(canExperiment(_finding(metricId: 'remindersMissed')), isFalse);
-      expect(canExperiment(_finding(kind: InsightKind.dose)), isFalse);
+      expect(canExperiment(_finding(kind: InsightKind.hoursAfter)), isFalse);
+    });
+
+    test('each kind of link has its kind of plan', () {
+      expect(experimentKindFor(_finding()), ExperimentKind.none);
+      for (final InsightKind k in <InsightKind>[
+        InsightKind.dose,
+        InsightKind.doseLine,
+      ]) {
+        expect(experimentKindFor(_finding(kind: k)), ExperimentKind.less);
+      }
+      for (final InsightKind k in <InsightKind>[
+        InsightKind.lastUse,
+        InsightKind.lastUseLine,
+      ]) {
+        expect(experimentKindFor(_finding(kind: k)), ExperimentKind.cutoff);
+      }
     });
   });
 
@@ -154,7 +174,10 @@ void main() {
       final ExperimentResult r = analyseExperiment(
         plan,
         outcomes: outcomes,
-        uses: <DateTime>[late, afterMidnight],
+        uses: <ExperimentUse>[
+          (at: late, amount: 1),
+          (at: afterMidnight, amount: 1),
+        ],
       );
       expect(r.missed, 1);
       expect(r.noneValues, 21);
@@ -165,7 +188,9 @@ void main() {
         analyseExperiment(
           plan,
           outcomes: outcomes,
-          uses: <DateTime>[first.day.add(const Duration(hours: 17))],
+          uses: <ExperimentUse>[
+            (at: first.day.add(const Duration(hours: 17)), amount: 1),
+          ],
         ).missed,
         0,
       );
@@ -179,7 +204,7 @@ void main() {
       final ExperimentResult r = analyseExperiment(
         plan,
         outcomes: outcomes,
-        uses: const <DateTime>[],
+        uses: const <ExperimentUse>[],
       );
       expect(r.missing, 2);
       expect(r.values, 40);
@@ -194,7 +219,7 @@ void main() {
         if (analyseExperiment(
           plan,
           outcomes: _outcomes(plan, random),
-          uses: const <DateTime>[],
+          uses: const <ExperimentUse>[],
         ).clear) {
           clear++;
         }
@@ -213,7 +238,7 @@ void main() {
         final ExperimentResult r = analyseExperiment(
           plan,
           outcomes: _outcomes(plan, random, effect: 14),
-          uses: const <DateTime>[],
+          uses: const <ExperimentUse>[],
         );
         sum += r.difference;
         if (r.clear && r.difference > 0) clear++;
@@ -298,7 +323,8 @@ void main() {
       expect(
         words.before(_plan()),
         startsWith(
-          'Before the experiment your journal showed 14 min more (6 to 22).',
+          'Before the experiment your journal pointed to 14 min more (6 to '
+          '22).',
         ),
       );
     });

@@ -356,8 +356,11 @@ class ExperimentPlan {
         ? (effect: idea.effect, low: idea.effect, high: idea.effect)
         : (effect: idea.effect, low: idea.low, high: idea.high),
     kind: idea.kind,
-    fromMinutes: idea.fromMinutes,
-    limit: idea.limit,
+    // "less" has no hour; the stored form keeps none.
+    fromMinutes: idea.kind == ExperimentKind.less
+        ? experimentFromHour * 60
+        : idea.fromMinutes,
+    limit: idea.kind == ExperimentKind.less ? idea.limit : null,
     notifyMinutes: notifyMinutes,
   );
 
