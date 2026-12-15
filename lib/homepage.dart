@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/mood/mood_preview.dart';
+import 'package:tracker/mood/mood_sheet.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -324,6 +326,9 @@ class ShellLog extends ConsumerWidget {
       onWeight: ref.watch(trainingProfileProvider).value == null
           ? null
           : () => unawaited(showWeighInSheet(context)),
+      onMood: ref.watch(moodPreviewProvider)
+          ? () => unawaited(showMoodSheet(context))
+          : null,
     );
   }
 }
