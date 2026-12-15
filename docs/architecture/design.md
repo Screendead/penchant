@@ -66,7 +66,7 @@ text selection; `warning` (yellow), `link` (cyan) and `highlight` (magenta) are 
 five hues are blue, cyan, green, yellow and magenta (`terminalTrain`); habit colours stay Paper's. Dialogs, menus and
 tooltips are single-line boxes, circle buttons brackets, the Log button a block, progress bars `[#####-----]`
 (`TermProgressBar`, through `SkinProgress`); `TermBox`, `termBar` and `termBracket` (`term_box.dart`) are the idioms
-for a screen that draws itself as a terminal, with `TermHeading` and `TermRule` (`term_idioms.dart`). Section
+for a screen that draws itself as a terminal, with `TermHeading` (`term_idioms.dart`). Section
 labels (`SectionLabel`, `CardSectionLabel`, `TrainSectionLabel`) print as `== TITLE ==` through the `Skin.heading`
 hook; `StrokeIcon` prints its arrows, plus, minus and close as typed characters in the icon's box; a habit's pip is a
 block; charts go through `chartLook(context)` (`lib/widgets/chart_look.dart`: straight runs, square points, dotted
