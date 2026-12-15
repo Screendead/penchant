@@ -75,8 +75,9 @@ class _SavedFoodsViewState extends ConsumerState<SavedFoodsView> {
   @override
   Widget build(BuildContext context) {
     if (widget.foods.isEmpty) {
-      return const TrainNotice(
-        icon: TrainIcon(TrainGlyph.food),
+      return TrainEmpty(
+        art: InkArt.card,
+        hue: TrainColors.of(context).sun,
         title: SavedFoodsView.none,
         body: SavedFoodsView.noneBody,
       );

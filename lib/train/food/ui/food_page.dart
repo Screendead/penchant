@@ -327,8 +327,9 @@ class _FoodPageState extends ConsumerState<FoodPage> {
       ),
       const SizedBox(height: DialSpace.s),
       if (day.meals.isEmpty) ...<Widget>[
-        const TrainNotice(
-          icon: TrainIcon(TrainGlyph.food),
+        TrainEmpty(
+          art: InkArt.plate,
+          hue: TrainColors.of(context).sun,
           title: FoodPage.emptyTitle,
           body: FoodPage.emptyBody,
         ),

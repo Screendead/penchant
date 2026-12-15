@@ -186,7 +186,10 @@ class ChildrenPage extends ConsumerWidget {
                   ),
               ],
             ),
-          AsyncData() => const SizedBox.shrink(),
+          AsyncData() => TrainEmpty(
+            art: InkArt.child,
+            hue: TrainColors.of(context).sun,
+          ),
           _ => const SettingsLoading(),
         },
         const SizedBox(height: DialSpace.m),

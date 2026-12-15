@@ -5,7 +5,9 @@ import 'package:tracker/deleted_habit_page.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
+import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/deleted_habit_provider.dart';
@@ -22,6 +24,8 @@ class ManageData extends ConsumerStatefulWidget {
   static const String route = '/manage-data';
   static const String title = 'Habits';
   static const String archivedLabel = 'Archived';
+  static const String noHabits = 'No habits yet';
+  static const String noHabitsBody = 'Tap + to add one.';
   static const String colourNote =
       'Colours follow the order habits were added, archived ones included. '
       'From the sixth habit on, the five colours repeat as rings.';
@@ -88,7 +92,12 @@ class _ManageDataState extends ConsumerState<ManageData> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (viceList.isEmpty) ...<Widget>[
-          const PageFootnote('No habits yet. Tap + to add one.'),
+          InkEmpty(
+            art: InkArt.dial,
+            wash: TrainColors.of(context).accent.wash,
+            title: ManageData.noHabits,
+            body: ManageData.noHabitsBody,
+          ),
           if (orphans != null) ...<Widget>[
             const SizedBox(height: DialSpace.l),
             _deletedHabitCard(orphans),

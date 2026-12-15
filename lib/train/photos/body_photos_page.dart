@@ -47,11 +47,12 @@ class _BodyPhotosPageState extends ConsumerState<BodyPhotosPage> {
   Widget build(BuildContext context) {
     final List<AlbumPhoto> photos = ref.watch(bodyPhotosProvider);
     if (photos.isEmpty) {
-      return const TrainRoute(
+      return TrainRoute(
         title: BodyPhotosPage.title,
         children: <Widget>[
-          TrainNotice(
-            icon: TrainIcon(TrainGlyph.photo),
+          TrainEmpty(
+            art: InkArt.photo,
+            hue: TrainColors.of(context).tide,
             title: 'No progress photos',
             body:
                 'Send your coach a photo of yourself and it shows here, to '

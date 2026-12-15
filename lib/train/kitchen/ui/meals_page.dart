@@ -139,8 +139,9 @@ class _MealsViewState extends ConsumerState<MealsView> {
           const SizedBox(height: DialSpace.l),
         ],
         if (shown == null)
-          TrainNotice(
-            icon: const TrainIcon(TrainGlyph.food),
+          TrainEmpty(
+            art: InkArt.week,
+            hue: TrainColors.of(context).sun,
             title: MealsWords.emptyTitle,
             body: week == PlanWeek.nextWeek
                 ? MealsWords.emptyNext

@@ -295,7 +295,7 @@ void main() {
 
       await _tapRetry(tester);
 
-      expect(find.text('No habits yet. Tap + to add one.'), findsOneWidget);
+      expect(find.text(ManageData.noHabits), findsOneWidget);
     });
   });
 

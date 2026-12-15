@@ -2111,6 +2111,10 @@ class _Empty extends StatelessWidget {
     final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);
     final IntakeCardState? intake = this.intake;
+    // At large text the drawing gives the words the room.
+    final double art = MediaQuery.textScalerOf(context).scale(16) > 24
+        ? 72
+        : 96;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         DialSpace.gutter,
@@ -2121,21 +2125,11 @@ class _Empty extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: train.accent.wash,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(
-              dimension: 64,
-              child: Center(
-                child: TrainIcon(
-                  TrainGlyph.coach,
-                  size: 30,
-                  color: train.accent.ink,
-                ),
-              ),
-            ),
+          // The bubble's outer edge sits 11 units into its 96-unit grid;
+          // moved left by that so it lines up with the title.
+          Transform.translate(
+            offset: Offset(-art * 11 / 96, 0),
+            child: InkArtView(InkArt.talk, size: art, wash: train.accent.wash),
           ),
           const SizedBox(height: DialSpace.m),
           Semantics(
