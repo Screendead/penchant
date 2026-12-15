@@ -463,8 +463,9 @@ void main() {
                   theme: appTheme(Brightness.light, renderTheme),
                   darkTheme: appTheme(Brightness.dark, renderTheme),
                   builder: (BuildContext context, Widget? child) => MediaQuery(
-                    data: MediaQuery.of(context)
-                        .copyWith(alwaysUse24HourFormat: true),
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(alwaysUse24HourFormat: true),
                     child: renderSkinned(context, child),
                   ),
                   home: scene.home,
@@ -487,8 +488,9 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await Directory(_dir).create(recursive: true);
-          await File('$_dir/$name-$look.png')
-              .writeAsBytes(png!.buffer.asUint8List());
+          await File(
+            '$_dir/$name-$look.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
         });
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 10));

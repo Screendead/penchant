@@ -99,8 +99,9 @@ Future<Uint8List> _draw(int kind, Color a, Color b, Size size) async {
       }
   }
   final ui.Image image = await r.endRecording().toImage(w.round(), h.round());
-  return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
-      .asUint8List();
+  return (await image.toByteData(
+    format: ui.ImageByteFormat.png,
+  ))!.buffer.asUint8List();
 }
 
 class _Store implements PhotoStore {
@@ -441,8 +442,9 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await Directory(_dir).create(recursive: true);
-          await File('$_dir/photos-${scene.key}-$look.png')
-              .writeAsBytes(png!.buffer.asUint8List());
+          await File(
+            '$_dir/photos-${scene.key}-$look.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
         });
       }, skip: _dir.isEmpty);
     }

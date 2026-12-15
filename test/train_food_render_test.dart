@@ -328,8 +328,9 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await Directory(_dir).create(recursive: true);
-          await File('$_dir/food-${scene.key}-$look.png')
-              .writeAsBytes(png!.buffer.asUint8List());
+          await File(
+            '$_dir/food-${scene.key}-$look.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
         });
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 10));
