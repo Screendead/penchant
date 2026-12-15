@@ -287,7 +287,9 @@ class PlayerRig {
 
   /// Taps the words, or the tooltip when no such words show.
   Future<void> tap(WidgetTester tester, String text) async {
-    final Finder words = find.text(text);
+    // A skin with capital labels shows the words in capitals.
+    Finder words = find.text(text);
+    if (words.evaluate().isEmpty) words = find.text(text.toUpperCase());
     await tester.tap(words.evaluate().isEmpty ? find.byTooltip(text) : words);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
