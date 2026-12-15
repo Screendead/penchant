@@ -111,8 +111,11 @@ difference from none 70% of the time, else 8 weeks, with the measure's spread an
 or with no spread, is left out; then most likely first, the shorter plan, the larger expected difference against the
 floor, the key. Because a rule changes only the days it binds, the expected difference is diluted: for a daily habit
 whose last use after 16:00 costs 12 min of deep sleep, over 8 weeks (`test/insights/experiment_suggestion_sim_test.dart`),
-a plan was offered in 65% of runs (mostly "Test this" on a finding shown) but the suggestion only in 4%, against 3% with
-no effect. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
+a plan was offered in 65% of runs (mostly "Test this" on a finding shown). The suggestion is not yet evidence of
+anything: over 3,000 runs it showed in 6.0% with the 12 min effect and 6.5% with none, and with no effect at all over
+three habits and three sleep measures it showed in 58.5% of 600 runs. Leaning links sit outside the false-discovery
+family and the ranking uses their estimates as they stand, so the card's stated chance overstates: with the 12 min
+effect it said 45% and 26% came true; with none it said 61% (2.3% came true). "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
 sealed file, so it names no link outside it).
 
 The days come from a stored seed (mulberry32, since `dart:math`'s `Random` promises no sequence across SDKs), the same
@@ -126,8 +129,11 @@ Welch interval, intention to treat: a test day the journal shows broken (a use f
 and a 14 min effect on the 80% of test days kept, found 59% of the time against 60% expected, centred on 11.2). An
 independent check (2026-12-15) found the verdict at or under 5% with no effect at every length under lag-1
 correlation 0.5 or 0.8, a weekly cycle, nights missing more at weekends and adherence that falls on weekends and after
-bad nights (2.8 to 4.8%), and found effects at the promised rate when the effect is the one promised. The promise
-assumes every test day kept: at 80% kept, a time line's 8 weeks found 21% against 37% promised. "Run it 4 more weeks"
+bad nights (2.8 to 4.8%; the kind never reaches the interval, so one kind stands for all). When the true effect is the
+one promised, lines and amount slopes were found at about the promised rate; a time slope's promise assumes the late use
+moves to the cut-off (dropped instead, 20 min came true against 4.6 promised); "none from 18:00" counts every day with
+a use from 18:00 as moved, though an earlier use keeps it a day with the habit (3.8 promised, 1.6 to 1.9 came true when
+any use costs; 1.7 promised and 3.3 came true when only an evening use costs). The promise assumes every test day kept: at 80% kept, a time line's 8 weeks found 21% against 37% promised. "Run it 4 more weeks"
 on an unclear result tests again: with no effect, 4.9% clear at 6 weeks became 7.8% after one run-on and 9.7% after
 two. The
 plan (`ExperimentStore`, plans only; results are worked out again from Health and the journal on each open) is the
