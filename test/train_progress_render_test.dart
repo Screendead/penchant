@@ -4,6 +4,7 @@
 // and a wide Mac frame. A screen that scrolls is also written at its full
 // height (-full). Skipped unless a directory is given:
 //   flutter test test/train_progress_render_test.dart --dart-define=RENDER_DIR=<dir>
+//       [--dart-define=THEME=terminal]
 @Tags(<String>['render'])
 library;
 
@@ -21,6 +22,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -56,6 +59,11 @@ import 'insights_harness.dart' show FixedToday;
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+
+// THEME renders under one theme by id; Paper when unset.
+final PenchantTheme _theme = PenchantTheme.byId(
+  const String.fromEnvironment('THEME'),
+);
 
 final DateTime _now = DateTime(2026, 12, 9, 20);
 final DateTime _today = startOfDay(_now);
@@ -1076,8 +1084,10 @@ void main() {
               key: frame,
               child: MaterialApp(
                 debugShowCheckedModeBanner: false,
-                theme: appTheme(Brightness.light),
-                darkTheme: appTheme(Brightness.dark),
+                theme: appTheme(Brightness.light, _theme),
+                darkTheme: appTheme(Brightness.dark, _theme),
+                builder: (BuildContext context, Widget? child) =>
+                    SkinHost(child: child!),
                 home: s.card
                     ? Scaffold(
                         body: SingleChildScrollView(
