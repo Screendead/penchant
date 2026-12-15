@@ -24,6 +24,7 @@ import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping.dart';
+import 'package:tracker/train/kitchen/ui/cookbook_page.dart';
 import 'package:tracker/train/kitchen/ui/cost_line.dart';
 import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
 import 'package:tracker/train/kitchen/ui/meal_sheet.dart';
@@ -412,7 +413,7 @@ class PlannedMealRow extends StatelessWidget {
   }
 }
 
-/// The shopping list and the kitchen, from the plan's page.
+/// The shopping list, the kitchen and the cookbook, from the plan's page.
 class _Links extends ConsumerWidget {
   const _Links({required this.plan, required this.today, this.onKitchen});
 
@@ -461,6 +462,15 @@ class _Links extends ConsumerWidget {
                 '${formatCount(n)} ${pluralWord(n, one: 'item', other: 'items')}',
             },
             onTap: onKitchen ?? () => unawaited(KitchenPage.open(context)),
+          ),
+          // No count here: one would open the book's year-long watch on
+          // every visit to the week's meals.
+          TrainInboxRow(
+            icon: const TrainIcon(TrainGlyph.book),
+            hue: TrainColors.of(context).sun,
+            title: CookbookWords.title,
+            detail: CookbookWords.link,
+            onTap: () => unawaited(CookbookPage.open(context)),
           ),
         ],
       ),

@@ -125,7 +125,7 @@ guest leaves `userProvider`'s `User` anonymous, so guest checks ask `Account.isG
 **Query bounds.** Day and graph queries are bounded by their date window, but for weigh-ins, which are listened to
 whole by owner while a screen or Train's notices need them (a few hundred small documents in years; `training.md`,
 Weigh-ins); Today follows the last 100 days of meals
-(`mealLogDays`, for someone with coach state) and Train's logs of `sessionLogDays`; history pages 50 at a time
+(`mealLogDays`, for someone with coach state) and Train's logs of `sessionLogDays`; the cookbook listens to the last 52 weeks of meal plans, one document a week, only while it is open; history pages 50 at a time
 (`ViceActivityHistoryPage.pageSize`, plus one to learn whether older entries exist); the calendar sheet reads one
 month for its dots (the day query's shape and index); the editor listens to its one document; Manage Data counts each
 vice's activities with a server-side `count()`, which is not live, ignores writes queued on the device, and fails
