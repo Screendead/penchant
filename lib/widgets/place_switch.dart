@@ -1,24 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
 
-/// How the shell moves from one place to the next.
-enum PlaceSwitchFeel {
-  /// The place shown fades out, then the new one fades in rising 8 pt, as
-  /// pushed pages fade through.
-  fadeThrough,
-
-  /// The two slide 30 pt along the bar's order as they fade through, the
-  /// new place coming in from the side its slot is on.
-  slide,
-}
-
-/// The feel a build ships with: fade-through, or the slide with
-/// `--dart-define=PLACE_SWITCH_SLIDE=true`.
-const PlaceSwitchFeel placeSwitchFeel =
-    bool.fromEnvironment('PLACE_SWITCH_SLIDE')
-    ? PlaceSwitchFeel.slide
-    : PlaceSwitchFeel.fadeThrough;
-
 /// What a place is doing while the shell switches.
 enum PlaceRole { shown, entering, leaving }
 
@@ -30,25 +12,19 @@ class PlaceMotion extends StatelessWidget {
     super.key,
     required this.switching,
     required this.role,
-    required this.feel,
     required this.reduced,
-    required this.forward,
     required this.child,
   });
 
   final Animation<double> switching;
   final PlaceRole role;
-  final PlaceSwitchFeel feel;
   final bool reduced;
 
-  /// The new place is later in the bar than the old one.
-  final bool forward;
   final Widget child;
 
   // The old place is gone by here; the new one starts here.
   static const double _handover = 0.35;
   static const double _rise = 8;
-  static const double _slide = 30;
 
   static final Animatable<double> _fadeOut = Tween<double>(begin: 1, end: 0)
       .chain(
@@ -59,9 +35,6 @@ class PlaceMotion extends StatelessWidget {
   );
   static final Animatable<double> _settle = CurveTween(
     curve: const Interval(_handover, 1, curve: DialMotion.enter),
-  );
-  static final Animatable<double> _travel = CurveTween(
-    curve: Curves.fastOutSlowIn,
   );
 
   Animation<double> get _opacity => switch (role) {
@@ -74,25 +47,9 @@ class PlaceMotion extends StatelessWidget {
     PlaceRole.leaving => _fadeOut.animate(switching),
   };
 
-  Offset _offset(double t) {
-    if (reduced || role == PlaceRole.shown) return Offset.zero;
-    final double side = forward ? 1 : -1;
-    return switch ((feel, role)) {
-      (PlaceSwitchFeel.fadeThrough, PlaceRole.entering) => Offset(
-        0,
-        _rise * (1 - _settle.transform(t)),
-      ),
-      (PlaceSwitchFeel.fadeThrough, _) => Offset.zero,
-      (PlaceSwitchFeel.slide, PlaceRole.entering) => Offset(
-        side * _slide * (1 - _travel.transform(t)),
-        0,
-      ),
-      (PlaceSwitchFeel.slide, _) => Offset(
-        -side * _slide * _travel.transform(t),
-        0,
-      ),
-    };
-  }
+  Offset _offset(double t) => role == PlaceRole.entering && !reduced
+      ? Offset(0, _rise * (1 - _settle.transform(t)))
+      : Offset.zero;
 
   @override
   Widget build(BuildContext context) => FadeTransition(

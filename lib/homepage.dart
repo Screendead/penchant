@@ -94,7 +94,6 @@ class _HomepageState extends ConsumerState<Homepage>
         }
       });
   TrainPlace? _leaving;
-  bool _forward = true;
   bool _reduced = false;
   // A theme with its own place transition (SkinPlaceTransition) moves the
   // places itself; running this one inside it would play both at once.
@@ -109,10 +108,7 @@ class _HomepageState extends ConsumerState<Homepage>
       TrainPlace place,
     ) {
       if (was != null && was != place && !(_skinMoves && !_reduced)) {
-        setState(() {
-          _leaving = was;
-          _forward = place.index > was.index;
-        });
+        setState(() => _leaving = was);
         _switch.duration = _reduced
             ? DialMotion.reducedFade
             : DialMotion.placeSwitch;
@@ -175,9 +171,7 @@ class _HomepageState extends ConsumerState<Homepage>
                     : leaving == null
                     ? PlaceRole.shown
                     : PlaceRole.entering,
-                feel: placeSwitchFeel,
                 reduced: _reduced,
-                forward: _forward,
                 // Today places its own node, under its arrow keys.
                 child: p == TrainPlace.today
                     ? _place(p, shell)

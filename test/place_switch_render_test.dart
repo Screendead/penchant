@@ -1,7 +1,7 @@
 // The shell switching from Today to Food: stills mid-switch and after it in
 // light, dark and at twice the text size, the rail in a wide window, and frame
 // sequences of the switch (60 fps), the bar's pill (4x slow) and the reduce
-// motion fade. The slide feel needs --dart-define=PLACE_SWITCH_SLIDE=true.
+// motion fade.
 // Skipped unless a directory is given:
 //   flutter test test/place_switch_render_test.dart --dart-define=RENDER_DIR=<dir>
 @Tags(<String>['render'])
@@ -35,7 +35,6 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/widgets/place_bar.dart';
-import 'package:tracker/widgets/place_switch.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -210,10 +209,7 @@ Future<void> _frames(
 void main() {
   setUpAll(loadRenderFonts);
 
-  final String feel = switch (placeSwitchFeel) {
-    PlaceSwitchFeel.fadeThrough => 'fade',
-    PlaceSwitchFeel.slide => 'slide',
-  };
+  const String feel = 'fade';
 
   for (final (String look, Brightness brightness, double scale)
       in <(String, Brightness, double)>[
@@ -287,7 +283,7 @@ void main() {
         ratio: 3,
       );
     });
-  }, skip: _dir.isEmpty || placeSwitchFeel != PlaceSwitchFeel.fadeThrough);
+  }, skip: _dir.isEmpty);
 
   testWidgets('Today to Food under reduce motion, frames and still', (
     WidgetTester tester,
@@ -301,5 +297,5 @@ void main() {
       await tester.pump(const Duration(milliseconds: 75));
       await _write(tester, frame, 'reduced-mid-light.png');
     });
-  }, skip: _dir.isEmpty || placeSwitchFeel != PlaceSwitchFeel.fadeThrough);
+  }, skip: _dir.isEmpty);
 }

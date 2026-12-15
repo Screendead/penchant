@@ -45,8 +45,7 @@ wait for the screen checks `TickerMode` as well as `ModalRoute.isCurrent` (the c
 is mounted from the start, since it answers notices. A switch (`PlaceMotion`, `lib/widgets/place_switch.dart`) lasts
 `DialMotion.placeSwitch` (240 ms): the place left stays painted under the new one, with its tickers, focus, pointer
 and semantics already off, then goes offstage; the new one has all four from the first frame. It fades through (out by
-35%, then in rising 8 pt), or slides 30 pt along the bar's order with `--dart-define=PLACE_SWITCH_SLIDE=true`
-(`placeSwitchFeel`). A theme with its own place transition (every skinned theme: `SkinPlaceTransition`) plays that
+35%, then in rising 8 pt). A theme with its own place transition (every skinned theme: `SkinPlaceTransition`) plays that
 instead and this one stands down, except under reduce motion, where skins play none. Under reduce motion the new place
 fades in over the old in 150 ms and nothing moves. The bar's and
 the rail's pill is one shape that slides between the two slots (`_PillTrack`, measured from the slots at the switch),
