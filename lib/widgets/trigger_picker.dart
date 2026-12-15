@@ -8,6 +8,7 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/insights/calendar_suggestion.dart';
+import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/providers/mac_calendar_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
@@ -39,6 +40,8 @@ Future<List<String>?> showTriggerPicker(
   required List<String> initial,
   DateTime? at,
   VoidCallback? onUndoLog,
+  bool feelings = true,
+  int reserved = 0,
 }) => showModalBottomSheet<List<String>>(
   context: context,
   isScrollControlled: true,
@@ -48,9 +51,13 @@ Future<List<String>?> showTriggerPicker(
     at: at,
     builder: (BuildContext context, TriggerOffers offers) => TriggerPickerSheet(
       viceName: viceName,
-      usual: offers.usual,
-      promoted: offers.promoted,
+      usual: feelings ? offers.usual : withoutFeelingTriggers(offers.usual),
+      promoted: feelings
+          ? offers.promoted
+          : withoutFeelingTriggers(offers.promoted),
       suggested: offers.suggested,
+      roots: feelings ? triggerTree : triggerTreeWithoutFeelings,
+      reserved: reserved,
       initial: initial,
       onDone: (List<String> picked) => Navigator.of(context).pop(picked),
       onUndoLog: onUndoLog == null
@@ -145,6 +152,7 @@ class TriggerPickerSheet extends StatefulWidget {
     this.initial = const <String>[],
     this.roots = triggerTree,
     this.onUndoLog,
+    this.reserved = 0,
   });
 
   final String viceName;
@@ -153,6 +161,9 @@ class TriggerPickerSheet extends StatefulWidget {
   final List<String> suggested;
   final List<String> initial;
   final List<TriggerNode> roots;
+
+  // Places already taken by triggers this sheet does not show.
+  final int reserved;
   final ValueChanged<List<String>> onDone;
   final VoidCallback? onUndoLog;
 
@@ -219,6 +230,7 @@ class _TriggerPickerSheetState extends State<TriggerPickerSheet> {
                     promoted: widget.promoted,
                     suggested: widget.suggested,
                     roots: widget.roots,
+                    reserved: widget.reserved,
                     selected: selected,
                     onChanged: changed,
                   ),
@@ -359,6 +371,7 @@ class TriggerChoices extends StatefulWidget {
     this.promoted = const <String>[],
     this.suggested = const <String>[],
     this.roots = triggerTree,
+    this.reserved = 0,
   });
 
   static const String searchHint = 'Search tags, or add your own';
@@ -370,6 +383,10 @@ class TriggerChoices extends StatefulWidget {
   final List<String> promoted;
   final List<String> suggested;
   final List<TriggerNode> roots;
+
+  // Places already taken by triggers not shown here (an old entry's Feeling
+  // tags while Mood is on).
+  final int reserved;
 
   @override
   State<TriggerChoices> createState() => _TriggerChoicesState();
@@ -383,7 +400,7 @@ class _TriggerChoicesState extends State<TriggerChoices> {
 
   List<String> get selected => widget.selected;
 
-  bool get full => selected.length >= maxTriggers;
+  bool get full => selected.length + widget.reserved >= maxTriggers;
 
   String get query => freeText.text.trim();
 
@@ -913,6 +930,8 @@ class TriggersField extends StatelessWidget {
     required this.viceName,
     this.at,
     this.enabled = true,
+    this.feelings = true,
+    this.reserved = 0,
   });
 
   final List<String> value;
@@ -924,6 +943,10 @@ class TriggersField extends StatelessWidget {
   final DateTime Function()? at;
   final bool enabled;
 
+  // False while Mood takes feelings on the wheel instead.
+  final bool feelings;
+  final int reserved;
+
   Future<void> _open(BuildContext context) async {
     final List<String>? picked = await showTriggerPicker(
       context,
@@ -931,6 +954,8 @@ class TriggersField extends StatelessWidget {
       viceName: viceName,
       initial: value,
       at: at?.call(),
+      feelings: feelings,
+      reserved: reserved,
     );
     if (picked != null) onChanged(picked);
   }

@@ -99,6 +99,7 @@ import 'package:tracker/widgets/rejected_writes_banner.dart';
 import 'package:tracker/writes/category_migration.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
 import 'package:tracker/writes/quit_when_synced.dart';
+import 'package:tracker/mood/mood_history_page.dart';
 
 void main() {
   PenchantBinding.ensureInitialized();
@@ -433,6 +434,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const WeeklyReviewPage();
     case ['insights', 'year']:
       return const YearPage();
+    case ['mood']:
+      return const MoodHistoryPage();
     case ['search']:
       return const NoteSearchPage();
     case ['train']:

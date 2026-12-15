@@ -70,7 +70,8 @@ colours mean habits only), and the families 0.03 apart.
 **The wheel** (`lib/mood/mood_sheet.dart`, `lib/mood/mood_wheel.dart`; the prototype is `proto-e.html`). Opened from a
 Mood wedge in the Log fan while the switch is on, or by `showMoodSheet(context, opening:)`: `MoodOpening()` for the
 person's own log, `MoodOpening.prompted(moodID:, prompt: MoodPrompt(kind:, at:, odds:), via:)` for a prompt (the log
-lands at the prompt's id), `MoodOpening.forEntry(activityID:, viceID:)` from a habit entry (linked, about its habit).
+lands at the prompt's id), `MoodOpening.forEntry(activityID:, viceID:, at:)` from a habit entry (linked, about its habit, and written at the
+entry's time `at` rather than when the finger lifts).
 It returns `(id, log)`; `log` is null when nothing was left saved, so a prompt's caller writes the miss at `id`.
 - Seven wedges, one a family in vocabulary order clockwise from 12 o'clock (the first straddles the top), never
   re-laid-out. Geometry is pure in `lib/data/mood_wheel_layout.dart` (`MoodWheelShape`), the prototype's proportions on
@@ -98,3 +99,42 @@ It returns `(id, log)`; `log` is null when nothing was left saved, so a prompt's
   sheet has a row per everyday word, finer words as chips on it, rows ordered by use of the row's words.
 - Tests: `test/mood/mood_wheel_test.dart` (touch to record, undo, mixed, can't say, chips, keyboard, what is written,
   the fan's slots); renders in `test/mood/mood_wheel_render_test.dart`, which fails on overflow at the largest text.
+
+**Where moods show** (stage 1, part 3; every surface here is absent while the switch is off, and nothing is queried
+then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
+- **Petals on the Day Dial** (`lib/mood/mood_dial.dart`, geometry in `lib/data/mood_petals.dart`). A log about now,
+  made on the day shown, is a `RimMark.mood`: one petal per feeling outside the rim at the minute logged, in the
+  family's `fill` (never a habit colour), its length by strength (`MoodPetal.lengths`; none: the middle), "can't say" a
+  hollow petal in ink. Petals start at 130, clear of the meals' and sessions' halos, and stop at 147, or at 140 within
+  0.2 rad of a numeral so 00, 06, 12 and 18 stay whole. Neighbours move apart along the rim only as far as they need,
+  the circle cut at its widest gap so 23:59 and 00:00 are neighbours (`layoutPetals`). They pop in with the sweep,
+  fade under reduce motion, are each a `Semantics` button ("Felt anxious, quite at 09:10") and take the dial's tap like
+  any mark; a tap opens `MoodLogSheet`. A log about the day overall has no minute, and one written after midnight
+  about the day before would sit at the wrong end of it, so neither is a petal: both read in the line under the dial.
+- **The line under the dial** (`MoodDayLine`): the day's last three logs as time, petal and words ("Overall" for the
+  day), "+n" for more, or "How you’ve felt" with none; it opens the history on that day. Hidden with the switch.
+- **The mood history** (`lib/mood/mood_history_page.dart`, `/mood`; from the line and from Insights' last card): the
+  last 30 days from `moodRecordsProvider` (reaching one day past today, placed by `dayKeyOf`). A week strip (petals per
+  day; a tap brings that day's list into view), a pleasantness-by-energy map (each feeling at its word's hand-set
+  place, else its family's, jittered by its id; the last 7 days full colour, older ones faded; unknown ids and "can't
+  say" have no place), plain counts before habits (`moodsBeforeHabits`, `lib/mood/mood_counts.dart`: for each habit,
+  the logs about now named in the two hours up to one of its entries or linked to one, each log once per habit, read from the
+  same 30 days of entries through `viceActivityRangeProvider`; no claim that one led to the other, and nothing leaves
+  the device), then each day's logs. A row opens `MoodLogSheet`: each feeling's word (the family's middle-ring words,
+  More for the rest) and strength, what it was about (the fixed tags and the habits, an archived habit's tag kept),
+  Save (`updateMood` on the log as read, `copyWith`; a strength changed here drops the touch, which would now say
+  otherwise) and Delete with Undo (`deleteMoodWithUndo`: Undo is `recordMood` at the same id and `createdAt`). Writes go through `lib/mood/mood_writes.dart`, settled through
+  `rejectedWritesProvider`; a missing key or an oversized log says so in the bar.
+- **The habit entry sheet** (`lib/mood/entry_mood.dart`, through `AmountFields`). With the switch on, the trigger
+  pickers (the sheet's, the editor's and What was going on?'s tags panel) offer no Feeling area and no Feeling chips;
+  the tree keeps the node, since stored entries, Trends' trigger bars, Insights, the note reader and the export read
+  it. An old entry's Feeling tags show under "How you felt" as the words they map to (`moodOfFeelingTag`), with no
+  remove, and are written back as stored whatever else changes. "How did you feel?" opens the wheel as
+  `MoodOpening.forEntry` (linked by `activity`, about the habit), which writes as the finger lifts, stamped with the
+  entry's time as the sheet shows it, so its petal sits by the entry's bead; the field shows the linked log
+  (`entryMoodProvider`: the day before the entry to the day after; an entry later moved further loses sight of its
+  log and offers the wheel again), a feeling taken
+  off updates or deletes it, and Change feelings opens `MoodLogSheet` on it, since the wheel starts empty. A new
+  entry's sheet takes the logs the wheel wrote back out if the entry is never recorded, and Undo log takes them too;
+  deleting an entry later leaves its feelings, which stay true. The sheet opens the wheel through
+  `moodSheetOpenerProvider` (`lib/mood/mood_wheel_seam.dart`), which tests replace.

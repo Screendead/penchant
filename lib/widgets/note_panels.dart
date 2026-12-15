@@ -10,6 +10,8 @@ import 'package:tracker/data/trigger_tree.dart';
 import 'package:tracker/data/trigger_usage.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/mood/entry_mood.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/notes/follow_up.dart';
 import 'package:tracker/notes/note_reader.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
@@ -443,6 +445,8 @@ abstract class NotePanelsState<T extends ConsumerStatefulWidget>
   void _setSelected(List<String> next) => setState(() => selected = next);
 
   Widget tagsPanel(BuildContext context) {
+    // While Mood is on, feelings are logged on the wheel, not as tags.
+    final bool moodOn = ref.watch(moodPreviewProvider);
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
     final bool echoing =
@@ -560,9 +564,14 @@ abstract class NotePanelsState<T extends ConsumerStatefulWidget>
               // go.
               key: const ValueKey<String>('hand-picker'),
               viceName: viceName,
-              usual: offers.usual,
-              promoted: offers.promoted,
+              usual: moodOn
+                  ? withoutFeelingTriggers(offers.usual)
+                  : offers.usual,
+              promoted: moodOn
+                  ? withoutFeelingTriggers(offers.promoted)
+                  : offers.promoted,
               suggested: offers.suggested,
+              roots: moodOn ? triggerTreeWithoutFeelings : triggerTree,
               selected: selected,
               onChanged: _setSelected,
             ),

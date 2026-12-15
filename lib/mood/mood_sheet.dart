@@ -100,6 +100,7 @@ class MoodOpening {
     this.activityID,
     this.about = const <String>[],
     this.span = MoodSpan.now,
+    this.at,
   });
 
   /// Asked by a prompt, at the prompt's own id.
@@ -110,6 +111,7 @@ class MoodOpening {
     this.activityID,
     this.about = const <String>[],
     this.span = MoodSpan.now,
+    this.at,
   });
 
   /// Made from a habit entry: linked to it, about its habit.
@@ -118,6 +120,7 @@ class MoodOpening {
     required String viceID,
     this.prompt,
     this.moodID,
+    this.at,
   }) : via = MoodVia.entrySheet,
        about = <String>[moodHabitTag(viceID)],
        span = MoodSpan.now;
@@ -130,6 +133,10 @@ class MoodOpening {
   /// Tags already picked when it opens.
   final List<String> about;
   final MoodSpan span;
+
+  /// When the log is about, if not when it is first saved: a habit entry's
+  /// own time, so its feelings sit beside it on the dial.
+  final DateTime? at;
 }
 
 /// What the sheet left behind: the id it wrote at, and the log there now,
@@ -245,7 +252,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
           _flash = 'Not saved. $noJournalKeyMessage';
           return;
         }
-        _createdAt = clock.now();
+        _createdAt = _opening.at ?? clock.now();
         _zone = ref.read(logZoneProvider);
         final MoodLog log = _log();
         write = writes.recordMood(
