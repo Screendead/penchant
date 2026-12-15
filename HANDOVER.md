@@ -1504,20 +1504,26 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
-Round 32, a mood tracker and one model of what affects what (2026-12-15). Jack asked for "a mood tracker feature ...
-more in-depth than just 0-5; a wheel modelled off of the attached image, but redesigned to be easy to use as UI even
-on small screens ... at least 3 distinct options", every option feeding the coach and the analysis, and "all of the
-data fed into the app from all sources" in "one single model that works out which things affect which others".
-"Worth patenting" is a bar for depth, not a filing (Jack, same day). Page: https://claude.ai/artifact/ARd3BeV3M8Kxn2dRQJqm4o
-(slug `4c524eb2-5ff7-4ad7-8c2c-0f16661498fc`), source `docs/pitch/round-32/` (built from
-`~/development/tracker-tools/round-32/`); designs, critique, prior art, vocabulary and simulations in
-`docs/design/mood/`. Ten calls, answers at `answers/<id>` (capture-1, addons-say, addons-guess, engine-1,
-inputs-urges, inputs-health, inputs-applehealth, coach-switch, coach-cards, build-1). Claude's recommendations: the
-combined wheel; Say it writes feelings after the wheel ships; no guessing yet; the engine that puts each thing on its
-own clock; urges and check-ins as inputs, never totals; run without Health on the phone, Mac later; write State of
-Mind behind an off-by-default switch; a coach switch, off by default, with cite and propose-experiment; the new model
-in shadow beside today's cards; start now behind a switch on the two household phones. Nothing is built until he
-answers.
+Round 32, a mood tracker and one model of what affects what (2026-12-15; page
+https://claude.ai/artifact/ARd3BeV3M8Kxn2dRQJqm4o, source `docs/pitch/round-32/`, designs `docs/design/mood/`).
+Answered by Jack on 2026-12-15:
+- Capture: the combined wheel (`docs/design/mood/` critique recommendation; prototype `proto-e.html`, vocabulary
+  `vocabulary.json`). Prompts are configurable (Jack, same day: "does the user want check-ins *with* habit logging,
+  or just one checkin per waking hour, or one per day"): at habit logs every time / sometimes (about 1 in 3, at random)
+  / never; check-ins off / once a day / a few a day / every waking hour, random times, each prompt's odds recorded.
+- Say it and the day note write feelings, with stated causes tested: after the wheel ships. Guessing: not now.
+- Engine: each thing on its own clock (`engine.md` variant A). Urges and random check-ins feed it as inputs, never
+  totals. Runs without Health on the phone; the Mac later. Mood written to Apple Health as State of Mind behind a
+  switch, off by default. A coach switch "Share my mood and what drives it", off by default.
+- Today's Insights cards: **replaced** by the new model when it arrives (Jack chose this over running it alongside
+  first). It replaces only after recovering planted links on synthetic data and a replay on Jack's own data through
+  Diagnostics, compared against today's cards.
+- Build: start now, behind a switch that is on only on the two household phones until Jack says otherwise.
+Stages (`engine.md` section 12, without the secrecy split): 1 the wheel, sealed record, dial petals, history, the
+wheel on the habit entry sheet, configurable prompts, coach daily mood, State of Mind switch; 2 mood, food,
+training, weight, urges and check-ins into today's engine both ways in their own false-discovery family, and the
+run without Health; 3 the new engine replacing today's cards; 4 the ask-and-test loop and the coach's cite and
+propose-experiment; 5 Watch and Mac; 6 Say it writes feelings.
 
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source
 `docs/pitch/round-31/`). All answered by Jack on 2026-12-15 and merged: the year look-back (#477), the dial's minute
