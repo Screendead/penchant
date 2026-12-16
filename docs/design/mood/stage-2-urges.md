@@ -17,9 +17,10 @@ found links that were not there. A mean of more entries sits closer to the perso
 median a day falls depends on how many entries it has, and the number of entries is the day's total, the response.
 Two forms of the same tie:
 
-- **Ties.** With whole-number urges a mean of two or four entries lands exactly on the median more often than a mean
-  of one or three can, and a tie is "not above". Even on the made-up person, whose entry urges are uniform, days of
-  two and four glasses are short on the "above" side.
+- **Ties.** With whole-number urges a mean of two or four entries can land exactly on a median that a mean of one or
+  three cannot, and a tie is "not above". By the arithmetic, not a measurement: the made-up person's entry urges are
+  uniform on 2 to 5, so where the median is 3.5 a one-glass day is above it with chance 1/2 and a two-glass day with
+  chance 3/8.
 - **A lopsided urge.** For someone whose urge is usually low and now and then high, a day of several entries is far
   likelier to hold one high urge, and so a mean above the median.
 

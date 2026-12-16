@@ -172,9 +172,7 @@ LinkWords checkInBeforeUseWords(Link link, LinkNames names) {
           'its entries have no known time of day yet',
         LinkRefusal.tooFewDays => urgeTooFew(
           link,
-          rows:
-              'days with a check-in answered by then, before any '
-              '${names.habit}',
+          rows: 'days with a check-in and no ${names.habit} before then',
           exposed: 'days with check-ins above your usual',
           other: 'days with check-ins at your usual or under',
         ),
@@ -189,11 +187,10 @@ LinkWords checkInBeforeUseWords(Link link, LinkNames names) {
         '${urgePercent(link.figures['higher']!, locale)} of them, against '
         '${urgePercent(link.figures['other']!, locale)} of the other days.',
     detail:
-        'Over ${urgeCount(link.units, locale)} days with a check-in answered '
-        'before $before, the time of your usual first ${names.habit}, and '
-        'no ${names.habit} logged by then; '
-        '${urgeCount(link.exposed, locale)} of them ran higher. Only '
-        'check-ins answered within an hour of being asked are read. '
+        'Over ${urgeCount(link.units, locale)} days with a check-in and no '
+        '${names.habit} before $before, when you usually log the first; '
+        '${urgeCount(link.exposed, locale)} of them ran higher. Check-ins '
+        'answered over an hour late are left out. '
         '${urgeHeldFixed('whether you logged it the day before')}',
   );
 }

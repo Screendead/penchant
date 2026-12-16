@@ -25,9 +25,6 @@ const int urgeBeforeDayMinUrgeDays = 14;
 /// The smallest difference in the share of days with a use worth showing.
 const double urgeBeforeDayFloor = 0.10;
 
-// The figure `urges`: what the habit's urges came to, for a refusal's words.
-const double _noUrges = 0, _allBecameUse = 1, _someNoted = 2;
-
 /// Per habit, the days ([lateDayOf]) up to [through] holding an urge noted
 /// for it that did not become a use: not one whose outcome is
 /// [UrgeOutcome.hadOne], nor one with an entry of the habit in the
@@ -117,10 +114,6 @@ Link _habit(String id, Set<DateTime> noted, LinkContext c) {
   final double afterShare = sideMean(rows.x, rows.y, 1);
   final double otherShare = sideMean(rows.x, rows.y, 0);
   final bool enough = after >= urgeBeforeDayMinUrgeDays;
-  final bool any = c.streams.urges.any(
-    (UrgeMoment u) =>
-        u.habitId == id && !lateDayOf(u.at).isAfter(startOfDay(c.through)),
-  );
   final Link link = Link(
     test: urgeBeforeDayId,
     habitId: id,
@@ -133,11 +126,7 @@ Link _habit(String id, Set<DateTime> noted, LinkContext c) {
     figures: <String, double>{
       'after': afterShare,
       'other': otherShare,
-      'urges': noted.isNotEmpty
-          ? _someNoted
-          : any
-          ? _allBecameUse
-          : _noUrges,
+      'noted': noted.isEmpty ? 0 : 1,
     },
     refusal: enough ? null : LinkRefusal.tooFewDays,
     checks: <TraceGate>[
@@ -159,10 +148,8 @@ LinkWords urgeBeforeDayWords(Link link, LinkNames names) {
     return LinkWords(
       headline: 'Noted urges and ${names.habit} the next day',
       detail: switch (link.refusal) {
-        LinkRefusal.tooFewDays when link.figures['urges'] == _noUrges =>
-          'no urges noted for it yet',
-        LinkRefusal.tooFewDays when link.figures['urges'] == _allBecameUse =>
-          'every urge noted for it so far became an entry',
+        LinkRefusal.tooFewDays when link.figures['noted'] == 0 =>
+          'no urge noted apart from an entry yet',
         LinkRefusal.tooFewDays => urgeTooFew(
           link,
           rows: 'days since your first noted urge',

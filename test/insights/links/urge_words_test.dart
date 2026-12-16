@@ -1,6 +1,10 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
+import 'package:tracker/formats.dart';
 import 'package:tracker/insights/links/link.dart';
+import 'package:tracker/insights/links/urge_check_in.dart';
 import 'package:tracker/insights/links/urge_links.dart';
 import 'package:tracker/insights/stats.dart';
 
@@ -8,7 +12,12 @@ import 'package:tracker/insights/stats.dart';
 // branch of any comparison's words says why, praises, or counts urges
 // passed, and a refusal for too few days names a count that is short.
 
-const LinkNames _names = (habit: 'Wine', unit: Unit.drink, locale: 'en_US');
+// The locale as the page gives it, for a region that writes 18:45.
+final LinkNames _names = (
+  habit: 'Wine',
+  unit: Unit.drink,
+  locale: localeForFormatting(const <Locale>[Locale('en', 'GB')]),
+);
 
 Link _link(
   LinkTest test, {
@@ -48,9 +57,8 @@ void main() {
     final RegExp count = RegExp(r'(\d+) of (\d+)$');
     for (final LinkTest test in urgeLinkTests) {
       for (final Map<String, double> figures in <Map<String, double>>[
-        const <String, double>{'before': 1125, 'urges': 2},
-        const <String, double>{'urges': 1},
-        const <String, double>{'urges': 0},
+        const <String, double>{'before': 1125, 'noted': 1},
+        const <String, double>{'noted': 0},
       ]) {
         for (final (int units, int exposed) in const <(int, int)>[
           (0, 0),
@@ -79,6 +87,10 @@ void main() {
             expect(words.headline, isNotEmpty, reason: all);
             expect(words.detail, isNotEmpty, reason: all);
             expect(loaded.hasMatch(all), isFalse, reason: all);
+            if (figures.containsKey('before') &&
+                test.id == checkInBeforeUseId) {
+              expect(all, contains('18:45'));
+            }
             if (refusal == LinkRefusal.tooFewDays) {
               if (count.firstMatch(words.detail) case final RegExpMatch m) {
                 expect(

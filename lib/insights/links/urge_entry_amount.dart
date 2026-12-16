@@ -130,8 +130,9 @@ LinkWords urgeEntryAmountWords(Link link, LinkNames names) {
         'with an urge noted.',
     detail:
         'Over ${urgeCount(link.units, locale)} days with an urge noted on an '
-        'entry, ${urgeCount(link.exposed, locale)} of them above your usual, '
-        '${urgeNumber(link.figures['cut']!, locale)} of $maxUrge. '
+        'entry. Your usual first urge is '
+        '${urgeNumber(link.figures['cut']!, locale)} of $maxUrge, and '
+        '${urgeCount(link.exposed, locale)} days were above it. '
         '${urgeHeldFixed('the day before’s total')}',
   );
 }
