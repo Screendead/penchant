@@ -73,6 +73,8 @@ class MoodHistoryPage extends ConsumerStatefulWidget {
   static const String unsynced = 'Not yet synced';
   static const String journalNone =
       'Add a note to a feeling to read it back here.';
+  static const String journalEarlier =
+      'Every note you’ve written, newest first';
 
   static String journalCount(int notes) =>
       '${formatCount(notes)} ${pluralWord(notes, one: 'note', other: 'notes')} '
@@ -171,6 +173,17 @@ class _MoodHistoryPageState extends ConsumerState<MoodHistoryPage> {
                   wash: MoodColors.of(context).family('love').wash,
                   title: MoodHistoryPage.emptyTitle,
                   body: MoodHistoryPage.emptyBody,
+                ),
+                // Notes older than the month stay reachable.
+                DialCard(
+                  children: <Widget>[
+                    CardRow(
+                      label: MoodJournalPage.title,
+                      subtitle: MoodHistoryPage.journalEarlier,
+                      glyph: DialGlyph.right,
+                      onTap: () => MoodJournalPage.open(context),
+                    ),
+                  ],
                 ),
               ]
             : <Widget>[

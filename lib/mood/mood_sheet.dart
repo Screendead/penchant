@@ -379,6 +379,10 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
               child: Padding(
                 padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
                 child: SingleChildScrollView(
+                  // The wheel claims its own touches, so only a drag
+                  // elsewhere drops the keyboard.
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.only(
                     bottom: DialSpace.m + media.padding.bottom,
                   ),
@@ -763,6 +767,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
           focusNode: _noteFocus,
           onChanged: _noteChanged,
           errorText: _noteError,
+          unfocusOnTapOutside: false,
           helperText: !_capture.draft.answered && moodNoteOf(_note.text) != null
               ? MoodSheetCopy.noteWaits
               : null,

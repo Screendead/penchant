@@ -201,7 +201,7 @@ Coach's settings (`coachState.seesMood`, `moodWords`, `coachMoodWords` 1), off b
 is on or while it is on (`coachState` is per account, so a device without the preview can still turn it off). Its words name exactly what goes: for each of the last 14 days with a
 log, the count, mean pleasantness and energy (`lib/mood/mood_point.dart`: a feeling's word's coordinates, else its
 family's; a mixed log the mean of both), up to three vocabulary ids and the share prompted (`coachMoodDays`,
-`lib/train/coach/coach_mood.dart`). Never times, about tags, notes, touches, linked entries, odds or misses. Words 2 will add
+`lib/train/coach/coach_mood.dart`). Never times, about tags, touches, linked entries, odds or misses. Words 2 will add
 what drives it, asked again before it goes.
 
 **Apple Health** (`lib/mood/state_of_mind.dart`, `state_of_mind_sync.dart`, `mood_health_settings.dart`). Settings ›

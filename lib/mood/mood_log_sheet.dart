@@ -288,7 +288,12 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
                     onPressed: _changed && noteError == null
                         ? () => unawaited(_save())
                         : null,
-                    child: const Text(MoodLogSheet.saveLabel),
+                    // At the largest text beside Delete at 320 pt it would
+                    // break mid-word.
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(MoodLogSheet.saveLabel, maxLines: 1),
+                    ),
                   ),
                 ),
               ],

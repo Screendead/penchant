@@ -120,12 +120,15 @@ final List<Mood> _moods = <Mood>[
 
 List<Override> _overrides() => <Override>[
   moodRecordsProvider.overrideWith(
-    (Ref ref, MoodWindow w) => AsyncData<List<Mood>>(
-      <Mood>[
-        for (final Mood m in _moods)
-          if (!m.at.isBefore(w.start) && m.at.isBefore(w.end)) m,
-      ]..sort((Mood a, Mood b) => b.at.compareTo(a.at)),
-    ),
+    // A window past the journal's first never answers, as a slow read would.
+    (Ref ref, MoodWindow w) => w.end.difference(w.start).inDays > 100
+        ? const AsyncLoading<List<Mood>>()
+        : AsyncData<List<Mood>>(
+            <Mood>[
+              for (final Mood m in _moods)
+                if (!m.at.isBefore(w.start) && m.at.isBefore(w.end)) m,
+            ]..sort((Mood a, Mood b) => b.at.compareTo(a.at)),
+          ),
   ),
   viceActivityRangeProvider.overrideWith(
     (Ref ref, ActivityRange r) =>
@@ -186,11 +189,13 @@ void main() {
       if (theme.resolve(brightness) != brightness) continue;
       for (final String scene in <String>[
         'wheel',
+        'wheel-empty',
         'sheet',
         'history',
         'history-rows',
         'journal',
         'journal-search',
+        'journal-earlier',
       ]) {
         testWidgets('renders $scene, ${theme.id} $look', (
           WidgetTester tester,
@@ -224,14 +229,36 @@ void main() {
                   ..._overrides(),
                 ],
                 child: todayApp(frame, switch (scene) {
-                  'wheel' => const Homepage(),
-                  'journal' || 'journal-search' => const MoodJournalPage(),
+                  'wheel' || 'wheel-empty' => const Homepage(),
+                  'journal' ||
+                  'journal-search' ||
+                  'journal-earlier' => const MoodJournalPage(),
                   _ => const MoodHistoryPage(),
                 }),
               ),
             );
             await _settle(tester);
             switch (scene) {
+              case 'wheel-empty':
+                unawaited(showMoodSheet(tester.element(find.byType(Homepage))));
+                await _settle(tester);
+                await tester.ensureVisible(find.byKey(MoodNoteField.fieldKey));
+                await _settle(tester);
+                expect(find.text(MoodNoteField.hint), findsOneWidget);
+              case 'journal-earlier':
+                await tester.scrollUntilVisible(
+                  find.text(MoodJournalPage.earlier),
+                  300,
+                  scrollable: find.byType(Scrollable).first,
+                );
+                await _settle(tester);
+                await tester.tap(find.text(MoodJournalPage.earlier));
+                await _settle(tester);
+                // The wider window is still loading: the page keeps what
+                // it showed, where it was.
+                expect(find.byType(CircularProgressIndicator), findsNothing);
+                expect(find.text(MoodJournalPage.earlier), findsOneWidget);
+                expect(find.textContaining('in the last 90 days'), findsOne);
               case 'wheel':
                 unawaited(showMoodSheet(tester.element(find.byType(Homepage))));
                 await _settle(tester);
@@ -288,7 +315,7 @@ void main() {
                 await _settle(tester);
                 expect(find.textContaining('Lay down'), findsNothing);
             }
-            if (scene.startsWith('journal')) {
+            if (scene == 'journal' || scene == 'journal-search') {
               expect(find.textContaining('A walk at four'), findsOneWidget);
             }
             await _shoot(tester, frame, 'mood-note-$scene-${theme.id}-$look');

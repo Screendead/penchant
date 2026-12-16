@@ -14,6 +14,7 @@ class MoodNoteField extends StatelessWidget {
     this.onChanged,
     this.errorText,
     this.helperText,
+    this.unfocusOnTapOutside = true,
   });
 
   static const Key fieldKey = ValueKey<String>('mood-note');
@@ -25,6 +26,10 @@ class MoodNoteField extends StatelessWidget {
   final String? errorText;
   final String? helperText;
 
+  /// Off on the wheel: dropping the keyboard as a finger lands would slide
+  /// the wheel under it before the lift that picks.
+  final bool unfocusOnTapOutside;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -35,7 +40,9 @@ class MoodNoteField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       onChanged: onChanged,
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
+      onTapOutside: unfocusOnTapOutside
+          ? (_) => FocusScope.of(context).unfocus()
+          : (_) {},
       minLines: 2,
       maxLines: 8,
       maxLength: maxMoodNoteLength,
@@ -56,7 +63,7 @@ class MoodNoteField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: DialTypeScale.body.copyWith(color: dial.muted),
-        hintMaxLines: 2,
+        hintMaxLines: 3,
         errorText: errorText,
         errorMaxLines: 3,
         helperText: helperText,

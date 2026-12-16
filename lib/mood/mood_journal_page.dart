@@ -81,6 +81,9 @@ bool moodJournalMatches(Mood mood, String query, List<Vice> habits) {
 class _MoodJournalPageState extends ConsumerState<MoodJournalPage> {
   final TextEditingController _search = TextEditingController();
   int _days = MoodJournalPage.stepDays;
+  // What the last window held, shown while a wider one loads so "Show
+  // earlier" keeps the page and its scroll.
+  ({int days, List<Mood> all})? _last;
 
   @override
   void dispose() {
@@ -105,9 +108,18 @@ class _MoodJournalPageState extends ConsumerState<MoodJournalPage> {
         ref.watch(viceListProvider).value ?? const <Vice>[];
     final MoodColors moodColors = MoodColors.of(context);
 
+    if (records case AsyncData(value: final List<Mood> all)) {
+      _last = (days: _days, all: all);
+    }
+    final ({int days, List<Mood> all})? held = switch (records) {
+      AsyncData(value: final List<Mood> all) => (days: _days, all: all),
+      AsyncLoading() => _last,
+      _ => null,
+    };
+
     final List<Widget> body;
-    switch (records) {
-      case AsyncData(value: final List<Mood> all):
+    switch ((held, records)) {
+      case ((days: final int days, all: final List<Mood> all), _):
         final List<Mood> noted = <Mood>[
           for (final Mood m in moodLogsOf(all))
             if (m.log?.note != null) m,
@@ -160,7 +172,7 @@ class _MoodJournalPageState extends ConsumerState<MoodJournalPage> {
           CardFoot(
             <String>[
               MoodJournalPage.reach(
-                _days,
+                days,
                 noted.length,
                 found: query.isEmpty ? null : shown.length,
               ),
@@ -184,7 +196,7 @@ class _MoodJournalPageState extends ConsumerState<MoodJournalPage> {
             ),
           ),
         ];
-      case AsyncError():
+      case (_, AsyncError()):
         body = <Widget>[
           const SizedBox(height: DialSpace.l),
           InfoBox(
@@ -216,6 +228,9 @@ class _MoodJournalPageState extends ConsumerState<MoodJournalPage> {
     return switch (daysBetween(startOfDay(day), today)) {
       0 => 'Today',
       1 => 'Yesterday',
+      // As the mood history names its days, with the year once it differs.
+      _ when day.year == today.year =>
+        '${formatWeekdayShort(day)} ${formatShortDay(day)}',
       _ => formatDay(day),
     };
   }
