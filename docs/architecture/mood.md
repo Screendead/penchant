@@ -1,16 +1,15 @@
 # Mood: the record, the vocabulary, the palette, the preview switch
 
-Round 32 (Jack, 2026-12-15; `docs/history/handover-to-2026-12-16.md`, "Round 32"; designs in `docs/design/mood/`, the capture spec is
-`critique.md`'s "Recommendation", the prototype `docs/pitch/round-32/proto-e.html`). Built in stages behind a switch;
-this file covers stage 1's foundation. The wheel, its sheet, prompts, history and the engine read and write through
-what is here.
+Built in stages behind a preview switch. This file covers what is built: the record, vocabulary, palette and switch;
+the wheel and where moods show; prompts; notes; the coach's share; the Insights streams family (stage 2); and Apple
+Health. The designs and the stage 2 and 3 contracts are in `docs/design/mood/`.
 
 **The switch.** Settings › Preview › Mood (`lib/mood/mood_preview_settings.dart`), off by default, this device only
 (`moodPreviewProvider`, `lib/mood/mood_preview.dart`, shared_preferences `preview.mood`; kept across sign-out like the
 theme). Every mood surface watches it and is absent while it is off; it reads false until shared_preferences answer, so a
 consumer watches it rather than reading it once at launch. It hides surfaces only: export, backup, restore,
-account deletion and the server's orphan sweep cover `moods` whatever it says. Jack turns it on on the two household
-phones.
+account deletion and the server's orphan sweep cover `moods` whatever it says, and the coach's mood share (The coach,
+below) keeps sending while it is off.
 
 **The record** (`lib/data/mood.dart`). Collection `moods`, born sealed (`bornSealedCollections`, `moodContentFields`):
 plaintext `ownerID` and `createdAt` (the device clock when logged, so an offline log still matches the window query;
@@ -18,13 +17,14 @@ for an unanswered prompt, when it came) and `sealed`, a field envelope. The serv
 prompt. Inside, `kind` is `log` or `unanswered` (absent reads as a log; a kind this build does not know reads as locked
 and is never resealed).
 - A log (`MoodLog`): `feelings`, up to two, each `family` (always), `strength` 1 to 5 (from a touch's distance from
-  the centre; absent for a pick by keyboard, screen reader or the Watch), `word` (a flat vocabulary id) and `touch`
+  the centre; absent for a pick by keyboard or screen reader), `word` (a flat vocabulary id) and `touch`
   (`{x, y}`, where the finger lifted as a fraction of the wheel's radius, y up, three places); `cantSay` (then no
   feelings); `span` `now` or `today` (Apple Health's momentary emotion and daily mood) with `day` (`yyyy-MM-dd`) for
   `today`, since an evening log after midnight describes the day before; `about`, up to 12 of `work`, `people`,
-  `body`, `food`, `sleep`, `training` and `habit:<vice id>`; `via` (`wheel`, `entrySheet`, `checkIn`, `coachAsked`,
-  `sayItLater`); `prompted`, with `promptKind` (`entry`, `checkIn`, `coach`), `promptedAt` (epoch ms) and `odds` (0 to
-  1, the chance the prompt was shown then; the coach's ask is 1) when asked; `activity`, the habit entry it was made
+  `body`, `food`, `sleep`, `training` and `habit:<vice id>`; `via` (`wheel`, `entrySheet`, `checkIn`); `prompted`, with
+  `promptKind` (`entry`, `checkIn`), `promptedAt` (epoch ms) and `odds` (0 to 1, the chance the prompt was shown then)
+  when asked. The enums also name `via` `coachAsked` and `sayItLater` and `promptKind` `coach`, reserved: nothing in
+  the app or server writes them, and Insights and the history only read them (`streams_from.dart`, `mood_marks.dart`); `activity`, the habit entry it was made
   from; `vocab`, the vocabulary version; `zone`; `note`, what was going on in the person's own words (absent when
   none; Notes, below).
 - An unanswered prompt (`MoodMiss`): `promptKind`, `promptedAt`, `odds`, `zone`.
@@ -114,7 +114,7 @@ then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
   about the day before would sit at the wrong end of it, so neither is a petal: both read in the line under the dial.
 - **The line under the dial** (`MoodDayLine`): the day's last three logs as time, petal and words ("Overall" for the
   day), "+n" for more, or "How you’ve felt" with none; it opens the history on that day. Hidden with the switch.
-- **The mood history** (`lib/mood/mood_history_page.dart`, `/mood`; from the line and from Insights' last card): the
+- **The mood history** (`lib/mood/mood_history_page.dart`, `/mood`; from the line and from a row on Insights' last card): the
   last 30 days from `moodRecordsProvider` (reaching one day past today, placed by `dayKeyOf`). A week strip (petals per
   day; a tap brings that day's list into view), a pleasantness-by-energy map (each feeling at its word's hand-set
   place, else its family's, jittered by its id; the last 7 days full colour, older ones faded; unknown ids and "can't
@@ -139,6 +139,10 @@ then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
   entry's sheet takes the logs the wheel wrote back out if the entry is never recorded, and Undo log takes them too;
   deleting an entry later leaves its feelings, which stay true. The sheet opens the wheel through
   `moodSheetOpenerProvider` (`lib/mood/mood_wheel_seam.dart`), which tests replace.
+- **Placeholder views** (`lib/mood/mood_view_placeholders.dart`): under the history's Journal row, "More views" lists
+  Calendar, Before and after, Your notes and Month in review, each opening a "Coming in a later build" screen that
+  says what it will show (Your notes links to the Journal). Replace a screen with the real view; the "before each
+  habit" section stays.
 
 **Prompts** (`lib/mood/mood_prompts.dart`, settings `lib/mood/mood_prompt_settings.dart`). Under Preview's Mood switch
 while it is on: "At habit logs" every time, about 1 in 3 (drawn afresh at each log, `drawEntryPrompt`) or never
@@ -185,10 +189,6 @@ journal?"). A log may carry `note`, the person's own words, optional and never a
   wheel"). After that it is written when typing pauses (800 ms), when the field is left and at Done, never per
   keystroke. The sheet's scroll view sits above the keyboard's inset. `MoodLogSheet` edits it under "What it was
   about"; Save takes a note-only change.
-- **Placeholder views** (`lib/mood/mood_view_placeholders.dart`): under the history's Journal row, "More views" lists
-  Calendar, Before and after, Your notes and Month in review, each opening a "Coming in a later build" screen that
-  says what it will show (Your notes links to the Journal). Replace a screen with the real view; the "before each
-  habit" section stays.
 - The mood history's rows show its first three lines; a Journal row under the week opens `MoodJournalPage`
   (`lib/mood/mood_journal_page.dart`): every log with a note, newest first by the day it counts on, each with its time,
   feelings, tags and the whole note; a search box matches every word typed against the note, the feelings in words
@@ -206,7 +206,8 @@ is on or while it is on (`coachState` is per account, so a device without the pr
 log, the count, mean pleasantness and energy (`lib/mood/mood_point.dart`: a feeling's word's coordinates, else its
 family's; a mixed log the mean of both), up to three vocabulary ids and the share prompted (`coachMoodDays`,
 `lib/train/coach/coach_mood.dart`). Never times, about tags, touches, linked entries, odds or misses. Words 2 will add
-what drives it, asked again before it goes.
+what drives it, asked again before it goes. The share does not check the preview switch: once on, it keeps sending while the preview is
+off (`lib/train/coach/shares.dart`).
 
 **Insights: the streams family** (stage 2; the contract, with every comparison, is `docs/design/mood/stage-2.md`).
 While the switch is on, Insights compares mood, food, training, weight, urges and check-ins with each habit, both

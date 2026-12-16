@@ -6,8 +6,7 @@ Every journal feature's switch below is on Settings > Claude in your journal (`C
 **Note reader** (`lib/notes/`, off by default; Settings' "Suggest tags from notes", per device, `NoteReaderSetting`,
 which says first what is sent). `noteReaderProvider` is null unless that switch is on, a user is signed in and the
 build is not an emulator build. It calls the callable function `readNote` (cloud_functions) with the note's text
-alone (journal text leaves the device unsealed only here, in the Letter, below, and in Train's coach,
-`training.md`, which sends session notes), and emits each `ReadTag` (`path`, `quote`) whose path
+alone, and emits each `ReadTag` (`path`, `quote`) whose path
 is in the tree and whose quote is in the note. `functions/note_reader.js` asks Claude Haiku 5.5 (thinking off, effort
 low, structured output over the leaf paths of `functions/note_tags.js`, a copy of the Dart tree that a test compares)
 for at most 4 tags of a note of at most 2000 UTF-16 units, drops any it cannot verify, and logs counts and reason
@@ -17,8 +16,16 @@ exchanges; the rule, organization, service account and workspace ids are reposit
 writes to `functions/.env.screendead-vice-tracker` at deploy (unset, it answers `failed-precondition`). Abuse is
 bounded by `maxInstances: 2`, 60 reads a day per uid per instance in memory, and the workspace's spend and rate
 limits in the Claude Console. `functions/tools/note-reader-trial.js` runs 12 made-up notes through the same prompt
-with an API key from the environment. Only an account with a verified email, or with Sign in with Apple, may use Claude (Jack, 2026-11-15:
-"Yes, refuse guests"), here and in the four features below: `claudeAllowedProvider`
+with an API key from the environment.
+
+**What leaves the device unsealed.** Note text goes out in the note reader, the Letter and Train's coach
+(`training.md`, session notes). Tidy my tags sends the person's own tag labels. Ask, the Analyst and Say it send
+habit names (and units), which are sealed everywhere else; Say it also sends the words typed or spoken. Each setting's
+disclosure names what it sends.
+
+**Account gate.** Only an account with a verified email, or with Sign in with Apple, may use Claude; every Claude
+callable in `functions/index.js` applies it (`readNote`, `tidyTags`, `writeWeekly`, `coachTalk`, `askJournal`,
+`writeLetter`, `investigate`, `readEntries`). `claudeAllowedProvider`
 (`lib/account/claude_access.dart`: the profile's `emailVerified` or an `apple.com` provider by `select`, and
 `Account.isGuest`) makes every
 Claude provider null otherwise, and each Settings row is then off with "Add and verify an email address first.",
@@ -40,7 +47,7 @@ colon (`term:x` logs `term`). `functions/tools/follow-up-review.js` runs 40 made
 
 **Tag older notes** (`lib/notes/older_notes*.dart`; round 24). Settings' "Tag older notes" row, usable while the note
 reader's switch is on, opens `OlderNotesPage` (`/settings/older-notes`). It reads the journal once (Insights' range
-read) and offers unlocked entries with a note, newest first, leaving out (and counting) locked entries and entries
+read) and offers unlocked entries with a note, newest first (day notes are never offered), leaving out (and counting) locked entries and entries
 already holding 10 tags. "Read the next 20 notes" sends each note alone through `olderNoteReaderProvider` (the same
 `readNote` call, no follow-up question) one at a time, at most `olderNotesDailyCap` (40) a local day on the device, under
 the function's 60, so new notes can still be read. `OlderNotesRunner` (`olderNotesProvider`) runs the batch outside the
@@ -97,7 +104,10 @@ same checks (`letter_checks.dart`; both test suites run `functions/letter_fixtur
 call outside the page, so a letter finished after leaving it is saved while the app stays open. Letters are the sealed
 kept file `letters` (`keptSealedFilesProvider`, like the experiment plan): period, date written, counts of what was
 sent, sections, suggestions and the withheld count; never the payload; not synced; deletable. "Worth testing" links to
-Insights; starting an experiment from it is not built. Cap 3 a day per uid per instance; logs the reason code and the
+Insights; starting an experiment from it is not built. Cap 3 a day per uid per instance. A refused call (the cap
+included) and a network failure both end in `LetterNotWritten('offline')`, shown as "The letter couldn't be asked
+for. Check your connection."; a refusal, failed checks and a failed save each have their own wording
+(`LetterPage.failedBody`). It logs the reason code and the
 withheld reasons up to any colon. `functions/tools/letter-review.js` writes letters for 5 made-up journals with an API
 key, printing each letter, what was withheld and why, and the seconds taken.
 
@@ -112,8 +122,9 @@ the device; where the locale has no on-device model the microphone is not offere
 the same channel for Train's coach (speech and its talk mode, `training.md`), but Say it offers the microphone on iOS
 only. The words fill
 the field and nothing is sent until Read it. `entryRequest` is the only payload: mode, text (500 or 2000), local now,
-the allowed dates with weekdays, and each unarchived, opened habit as a per-request number (`entryHabits`, never a
-document id) with name and unit words. The callable `readEntries` (`functions/entry_reader.js`: `validInput`, then
+the allowed dates with weekdays, and each unarchived, opened, named habit as a per-request number (`entryHabits`, never a
+document id) with name and unit words: the oldest 50 by creation (`EntryLimits.maxHabits`), so a 51st habit cannot be
+named; archived habits are never sent (Ask, by contrast, sends archived habits, flagged, up to 100). The callable `readEntries` (`functions/entry_reader.js`: `validInput`, then
 Claude Haiku 5.5, thinking off, effort low, structured output whose habit and date are enums of what was sent; SDK 12 s
 or 40 s inside a 50 s function and the app's 55 s) proposes `{habit, amount, date, time, note, tags}`; `checkEntries`
 there and in Dart drops any entry whose habit was not sent, whose amount is not above 0 and at most 1000, whose date was
