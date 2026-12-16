@@ -354,6 +354,17 @@ abstract final class ChapterWords {
       '${b.sure ? 'Changed' : 'Maybe changed'} around ${_date(start, today)}, '
       'give or take ${_giveOrTake(b.giveOrTake)}';
 
+  /// "Began around Aug 31, give or take a week", or Ended, on a chapter's
+  /// own page.
+  static String edge(
+    Boundary b,
+    DateTime at,
+    DateTime today, {
+    required bool began,
+  }) =>
+      '${b.sure ? '' : 'Maybe '}${began ? (b.sure ? 'Began' : 'began') : (b.sure ? 'Ended' : 'ended')} '
+      'around ${_date(at, today)}, give or take ${_giveOrTake(b.giveOrTake)}';
+
   /// Whole above ten, else to one place: "11", "3.4", "6".
   static String amount(double v) {
     final double tenths = (v * 10).round() / 10;

@@ -63,7 +63,6 @@ import 'shell_harness.dart';
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
 final DateTime _today = DateTime(2026, 12, 16);
-final DateTime _now = DateTime(2026, 12, 16, 9, 41);
 
 Vice _habit(String id, String name, Unit unit, int order, {String? many}) =>
     Vice(
@@ -200,8 +199,9 @@ _build() {
     DateTime at(int hour, [int minute = 0]) =>
         DateTime(day.year, day.month, day.day, hour, minute);
     final bool weekend = day.weekday >= DateTime.friday;
-    if (rng.nextDouble() < e.gym / 7)
+    if (rng.nextDouble() < e.gym / 7) {
       journal.add(fakeActivity('gym', 1, at(18)));
+    }
     final int wine = _poisson(rng, e.wine / 7 * (weekend ? 1.6 : 0.55));
     if (wine > 0) journal.add(fakeActivity('wine', wine, at(20, 30)));
     final int coffee = _poisson(rng, e.coffee / 7);
@@ -326,6 +326,7 @@ Future<GlobalKey> _pumpPage(
     ),
   );
   await tester.pump();
+  await tester.pump(const Duration(seconds: 2));
   await tester.pump(const Duration(seconds: 2));
   return frame;
 }

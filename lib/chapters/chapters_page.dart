@@ -11,7 +11,6 @@ import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
-import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
@@ -45,9 +44,6 @@ class ChaptersPage extends ConsumerStatefulWidget {
   static const String steady =
       'Nothing changed enough to start a new chapter: your weeks have held '
       'steady.';
-  static const String offline =
-      'Offline, so this is from what this device has kept, which may not be '
-      'all of your journal.';
   static const String foot =
       'Worked out on this device from your journal; nothing is sent. A '
       'dashed line is a change the data only half supports. It shows what '
@@ -83,7 +79,6 @@ class _ChaptersPageState extends ConsumerState<ChaptersPage>
   @override
   Widget build(BuildContext context) {
     final AsyncValue<ChapterHistory?> chapters = ref.watch(chaptersProvider);
-    final bool offline = ref.watch(offlineProvider).value ?? false;
     final DateTime today = ref.watch(todayProvider);
     final List<Widget> body = switch (chapters) {
       AsyncError() => <Widget>[
@@ -107,7 +102,7 @@ class _ChaptersPageState extends ConsumerState<ChaptersPage>
             body: ChaptersPage.emptyBody(h?.weekly.weeks ?? 0),
           ),
         ],
-      AsyncData(value: final ChapterHistory h) => _timeline(h, today, offline),
+      AsyncData(value: final ChapterHistory h) => _timeline(h, today),
       _ => const <Widget>[_Working()],
     };
     return DialPage(
@@ -117,7 +112,7 @@ class _ChaptersPageState extends ConsumerState<ChaptersPage>
     );
   }
 
-  List<Widget> _timeline(ChapterHistory h, DateTime today, bool offline) {
+  List<Widget> _timeline(ChapterHistory h, DateTime today) {
     final List<Chapter> newestFirst = h.chapters.reversed.toList();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _start(newestFirst.length);
@@ -134,7 +129,6 @@ class _ChaptersPageState extends ConsumerState<ChaptersPage>
     final bool reduced = MediaQuery.disableAnimationsOf(context);
     final int n = newestFirst.length;
     return <Widget>[
-      if (offline) PageFootnote(ChaptersPage.offline),
       const SizedBox(height: DialSpace.l),
       for (int i = 0; i < n; i++)
         _Reveal(
@@ -786,6 +780,7 @@ class _ChapterDetailPageState extends ConsumerState<ChapterDetailPage> {
             decoration: InputDecoration(
               labelText: ChapterDetailPage.nameLabel,
               hintText: ChapterDetailPage.nameHint,
+              hintMaxLines: 2,
               filled: true,
               fillColor: colors.surface2,
               counterText: '',
@@ -795,9 +790,13 @@ class _ChapterDetailPageState extends ConsumerState<ChapterDetailPage> {
             ),
           ),
           if (chapter.opening case final Boundary b)
-            PageFootnote(ChapterWords.boundary(b, chapter.start, today)),
+            PageFootnote(
+              ChapterWords.edge(b, chapter.start, today, began: true),
+            ),
           if (after?.opening case final Boundary b)
-            PageFootnote(ChapterWords.boundary(b, after!.start, today)),
+            PageFootnote(
+              ChapterWords.edge(b, after!.start, today, began: false),
+            ),
           SectionLabel(ChapterDetailPage.levels),
           DialCard(
             children: <Widget>[
