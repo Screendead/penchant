@@ -268,30 +268,35 @@ Against the gates (section 10):
   at 0.40 reaches a third to a half of that once rendered. So stage 2 does not meet Jack's bar; the stage 3 engine
   must.
 
-The full table (`TRUTH_LINKS=wide`: twelve links, four of each strength, as `engine.md` section 2 planted, over the
-fourteen nodes; 100 people per scenario and span; about four and a half minutes on the Mac):
+The full table, rerun after merging master (`TRUTH_LINKS=wide`: twelve links, four of each strength, as `engine.md`
+section 2 planted, over the fourteen nodes; 100 people per scenario and span; about four and a half minutes on the
+Mac). The read-as columns count only links within the engine's reach, so stage 2's are mostly empty:
 
 | Engine | Days | Found at 0.15 | 0.25 | 0.40 | Read as 0.15 | 0.25 | 0.40 | False share | Sign right | Direction right | Lag right or next | No link: people shown any | Per person-year | Driver: false share | Driver: false on driven pairs per person |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Stage 2 family | 90 | 0% | 1% | 1% | 0% | 2% | 0% | 60% | 50% | 50% | 100% | 10% | 0.41 | 56% | 0.05 |
-| Stage 2 family | 180 | 0% | 1% | 3% | 1% | 1% | 43% | 47% | 88% | 100% | 100% | 6% | 0.16 | 50% | 0.01 |
-| Stage 2 family | 365 | 0% | 2% | 2% | 2% | 2% | 0% | 38% | 100% | 83% | 100% | 3% | 0.03 | 57% | 0.01 |
-| Every correlation | 90 | 18% | 33% | 51% | 18% | 55% | 92% | 76% | 95% | 78% | 100% | 100% | 83.3 | 76% | 3.67 |
-| Every correlation | 180 | 19% | 50% | 78% | 45% | 89% | 95% | 69% | 97% | 83% | 100% | 100% | 42.2 | 73% | 5.33 |
-| Every correlation | 365 | 31% | 75% | 96% | 83% | 99% | 100% | 63% | 99% | 85% | 100% | 100% | 23.2 | 68% | 7.76 |
+| Stage 2 family | 90 | 0% | 1% | 1% | 1% | - | - | 71% | 100% | 100% | 100% | 6% | 0.28 | 56% | 0.02 |
+| Stage 2 family | 180 | 1% | 2% | 3% | 3% | - | - | 38% | 100% | 91% | 100% | 10% | 0.22 | 31% | 0.01 |
+| Stage 2 family | 365 | 1% | 3% | 1% | 2% | - | - | 55% | 100% | 100% | 100% | 8% | 0.08 | 42% | 0.02 |
+| Every correlation | 90 | 15% | 33% | 56% | 30% | 69% | 56% | 75% | 95% | 78% | 100% | 100% | 80.2 | 77% | 3.86 |
+| Every correlation | 180 | 24% | 54% | 78% | 56% | 77% | 80% | 69% | 96% | 86% | 100% | 100% | 42.9 | 72% | 5.41 |
+| Every correlation | 365 | 30% | 73% | 95% | 79% | 94% | 98% | 63% | 99% | 84% | 100% | 100% | 22.6 | 68% | 7.74 |
 | Shows nothing | each | 0% | 0% | 0% | 0% | 0% | 0% | none shown | | | | 0% | 0 | none shown | 0 |
 
-Planted 0.15, 0.25 and 0.40 read as 0.07, 0.15 and 0.25 at every span. Stage 2 can express seven of the twelve links
-(five are between two streams, which it never compares). Read with care:
-- Stage 2 shows 10 to 15 findings over 100 people a span, so its false share, sign and direction rest on a handful
-  each (the 43% "read as 0.40" at 180 days is 3 of 7). Its no-link line holds: 10%, 6% and 3%.
-- Stage 2's false findings are each a habit against a stream with no planted link between them (coffee and the
-  next day's kcal, the urge before Wine, Snack and training). Why each arises is inferred, not checked: every node
-  carries over and several share the week, and stage 2 holds the week and the trend but not the other nodes. Holding
-  yesterday's value of every grouped node (section 3) is what variant A adds against that.
-- The every-correlation engine's recovery shows what the rendered streams carry at all: by 365 days nearly every
-  link read as 0.25 or more, at a false share of 63%. A calibrated engine trades part of that recovery for a false
-  share of 0.10; the gap between this row and the gates is the room the stage 3 engine has.
+Planted 0.15, 0.25 and 0.40 read as about 0.07, 0.15 and 0.25 at every span. Stage 2 can express seven of the twelve
+links (five are between two streams, which it never compares). The relative recovery lines this sets, over all
+twelve links (half the every-correlation row): strong 28% at 90 days, 39% at 180, 48% at 365; medium 27% at 180 and
+37% at 365. Over the seven stage 2 can express the lines are 20%, 34% and 45% (strong) and 20% and 29% (medium).
+Read with care:
+- Stage 2 misses every recovery line (1% to 3% found) and the false share at every span (71%, 38%, 55%), and
+  direction at 180 days (91%); it shows 14 to 21 findings over 100 people a span, so those shares rest on a handful
+  each. Its no-link line holds: 6%, 10% and 8%.
+- Stage 2's false findings are each a habit against a stream with no planted link between them (coffee and the day's
+  kcal, Snack and weight, Wine and training). Why each arises is inferred, not checked: every node carries over and
+  several share the week, and stage 2 holds the week and the trend but not the other nodes. Holding yesterday's value
+  of every grouped node (section 3) is what variant A adds against that.
+- The every-correlation engine meets recovery by construction and fails false share, the no-link line and direction
+  at every span. The stage 3 engine must keep half its recovery while cutting the false share from 63% to 75% down to
+  10%.
 
 ## 12. The replay on Jack's data
 
