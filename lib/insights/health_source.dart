@@ -266,6 +266,12 @@ abstract interface class HealthSource {
   /// is unavailable or HealthKit cannot tell.
   Future<HealthRequestStatus> requestStatus();
 
+  /// [requestStatus] for reading workouts alone, which Train's coach needs
+  /// to see training outside the plan. A device can hold a sheet answered for
+  /// the current read types while workouts stay unasked, and then every read
+  /// returns only Penchant's own.
+  Future<HealthRequestStatus> workoutReadStatus();
+
   /// Shows the system's Health sheet for every [HealthMetric]. True once it
   /// completed, which says nothing about what was allowed; false when Health
   /// is unavailable.
@@ -380,6 +386,24 @@ class ChannelHealthSource implements HealthSource {
     } on PlatformException catch (e) {
       if (e.code == 'unavailable') return HealthRequestStatus.unknown;
       rethrow;
+    } on MissingPluginException {
+      return HealthRequestStatus.unknown;
+    }
+    return switch (status) {
+      'shouldRequest' => HealthRequestStatus.shouldRequest,
+      'unnecessary' => HealthRequestStatus.unnecessary,
+      _ => HealthRequestStatus.unknown,
+    };
+  }
+
+  @override
+  Future<HealthRequestStatus> workoutReadStatus() async {
+    if (!_supported) return HealthRequestStatus.unknown;
+    final String? status;
+    try {
+      status = await _channel.invokeMethod<String>('workoutReadStatus');
+    } on PlatformException {
+      return HealthRequestStatus.unknown;
     } on MissingPluginException {
       return HealthRequestStatus.unknown;
     }

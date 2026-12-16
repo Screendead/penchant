@@ -407,6 +407,23 @@ enum HealthChannel {
             }
           }
         }
+      case "workoutReadStatus":
+        // A sheet answered before workouts joined readTypes, or one that
+        // never showed, leaves them unasked: reads then return only
+        // Penchant's own.
+        store.getRequestStatusForAuthorization(toShare: [], read: [HKObjectType.workoutType()]) { status, error in
+          DispatchQueue.main.async {
+            if error != nil {
+              result("unknown")
+              return
+            }
+            switch status {
+            case .shouldRequest: result("shouldRequest")
+            case .unnecessary: result("unnecessary")
+            default: result("unknown")
+            }
+          }
+        }
       case "dailyValues":
         guard let args = call.arguments as? [String: Any],
           let metrics = args["metrics"] as? [String],
@@ -527,10 +544,12 @@ enum HealthChannel {
     }
   }
 
-  // Train's ledger of training outside the plan: each workout that started
-  // in the range, as ["start": ms, "end": ms, "activity": word, "metres"?,
-  // "avgHr"?]. Read on the device; the coach sees it only while Health is
-  // shared with it. Every type read here is already in readTypes.
+  // Train's ledger of training outside the plan: every workout that started
+  // in the range, oldest first, as ["start": ms, "end": ms, "activity": word,
+  // "metres"?, "avgHr"?]. No limit: a capped oldest-first read dropped the
+  // newest, the ones the coach is asked about. Read on the device; the coach
+  // sees it only while Health is shared with it. Every type read here is
+  // already in readTypes.
   private static func workouts(
     from: Int64, to: Int64, completion: @escaping (Result<[[String: Any]], Error>) -> Void
   ) {
@@ -538,7 +557,7 @@ enum HealthChannel {
     let end = Date(timeIntervalSince1970: Double(to) / 1000)
     let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
     let query = HKSampleQuery(
-      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 200,
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: HKObjectQueryNoLimit,
       sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
     ) { _, samples, error in
       if let error {

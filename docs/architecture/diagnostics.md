@@ -39,7 +39,7 @@ Where events come from:
 | health | `lib/insights/health_sync.dart` | each sync (ms, metrics, spans read, store held and kept, whole and changed days, written); a sync that threw (platform code or type); unavailable; store unreadable or not written |
 | scheduler | `lib/train/train_watch.dart` | each scheduling's outcome and counts; platform errors |
 | claude | `lib/account/claude_access.dart` (`callClaude`, every callable) | function, ms, token retry; failure code |
-| coach | `lib/train/coach/talk.dart` | failed turn (failure, ms, trigger); reply refused (server reason); each action not applied (type, reason) |
+| coach | `lib/train/coach/talk.dart`, `lib/train/coach/proactive.dart`, `lib/train/coach/store.dart`, `lib/train/intake/intake_store.dart` | failed turn (failure, ms, trigger); reply refused (server reason); each action not applied (type, reason); each recording of the coach's state at an open, a close or before a message (`coach.open`, a timing: `by`, Health's read `health` and its `rows` and `own`, `fresh` workouts recorded, `stored`, `outcome` written, unchanged or why not, ms); each write of the coach's state (`coach.state.write`, a timing: `outcome` ok, refused, firebase, timeout or threw, with `reason` the refusal or Firebase code, transaction `attempts`, total `ms` to commit, and `readMs` (the server read), `openMs`, `sealMs` summed over attempts, the sealed `bytes`); each edit through the intake store (`coach.edit`, a timing: `outcome` as `IntakeSave`, `waitMs` queued before its drain began, `ms` to its answer, `batch` edits written with it) |
 | writes | `lib/writes/rejected_writes.dart` | refused write (code, created or changed document id, and `when`: `answered` inside the wait, with its collection; `queued`, refused later; `earlierLaunch`, found missing by the launch check); held coach edit refused |
 | sealing | `lib/data/sealed.dart`, `lib/crypto/sealed_files.dart`, `lib/train/coach/store.dart`, `lib/train/kitchen/meal_plan_store.dart`, `lib/household/` | a document that will not open (collection, id, error type), once per listener; the coach state; a plan's ticks; a household document, plan's ticks or summary (never the member's uid); a device file that will not open |
 | insights | `lib/insights/insights_timing.dart` | each stage (name, ms, ok) |
@@ -253,6 +253,12 @@ carry all of it. The probes (`console_probes.dart`, pure functions of a snapshot
   nothing may be listening from Settings; one that never settles is named, as the request then holds none or a
   default. Its parts and sizes, one part, or all of it as JSON. A Full bundle carries the last request a turn
   actually sent (`full.coachRequest`), not this packet.
+- `coach workouts`: Health's workouts as a recording of the coach's state reads them, without recording: the window's start
+  (`workoutsSince`), the read's outcome, its rows and Penchant's own among them (the read has no row limit), whether
+  HealthKit would still ask for a read type (then reads of it return nothing), each row (local start, activity, minutes,
+  own, recorded: yes, own, before the window, empty or no; whether `plannedWorkout` calls it planned), the stored
+  workouts of the last 14 days (id, start, activity, minutes, credit), `takenOverAt`, `closedThrough`, `nextWorkout`,
+  and the last 8 `coach.open` events. It reads Health and the coach state, nothing more.
 - `health coverage`: the sync state, and per measure the days held, first and last, days in the last 28 and 90,
   coverage as a plan reads it, and whether a plan can test it; no values.
 - `events [<area> | all] [<n>]`: the newest n (50) events, of one area or all.

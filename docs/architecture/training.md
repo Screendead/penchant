@@ -600,8 +600,12 @@ undoing writes the event "Undid: ..." that the coach reads next turn. A purchase
 
 **Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Training
 or Coach is an open (Food stays calm, as Today does: `TrainPlace.ofTraining`) (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
-anything to the coach or counts as contact with it: on launch, on resume and at midnight `closeDays` only closes days, so
-that what is owed is true, and a medal it finds waits for a place of training. An open closes the
+anything to the coach or counts as contact with it: on launch, on resume, at midnight and before each turn the person starts `closeDays` only closes days and records Health's new
+workouts, so that what is owed is true and the coach sees a workout that synced while the app stayed open, and a medal it finds waits for a place of training. Before a
+turn the person starts (`refreshForTurn`) it first waits for a recording already in flight, and the whole wait is at most 5 s, so a hung read never holds a message;
+each Health read in a recording gives up after 10 s and each write after 20 s, so none stays in flight. Every recording logs one `coach.open` event (who started it,
+Health's rows and Penchant's own among them, workouts newly recorded, written or why not, ms), and the console's `coach workouts` shows the read
+(`diagnostics.md`). An open closes the
 days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`
 transaction, then, only while "Let the coach run my plan" is on, starts one turn with no words from the person for
 whatever is due (after a session, the week's start, the Sunday-evening verdict, a finished intake, a check-in whose
