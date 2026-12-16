@@ -150,12 +150,17 @@ List<Link> _moments(LinkContext c, String test, {required bool entries}) {
 }
 
 // The days compared for one habit, each with the one moment it gives: on
-// the habit's side ([of]) the log nearest the use, and on the [other] days
-// the moment clear of the habit that is nearest on the clock to a log it is
-// set against. One moment a day on both sides: a day's mean over several
-// logs is steadier than a single log, and the side with fewer logs a day
-// would then be the noisier one, which a fit that gives every day the same
-// weight reads as a difference too often (stage-2-mood.md).
+// the habit's side ([of]) the day's first log that counts, and on the
+// [other] days the moment clear of the habit that is nearest on the clock to
+// a log it is set against.
+//
+// One moment a day on both sides: a day's mean over several logs is steadier
+// than a single log, and the side with fewer logs a day would then be the
+// noisier one, which a fit that gives every day the same weight reads as a
+// difference too often (stage-2-mood.md). The first, because the later ones
+// sit nearer the use: an entry's later logs come after more of the habit,
+// and a prompt answered with the phone in hand for the first glass is the
+// last log before it.
 typedef _Sides = ({
   List<DateTime> span,
   Map<DateTime, _Moment> of,
@@ -171,12 +176,9 @@ _Sides _sidesOf(
   final _Uses uses = _Uses(c, id);
   final List<DateTime> span = habitSpan(c, id);
   _Moment earlier(_Moment a, _Moment b) => a.minute <= b.minute ? a : b;
-  _Moment later(_Moment a, _Moment b) => a.minute >= b.minute ? a : b;
   final Map<DateTime, _Moment> of = <DateTime, _Moment>{};
   for (final DateTime day in span) {
     if (entryLogs != null) {
-      // The day's first entry log: the later ones come after more of the
-      // habit.
       if (uses.untimed.contains(day)) continue;
       if (entryLogs[day] case final List<_Moment> logs) {
         of[day] = logs.reduce(earlier);
@@ -185,7 +187,7 @@ _Sides _sidesOf(
       final Iterable<_Moment> before = (drawn[day] ?? const <_Moment>[]).where(
         (_Moment m) => m.minute < first && m.minute >= first - beforeUseMinutes,
       );
-      if (before.isNotEmpty) of[day] = before.reduce(later);
+      if (before.isNotEmpty) of[day] = before.reduce(earlier);
     }
   }
   final Map<DateTime, _Moment> other = <DateTime, _Moment>{};

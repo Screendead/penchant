@@ -25,21 +25,26 @@ SyntheticPerson _lowerBeforeWine(SyntheticPerson p) => changed(p, (
 });
 
 void main() {
+  // Judged alone this comparison sits not far under the line: on its few
+  // days a difference clear of its noise is mostly over the floor already,
+  // so the share shown a card is measured on enough people to tell it from
+  // one in ten.
   for (final (
         String name,
         int perDay,
+        int people,
         SyntheticPerson Function(SyntheticPerson)? change,
       )
-      in <(String, int, SyntheticPerson Function(SyntheticPerson)?)>[
-        ('the made-up person, three prompts a day', 3, null),
-        ('a prompt an hour', 12, null),
-        ('a prompt an hour and a steeper day', 12, steeperDay),
+      in <(String, int, int, SyntheticPerson Function(SyntheticPerson)?)>[
+        ('the made-up person, three prompts a day', 3, 1500, null),
+        ('a prompt an hour', 12, 1000, null),
+        ('a prompt an hour and a steeper day', 12, 600, steeperDay),
       ]) {
     test('mood in the hours before a habit, with no link: $name', () {
       final NullShares got = nullShares(
         moodBeforeMoment,
         20261222,
-        people: perDay == 12 && change == null ? 1000 : 600,
+        people: people,
         checkInsPerDay: perDay,
         change: change,
       );
@@ -47,7 +52,7 @@ void main() {
       print('before moment, $name: $got');
       expect(got.tested, greaterThanOrEqualTo(2000));
       expect(got.under5, lessThan(under5Line));
-      expect(got.cards, lessThanOrEqualTo(cardLine(got.people)));
+      expect(got.cards, lessThanOrEqualTo(0.1));
     });
   }
 
@@ -65,7 +70,7 @@ void main() {
       );
       // ignore: avoid_print
       print('before moment, -0.3 before Wine, $perDay a day: $got');
-      if (perDay == 12) expect(got.found, greaterThan(0.5));
+      expect(got.found, greaterThan(0.5));
     });
   }
 }

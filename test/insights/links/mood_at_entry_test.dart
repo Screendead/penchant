@@ -35,7 +35,7 @@ void main() {
       print('at entry, $name: $got');
       expect(got.tested, greaterThanOrEqualTo(1900));
       expect(got.under5, lessThan(under5Line));
-      expect(got.cards, lessThanOrEqualTo(cardLine(got.people)));
+      expect(got.cards, lessThanOrEqualTo(0.1));
     });
   }
 

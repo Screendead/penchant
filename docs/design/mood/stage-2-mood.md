@@ -47,8 +47,8 @@ What is built instead asks the same question and fits it as every other day comp
 
 - **Rows are days, each on one side, each giving one moment.**
   - On the habit's side: for `mood.before.moment`, a day with a log at a drawn moment in the 3 hours before the
-    day's first use, and the moment is the last such log; for `mood.at.entry`, a day with an `entry` log of the habit,
-    and the moment is the day's first.
+    day's first use; for `mood.at.entry`, a day with an `entry` log of the habit. The moment is the day's first such
+    log.
   - On the other side: a day of the habit's span with a log at a drawn moment that has none of the habit yet that
     day and none in the 3 hours after it, within 90 minutes on the clock of a log on the habit's side on a day
     within 14 days either way. The moment is the one nearest on the clock to such a log.
@@ -59,7 +59,7 @@ What is built instead asks the same question and fits it as every other day comp
   varying within enough periods of a span of several.
 - A day whose times were caught up later gives no moment on either side: when its uses came is not known.
 
-Three choices inside that, each with its reason:
+Four choices inside that, each with its reason:
 
 - **No moment after a use that day counts as "that hour otherwise".** The contract excludes only a moment with a use
   in the 3 hours after it. A check-in an hour after a glass would then stand for an evening without one, and a
@@ -70,30 +70,29 @@ Three choices inside that, each with its reason:
   steadier than an entry's single log, and the side with fewer logs a day is the noisier one, which a fit giving
   every day the same weight reads as a difference too often. `mood.at.entry` with day means, a prompt an hour, 1,000
   people: 6.4% (pleasantness) and 6.7% (energy) under 0.05. With one moment a day, the same people: 5.4% and 5.2%.
+- **The first log of the day's, not the last.** The later ones sit nearer the use. An entry's later logs come after
+  more of the habit. And a prompt drawn within the hour and answered with the phone in hand for the first glass
+  passes as a drawn moment (the contract's 60 minutes) and is the last log before that glass: a moment the person
+  chose. Taking the first does not favour it; it does not remove it either, when it is the only log in the 3 hours.
+  The made-up person's feeling at such a moment is drawn like any other, so no simulation here shows what that
+  selection does on a real journal.
 - **The day before's use is held.** Use comes in runs and mood carries over from day to day; the contract's other
   same-day comparisons hold it for the same reason.
 
-`mood.at.entry` reads the day's first entry log because the later ones come after more of the habit. Its words still
-say only how the person feels as they log it.
+The words of `mood.at.entry` still say only how the person feels as they log the habit.
 
-## 3. Departure: the bounds the simulations assert
+## 3. Departure: one bound the simulations assert
 
-- The share of p-values under 0.05 is asserted under 0.07, the bound `link_family_null_test.dart` puts on the same
-  share, not 0.06. On 2,000 to 4,000 p-values a share of exactly 0.05 can measure close to 0.06, and a bound on the
-  measurement's own edge could fail on another machine over the last digit of a logarithm. Every measured share
-  below is at or under 0.06.
-- The share of people shown a card is asserted at 0.10 flat for the three day comparisons, which measure under 0.02.
-  For the two moment comparisons it is asserted at 0.10 plus twice the sampling error of a share on that many
-  people (`cardLine`). Judged alone, a comparison whose p-values are exact and whose findings all clear the floor is
-  shown to one person in ten: Benjamini-Hochberg at 0.10 over one person's four links rejects for one in ten, the
-  line itself. The moment comparisons are near that, since on their few days a difference clear of its noise is
-  mostly over the floor already. Their shares scatter around the line, and one case below reads 10.7% on 600 people.
-  Judged with the rest of the piece, as the page judges them, the share of people shown any card is 4% (section 5).
+The share of p-values under 0.05 is asserted under 0.07, the bound `link_family_null_test.dart` puts on the same
+share, not the brief's "about 0.06". On 2,000 to 6,000 p-values a share of exactly 0.05 can measure close to 0.06,
+and a bound on the measurement's own edge could fail on another machine over the last digit of a logarithm. Every
+share the committed tests measure is under 0.06. The share of people shown a card is asserted at the contract's
+0.10.
 
 ## 4. Figures: no link
 
 Every card is false. "Under 0.05" is the share of the comparison's p-values; "a card" is the share of people the
-comparison shows one when its links are judged alone. Seeds were fixed before the first run.
+comparison shows one when its links are judged alone. These are what the committed tests print.
 
 | Comparison | Case | People | P-values | Under 0.05 | A card |
 |---|---|---|---|---|---|
@@ -103,9 +102,9 @@ comparison shows one when its links are judged alone. Seeds were fixed before th
 | | A stronger week | 500 | 2,000 | 3.9% | 0.4% |
 | `mood.before.day` | The made-up person | 600 | 2,400 | 5.0% | 0.8% |
 | | A stronger week | 600 | 2,400 | 4.9% | 0.2% |
-| `mood.before.moment` | The made-up person, three prompts a day | 600 | 2,400 | 5.1% | 10.7% |
-| | A prompt an hour | 1,000 | 4,000 | 6.0% | 7.3% |
-| | A prompt an hour and a steeper day (another 0.6 down from 09:00 to 21:00, both subjects) | 600 | 2,400 | 6.0% | 7.5% |
+| `mood.before.moment` | The made-up person, three prompts a day | 1,500 | 6,000 | 5.0% | 8.4% |
+| | A prompt an hour | 1,000 | 4,000 | 5.8% | 6.4% |
+| | A prompt an hour and a steeper day (another 0.6 down from 09:00 to 21:00, both subjects) | 600 | 2,400 | 5.9% | 5.7% |
 | `mood.at.entry` | The made-up person, three prompts a day | 1,000 | 2,000 | 5.1% | 7.2% |
 | | A prompt an hour | 1,000 | 2,000 | 5.1% | 8.0% |
 | | A prompt an hour and a steeper day | 1,000 | 2,000 | 5.3% | 7.5% |
@@ -113,9 +112,29 @@ comparison shows one when its links are judged alone. Seeds were fixed before th
 The week is the confound of the day comparisons, the time of day (with Wine in the evening and energy falling
 through the day) that of the moment comparisons, and the made-up person carries both.
 
-`mood.before.moment` with a prompt an hour is the highest. A separate run of that case on 2,000 other people (8,000
-p-values) gave 5.5%: pleasantness 5.0%, energy 5.8%. No cause was found for the excess in energy; it is recorded
-here as measured.
+**How the moment comparisons' figures were reached.** The seeds were fixed before the first run and never changed.
+The people counts of `mood.before.moment` were raised after it, and its design changed twice on what was measured:
+
+| `mood.before.moment` as it stood | Three prompts a day | A prompt an hour | And a steeper day |
+|---|---|---|---|
+| The last log before the use; 500 people each | 5.3% under 0.05, 9.6% a card | 6.3%, 8.6% | 6.0%, 7.8% |
+| With the day before's use held; 600, 1,000 and 600 people | 5.1%, 10.7% | 6.0%, 7.3% | 6.0%, 7.5% |
+| With the first log (as built); the same people | 5.2%, 9.0% | 5.8%, 6.4% | 5.9%, 5.7% |
+
+The 10.7% is over the contract's line. Judged alone, a comparison whose p-values are exact and whose findings all
+clear the floor is shown to one person in ten, the line itself (Benjamini-Hochberg at 0.10 over one person's four
+links rejects for one in ten), and the moment comparisons are close to that case: on their few days a difference
+clear of its noise is mostly over the floor already. So the reading was checked on more people before anything was
+concluded, with a seed and a count fixed beforehand, on the comparison as built:
+
+| Case | People | P-values | Under 0.05 | Under 0.025 | Under 0.01 | A card |
+|---|---|---|---|---|---|---|
+| `mood.before.moment`, three prompts a day | 3,000 | 12,000 | 4.9% | 2.5% | 1.1% | 8.6% |
+| `mood.before.moment`, a prompt an hour | 2,000 | 8,000 | 5.1% | 2.6% | 1.1% | 6.4% |
+| `mood.at.entry`, three prompts a day | 3,000 | 6,000 | 5.3% | 2.8% | 1.2% | 7.4% |
+
+The p-values are near exact down the tail the family's step reads, and the share shown a card is under the line. The
+test of the three-prompt case now runs on 1,500 people so that its reading can be told from one in ten.
 
 ## 5. Figures: a planted link
 
@@ -129,7 +148,7 @@ Each on Wine and pleasantness, judged among all five mood comparisons as the pag
 | | 0.2 less pleasant for each glass | 150 | 77% |
 | `mood.before.day` | 0.3 less pleasant the day before a day with Wine | 200 | 100% |
 | `mood.before.moment` | 0.3 less pleasant in the 3 hours before the first glass, three prompts a day | 150 | 81% |
-| | The same, a prompt an hour | 150 | 100% |
+| | The same, a prompt an hour | 150 | 99% |
 | `mood.at.entry` | 0.3 more pleasant on Wine's entries, three prompts a day | 200 | 77.5% |
 
 Wine's days differ by a glass or two between a lighter and a heavier one, so 0.1 a glass sits at the floor and is
@@ -139,9 +158,10 @@ On the made-up person `mood.before.moment` has its days at three prompts a day, 
 With fewer prompts or fewer days it refuses with its count, as the contract expects.
 
 **The piece whole.** The loop of `link_family_null_test.dart` with only this piece registered (200 people, 3,600
-p-values; run by hand to read the figures, which the test prints only when it fails): 5.0% under 0.05, and 8 people
-(4%) shown any card, 10 cards in all (`mood.before.moment` 5, `mood.at.entry` 2, `mood.after.use` 2,
-`mood.before.day` 1).
+p-values; run by hand to read the figures, which the test prints only when it fails): 4.9% under 0.05, and 11 people
+(5.5%) shown any card, 13 cards in all (`mood.before.moment` 8, `mood.at.entry` 2, `mood.after.use` 2,
+`mood.before.day` 1). When the three pieces land together and that test is over its line, `mood.before.moment` is
+the first of this piece's comparisons to look at.
 
 ## 6. What the contract still says
 

@@ -82,15 +82,6 @@ typedef NullShares = ({double under5, double cards, int tested, int people});
 /// measure it by.
 const double under5Line = 0.07;
 
-/// The family's line, one person in ten shown a card, with the sampling
-/// error of a share measured on [people]. A comparison judged alone, with
-/// exact p-values and no finding under its floor, sits at the line itself
-/// (Benjamini-Hochberg at 0.10 over one person's few links rejects for one
-/// person in ten), so a bound at 0.10 flat would fail it half the time for
-/// nothing. The moment comparisons are such: with their few days, any
-/// difference clear of its noise is over the floor.
-double cardLine(int people) => 0.1 + 2 * sqrt(0.1 * 0.9 / people);
-
 /// [test] alone on [people] made-up people with no link: the share of its
 /// p-values under 0.05, and the share of people it shows a card once its
 /// links are judged as a family.
