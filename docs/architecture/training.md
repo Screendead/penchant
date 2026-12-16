@@ -518,7 +518,7 @@ cursor and a peak label (the bucket holding the workout's highest reading shows 
 2026-12-08). For a session that happened, other than a snack, the device finds the Health workout that started on its
 planned day, no later than 30 minutes after the log was saved, nearest the plan's length (`workouts` in
 `HealthChannel.swift`, which also finds the Watch's workouts), reads its heart rate minute by minute
-(`heartRateByMinute`, at most 600 minutes) and counts each minute's mean against the target of the step its middle
+(`heartRateSeries`) and counts each minute's mean against the target of the step its middle
 falls in, timing the plan from the workout's start up to its first untimed step. `SessionHeart` (minutes, mean and
 peak bpm, minutes below, in and above) is stored on the sealed log under `hr` with one-letter keys (`fitsSealedLog`
 skips one that would not fit). `SessionHeartFill` (kept alive by `MyApp`, iOS only, only while the journal key exists)
