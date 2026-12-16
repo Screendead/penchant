@@ -72,8 +72,16 @@ final class HealthWriter {
     HKQuantitySample(type: HKQuantityType(id), quantity: HKQuantity(unit: unit, doubleValue: v), start: s, end: e)
   }
 
+  // Sleep intervals written so far and coming next, for the self-check below.
+  private var nights: [(Date, Date)] = []
+
   private func q(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ v: Double, _ s: Date, _ e: Date, _ key: String, now: Date) async throws {
     guard e <= now, v > 0 else { return }
+    // Awake-only samples must never fall inside a night.
+    if key == "steps" || key == "dayHeartRate" || key.hasPrefix("workout"),
+       nights.contains(where: { $0.0 < max(e, s.addingTimeInterval(1)) && s < $0.1 }) {
+      counts["overlapsNight", default: 0] += 1
+    }
     try await add(quantity(id, unit, v, s, e), key)
   }
 
@@ -94,26 +102,46 @@ final class HealthWriter {
     let m = plan.midnight
     let weekend = plan.weekday == 1 || plan.weekday == 7
 
+    // The night that started yesterday evening ends this morning; the next
+    // starts tonight. Everything awake (steps, daytime heart rate, workouts)
+    // stays between them.
+    let night = sleep(p, plan, bad: prevPlan.bad)
+    let tonight = sleep(p, DayPlan(daysAgo: plan.daysAgo - 1, midnight: Calendar.current.date(byAdding: .day, value: 1, to: m)!,
+                                   weekday: 0, bad: false, travel: false, inGap: false, workouts: []), bad: plan.bad)
+    let wake = night.end
+    nights = [(night.start, night.end), (tonight.start, tonight.end)]
+    let awakeFrom = wake.addingTimeInterval(600)
+    let awakeTo = tonight.start.addingTimeInterval(-600)
+    let awakeHours = max(0, awakeTo.timeIntervalSince(awakeFrom) / 3600)
+    func awakeAt(_ fraction: Double) -> Date { awakeFrom.addingTimeInterval(fraction * awakeHours * 3600) }
+
     // Workouts first: the cumulative types below leave their intervals to them.
     var spans: [(Date, Date)] = []
     var workoutSteps = 0.0
     for w in plan.workouts {
-      let s = at(m, w.startHour)
+      var s = at(m, w.startHour)
+      if s < wake.addingTimeInterval(1800) { s = wake.addingTimeInterval(1800 + r.range(0, 1200)) }
       let e = s.addingTimeInterval(w.minutes * 60)
-      guard e <= now else { continue }
+      guard e <= now, e <= awakeTo, !spans.contains(where: { $0.0 < e && s < $0.1 }) else { continue }
       spans.append((s, e))
+      if nights.contains(where: { $0.0 < e && s < $0.1 }) { counts["overlapsNight", default: 0] += 1 }
       workoutSteps += try await workout(p, w, s, e, &r)
     }
 
     // Steps, distance and active energy by hour, clipped around workouts.
-    let weights: [Double] = [0.3, 1.6, 1.0, 0.6, 0.7, 1.4, 1.2, 0.6, 0.6, 0.8, 1.5, 1.3, 0.9, 0.7, 0.5, 0.3]  // 07:00-22:00
+    // 06:00-01:00, renormalised over the part of each hour spent awake.
+    let weights: [Double] = [0.2, 0.3, 1.6, 1.0, 0.6, 0.7, 1.4, 1.2, 0.6, 0.6, 0.8, 1.5, 1.3, 0.9, 0.7, 0.5, 0.3, 0.2, 0.1]
+    func slot(_ i: Int) -> [(Date, Date)] {
+      let a = max(at(m, Double(6 + i)), awakeFrom), b = min(at(m, Double(7 + i)), awakeTo)
+      return b.timeIntervalSince(a) >= 60 ? [(a, b)] : []
+    }
+    func awakeShare(_ i: Int) -> Double { slot(i).reduce(0) { $0 + $1.1.timeIntervalSince($1.0) / 3600 } }
     var target = max(800, r.normal(p.steps * (weekend ? 0.85 : 1) * (plan.travel ? 1.25 : 1), p.stepsSD))
     target = max(target * 0.4, target - workoutSteps)
-    let wsum = weights.reduce(0, +)
+    let wsum = weights.indices.reduce(0) { $0 + weights[$1] * awakeShare($1) }
     for (i, w) in weights.enumerated() {
-      let hourSteps = target * w / wsum * r.range(0.6, 1.4)
-      let slotStart = at(m, Double(7 + i))
-      let slotEnd = slotStart.addingTimeInterval(3600)
+      let hourSteps = target * w / max(wsum, 0.1) * r.range(0.6, 1.4)
+      for (slotStart, slotEnd) in slot(i) {
       for (s, e) in clip(slotStart, slotEnd, spans) {
         let frac = e.timeIntervalSince(s) / 3600
         let steps = (hourSteps * frac).rounded()
@@ -121,13 +149,10 @@ final class HealthWriter {
         try await q(.distanceWalkingRunning, .meter(), (steps * r.range(0.68, 0.78)).rounded(), s, e, "distanceWalkingRunning", now: now)
         try await q(.activeEnergyBurned, .kilocalorie(), ((steps * 0.04 + 6 * frac) * 10).rounded() / 10, s, e, "activeEnergy", now: now)
       }
+      }
     }
 
-    // The night that started yesterday evening ends this morning.
-    let night = sleep(p, plan, bad: prevPlan.bad)
-    var wake = at(m, 7.5)
-    if let night, night.end <= now {
-      wake = night.end
+    if night.end <= now {
       for seg in night.segments {
         try await add(HKCategorySample(type: HKCategoryType(.sleepAnalysis), value: seg.value.rawValue, start: seg.start, end: seg.end), "sleep")
       }
@@ -156,27 +181,27 @@ final class HealthWriter {
     }
 
     // Resting heart rate, worse after a bad day or night.
-    let yesterdayBad = night?.bad ?? false
+    let yesterdayBad = night.bad
     let rhr = p.restingHR + (yesterdayBad ? r.range(5, 9) : 0) + r.normal(0, 1.5)
     let rhrAt = wake.addingTimeInterval(3600)
     try await q(.restingHeartRate, bpm, rhr.rounded(), rhrAt, rhrAt, "restingHeartRate", now: now)
 
     // Daytime heart rate, outside workouts.
     for _ in 0..<8 {
-      let t = at(m, r.range(8, 22))
+      let t = awakeAt(r.range(0.05, 0.97))
       if spans.contains(where: { $0.0 <= t && t < $0.1 }) { continue }
-      try await q(.heartRate, bpm, max(rhr + 5, r.normal(rhr + 18, 8)).rounded(), t, t, "heartRate", now: now)
+      try await q(.heartRate, bpm, max(rhr + 5, r.normal(rhr + 18, 8)).rounded(), t, t, "dayHeartRate", now: now)
     }
 
     if let bm = p.bodyMass, plan.daysAgo % bm.everyDays == 0 {
       let dayIndex = Double(p.days - 1 - plan.daysAgo)
       let kg = bm.start + bm.perDay * dayIndex + r.normal(0, 0.25)
-      let t = at(m, 7.4 + r.range(0, 0.4))
+      let t = wake.addingTimeInterval(r.range(900, 2400))
       try await q(.bodyMass, .gramUnit(with: .kilo), (kg * 10).rounded() / 10, t, t, "bodyMass", now: now)
     }
 
     if r.chance(p.mindfulRate) {
-      let s = at(m, r.chance(0.5) ? 7.25 : 21.5)
+      let s = r.chance(0.5) ? wake.addingTimeInterval(r.range(600, 1800)) : awakeTo.addingTimeInterval(-r.range(1800, 3600))
       let e = s.addingTimeInterval(r.range(8, 20).rounded() * 60)
       if e <= now {
         try await add(HKCategorySample(type: HKCategoryType(.mindfulSession), value: HKCategoryValue.notApplicable.rawValue, start: s, end: e), "mindful")
@@ -278,17 +303,18 @@ final class HealthWriter {
   // The night that started the evening before plan's day, staged in ~90 minute
   // cycles: deep early, REM late, brief wakes between cycles, longer ones on a
   // bad night.
-  private func sleep(_ p: Persona, _ plan: DayPlan, bad: Bool) -> Night? {
+  private func sleep(_ p: Persona, _ plan: DayPlan, bad: Bool) -> Night {
     let prev = Calendar.current.date(byAdding: .day, value: -1, to: plan.midnight)!
     let prevWeekday = Calendar.current.component(.weekday, from: prev)
     var n = Rng("\(p.id)/night/\(plan.daysAgo)")
     let weekendNight = prevWeekday == 6 || prevWeekday == 7
+    let broken = bad && p.badNights
     let bedHour = n.normal(p.bedtime + (weekendNight ? 0.5 : 0) + (bad && p.id == "sam" ? 0.6 : 0), p.bedtimeSD)
     var target: Double
     if p.id == "sam" {
       target = bad ? n.range(5.4, 5.9) : n.range(5.8, 6.5)
     } else {
-      target = max(4.0, n.normal(p.sleepHours - (bad ? 0.4 : 0), p.sleepSD))
+      target = max(4.0, n.normal(p.sleepHours - (broken ? 0.4 : 0), p.sleepSD))
     }
     target *= 3600
     let start = prev.addingTimeInterval(bedHour * 3600)
@@ -299,7 +325,7 @@ final class HealthWriter {
       segs.append(Segment(start: t, end: e, value: v))
       t = e
     }
-    put(.awake, n.range(4, bad ? 30 : 15))
+    put(.awake, n.range(4, broken ? 30 : 15))
     var asleep = 0.0
     var cycle = 0
     while asleep < target {
@@ -313,7 +339,7 @@ final class HealthWriter {
         asleep += m * 60
       }
       if asleep < target {
-        if bad && n.chance(0.5) { put(.awake, n.range(10, 35)) } else if n.chance(0.35) { put(.awake, n.range(1, 5)) }
+        if broken && n.chance(0.5) { put(.awake, n.range(10, 35)) } else if n.chance(0.35) { put(.awake, n.range(1, 5)) }
       }
       cycle += 1
     }

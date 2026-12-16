@@ -51,6 +51,7 @@ final class SeedRun: ObservableObject {
     let now = Date()
     log("seeding \(id) days=\(persona.days)")
     var summary: [String] = ["persona=\(id)", "days=\(persona.days)"]
+    if personas[id] == nil { summary.append("profile=default") }
     var failed: [String] = []
     let t0 = Date()
 

@@ -27,6 +27,9 @@ struct Persona {
   // The chance a given day is a bad one: a broken night with low HRV (sam), or
   // a worse resting heart rate and HRV (marcus).
   var badDayRate = 0.0
+  // Whether a bad day also breaks the night that follows (sam), or only shows
+  // in resting heart rate and HRV (marcus).
+  var badNights = true
   // Days ago, inclusive, with no Health data at all (a Watch left in a drawer).
   var gap: ClosedRange<Int>? = nil
   var bodyMass: (start: Double, perDay: Double, everyDays: Int)? = nil
@@ -125,7 +128,7 @@ let personas: [String: Persona] = {
     bedtimeSD: 1.4, restingHR: 65, hrv: 42, mindfulRate: 0.7, calendar: .therapy))
   all.append(Persona(
     id: "marcus", days: 60, steps: 7000, stepsSD: 2000, sleepHours: 6.8, sleepSD: 0.5, bedtime: 23.25,
-    bedtimeSD: 0.5, restingHR: 60, hrv: 52, badDayRate: 0.22, calendar: .travel,
+    bedtimeSD: 0.5, restingHR: 60, hrv: 52, badDayRate: 0.22, badNights: false, calendar: .travel,
     workouts: { wd, r in wd == 1 ? [walk(&r, at: 10, 30, 50)] : [] }))
   all.append(Persona(
     id: "chris", days: 300, steps: 7500, stepsSD: 1600, sleepHours: 7.1, sleepSD: 0.5, bedtime: 23.0,
