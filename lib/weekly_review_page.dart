@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:tracker/call_it/call_it_section.dart';
 import 'package:tracker/claude/claude_working.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/unit.dart';
@@ -96,6 +97,7 @@ class WeeklyReviewPage extends ConsumerWidget {
     return CardPage(
       title: title,
       children: <Widget>[
+        const CallItSection(),
         ...switch (review) {
           AsyncData(:final WeeklyReview value) when vices != null => <Widget>[
             CardFoot(span(value.week)),

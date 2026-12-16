@@ -305,3 +305,11 @@ comparison of the page's family
 is timed with `insightsStage` and joins `InsightsRecorder.alongside` (the streams family never does: it has its own
 step and its own key in the trace). The recorder is only ever written: the engine
 never reads it, and `test/insights/insights_trace_test.dart` compares a traced report with an untraced one.
+
+**Call it** (`lib/call_it/`; Settings › Preview › Call it, off by default). On the weekly review the person guesses
+next week's total for each habit and for training sessions: a central guess and a range (`range_control.dart`).
+Finished weeks are scored against the journal's week totals (`call_scoring.dart`): which way the guesses lean and how
+often the ranges hold, worded only after enough weeks. Calls live only on the device, in the kept sealed file
+`call-it` (`keptForUser`, `callsVersion` 1), so iOS emptying Caches never loses them; sign-out and deletion clear it
+with the other sealed files. Backup, restore and export do not carry it yet: the backup file (`BackupFile.version`
+2) holds Firestore collections only.
