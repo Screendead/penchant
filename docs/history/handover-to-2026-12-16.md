@@ -1707,7 +1707,7 @@ behind its own off-by-default switch in Settings' Claude group. None has met the
 `functions/tools/weekly-words-trial.js`, `ask-journal-trial.js` (40 questions; Haiku first, Sonnet only if Haiku
 misreads) and `follow-up-review.js` (40 notes, his review of what it asks before he switches it on), each with
 `ANTHROPIC_API_KEY` in his own terminal. Workspace limits he set: Haiku 60 and Sonnet 10 requests a minute, spend
-$200 a month. Open with Jack (Claude's recommendation, not decided): spend limit near $10, and the Claude callables
+[amount] a month. Open with Jack (Claude's recommendation, not decided): spend limit near [amount], and the Claude callables
 refusing guest accounts, since any signed-in guest can call them and App Check is not enforced. Short of the
 mock-ups: the weekly paragraph gets most new findings as a count only (their lines carry Health amounts, which
 never leave the device), and Ask's Insights hand-off is generic.
@@ -1729,7 +1729,7 @@ Round 20 (`docs/pitch/round-20/what-happened/pitch.html`,
 https://claude.ai/artifact/XgwhCLdR4JzTQmBpC7dCZA), all four picked by Jack on 2026-11-15: "Take all 4
 recommendations; but the time of that notification should be user-configurable." Built (CLAUDE.md: What was going
 on?, Note reader, Day notes, Heavy-day prompt). Jack's trial of Claude on the 12 notes: all answered, median 1.2 s,
-slowest 2.6 s. He set a $5 a month spend limit and 10 Haiku requests a minute on the workspace, and allowed device
+slowest 2.6 s. He set a [amount] a month spend limit and 10 Haiku requests a minute on the workspace, and allowed device
 installs of the build with day notes. Not yet proven: the live token exchange from the deployed function (the
 federation rule's project field was left blank), whether the deploy account may make `readNote` publicly invocable,
 the notification on a device, and tag labels on a 390 pt phone. A follow-up worth pitching: Insights reading day-note

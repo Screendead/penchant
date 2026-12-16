@@ -26,9 +26,10 @@ down the debt, then build from `ideas/`.
 
 ## Now
 
-- Open pull requests: none (2026-12-16).
-- Jack's iPhone and Mac: last recorded install is build 2996 (`master` at #498, mood stage 2 and the mood note).
-  Nothing records #499 to #528 as installed.
+- Open pull requests: the product docs (#532) until merged (2026-12-16).
+- Jack's iPhone and Mac: build 3112 (`master` at #528: the five round 34 demos, the mood view placeholders, the hidden
+  mood-at-entry card), installed 2026-12-16.
+- A simulated user acceptance test is running on three local simulators; its catalogue goes in `docs/uat/`.
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
@@ -36,8 +37,8 @@ down the debt, then build from `ideas/`.
 
 ## Next
 
-1. **Install `master` on Jack's iPhone and Mac** [Mac]. No Firestore shape or key change since build 2996, so no ask
-   (`CLAUDE.md`, "Devices follow master"). Then the second person's iPhone, once Xcode is signed in again.
+1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
+   Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
 2. **Backup version 3** [cloud]. Add a device-files section to the backup, so chapter names (#504) and Call it's
    calls (#503) go through backup, restore and export. `BackupFile.version` to 3, `docs/backup-format.md` updated,
    and a restore test under a new key. Spec: Jack's round 34 answers ("Kept storage"; backup, restore and export:
@@ -62,7 +63,7 @@ down the debt, then build from `ideas/`.
 8. **Insights sources that waited on a paid Apple team** [Mac]. Decided (Jack, 2026-11-08: "add them all"; weather:
    round 18 `weather` C), and nothing waits on the signing team since 2026-12-10. Each starts with a signing probe:
    Focus, Apple Music listening (MusicKit), Journaling Suggestions, weather through WeatherKit. Build them into the
-   engine stage 3 leaves. Background: `ideas/insights/more-data-sources.md`.
+   engine stage 3 leaves. Background: `ideas/paid-team/more-data-sources.md`. Assumes the paid team exists (the old file said so on 2026-12-10); if not, it goes back to set aside.
 9. **Pitch the open calls** [local] under Waiting on Jack, on a new page. First read `dailyOrphanCleanup`'s
    recent dry-run logs (read-only `gcloud logging read`, allowed by `CLAUDE.md`).
 10. **Design the coach's own research** [local]. Jack asked for it on 2026-12-10 ("I know that's a big ask to be

@@ -1,89 +1,103 @@
 # Product ideas backlog
 
-What is worth building between today's app and a paid release, as of 2026-11-03, for the positioning Jack chose: a
-neutral journal for seeing trends and learning about yourself (C15–C19 in `docs/history/handover-to-2026-12-16.md`). Each subdirectory is one
-stage of the roadmap, and each file is one idea. Unlike `tech-debt/`, these files are pitches: what the idea is, why
-it matters (with evidence), then either the options with one recommendation (always Claude's, never a decision) or,
-where Jack has decided, the decision with its date and call id. Each ends with the effort, the revenue impact, what
-it depends on (often a `tech-debt/` file), and whether it needs a call from Jack. An idea marked **Needs Jack: yes**
-goes to him as a pitch before anything is built on it; one marked **no** can be built as written.
+What is still worth building in Penchant, as of 2026-12-16. Penchant is a personal app: Jack uses it, and so does the
+second person in his household. Jack decided on 2026-11-06 (`r2-privacy`): "I'm not actually going to put it on the
+App Store; it's just for me." So the stages below rank ideas by what they give the two people using it. Store, legal
+and payment work is parked until and unless Jack decides to sell. Security and data-safety work stays active, since
+the journal holds real, sensitive data either way.
+
+Each subdirectory is one stage, and each file is one idea. Unlike `tech-debt/`, these files are pitches: what the idea
+is, why it matters (with evidence), then either the options with one recommendation (always Claude's, never a
+decision) or, where Jack has decided, the decision with its date and call id. Each ends with the effort, the revenue
+impact (it only matters if he sells), what it depends on, and whether it needs a call from Jack. An idea marked
+**Needs Jack: yes** goes to him as a pitch before anything is built on it; one marked **no** can be built as written.
 
 The backlog burns down by deletion. When an idea ships, its file and its line below go in the PR that ships it. When
-Jack rejects one, its file goes too, and `HANDOVER.md` ("Set aside, with reasons") records why. Each deletion fixes
-the counts. The evidence behind the market and platform claims is in [market-scan.md](market-scan.md).
+Jack rejects one, or it becomes moot, its file goes too, and "Set aside, with reasons" below records why. Each
+deletion fixes the counts. The evidence behind the market and platform claims is in [market-scan.md](market-scan.md).
 
 **Stages** (one directory each):
 
-- **Release blocker:** the app cannot be submitted, or should not reach strangers, without it.
-- **v1 must-have:** ships in 1.0, because App Review and the first users judge the app on it.
-- **Insights:** the journal's point. What cannot be backfilled (detail, triggers) is captured from 1.0; the analysis,
-  Health and Calendar were planned as Pro in 1.1 (now built free, below), and read history from before they were
-  switched on.
-- **Monetisation:** the one-time Pro unlock, in 1.1.
-- **Growth / later:** after 1.1.
+- **Next** (`next/`): worth building now for the two people using it.
+- **Later** (`later/`): useful, but nobody is waiting on it.
+- **Waits on a paid Apple team** (`paid-team/`): needs a capability the free signing team cannot sign. Jack is not
+  getting a paid team for now.
+- **Only if selling** (`only-if-selling/`): store listing, legal pages, age rating, purchases, the paywall line.
+  Parked with the reason in each file's Priority line; decisions already made stay recorded in them.
 
 Effort runs S, M, L, XL.
 
-**21 ideas: 7 release blockers, 2 v1 must-haves, 6 insights, 3 monetisation, 3 growth/later. None needs a call from
-Jack.** What this rework removed is under "Set aside, with reasons" in `HANDOVER.md`.
+**15 ideas: 2 next, 3 later, 1 waits on a paid Apple team, 9 only if selling. None needs a call from Jack; two need a
+console step or a paid team from him.**
 
-Each list is in the recommended build order.
+## Build order (Claude's recommendation, not a decision)
 
-## Release blockers (7)
+1. [Keep journal content out of crash reports](next/crash-reports-carry-no-content.md). S. Data safety: an
+   exception's message can carry decrypted text to Crashlytics today.
+2. [Harden the backend: budget alerts left](next/backend-hardening.md). S. Jack's console step; App Check is
+   enforced since 2026-12-11.
+3. [Finish an entry's detail: its own cost, a duration, who with, and triggers that follow the person](later/entry-detail-left.md).
+   S each. Free-text trigger counts first.
+4. [Read the calendar on the device: the Mac's comparison, and findings without Health](later/calendar-integration.md). M.
+5. [Add a discreet mode: a neutral widget and an alternate icon](later/discreet-mode.md). S. Decided free
+   (`r2-applock`); worth building only if either person wants it.
 
-- [Position the app as a neutral journal for learning about yourself](release-blockers/positioning-and-target-user.md). S. Decided (C15)
-- [Keep the framing neutral, rate the app 18+, and show a disclaimer](release-blockers/neutral-framing-and-age-rating.md). S. Decided (C16, `r2-age`)
-- [Harden the backend before strangers can install the app](release-blockers/backend-hardening.md). M, App Check built, waiting on Jack's console steps (in the file); bounded activity queries and App Check wiring built in #55
-- [Publish a privacy policy, App Privacy labels and the Health, Calendar, Reminders and location disclosures](release-blockers/privacy-policy-and-labels.md). M. No policy for now (`r2-privacy`)
-- [Build the Support, About and legal pages the listing and Settings point to](release-blockers/support-about-and-legal-pages.md). S. Waits on a release
-- [Frame the store screenshots and add the Mac set](release-blockers/store-icon-and-screenshots.md). S
-- [Ship a signed iOS build through TestFlight, then the store](release-blockers/ios-release-pipeline-and-testflight.md). L. Decided (C6, `r2-testflight`); blocked on the paid team
+## Next (2)
 
-## v1 must-haves (2)
+- [Keep journal content out of crash reports](next/crash-reports-carry-no-content.md). S
+- [Harden the backend: budget alerts left](next/backend-hardening.md). S. Needs Jack's console step
 
-- [Add only content-free product analytics, if any](v1-must-haves/crash-reporting-and-analytics.md). S. Decided (`r10-analytics` A: none beyond Crashlytics)
-- [Ship macOS as a full target on the same App Store record](v1-must-haves/macos-target.md). L. Decided (C6, `r2-mac`)
+## Later (3)
 
-## Insights (6)
+- [Finish an entry's detail: its own cost, a duration, who with, and triggers that follow the person](later/entry-detail-left.md). S each. Decided (`r2-data-model`, C18)
+- [Read the calendar on the device to see which events come before use](later/calendar-integration.md): the Mac and the no-Health run left. M
+- [Add a discreet mode: a neutral widget and an alternate icon](later/discreet-mode.md). S. Decided (`r2-applock`)
 
-- [Log each entry at maximum granularity, and grow the data model without breaking old clients](insights/granular-logging-and-data-model.md). M, 1.0. Decided (B, 2026-11-06); `amount`, `category` and `triggers` shipped
-- [Decide which trend views are Pro](insights/trend-views.md). S, 1.1 Pro
-- [Build an on-device insights engine that separates vices and refuses to report noise](insights/insights-engine.md). XL, 1.1 Pro
-- [Read Apple Health, including years of history, to see what follows each vice](insights/apple-health-correlation.md). L, 1.1 Pro
-- [Read the calendar on the device to see which events come before use](insights/calendar-integration.md): iOS and its first comparison built; macOS, the other features and trigger suggestions left. M, 1.1 Pro
-- [Feed the insights engine from more sources on the device](insights/more-data-sources.md). M each. Jack: add them all (2026-11-08)
+## Waits on a paid Apple team (1)
 
-## Monetisation (3)
+- [Feed the insights engine from more sources on the device](paid-team/more-data-sources.md): Journaling Suggestions,
+  Music, Weather, Screen Time, Spending and Focus left; every unblocked source is built. M each
 
-- [Sell the insights once: free journal in 1.0, a one-time Pro unlock in 1.1](monetisation/business-model-and-paywall.md). M. Decided (C17, `r2-pro`)
-- [Add purchase, restore and an entitlement check behind one provider](monetisation/iap-and-entitlements.md). M. Decided (`r2-billing`)
-- [Let users name their own units and set a cost per unit, for spend](monetisation/units-and-cost-per-unit.md). M
+## Only if selling (9)
 
-## Growth / later (3)
+In the order they would go if Jack decided to sell:
 
-- [Log from the home screen, the Mac menu bar, Siri and Shortcuts](growth-later/widgets-and-shortcuts.md). XL
-- [Add an app lock and a discreet mode for people journaling sensitive habits](growth-later/app-lock-and-discreet-mode.md). S. Decided (`r2-applock`)
-- [Let a vice carry an optional goal, never a required one](growth-later/optional-goals-and-limits.md). M
+- [Position the app as a neutral journal for learning about yourself](only-if-selling/positioning-and-target-user.md). S. Decided (C15)
+- [Keep the framing neutral, rate the app 18+, and show a disclaimer](only-if-selling/neutral-framing-and-age-rating.md). S. Decided (C16, `r2-age`)
+- [Publish a privacy policy, App Privacy labels and the Health, Calendar, Reminders and location disclosures](only-if-selling/privacy-policy-and-labels.md). M. No policy for now (`r2-privacy`)
+- [Build the Support, About and legal pages the listing and Settings point to](only-if-selling/support-about-and-legal-pages.md). S
+- [Frame the store screenshots and add the Mac set](only-if-selling/store-icon-and-screenshots.md). S
+- [Ship a signed iOS build through TestFlight, then the store](only-if-selling/ios-release-pipeline-and-testflight.md). L. Decided (C6, `r2-testflight`); needs the paid team
+- [Sell the insights once: a one-time Pro unlock](only-if-selling/business-model-and-paywall.md). M. Decided (C17, `r2-pro`)
+- [Add purchase, restore and an entitlement check behind one provider](only-if-selling/iap-and-entitlements.md). M. Decided (`r2-billing`)
+- [Decide which trend views are Pro](only-if-selling/trend-views.md). S. Every view is built free
 
 ## Where the path stands
 
-The decided calls are C6, C15–C19 and the round-2 to round-10 calls in `docs/history/handover-to-2026-12-16.md`. Built: the Day Dial Today, the
-one-tap log, trigger tagging, the decimal amount and vice category, guest start, Crashlytics, the macOS target, the Mac
-menu bar and end-to-end encryption of the journal (its open follow-ups are in `docs/history/handover-to-2026-12-16.md`). Left, in Claude's order:
+Built since the backlog was written on 2026-11-03, and removed from it: the on-device insights engine (with
+self-experiments), Apple Health with its history and write-through, the unblocked extra sources, Calendar and
+Reminders on iOS, trend views, units and cost per unit with spend, a habit's optional line (the goals idea), widgets,
+Control Centre controls, Siri and Shortcuts, the Mac target with its menu bar, the app lock, Crashlytics, end-to-end
+encryption, and most of the entry detail. How each works is in `docs/architecture/`.
 
-1. **The rest of 1.0's capture:** the context fields and the detail sheet after a tap
-   ([granular logging](insights/granular-logging-and-data-model.md)), then the free trend views.
-2. **Insights, built free now** (Jack, 2026-11-08: "build it free for me, we can paywall later"; `docs/history/handover-to-2026-12-16.md` queue
-   item 7): the on-device insights engine, Apple Health with its history, Calendar, the weekly review and trend
-   overlays ship unlocked. Pro as one StoreKit 2 purchase waits until he decides to sell.
-3. **Soon** (Jack, 2026-11-07): widgets, Control Centre controls, Siri and Shortcuts through App Intents; where they
-   stand is `docs/history/handover-to-2026-12-16.md` queue item 6.
-4. **Store material, once there is a paid Apple team** (none for now, `docs/history/handover-to-2026-12-16.md`): screenshots, the support and
-   legal pages, 18+, TestFlight, then the store. The privacy policy waits until and unless Jack
-   decides to sell (`r2-privacy`).
-5. **Later:** self-experiments (randomised n-of-1 tests of a found association), optional goals, and import from other
-   journals.
+The decided calls are in `HANDOVER.md` (rounds 1 to 34). Those that shaped this backlog: C6, C15–C19, `r2-privacy`,
+`r2-age`, `r2-pro`, `r2-billing`, `r2-testflight`, `r2-applock`, `r2-data-model`, `r4-vice-cap`, `r10-analytics`.
 
-Decided and recorded in `docs/history/handover-to-2026-12-16.md`: end-to-end encryption, the daily reminder, 18+, the Mac, Pro at $24.99, StoreKit
-2, TestFlight on production, guests, presets, triggers, Today, the icon, app lock free, no privacy policy for now, no
-analytics beyond Crashlytics.
+## Set aside, with reasons
+
+- **Content-free product analytics beyond Crashlytics** (was `v1-must-haves/crash-reporting-and-analytics.md`): moot.
+  Jack chose none beyond Crashlytics (`r10-analytics` A, 2026-11-08), and the only reason to add events was pricing a
+  Pro unlock. Comes back only with a decision to sell.
+- **A Mac App Store listing and universal purchase** (the distribution part of the macOS target idea): moot without a
+  store. The Mac app itself is built and in use.
+- **A cap on the number of habits** (`r4-vice-cap`, Jack, 2026-11-06: none): with two users, a cap protects nothing.
+- **A separate beta Firebase project for TestFlight** (`r2-testflight`, Jack, 2026-11-06: production, no beta
+  project).
+- **Pooled models across users** (option D of the insights engine): needs data to leave the device, against C15.
+- **Unit conversion** between units, mg and standard drinks (option C of units and cost): rules differ by country and
+  edge toward medical claims.
+- **Recently played music through MediaPlayer's `lastPlayedDate`**: keeps each song's last play only, not a history;
+  not worth building (`paid-team/more-data-sources.md`).
+- **Harm-reduction framing, and the moderation, alcohol-only and quit-counter positionings** (C15, C16): the app is a
+  neutral journal. Goals survive as a habit's optional line, now built.
+- **Android, the web app and PR previews** (C6, C11): removed 2026-11-03; re-add only on a new call.
