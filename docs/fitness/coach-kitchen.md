@@ -241,8 +241,7 @@ cover them.
 
 ## In a household
 
-Jack chose (2026-12-13) two accounts paired in person that share one kitchen and one plan
-(`docs/design/household.md`, option A). The shared copies are not these documents with a new field: they live at
+Two accounts paired in person share one kitchen and one plan (`docs/design/household.md`, option A). The shared copies are not these documents with a new field: they live at
 `households/{hid}/kitchenItems/{id}` and `households/{hid}/mealPlans/{yyyy-MM-dd}`, holding the same sealed bodies
 (`KitchenItem`, `MealPlan`) under the household key, with the document's full path as the seal context, beside a
 plaintext `rev` (rises by one each write), `createdAt` (a plan's is its Monday) and `updatedAt`; no `ownerID`.
@@ -262,10 +261,11 @@ person's own stores whatever the household (a leaver's copy goes there).
 request's `household` without it, and `cooked` or a plan's household fields (`partnerKcal`, `portions`, `cook`) as
 `needs_update`, so the function deploys before the app. An app with `train8` in no household is offered nothing of the
 household's: its tools (`TOOLS8H`, `TOOLS8` with the household's `set_meal_plan` and `cooked`), the kitchen guide's
-household part come only with a request that carries `household`. Buying and the budget stay
-each person's own: a household turn's `kitchen` carries the sender's `currency`, `buying` and `budget` beside their
-`targets`, and the kitchen-only, prices and budget checks run on the shared plan against the shared kitchen after each
-person's day is checked. One budget for the household is not built. A household of one (waiting for the
+household part come only with a request that carries `household`. Buying and the budget are the household's (Buying
+and the budget, above; `lib/train/coach/talk.dart` reads them from `householdFoodProvider`): a household turn's
+`kitchen` carries the household's `buying` and `budget`, the budget's `currency` (else the sender's device region's)
+and the sender's `targets`, and the kitchen-only, prices and budget checks run on the shared plan against the shared
+kitchen after each person's day is checked. A household of one (waiting for the
 second member, or after the other left) is a kitchen of one to the coach: its documents, sent as `kitchen.items` and
 `kitchen.plans`, no `household`.
 
@@ -346,8 +346,7 @@ the member who did not plan it is the other's target).
 
 ## Children (train9)
 
-From Jack's approval of 2026-12-13 ("go ahead and do the remaining things you outlined, as well as your
-recommendations"): a profile for each child the household cooks for, shared by both members, holding what their
+A profile for each child the household cooks for, shared by both members, holding what their
 clinician decided; the plan feeds them by hard filters on both sides, and a breastfeeding parent who cut out dairy eats
 milk-free. The coach never sets or advances a milk-ladder step, nor suggests whether a parent should cut out dairy:
 there is no tool for either. The evidence is `evidence.md` §6.6.
@@ -356,8 +355,7 @@ there is no tool for either. The evidence is `evidence.md` §6.6.
 "The app plans from what you tell it; your child's dietitian decides reintroduction." Each child is a `Dependent`
 (`lib/train/kitchen/dependent.dart`, the only guard): a name or label, the date of birth, whether the plan feeds them
 (`eats`, on by default), their snacks a day while it does (`snacks`, 0, 1 or 2; unset, 2 from 12 months and none
-before, by NHS weaning advice: from 12 months three meals and maybe two healthy snacks; Jack, 2026-12-13: "Child meal
-plans should be configurable either way") and whether the coach is told their name (`nameToCoach`, off by default); allergies (cow's milk
+before, by NHS weaning advice: from 12 months three meals and maybe two healthy snacks) and whether the coach is told their name (`nameToCoach`, off by default); allergies (cow's milk
 protein first, with how it shows as told, IgE, non-IgE or not sure, and other words for milk to watch for; others by
 name), "may contain" (avoid, fine, ask me), soya and baked milk (allowed, not allowed, not said), the milk-ladder step
 the parent reports with its date and who set it, notes from their clinician, the main milk (breast milk, formula with its
@@ -370,7 +368,8 @@ backup, restore, export, deletion and the orphan sweep cover it. In a household:
 (`HouseholdShelf.dependents`), the same body under the household key, `rev`-checked like a kitchen item, member-only;
 moved to a fresh key with the other shelves, copied into the leaver's own account with the kitchen, carried by the
 backup and landed in the restored account's own `dependents`. `dependentStoreProvider` follows the household as the
-kitchen's store does. Joining does not bring a personal child in, as it brings no kitchen in yet.
+kitchen's store does. Joining brings a member's own children in with their kitchen (`household.md`, Bringing an
+existing single-account kitchen in; `lib/household/household_bring_in.dart`).
 
 **The request** (`train9`, sent beside `train8`; the server refuses `dependents`, a stored plan's child fields and a
 summary's `diet.dairyFree` without it, and `children`/`childOnly` in set_meal_plan as `needs_update`):

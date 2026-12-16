@@ -37,8 +37,8 @@ class BackupCopy {
       'your account. You choose where it goes: Files, iCloud Drive or any '
       'folder. Nothing is kept anywhere else.';
   static const String keyLine =
-      'It opens only with your recovery key, in Settings > Account > '
-      'Recovery key. Without that key the file is useless, to anyone.';
+      'It opens only with your recovery key, in Settings > Privacy and '
+      'data > Recovery key. Without that key the file is useless, to anyone.';
   static const String notInIt =
       'Not in it: the photos you sent your coach, and what stays on this '
       'device, such as Health values, places, an experiment plan and letters.';
@@ -55,7 +55,8 @@ class BackupCopy {
       "wouldn't be in the backup. Connect to the internet, then try again.";
   static const String selfCheckFailed =
       "The new backup didn't open with this device's recovery key, so it "
-      "wasn't offered for saving. Check Settings > Account > Recovery key.";
+      "wasn't offered for saving. Check Settings > Privacy and data > "
+      'Recovery key.';
   static String saveFailed(String reason) => "Couldn't save a backup. $reason";
 
   static const String restoreSection = 'Restore';
@@ -144,8 +145,8 @@ class BackupCopy {
       '${formatCount(n)} ${pluralWord(n, one: 'document', other: 'documents')} '
       'had fields this version no longer uses; those fields were left out.';
   static const String newKeyNote =
-      'This account keeps its own recovery key, in Settings > Account > '
-      "Recovery key. The backup's key opens only the backup: save this "
+      'This account keeps its own recovery key, in Settings > Privacy and '
+      "data > Recovery key. The backup's key opens only the backup: save this "
       "account's key, then save a new backup.";
   static const String done = 'Done';
 
@@ -245,7 +246,7 @@ Widget _errorText(BuildContext context, String text) => Padding(
   ),
 );
 
-/// Settings > Account > Backup: save one, or restore one.
+/// Settings > Privacy and data > Backup: save one, or restore one.
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
 

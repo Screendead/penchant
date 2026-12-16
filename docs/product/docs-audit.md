@@ -405,22 +405,22 @@ Each item gives the doc's claim, then what the code does, with evidence.
 
 - (fixed) `training.md` (Food page): "Three views. Day, Trends, Saved foods". The Food place has six tabs: Day, Meals,
   Kitchen, Spend, Trends, Saved foods (`lib/train/food/ui/food_page.dart:40-46`).
-- `coach-kitchen.md` (The coach in a household): buying level and budget "stay each person's own", and one household
+- (fixed) `coach-kitchen.md` (The coach in a household): buying level and budget "stay each person's own", and one household
   budget "is not built". The household shares food settings (`lib/train/kitchen/food_budget_provider.dart:17-23`;
   `lib/train/coach/actions.dart:2407`), as the doc's own Buying section says.
-- `coach-kitchen.md` (Children): "Joining does not bring a personal child in". The bring-in reads children
+- (fixed) `coach-kitchen.md` (Children): "Joining does not bring a personal child in". The bring-in reads children
   (`lib/household/household_bring_in.dart:70`).
-- `coach-food-photos.md` (intro): coach state version 3. It is 6 (`lib/train/coach/coach_state.dart:29`).
-- `coach-food-photos.md` (The Food page): describes a route reached from Plan's "Eating to match" card. Food is now a
+- (fixed) `coach-food-photos.md` (intro): coach state version 3. It is 6 (`lib/train/coach/coach_state.dart:29`).
+- (fixed) `coach-food-photos.md` (The Food page): describes a route reached from Plan's "Eating to match" card. Food is now a
   place in the shell (`lib/train/food/ui/food_page.dart:40-46`; `lib/homepage.dart:150`).
-- `coach-food-photos.md` (A cooked batch): "no released build sends train10". Master sends it
+- (fixed) `coach-food-photos.md` (A cooked batch): "no released build sends train10". Master sends it
   (`lib/train/coach/turn.dart:51`) and the server offers the tool (`functions/coach_talk.js:578`).
-- `household.md` (What is built): the bring-in merge is "not built", and the coach's kitchen writes "do not yet" pass
+- (fixed) `household.md` (What is built): the bring-in merge is "not built", and the coach's kitchen writes "do not yet" pass
   the revision. Both are built (`lib/household/household_bring_in.dart:380`;
   `lib/train/coach/kitchen_apply.dart:154,437`).
-- `household.md` (What Jack would see): the plan shows both people's portions. Not built (no portion display in
+- (fixed) `household.md` (What Jack would see): the plan shows both people's portions. Not built (no portion display in
   `lib/train/kitchen/ui/meals_page.dart`).
-- The Meals tab's empty text says "Your coach plans it from Sunday", but no rule makes the coach plan meals unasked
+- (fixed) The Meals tab's empty text says "Your coach plans it from Sunday", but no rule makes the coach plan meals unasked
   (`functions/coach/brief.js:715` is the training week). A user-facing promise the app does not keep.
 
 ### Mood
@@ -443,7 +443,7 @@ Each item gives the doc's claim, then what the code does, with evidence.
 
 - (fixed) `sealing-and-backup.md:82` places Backup at Settings > Account > Backup. It is on the main Settings page under
   Privacy and data (`lib/settings.dart:416-421`).
-- **App copy bug:** the backup page tells the person to find Settings > Account > Recovery key
+- (fixed) **App copy bug:** the backup page tells the person to find Settings > Account > Recovery key
   (`lib/backup/backup_page.dart:40,58,147`). The row is under Settings > Privacy and data (`lib/settings.dart:422-427`);
   the Account page has no such row.
 - **App copy gap:** the backup page says a backup holds habits, entries, day notes, urges and check-ins

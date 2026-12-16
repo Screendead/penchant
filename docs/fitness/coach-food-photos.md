@@ -2,8 +2,9 @@
 
 An extension of `coach-contract.md`, with the same rules: the device and the server both check, code does the
 arithmetic, and everything stored is sealed. The app sends the capability `train3` beside `train2`; without it the
-server offers and accepts none of this, so the server deploys before the app. `coachStateVersion` is 3: an older
-build would drop `foods` and `album` on its next write, so it shows the state and never writes it.
+server offers and accepts none of this, so the server deploys before the app. `foods` and `album` raised
+`coachStateVersion` to 3 (it is now 6, `lib/train/coach/coach_state.dart`): a build that reads a higher version than its
+own shows the state and never writes it, so an older build cannot drop them.
 
 ## Photos
 
@@ -180,7 +181,7 @@ bring the kitchen guide, so the ingredients leave the kitchen (`kitchen_use`) in
 Food page mark a batch, say what it made and list what went in; a weightless one shows its serving's figures and has
 no figures page or counts, both being in g.
 
-**In a household** (Jack, 2026-12-14), `save_batch` saves to the household's `batches` shelf (`data-model.md`,
+**In a household**, `save_batch` saves to the household's `batches` shelf (`data-model.md`,
 Households), sealed under the household key, never the coach state: both members see it in Saved foods (marked
 "household batch"; deleting it deletes it for both; it has no figures page or counts there, its coach saving it again to
 correct it), and both coaches get it among the request's `foods` and log portions of it by name. One saved under the name
@@ -188,7 +189,7 @@ of one already there replaces it at its id. A member's labels stay their own. Th
 stock (food guide): `kitchen_add` under its name with its cooked weight, and `kitchen_use` of each portion logged; the results of `save_batch`
 and of a portion's `log_meal` say so while the turn has a kitchen, and a message naming a saved batch brings the kitchen
 guide with the kitchen list. No
-new capability: it ships under `train10`, which no released build sends yet.
+new capability: it ships under `train10`, which the app sends (`lib/train/coach/turn.dart`).
 
 ## The food log
 
@@ -209,9 +210,18 @@ be read within 3 s. `e<n>` is given per request, oldest first; the device keeps 
 
 ## The Food page
 
-Route `/train/food`, from Plan's "Eating to match" card and Today. It lists and edits; adding food is the Log button's
-Food and the coach (Jack, 2026-12-11, round 27 call 1B). A day at a time: energy, protein against the meal guide's
-range, the other label nutrients, then vitamins and minerals against reference intakes, each with how much of the day
-is known; the day's meals, each opening its one editor (`changeMealFood`), where an amount can be changed or the meal
-deleted; trends over 7, 30 and 90 days for any nutrient; and saved foods, whose figures can be read and corrected.
+`FoodPage` (`lib/train/food/ui/food_page.dart`) is the Food place in the shell (`showPlace`, `TrainPlace.food`); Today's
+day line opens it on a day (`FoodPage.open`), and `/train/food` shows the same page as a route. It lists and edits;
+adding food is the Log button's Food and the coach. Six tabs (`FoodTab`):
+
+- **Day**: a day at a time: energy, protein against the meal guide's range, the other label nutrients, then vitamins
+  and minerals against reference intakes, each with how much of the day is known; the day's meals, each opening its
+  one editor (`changeMealFood`), where an amount can be changed or the meal deleted; and, once Train is set up, the
+  "Eating to match" row (`EatingPage`).
+- **Meals**: the coach's meal plan for this week and next (`MealsView`, `coach-kitchen.md`).
+- **Kitchen**: the kitchen list (`coach-kitchen.md`).
+- **Spend**: the food shops logged, typed or read from a receipt (`lib/train/food/spend/`; `data-model.md`, Food spend).
+- **Trends**: any nutrient over 7, 30 and 90 days, with the eating clock row.
+- **Saved foods**: the saved foods, whose figures can be read and corrected.
+
 An estimate is always marked as one. Reference intakes and their source are in `evidence.md`.

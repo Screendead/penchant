@@ -278,7 +278,9 @@ members), so coming back brings in what they added in between; a child the house
 partner's, copied out on leaving) is not brought as a second profile. It runs by itself (`householdBringInProvider`, on open
 and resume, never while a move is due), so the "Bring your kitchen in?" page stays skipped. Kitchen items whose names
 match one already in the household (case and plural folded, same unit) are kept once with the household's amount,
-since both people photographed the same fridge. The person's own documents are never changed by it: leaving without
+since both people photographed the same fridge. Their own saved batches (a coach-state food with `batch`, never a
+label) go to the `batches` shelf at an id derived from when each was saved; one whose name the household already holds
+keeps the household's. The person's own documents are never changed by it: leaving without
 a copy finds them as they were; leaving with one writes each brought-in document back over the own document it came
 from, and deletes an own kitchen item the household no longer holds; own children are never deleted. A restore lands
 them the same way. The joiner's own meal plan stays personal; the household's plan starts from the creator's current
@@ -341,22 +343,21 @@ conflict by offering a swap for one portion.
 
 1. Settings > Household: "Share a kitchen with someone you live with. Your coaches plan meals for you both. Your
    journal, habits, weight and training stay yours." Button: Start a household.
-2. "Bring your kitchen in?" (only if he has one): 23 items, Bring them / Start empty.
-3. A large QR with the 32-character code under it, a 15-minute countdown, "Send code instead" (makes a 24-hour code
+2. A large QR with the 32-character code under it, a 15-minute countdown, "Send code instead" (makes a 24-hour code
    for the share sheet) and "Waiting for them to scan."
-4. When the other phone joins: "Joined." The other person's chosen name appears once their summary arrives.
-5. "What you share" with the three switches, each with its plain words, then Done.
+3. When the other phone joins: "Joined." The other person's chosen name appears once their summary arrives.
+4. "What you share" with the three switches, each with its plain words, then Done.
 
 **On the other phone**
 
 1. Settings > Household: Join a household. The camera opens with a frame; "Type the code instead" under it.
 2. After the scan: "Join this household?" with what joining means in one line, Join / Cancel.
-3. "Bring your kitchen in?" with the merge count ("31 in the household, 23 here, 9 already there").
-4. "What you share" with the same three switches. Done.
+3. "What you share" with the same three switches. Done.
 
 **After**: Settings > Household lists the members, the three switches, "Pair a device again" (for a new journal key),
-and Leave household (with "Keep a copy of the kitchen and plan" checked). The kitchen and the week's plan show both
-people's portions; each person's Coach page plans for both.
+and Leave household (with "Keep a copy of the kitchen and plan" checked). Each person's own kitchen comes into the
+household by itself (Bringing an existing single-account kitchen in). Each person's coach plans for both; the plan
+shows the children's portions, not each adult's.
 
 ## Build (A, engineer-days)
 
@@ -396,14 +397,14 @@ B adds 3 to 4 days; C saves about 3.
   account is in a household and whether its key opens here; `kitchenStoreProvider` and `mealPlanStoreProvider` follow
   it, so the kitchen and plan screens and the coach's kitchen tools read and write the household's documents while the
   account is in one. A write carries the `rev` of the copy it was made from and is refused when the stored one
-  differs, not written over the other member's change; the kitchen page passes it, the coach's kitchen writes do not
-  yet and fall back to the `rev` the store's listener last delivered.
+  differs, not written over the other member's change; the kitchen page and the coach's kitchen writes
+  (`lib/train/coach/kitchen_apply.dart`, `baseRev` on each item and plan write) pass it.
 - Tests (`test/household/`): the service and the seam over an in-memory store that refuses what the rules refuse, and
   each write's key set against the rules' lists.
 - The pages (`lib/household/ui/`, `test/household/household_pairing_test.dart`, stills in
   `docs/pitch/round-29/household/`): Settings > Household in each state, Start, the QR and code with its countdown and
   "Send code instead", the iPhone's camera scan (`ios/Runner/HouseholdScanChannel.swift`) or the typed code, "Join this
-  household?", "Bring your kitchen in?" (waiting on the merge), the three switches with their words
+  household?", the three switches with their words
   (`householdShareWords`, kept in the sealed training profile), pairing a device again, and leaving with a copy.
 
 - The coach's side (`docs/fitness/coach-kitchen.md`, "The coach in a household"): each member's summary under their
@@ -432,7 +433,14 @@ B adds 3 to 4 days; C saves about 3.
   they'll cook it and who made it, and what to use first; either member sets who cooks, the stored `cook` the coach
   also writes and sees.
 
-Not built: the merge behind "Bring your kitchen in?" and "Start again" after an unwanted join. Not proven: no pairing has
+- Bringing a kitchen in (`lib/household/household_bring_in.dart`, run by `householdBringInProvider` on open and
+  resume): each member's own kitchen items, children and saved batches, merged as "Bringing an existing single-account
+  kitchen in" says. It runs by itself, so the "Bring your kitchen in?" page (`KitchenBringIn`) has no provider and the
+  pairing pages skip it.
+
+Not built: "Start again" after an unwanted join (`moveToFreshKey` supports it; no page calls it), and a display of
+both people's portions in the kitchen or the week's plan (the plan shows children's portions only, `ChildPortions`).
+Not proven: no pairing has
 run from Dart against the emulators (the store's Firestore calls and the rules suite meet only through the shared key
 lists); offline, a household change other than a shopping tick waits for the connection (Firestore never queues a
 transaction).
