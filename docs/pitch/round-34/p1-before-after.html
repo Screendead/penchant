@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Before and after a feeling</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+.ante { padding: 10px 0; border-top: 1px solid var(--line); }
+.ante:first-child { border-top: 0; }
+.ante .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.ante .lbl b { font-weight: 600; }
+.ante .lbl .v { font: 500 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.track { position: relative; height: 22px; margin-top: 5px; }
+.track .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--outline) 24%, transparent); border-radius: 6px; }
+.track .fam { position: absolute; left: 0; top: 4px; height: 9px; border-radius: 5px; }
+.track .all { position: absolute; top: 15px; height: 3px; left: 0; background: var(--outline); border-radius: 2px; opacity: .6; }
+.verdict { font-size: 12px; font-weight: 700; margin-top: 2px; }
+.verdict.up { color: var(--clearInk); }
+.verdict.mu { color: var(--muted); font-weight: 600; }
+.verdict.down { color: var(--text); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 18px; height: 8px; border-radius: 4px; vertical-align: 0; margin-right: 5px; }
+.stack { display: flex; height: 26px; border-radius: 8px; overflow: hidden; margin-top: 4px; background: var(--surface2); }
+.stack span { display: block; height: 100%; }
+.cmp { margin-top: 12px; }
+.cmp .h { display: flex; justify-content: space-between; font-size: 13.5px; }
+.cmp .h .v { font: 500 12.5px var(--mono); color: var(--muted); }
+.keyrow { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.keyrow span { display: inline-flex; align-items: center; gap: 4px; }
+.empty { padding: 18px 4px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Before and after</h1>
+  <div class="sub">What tends to come before each feeling, and what each habit is followed by.</div>
+  <div id="span"></div>
+  <div class="seg" id="tabs" role="tablist"><button role="tab" data-t="before">Before a feeling</button><button role="tab" data-t="after">After a habit</button></div>
+</div>
+<div class="pad" id="main"></div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PD, U = P.ui;
+  let n = 60, tab = 'before', fam = 'fear', habit = 'wine', split = 'all';
+  const ANTE = [
+    { id: 'shortSleep', label: 'Slept under 6 hours last night', f: (l, D) => D.days[l.day].sleep < 6 },
+    { id: 'busy', label: 'Over 5 hours booked in the calendar today', f: (l, D) => D.days[l.day].busy > 5 },
+    { id: 'winePrev', label: 'Two or more glasses of wine last night', f: (l, D) => l.day > 0 && D.days[l.day - 1].wine >= 2 },
+    { id: 'trained', label: 'Trained in the 3 hours before', f: (l, D) => { const t = D.days[l.day].train; return !!t && l.h > t.at && l.h - t.at <= 3; } },
+    { id: 'coffee', label: 'Coffee in the 2 hours before', f: (l, D) => D.days[l.day].entries.some((e) => e.habit === 'coffee' && e.at < l.h && l.h - e.at <= 2) },
+    { id: 'wine', label: 'Wine in the 2 hours before', f: (l, D) => D.days[l.day].entries.some((e) => e.habit === 'wine' && e.at < l.h && l.h - e.at <= 2) },
+    { id: 'urge', label: 'An urge logged in the 2 hours before', f: (l, D) => D.days[l.day].urges.some((u) => u.at < l.h && l.h - u.at <= 2) },
+    { id: 'steps', label: 'Over 10,000 steps that day', f: (l, D) => D.days[l.day].steps > 10000 },
+    { id: 'weekend', label: 'A weekend', f: (l, D) => D.days[l.day].weekend },
+    { id: 'sunEve', label: 'A Sunday evening', f: (l, D) => D.days[l.day].wd === 6 && l.h >= 17.5 },
+    { id: 'afternoon', label: 'Mid-afternoon, 14:00 to 17:00', f: (l) => l.h >= 14 && l.h < 17 },
+  ];
+  const ABOUTS = ['work', 'people', 'sleep', 'training', 'body'];
+  const MIN = 8;
+
+  function before(D) {
+    const logs = D.logs.filter((l) => l.span === 'now');
+    const labels = logs.map((l) => (l.fam === fam || (l.second && l.second.fam === fam) ? 'y' : 'n'));
+    const k = labels.filter((x) => x === 'y').length;
+    let h = `<div class="chips" style="margin-top:4px">${P.FAMILIES.map((f) => `<button class="chip" data-fam="${f.id}" aria-pressed="${f.id === fam}">${U.dot(f.id)}${f.label}</button>`).join('')}</div>`;
+    if (k < MIN) {
+      h += `<div class="card"><h2>${U.famLabel(fam)}: ${k} log${k === 1 ? '' : 's'} so far</h2><p class="mu">Too few to compare with the rest of your logs. This view opens at ${MIN} logs of a feeling, and says little until about 20.</p></div>`;
+      return h + honest(D, k);
+    }
+    const rows = ANTE.map((a) => {
+      const has = logs.map((l) => a.f(l, D));
+      const inF = logs.filter((l, i) => labels[i] === 'y' && has[i]).length;
+      const inAll = has.filter(Boolean).length;
+      const band = P.permBand(labels, has, 'y', 400, 11 + a.id.length);
+      const share = inF / k;
+      const state = share > band[1] ? 'up' : share < band[0] ? 'down' : 'chance';
+      return { a, inF, inAll, share, all: inAll / logs.length, band, state, gap: state === 'up' ? share - band[1] : state === 'down' ? band[0] - share : -1 };
+    }).filter((r) => r.inAll >= 3);
+    rows.sort((x, y) => (y.state !== 'chance') - (x.state !== 'chance') || y.share - y.all - (x.share - x.all));
+    const out = rows.filter((r) => r.state !== 'chance').length;
+    h += `<div class="card"><h2>Before your ${k} ${U.famLabel(fam)} logs</h2>
+      <p class="mu small">How often each thing came before ${U.famLabel(fam)}, against how often it came before any feeling. The shaded band is where the bar would land by luck alone.</p>
+      <div>${rows.map((r) => `<div class="ante"><div class="lbl"><b>${r.a.label}</b><span class="v">${r.inF} of ${k}</span></div>
+        <div class="track"><span class="band" style="left:${r.band[0] * 100}%;width:${Math.max(1, (r.band[1] - r.band[0]) * 100)}%"></span><span class="fam" style="width:${Math.max(1.5, r.share * 100)}%;background:var(--d-${fam})"></span><span class="all" style="width:${Math.max(1, r.all * 100)}%"></span></div>
+        <div class="verdict ${r.state === 'chance' ? 'mu' : r.state}">${r.state === 'up' ? `More often than chance: ${U.pct(r.inF, k)}% against ${U.pct(r.inAll, logs.length)}% of all logs` : r.state === 'down' ? `Less often than chance: ${U.pct(r.inF, k)}% against ${U.pct(r.inAll, logs.length)}%` : `Within chance (${U.pct(r.inAll, logs.length)}% of all logs)`}</div></div>`).join('')}</div>
+      <div class="legend"><span><i style="background:var(--d-${fam})"></i>${U.famLabel(fam)}</span><span><i style="background:var(--outline);height:3px"></i>Any feeling</span><span><i style="background:color-mix(in srgb,var(--outline) 24%,transparent)"></i>Luck alone</span></div>
+      <p class="small mu" style="margin-top:10px">${rows.length} things checked; about ${Math.max(1, Math.round(rows.length * 0.1))} would sit outside its band by luck. ${out} do here.</p></div>`;
+    const ab = ABOUTS.map((t) => ({ t, inF: logs.filter((l, i) => labels[i] === 'y' && l.about.includes(t)).length, inAll: logs.filter((l) => l.about.includes(t)).length })).filter((x) => x.inF > 0).sort((a, b) => b.inF - a.inF);
+    if (ab.length) h += `<div class="card"><h2>What you said it was about</h2><p class="mu small">The tags you picked on those logs. Your own reading, not the app's.</p>${ab.map((x) => `<div class="cmp"><div class="h"><span>${U.aboutLabel(x.t)}</span><span class="v">${x.inF} of ${k} · ${U.pct(x.inAll, logs.length)}% of all</span></div><div class="stack"><span style="width:${(100 * x.inF) / k}%;background:var(--d-${fam})"></span></div></div>`).join('')}</div>`;
+    return h + honest(D, k);
+  }
+
+  const EVENTS = {
+    coffee: { label: 'Coffee', times: (d) => d.entries.filter((e) => e.habit === 'coffee').map((e) => e.at) },
+    wine: { label: 'Wine', times: (d) => { const w = d.entries.filter((e) => e.habit === 'wine'); return w.length ? [w[0].at] : []; }, morning: (d) => d.wine >= 2, mlabel: 'two or more glasses' },
+    snacks: { label: 'Snacking', times: (d) => d.entries.filter((e) => e.habit === 'snacks').map((e) => e.at) },
+    train: { label: 'A training session', times: (d) => (d.train ? [d.train.at] : []) },
+  };
+  function famMix(ls) { const c = {}; ls.forEach((l) => { c[l.fam] = (c[l.fam] || 0) + 1; }); return c; }
+  function stack(ls) {
+    const c = famMix(ls), t = ls.length || 1;
+    return `<div class="stack">${P.FAMILIES.map((f) => (c[f.id] ? `<span title="${f.label} ${c[f.id]}" style="width:${(100 * c[f.id]) / t}%;background:var(--d-${f.id})"></span>` : '')).join('')}</div>`;
+  }
+  const pleasant = (ls) => ls.filter((l) => l.fam === 'joy' || l.fam === 'love').length;
+  function after(D) {
+    const ev = EVENTS[habit];
+    const keepDay = (d) => split === 'all' || (split === 'weekend' ? d.weekend : !d.weekend);
+    const logs = D.logs.filter((l) => l.span === 'now' && keepDay(D.days[l.day]));
+    let h = `<div class="chips" style="margin-top:4px">${Object.entries(EVENTS).map(([id, e]) => `<button class="chip" data-habit="${id}" aria-pressed="${id === habit}">${id === 'train' ? '' : `<span class="dot" style="background:var(--${P.HABITS.find((x) => x.id === id).color})"></span>`}${e.label}</button>`).join('')}</div>
+      <div class="seg" id="split" role="radiogroup" aria-label="Which days"><button role="radio" data-s="all" aria-checked="${split === 'all'}">All days</button><button role="radio" data-s="weekday" aria-checked="${split === 'weekday'}">Weekdays</button><button role="radio" data-s="weekend" aria-checked="${split === 'weekend'}">Weekends</button></div>`;
+    const evDays = D.days.filter((d) => keepDay(d) && ev.times(d).length);
+    const inAfter = logs.filter((l) => { const ts = ev.times(D.days[l.day]); return ts.some((t) => l.h > t + 0.05 && l.h - t <= 3); });
+    const hours = new Set(); evDays.forEach((d) => ev.times(d).forEach((t) => { for (let x = Math.floor(t); x <= Math.floor(t + 3); x++) hours.add(x); }));
+    const inSet = new Set(inAfter);
+    const ctrl = logs.filter((l) => !inSet.has(l) && hours.has(Math.floor(l.h)));
+    h += `<div class="card"><h2>${ev.label}: ${evDays.length} day${evDays.length === 1 ? '' : 's'}</h2>
+      <p class="mu small">Feelings logged in the 3 hours after, against logs at the same times of day that were not.</p>
+      ${row('In the 3 hours after', inAfter)}${row('Same times of day, not after', ctrl)}`;
+    if (ev.morning) {
+      const mor = logs.filter((l) => l.h < 12 && l.day > 0 && ev.morning(D.days[l.day - 1]));
+      const morC = logs.filter((l) => l.h < 12 && l.day > 0 && !ev.morning(D.days[l.day - 1]));
+      h += `<h3 style="margin-top:16px">The next morning</h3><p class="mu small">Mornings after ${ev.mlabel}, against the other mornings.</p>${row('Mornings after', mor)}${row('Other mornings', morC)}`;
+    }
+    h += `<div class="keyrow">${P.FAMILIES.map((f) => `<span>${U.dot(f.id)}${f.label}</span>`).join('')}</div></div>`;
+    if (split === 'all') h += `<div class="honest"><b>Try Weekdays and Weekends.</b> Weekends change both what you do and how you feel, so a habit that mostly happens at weekends inherits the weekend's mood. A plain count cannot separate the two; the model in the next stage holds the weekday fixed for this reason.</div>`;
+    if (habit === 'coffee') {
+      const fs = (ls) => ls.filter((l) => l.fam === 'flat' || l.fam === 'sadness').length;
+      const all = D.logs.filter((l) => l.span === 'now');
+      const hi = all.filter((l) => D.days[l.day].coffee >= 3), lo = all.filter((l) => D.days[l.day].coffee < 3);
+      const hi6 = hi.filter((l) => D.days[l.day].sleep >= 6), lo6 = lo.filter((l) => D.days[l.day].sleep >= 6);
+      h += `<div class="honest"><b>Hold sleep still.</b> On days with three or more coffees, ${U.pct(fs(hi), hi.length)}% of logs were Flat or Sadness (${fs(hi)} of ${hi.length}), against ${U.pct(fs(lo), lo.length)}% on other days. After nights of 6 hours or more only: ${U.pct(fs(hi6), hi6.length)}% (${fs(hi6)} of ${hi6.length}) against ${U.pct(fs(lo6), lo6.length)}%. ${(() => { const raw = fs(hi) / Math.max(1, hi.length) - fs(lo) / Math.max(1, lo.length), adj = fs(hi6) / Math.max(1, hi6.length) - fs(lo6) / Math.max(1, lo6.length); return raw < 0.08 ? 'No real gap to explain yet. When one appears, this is the check that tells a habit from the short night before it.' : adj < raw / 2 ? 'The gap mostly goes: extra cups follow short nights.' : 'Here the gap holds even after good nights, so it may be more than sleep.'; })()} The drivers map makes this adjustment for every link.</div>`;
+    }
+    return h + honestAfter(D, evDays.length);
+    function row(lbl, ls) {
+      if (ls.length < 5) return `<div class="cmp"><div class="h"><span>${lbl}</span><span class="v">${ls.length} logs</span></div><div class="empty small">Too few logs to show a mix yet.</div></div>`;
+      return `<div class="cmp"><div class="h"><span>${lbl}</span><span class="v">${ls.length} logs · ${U.pct(pleasant(ls), ls.length)}% Joy or Love</span></div>${stack(ls)}</div>`;
+    }
+  }
+
+  function honest(D, k) {
+    return `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'Counts only. Most feelings have under 20 logs, so a band is wide and one odd week moves a bar. Treat a bar outside its band as something to watch, not a finding.' : 'Counts with a chance check. Strong, frequent pairs show (short nights before flat and sad logs); weaker ones sit inside the band. Nothing here says one thing caused another: the next stage\'s model, holding weekday and sleep fixed, is what grades a link.'} ${selfNote(D)}</div>`;
+  }
+  function selfNote(D) {
+    const all = D.logs.filter((l) => l.span === 'now'), un = (ls) => U.pct(ls.filter((l) => ['flat', 'sadness', 'fear', 'anger'].includes(l.fam)).length, ls.length);
+    const s = all.filter((l) => !l.prompted), a = all.filter((l) => l.prompted);
+    return un(s) >= un(a) + 8 ? `Logs you start yourself lean unpleasant (${un(s)}% against ${un(a)}% when asked), so every feeling's counts carry some of that.` : `So far the logs you start yourself look like the asked ones (${un(s)}% unpleasant against ${un(a)}%).`;
+  }
+  function honestAfter(D, k) {
+    return `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'A few days of each habit: the mixes are shown, not judged.' : 'Enough for frequent habits to show a lean; a habit seen on fewer than 10 days stays a list of days.'} Mood is only known when you log, so a mix is of the logs you made, not of every hour.</div>`;
+  }
+
+  function render() {
+    const D = P.upTo(n);
+    document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === tab)));
+    document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === tab)));
+    document.getElementById('main').innerHTML = tab === 'before' ? before(D) : after(D);
+  }
+  document.getElementById('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; render(); });
+  document.getElementById('main').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-fam]'); if (f) { fam = f.dataset.fam; render(); return; }
+    const hb = e.target.closest('[data-habit]'); if (hb) { habit = hb.dataset.habit; render(); return; }
+    const s = e.target.closest('[data-s]'); if (s) { split = s.dataset.s; render(); }
+  });
+  P.mountSpan(document.getElementById('span'), (v) => { n = v; render(); });
+})();
+</script>
+</body>
+</html>
