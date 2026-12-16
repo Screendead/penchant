@@ -1,6 +1,6 @@
 import Foundation
 
-enum WorkoutKind: String { case walk, run, strength, cycle }
+enum WorkoutKind: String { case walk, run, strength, cycle, yoga }
 
 struct WorkoutSpec {
   let kind: WorkoutKind
@@ -10,7 +10,7 @@ struct WorkoutSpec {
 }
 
 enum CalendarFlavour {
-  case none, light, moderate, meetingHeavy, designer, retiree, family, gym, travel, therapy
+  case none, sparse, light, moderate, meetingHeavy, designer, retiree, family, gym, travel, therapy, shift, gig, student
 }
 
 struct Persona {
@@ -54,6 +54,18 @@ private func strength(_ r: inout Rng, at hour: Double) -> WorkoutSpec {
 private func cycle(_ r: inout Rng, at hour: Double) -> WorkoutSpec {
   let minutes = r.range(40, 90).rounded()
   return WorkoutSpec(kind: .cycle, startHour: hour, minutes: minutes, km: minutes / 60 * r.range(17, 23))
+}
+
+private func yoga(_ r: inout Rng, at hour: Double) -> WorkoutSpec {
+  WorkoutSpec(kind: .yoga, startHour: hour, minutes: r.pick([45.0, 60, 75]), km: 0)
+}
+
+// Any id without a profile below: a moderate office worker.
+func defaultPersona(_ id: String, days: Int) -> Persona {
+  Persona(
+    id: id, days: days, steps: 7000, stepsSD: 1500, sleepHours: 7.1, sleepSD: 0.5, bedtime: 23.0,
+    bedtimeSD: 0.5, restingHR: 63, hrv: 44, calendar: .moderate,
+    workouts: { wd, r in [3, 7].contains(wd) ? [walk(&r, at: wd == 7 ? 10.5 : 18, 30, 45)] : [] })
 }
 
 let personas: [String: Persona] = {
@@ -119,6 +131,44 @@ let personas: [String: Persona] = {
     id: "chris", days: 300, steps: 7500, stepsSD: 1600, sleepHours: 7.1, sleepSD: 0.5, bedtime: 23.0,
     bedtimeSD: 0.4, restingHR: 62, hrv: 45, calendar: .moderate,
     workouts: { wd, r in [3, 5, 1].contains(wd) ? [walk(&r, at: wd == 1 ? 10.5 : 18, 30, 50)] : [] }))
+  all.append(Persona(
+    id: "kev", days: 10, steps: 11000, stepsSD: 2500, sleepHours: 7.0, sleepSD: 1.1, bedtime: 0.75 + 24,
+    bedtimeSD: 1.3, restingHR: 54, hrv: 70, calendar: .sparse,
+    workouts: { wd, r in
+      r.chance(0.5) ? [r.chance(0.5) ? run(&r, km: 4, 8) : strength(&r, at: r.pick([12.5, 18.5]))] : []
+    }))
+  all.append(Persona(
+    id: "sue", days: 90, steps: 4200, stepsSD: 1000, sleepHours: 7.0, sleepSD: 0.6, bedtime: 23.25,
+    bedtimeSD: 0.6, restingHR: 70, hrv: 33, calendar: .shift))
+  all.append(Persona(
+    id: "raj", days: 200, steps: 9000, stepsSD: 1800, sleepHours: 7.2, sleepSD: 0.4, bedtime: 23.0,
+    bedtimeSD: 0.3, restingHR: 52, hrv: 64, calendar: .meetingHeavy,
+    workouts: { wd, r in [2, 4, 7].contains(wd) ? [run(&r, km: 6, 12)] : [] }))
+  all.append(Persona(
+    id: "bev", days: 60, steps: 3000, stepsSD: 700, sleepHours: 7.4, sleepSD: 0.6, bedtime: 22.75,
+    bedtimeSD: 0.5, restingHR: 72, hrv: 28, calendar: .retiree))
+  all.append(Persona(
+    id: "liam", days: 21, steps: 6500, stepsSD: 2200, sleepHours: 6.8, sleepSD: 0.8, bedtime: 1.5 + 24,
+    bedtimeSD: 0.8, restingHR: 64, hrv: 47, calendar: .gig))
+  all.append(Persona(
+    id: "ines", days: 45, steps: 7500, stepsSD: 1500, sleepHours: 7.2, sleepSD: 0.4, bedtime: 23.0,
+    bedtimeSD: 0.4, restingHR: 60, hrv: 50, calendar: .moderate,
+    workouts: { wd, r in [3, 7].contains(wd) ? [yoga(&r, at: wd == 7 ? 9.5 : 18.5)] : [] }))
+  all.append(Persona(
+    id: "pat", days: 120, steps: 5500, stepsSD: 1000, sleepHours: 7.5, sleepSD: 0.5, bedtime: 22.5,
+    bedtimeSD: 0.4, restingHR: 66, hrv: 30, calendar: .retiree,
+    workouts: { _, r in [walk(&r, at: 10.5, 15, 25)] }))
+  all.append(Persona(
+    id: "rosa", days: 240, steps: 8500, stepsSD: 1700, sleepHours: 7.0, sleepSD: 0.4, bedtime: 22.75,
+    bedtimeSD: 0.3, restingHR: 53, hrv: 60, calendar: .family,
+    workouts: { wd, r in [3, 5, 1].contains(wd) ? [run(&r, km: 5, 9)] : [] }))
+  all.append(Persona(
+    id: "ben", days: 365, steps: 7000, stepsSD: 1500, sleepHours: 7.1, sleepSD: 0.4, bedtime: 23.0,
+    bedtimeSD: 0.4, restingHR: 58, hrv: 52, calendar: .moderate,
+    workouts: { wd, r in (wd == 1 || wd == 7) && r.chance(0.8) ? [cycle(&r, at: 9)] : [] }))
+  all.append(Persona(
+    id: "zoe", days: 20, steps: 8000, stepsSD: 2500, sleepHours: 7.3, sleepSD: 1.2, bedtime: 0.5 + 24,
+    bedtimeSD: 1.5, restingHR: 62, hrv: 58, calendar: .student))
   all.append(Persona(
     id: "nadia", days: 0, steps: 0, stepsSD: 0, sleepHours: 0, sleepSD: 0, bedtime: 0, bedtimeSD: 0,
     restingHR: 0, hrv: 0, calendar: .none))

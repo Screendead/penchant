@@ -108,6 +108,27 @@ final class CalendarWriter {
     switch p.calendar {
     case .none:
       return []
+    case .sparse:
+      if !weekday && r.chance(0.35) || r.chance(0.08) { out.append(social(&r)) }
+    case .shift:
+      // Retail shifts on a rota keyed to the day, two days off in seven.
+      let rota = ((plan.daysAgo % 7) + 7) % 7
+      if rota != 2 && rota != 5 {
+        let early = (plan.daysAgo / 7) % 2 == 0
+        out.append(Ev(title: early ? "Shift (early)" : "Shift (late)", start: early ? 7.5 : 13.5, minutes: 480, work: true, location: "Store"))
+      } else if r.chance(0.4) { out.append(social(&r)) }
+    case .gig:
+      if r.chance(weekday ? 0.2 : 0.55) {
+        out.append(Ev(title: "Gig: \(r.pick(["The Lexington", "Oslo", "Night & Day", "The Windmill"]))", start: 20.5, minutes: 210, work: false))
+      }
+      if weekday && r.chance(0.3) { out.append(Ev(title: "Rehearsal", start: 14, minutes: 180, work: false, location: "Studio 2")) }
+    case .student:
+      if weekday {
+        let slots: [(String, Double, Double)] = [("Lecture: Statistics", 10, 60), ("Seminar: Research methods", 13, 90), ("Lab", 14, 120), ("Lecture: Cognitive psychology", 11, 60), ("Tutorial", 15, 60)]
+        let today = slots.filter { _ in r.chance(0.45) }
+        for s in today { out.append(Ev(title: s.0, start: s.1, minutes: s.2, work: true, location: "Campus")) }
+        if r.chance(0.25) { out.append(Ev(title: "Society social", start: 19.5, minutes: 180, work: false)) }
+      } else if r.chance(0.4) { out.append(social(&r)) }
     case .light:
       if weekday {
         out += meetings(&r, r.int(0, 2))
@@ -155,6 +176,9 @@ final class CalendarWriter {
         out.append(Ev(title: "School pick-up", start: 15.25, minutes: 30, work: false))
         out += meetings(&r, r.int(1, 3))
         if r.chance(0.35) { out.append(Ev(title: "Family dinner", start: 18.5, minutes: 75, work: false)) }
+        if p.id == "rosa" && [2, 4].contains(plan.weekday) {
+          out.append(Ev(title: plan.weekday == 2 ? "Football practice (kids)" : "Piano lesson (kids)", start: 16.5, minutes: 60, work: false))
+        }
       } else {
         if plan.weekday == 7 { out.append(Ev(title: "Swimming lessons", start: 9, minutes: 45, work: false, location: "Leisure centre")) }
         if r.chance(0.5) { out.append(Ev(title: "Family dinner", start: 17.5, minutes: 90, work: false, location: r.pick(["Grandma's", "Home"]))) }

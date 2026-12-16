@@ -45,7 +45,7 @@ final class SeedRun: ObservableObject {
     started = true
     try? FileManager.default.removeItem(at: statusFile)
     guard let id = arg("--persona") else { return log("idle: launch with --persona <id>") }
-    guard var persona = personas[id] else { return finish("SEED FAILED unknown persona \(id)", 2) }
+    var persona = personas[id] ?? defaultPersona(id, days: 60)
     if let d = arg("--days").flatMap(Int.init) { persona.days = d }
     let flags = CommandLine.arguments
     let now = Date()
@@ -57,12 +57,13 @@ final class SeedRun: ObservableObject {
     if !flags.contains("--no-health") {
       let health = HealthWriter()
       do {
-        if try await health.needsSheet() { log("AUTH NEEDED: tap Turn On All, then Allow") }
+        if try await health.needsSheet() { log("AUTH NEEDED: tap Select All, scroll down, tap Allow") }
         try await health.authorize()
         log("health authorized")
         let removed = try await health.wipe()
         log("health: removed \(removed) earlier samples")
         if persona.days > 0 { try await health.seed(persona, now: now, log: log) }
+        if !health.firstWorkoutCheck.isEmpty { log(health.firstWorkoutCheck) }
         summary += health.counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
       } catch {
         failed.append("health: \(error)")

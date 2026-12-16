@@ -13,8 +13,9 @@
 # Penchant). Health access has no simctl service: on the first run on an
 # erased simulator HealthKit shows its sheet over the helper, and this script
 # prints "TAP: allow Health access on <udid>" and keeps waiting. The caller,
-# with a simulator tool, taps "Turn On All" (top of the sheet's list), then
-# "Allow" (top right). Later runs on the same simulator show no sheet.
+# with a simulator tool, taps "Select All 12 Topics" (721x1568 point screen: about
+# 207,770), swipes up from 360,1300 to 360,200, then taps "Allow" (about
+# 360,1219). Later runs on the same simulator show no sheet.
 #
 # Re-running replaces the helper's earlier data, never adds to it. The build is
 # cached under ~/Library/Caches/uat-persona-seeder, keyed on the sources.
@@ -78,7 +79,7 @@ while :; do
       seen=$lines
     fi
     if grep -q "^AUTH NEEDED" "$status" && ((tapped == 0)) && ! grep -q "^health authorized" "$status"; then
-      echo "TAP: allow Health access on $udid (Turn On All, then Allow)"
+      echo "TAP: allow Health access on $udid (Select All N Topics, scroll to the bottom, Allow)"
       tapped=1
     fi
     last=$(tail -1 "$status")

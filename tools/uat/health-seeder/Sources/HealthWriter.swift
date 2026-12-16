@@ -12,6 +12,7 @@ private let ms = HKUnit.secondUnit(with: .milli)
 final class HealthWriter {
   let store = HKHealthStore()
   var counts: [String: Int] = [:]
+  var firstWorkoutCheck = ""
   private var pending: [HKObject] = []
 
   static let quantityIds: [HKQuantityTypeIdentifier] = [
@@ -214,6 +215,9 @@ final class HealthWriter {
     case .strength:
       config.activityType = .traditionalStrengthTraining; config.locationType = .indoor
       kcalPerMin = 6; hr = (108, 132); stepsPerKm = 0; distanceId = nil
+    case .yoga:
+      config.activityType = .yoga; config.locationType = .indoor
+      kcalPerMin = 3.5; hr = (82, 104); stepsPerKm = 0; distanceId = nil
     case .cycle:
       config.activityType = .cycling; config.locationType = .outdoor
       kcalPerMin = 8.5; hr = (122, 148); stepsPerKm = 0; distanceId = .distanceCycling
@@ -253,7 +257,7 @@ final class HealthWriter {
     if counts["workouts"] == 1 {
       let avg = saved.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: bpm)
       let dist = distanceId.flatMap { saved.statistics(for: HKQuantityType($0))?.sumQuantity()?.doubleValue(for: .meter()) }
-      print("first workout check: \(w.kind.rawValue) avgHR=\(avg.map { String(Int($0)) } ?? "nil") distance_m=\(dist.map { String(Int($0)) } ?? "nil")")
+      firstWorkoutCheck = ("first workout statistics: \(w.kind.rawValue) avgHR=\(avg.map { String(Int($0)) } ?? "nil") distance_m=\(dist.map { String(Int($0)) } ?? "nil")")
     }
     return steps
   }
