@@ -295,10 +295,21 @@ async function googleIdentityToken() {
   return response.text();
 }
 
+// Under the functions emulator with ANTHROPIC_API_KEY set, a key client
+// behind a spend ceiling (uat_spend.js); never loaded in production.
+const UAT_KEY = process.env.FUNCTIONS_EMULATOR === 'true' && Boolean(process.env.ANTHROPIC_API_KEY);
+const uat = UAT_KEY ? require('./uat_spend.js') : null;
+const uatMeter = UAT_KEY ? uat.meterFromEnv() : null;
+
 const clients = new Map();
 // [timeout] in milliseconds; one client per timeout.
 function anthropicClient(timeout = 8000) {
   if (clients.has(timeout)) return clients.get(timeout);
+  if (UAT_KEY) {
+    const keyed = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout, maxRetries: 0 });
+    clients.set(timeout, keyed);
+    return keyed;
+  }
   const ids = Object.fromEntries(Object.entries(federation).map(([key, param]) => [key, param.value()]));
   if (Object.values(ids).some((value) => value === '')) return null;
   const anthropic = new Anthropic({
@@ -322,7 +333,8 @@ const CALLABLE = {
   maxInstances: 2,
   timeoutSeconds: 15,
   memory: '256MiB',
-  enforceAppCheck: true,
+  // The app skips App Check against the emulators.
+  enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
 };
 
 const noteCap = new DailyCap();
@@ -365,6 +377,15 @@ function configuredClient(name, timeout) {
   if (client == null) {
     logger.warn(name, { reason: 'not_configured' });
     throw new HttpsError('failed-precondition', 'This is not set up yet.');
+  }
+  if (UAT_KEY) {
+    try {
+      uatMeter.check(name);
+    } catch {
+      logger.warn(name, { reason: 'uat_spend_ceiling' });
+      throw new HttpsError('failed-precondition', 'This is not set up yet.');
+    }
+    return uat.metered(client, name, uatMeter);
   }
   return client;
 }
