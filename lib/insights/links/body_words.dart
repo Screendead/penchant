@@ -67,10 +67,10 @@ typedef _DayCopy = ({
 _DayCopy _dayCopy(Link link, String locale) {
   final double cut = link.figures[cutFigure] ?? 0;
   final int n = link.units, high = link.exposed;
+  final String least = _number(link.figures[leastFigure] ?? cut, locale);
   String amount(String what, String unit) => cut > 0
-      ? 'days with over ${_number(cut, locale)} $unit of $what logged with '
-            'meals'
-      : 'days with $what logged with a meal';
+      ? 'days with over ${_number(cut, locale)} $unit of $what in your meals'
+      : 'days with $what in your meals';
   String amountBasis(String what, String unit) =>
       'Over $n days with a meal logged, $high of them with '
       '${cut > 0 ? 'over ${_number(cut, locale)} $unit' : what}';
@@ -97,7 +97,7 @@ _DayCopy _dayCopy(Link link, String locale) {
     ),
     foodDayEnergyId => (
       pair: 'A day’s kcal',
-      high: 'days with over ${_kcal(cut, locale)} logged',
+      high: 'days when your meals came to over ${_kcal(cut, locale)}',
       rest: 'the others',
       basis:
           'Over $n days with kcal logged, $high of them over '
@@ -133,13 +133,11 @@ _DayCopy _dayCopy(Link link, String locale) {
     ),
     trainingDayEffortId => (
       pair: 'Session effort',
-      high:
-          'days you trained at effort ${_number(link.figures[leastFigure] ?? cut, locale)} or '
-          'above',
+      high: 'days you trained at effort $least or above',
       rest: 'your other training days',
       basis:
           'Over $n days with a session done and its effort, $high of them at '
-          '${_number(link.figures[leastFigure] ?? cut, locale)} or above',
+          '$least or above',
       rows: 'days with a session done and its effort',
       stream: 'days with a session done and its effort',
       more: 'harder sessions',
@@ -286,11 +284,11 @@ LinkWords _afterWords(Link link, LinkNames names) {
       LinkRefusal.tooFewDays when link.units < _gates.minDays =>
         'too few ${copy.rows} yet: ${link.units} of ${_gates.minDays}',
       LinkRefusal.tooFewDays when link.exposed < _gates.minExposedDays =>
-        'too few of them the day after ${names.habit} yet: ${link.exposed} '
-            'of ${_gates.minExposedDays}',
+        'too few ${copy.rows} the day after ${names.habit} yet: '
+            '${link.exposed} of ${_gates.minExposedDays}',
       LinkRefusal.tooFewDays when without < _gates.minUnexposedDays =>
-        'too few of them after a day without ${names.habit} yet: $without '
-            'of ${_gates.minUnexposedDays}',
+        'too few ${copy.rows} after a day without ${names.habit} yet: '
+            '$without of ${_gates.minUnexposedDays}',
       LinkRefusal.tooFewDays =>
         'too few ${copy.rows} yet to hold the weekday and month fixed',
       LinkRefusal.steady => 'the same every day, so nothing to compare',
