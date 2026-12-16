@@ -369,41 +369,41 @@ Each item gives the doc's claim, then what the code does, with evidence.
 
 ### Claude features and the server
 
-- `claude-features.md`: the account gate applies "here and in the four features below". Every Claude callable uses it
+- (fixed) `claude-features.md`: the account gate applies "here and in the four features below". Every Claude callable uses it
   now, about ten (`functions/index.js:390-528`).
-- `claude-features.md`: journal text leaves the device unsealed only in the note reader, the Letter and Train's coach.
+- (fixed) `claude-features.md`: journal text leaves the device unsealed only in the note reader, the Letter and Train's coach.
   Tidy my tags also sends own-words tag labels (`functions/tag_tidy.js:59-62`), and Ask, the Analyst and Say it send
   habit names, which are sealed everywhere else (`lib/ask/ask_journal_setting.dart:83`).
-- `ask-and-analyst.md` never states Ask's daily cap of 60 (`functions/index.js:329`).
-- `ask-and-analyst.md`: Ask uses "Sonnet by default or Haiku". The app's callable never passes a model, so it always
+- (fixed) `ask-and-analyst.md` never states Ask's daily cap of 60 (`functions/index.js:329`).
+- (fixed) `ask-and-analyst.md`: Ask uses "Sonnet by default or Haiku". The app's callable never passes a model, so it always
   gets Sonnet (`functions/index.js:468`; `functions/ask_journal.js:117-118`). Only the trial tool uses Haiku.
-- `server.md`: the stored typical amount feeds only the Day Dial. It also feeds the amount step
+- (fixed) `server.md`: the stored typical amount feeds only the Day Dial. It also feeds the amount step
   (`lib/widgets/amount_fields.dart:96`), the habit form (`lib/vice_form.dart:1044`), the time dial
   (`lib/widgets/time_dial.dart:543`) and Say it's "Far above your usual" (`lib/say_it/entry_words_page.dart:476-505`).
-- `server.md` omits that the orphan clean-up counts a missing guest only on a second run at least 20 hours later
+- (fixed) `server.md` omits that the orphan clean-up counts a missing guest only on a second run at least 20 hours later
   (`functions/cleanup.js:7-9`).
-- No doc says that the Letter's daily cap and network failures both show "Check your connection"
+- (fixed) No doc says that the Letter's daily cap and network failures both show "Check your connection"
   (`lib/letter/letter_store.dart:276`; `lib/letter/letter_page.dart:111`), or that Ask's daily cap shows the generic
   "Couldn't read the question just now. Nothing was counted." (`lib/ask/ask_page.dart:115`). Both are user-facing gaps.
 
 ### Training and the coach
 
-- `docs/fitness/contract.md` is wholly stale. It refers to a safety screen (`gate.dart`), pacing and stop-see-doctor
+- (fixed) `docs/fitness/contract.md` is wholly stale. It refers to a safety screen (`gate.dart`), pacing and stop-see-doctor
   verdicts, a paused state and `programmeWeeks(Track)`. None exist: the verdicts are carry on and drop back
   (`lib/train/plan.dart:17`), the state holds only week and lighter week (`plan.dart:19-25`), and
   `programmeWeeks()` takes no track (`lib/train/programme.dart:20`). Setup does not ask weight
   (`lib/train/train_setup.dart:219-257`).
-- `coach-contract.md:47`: the coach callable has 120 s. It has 360 s (`functions/index.js:443`).
-- `coach-contract.md:200-201` and `:428-429`: the player Start opens does not use the session engine or raise breaches
+- (fixed) `coach-contract.md:47`: the coach callable has 120 s. It has 360 s (`functions/index.js:443`).
+- (fixed) `coach-contract.md:200-201` and `:428-429`: the player Start opens does not use the session engine or raise breaches
   yet. It does (`lib/train/player/session_player.dart:161,221`; `lib/train/player/breach_flow.dart`). CLAUDE.md's
   Train paragraph repeats the claim.
-- `training.md:590` lists request capabilities only up to train10; the app sends train11 too
+- (fixed) `training.md:590` lists request capabilities only up to train10; the app sends train11 too
   (`lib/train/coach/turn.dart:42-53`). The same doc mentions train11 at line 663.
-- `coach-contract.md:646`: "about 110 questions". The bank has 112 (`lib/train/coach/intake_bank.dart`).
+- (fixed) `coach-contract.md:646`: "about 110 questions". The bank has 112 (`lib/train/coach/intake_bank.dart`).
 
 ### Food, kitchen and households
 
-- `training.md` (Food page): "Three views. Day, Trends, Saved foods". The Food place has six tabs: Day, Meals,
+- (fixed) `training.md` (Food page): "Three views. Day, Trends, Saved foods". The Food place has six tabs: Day, Meals,
   Kitchen, Spend, Trends, Saved foods (`lib/train/food/ui/food_page.dart:40-46`).
 - `coach-kitchen.md` (The coach in a household): buying level and budget "stay each person's own", and one household
   budget "is not built". The household shares food settings (`lib/train/kitchen/food_budget_provider.dart:17-23`;
@@ -425,23 +425,23 @@ Each item gives the doc's claim, then what the code does, with evidence.
 
 ### Mood
 
-- `mood.md` (intro) says it covers stage 1's foundation. It also covers stage 2, Apple Health, the coach share and
+- (fixed) `mood.md` (intro) says it covers stage 1's foundation. It also covers stage 2, Apple Health, the coach share and
   notes.
-- `mood.md` (The record) says strength is absent for a pick on the Watch. The Watch has no mood logging.
-- `mood.md` lists the "coach asked" and "said it later" sources and the coach prompt kind as if live. Nothing in the
+- (fixed) `mood.md` (The record) says strength is absent for a pick on the Watch. The Watch has no mood logging.
+- (fixed) `mood.md` lists the "coach asked" and "said it later" sources and the coach prompt kind as if live. Nothing in the
   app or server writes them.
-- `stage-3.md` 13.3 says the coach's prompt goes in the ledger. No code creates a coach mood prompt (the kind is only
+- (fixed) `stage-3.md` 13.3 says the coach's prompt goes in the ledger. No code creates a coach mood prompt (the kind is only
   read: `lib/insights/links/streams_from.dart:30`; `lib/mood/mood_marks.dart:133`).
-- `docs/design/mood/README.md` says the designs are proposals until Jack answers round 32. He answered on 2026-12-15
+- (fixed) `docs/design/mood/README.md` says the designs are proposals until Jack answers round 32. He answered on 2026-12-15
   and stages 1 and 2 are built. It does not list the stage 2 and 3 files.
-- `mood.md`: the placeholder views bullet sits under Notes, and calls the Insights entry a card where it is a row
+- (fixed) `mood.md`: the placeholder views bullet sits under Notes, and calls the Insights entry a card where it is a row
   (`lib/insights_page.dart:613-618`).
 - A code comment on the check-in mood prompt says it lasts "while its block of the window lasts"; the code keeps it
   until the end of the day (`lib/mood/mood_prompts.dart:196`).
 
 ### Account, privacy and platform
 
-- `sealing-and-backup.md:82` places Backup at Settings > Account > Backup. It is on the main Settings page under
+- (fixed) `sealing-and-backup.md:82` places Backup at Settings > Account > Backup. It is on the main Settings page under
   Privacy and data (`lib/settings.dart:416-421`).
 - **App copy bug:** the backup page tells the person to find Settings > Account > Recovery key
   (`lib/backup/backup_page.dart:40,58,147`). The row is under Settings > Privacy and data (`lib/settings.dart:422-427`);
@@ -449,15 +449,15 @@ Each item gives the doc's claim, then what the code does, with evidence.
 - **App copy gap:** the backup page says a backup holds habits, entries, day notes, urges and check-ins
   (`lib/backup/backup_page.dart:34-38`). It holds every owned record except coach photos, plus household shelves
   (`lib/account/account.dart:147-170`).
-- `data-model.md:142`: the logging time zone is not stored. It is stored, sealed, on each entry
+- (fixed) `data-model.md:142`: the logging time zone is not stored. It is stored, sealed, on each entry
   (`lib/data/activity_content.dart:15,68-69`; the same doc's line 13).
-- `data-model.md:52-53`: habit updates may change only name, unit, archived and category. The rules allow many more,
+- (fixed) `data-model.md:52-53`: habit updates may change only name, unit, archived and category. The rules allow many more,
   including the unit words, cost, currency, the line and the sealed field (`firestore.rules:142`).
-- `platform.md:35-36`: App Check is not enforced. It is (`platform.md:68`; `functions/index.js:325`).
-- `backup-format.md:61-63` and `sealing-and-backup.md:148-149` omit household children (and `backup-format.md` omits
+- (fixed) `platform.md:35-36`: App Check is not enforced. It is (`platform.md:68`; `functions/index.js:325`).
+- (fixed) `backup-format.md:61-63` and `sealing-and-backup.md:148-149` omit household children (and `backup-format.md` omits
   batches) from the backup. All five shelves are carried (`lib/household/household_lifecycle.dart:174`;
   `lib/household/household_remote.dart:20`).
-- `backup-format.md:74`: "smaller or zero is not a backup" reads as contradicting line 9, since format 1 still opens
+- (fixed) `backup-format.md:74`: "smaller or zero is not a backup" reads as contradicting line 9, since format 1 still opens
   (`lib/backup/backup_file.dart:110`).
 
 ## Behaviour no existing doc described

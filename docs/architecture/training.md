@@ -2,16 +2,19 @@
 
 A training area inside Penchant: a plan that starts at the person's own level, a coach that talks in plain words and
 runs the plan when asked to, sessions played on the phone with the Apple Watch alongside, and bounds checked during a
-session with the coach called only when one breaks. There is no safety screen, doctor step, pacing track or gate
-(Jack, 2026-12-08 and 2026-12-09). Every rule and number of the training itself comes from `docs/fitness/evidence.md`
+session with the coach called only when one breaks. There is no safety screen, doctor step, pacing track or gate.
+Every rule and number of the training itself comes from `docs/fitness/evidence.md`
 (cited by section in the code); `docs/fitness/coach-contract.md` is the interface between the device, the coach's
 server and the stored data. Train's look (palette, numerals, motion, the kit of components) is the "Train" section of
 `design.md`. It has no area of its own: Training (its Plan and Progress views), Food and Coach are places of the app, beside Today (`today-and-trends.md`,
-The shell).
+The shell). Food logging, the meal guide, the Food place, the kitchen and meal plan, food spend, household
+switches and weigh-ins are in `food-and-kitchen.md`.
 
-**What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
+## What leaves the device
+
+Nothing read from Health or the journal, except a session's heart-rate summary on its
 sealed log (Heart rate against target) and what goes through the coach's switches in Train's settings, each off by
-default (Jack, 2026-12-08; Coach switches): the Health switch sends weekly trends, daily steps and workout minutes,
+default (Coach switches): the Health switch sends weekly trends, daily steps and workout minutes,
 each recent workout's type, start, length, distance and average heart rate, each logged session's heart rate against
 its target, the weekly weight, the heart rate during a session when a bound breaks or the person talks to the coach
 mid-session, and at its current words a scale's latest body fat; habits sends daily totals and Insights findings; calendar sends busy spans
@@ -22,6 +25,8 @@ figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) th
 holds today's sessions (Live workout) and, while a workout runs, that session's title, kind, stop ceiling and maximum
 heart rate. The watch app saves each workout it runs to Health.
 
+## Engine and where the plan starts
+
 **Engine** (`lib/train/`, pure Dart, `test/train_engine_test.dart`). `programme.dart`: the §3.3 weeks as one table
 (weeks 1 to 4 rebuild from very little, 5 is the base, 7 adds intervals), the exercises with a variant for each kit,
 and movement snacks. `plan.dart`: `trainState` replays the logs from `TrainingProfile.startWeek` at `weekSetAt`
@@ -31,7 +36,7 @@ rather than wind it back) and `upcoming` places the week on the chosen weekdays,
 where they exist and nothing until a start week exists. Nothing pauses or stops the plan. `readiness.dart` only ever
 eases today's session, and marks the served plan's key with `~easy` or `~rest`; while the coach runs the plan it
 leaves the coach's own sessions alone (`upcoming(coachRuns:)`), since the coach is sent readiness and decides.
-`heart.dart` (Tanaka) and `nutrition.dart` (Meal guide) are arithmetic.
+`heart.dart` (Tanaka) and `nutrition.dart` (`food-and-kitchen.md`, Meal guide) are arithmetic.
 
 **Check-ins.** A `SessionLog` has `feltAfter` and `feltNextDay`, stored as chosen (`lib/train/train_actions.dart`:
 `loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is the whole session called
@@ -48,7 +53,9 @@ removed screen still read: `gate`, `pacingFrom` and `pacingSeen` are read past (
 that need it to read a profile), and pacing's `p-` keys neither anchor the replay nor count as done
 (`test/train_placement_test.dart`).
 
-**Data** (`lib/data/training.dart`, `data-model.md` conventions). `trainingProfiles/{uid}` and `trainingSessions`,
+## Data
+
+Code: `lib/data/training.dart`, `data-model.md` conventions. `trainingProfiles/{uid}` and `trainingSessions`,
 both born sealed with plaintext `ownerID` and `createdAt` only; rules as `urges`; days stored as `yyyy-MM-dd` keys.
 The profile is read by query (a get of a missing document is denied). Both are in `Account.ownedCollections`,
 `OWNED_COLLECTIONS`, export and restore, as are the coach's `coachState` and `coachMessages` (Coach). Providers in
@@ -61,6 +68,8 @@ verdicts), and `t0` and `tl` (when Start was tapped, and a `StepMark` for each s
 (`maxLogContentBytes`); past it `SessionLogContent.toMap` drops, in turn, the timeline with its start, the breaches,
 the snapshot's cues, its step names (the ids stay), its why, its steps' moves, then cuts the note, and with no note
 left the steps' planned loads, zones and rests.
+
+## Home, Today, the inbox and Plan
 
 **Home** (`lib/train/home/`, `test/train_home_test.dart`; renders in `test/one_today_render_test.dart` and
 `test/train_home_render_test.dart`). The places and their routes are the shell's (`today-and-trends.md`).
@@ -98,6 +107,8 @@ undos show as "Changed today" with Undo. Next week shows the coach's sessions wh
 this week's level. The programme card says "The block" when the coach has set one; "Too easy? Move up a week" shows
 only for the table programme. "Eating to match" opens the meal guide.
 
+## First run and settings
+
 **First run** (`TrainFirstRun`, `lib/train/train_setup.dart`) asks one question a screen: year of birth; where and
 with what; loads (only with dumbbells or kettlebells, and skippable); cardio; days; time, length and notifications;
 where to start (week 1, 3, 5 or 7); and whether the coach runs the plan (only where Claude is allowed and the coach
@@ -113,6 +124,8 @@ time (`test/train_settings_edits_test.dart`): Kit and loads (Home or a gym, the 
 session (step cues, below; kept on the device, not in the profile); About you; Programme (move to a week). "Start the programme again" confirms in a dialog and is `movedToWeek` from today: logs
 kept. The coach's page (`TrainCoachSettingsPage`: the three switches, the intake's tone and push answers at
 `/train/answers`, each tap's share) is Settings > Coach, beside Claude in your journal.
+
+## Loads, the exercise menu and figures
 
 **Loads** (`lib/train/loads.dart`, pure, `test/train_loads_test.dart`). A profile's `kit` (sealed) holds a dumbbell
 and a kettlebell rack, each plates on handles (`PlateRack`: a handle weight, one or two handles, up to 12 plate sizes
@@ -175,6 +188,8 @@ a walking lunge before a walk), with the kit the words name choosing the variant
 squat). Nothing matched leaves the figure null, as before. The server refuses an off-menu id in an action, so the coach's
 live plans never reach it; read by id and name alone, every catalogued item but `step-up` gets its own drawing back.
 
+## A session's steps and bounds
+
 **A session's steps** (`lib/train/model.dart`, `lib/train/coach/session_spec.dart`). A `Block` may carry `kg` (a
 strength step's planned load of one implement), `bounds` and `moves` (`BlockMove`: 2 to 8 mobility or cardio moves of
 10 to 600 s adding up to a timed step's seconds, each with its name, figure, length and cue; never a step of its own,
@@ -204,6 +219,8 @@ mean, once per step and kind. A load or rep count breaks when its set is confirm
 breach a set). The stop breaks after 20 s at or over the ceiling, whatever the step, and again only once a reading is
 10 bpm under; the Watch checks the same ceiling and its report (`watchStop`) is the same stop, counted once. Nothing is
 judged while paused.
+
+## Session engine and breaches
 
 **Session engine** (`lib/train/player/session_engine.dart`, `session_run.dart`, `breach_flow.dart`,
 `test/train_session_engine_test.dart`). `SessionEngine` is one session with no screen: a `SessionRun`, the
@@ -260,9 +277,10 @@ the panel opens and each new stage as it arrives, never the countdown; focus mov
 it can be touched or heard. Once the flow is over the panel fades out and lets touches through until the player
 removes it.
 
-**The player** (`lib/train/player/`: `session_player.dart`, `player_views.dart`, `player_frame.dart`,
-`player_pulse.dart`, `player_words.dart`; `test/train_player_test.dart`, renders in `test/train_render_test.dart`)
-opens from the session preview's Start; home's `start` only opens it. `SessionPlayerPage` owns one `SessionEngine`
+## The player
+
+Code: `lib/train/player/`: `session_player.dart`, `player_views.dart`, `player_frame.dart`,
+`player_pulse.dart`, `player_words.dart`; `test/train_player_test.dart`, renders in `test/train_render_test.dart`. The player opens from the session preview's Start; home's `start` only opens it. `SessionPlayerPage` owns one `SessionEngine`
 for its lifetime, built from the profile's maximum heart rate, the kit's loads, last time's sets (`lastSetsOf`),
 pounds, the intake's two bounds answers (`boundsAnswers`) and the coach's turn. A 200 ms ticker calls `engine.tick()`
 and rebuilds while a running step's ring and strip, the live heart chart or a breach move; otherwise (a set waiting
@@ -288,7 +306,7 @@ discards the workout; a session ended early with no set kept and under a minute 
 **Race last time** (Preview, `lib/train/ghost/`, off by default: `ghostPreviewProvider`, key `preview.ghost`, one row in
 `previewSettingsRows`). When on, the player picks the latest log begun in the player of a session with the same title
 (or `sessionKey`), however recent a run of the same shape; failing that, the latest of the same kind and player-step count
-(`lastRunOf`, Jack, 2026-12-16). `GhostMatch` records which rule picked it and the chip's sheet says so. It reads its Health workout once through `sessionWorkoutHeartProvider`,
+(`lastRunOf`). `GhostMatch` records which rule picked it and the chip's sheet says so. It reads its Health workout once through `sessionWorkoutHeartProvider`,
 held in memory for the page. `GhostTrack` keys each `StepMark` by (step, rest, nth time it began), so repeated rounds and
 skips line up step by step; each stretch of last time's heart rate starts where this run's did and is cut where this
 run's ended. The live chart draws it dashed in `muted`; `GhostChip` under the heart card gives "now, last time" (only with
@@ -302,6 +320,8 @@ Watch's start command and state alongside `upcomingSessionsProvider` and yields 
 unless one is already open; the player starts its engine as of that moment, attaches, and ticks forward to now. The
 provider's first value is null and it looks again in a microtask, so a workout already running at launch arrives as
 a change.
+
+## The player outside the app and step cues
 
 **The player outside the app** (iPhone, iOS 17+ for the Live Activity; `lib/train/player/player_cues.dart`,
 `PlayerCues` in `WorkoutChannel.swift`, `ios/PenchantWidgets/TrainCues.swift` and `TrainWidgets.swift`;
@@ -328,7 +348,7 @@ by move inside a timed step. On iOS the Watch channel's `keepAwake` holds the sc
 end and the last three seconds of a countdown, only while Sounds is on (`player_effects.dart`); a broken bound sounds
 regardless. Exercise names and counts only; the player asks for no permission of its own.
 
-**Step cues** (Jack, 2026-12-13; `player_cues.dart`, `player_effects.dart`, `lib/train/settings/session_cues.dart`,
+**Step cues** (`player_cues.dart`, `player_effects.dart`, `lib/train/settings/session_cues.dart`,
 `StepSounds` in `WorkoutChannel.swift`, `TrainTaps` and `TrainWorkout.feel` in `TrainWorkout.swift`, `TrainCue.shown` in
 `TrainModel.swift`; `test/train_cues_test.dart`, `tools/watch-model.test.sh`). Each step is known by an id,
 `liveStepId` ("12.0", a move "12.2"), and has two lines of words (`spokenStep`): before it, "Brisk walk next, 10
@@ -360,8 +380,10 @@ with no Watch: nothing of the app runs, so the step alerts sound, and no words a
 delegate keeps the iPhone's step alerts (thread `train-player`) quiet while its own taps cue the steps, and shows
 every other notification over the workout.
 
-**Coach in a session** (`lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
-`test/train_player_coach_test.dart`). Where the coach can answer, a sheet over the session holds this session's part
+## Coach in a session
+
+Code: `lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
+`test/train_player_coach_test.dart`. Where the coach can answer, a sheet over the session holds this session's part
 of the chat, Talk on at once where the device can listen, quick replies ("Too heavy", "Too easy", "Add a set",
 "Something hurts") and a composer; the timers run on under it. Each turn's `TurnAsk.live` is the running session
 (`LiveTurn`, which `SessionEngine` implements): the request carries `live` (the session as served, the step, the
@@ -370,6 +392,8 @@ confirmed sets, the heart rate while Health is shared at words 4 or later, and a
 state. A change touches only the steps ahead: `editLive` rebuilds the changed blocks with `blockForStep`, and
 `SessionRun.revise` keeps the steps done and maps the person's place by part, round, slot, set and side. The ref is
 today's session with the served key, or `<today>/99` when readiness changed it since.
+
+## Live workout and Watch scheduling
 
 **Live workout** (iPhone and Apple Watch, iOS and watchOS 17+; `ios/PenchantWatch/TrainWorkout.swift`,
 `ios/Runner/LiveWorkoutChannel.swift`, `lib/train/live/`). A session can run as a workout on the Watch, started from
@@ -431,7 +455,23 @@ deployment target is watchOS 10.0, the documented floor of mirroring and Workout
 never too old for either.
 `tools/watch-model.test.sh` covers Train's model too (not run by CI). None of it is yet proven on a device.
 
-**After a session** (`DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`). One
+**Watch scheduling** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
+`trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
+(debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
+marks, and publishes today's sessions to the watch app (Live workout). Access is asked once from Coach's inbox
+(`trainWatchAsked` in preferences: iOS cannot tell a refusal from never asked); at launch the answer is only read
+(`requestAccess(ask: false)`), never asked. Sign-out schedules an empty week. `scheduleWeek` returns what happened
+(`WatchSchedule`: unsupported, not allowed, failed, or how many of the sessions sent the Workout app could run, the
+scheduler's cap took, and the scheduler holds when re-read afterwards, since `schedule` and `remove` report nothing).
+The Watch page says it in words (`TrainWatchPage.scheduleWords`). That proves what this iPhone's scheduler holds, not
+what reached the Watch, and is worded so; a week the scheduler did not take all it could of is tried again at the
+next change. Send to your Watch
+is WorkoutKit's preview sheet, whose `workoutPreview` modifier reports nothing of Add. The channel answers when the
+sheet closes, and the app then says "If you tapped Add, look for it in the Workout app on your Watch", never "Sent".
+
+## After a session
+
+Code: `DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`. One
 route in three parts over one saved log, read from `everySessionLogProvider`. *Done* is celebrated once per log and
 launch (`DebriefAsks.takeCelebration`): the ring closes, a `TrainBurst` runs, the figures count up, and average and
 peak heart rate join when `debriefVitalsProvider` finds them (the log's own heart, else the Watch's summary, else
@@ -465,8 +505,10 @@ enum names): `enjoy` 1 to 5; `load` easy, right or hard; up to 12 `[step, feel]`
 to 6 pain areas of 10; up to 6 blockers of 10; `next` more, same or less. The request sends it as `logs[].feedback`
 with long keys. It cannot record "nothing hurt" as an answer, nor be cleared once given.
 
-**Progress** (`ProgressPlace`, `lib/train/progress/`, arithmetic pure in `progress_data.dart`,
-`test/train_progress_test.dart`). Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
+## Progress
+
+Code: `ProgressPlace`, `lib/train/progress/`, arithmetic pure in `progress_data.dart`,
+`test/train_progress_test.dart`. Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
 distance once Health gives a kilometre), trends, medals and history. `totals` counts a session done or partly done,
 with its minutes as it went (Health's, else the planned). `progressTrends` gives sessions and minutes per whole week
 since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and for the 3 loaded exercises logged in
@@ -478,7 +520,7 @@ reads `everySessionLogProvider` once and lays out 4 more weeks (`ProgressPlace.w
 end. The standing and medals cards open the record, `RewardsPage` (`/train/record`): the standing chart and its rule
 (`standingRuleWords`, worded from the ledger's constants), streaks, the block, the medal cabinet, commendations,
 verdicts and settled commitments. Owed sessions and making one up belong to Today. The Weight card opens the weight
-page (Weigh-ins).
+page (`food-and-kitchen.md`, Weigh-ins).
 
 *Every lift* (`LiftsPage`, `/train/progress/lifts`, `lifts_page.dart`, opened from the "All n lifts" card under the
 trends, which shows whenever any lift is logged, trend or not). `liftList`: every exercise in `liftSessions`, the one
@@ -516,6 +558,8 @@ breach is placed on the line only where a reading within 3 bpm of its recorded v
 writes `SessionLog.withResults` through `updateSessionLog`; "I didn't do this set" removes it. Timed steps are
 read-only. The coach's debrief is `debriefOf`; Delete asks in a dialog.
 
+## Heart rate
+
 **The heart-rate chart** (`TrainHeartChart`, `lib/train/ui/train_heart_chart.dart`, imported directly, not through
 the kit's barrel). It takes readings as seconds and beats, spans as start, end, phase and an optional range, marks,
 and a stop line, and knows nothing of logs or Health. Zones come from `trainZoneOf` over the maximum. Readings more
@@ -525,8 +569,7 @@ cursor and a peak label (the bucket holding the workout's highest reading shows 
 `SessionHeart.maxBpm` agree); `.live` is the compact form for the player. Both draw in once over
 `TrainMotion.graphDraw`, are whole at once under reduce motion, and are one semantics node saying `heartSummary`.
 
-**Heart rate against target** (`lib/train/session_heart.dart`, `test/train_session_heart_test.dart`; Jack's call
-2026-12-08). For a session that happened, other than a snack, the device finds the Health workout that started on its
+**Heart rate against target** (`lib/train/session_heart.dart`, `test/train_session_heart_test.dart`). For a session that happened, other than a snack, the device finds the Health workout that started on its
 planned day, no later than 30 minutes after the log was saved, nearest the plan's length (`workouts` in
 `HealthChannel.swift`, which also finds the Watch's workouts), reads its heart rate minute by minute
 (`heartRateSeries`) and counts each minute's mean against the target of the step its middle
@@ -536,8 +579,10 @@ skips one that would not fit). `SessionHeartFill` (kept alive by `MyApp`, iOS on
 fills logs of the last 2 days that have none, retrying after 10 minutes when the logs, the profile or the Watch's
 finished set change.
 
-**Standing, misses and medals** (`lib/train/rewards/`, `lib/train/coach/rewards.dart`, `test/train_ledger_test.dart`,
-`test/train_rewards_render_test.dart`; the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is
+## Standing, misses and medals
+
+Code: `lib/train/rewards/`, `lib/train/coach/rewards.dart`, `test/train_ledger_test.dart`,
+`test/train_rewards_render_test.dart`; the rules are in `docs/fitness/coach-contract.md`. `ledger_engine.dart` is
 pure: it closes days into the coach's ledger, reads each entry's status from the logs (never the current plan), and
 derives owed sessions, streaks, standing (replayed in day order, clamped 0 to 1000) and the medals due. What a miss
 costs comes from the intake (`missCostFor`): `style.skip` "Make me owe it" is full, "Let it go, and help me get back
@@ -559,9 +604,11 @@ there is no coach state or on sign-out. The file is unsealed, so it holds only t
 the next level, the week streak, the owed count and the next session's title, time and minutes. The widget reloads at
 each midnight. Not yet seen rendered.
 
-**Coach** (`lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`; Jack, 2026-12-08). The
+## Coach
+
+Code: `lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`. The
 coach talks in the Coach place and changes the plan by actions the device checks and applies (`apply.dart`), writing
-weeks into `coachState`; the table programme serves any week it has not written. Jack's calls: it owns the plan while
+weeks into `coachState`; the table programme serves any week it has not written. Product rules: it owns the plan while
 "Let the coach run my plan" is on (one switch is the consent for its turns going without a tap); it gives the
 go-ahead plainly, with no doctor caveats; it may suggest a purchase only with a cost and the data it rests on; the
 intake; rewards, standing, owed sessions and weekly verdicts, where a sting never removes a reward; gym exercises;
@@ -573,23 +620,12 @@ never writes it (`CoachState.writable`) until updated. "Start a new journal" del
 (`CoachStore.forget`), since a state sealed under the old key refuses every write. The device strips the control and
 format characters the server refuses (`coachText` in `turn.dart`) from every text it sends.
 
-**Photos and food** (`docs/fitness/coach-food-photos.md`; `lib/train/food/`, `lib/train/photos/`,
-`lib/train/coach/{album,food_request}.dart`). Photos go into `coachPhotos` (`PhotoStore`) before the message that names
-them; meals are `meals` documents (`MealStore`), never state, so an action's meal writes come back from `applyActions` as
-`Applied.meals` and are made after the state's transaction. `nutrients.dart` holds the arithmetic and checks the server
-repeats, pinned for both by the fixture's `train3` cases. A total always says how much of it is known. Daily reference
-intakes are `reference_intakes.dart`, from `evidence.md` §6.4. On the server `functions/coach/food.js` holds the same
-arithmetic and checks and the totals each tool result gives, `guides/{food,photos}.md` the rules for reading a label and
-talking about a photo. After a change to either guide or to a food tool, draw the labels
-(`functions/tools/coach-food-photos.py`) and run `functions/tools/coach-food-trial.js`: it checks every saved figure.
-With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged since the coach last spoke, and
-`freshWords` in `functions/coach/brief.js` puts them in the turn as background. Its words decide whether the coach brings
-food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
+## A turn
 
-**A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3", "train4", "train5", "train6", "train7", "train8", "train9", "train10"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+Code: `talk.dart`, `turn.dart`, `functions/coach_talk.js`. `coachTurnRequest` builds all that is sent, with
+`caps` from `requestCaps`, `train2` to `train11`: the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
-(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh buying, the budget and a plan's prices, and in a household turn a household's (below), the eighth children, the ninth a cooked batch (`save_batch`; `coach-food-photos.md`, "A cooked batch"); without one the server refuses what it brings as `needs_update`. Each action is a tool call; the server checks each
+(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (`food-and-kitchen.md`, Kitchen and meal plan), the seventh buying, the budget and a plan's prices, and in a household turn a household's (`food-and-kitchen.md`), the eighth children, the ninth a cooked batch (`save_batch`; `coach-food-photos.md`, "A cooked batch"), the tenth daily mood (`mood`, Coach switches); without one the server refuses what it brings as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device
@@ -633,18 +669,10 @@ focuses its field, and the debrief leaves through `debriefLeftForProvider`, whic
 are put into words only by `lib/train/loads.dart` (`loadWords`), durations by `durationWords`, a planned session's
 time by `sessionWhenWords`, and the coach's weekday and date by `weekdayName` and `dateWords`.
 
-**Household switches** (`TrainingProfile.householdName`, `householdShares`, `householdShareSeen`; sealed profile
-fields `householdName`, `householdShareOff`, the switches turned off, and `householdShareSeen`). The three parts a household member's summary
-may carry to the other member's phone and from there to their coach: diet and allergies, nutrition targets, cooking
-(`HouseholdShare`). All on by default, but a part goes only once `householdShareSeen` reaches `householdShareWords`
-(1), the version of the words on "What you share" (`lib/household/ui/share_page.dart`), which the person agrees to at
-the end of pairing or by turning a switch in Settings > Household; a wider version is agreed to again before more
-goes (`sharesWithHousehold`). The same page sets the name the other member sees. `householdSummaryWriterProvider`
-(`lib/household/household_summary_providers.dart`) writes the summary from these alone. With no Train profile the
-switches cannot be saved, and nothing is shared.
+## Coach switches
 
-**Coach switches** (Settings' Coach page, `lib/train/coach/shares.dart`, `coachTurnRequest`,
-`test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
+Settings' Coach page. Code: `lib/train/coach/shares.dart`, `coachTurnRequest`,
+`test/train_coach_turn_test.dart`. Three switches, each saying exactly what goes before it turns on.
 "Let the coach run my plan" (`coachState.runsPlan`, written through `intakeStoreProvider`, which holds offline edits)
 lets the coach send its turns unasked; it changes when a request goes, never what it holds. "Share Health with your
 coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary (7-day means of HRV, resting heart rate and sleep
@@ -652,8 +680,8 @@ for this week and last, VO2max medians); what else goes depends on the words las
 `coachHealthSeriesWords` (2) the daily `steps` and `workoutMinutes` for 14 days; at `coachHealthDetailWords` (3) the
 last 14 days' workouts (type, start, minutes, distance, average heart rate), each log's `heart` and 12 weekly means of
 body mass; at `coachHealthLiveWords` (4) `live.hr` and the value of a heart-rate breach, live or on a log; at
-`coachHealthBodyFatWords` (5, `coachHealthWords`, the current words; round 27) a scale's latest body fat as `body.fat`'s
-`scale` entry (Weigh-ins). Until the person agrees to the current words, the row and Coach's inbox ask once.
+`coachHealthBodyFatWords` (5, `coachHealthWords`, the current words) a scale's latest body fat as `body.fat`'s
+`scale` entry (`food-and-kitchen.md`, Weigh-ins). Until the person agrees to the current words, the row and Coach's inbox ask once.
 Medal distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the same answer as the intake's
 `habits.share`) sends each unarchived, readable habit's name, unit and daily totals for 28 days (`coachHabitShares`),
 never notes, tags, triggers, times, urges or check-ins, and never in a notification; under the words that name them
@@ -667,6 +695,8 @@ on its switch itself. The all-on request is `request` in `functions/coach_talk_f
 `coach_talk.test.js` feeds `validInput`; `UPDATE_COACH_REQUEST=1` rewrites it from the Dart test after a deliberate
 change. `set_block` and `record_retest` keep a block and append-only re-test results in `coachState`; the record shows
 them.
+
+## The Coach place, photos, voice and Siri
 
 **The Coach place** (`lib/train/coach/coach_place.dart`, `chat_page.dart`, `chat_words.dart`,
 `test/train_coach_render_test.dart`). Under the inbox, the one place the coach speaks at length: `CoachConversation`, newest at the foot, grouped
@@ -697,7 +727,7 @@ decodes at the size shown and `PhotosKept` keeps the last 40 read in memory, dro
 connection, then the document. Progress opens `BodyPhotosPage`, the album's `body` photos two at a time, once there is
 one.
 
-**Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08). The composer has
+**Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`). The composer has
 a microphone where the device can recognise speech for the person's language on the device
 (`coachCanListenProvider`): the live words fill the field and nothing is sent until Send. "Talk" is hands-free:
 `CoachVoice` listens, and after 1.5 s with no new words puts what was said through the composer's own Send, so the
@@ -717,7 +747,9 @@ sign-out or a change of account. Once signed in, past the lock and the key, and 
 verified email it opens Account Settings, without Train set up it opens Train, and in an emulator build it stays put,
 each saying nothing was sent. The words are never logged.
 
-**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 112 questions in
+## Intake
+
+Code: `lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`. 120 questions in
 15 sections, one section to a full-screen page, every question skippable, each answer saved as given into
 `coachState`'s `intake` through `IntakeStore`, and a last page listing every answer with the "Let the coach run my
 plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask, and the answers the
@@ -743,206 +775,13 @@ only. A suggested answer shows filled with its source beneath; Next accepts what
 question drops its suggestion, so nothing is saved or sent unaccepted. The answers page shows the data beside a
 factual answer it differs from noticeably (`prefillDisagrees`), or beside one skipped, with Use this.
 
-**Meal guide** (`lib/train/nutrition.dart`, `lib/train/home/eating_page.dart`, `lib/train/food/ui/guide_why.dart`;
-evidence §6.1 items 26–32 and §6.2; `docs/fitness/diet-evidence-2026-12.md`). `nutritionFor(profile, strengthDay:,
-intake:)` returns `GuideItem`s, at most 10, the protein first: each says what to do (`what`), why for this person with
-the figures it was worked from (`why`: "1.2–1.6 g per kg for health × your 62 kg, plus 20 g for the milk you make";
-"65 kg (a stand-in…)" without a weight), what it does, what it won't do, and how strong the evidence is, each at most
-300 characters. The goal (`nutritionGoalOf`) comes from `goals.look`: losing fat is lose, or lose slowly with getting
-stronger or building muscle; building muscle alone is gain; anything else keeps. Protein in g/kg: 1.6 floor and
-1.85–2.15 for any goal but keep, 1.2–1.6 for keep (Phillips 2016, not the athletes' 1.4–2.0) and over 65, 1.2–1.6 losing
-fat with a BMI of 30 or more, menopause tops at 2.2, pregnancy floors 1.2 and 1.5 late. Breastfeeding (`body.feeding`):
-floor at least 1.3, aim plus 20 g in the first six months, 15 after, 10 when partly; losing fat alone while
-breastfeeding takes 1.2–1.6 plus that (judgement). Energy follows the goal; breastfeeding adds about 500 kcal (400 after
-six months, 250 partly), a deficit is at most 500 kcal and waits for 6 weeks, and the weekly loss is at most 0.5 kg.
-Breastfeeding brings one item for vitamin D, iodine and DHA (saying creatine is left out and why) and a 200 mg caffeine
-cap, as pregnancy does; creatine shows only when neither applies and feeding is not unknown: a baby in the last year
-with no feeding answer leaves it out and asks. A vegan diet adds B12 (a vegetarian too while breastfeeding) and sources
-by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. The coach's request
-carries the items (`meals.items`, coach-contract.md); Food's "Eating to match" (`EatingPage`) shows each item's
-sentence (`NutritionGuide.lines`) under the day's protein. "Why 95–120 g?" under the protein aim, on that page and on
-the Day view's energy card (`GuideWhyLink`), opens `GuideWhyPage`: the protein item's reasons in full, then every other
-item with its own, and for an unanswered feeding question an Answer it button to the answers page.
-`NutritionGuide.taken` ties the creatine and B12 items to their nutrients; under each, `EatingPage` shows what today's
-food log holds of it, which only the coach records (`docs/fitness/coach-food-photos.md`, "Supplements").
+## Notifications
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). The app's Food place (`today-and-trends.md`, The shell), also opened on a day by Today's
-line of figures and a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
-and the coach (Jack, 2026-12-11, round 27 call 1B). Three views. *Day*
-(`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
-habits it counted as, each opening its one editor, `changeMealFood`, which holds the meal's only delete; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
-of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
-figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
-an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
-correcting, deleting. It goes back `mealLogDays`, all the log follows. Every write goes through `FoodEdits`: an amount
-or a delete through `OneEvent`, which keeps the entries in step, or straight through `MealStore` for a meal that counts as
-none, with one Undo, a food through
-`intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it. A meal the
-server refuses, however late, is named in the app's banner: `MealStore.write` returns a `SentWrite` and `settleMeal`
-takes it to `rejectedWritesProvider`, for the coach's `log_meal`, `fix_meal` and their undo too. The line gives the
-meal's day and time and never its food, since the queued-write journal keeps it in plain text. An edit to a saved food
-made offline is held by `CoachIntakeStore` in memory and retried: refused then, it is named in the same banner
-(`heldEditRefused`); if the app quits first it is lost, which the page says as it is made (`FoodEdits.offline`). Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
-coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
-the journal key loads the page shows loading, never an empty day.
-
-**When you eat** (`lib/train/food/clock/`; Jack, round 34). Off by default behind Settings > Preview > When you eat; a row on Food's Trends
-tab opens it. `eating_clock.dart` (pure) reads only `foodLogProvider`: a meal before 04:00 belongs to the day before, times use circular
-statistics (23:30 and 00:30 are an hour apart), the usual first and last meal are medians over the latest 28 days with two meals or more, and
-the weekend shift and the change against the 28 days before show only when their 90% bootstrap interval allows it (6 weekend days and 15 weekdays
-for the shift). The page lists each day back 100 days as a bar from first to last meal on a 04:00-to-04:00 axis. It is descriptive: no target
-window, no fasting language. Nothing is stored or sent, and no rule, index or Health read is involved.
-
-**Kitchen and meal plan** (round 28; `docs/fitness/coach-kitchen.md`, the contract; `lib/train/kitchen/`,
-`lib/train/coach/kitchen_apply.dart`, `functions/coach/kitchen.js`, `functions/coach/guides/kitchen.md`). The coach
-records the kitchen from photos (`kitchen_set` for a whole fridge, freezer or cupboard, `kitchen_add`) and takes out what
-a cooked dish used (`kitchen_use`), so the list stays true without daily photos; `set_meal_plan` writes a Monday-to-Sunday
-week of meals built to the meal guide's protein and fat (`MealTargets`, sent as `kitchen.targets`) and an energy figure
-the coach states, checked on both sides (`plan_check.dart`, the fixture's train7 cases), never naming a food it was told
-they avoid. Each item is a `kitchenItems` document and each week a `mealPlans` document, sealed in the file envelope
-and never part of `coachState`, so a household could later share them (the contract's last section). Like weigh-ins,
-the writes come back from `applyActions` and are made after the state, settled into the banner; none leaves an undo.
-The Food place shows the week's meals (today first; a meal's recipe; "Tell my coach" opens the coach's composer
-prefilled, so the coach logs it and takes what it used out of the kitchen; today's meals also carry "I had this", which
-logs it and takes its recipe out of the kitchen itself), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
-the plan's cooked meals to Sunday less the kitchen, matched by name; a spoonful is never to buy) with Share. Its lines
-tick off as bought: a tick adds the line to the kitchen and records what it added, unticking takes that back, and the
-ticks are a second sealed field `ticks` on the plan document, written by a plain update so they queue offline, reset by
-the plan's `at` (`shopping_ticks.dart`; the contract's "Ticks"). With "Your supermarket" set (the profile's sealed `supermarket`),
-each line links to that shop's search for it (`supermarket.dart`, `openLinkProvider`, url_launcher). Seven optional diet questions
-(`diet.skill` to `diet.budget`) tell the coach how they cook. Settings > Food's "Buying" and "Weekly food budget" (the
-profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitchen.buying` and `kitchen.budget`
-(`train8`): from the kitchen alone a plan may use only what the kitchen holds, a budget needs every bought thing priced
-and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
-"est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 24000 tokens.
-After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
-The cookbook (`cookbook.dart`, `ui/cookbook_page.dart`; the first row of the Kitchen and the last of the Meals links card, neither counting
-its dishes, since a count would open the year-long watch) folds the plans of the
-last 52 weeks (`cookbookPlansProvider`, the same query as `mealPlansProvider` with an earlier `since`; a household store
-gets an instance of its own so its write `rev`s are not the book's) into one entry per dish: cooked meals on days up to
-today, matched by `sameName`, the latest day's recipe kept. Its "last" says today, yesterday, a weekday within the
-week, else the date. A household's cooked marks give "Cooked N times, last by you
-or the other member"; without marks (any personal plan) it says "Planned", never "Cooked". A recipe shows no prices
-(they were for their week); "Cook it again" opens the coach with a draft asking for it in next week's plan. Nothing is
-stored; in a household only the household's plans are read, not ones written before joining.
-Children (`train9`; `coach-kitchen.md`, "Children"; `children_pages.dart`, `dependent.dart`, `child_food.dart`): each
-child the household cooks for is a sealed `dependents` document (a household shelf in a household), sent as
-`dependents` by `c<n>` with age in months; set_meal_plan's `children` and `childOnly` give their servings, and both sides
-refuse their allergens' words, under-5 foods and unchecked products on any meal they eat, and milk words on a milk-free
-parent's meals (`body.dairyFree`). `functions/tools/coach-children-trial.js` is the household-and-child trial.
-In a household (`train8`; `coach-kitchen.md`, "The coach in a household") the request's `household` carries the shared
-kitchen (`k<n>`) and plans (`s<n>`, each meal's cook, portions and cooked mark), the partner's summary as their switches
-allow and the last 48 hours of uses, under `you` and `partner`, never a uid; `kitchen` keeps only this person's targets.
-`set_meal_plan` gains `partnerKcal`, `portions` and `cook`, each person's day checked on their own servings; `cooked`
-marks a planned meal and takes its uses in one transaction (`lib/household/household_cook.dart`), the second coach
-refused as `already_cooked`. Each member's phone keeps its summary (`lib/household/household_summary.dart`,
-`householdSummaryWriterProvider`). `functions/tools/coach-household-trial.js` runs one two-person week (about $0.50).
-"I had this" (`plan_log.dart`, `ui/had_this.dart`) logs today's planned meal at once through `OneEvent.logAgain`,
-offline too, with Undo: one item named after the meal, `serving` unit, the plan's per-serving figures (a leftover's from
-its source) times the person's servings (their `portions` entry by uid in a household plan, else 1; none for a meal
-they eat none of or only the children eat). Then (Jack, 2026-12-15) it takes the meal's whole recipe out of the kitchen
-and marks it cooked (`made`), unless it is a leftover or marked already, when it only logs (`had_this_kitchen.dart`).
-`recipeTakes` (`kitchen_take.dart`) matches ingredients to items by name and measure as the shopping list does
-(`recipeNeeds`): a spoonful is a staple and never taken; of several items of a name the soonest use-by goes first, then
-fridge, cupboard, freezer. An item short gives all it has, so nothing goes below nothing; one not held, or held with no
-amount or in another unit, is left alone; the bar names each. Each item's arithmetic is `takeFrom`, the same function
-the coach's `kitchen_use` and `cooked` use. Alone, the plan and items are plain writes made on the device at once and
-settled in the background, so they queue offline. In a household it is the coach's `cooked` transaction
-(`cookInHousehold`, `via: person`), so a meal cooked once for both is taken once: the second phone, or a coach after
-it, finds the mark and takes nothing; its uses join the member's summary as the coach's do. That transaction needs a
-connection: offline in a household (`offlineProvider`, so none is started) the meal is logged and the kitchen and mark
-are left, and the bar says so. The kitchen is read before the sheet closes; with no copy loaded nothing is taken or
-marked. Undo
-removes the log and puts back what each item gave (`putBack`: the item as it was when nothing changed it since, else
-the amount added, made again when gone), and unmarks the meal while the mark is still this tap's (`uncookInHousehold`
-in a household; the summary's uses go too). The row and the meal sheet then read "Had at 13:05", matched by name
-against the day's logged meals (the coach's too), and the coach draft says it is logged, and out of the kitchen when
-it is marked cooked. The coach's request shows a cooked mark only in a household plan (`cooked: true`); alone, the
-draft's words are what tell it. Stills: `test/had_this_render_test.dart`; logic: `test/had_this_kitchen_test.dart`.
-
-**Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
-shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,
-note and day; it is opened from the Food place's Spend tab and from the Log button's Food sheet (no wedge of its own:
-the fan holds eight). The receipt is read on the iPhone by the label reader (`labelSourceProvider`, Vision's text
-recognition; nothing kept or sent), and `readReceipt` proposes a total only when every line naming one agrees, else
-offers each figure to tap; the person saves it. The Spend tab shows this week's total and the four weeks before it,
-against `weeklyFoodBudgetProvider`, the Settings > Food budget when it is in the spend's currency, and each shop of those weeks to edit or
-delete. The coach is sent the weekly totals only (`spend`, `train7`; `docs/fitness/coach-contract.md`), never a shop,
-note or day; stills in `test/food_spend_render_test.dart`.
-
-**One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
-`test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.
-`event_flow.dart` is what they share: `tapBar` gives any bar after a tap its line and steps (what went with it and
-Change, or "Your coach has one at 14:10" and Same one, or Add food for a habit of something eaten or drunk with no
-usual), `changeEntryFood` the sheet that changes an entry's food and `changeMealFood` a meal's one editor (the same sheet, listing
-each item's amount for a meal of several), `askCounts` the question asked once
-(`CountsSheet`), `sayEdit` one change with one Undo; until it is answered an item counts by what it holds
-(`countsByContent`, `lib/one_event/asking.dart`), and `CoachMealRow` asks which habit where two of one kind fit
-(`OneEvent.chooseFor`). `showFoodSheet(context)` (`food_sheet.dart`) logs food from
-anywhere: Photo and Say or type it go to the coach (`tellCoach`), a food had before is one tap, the last had first; a
-meal of several things is offered again whole (`OneEvent.logAgain`, with entries of its own). `CoachMealRow` reads the meal as the log has it now, so a row follows a change made elsewhere, and "It was
-another" goes once nothing names the tap. `tickedFor` ticks what a food probably counts as (`fitting`, the same rule an
-unasked item counts by): with two habits of one kind it goes by name, else ticks neither, or one drink would count twice; only the habit that led there
-starts with it as its usual. The entry's sheet, a saved food, the habit form
-(held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
-
-**Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
+Code: `train_notices.dart`, `train_nudges.dart`. Ids 6000 to 6007: the next 7 sessions at the profile's
 time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); 6060 that
 intake answers are due again (`reaskNotice`: the 8-week day, or the training time after the coach marks some out of
 date; each once, since a time passed is never scheduled again; it names nothing); 6080 to 6083 the weekly weigh-in
-(Weigh-ins); the player's step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets
+(`food-and-kitchen.md`, Weigh-ins); the player's step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets
 `pendingTrainCheckProvider`, which Train answers once the logs and the journal key are there; the re-ask's sets
-`pendingReaskOpenProvider`, and `MyApp` pushes `/train/intake/now`. Sign-out cancels them.
-
-**Weigh-ins** (round 27, Jack, 2026-12-11; `lib/train/body/`, `test/weigh_in_test.dart`, renders in
-`test/weight_render_test.dart`). Each weigh-in is a `weighIns` document (`data-model.md`, Train): its time to the
-minute, kg and optional waist, neck and hips in cm, sealed in the file envelope; `via` says whether the sheet,
-settings or the coach made it. `weighInsProvider` reads them all by owner and sorts by the sealed time.
-`bodyKgProvider` is the weight Train reads everywhere (the meal guide, readiness's alcohol bands, the coach's
-`profile.bodyKg`, settings): the latest weigh-in, else the profile's undated `bodyKg`, which is kept as it was and never
-rewritten. About you shows that weight; a changed one is saved as a weigh-in now (`via` settings), never into the
-profile. First run asks no weight, and an intake `body.weight` answer still updates the profile's number, which any
-weigh-in outranks.
-
-*The editor* (`WeighInSheet`, `showWeighInSheet`) is one sheet for a new weigh-in and for changing or deleting one
-(Undo brings a deleted one back): weight in the person's unit (kg or lb, from Units), when (date and time pickers,
-never ahead), and a "Tape measurements" switch with the sites DoD Instruction 1308.3 names (the waist at the navel for
-a man, at its narrowest for a woman, hips for a woman only, the neck below the voice box; waist and neck when the
-intake has no sex). It opens from the Log button's Weight wedge (only once a training profile exists), the weekly
-notification, the weight page and About you's "Every weigh-in".
-
-*The weight page* (`WeightPage`, `/train/weight`, from Progress's Weight card above Photos): 1 month, 3 months, 1 year
-or all; weigh-ins as filled points and Health's days of `bodyMass` (`bodyHealthProvider`, five years back, iPhone only)
-as hollow ones against real time, and a trend line (`weightTrend`: an exponentially weighted mean whose weight halves
-each week, taken over the whole history and then cut to the range; evidence §8.1). A Health day with a weigh-in on it
-is left out. Then body fat, "estimated": the latest Navy estimate from a weigh-in's tape (`navyBodyFat`, sex and height
-from the intake) and the latest `bodyFatPercentage` a scale wrote to Health, each with its date and method, `~` and
-rounded, under one line on accuracy (the tape within about 3 to 4 points, a scale moving with water); no ranges,
-colours or advice. Then the 10 latest weigh-ins, Earlier for the rest, each opening the editor. Penchant writes no
-weigh-in to Health: `bodyMass` is in `readTypes`, and Health writes stay out of it (`insights.md`), so a weigh-in never
-comes back as a Health point either.
-
-*The weekly notification* (`weigh_in_notice.dart`) is the iPhone's alone, since the scale is not beside a Mac. Its
-setting (on, a weekday and a quarter hour from 05:00 to 23:00; Monday 08:00 to start) is kept in shared_preferences per
-uid on the device, so an older build saving the profile cannot switch it back on; it sits in Schedule under the
-sessions' switch. Once a training profile exists it is scheduled at the next 4 such times (ids 6080 to 6083, so a week
-without opening the app still leaves some), skipping a day that already has a weigh-in. Title "Weigh-in", body "Step on
-the scale and log it.", never a number; "Log weight" and a tap bring the app forward (`pendingWeighInProvider`, which
-`TrainHost` answers with the sheet once the journal key can seal it); "Later" does nothing.
-
-*The coach* is sent them as Train data, as it is the food log (coach-contract.md, `body`), and logs one with
-`log_weight`; a scale's body fat goes only under the Health switch at words 5.
-
-**Watch scheduling** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
-`trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
-(debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
-marks, and publishes today's sessions to the watch app (Live workout). Access is asked once from Coach's inbox
-(`trainWatchAsked` in preferences: iOS cannot tell a refusal from never asked); at launch the answer is only read
-(`requestAccess(ask: false)`), never asked. Sign-out schedules an empty week. `scheduleWeek` returns what happened
-(`WatchSchedule`: unsupported, not allowed, failed, or how many of the sessions sent the Workout app could run, the
-scheduler's cap took, and the scheduler holds when re-read afterwards, since `schedule` and `remove` report nothing).
-The Watch page says it in words (`TrainWatchPage.scheduleWords`). That proves what this iPhone's scheduler holds, not
-what reached the Watch, and is worded so; a week the scheduler did not take all it could of is tried again at the
-next change. Send to your Watch
-is WorkoutKit's preview sheet, whose `workoutPreview` modifier reports nothing of Add. The channel answers when the
-sheet closes, and the app then says "If you tapped Add, look for it in the Workout app on your Watch", never "Sent".
+`pendingReaskOpenProvider`, and `MyApp` pushes `/train/intake/now`. Sign-out cancels them. With the profile's `notify` off (`trainNotices`) none is scheduled, the coach's and the re-ask
+included.
