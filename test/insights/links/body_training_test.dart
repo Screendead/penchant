@@ -30,11 +30,6 @@ const int _powerPeople = 200;
 SessionDays _days(SyntheticPerson p) =>
     sessionDays(p.streams.sessions, through: p.through);
 
-Link _of(List<Link> links, String habit) =>
-    links.singleWhere((Link l) => l.habitId == habit);
-
-List<Link> _run(String id, LinkContext c) => bodyTest(id).run(c);
-
 SyntheticPerson _sessions(
   SyntheticPerson p,
   SessionMoment Function(SessionMoment s) change,
@@ -50,7 +45,7 @@ SyntheticPerson _sessions(
 
 // The week Wine has, put into training: Friday's session is done on
 // Saturday instead, the day after the heaviest evening and a heavy day
-// itself, and Saturday's sessions feel two points harder.
+// itself, and Saturday's sessions feel three points harder.
 SyntheticPerson _weekInTraining(SyntheticPerson p) => _sessions(
   p,
   (SessionMoment s) =>
@@ -60,21 +55,9 @@ SyntheticPerson _weekInTraining(SyntheticPerson p) => _sessions(
           day: addDays(s.day, 1),
           at: s.at,
           outcome: s.outcome,
-          effort: s.effort == null ? null : s.effort! + 2,
+          effort: s.effort == null ? null : s.effort! + 3,
         ),
 );
-
-void _expectNull(String label, Map<String, Measured> got, int leastTested) {
-  for (final MapEntry<String, Measured> e in got.entries) {
-    // ignore: avoid_print
-    print('$label ${e.key}: ${e.value}');
-  }
-  for (final MapEntry<String, Measured> e in got.entries) {
-    expect(e.value.tested, greaterThan(leastTested), reason: e.key);
-    expect(e.value.falseShare, lessThan(0.06), reason: e.key);
-    expect(e.value.cardShare, lessThanOrEqualTo(0.10), reason: e.key);
-  }
-}
 
 void main() {
   // Sessions are Monday, Wednesday and Friday and Wine is heavier on
@@ -92,7 +75,7 @@ void main() {
         got[id]!.add(bodyTest(id), c);
       }
     }
-    _expectNull('plain', got, _people * 3 ~/ 2);
+    expectNull('plain', got, _people * 3 ~/ 2);
   });
 
   test('on 90 days the rates hold too', () {
@@ -100,13 +83,13 @@ void main() {
     final Map<String, Measured> got = <String, Measured>{
       for (final String id in _all) id: Measured(),
     };
-    for (int p = 0; p < _people; p++) {
+    for (int p = 0; p < 600; p++) {
       final LinkContext c = contextFor(syntheticPerson(r, days: 90));
       for (final String id in _all) {
         got[id]!.add(bodyTest(id), c);
       }
     }
-    _expectNull('90 days', got, _people);
+    expectNull('90 days', got, 900);
   });
 
   // Snack is given Wine's heavy days too, so both habits meet the confound.
@@ -142,11 +125,14 @@ void main() {
     // ignore: avoid_print
     print('the week, nothing held fixed: ${naiveUnder5 / _people}');
     expect(naiveUnder5 / _people, greaterThan(0.2));
-    _expectNull('the week', got, _people * 3 ~/ 2);
+    expectNull('the week', got, _people * 3 ~/ 2);
   });
 
   // Snack is a coin's days: 50% of days. Planted, it comes on 75% of the
-  // days on the side stated for, 25 points more.
+  // days on the side stated for, 25 points more. A session day is set
+  // against the same weekday's days without one, so with sessions on three
+  // set weekdays the days compared are those sessions kept or missed: some
+  // 58 against 19 over six months.
   test('a habit planted on 25 points more of the days trained, or trained '
       'harder, is found; how often depends on how many sessions there are', () {
     double power(String id, int days, int seed) {
@@ -185,7 +171,8 @@ void main() {
       '$session, harder sessions (180 days, about 58 sessions) $effort180, '
       '(360 days) $effort360',
     );
-    expect(session, greaterThan(0.5));
+    expect(session, greaterThan(0.3));
+    expect(effort180, greaterThan(0.2));
     expect(effort360, greaterThan(effort180));
   });
 
@@ -227,8 +214,8 @@ void main() {
     test('a day counts as trained only with a session done, between the '
         'first and last logged session', () {
       final SessionDays s = _days(person);
-      final Link snack = _of(
-        _run(trainingDaySessionId, contextFor(person)),
+      final Link snack = linkOf(
+        runBody(trainingDaySessionId, contextFor(person)),
         'snack',
       );
       expect(snack.exposed, lessThanOrEqualTo(s.done.length));
@@ -240,8 +227,8 @@ void main() {
       // Sessions logged for the middle two months only.
       final DateTime from = addDays(personStart, 60);
       final DateTime to = addDays(personStart, 120);
-      final Link middle = _of(
-        _run(
+      final Link middle = linkOf(
+        runBody(
           trainingDaySessionId,
           contextFor(
             personWith(
@@ -276,7 +263,7 @@ void main() {
         ),
       );
       final LinkContext c = contextFor(cut);
-      final Link session = _of(_run(trainingDaySessionId, c), 'snack');
+      final Link session = linkOf(runBody(trainingDaySessionId, c), 'snack');
       expect(session.exposed, 0);
       expect(session.refusal, LinkRefusal.tooFewDays);
       expect(session.pValue, isNull);
@@ -292,10 +279,37 @@ void main() {
       );
       // No session done, so none to compare the effort of on the day; the
       // day after still reads the sessions cut short.
-      final Link effort = _of(_run(trainingDayEffortId, c), 'snack');
+      final Link effort = linkOf(runBody(trainingDayEffortId, c), 'snack');
       expect(effort.units, 0);
       expect(effort.refusal, LinkRefusal.tooFewDays);
-      expect(_of(_run(trainingAfterEffortId, c), 'snack').pValue, isNotNull);
+      expect(
+        linkOf(runBody(trainingAfterEffortId, c), 'snack').pValue,
+        isNotNull,
+      );
+    });
+
+    test('sessions never missed, on the same weekdays every week, cannot be '
+        'told from the weekday', () {
+      final LinkContext c = contextFor(
+        _sessions(
+          person,
+          (SessionMoment s) => (
+            day: s.day,
+            at: s.at,
+            outcome: SessionOutcome.done,
+            effort: s.effort ?? 13,
+          ),
+        ),
+      );
+      final Link session = linkOf(runBody(trainingDaySessionId, c), 'snack');
+      expect(session.exposed, greaterThan(70));
+      expect(session.refusal, LinkRefusal.entangled);
+      expect(session.pValue, isNull);
+      // How hard each felt still varies within a weekday.
+      expect(
+        linkOf(runBody(trainingDayEffortId, c), 'snack').pValue,
+        isNotNull,
+      );
     });
 
     test('today is never a row: a session after the last whole day changes '
@@ -316,8 +330,8 @@ void main() {
         ),
       );
       for (final String id in _all) {
-        final Link base = _of(_run(id, contextFor(person)), 'snack');
-        final Link got = _of(_run(id, contextFor(withToday)), 'snack');
+        final Link base = linkOf(runBody(id, contextFor(person)), 'snack');
+        final Link got = linkOf(runBody(id, contextFor(withToday)), 'snack');
         expect(got.units, base.units, reason: id);
         expect(got.pValue, base.pValue, reason: id);
         expect(got.floor, base.floor, reason: id);
@@ -335,7 +349,7 @@ void main() {
         ),
       );
       for (final String id in _all) {
-        final List<Link> links = _run(id, c);
+        final List<Link> links = runBody(id, c);
         expect(links, hasLength(3), reason: id);
         for (final Link l in links) {
           expect(l.refusal, LinkRefusal.tooFewDays, reason: id);

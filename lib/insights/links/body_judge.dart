@@ -74,9 +74,16 @@ const String useShareFigure = 'useShare';
 /// the person's usual ([usualCut], over the days compared); without, [values]
 /// are 0 or 1 and it is the days at 1. The rows are those days within the
 /// habit's span; the response is whether it was used that day
-/// ([DailyHabitSeries.lateDayTotal]). Held fixed: how often the habit is
-/// used on that weekday over its whole span, a trend, a level per period and
-/// whether it was used the day before.
+/// ([DailyHabitSeries.lateDayTotal]). Held fixed: a level for each weekday, a
+/// trend, a level per period and whether the habit was used the day before.
+/// With a level per weekday the difference comes from days of the same
+/// weekday alone, so both sides must number their least among the weekdays
+/// that hold both ([LinkRefusal.entangled] otherwise): a session done every
+/// Monday without fail cannot be told from Monday.
+///
+/// The standard error is widened by the larger of [judgeDays]' rule and
+/// [scoreWidening], which also sees a likeness between days further apart
+/// than neighbours.
 ///
 /// Refused before fitting, with no p-value: under [minDays] rows, under
 /// [minHigh] on the side stated for or [InsightGates.minUnexposedDays] on the
@@ -111,10 +118,6 @@ Link sameDayLink(
           first.isBefore(from) ? from : first,
           lastUse.isBefore(through) ? lastUse : through,
         ).toList();
-  final Map<int, double> usual = usualByWeekday(<DateTime, double>{
-    for (final DateTime d in span) d: used(d) ? 1 : 0,
-  });
-
   final List<DateTime> days = <DateTime>[
     for (final DateTime d in span)
       if (values.containsKey(d)) d,
@@ -226,6 +229,30 @@ Link sameDayLink(
       more: <String, double>{useShareFigure: mean(y)},
     );
   }
+  // Within a weekday's level only the weekdays holding both sides say
+  // anything about the difference.
+  final Map<int, Set<double>> sidesOn = <int, Set<double>>{};
+  for (int r = 0; r < days.length; r++) {
+    sidesOn.putIfAbsent(days[r].weekday, () => <double>{}).add(x[r]);
+  }
+  int mixedHigh = 0, mixedRest = 0;
+  for (int r = 0; r < days.length; r++) {
+    if (sidesOn[days[r].weekday]!.length < 2) continue;
+    x[r] == 1 ? mixedHigh++ : mixedRest++;
+  }
+  final int needHigh = minHigh ?? gates.minExposedDays;
+  final bool apart =
+      mixedHigh >= needHigh && mixedRest >= gates.minUnexposedDays;
+  checks.add(
+    TraceGate(
+      'apartFromWeekday',
+      apart,
+      value: <int>[mixedHigh, mixedRest],
+      limit: <int>[needHigh, gates.minUnexposedDays],
+    ),
+  );
+  if (!apart) return link(refusal: LinkRefusal.entangled);
+
   final List<int> period = periodsOf(days, gates.minPeriodDays);
   if (period.last > 0) {
     final int mixed = varyingPeriods(x, period);
@@ -243,7 +270,8 @@ Link sameDayLink(
   }
   final int length = max(1, daysBetween(days.first, days.last));
   final List<List<double>> fixed = <List<double>>[
-    <double>[for (final DateTime d in days) usual[d.weekday]!],
+    for (final int weekday in sidesOn.keys.skip(1))
+      <double>[for (final DateTime d in days) d.weekday == weekday ? 1 : 0],
     <double>[
       for (final DateTime d in days) daysBetween(days.first, d) / length,
     ],
@@ -286,8 +314,8 @@ Link sameDayLink(
     );
   }
   final (
-    :LinearFit fit,
-    inflation: double widening,
+    fit: _,
+    inflation: double neighbours,
     :Interval? Function(double level) bootstrap,
   ) = judgeDays(
     design,
@@ -297,6 +325,13 @@ Link sameDayLink(
     days,
     gates,
   );
+  final double widening = max(
+    neighbours,
+    scoreWidening(partialOut(design, y, fitted, 1), <int>[
+      for (final DateTime d in days) daysBetween(days.first, d),
+    ], maxCorrelation: gates.maxSerialCorrelation),
+  );
+  final LinearFit fit = fitted.judgedAs(widening);
   final double effect = fit.coefficients[1];
   final Interval interval = fit.interval(1, level: gates.level);
   final double p = fit.pValue(1);
@@ -334,6 +369,49 @@ Link sameDayLink(
     );
   }
   return link(effect: effect, interval: interval, pValue: p);
+}
+
+/// How far apart two days may be and still be read for a likeness by
+/// [scoreWidening]: two of the bootstrap's blocks.
+const int scoreWideningDays = 14;
+
+/// How many times fewer independent rows than rows a coefficient rests on,
+/// from the coefficient's own scores (each row's column times its residual,
+/// [parts]): one plus twice their autocovariance at every gap up to
+/// [scoreWideningDays] days, weighted down linearly with the gap, over their
+/// variance (Newey and West 1987). [at] is each row's day, in order.
+///
+/// [serialInflation] assumes a likeness between days that dies away
+/// geometrically from the day before. A column that holds for weeks (a
+/// weight trend rising or not) against a habit that comes and goes over
+/// months is alike at a fortnight's distance by more than that, and its
+/// interval was too narrow under that rule alone. Never under 1, nor over
+/// what [maxCorrelation] allows [serialInflation].
+double scoreWidening(
+  Partialled parts,
+  List<int> at, {
+  required double maxCorrelation,
+}) {
+  final List<double> score = <double>[
+    for (int r = 0; r < at.length; r++) parts.own[r] * parts.residual[r],
+  ];
+  double own = 0;
+  for (final double s in score) {
+    own += s * s;
+  }
+  if (own == 0) return 1;
+  double across = 0;
+  for (int r = 0; r < at.length; r++) {
+    for (int q = r + 1; q < at.length; q++) {
+      final int gap = at[q] - at[r];
+      if (gap > scoreWideningDays) break;
+      across += (1 - gap / (scoreWideningDays + 1)) * score[r] * score[q];
+    }
+  }
+  return (1 + 2 * across / own).clamp(
+    1.0,
+    (1 + maxCorrelation) / (1 - maxCorrelation),
+  );
 }
 
 /// For each habit of [LinkContext.habitIds], [series] the day after a day

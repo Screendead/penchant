@@ -338,6 +338,11 @@ void main() {
       'Training days and Wine: within the noise, no clear difference',
     );
     expect(
+      line(_day(trainingDaySessionId, refusal: LinkRefusal.entangled)),
+      'Training days and Wine: too tied to the weekday to tell apart from it '
+      'yet',
+    );
+    expect(
       line(_day(weightDayTrendId, refusal: LinkRefusal.uneven)),
       'Weight trend and Wine: logged too unevenly over these months to tell '
       'it from a drift',

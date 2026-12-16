@@ -208,6 +208,8 @@ LinkWords _dayWords(Link link, LinkNames names) {
         'you logged ${names.habit} on every one of these days',
       LinkRefusal.steady when use != null && use <= 0 =>
         'you logged ${names.habit} on none of these days',
+      LinkRefusal.entangled =>
+        'too tied to the weekday to tell apart from it yet',
       LinkRefusal.needsHealth =>
         'needs when you fell asleep, from Apple Health',
       _ => linkRefusalReason(link, need: _gates.minDays),

@@ -34,11 +34,6 @@ Set<DateTime> _rising(SyntheticPerson p) {
   };
 }
 
-Link _of(List<Link> links, String habit) =>
-    links.singleWhere((Link l) => l.habitId == habit);
-
-List<Link> _run(String id, LinkContext c) => bodyTest(id).run(c);
-
 SyntheticPerson _weighIns(
   SyntheticPerson p,
   WeightMoment Function(WeightMoment w) change,
@@ -86,18 +81,6 @@ SyntheticPerson _drifting(SyntheticPerson p, Random r) {
   );
 }
 
-void _expectNull(String label, Map<String, Measured> got, int leastTested) {
-  for (final MapEntry<String, Measured> e in got.entries) {
-    // ignore: avoid_print
-    print('$label ${e.key}: ${e.value}');
-  }
-  for (final MapEntry<String, Measured> e in got.entries) {
-    expect(e.value.tested, greaterThan(leastTested), reason: e.key);
-    expect(e.value.falseShare, lessThan(0.06), reason: e.key);
-    expect(e.value.cardShare, lessThanOrEqualTo(0.10), reason: e.key);
-  }
-}
-
 void main() {
   // Wine and Snack give a p-value each; Coffee is daily.
   test('with a random-walk weight and no link, each weight comparison '
@@ -112,7 +95,7 @@ void main() {
         got[id]!.add(bodyTest(id), c);
       }
     }
-    _expectNull('plain', got, _people * 3 ~/ 2);
+    expectNull('plain', got, _people * 3 ~/ 2);
   });
 
   test('on 90 days the rates hold too', () {
@@ -120,13 +103,13 @@ void main() {
     final Map<String, Measured> got = <String, Measured>{
       for (final String id in _all) id: Measured(),
     };
-    for (int p = 0; p < _people; p++) {
+    for (int p = 0; p < 600; p++) {
       final LinkContext c = contextFor(syntheticPerson(r, days: 90));
       for (final String id in _all) {
         got[id]!.add(bodyTest(id), c);
       }
     }
-    _expectNull('90 days', got, _people);
+    expectNull('90 days', got, 900);
   });
 
   test('a habit and a weight that each drift slowly, apart, are not taken '
@@ -141,7 +124,7 @@ void main() {
         got[id]!.add(bodyTest(id), c);
       }
     }
-    _expectNull('slow drifts', got, _people * 3 ~/ 2);
+    expectNull('slow drifts', got, _people * 3 ~/ 2);
   });
 
   // The drift is real: with only an intercept, a trend that is rising goes
@@ -244,8 +227,8 @@ void main() {
             (at: DateTime(w.at.year, w.at.month, w.at.day, 19), kg: w.kg),
       );
       expect(_days(evenings).morning, isEmpty);
-      final Link scale = _of(
-        _run(weightAfterScaleId, contextFor(evenings)),
+      final Link scale = linkOf(
+        runBody(weightAfterScaleId, contextFor(evenings)),
         'snack',
       );
       expect(scale.refusal, LinkRefusal.tooFewDays);
@@ -301,7 +284,7 @@ void main() {
         ),
       );
       for (final String id in _all) {
-        for (final Link l in _run(id, c)) {
+        for (final Link l in runBody(id, c)) {
           expect(l.refusal, LinkRefusal.tooFewDays, reason: id);
           expect(l.pValue, isNull, reason: id);
         }
@@ -314,8 +297,8 @@ void main() {
             kg: 78 + 0.1 * k,
           ),
       ];
-      final Link trend = _of(
-        _run(
+      final Link trend = linkOf(
+        runBody(
           weightDayTrendId,
           contextFor(
             personWith(
@@ -356,8 +339,8 @@ void main() {
         ),
       );
       for (final String id in _all) {
-        final Link base = _of(_run(id, contextFor(person)), 'snack');
-        final Link got = _of(_run(id, contextFor(withToday)), 'snack');
+        final Link base = linkOf(runBody(id, contextFor(person)), 'snack');
+        final Link got = linkOf(runBody(id, contextFor(withToday)), 'snack');
         expect(got.units, base.units, reason: id);
         expect(got.pValue, base.pValue, reason: id);
         expect(got.floor, base.floor, reason: id);

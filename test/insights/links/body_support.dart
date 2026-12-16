@@ -1,7 +1,9 @@
 import 'dart:math';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/insights/daily_series.dart';
+import 'package:tracker/insights/links/body_days.dart';
 import 'package:tracker/insights/links/body_links.dart';
 import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/link_family.dart';
@@ -15,6 +17,12 @@ import 'synthetic_person.dart';
 
 LinkTest bodyTest(String id) =>
     bodyLinkTests.firstWhere((LinkTest t) => t.id == id);
+
+Link linkOf(List<Link> links, String habit) =>
+    links.singleWhere((Link l) => l.habitId == habit);
+
+/// The links of the comparison called [id], unjudged.
+List<Link> runBody(String id, LinkContext c) => bodyTest(id).run(c);
 
 double normal(Random r) =>
     sqrt(-2 * log(1 - r.nextDouble())) * cos(2 * pi * r.nextDouble());
@@ -66,6 +74,58 @@ class Measured {
       'people $people, p-values $tested, under 5% '
       '${falseShare.toStringAsFixed(4)}, people with a card '
       '${cardShare.toStringAsFixed(4)}, verdicts $refusals';
+}
+
+/// Prints what each comparison of [got] did, then holds each to its lines:
+/// of its p-values at most about 6% under 0.05, and a card for at most one
+/// person in ten. [leastTested] is the fewest p-values the shares may rest
+/// on.
+void expectNull(String label, Map<String, Measured> got, int leastTested) {
+  for (final MapEntry<String, Measured> e in got.entries) {
+    // ignore: avoid_print
+    print('$label ${e.key}: ${e.value}');
+  }
+  for (final MapEntry<String, Measured> e in got.entries) {
+    expect(e.value.tested, greaterThan(leastTested), reason: e.key);
+    expect(e.value.falseShare, lessThan(0.06), reason: e.key);
+    expect(e.value.cardShare, lessThanOrEqualTo(0.10), reason: e.key);
+  }
+}
+
+/// [people] made-up people from [make], each comparison of [ids] run alone
+/// on each.
+Map<String, Measured> measure(
+  List<String> ids,
+  int people,
+  LinkContext Function() make,
+) {
+  final Map<String, Measured> got = <String, Measured>{
+    for (final String id in ids) id: Measured(),
+  };
+  for (int p = 0; p < people; p++) {
+    final LinkContext c = make();
+    for (final String id in ids) {
+      got[id]!.add(bodyTest(id), c);
+    }
+  }
+  return got;
+}
+
+/// The day's meals of [p], less the items counted as [beside].
+Map<DateTime, FoodDay> mealsOf(SyntheticPerson p, {String beside = ''}) =>
+    foodDays(
+      p.streams.food,
+      through: p.through,
+      leaveOut: (FoodItem item) => foodCountsAs(item, beside),
+    );
+
+/// The days of [values] above the person's usual.
+Set<DateTime> aboveUsual(Map<DateTime, double> values) {
+  final double cut = usualCut(values.values.toList(), least: 7);
+  return <DateTime>{
+    for (final MapEntry<DateTime, double> e in values.entries)
+      if (e.value > cut) e.key,
+  };
 }
 
 InsightStreams streamsWith(
