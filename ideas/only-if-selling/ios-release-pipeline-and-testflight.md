@@ -1,6 +1,6 @@
 # Ship a signed iOS build through TestFlight, then the store
 
-**Priority:** release blocker
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
@@ -9,7 +9,7 @@
 2. Signing, plus a CI upload using an App Store Connect API key.
 3. Internal TestFlight for Jack and a few testers.
 4. External TestFlight, through Beta App Review: a rehearsal of the full review.
-5. Public launch on iOS. The [macOS target](../v1-must-haves/macos-target.md) joins the same record.
+5. Public launch on iOS. The macOS target (built; `docs/architecture/platform.md`) joins the same record.
 
 The work includes the App Review demo account and short reviewer notes.
 
@@ -42,6 +42,6 @@ can be rehearsed. Creating that project is Jack's.
 **Revenue impact:** The gate to all store revenue.
 
 **Depends on:** the bundle ID (done: `com.screendead.penchant`, 2026-11-05); the domain, for the support and
-privacy URLs ([support pages](support-about-and-legal-pages.md)); versioning (done: `CHANGELOG.md`, `tools/build-version.sh`, the Release workflow); account deletion (done: Account Settings, `lib/account/`); [privacy policy](privacy-policy-and-labels.md); [backend hardening](backend-hardening.md) (bounded activity queries and App Check wiring built; the App Attest entitlement needs the paid team); `no-license-file-anywhere` (fixed in PR #34: proprietary LICENSE) (queue 1c, C8).
+privacy URLs ([support pages](support-about-and-legal-pages.md)); versioning (done: `CHANGELOG.md`, `tools/build-version.sh`, the Release workflow); account deletion (done: Account Settings, `lib/account/`); [privacy policy](privacy-policy-and-labels.md); [backend hardening](../next/backend-hardening.md) (built; App Check enforced since 2026-12-11); `no-license-file-anywhere` (fixed in PR #34: proprietary LICENSE) (queue 1c, C8).
 
 **Needs Jack:** no call left. Production, no separate beta project (`r2-testflight`, Jack, 2026-11-06); blocked on the paid Apple developer team, which Jack is not getting for now.

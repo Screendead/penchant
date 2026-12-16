@@ -1,19 +1,22 @@
 # Read the calendar on the device to see which events come before use
 
-**Priority:** insights (1.1, Pro)
+**Priority:** later
 
 ## What
 
-Built on iOS: `ios/Runner/CalendarChannel.swift` reads timed events' starts and ends after full access is granted
-from Insights, and `lib/insights/after_event.dart` judges whether each habit is used in the hour after an event ends
-more often than at the same time on nearby days clear of events. Left:
+Built on iOS: `ios/Runner/CalendarChannel.swift` reads timed events' starts, ends and number of people after full
+access is granted from Insights. `lib/insights/after_event.dart` judges whether each habit is used in the hour after an
+event ends more often than at the same time on nearby clear days; `lib/insights/calendar_days.dart` makes per-day
+features (time in meetings, events, back-to-back runs, crowded and long events); Work › Meeting is suggested in the
+trigger picker after an event (`lib/insights/calendar_suggestion.dart`). The Mac has a calendar tag picker. Details:
+`docs/architecture/insights.md`. Left:
 
-- The macOS runner's channel, so the Mac gets the same comparison: set aside while the Mac computes no Insights
-  without Health.
-- Events the user tags (for example "1:1s with my manager"). Built since: per-day features (time in meetings,
-  events, back-to-back runs, events of 5 or more people, events over 45 minutes) in `lib/insights/calendar_days.dart`.
-  Also built: Work › Meeting suggested in the trigger picker after an event (`lib/insights/calendar_suggestion.dart`).
-- Calendar findings without Health: Insights computes nothing until Health has values.
+- **The Mac's comparison.** The macOS runner has no calendar channel for Insights, so the Mac shows no calendar
+  findings.
+- **Calendar findings without Health, with Mood off.** With the Mood switch on, an iPhone with no Health values still
+  gets the journal's own comparisons (`insightsRunsOnJournalAlone`); with it off, Insights computes nothing until
+  Health has values.
+- **Events the person tags** (for example "1:1s with my manager"), not built.
 
 ## Why
 
@@ -50,6 +53,6 @@ writes to the calendar.
 **Revenue impact:** Medium to high: a distinctive Pro insight for the knowledge-worker audience (INFERENCE: of the
 competitors, only Exist and Gyroscope list a calendar integration, both cloud-processed).
 
-**Depends on:** [insights engine](insights-engine.md); [macOS target](../v1-must-haves/macos-target.md).
+**Depends on:** nothing; the engine and the Mac target have shipped.
 
 **Needs Jack:** no

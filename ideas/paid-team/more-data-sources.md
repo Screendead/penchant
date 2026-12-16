@@ -1,16 +1,16 @@
 # Feed the insights engine from more sources on the device
 
-**Priority:** insights (built free, Jack 2026-11-08: "add them all to the roadmap")
+**Priority:** waits on a paid Apple team (the unblocked sources are built, free, per Jack 2026-11-08: "add them all to the roadmap")
 
 ## What
 
-Each source becomes another daily series for the [insights engine](insights-engine.md), read on the device and kept
+Each source becomes another daily series for the [insights engine](../../docs/architecture/insights.md), read on the device and kept
 there. Grouped by what stands in the way.
 
 **No blocker (free team, no outside service):**
 
 - **Health beyond sleep and heart rate:** built. Same channel and permission flow as
-  [Apple Health](apple-health-correlation.md). Workouts and mindful minutes are built (2026-11-11), as minutes a day;
+  [Apple Health](../../docs/architecture/insights.md). Workouts and mindful minutes are built (2026-11-11), as minutes a day;
   cycle tracking is built (2026-11-12) as a phase held fixed in the day-after comparisons, not an outcome; State of
   Mind (iOS 18) is built (2026-11-12) as one valence a day, floored at half the person's own SD of it (Jack, round 16
   `mood-floor` A).
@@ -21,7 +21,7 @@ there. Grouped by what stands in the way.
   place or the time zone's city, to whole degrees, no network; day length held fixed where the month terms miss it.
   Not yet: a "dark against light at the same clock hour" comparison.
 - **Reminders**, beside
-  [Calendar](calendar-integration.md), are built (2026-11-12, iOS only like Calendar): reminders completed a day
+  [Calendar](../later/calendar-integration.md), are built (2026-11-12, iOS only like Calendar): reminders completed a day
   and reminders missed (due that day, not done by its end).
 
 **Blocked or costly:**

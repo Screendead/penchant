@@ -1,6 +1,6 @@
 # Decide which trend views are Pro
 
-**Priority:** insights (1.0 free, deeper views Pro)
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
@@ -15,7 +15,7 @@ for me, we can paywall later". Left is only which of them a paywall would hold b
   habits, and draws when in the day and the week a habit happens, with the arithmetic in tested pure functions
   (`lib/data/usage_series.dart`).
 - INFERENCE: descriptive views need no statistics gate and give a new user something on day three, long before the
-  [insights engine](insights-engine.md) has 21 days.
+  [insights engine](../../docs/architecture/insights.md) has 21 days.
 
 ## Options
 
@@ -33,6 +33,6 @@ expectation), but overlays with Health are the visual teaser for the engine's ca
 **Revenue impact:** Medium: the free views drive retention; the overlays sell Pro.
 
 **Depends on:**
-- [business model](../monetisation/business-model-and-paywall.md)
+- [business model](business-model-and-paywall.md)
 
 **Needs Jack:** no

@@ -1,6 +1,6 @@
 # Frame the store screenshots and add the Mac set
 
-**Priority:** release blocker
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 

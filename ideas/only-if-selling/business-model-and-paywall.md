@@ -1,6 +1,6 @@
 # Sell the insights once: free journal in 1.0, a one-time Pro unlock in 1.1
 
-**Priority:** monetisation
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
@@ -26,8 +26,8 @@ subscriptions, and a tip jar.
 
 ## Options for the line
 
-- **A. Pro is the analysis layer:** the [insights engine](../insights/insights-engine.md),
-  [Apple Health](../insights/apple-health-correlation.md), [calendar](../insights/calendar-integration.md), the
+- **A. Pro is the analysis layer:** the [insights engine](../../docs/architecture/insights.md),
+  [Apple Health](../../docs/architecture/insights.md), [calendar](../later/calendar-integration.md), the
   weekly review, trend overlays, and later widgets and import. Free forever: unlimited
   vices, every logging field and trigger, all history, the basic trends, export, deletion, the Mac app.
 - **B.** A, but also history beyond 90 days in Pro.
@@ -45,6 +45,6 @@ moment of value, never on launch.
 
 **Revenue impact:** Direct: this is the revenue model.
 
-**Depends on:** [IAP plumbing](iap-and-entitlements.md); [insights engine](../insights/insights-engine.md).
+**Depends on:** [IAP plumbing](iap-and-entitlements.md); [insights engine](../../docs/architecture/insights.md).
 
 **Needs Jack:** no. The analysis layer is Pro at $24.99 (`r2-pro`, Jack, 2026-11-06); parked with the store work.

@@ -1,6 +1,6 @@
 # Publish a privacy policy, App Privacy labels and the Health, Calendar, Reminders and location disclosures
 
-**Priority:** release blocker
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
@@ -37,7 +37,8 @@ inventory has two halves:
   much you log, not what".
 - SOURCED (`lib/firebase_init.dart`): the Crashlytics forwarder drops `FlutterErrorDetails.informationCollector` but
   sends each exception whole. A scrubbing rule is still needed so that no exception message or reason carries a decrypted
-  name, unit or trigger; otherwise the end-to-end claim is false.
+  name, unit or trigger; otherwise the end-to-end claim is false. That fix is active on its own: [crash reports carry no
+  content](../next/crash-reports-carry-no-content.md).
 
 ## Options
 
@@ -54,6 +55,6 @@ leave your phone" is both the safest reading of Apple's rules and the trust line
 
 **Revenue impact:** A release blocker, and the base of the trust positioning.
 
-**Depends on:** [support pages](support-about-and-legal-pages.md); [crash reporting](../v1-must-haves/crash-reporting-and-analytics.md); [Apple Health](../insights/apple-health-correlation.md).
+**Depends on:** [support pages](support-about-and-legal-pages.md); [crash reports carry no content](../next/crash-reports-carry-no-content.md); [Apple Health](../../docs/architecture/insights.md).
 
 **Needs Jack:** no call left. No privacy policy for now (`r2-privacy`, Jack, 2026-11-06); the legal details wait until and unless he decides to sell.

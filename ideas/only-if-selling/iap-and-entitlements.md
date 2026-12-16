@@ -1,6 +1,6 @@
 # Add purchase, restore and an entitlement check behind one provider
 
-**Priority:** monetisation
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
@@ -35,6 +35,6 @@ before building.
 
 **Revenue impact:** Gating: nothing earns without it.
 
-**Depends on:** [business model](business-model-and-paywall.md); [iOS release pipeline](../release-blockers/ios-release-pipeline-and-testflight.md).
+**Depends on:** [business model](business-model-and-paywall.md); [iOS release pipeline](ios-release-pipeline-and-testflight.md).
 
 **Needs Jack:** no. StoreKit 2 directly (`r2-billing`, Jack, 2026-11-06); parked with the store work.

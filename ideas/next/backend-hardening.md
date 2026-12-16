@@ -1,32 +1,31 @@
-# Harden the backend before strangers can install the app
+# Harden the backend: budget alerts left
 
-**Priority:** release blocker
+**Priority:** next (security; matters for a personal app too)
 
 ## What
 
-The rules rewrite (PR #27) is live in production since 2026-11-03, and queue item 1b added the quantity, name-length
-and vice-ownership checks. Option B below was built in PR #55.
+Built:
 
-Done (PR #55):
-
-- every activity query is bounded: the day and graph queries by their date window, history by 50-entry pages, the
-  editor by its one document, Manage Data by a server-side `count()`; the day query's new index is in
-  `firestore.indexes.json`;
-- every query is keyed on the signed-in uid, so the previous user's data no longer shows after a sign-out;
-- the client activates App Check (App Attest on the iPhone, DeviceCheck on the Mac; not at all on the emulators),
-  enforced nowhere.
-
-Left before strangers install:
-
-- **The vice lists are unbounded,** by decision: no cap for 1.0 (`r4-vice-cap`, Jack, 2026-11-06).
-- **App Check is enforced** (2026-12-11): Jack did the console steps and switched on enforcement for Cloud Firestore,
+- **Rules** (PR #27, live since 2026-11-03), plus the quantity, name-length and vice-ownership checks.
+- **Bounded queries** (PR #55): the day and graph queries by their date window, history by 50-entry pages, the
+  editor by its one document, Manage Data by a server-side `count()`. Every query is keyed on the signed-in uid, so
+  the previous user's data no longer shows after a sign-out.
+- **App Check, enforced** (2026-12-11): Jack did the console steps and switched on enforcement for Cloud Firestore,
   Cloud Storage and Authentication; the callables enforce it in code. The Team ID was first set to another team, which
-  refused every token until corrected to `8N575942RT`. Every device in use (two iPhones and the Mac) was accepted the
-  same evening, once each app was quit and reopened. Authentication's enforcement is a Firebase preview, kept on by
-  Jack's choice. The plan below is the record.
-- **Budget alerts** on the production project.
+  refused every token until corrected. Every device in use (two iPhones and the Mac) was accepted the same evening,
+  once each app was quit and reopened. Authentication's enforcement is a Firebase preview, kept on by Jack's choice.
+  The plan below is the record, and its lock-out list still applies to any new device or build.
 
-## App Check: the plan (Jack, 2026-12-10: the next task after the coach's photos and food log)
+Left:
+
+- **Budget alerts** on the production project (Jack's console step). A runaway bill is the one backend risk a
+  personal app still carries.
+
+The vice lists stay unbounded (`r4-vice-cap`, Jack, 2026-11-06); with two users, a cap protects nothing.
+
+## App Check: the plan, as a record (Jack, 2026-12-10; enforced since 2026-12-11)
+
+Written before enforcement; "today" below means 2026-12-10.
 
 What it adds: a call or a Firestore request is refused unless it comes from the app as built by this signing team. It
 sits on top of the sign-in and verified-email checks and replaces neither.
@@ -138,7 +137,7 @@ https://developer.apple.com/documentation/devicecheck/dcappattestservice/issuppo
 https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.devicecheck.appattest-environment,
 https://developer.apple.com/documentation/devicecheck/accessing-and-modifying-per-device-data
 
-Health and calendar data never reach Firestore (see the [insights engine](../insights/insights-engine.md)), so the
+Health and calendar data never reach Firestore (see [`insights.md`](../../docs/architecture/insights.md)), so the
 backend holds only the user's own logs.
 
 ## Why
@@ -155,13 +154,13 @@ backend holds only the user's own logs.
 
 ## Recommendation
 
-Claude's recommendation: **B**, plus budget alerts, which cost nothing. Built in PR #55 apart from what is listed as
-left above. Jack left the vice lists unbounded for 1.0 (`r4-vice-cap`).
+Claude's recommendation: **B**, plus budget alerts, which cost nothing. Built in PR #55 and since, apart from the alert.
+Jack left the vice lists unbounded (`r4-vice-cap`).
 
-**Effort:** M (S left, plus three days of watching before each enforcement)
+**Effort:** S (the alert)
 
 **Revenue impact:** Avoids risk.
 
 **Depends on:** nothing.
 
-**Needs Jack:** his steps above, Firestore's enforcement, and the budget alert.
+**Needs Jack:** the budget alert, a console step.
