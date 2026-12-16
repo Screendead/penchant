@@ -245,6 +245,11 @@ ways, in a false-discovery family of their own.
   `mood.at.entry` reads a log made on an entry's sheet, and its words never say the feeling came first; no
   comparison reads a log the person started, one the coach asked for, one about the whole day, or a check-in
   answered more than an hour after it was drawn.
+- **`mood.at.entry` is hidden for now** (Jack, 2026-12-16; `hiddenLinkTests`, `link_family.dart`): it still runs and
+  counts in the family's false-discovery step, so every other comparison's line is unchanged, but `StreamsView` puts
+  it on the page neither as a card nor among what is not shown; only the trace and the codec carry it, and nothing
+  else reads the streams. It returns once the model corrects for prompts left unanswered.
+  `test/insights/links/link_hidden_test.dart` fails if it can show.
 
 **Apple Health** (`lib/mood/state_of_mind.dart`, `state_of_mind_sync.dart`, `mood_health_settings.dart`). Settings ›
 Preview › "Write moods to Apple Health", under Mood while it is on, iPhone on iOS 18+ only (`stateOfMindAvailable`),

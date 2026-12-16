@@ -102,6 +102,7 @@ class StreamsView {
       for (final Link l in streams.links)
         if (!l.found) l,
     ]) {
+      if (hiddenLinkTests.contains(link.test)) continue;
       final Vice? habit = byId[link.habitId];
       final LinkTest? test = linkTest(link.test, tests: tests);
       if (habit == null || test == null) continue;
