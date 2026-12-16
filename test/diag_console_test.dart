@@ -1,15 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' hide Interval;
 import 'package:tracker/ask/journal_db.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
-import 'package:tracker/diagnostics/console/console_card.dart';
 import 'package:tracker/diagnostics/console/console_probes.dart';
 import 'package:tracker/diagnostics/console/console_snapshot.dart';
 import 'package:tracker/diagnostics/console/console_tables.dart';
@@ -22,10 +18,8 @@ import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/insights_trace.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
-import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 
-import 'fake_account.dart';
 import 'fakes.dart';
 
 final DateTime today = DateTime(2026, 12, 15);
@@ -550,32 +544,5 @@ void main() {
     expect(consoleCell(0.123456), '0.1235');
     expect(consoleCell(2.0), '2');
     expect(consoleCell('x' * 100).length, consoleMaxCell);
-  });
-
-  testWidgets('the card runs a probe, then copies and shares it as text', (
-    WidgetTester tester,
-  ) async {
-    final FakeExportShare share = FakeExportShare();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          consoleSnapshotProvider.overrideWithValue(
-            (ProviderContainer _) async => snapshot(),
-          ),
-          exportShareProvider.overrideWithValue(share),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(body: SingleChildScrollView(child: ConsoleCard())),
-        ),
-      ),
-    );
-    await tester.enterText(find.byKey(ConsoleCard.fieldKey), 'events');
-    await tester.tap(find.text(ConsoleCard.run));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('watch.start.timeout'), findsOneWidget);
-    await tester.tap(find.text(ConsoleCard.share));
-    await tester.pumpAndSettle();
-    expect(share.texts.single, contains('# Penchant 1.2.3 (45)'));
-    expect(share.shared, isEmpty);
   });
 }

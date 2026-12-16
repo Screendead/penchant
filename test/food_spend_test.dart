@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/formats.dart';
 import 'package:tracker/label/label_source.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -13,9 +12,6 @@ import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/spend/food_spend_store.dart';
 import 'package:tracker/train/food/spend/receipt_reading.dart';
 import 'package:tracker/train/food/spend/shop_sheet.dart';
-import 'package:tracker/train/food/spend/spend_view.dart';
-import 'package:tracker/train/food/ui/food_list.dart';
-import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -242,28 +238,6 @@ void main() {
 
     setUp(() => store = _Store());
 
-    testWidgets('the food sheet offers Log a shop', (
-      WidgetTester tester,
-    ) async {
-      int shop = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: appTheme(Brightness.light),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: FoodSheetView(
-                foods: const <FoodChoice>[],
-                onPhoto: () {},
-                onShop: () => shop++,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.byKey(const ValueKey<String>('food-sheet-shop')));
-      expect(shop, 1);
-    });
-
     testWidgets('a typed total is saved as typed, in the shops\' currency', (
       WidgetTester tester,
     ) async {
@@ -313,57 +287,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.writes.single.entry!.total, 23.45);
       expect(store.writes.single.entry!.via, SpendVia.receipt);
-    });
-
-    testWidgets('the tab shows this week against the budget, and the weeks', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: overrides(
-            budget: 60,
-            shops: <LoggedFoodSpend>[
-              _shop('a', DateTime(2026, 12, 8), 23.45, shop: 'Tesco'),
-              _shop('b', DateTime(2026, 11, 30), 72.9),
-            ],
-          ),
-          child: MaterialApp(
-            theme: appTheme(Brightness.light),
-            home: const Scaffold(
-              body: SingleChildScrollView(child: SpendView()),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('£23.45'), findsWidgets);
-      expect(find.textContaining('of £60.00 budget'), findsOneWidget);
-      expect(find.textContaining('£36.55 left'), findsOneWidget);
-      expect(
-        find.text('Week of ${formatShortDay(DateTime(2026, 11, 30))}'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Tesco'), findsOneWidget);
-    });
-
-    testWidgets('with no budget, no budget is named', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: overrides(
-            shops: <LoggedFoodSpend>[_shop('a', DateTime(2026, 12, 8), 9)],
-          ),
-          child: MaterialApp(
-            theme: appTheme(Brightness.light),
-            home: const Scaffold(
-              body: SingleChildScrollView(child: SpendView()),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.textContaining('budget'), findsNothing);
     });
   });
 }

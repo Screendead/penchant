@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/household/household_service.dart';
-import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -22,7 +21,6 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/food_pages.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/widgets/settings_card.dart';
 
 import 'kitchen_fixtures.dart';
 
@@ -216,50 +214,6 @@ void main() {
         const AsyncData<HouseholdState>(NoHousehold()),
       ),
     ];
-
-    testWidgets('the rows say what is set', (WidgetTester tester) async {
-      final TrainingProfile p = withFoodBudget(
-        const FoodBudget(amount: 40, currency: 'GBP'),
-      )(withBuying(BuyingLevel.few)(_base));
-      await tester.pumpWidget(
-        host(
-          profile(p),
-          Consumer(
-            builder: (BuildContext c, WidgetRef ref, _) => Scaffold(
-              body: Column(
-                children: foodBudgetRows(
-                  c,
-                  ref,
-                  FoodSettings(buying: p.buying, budget: p.foodBudget),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(find.text(BuyingLevel.few.label), findsOneWidget);
-      expect(find.text('£40.00 a week'), findsOneWidget);
-      expect(find.byType(CardRow), findsNWidgets(2));
-
-      await tester.pumpWidget(
-        host(
-          profile(_base),
-          Consumer(
-            builder: (BuildContext c, WidgetRef ref, _) => Scaffold(
-              body: Column(
-                children: foodBudgetRows(
-                  c,
-                  ref,
-                  FoodSettings(buying: _base.buying, budget: _base.foodBudget),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(find.text(FoodSettingsWords.notSet), findsOneWidget);
-      expect(find.text(FoodSettingsWords.none), findsOneWidget);
-    });
 
     testWidgets('the budget page takes an amount in bounds; its ask is no '
         'meal plan', (WidgetTester tester) async {

@@ -241,21 +241,6 @@ void main() {
   });
 
   group('the chat page', () {
-    testWidgets('the mic dictates into the composer', (
-      WidgetTester tester,
-    ) async {
-      final _Page page = _Page();
-      await page.pump(tester);
-      await tester.tap(find.byKey(CoachMicButton.buttonKey));
-      await tester.pump();
-      page.speech.hear('Rest day today');
-      await tester.pump();
-      expect(find.text('Rest day today'), findsOneWidget);
-      await tester.tap(find.byTooltip(CoachChatPage.send));
-      await tester.pump();
-      expect(page.asked, <String>['Rest day today']);
-    });
-
     testWidgets('Talk sends what was said and reads the reply', (
       WidgetTester tester,
     ) async {

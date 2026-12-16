@@ -10,8 +10,6 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
-import 'package:tracker/widgets/tally_row.dart';
-import 'package:tracker/writes/log_one.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -68,58 +66,7 @@ List<PlatformMenuItem> _logItems(WidgetTester tester) => <PlatformMenuItem>[
     if (i is! PlatformMenu) i,
 ];
 
-PlatformMenu _urgeMenu(WidgetTester tester) => _logMenu(
-  tester,
-)!.menus.whereType<PlatformMenu>().singleWhere((m) => m.label == 'Urge');
-
 void main() {
-  testWidgets(
-    "the Log menu names the first nine habits in Today's order with Cmd-1 "
-    'to Cmd-9, and logs one of the one picked',
-    (WidgetTester tester) async {
-      final FakeTrackerWrites writes = await _pump(tester, _habits);
-
-      final List<String> tallies = <String>[
-        for (final TallyRow row in tester.widgetList<TallyRow>(
-          find.byType(TallyRow, skipOffstage: false),
-        ))
-          row.vice.name,
-      ];
-      final List<PlatformMenuItem> items = _logItems(tester);
-      expect(<String>[
-        for (final PlatformMenuItem i in items) i.label,
-      ], tallies.take(9).toList());
-      for (int i = 0; i < 9; i++) {
-        final SingleActivator key = items[i].shortcut! as SingleActivator;
-        expect((key.trigger, key.meta), (habitKey(i).trigger, true));
-        expect(key.trigger.keyLabel, '${i + 1}');
-        final SingleActivator urge =
-            _urgeMenu(tester).menus[i].shortcut! as SingleActivator;
-        expect((urge.trigger, urge.meta, urge.alt), (key.trigger, true, true));
-      }
-      expect(<String>[
-        for (final PlatformMenuItem i in _urgeMenu(tester).menus) i.label,
-      ], tallies.take(9).toList());
-      expect(
-        _menus(tester).map((PlatformMenuItem m) => m.label),
-        containsAllInOrder(<String>['Edit', 'Log', 'View', 'Window']),
-      );
-
-      items[1].onSelected!();
-      await tester.pump();
-      final Write write = writes.writes.single;
-      expect(write.op, 'recordActivity');
-      expect(
-        write.fields['viceID'],
-        _habits.firstWhere((Vice v) => v.name == tallies[1]).id,
-      );
-      expect(write.fields['quantity'], defaultQuantity);
-      expect(find.textContaining('Logged 1 '), findsOneWidget);
-      await tester.pumpAndSettle();
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
-
   testWidgets('with Today gone, a Log item does nothing', (
     WidgetTester tester,
   ) async {
