@@ -134,7 +134,7 @@ class _Opens extends ProactiveCoach {
       opens.add(tapped);
 
   @override
-  Future<void> closeDays() async {}
+  Future<CoachState?> closeDays() async => null;
 }
 
 class _Scheduler implements NudgeScheduler {
