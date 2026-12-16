@@ -58,7 +58,10 @@ void main() {
       printOnFailure(
         '${f.days} days: ${TruthGates.forDays(f.days).failures(f)}',
       );
-      expect(f.recovery(0.80).share, greaterThanOrEqualTo(0.2));
+      // The wide set plants nothing past engine.md's sizes.
+      if (f.strengths.contains(0.80)) {
+        expect(f.recovery(0.80).share, greaterThanOrEqualTo(0.2));
+      }
       expect(f.nullAny.share, lessThanOrEqualTo(0.25));
       expect(f.outOfReach, contains(startsWith(TruthNode.sleep)));
     }
