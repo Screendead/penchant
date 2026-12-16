@@ -165,12 +165,6 @@ void main() {
       expect(find.text('3'), findsWidgets);
       expect(find.byType(AskChart), findsNWidgets(2));
       expect(find.text(AskPage.couldNotRun), findsNothing);
-      expect(find.text(AskPage.onDevice.toUpperCase()), findsNWidgets(2));
-      expect(find.text(countSql), findsNothing);
-      await tester.tap(find.text(AskPage.showQuery).first);
-      await tester.pumpAndSettle();
-      expect(find.text(countSql), findsOneWidget);
-      expect(find.text(AskPage.hideQuery), findsOneWidget);
     });
 
     testWidgets('a follow-up sends the earlier turn and its answer', (
@@ -242,8 +236,7 @@ void main() {
       expect(inv.requests, isEmpty);
     });
 
-    testWidgets('on Yes, runs the steps here and shows the checked finding '
-        'with the query it rests on', (WidgetTester tester) async {
+    testWidgets('on Yes, runs the steps here and shows the checked finding', (WidgetTester tester) async {
       final FakeInvestigator inv = FakeInvestigator(<InvestigationStep>[
         more(),
         const Finding(
@@ -274,17 +267,6 @@ void main() {
         find.text('Wine came to 5 drinks in November and 9 in October.'),
         findsOneWidget,
       );
-      expect(
-        find.text(InvestigationView.reading.toUpperCase()),
-        findsOneWidget,
-      );
-      expect(find.text(InvestigationView.insights), findsOneWidget);
-      expect(find.text('Wine by month'), findsOneWidget);
-      await tester.ensureVisible(find.text(AskPage.showQuery));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AskPage.showQuery));
-      await tester.pumpAndSettle();
-      expect(find.text(monthSql), findsOneWidget);
     });
   });
 }

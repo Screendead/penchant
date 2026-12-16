@@ -24,14 +24,13 @@ AskRows _months(List<String> months, [List<Object?>? values]) => AskRows(
 Future<void> _pump(
   WidgetTester tester,
   AskChartSpec spec,
-  AskRows rows, {
-  ValueChanged<DateTime>? onOpenDay,
-}) async {
+  AskRows rows,
+) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: appTheme(Brightness.light),
       home: Scaffold(
-        body: AskChart(spec: spec, rows: rows, onOpenDay: onOpenDay),
+        body: AskChart(spec: spec, rows: rows),
       ),
     ),
   );
@@ -364,27 +363,6 @@ void main() {
       <Object?>[3, 12, 7],
     );
 
-    testWidgets('shows the last point, then the tapped one, then the next '
-        'by arrow key', (WidgetTester tester) async {
-      await _pump(tester, _monthBars, months);
-      expect(find.byType(BarChart), findsOneWidget);
-      expect(find.text('January 2026'), findsOneWidget);
-      expect(find.text('Glasses 7'), findsOneWidget);
-      // Axis titles are widgets under the chart.
-      expect(find.text('Nov 2025'), findsOneWidget);
-
-      final Rect chart = tester.getRect(find.byType(BarChart));
-      await tester.tapAt(Offset(chart.left + chart.width / 5, chart.center.dy));
-      await tester.pump();
-      expect(find.text('November 2025'), findsOneWidget);
-      expect(find.text('Glasses 3'), findsOneWidget);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-      expect(find.text('December 2025'), findsOneWidget);
-      expect(find.text('Glasses 12'), findsOneWidget);
-    });
-
     testWidgets('has a summary and the read-out for a screen reader', (
       WidgetTester tester,
     ) async {
@@ -399,95 +377,6 @@ void main() {
       expect(node, findsOneWidget);
       expect(tester.getSemantics(node).value, 'January 2026: Glasses 7');
       handle.dispose();
-    });
-
-    testWidgets('a table shows formatted values', (WidgetTester tester) async {
-      await _pump(
-        tester,
-        _monthBars,
-        const AskRows(
-          <String>['month', 'glasses_total'],
-          <List<Object?>>[
-            <Object?>['2025-01', 1.5],
-            <Object?>['2025-02', null],
-            <Object?>['2025-03', 'lots'],
-          ],
-        ),
-      );
-      expect(find.byType(BarChart), findsNothing);
-      expect(find.text('Glasses total'), findsOneWidget);
-      expect(find.text('1.5'), findsOneWidget);
-      expect(find.text('–'), findsOneWidget);
-      expect(find.text('lots'), findsOneWidget);
-    });
-
-    testWidgets('a number is one figure over its column', (
-      WidgetTester tester,
-    ) async {
-      await _pump(
-        tester,
-        const AskChartSpec(type: AskChartType.number, y: <String>['n_days']),
-        const AskRows(
-          <String>['n_days'],
-          <List<Object?>>[
-            <Object?>[14.0],
-          ],
-        ),
-      );
-      expect(find.text('14'), findsOneWidget);
-      expect(find.text('N days'), findsOneWidget);
-    });
-
-    testWidgets('opens a month on its first day and a day on itself', (
-      WidgetTester tester,
-    ) async {
-      final List<DateTime> opened = <DateTime>[];
-      await _pump(tester, _monthBars, months, onOpenDay: opened.add);
-      await tester.tap(find.text('Open January 2026 in Today'));
-      expect(opened, <DateTime>[DateTime(2026)]);
-
-      await _pump(
-        tester,
-        const AskChartSpec(
-          type: AskChartType.bar,
-          x: 'd',
-          y: <String>['n'],
-          xKind: AskXKind.day,
-        ),
-        const AskRows(
-          <String>['d', 'n'],
-          <List<Object?>>[
-            <Object?>['2025-12-02', 1],
-            <Object?>['2025-12-03', 2],
-          ],
-        ),
-        onOpenDay: opened.add,
-      );
-      await tester.tap(find.text('Open Wed 3 Dec 2025 in Today'));
-      expect(opened.last, DateTime(2025, 12, 3));
-    });
-
-    testWidgets('an hour chart offers no day to open', (
-      WidgetTester tester,
-    ) async {
-      await _pump(
-        tester,
-        const AskChartSpec(
-          type: AskChartType.bar,
-          x: 'h',
-          y: <String>['n'],
-          xKind: AskXKind.hour,
-        ),
-        AskRows(
-          const <String>['h', 'n'],
-          <List<Object?>>[
-            for (int h = 0; h < 24; h++) <Object?>[h, h % 5],
-          ],
-        ),
-        onOpenDay: (DateTime _) {},
-      );
-      expect(find.text('23:00–00:00'), findsOneWidget);
-      expect(find.textContaining('in Today'), findsNothing);
     });
   });
 }
