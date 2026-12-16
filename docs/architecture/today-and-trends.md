@@ -1,4 +1,4 @@
-# Navigation, Today, Trends, the split view and reduce motion
+# Navigation, Today, Trends, the split view, reduce motion, note search and Your year
 
 **Navigation.** `main.dart` gates on `userProvider`: a user → `Homepage`, an error → `AuthStateFailure`, no event yet
 → `AuthStateLoading` (so a restored session never shows sign-in first), a null user → `Authenticate`. `generateRoute`
@@ -209,3 +209,31 @@ sheet with the 24 hours around now. `lib/body_load/body_load.dart` is pure arith
 and 6 g an hour; an entry's mg or grams come from its own strength else the habit's (8 g a UK unit, as Trends counts),
 and entries with none count nothing and are counted in the line. It reads Today's own day query, for today and
 yesterday, and only while the switch is on and a habit has a strength; nothing is stored or sent.
+
+**Note search** (`lib/notes/note_search_page.dart`, `/search`, from the Penchant menu and the Mac's Edit > Find,
+Cmd-F, which `MyApp` hands `AppMenuBar` while someone is signed in and the app is not covered). It searches entry
+notes, day notes and saved follow-up answers on the device, from the whole-journal read and `allDayNotesProvider`;
+locked items are skipped and counted. Word search (`lib/notes/note_search.dart`, pure) folds case and diacritics
+(`FoldedText` keeps each folded unit's span of the original for highlights), drops English stop words unless the
+query is nothing else, lets a word of three letters or more match words it begins, and ranks every word (or the
+query as written) above some words (more of them first), recent first within each; the page shows the first 100
+(`NoteSearchPage.shownLimit`); results group by day and open
+the entry editor or day note sheet by their routes. Meaning search (`lib/notes/note_meaning.dart`) asks
+`ios/Runner/SentenceEmbeddingChannel.swift` (both Runners) for Apple's `NLEmbedding.sentenceEmbedding` in the
+device's first language, embeds notes lazily in batches of 64, keeps the vectors in memory for the signed-in uid,
+and adds notes matching no word from cosine 0.40, below every word match under "Close in meaning". It is off by
+default behind a per-device switch on the page (`noteSearchMeaning`), shown only where the embedding exists.
+`tools/note-search-trial.swift` measures both searches on made-up notes; keep its rules in step.
+
+**Your year** (`lib/year/`, `lib/providers/year_provider.dart`). A row at the foot of Insights, beside Last week, from
+December 1 to January 15 (`reviewYearFor`: this year through December, last year until the 15th) opens `YearPage`
+(`/insights/year`): a swipeable run of cards, each one dial of the year in the Day Dial's grammar (January at the top,
+months as spokes, quarters heavier, each day a stroke in from the rim scaled to the habit's 95th-percentile day, a
+hand tip where a running year has reached). A cover with one ring per habit (oldest outermost), a card per habit
+logged on at least `habitFloorDays` days (busiest and quietest month by daily average over that month's days in the
+span, counted only with `monthFloorDays` of them), Training (the plan's sessions logged done, snacks excluded, from
+`everySessionLogProvider`) and Weigh-ins (the year's first and latest, the rest as an ink line) when there is enough to
+draw; no card is zero-filled. `buildYearSummary` is a pure fold; the journal comes from the same
+`viceActivityRangeProvider(insightsRange(today))` key Insights reads, so opening it costs no second read. A journal
+begun mid-year says "Since <day>"; nothing is stored or sent. The dial draws round once over 1.6 s when its card first
+shows; under reduce motion it fades in over 150 ms (`AnimationBehavior.preserve`).

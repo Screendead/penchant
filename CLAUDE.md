@@ -201,8 +201,8 @@ exist; raise the cap only with Jack's say-so.
 | `claude-features.md` | `lib/notes/`, `lib/insights/weekly_words.dart`, `lib/letter/`, `lib/say_it/`, `lib/claude/`, matching `functions/` |
 | `ask-and-analyst.md` | `lib/ask/`, `lib/analyst/`, `functions/ask_journal.js`, `functions/analyst.js`, Siri's `AskJournalIntent` |
 | `urges-and-check-ins.md` | `lib/widgets/urge_sheet.dart`, `lib/reminder/`, urges, check-ins, the heavy-day prompt |
-| `insights.md` | `lib/insights/`, Health, Calendar and Reminders, places, photos, experiments, daylight, note search |
-| `today-and-trends.md` | Navigation, the shell (bar, rail, places), `ViceTracker`, the Day Dial, the Log fan, `lib/trends/`, the split view, reduce motion |
+| `insights.md` | `lib/insights/`, sources, experiments, weekly review, `lib/call_it/`, `lib/chapters/` |
+| `today-and-trends.md` | Navigation, the shell (bar, rail, places), `ViceTracker`, Day Dial, Log fan, `lib/trends/`, split view, reduce motion, note search, `lib/year/` |
 | `iphone-extras.md` | `lib/label/`, `lib/night_out/`, `ios/PenchantWidgets/`, `ios/PenchantWatch*/` |
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
