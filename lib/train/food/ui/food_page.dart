@@ -13,6 +13,7 @@ import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/clock/eating_clock_page.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
@@ -189,6 +190,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         ...switch (tab) {
           FoodTab.day => _dayView(context, log.requireValue, today),
           FoodTab.trends => <Widget>[
+            const EatingClockRow(),
             FoodTrendsView(
               log: log.requireValue,
               today: today,
