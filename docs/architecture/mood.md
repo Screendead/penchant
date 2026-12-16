@@ -25,7 +25,8 @@ and is never resealed).
   `body`, `food`, `sleep`, `training` and `habit:<vice id>`; `via` (`wheel`, `entrySheet`, `checkIn`, `coachAsked`,
   `sayItLater`); `prompted`, with `promptKind` (`entry`, `checkIn`, `coach`), `promptedAt` (epoch ms) and `odds` (0 to
   1, the chance the prompt was shown then; the coach's ask is 1) when asked; `activity`, the habit entry it was made
-  from; `vocab`, the vocabulary version; `zone`.
+  from; `vocab`, the vocabulary version; `zone`; `note`, what was going on in the person's own words (absent when
+  none; Notes, below).
 - An unanswered prompt (`MoodMiss`): `promptKind`, `promptedAt`, `odds`, `zone`.
 - One document per prompt: a prompt's id is drawn when it is scheduled (`TrackerWrites.newMoodID`), and its log or its
   silence is written at that id, the silence only once it can no longer be answered.
@@ -170,6 +171,31 @@ days at the entry odds, plus check-ins), 60% answered, against 150 answered, nev
   Firebase while nothing is due, and the query runs outside the ledger's lock. Tests:
   `test/mood/mood_prompts_test.dart`.
 
+**Notes** (Jack, 2026-12-16: "a free-text input to record what was going on/an explanation for later? like a
+journal?"). A log may carry `note`, the person's own words, optional and never asked for.
+- Stored inside the log's envelope like every other field (`moodContentFields`); the `moods` rules allow only
+  `sealed`, `ownerID` and `createdAt`, so a note cannot be written in plaintext and no rules change was needed. The
+  sheets cap it at `maxMoodNoteLength` (2,000 units, a day note's) and `moodNoteError` refuses one whose log would
+  pass `maxSealedJsonBytes` (multi-byte text) before any write; a full plain-text note fits beside the largest log.
+  Stored trimmed (`moodNoteOf`); a blank or mistyped value reads as none; a longer one from a later build is kept
+  whole. It moves the envelope up a padding bucket, so a log with a long note is larger on the server than one without.
+- On the wheel (`MoodSheet`) it is the last section, "A note? Optional" (`MoodNoteField`,
+  `lib/mood/mood_note_field.dart`), under the wheel so the wheel never moves and the one-touch log is unchanged. It
+  waits for an answer as the about tags do: typed first, it goes with the first lift ("Saved once you touch the
+  wheel"). After that it is written when typing pauses (800 ms), when the field is left and at Done, never per
+  keystroke. The sheet's scroll view sits above the keyboard's inset. `MoodLogSheet` edits it under "What it was
+  about"; Save takes a note-only change.
+- The mood history's rows show its first three lines; a Journal row under the week opens `MoodJournalPage`
+  (`lib/mood/mood_journal_page.dart`): every log with a note, newest first by the day it counts on, each with its time,
+  feelings, tags and the whole note; a search box matches every word typed against the note, the feelings in words
+  and the tags, on the device (`moodJournalMatches`). It reads 90 days and "Show earlier" adds 90 each time.
+- Where it goes: the export's moods CSV (last column, `note`) and JSON, backup and restore (the envelope whole), and a
+  Full debug bundle, which carries everything opened as it does day notes (State bundles hold counts only). Nowhere
+  else: not the coach (even under "Share my mood"), Health's State of Mind, Ask, the Analyst, the letter, weekly
+  words, Crashlytics or the Watch, and never in `describeMoodLog` or `moodLogDetail`, which name a log in bars,
+  semantics and the export's feelings column. Pinned in `test/mood/mood_note_test.dart`, `test/sealed_test.dart`
+  (sealed on create and update) and `test/restore_test.dart`; renders in `test/mood/mood_note_render_test.dart`.
+
 **The coach** (`docs/fitness/coach-contract.md`, "What is sent"; `train11`). "Share my mood and what drives it" in
 Coach's settings (`coachState.seesMood`, `moodWords`, `coachMoodWords` 1), off by default and shown while the preview
 is on or while it is on (`coachState` is per account, so a device without the preview can still turn it off). Its words name exactly what goes: for each of the last 14 days with a
@@ -228,8 +254,8 @@ State of Mind write access alone (`requestMoodWrite`); a refusal leaves it off a
 once whether to remove what was written (`deleteMoods`, own samples only). Each log becomes one `HKStateOfMind`:
 valence the log's pleasantness; `today` a daily mood placed on the day it describes (23:59 when written after it),
 `now` a momentary emotion at its time; labels from `stateOfMindLabels` (each id's nearest of Apple's 38, Claude's
-mapping; ids with no fair match write none); no associations. Energy, strength, the word, about tags and habits never
-go. Sync identifier `penchant.mood.<id>`, version the device
+mapping; ids with no fair match write none); no associations. Energy, strength, the word, about tags, habits and the
+note never go. Sync identifier `penchant.mood.<id>`, version the device
 clock in ms. `stateOfMindSyncProvider` (kept by `MyApp`) keeps the last 7 days' logs in step while the app runs: new
 and edited logs are written, a log gone from the window (Undo) or turned "can't say" is removed; memory only, so each
 launch rewrites the window once. A log deleted while the app is closed, or older than the window, keeps its sample.
