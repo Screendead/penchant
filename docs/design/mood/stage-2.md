@@ -177,7 +177,7 @@ Nothing is tuned to it. Calibration is by measurement on data with no link:
   unit, refuse sooner), never by moving the line or the test's bound.
 - **The family whole** is measured by `test/insights/links/link_family_null_test.dart`: every registered comparison
   on `syntheticPerson` (`test/insights/links/synthetic_person.dart`: a journal and all six streams with the week, runs
-  of days, slow drifts, a time-of-day drift and entry-selected moods, and no link), 200 people of 180 days. At most
+  of days, slow drifts, a time-of-day drift and entry-selected moods, and no link), 400 people of 180 days. At most
   one person in ten may be shown any card. Section 9 has what it measured with all eighteen registered.
 - Power is limited by days, as `engine.md` section 2 works out: at 90 days only a strong link shows. A comparison
   that cannot reach its floor on a person's data refuses rather than adding a p-value.
@@ -194,8 +194,8 @@ values from `moodDays` (as State of Mind's, `FloorRule.ownSpread`); a stream wit
 
 | Id | What is compared | Unit | Held fixed | Least | Direction |
 |---|---|---|---|---|---|
-| `mood.after.use` | The day's mood (`moodDays`) the day after a day with the habit, against after a day without | Day with a mood value that day and the next | What `whatFollows` holds (every other habit's use, trend, periods, the outcome's level shifts, cycle phase and day length where they qualify), the mood's usual on its weekday, and the mood on the habit's own day as its distance from that weekday's usual (`moodThatDay`) | 21 days, 7 each side | `afterHabit` |
-| `mood.after.amount` | The same, per more of the habit among days with it (`doseFollows`), sized across the habit's interquartile range | Day with the habit and a mood value that day and the next | As above | 21 days with the habit | `afterHabit` |
+| `mood.after.use` | The mood before the habit (`moodBeforeHabit`: the day's logs at drawn moments before its first use, or on a day without it before the time its first use usually comes) the day after a day with the habit, against after a day without | Day with such a value that day and the next | What `whatFollows` holds (every other habit's use, trend, periods, the outcome's level shifts, cycle phase and day length where they qualify), that value's usual on its weekday, and the same value on the habit's own day as its distance from that weekday's usual (`moodThatDay`) | 21 days, 7 each side | `afterHabit` |
+| `mood.after.amount` | The same, per more of the habit among days with it (`doseFollows`), sized across the habit's interquartile range | Day with the habit and such a value that day and the next | As above | 21 days with the habit | `afterHabit` |
 | `mood.before.day` | The day's mood on the day before, against whether the habit is used the next day | Day d with a mood value on d - 1 | The habit's own use and amount on d - 1, every other habit's use on d - 1, the mood on d - 2, the habit's usual on d's weekday, the mood's usual on d - 1's weekday, trend, periods | 21 days, 7 each side | `beforeHabit` |
 | `mood.before.moment` | The day's first `checkIn` log in the 3 hours before the day's first use, against a `checkIn` log on a day of the habit's span with none of the habit yet that day and none in the 3 hours after it, within 90 minutes on the clock of a log on the habit's side on a day within 14 days either way | Day, on one side only, giving one moment | The moment's clock time, the mood's and the habit's usual on that weekday, whether the habit was used the day before, trend, periods | 14 days on the habit's side, 7 on the other, 10 residual days | `beforeHabit` |
 | `mood.at.entry` | The day's first `entry` log of the habit, against `checkIn` logs chosen as above for the entry's time | As `mood.before.moment` | As `mood.before.moment` | As `mood.before.moment` | `beforeHabit` |
@@ -204,6 +204,12 @@ values from `moodDays` (as State of Mind's, `FloorRule.ownSpread`); a stream wit
   the model. A mood carries over, and a low day can be why the habit was used: without it the day after a use is
   less pleasant for that alone, which is `mood.before.day`'s correlation said the wrong way round. What is left is
   what the next day shows beyond what the day itself already did.
+- Both of their days are read from before the habit: on a day with it, the check-ins before its first use; on a day
+  without, those before the time its first use usually comes (the median over its span). A feeling the habit brings
+  on its own day and that is gone by the next would otherwise sit in the day held, and the day after would read as
+  a fall; and the next day's own use would sit in the day after. The machinery runs once a habit, on that habit's
+  series. A habit whose first use comes before the day's first check-in (a morning coffee) has no such days and
+  refuses as too few; so does a day whose uses were caught up later.
 - The two moment comparisons are fitted over days like every other (`judgeMoodColumn`), not as matched differences
   on an intercept: a match held the time of day but not the week, and one matched log served every nearby day, so
   the day values were not separate observations (27% and 17% of p-values under 0.05 with no link;
@@ -330,15 +336,19 @@ Measured on 2026-12-16 with all eighteen comparisons registered, by the loop of
 
 | People | P-values | Under 0.05 | Cards | People shown any card |
 |---|---|---|---|---|
-| 200 (the test as committed) | 7,800 | 4.4% | 18 | 8.0% |
-| 1,000 (`--dart-define=FAMILY_NULL_PEOPLE=1000`) | 38,999 | 4.3% | 76 | 6.5% |
+| 200 | 7,400 | 4.3% | 22 | 10.0% |
+| 400 (the test as committed) | 14,800 | 4.3% | 40 | 8.8% |
+| 1,000 (`--dart-define=FAMILY_NULL_PEOPLE=1000`) | 36,999 | 4.2% | 82 | 7.2% |
 
-On the 1,000 the cards came from seventeen comparisons, none with more than eleven (`mood.before.moment` 11,
-`food.day.caffeine` and `checkIn.before.use` 7, `training.after.effort` 6). The line is Benjamini-Hochberg's own
-rate, so with every comparison at its nominal rate about one person in ten less what the floors remove is the
-expected reading, and at 200 people the share has a standard error of 0.02: a run of the committed test on changed
-code can land either side of 0.10 by chance. Read the 1,000-person figure before concluding a comparison is at fault, and
-then fix the comparison (its design, never the bound or the line). The same file checks no two tests share an id.
+On the 1,000 the cards came from seventeen comparisons, none with more than twelve (`mood.before.moment` 12,
+`mood.after.use` 10, `food.day.caffeine` and `checkIn.before.use` 7). The line is Benjamini-Hochberg's own rate, so
+with every comparison at its nominal rate about one person in ten less what the floors remove is the expected
+reading, and at 200 people the share has a standard error of 0.02: a run on changed code can land either side of
+0.10 by chance. It did: the first 200 of these people read 10.0% once the day-after mood comparisons were read from
+before the habit (8.0% before that, and 9.0% as the pieces first landed), so the committed test now runs 400, where
+one person either way no longer decides it; the bound is the same. Read the 1,000-person figure before concluding
+a comparison is at fault, and then fix the comparison (its design, never the bound or the line). The same file
+checks no two tests share an id.
 
 `test/insights/links/link_cards_render_test.dart` draws the page from a made-up person with a link planted for each
 piece, through these comparisons, to PNGs.
@@ -353,19 +363,22 @@ anywhere unless one is named. That person and the runner that prints these figur
 `archive/mood-stage-2-audit` (`test/insights/links/harsh_person.dart`), kept out of `master` because nothing there
 asserts.
 
-Fixed, each with a test that fails without the fix:
+Fixed. The first, third and fourth each have a guard in `mood_after_test.dart` that fails without the fix; the
+others are held by the null simulations beside each comparison:
 
 | What | Before | After |
 |---|---|---|
-| **The other direction read as "the day after".** A low day makes Wine likelier that day and nothing follows Wine. `mood.after.use` showed Wine a pleasantness card. | 5.0% of people (on `syntheticPerson` with `lowDaysBringWine`: 9.7%), more often than `mood.before.day`, the true direction, showed one (1.3%) | 0.3% (0.7%). Planted 0.3 less pleasant the day after Wine is still found for 87% (88% before) |
-| **`mood.after.use` on slow moods and spells**, no link | 9.9% (energy) and 9.1% (pleasantness) of p-values under 0.05; a card to 2.5% of people | 7.1% and 5.5%; 0.5% |
-| **Mornings unanswered after Wine** (8 in 10 prompts before 13:00), no link. The day's plain mean read as less energy | Mean difference -0.05, a third of the floor; 11% to 15% under 0.05; a card to 1.3% to 2.3% | +0.003; 6.0%; none in 400 |
+| **The other direction read as "the day after".** A low day makes Wine likelier that day and nothing follows Wine. `mood.after.use` showed Wine a pleasantness card. | 5.0% of people (on `syntheticPerson` with `lowDaysBringWine`: 9.7%), more often than `mood.before.day`, the true direction, showed one (1.3%) | 0.5% (1.3%). Planted 0.3 less pleasant the day after Wine is still found for 83% (88% before) |
+| **`mood.after.use` on slow moods and spells**, no link | 9.9% (energy) and 9.1% (pleasantness) of p-values under 0.05 | 6.4% and 4.9% |
+| **Mornings unanswered after Wine** (8 in 10 prompts before 13:00), no link. The day's plain mean read as less energy | Mean difference -0.05, a third of the floor; 11% to 15% under 0.05; a card to 1.3% to 2.3% | +0.005; 5.6%; 1.0%, where no link and every prompt answered alike gives 0.7% |
+| **A lift on the habit's own day, gone by the next** (0.3 from the first use on). The check's own first fix held the whole of the habit's day, and a habit used at 10:00 then read as a fall the day after | Mean difference -0.05, 10.2% under 0.05, a card to 1.3% | Both days read from before the habit: an evening habit +0.002 and no card in 400; the 10:00 habit mostly has no check-in before it and refuses |
 | **`mood.before.moment` with a prompt an hour** on slow moods and spells, no link | 10.0% and 10.6% under 0.05 | 8.3% and 9.0% (left open below) |
 
-The fixes: `moodThatDay` held in the two day-after comparisons, the time of day taken out of `moodDays`, and
-`scoreWidening` in `judgeMoodColumn`. The whole family on the harsher person showed any card to 12.3% of 400 before
-and 9.8% with the first and third in, the body and urge comparisons as they were; the mood comparisons alone 8.8%
-with the first, 6.0% with all three.
+The fixes: `moodThatDay` held in the two day-after comparisons, both of their days read from before the habit
+(`moodBeforeHabit`, with the floor that series' own spread when it is the larger), the time of day taken out of
+every log at a drawn moment (`drawnMoods`), and `scoreWidening` in `judgeMoodColumn`. The whole family on the harsher person showed any card to 12.3% of 400 before, and 9.8% with
+the day held and the wider error in (the body and urge comparisons as they were); the mood comparisons alone, as
+they now stand, show one to 7.3%.
 
 Checked and found sound:
 - **The switch off is `master`.** The report through its codec and the trace of six made-up journals (five findings
@@ -374,17 +387,19 @@ Checked and found sound:
   report and the trace's false-discovery step, comparisons, families and experiments were the same to the byte;
   `streams_off_test.dart` now holds that against the registered comparisons, not only the planted one.
 - **The other directions.** Planted 0.3 less pleasant the day after Wine: `mood.before.day` showed Wine a card to
-  0.5% and `mood.before.moment` to 0.7%. A lift after the day's first glass only: `mood.after.use` 0.7%, while
-  `mood.at.entry` finds it (54%). Planted 0.3 less pleasant the day before Wine: `mood.after.use` 0.5%.
+  0.5% and `mood.before.moment` to 0.7%. A lift after the day's first glass only: `mood.before.day` none in 400,
+  while `mood.at.entry` finds it (49%).
 - **The phone in hand for the first glass** (the item this section left open as unmeasured). With such answers 0.3
   more pleasant than any other moment and six in ten unanswered prompts answered that way, `mood.before.moment`'s
   mean difference for Wine moved by 0.02 at three prompts a day and 0.02 at one an hour (about a seventh of the
   floor), and its cards from 1.3% to 1.5% of people. Small: a prompt has to land in the hour before the glass.
 - Nothing throws on 400 thin, lopsided or caught-up journals of 1 to 120 days, and no figure is NaN.
-- The reads are one `get` a collection per open by a query shape with an index already
-  (`firestore.indexes.json`: owner and `createdAt` descending for `moods`, `urges`, `meals`, `trainingSessions`),
-  nothing new is kept on the device, and nothing outside the page, the trace, the codec and the Full bundle's engine
-  inputs reads a link or a stream.
+- By reading the code, not by running it (the test harness stands in for the reads): each stream is one `get` a
+  collection per open by a query shape with an index already (`firestore.indexes.json`: owner and `createdAt`
+  descending for `moods`, `urges`, `meals`, `trainingSessions`), nothing new is kept on the device, and nothing
+  outside the page, the trace, the codec and the Full bundle's engine inputs reads a link or a stream.
+- One difference from `master` with the switch off: `last-report` went from format 8 to 9 (it can now hold links),
+  so the first cold open after the update shows the loading state once where it would have shown the kept view.
 
 Left open:
 - **`mood.at.entry` compares two ways of answering.** Its other side is check-ins, which a person may answer less
@@ -399,6 +414,11 @@ Left open:
   of 28 days in the bootstrap and the week before's use held fixed each left it at 8.3% to 8.7%, so none was kept.
   The share falls with the number of times the trend turns (17% under 12 turns, 7% from 16), which points at weeks
   as the unit, not days. Untried.
+- **A habit that starts the day has no day-after mood comparison.** With every check-in after the first coffee
+  there is no mood before it to hold or to read, and both comparisons refuse with their count. What would give it
+  one (the evening before as the day held, with what that lets in) is untried.
+- **The day-after comparisons need a check-in before the habit on two days running.** At three prompts a day that
+  is most days; at one a day, six in ten answered, about a third of them, and their power there is unmeasured.
 - **`mood.before.moment` with a prompt an hour** stays at 8% to 9% under 0.05 on slow moods and spells (5% at three
   prompts a day). Holding the day before's mood would bring it down and would also take away a low spell that runs
   into a use, which is what the comparison is for.

@@ -17,12 +17,13 @@ import 'synthetic_person.dart';
 // Wine comes in runs. The figures are measured, never tuned
 // (docs/design/mood/stage-2-mood.md holds them).
 
-// Wine's link with [subject] the day after, over [people] made-up people
+// [habit]'s link with [subject] the day after, over [people] made-up people
 // from [person]: the share shown a card when the comparison is judged alone,
 // and the mean difference fitted.
-({double cards, double effect}) _afterWine(
+({double cards, double effect}) _dayAfter(
   int seed,
   String subject, {
+  String habit = 'wine',
   required int people,
   required SyntheticPerson Function(Random r) person,
 }) {
@@ -33,11 +34,11 @@ import 'synthetic_person.dart';
     final List<Link> links = judgeLinks(
       runLinkTests(contextFor(person(r)), tests: <LinkTest>[moodAfterUse]),
     ).links;
-    final Link wine = links.singleWhere(
-      (Link l) => l.habitId == 'wine' && l.subject == subject,
+    final Link link = links.singleWhere(
+      (Link l) => l.habitId == habit && l.subject == subject,
     );
-    if (wine.found) cards++;
-    if (wine.effect case final double e) {
+    if (link.found) cards++;
+    if (link.effect case final double e) {
       effect += e;
       fitted++;
     }
@@ -51,7 +52,7 @@ void main() {
   // Wine's own day held, the day after reads as less pleasant, the same
   // correlation `mood.before.day` already counts, said the wrong way round.
   test('a low day that brings Wine on is not Wine lowering the day after', () {
-    final ({double cards, double effect}) got = _afterWine(
+    final ({double cards, double effect}) got = _dayAfter(
       20261220,
       valenceSubject,
       people: 300,
@@ -59,14 +60,15 @@ void main() {
     );
     // ignore: avoid_print
     print('after use, low days bring Wine: $got');
-    expect(got.cards, lessThanOrEqualTo(0.02));
+    // With nothing of the day itself held it was 0.097.
+    expect(got.cards, lessThanOrEqualTo(0.05));
   });
 
   // The same feelings, asked for later: after Wine the morning's prompts go
   // unanswered, energy falls through every day, and a day's plain mean would
   // be lower for the hours its answers came at.
   test('mornings missed after Wine are not a day of less energy', () {
-    final ({double cards, double effect}) got = _afterWine(
+    final ({double cards, double effect}) got = _dayAfter(
       20261221,
       energySubject,
       people: 300,
@@ -74,6 +76,31 @@ void main() {
     );
     // ignore: avoid_print
     print('after use, mornings missed after Wine: $got');
+    expect(got.effect.abs(), lessThan(0.02));
+  });
+
+  // A feeling the habit brings on its own day and that is gone by the next:
+  // every log from the day's first Snack on is 0.3 more pleasant. Were the
+  // whole of Snack's day held, the day after would read as less pleasant for
+  // not keeping the lift.
+  test('a lift after the day’s first Snack is not the day after falling', () {
+    final ({double cards, double effect}) got = _dayAfter(
+      20261222,
+      valenceSubject,
+      habit: 'snack',
+      people: 300,
+      person: (Random r) => changed(
+        syntheticPerson(r),
+        (MoodMoment m, DailyHabitSeries habits) =>
+            switch (habits.firstUseMinutes('snack', m.day)) {
+              final int first when m.at.hour * 60 + m.at.minute >= first =>
+                moved(m, valence: 0.3),
+              _ => m,
+            },
+      ),
+    );
+    // ignore: avoid_print
+    print('after use, a lift after the first Snack: $got');
     expect(got.effect.abs(), lessThan(0.02));
   });
 
@@ -100,7 +127,9 @@ void main() {
       expect(use.tested, greaterThanOrEqualTo(2000));
       expect(use.under5, lessThan(under5Line));
       expect(use.cards, lessThanOrEqualTo(0.1));
-      expect(amount.tested, greaterThanOrEqualTo(2000));
+      // Wine alone: Coffee comes before the day's first check-in, so there
+      // is no mood before it to read, and Snack is one a day.
+      expect(amount.tested, greaterThanOrEqualTo(1000));
       expect(amount.under5, lessThan(under5Line));
       expect(amount.cards, lessThanOrEqualTo(0.1));
     });

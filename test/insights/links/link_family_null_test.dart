@@ -15,9 +15,11 @@ import 'synthetic_person.dart';
 // once. The figures are measured, never tuned: a share over the line means a
 // comparison is not holding something fixed, and that is what to fix.
 
+// 400, not 200: on 200 the share measured 0.100, the line itself, where one
+// person either way decides the test (docs/design/mood/stage-2.md, 9).
 const int _people = int.fromEnvironment(
   'FAMILY_NULL_PEOPLE',
-  defaultValue: 200,
+  defaultValue: 400,
 );
 
 void main() {

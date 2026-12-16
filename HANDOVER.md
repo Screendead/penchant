@@ -1530,14 +1530,17 @@ Stage 2 is built on #497 (`feat/mood-engine`; contract `docs/design/mood/stage-2
 device: the streams family's types, one-off reads, own false-discovery step, cards and trace, the run without
 Health values, the tests that hold the page's family still and keep a link from the coach, the week's words and the
 experiments, and all eighteen comparisons (five of mood, ten of food, training and weight, three of urges and
-check-ins). With no link anywhere the family shows any card to 8.0% of 200 made-up people and 6.5% of 1,000,
+check-ins). With no link anywhere the family shows any card to 8.8% of 400 made-up people and 7.2% of 1,000,
 against its line of one in ten. Next: merge once CI passes, install, and Jack reads the section with the switch on.
 An independent check (2026-12-16; the contract's section 9 has its figures) ran every comparison on a harsher
-made-up person and fixed three things in the mood comparisons, each with a test that fails without the fix: a low
+made-up person and fixed three things in the mood comparisons, the first two each with a test that fails without
+the fix: a low
 day that brings a habit on was read as the habit lowering the day after (a false "day after" card for 5% of
-people, now 0.3%; the day-after comparisons hold the mood on the habit's own day); mornings left unanswered after a
-use read as a day of less energy (the time of day is now taken out of a day's mood); and slow moods against a habit
-in spells of weeks gave too many low p-values (standard errors widened as the body comparisons' are). It also proved
+people, now 0.5%; the day-after comparisons hold the mood on the habit's own day, and read both days from the
+check-ins before the habit, so a habit that starts the day, a morning coffee, has no day-after mood comparison);
+mornings left unanswered after a use read as a day of less energy (the time of day is now taken out of each
+check-in's mood); and slow moods against a habit in spells of weeks gave too many low p-values (standard errors
+widened as the body comparisons' are). It also proved
 the switch off is `master` to the byte on six made-up journals, and the page's family unchanged with all eighteen
 comparisons really run.
 Left open (the contract's section 9): "mood when you log a habit" sets entry-sheet feelings against check-ins, two
@@ -1547,7 +1550,7 @@ can hold that fixed until unanswered prompts are kept: whether it stays on the p
 (not yet pitched); the weight trend against a habit that comes in spells of weeks gives 8.3% of p-values under 0.05
 where 5% is the rate, three remedies tried and none kept; "mood before a use" with a prompt an hour stays at 8% to
 9%; the one-column weekday hold shrinks a weekly habit's day-after difference a little (towards nothing); the
-simulations add about two and a half minutes to `flutter test` in CI. The prompt answered with the phone in hand
+simulations add about three and a half minutes to `flutter test` in CI. The prompt answered with the phone in hand
 for the first glass was measured and is small (a seventh of the floor).
 
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source

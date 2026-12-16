@@ -71,6 +71,11 @@ const String _tooFewToHold = 'too few days once the rest is held fixed';
 // the habit's own day.
 const String _thatDay = 'how you felt on the day itself';
 
+// Which check-ins a day-after comparison reads on each of its two days.
+String _readBefore(LinkNames n) =>
+    'Each day is read from its check-ins before the first ${n.habit}, or '
+    'before the time it usually comes.';
+
 const String _afterNotHeld =
     'the weekday, or how you felt on the day itself, could not be held fixed '
     'on these days yet';
@@ -80,9 +85,9 @@ LinkWords moodAfterUseWords(Link l, LinkNames n) {
     return LinkWords(
       headline: 'The day after ${n.habit}, ${_atCheckIns(l)}.',
       detail:
-          'Over ${l.units} days with a mood at a check-in that day and the '
-          'next, ${l.exposed} of them with ${n.habit}, with '
-          '$_thatDay, ${_heldWithHabits(l)} held fixed.',
+          'Over ${l.units} days, ${l.exposed} of them with ${n.habit}, with '
+          '$_thatDay, ${_heldWithHabits(l)} held fixed. '
+          '${_readBefore(n)}',
     );
   }
   return LinkWords(
@@ -92,7 +97,8 @@ LinkWords moodAfterUseWords(Link l, LinkNames n) {
         switch (l.refusal) {
           LinkRefusal.tooFewDays => _tooFew(
             l,
-            days: 'days with a mood at a check-in that day and the next',
+            days:
+                'days with a check-in before ${n.habit} that day and the next',
             withIt: 'of them with ${n.habit}',
             withoutIt: 'of them without ${n.habit}',
             noneWithout: 'no days without ${n.habit} to set it against',
@@ -110,10 +116,9 @@ LinkWords moodAfterAmountWords(Link l, LinkNames n) {
           'After days with more ${n.habit}, ${_atCheckIns(l)} the next '
           'day.',
       detail:
-          'Over ${l.units} days with ${n.habit} and a mood at a check-in '
-          'that day and the next, sized between one of your lighter days and '
-          'one of your heavier ones, with $_thatDay, '
-          '${_heldWithHabits(l)} held fixed.',
+          'Over ${l.units} days with ${n.habit}, sized between one of your '
+          'lighter days and one of your heavier ones, with $_thatDay, '
+          '${_heldWithHabits(l)} held fixed. ${_readBefore(n)}',
     );
   }
   return LinkWords(
@@ -122,7 +127,7 @@ LinkWords moodAfterAmountWords(Link l, LinkNames n) {
         _streamRefusal(l) ??
         switch (l.refusal) {
           LinkRefusal.tooFewDays =>
-            'too few days with ${n.habit} and a mood at a check-in that day '
+            'too few days with ${n.habit} and a check-in before it that day '
                 'and the next yet: ${l.units} of ${_gates.minDays}',
           LinkRefusal.steady =>
             'the amount is too steady from day to day to compare',
