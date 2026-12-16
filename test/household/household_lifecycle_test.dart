@@ -154,6 +154,42 @@ void main() {
     });
   });
 
+  group('a leave whose answer was lost', () {
+    test('and whose resend was refused, is done', () async {
+      final HouseholdOpen h = await paired();
+      remote.resendLeaves = true;
+      await service.leave(await openFor('bob', bob), uid: 'bob');
+      expect(remote.households[h.hid]!.members, <String>['alice']);
+      await leaveOrDissolve(remote, remote.households[h.hid]!, 'alice');
+      expect(remote.households, isEmpty);
+    });
+
+    test('is still refused while the account is in the household', () async {
+      final HouseholdOpen h = await paired();
+      await expectLater(
+        leaveOrDissolve(
+          remote,
+          HouseholdRecord(
+            hid: h.hid,
+            members: const <String>['bob'],
+            createdBy: 'alice',
+            createdAt: now,
+            keyID: h.record.keyID,
+          ),
+          'bob',
+        ),
+        throwsA(
+          isA<FirebaseException>().having(
+            (FirebaseException e) => e.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
+      expect(remote.households[h.hid]!.members, <String>['alice', 'bob']);
+    });
+  });
+
   group('a backup', () {
     test('carries the member\'s wrap, its own summary and the shelves as '
         'stored', () async {

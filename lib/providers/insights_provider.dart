@@ -23,7 +23,9 @@ import 'package:tracker/insights/hours_after.dart';
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/insights_timing.dart';
 import 'package:tracker/insights/last_report_file.dart';
+import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/training_outcomes.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/check_in_provider.dart';
 import 'package:tracker/providers/day_note_provider.dart';
@@ -32,6 +34,7 @@ import 'package:tracker/providers/places_provider.dart';
 import 'package:tracker/providers/reminders_provider.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
+import 'package:tracker/providers/insights_streams_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
@@ -76,7 +79,9 @@ const String healthAskedVersionKey = 'healthAskedVersion';
 /// The version this device last asked for decides: a set already asked for is
 /// never asked for again, whatever HealthKit says, since HealthKit keeps
 /// answering that it should ask while any type stays undetermined. HealthKit
-/// can only say no more is needed.
+/// can only say no more is needed. Workouts alone are asked again while
+/// HealthKit says they were never put to the person: the sheet then
+/// determines them, so it shows once.
 final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
   if (defaultTargetPlatform == TargetPlatform.macOS) return false;
   final HealthSource source = ref.watch(healthSourceProvider);
@@ -84,7 +89,8 @@ final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
   try {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if ((prefs.getInt(healthAskedVersionKey) ?? 1) >= healthReadTypesVersion) {
-      return false;
+      return await source.workoutReadStatus() ==
+          HealthRequestStatus.shouldRequest;
     }
   } catch (_) {
     return false;
@@ -430,6 +436,9 @@ final _engineProvider = FutureProvider.autoDispose
 /// What the Insights screen shows. Loading until Health has answered and, when
 /// it has values, the journal too; a journal failure is an error. With no
 /// Health values the report is null: there is nothing to compare against.
+/// While the Mood switch is on, an iPhone with no Health values (not
+/// connected, none to read, or none there) still gets a report, from the
+/// journal's own streams ([insightsRunsOnJournalAlone]).
 /// The daily report shows first; while [hoursPending] the hours-after read
 /// is still going, and the report is computed again once it lands, so a
 /// daily finding can then move into the many-comparisons correction's
@@ -467,6 +476,17 @@ final insightsTrainingProvider = Provider.autoDispose<List<DailyOutcome>>((
   return logs == null ? const <DailyOutcome>[] : trainingOutcomes(logs);
 });
 
+/// Whether Insights runs with no Health values in [state]: only while the
+/// Mood switch is on ([mood]), and only where Health has settled on having
+/// none. A locked phone or a failed read passes; the Mac stays as it is.
+bool insightsRunsOnJournalAlone(HealthState state, {required bool mood}) =>
+    mood &&
+    switch (state) {
+      HealthNotConnected() || HealthUnsupported() => true,
+      HealthReady(:final List<DailyOutcome> values) => values.isEmpty,
+      HealthOnIPhone() || HealthLocked() || HealthFailed() => false,
+    };
+
 final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
   final InsightsSession? session = ref.watch(insightsSessionProvider);
   if (session != null && session.lastView == null) {
@@ -484,8 +504,15 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
   AsyncValue<InsightsView> shown(InsightsView view) {
     session?.lastView = view;
     final InsightsView? saved = session?.savedView;
+    // A report made without Health values is not kept: the file is the last
+    // view with them.
+    final bool withHealth = switch (view.health) {
+      HealthReady(:final List<DailyOutcome> values) => values.isNotEmpty,
+      _ => false,
+    };
     if (session != null &&
         view.result is InsightsComputed &&
+        withHealth &&
         !(identical(saved?.result, view.result) &&
             saved?.hoursPending == view.hoursPending)) {
       final LastReportFile? file = ref.read(lastReportFileProvider);
@@ -509,10 +536,21 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
   final HealthState? state = ref.watch(healthStateProvider).value;
   if (state == null) return waiting();
   // The whole journal is read once per open, billed per document, so it is
-  // read only when there is Health data to compare it with.
-  if (state case HealthReady(
-    :final List<DailyOutcome> values,
-  ) when values.isNotEmpty) {
+  // read only when there is Health data to compare it with, or the Mood
+  // switch gives it streams of its own to be compared with.
+  final List<DailyOutcome>? values = switch (state) {
+    HealthReady(:final List<DailyOutcome> values) when values.isNotEmpty =>
+      values,
+    _
+        when insightsRunsOnJournalAlone(
+          state,
+          mood: ref.watch(moodPreviewProvider),
+        ) =>
+      const <DailyOutcome>[],
+    _ => null,
+  };
+  if (values != null) {
+    const Map<String, List<HealthSample>> none = <String, List<HealthSample>>{};
     final DateTime today = ref.watch(todayProvider);
     final AsyncValue<List<ViceActivity>> activities = ref.watch(
       viceActivityRangeProvider(insightsRange(today)),
@@ -531,15 +569,18 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
       for (final Vice v in vices)
         if (v.archived) v.id,
     ]..sort()).join(engineArchivedSeparator);
-    final Map<String, List<HealthSample>>? samples = ref
-        .watch(
-          _samplesProvider((
-            activities: journal,
-            today: today,
-            session: session,
-          )),
-        )
-        .value;
+    // With no Health values there is no sample to read either.
+    final Map<String, List<HealthSample>>? samples = values.isEmpty
+        ? none
+        : ref
+              .watch(
+                _samplesProvider((
+                  activities: journal,
+                  today: today,
+                  session: session,
+                )),
+              )
+              .value;
     // Waiting for the calendar spares a run of the engine without it; it
     // answers at once without access.
     final DateTime? firstDay = ref.watch(calendarSourceProvider) == null
@@ -568,12 +609,17 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
     final AsyncValue<List<CheckInAnswer>> checkIns = ref.watch(
       allCheckInsProvider,
     );
+    // Null, with nothing read, while the Mood switch is off.
+    final AsyncValue<InsightStreams?> streams = ref.watch(
+      insightStreamsProvider(journal),
+    );
     if (events == null ||
         reminders == null ||
         !places.ready ||
         location.isLoading ||
         (notes.isLoading && !notes.hasValue) ||
-        (checkIns.isLoading && !checkIns.hasValue)) {
+        (checkIns.isLoading && !checkIns.hasValue) ||
+        (streams.isLoading && !streams.hasValue)) {
       return waiting();
     }
     final List<DayTags> dayTags = dayTagsFrom(notes.value ?? const <DayNote>[]);
@@ -591,6 +637,7 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
         location: location.value,
         dayTags: dayTags,
         checkIns: checkIns.value ?? const <CheckInAnswer>[],
+        streams: streams.value,
       );
       if (session?.resultFor(inputs) case final InsightsResult kept) {
         insightsTimingLog('Insights engine: reused');
@@ -602,7 +649,6 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
       return computed;
     }
 
-    const Map<String, List<HealthSample>> none = <String, List<HealthSample>>{};
     // The daily report stays up while the one with hours-after computes.
     final InsightsResult? full = samples == null ? null : report(samples);
     if (full == null) {

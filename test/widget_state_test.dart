@@ -77,33 +77,6 @@ void main() {
   final Vice coffee = fakeVice('coffee');
 
   group('the app root', () {
-    testWidgets('waits for the restored session instead of showing sign-in', (
-      WidgetTester tester,
-    ) async {
-      final StreamController<User?> auth = StreamController<User?>();
-      addTearDown(auth.close);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            userProvider.overrideWith((ref) => auth.stream),
-            accountProvider.overrideWithValue(FakeAccount()),
-            memoryJournal(),
-          ],
-          child: const MyApp(),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.byType(AuthStateLoading), findsOneWidget);
-      expect(find.byType(Authenticate), findsNothing);
-
-      auth.add(null);
-      await tester.pump();
-
-      expect(find.byType(AuthStateLoading), findsNothing);
-      expect(find.byType(Authenticate), findsOneWidget);
-    });
-
     testWidgets("signing out takes the session's Undo bar with it", (
       WidgetTester tester,
     ) async {

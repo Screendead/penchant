@@ -39,7 +39,7 @@ Where events come from:
 | health | `lib/insights/health_sync.dart` | each sync (ms, metrics, spans read, store held and kept, whole and changed days, written); a sync that threw (platform code or type); unavailable; store unreadable or not written |
 | scheduler | `lib/train/train_watch.dart` | each scheduling's outcome and counts; platform errors |
 | claude | `lib/account/claude_access.dart` (`callClaude`, every callable) | function, ms, token retry; failure code |
-| coach | `lib/train/coach/talk.dart` | failed turn (failure, ms, trigger); reply refused (server reason); each action not applied (type, reason) |
+| coach | `lib/train/coach/talk.dart`, `lib/train/coach/proactive.dart`, `lib/train/coach/store.dart`, `lib/train/intake/intake_store.dart` | failed turn (failure, ms, trigger); reply refused (server reason); each action not applied (type, reason); each recording of the coach's state at an open, a close or before a message (`coach.open`, a timing: `by`, Health's read `health` and its `rows` and `own`, `fresh` workouts recorded, `stored`, `outcome` written, unchanged or why not, ms); each write of the coach's state (`coach.state.write`, a timing: `outcome` ok, refused, firebase, timeout or threw, with `reason` the refusal or Firebase code, transaction `attempts`, total `ms` to commit, and `readMs` (the server read), `openMs`, `sealMs` summed over attempts, the sealed `bytes`); each edit through the intake store (`coach.edit`, a timing: `outcome` as `IntakeSave`, `waitMs` queued before its drain began, `ms` to its answer, `batch` edits written with it) |
 | writes | `lib/writes/rejected_writes.dart` | refused write (code, created or changed document id, and `when`: `answered` inside the wait, with its collection; `queued`, refused later; `earlierLaunch`, found missing by the launch check); held coach edit refused |
 | sealing | `lib/data/sealed.dart`, `lib/crypto/sealed_files.dart`, `lib/train/coach/store.dart`, `lib/train/kitchen/meal_plan_store.dart`, `lib/household/` | a document that will not open (collection, id, error type), once per listener; the coach state; a plan's ticks; a household document, plan's ticks or summary (never the member's uid); a device file that will not open |
 | insights | `lib/insights/insights_timing.dart` | each stage (name, ms, ok) |
@@ -143,6 +143,11 @@ the view to settle, else `status` says why (`signedOut`, `notLoaded`, `notRun`).
   the false-discovery step (q, family size, each family's p-values, the line, how many it kept), the report's counts
   and floors, what the top of Insights says about experiments (`experimentOutlook`), `sameAsShown` (the page's report
   from the same inputs, byte for byte) and `withHoursAfter`.
+- The streams family (`mood.md`, Insights), only when the run had streams: `streams` holds its own false-discovery
+  step (q, how many it judged, per test, the line, how many it kept), every link (test, habit, subject, direction,
+  days, estimate, interval, p-value, floor, size in floors, verdict, each gate it met; in a full bundle the figures
+  its words read) and the page's comparisons a run without Health values left out. Coverage adds each stream's count
+  and days (mood by source), the stages each test's time (`streams.<id>`).
 - Names. In State only a habit is `habit n` by its place in the habit list (creation order, archived included; one not
   in it `other habit n`), and a trigger or day-note tag, which may be free text, `tag n`. A full bundle adds
   `habitNames` and shows tags as written, and the raw means of each side.
@@ -167,7 +172,11 @@ app reads it:
 (no Health, a locked phone, the Mac: `computed: false` with the Health state's name). `inputs` is `EngineInputs` whole: the
   journal's uses (habit, time, amount, tags, urge, how logged; never a note), Health daily values, the hours-after
   samples (time in bed included, which no device file keeps), calendar events as start, end and number of people,
-  reminders and training outcomes, place stays as place number and times, the rough location, day tags and check-ins.
+  reminders and training outcomes, place stays as place number and times, the rough location, day tags and check-ins,
+  and, while the Mood switch is on, the streams (`engineInputsFormat` 2; a format 1 bundle reads back as a run without
+  them): each mood log as time, day, pleasantness, energy, how it came to be made, its habit and odds; each meal item
+  as day, time, kcal, caffeine, alcohol and the habits it was also logged as; sessions as day, time, outcome and
+  effort; weigh-ins; urges; check-ins. Never a word, a name, a note or what a meal was.
   `phone` is the report as `report_codec.dart` writes it, less the Health values `inputs` holds. `suggestion` is the
   experiment the page would suggest, read for up to 5 s (none may mean not yet loaded). `EngineInputs.toInput` is what
   `_engineProvider` gives the engine, so the replay cannot drift from it.
@@ -223,7 +232,8 @@ carry all of it. The probes (`console_probes.dart`, pure functions of a snapshot
   (`consoleTraceRows`, State only names, habits by `habit_ids` number): `insights_tests` (a row per day-after and
   hours-after comparison: days, the first failing gate, the engine's verdict, estimate, interval, p-value, bootstrap,
   the false-discovery line and whether it kept it, `status`, `reason`, experiment eligibility), `insights_gates` (a row
-  per gate, `run` `main` or `sameBedtime`), `insights_families` (the other families' rows, extra fields in `more`) and
+  per gate, `run` `main` or `sameBedtime`), `insights_families` (the other families' rows, extra fields in `more`; the streams family's links as family
+  `streams`, test in `key`, subject in `metric`) and
   `insights_stages`. When the trace did not run the result says why first (`notRun`: open Insights once).
   `test/diag_console_test.dart` fails when a trace comparison gains a key `insights_tests` neither reads nor leaves
   out (`consoleTraceKeys`, `consoleTraceSkipped`).
@@ -243,6 +253,12 @@ carry all of it. The probes (`console_probes.dart`, pure functions of a snapshot
   nothing may be listening from Settings; one that never settles is named, as the request then holds none or a
   default. Its parts and sizes, one part, or all of it as JSON. A Full bundle carries the last request a turn
   actually sent (`full.coachRequest`), not this packet.
+- `coach workouts`: Health's workouts as a recording of the coach's state reads them, without recording: the window's start
+  (`workoutsSince`), the read's outcome, its rows and Penchant's own among them (the read has no row limit), whether
+  HealthKit would still ask for a read type (then reads of it return nothing), each row (local start, activity, minutes,
+  own, recorded: yes, own, before the window, empty or no; whether `plannedWorkout` calls it planned), the stored
+  workouts of the last 14 days (id, start, activity, minutes, credit), `takenOverAt`, `closedThrough`, `nextWorkout`,
+  and the last 8 `coach.open` events. It reads Health and the coach state, nothing more.
 - `health coverage`: the sync state, and per measure the days held, first and last, days in the last 28 and 90,
   coverage as a plan reads it, and whether a plan can test it; no values.
 - `events [<area> | all] [<n>]`: the newest n (50) events, of one area or all.

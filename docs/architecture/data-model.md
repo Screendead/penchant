@@ -209,7 +209,9 @@ shelf write raises `rev` by exactly one, so a write from a stale copy fails. Hou
 `Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them. `Account.deleteAccount` first leaves every
 household the account is in, openable or not (`leaveEveryHousehold`: its wrap and summary deleted and itself removed
 from `members`, or as the last member every document and the household), then sweeps its own collections; the other
-member's phone then moves the household to a fresh key. Invites cannot be listed, so the last member leaves live ones to
+member's phone then moves the household to a fresh key. A leave or dissolve is not idempotent under the rules, and the
+SDK sends a batch again when its answer is lost after the commit, so `leaveOrDissolve` counts a refused one as done
+when the household, read from the server, no longer holds the account. Invites cannot be listed, so the last member leaves live ones to
 expire, and `dailyOrphanCleanup` deletes expired ones (server.md). Backup, restore and export: sealing-and-backup.md. Writes go through `HouseholdService` (`household_service.dart`) over
 `HouseholdRemote` (`household_remote.dart`, faked whole in `test/household/fake_household_remote.dart`); each write's key
 set is checked against the rules' lists by `test/household/household_fields_test.dart`. A household plan's sealed

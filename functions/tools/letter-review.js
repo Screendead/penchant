@@ -109,7 +109,6 @@ function journal(name, specs, dayNotes) {
   };
 }
 
-const LONG_DAY = 'Work › Long day';
 const ALONE = 'Feelings › Lonely';
 const STRESS = 'Feelings › Stressed';
 const FRIENDS = 'Social › Friends';

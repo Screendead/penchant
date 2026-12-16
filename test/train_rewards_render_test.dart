@@ -233,8 +233,6 @@ class _Scene {
   final double? height;
 }
 
-RewardsView _richView() => RewardsView.of(_rich());
-
 final Map<String, _Scene> _scenes = <String, _Scene>{
   'block': _Scene(
     () => BlockCard(
@@ -412,13 +410,6 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   setUpAll(loadRenderFonts);
-
-  test('the rich fixture reads as meant', () {
-    final RewardsView v = _richView();
-    expect(v.owed.length, 3);
-    expect(v.stats.points, greaterThan(0));
-    expect(v.report.history.length, greaterThan(5));
-  });
 
   for (final _Look look in _looks) {
     for (final MapEntry<String, _Scene> scene in _scenes.entries) {

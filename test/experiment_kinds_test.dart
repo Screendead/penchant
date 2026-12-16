@@ -234,45 +234,29 @@ void main() {
     });
   });
 
-  group('simulation', () {
-    for (final ExperimentKind kind in ExperimentKind.values) {
-      test('${kind.name}: no effect leaves out zero about 5% of the time', () {
-        final Random random = Random(kind.index + 300);
-        const int runs = 2000;
-        int clear = 0;
-        for (int i = 0; i < runs; i++) {
-          if (_run(_plan(kind, seed: i), random).clear) clear++;
-        }
-        // ignore: avoid_print
-        print('null ${kind.name}: ${clear / runs}');
-        expect(clear / runs, closeTo(0.05, 0.015));
-      });
-
-      test('${kind.name}: a planted effect on kept days is found', () {
-        final Random random = Random(kind.index + 700);
-        const int runs = 1000;
-        // 80% of test days kept: the comparison of every planned day finds
-        // 80% of the effect.
-        const double itt = 14 * 0.8;
-        int clear = 0;
-        double sum = 0;
-        for (int i = 0; i < runs; i++) {
-          final ExperimentResult r = _run(
-            _plan(kind, seed: i),
-            random,
-            effect: 14,
-          );
-          sum += r.difference;
-          if (r.clear && r.difference > 0) clear++;
-        }
-        // ignore: avoid_print
-        print(
-          'planted ${kind.name}: found ${clear / runs}, mean ${sum / runs}',
-        );
-        expect(sum / runs, closeTo(itt, 0.6));
-        expect(clear / runs, closeTo(expectedPower(itt, 16, 6), 0.05));
-      });
+  // The analysis compares every planned day, kept or not, and no kind changes
+  // the schedule, so one kind stands for all; experiment_test.dart holds the
+  // no-effect rate.
+  test('simulation: a planted effect on kept days is found, diluted by the '
+      'days broken', () {
+    final Random random = Random(700);
+    const int runs = 1000;
+    // 80% of test days kept: the comparison of every planned day finds
+    // 80% of the effect.
+    const double itt = 14 * 0.8;
+    int clear = 0;
+    double sum = 0;
+    for (int i = 0; i < runs; i++) {
+      final ExperimentResult r = _run(
+        _plan(ExperimentKind.none, seed: i),
+        random,
+        effect: 14,
+      );
+      sum += r.difference;
+      if (r.clear && r.difference > 0) clear++;
     }
+    expect(sum / runs, closeTo(itt, 0.6));
+    expect(clear / runs, closeTo(expectedPower(itt, 16, 6), 0.05));
   });
 
   group('the rule from the person\'s own days', () {

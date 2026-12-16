@@ -6,6 +6,4 @@ abstract final class BloomHaptics {
   static Future<void> press() => HapticFeedback.lightImpact();
   static Future<void> bloom() => HapticFeedback.selectionClick();
   static Future<void> saved() => HapticFeedback.lightImpact();
-  static Future<void> themeSwitched() => HapticFeedback.lightImpact();
-  static Future<void> placeSwitched() => HapticFeedback.selectionClick();
 }

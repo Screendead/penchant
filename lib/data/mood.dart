@@ -305,7 +305,6 @@ double? _odds(Object? value) =>
     ? value.toDouble()
     : null;
 
-/// A mood log.
 final class MoodLog extends MoodContent {
   const MoodLog({
     this.feelings = const <MoodFeeling>[],

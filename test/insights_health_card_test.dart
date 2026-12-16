@@ -92,6 +92,16 @@ void main() {
     expect(health.authorizationRequests, 0);
   });
 
+  testWidgets('workouts never put to the person are offered again, though '
+      'the set was asked for', (WidgetTester tester) async {
+    _prefs(askedVersion: healthReadTypesVersion);
+    final FakeHealthSource health = _health(HealthRequestStatus.unnecessary)
+      ..workoutStatus = HealthRequestStatus.shouldRequest;
+    await _pump(tester, insightsOverrides(health: health, runner: _nothing));
+
+    expect(find.text(InsightsPage.askAgainLabel), findsOneWidget);
+  });
+
   testWidgets('when HealthKit cannot tell, a device that never recorded the '
       'types it asked for is offered the sheet', (WidgetTester tester) async {
     _prefs();

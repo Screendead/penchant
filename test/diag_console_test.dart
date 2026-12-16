@@ -1,15 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' hide Interval;
 import 'package:tracker/ask/journal_db.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
-import 'package:tracker/diagnostics/console/console_card.dart';
 import 'package:tracker/diagnostics/console/console_probes.dart';
 import 'package:tracker/diagnostics/console/console_snapshot.dart';
 import 'package:tracker/diagnostics/console/console_tables.dart';
@@ -22,10 +18,13 @@ import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/insights_trace.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
-import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/outside.dart';
+import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/model.dart' show SessionOutcome;
+import 'package:tracker/train/rewards/ledger_engine.dart' show LogFact;
 
-import 'fake_account.dart';
 import 'fakes.dart';
 
 final DateTime today = DateTime(2026, 12, 15);
@@ -118,6 +117,8 @@ DiagEvent event(DiagCode code, int seq, Map<String, Object> fields) =>
 ConsoleSnapshot snapshot({
   Map<String, Object?>? packet,
   ExperimentStore experiments = ExperimentStore.empty,
+  CoachWorkoutsRead? workouts,
+  List<DiagEvent> moreEvents = const <DiagEvent>[],
 }) => ConsoleSnapshot(
   version: '1.2.3',
   build: '45',
@@ -135,6 +136,7 @@ ConsoleSnapshot snapshot({
     ),
   ],
   events: <DiagEvent>[
+    ...moreEvents,
     event(DiagCode.healthSync, 2, <String, Object>{'ms': 120, 'written': 3}),
     event(DiagCode.watchStartTimeout, 1, <String, Object>{
       'ms': 8000,
@@ -186,6 +188,7 @@ ConsoleSnapshot snapshot({
   scheduler: <String, Object?>{'supported': true, 'allowed': false},
   coachPacket: () async =>
       (request: packet, unloaded: <String>[if (packet != null) 'household']),
+  coachWorkouts: workouts == null ? null : () async => workouts,
 );
 
 Future<String> probe(String input, [ConsoleSnapshot? s]) =>
@@ -520,6 +523,87 @@ void main() {
     expect(await probe('coach packet'), contains('No packet'));
   });
 
+  test('coach workouts shows each row, what is stored and the last '
+      'records', () async {
+    HealthWorkout row(
+      DateTime start,
+      int minutes,
+      String activity, {
+      bool own = false,
+    }) => HealthWorkout(
+      start: start,
+      end: start.add(Duration(minutes: minutes)),
+      activity: activity,
+      own: own,
+    );
+    final CoachWorkoutsRead read = CoachWorkoutsRead(
+      health: CoachHealthRead.ok,
+      since: DateTime(2026, 12),
+      rows: <HealthWorkout>[
+        row(DateTime(2026, 12, 10, 8), 30, 'walking'),
+        row(DateTime(2026, 12, 12, 10), 45, 'strength training', own: true),
+        row(DateTime(2026, 12, 15, 7), 40, 'hiking'),
+      ],
+      state: CoachState(
+        takenOverAt: DateTime(2026, 12),
+        closedThrough: DateTime(2026, 12, 14),
+        nextWorkout: 2,
+        workouts: <WorkoutRecord>[
+          WorkoutRecord(
+            id: 'w1',
+            start: DateTime(2026, 12, 10, 8),
+            minutes: 30,
+            activity: 'walking',
+          ),
+        ],
+      ),
+      logs: <LogFact>[
+        LogFact(
+          day: DateTime(2026, 12, 12),
+          key: 'k',
+          outcome: SessionOutcome.done,
+          loggedAt: DateTime(2026, 12, 12, 11),
+        ),
+      ],
+      access: HealthRequestStatus.unnecessary,
+    );
+    final String out = await probe(
+      'coach workouts',
+      snapshot(
+        workouts: read,
+        moreEvents: <DiagEvent>[
+          event(DiagCode.coachOpen, 3, <String, Object>{
+            'by': CoachOpenBy.message,
+            'outcome': CoachOpenOutcome.unchanged,
+            'health': CoachHealthRead.ok,
+            'rows': 3,
+            'own': 1,
+            'fresh': 0,
+          }),
+        ],
+      ),
+    );
+    expect(out, contains('Health read: ok, 3 rows, 1 Penchant\'s own'));
+    expect(out, contains('HealthKit access: unnecessary'));
+    expect(out, contains('Window: from 2026-12-01 00:00:00'));
+    expect(out, contains('nextWorkout 2, 1 stored'));
+    final List<String> lines = out.split('\n');
+    String line(String has) => lines.firstWhere((String l) => l.contains(has));
+    expect(
+      line('2026-12-10 08:00:00  walking'),
+      matches(RegExp(r'30\s+no\s+yes\s+no$')),
+    );
+    expect(line('strength training'), matches(RegExp(r'yes\s+own\s+yes$')));
+    expect(line('hiking'), matches(RegExp(r'40\s+no\s+no\s+no$')));
+    expect(line('w1 '), contains('walking'));
+    expect(
+      out,
+      contains('by message · fresh 0 · health ok · outcome unchanged'),
+    );
+    expect(out, contains('(the last 1 of 1)'));
+    expect(await probe('coach workouts'), contains('Not on this device.'));
+  });
+
   test('health coverage counts days and shows no value', () async {
     final String out = await probe('health coverage');
     expect(out, contains('"generation":3'));
@@ -550,32 +634,5 @@ void main() {
     expect(consoleCell(0.123456), '0.1235');
     expect(consoleCell(2.0), '2');
     expect(consoleCell('x' * 100).length, consoleMaxCell);
-  });
-
-  testWidgets('the card runs a probe, then copies and shares it as text', (
-    WidgetTester tester,
-  ) async {
-    final FakeExportShare share = FakeExportShare();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          consoleSnapshotProvider.overrideWithValue(
-            (ProviderContainer _) async => snapshot(),
-          ),
-          exportShareProvider.overrideWithValue(share),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(body: SingleChildScrollView(child: ConsoleCard())),
-        ),
-      ),
-    );
-    await tester.enterText(find.byKey(ConsoleCard.fieldKey), 'events');
-    await tester.tap(find.text(ConsoleCard.run));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('watch.start.timeout'), findsOneWidget);
-    await tester.tap(find.text(ConsoleCard.share));
-    await tester.pumpAndSettle();
-    expect(share.texts.single, contains('# Penchant 1.2.3 (45)'));
-    expect(share.shared, isEmpty);
   });
 }

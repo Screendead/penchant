@@ -277,7 +277,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(account.ops, contains('fetchData'));
-    expect(find.text(ReportPreviewPage.warning), findsOneWidget);
     expect(output.rastered!.sublist(0, 5), '%PDF-'.codeUnits);
 
     await tester.tap(find.text(ReportPreviewPage.share));

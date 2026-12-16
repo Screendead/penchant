@@ -236,16 +236,15 @@ void main() {
 
   // Each screen renders in Red Hat at the smallest phone size without an
   // overflow or other error; brightness changes no layout, so light alone.
+  // The habit form, entry editor and Account Settings are opened at this size
+  // by keyboard_audit_test.dart.
   group('at the smallest phone', () {
     for (final (String name, String route, String shows) in [
       ('Today', '/', 'Today'),
       ('Manage Data', '/manage-data', 'Sweets'),
       ('Settings', '/settings', 'Your habits'),
-      ('Account Settings', '/settings/account', 'someone@example.com'),
-      ('Add Habit', '/vices/add', 'Unit'),
       ('Edit Habit', '/vices/coffee/edit', 'Coffee'),
       ('history', '/vices/coffee/activities', 'Coffee'),
-      ('the entry editor', '/vices/coffee/activities/a1', 'Quantity'),
     ]) {
       testWidgets('renders $name', (WidgetTester tester) async {
         await _pumpScreen(tester, route);

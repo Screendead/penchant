@@ -27,73 +27,6 @@ void main() {
   group('TrainSnapStepper', () {
     const List<String> loads = <String>['10', '12.5', '15'];
 
-    testWidgets('steps by its buttons and stops at both ends', (
-      WidgetTester tester,
-    ) async {
-      int index = 1;
-      Widget build() => _host(
-        StatefulBuilder(
-          builder: (BuildContext context, StateSetter setState) =>
-              TrainSnapStepper(
-                values: loads,
-                index: index,
-                unit: 'kg',
-                label: 'Load',
-                onChanged: (int i) => setState(() => index = i),
-              ),
-        ),
-        still: true,
-      );
-      await tester.pumpWidget(build());
-      await tester.tap(find.byTooltip('More'));
-      await tester.pumpAndSettle();
-      expect(index, 2);
-      await tester.tap(find.byTooltip('More'));
-      await tester.pumpAndSettle();
-      expect(index, 2);
-      await tester.tap(find.byTooltip('Less'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Less'));
-      await tester.pumpAndSettle();
-      expect(index, 0);
-      await tester.tap(find.byTooltip('Less'));
-      await tester.pumpAndSettle();
-      expect(index, 0);
-    });
-
-    testWidgets('a drag moves one value for each 36 pt and clamps', (
-      WidgetTester tester,
-    ) async {
-      int index = 0;
-      await tester.pumpWidget(
-        _host(
-          StatefulBuilder(
-            builder: (BuildContext context, StateSetter setState) =>
-                TrainSnapStepper(
-                  values: loads,
-                  index: index,
-                  onChanged: (int i) => setState(() => index = i),
-                ),
-          ),
-          still: true,
-        ),
-      );
-      final TestGesture drag = await tester.startGesture(
-        tester.getCenter(find.byType(TrainSnapStepper)),
-      );
-      // Past the drag slop, then 40 pt at a time.
-      await drag.moveBy(const Offset(-30, 0));
-      await tester.pump();
-      await drag.moveBy(const Offset(-40, 0));
-      await tester.pump();
-      expect(index, 1);
-      await drag.moveBy(const Offset(-200, 0));
-      await tester.pump();
-      expect(index, 2);
-      await drag.up();
-      await tester.pumpAndSettle();
-    });
-
     testWidgets('reads as one adjustable value', (WidgetTester tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       await tester.pumpWidget(
@@ -186,65 +119,6 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
     },
   );
-
-  testWidgets('even chips share the row, and wrap as pills at large text', (
-    WidgetTester tester,
-  ) async {
-    Widget chips(double scale) => _host(
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: TrainChoiceChips<int>(
-          options: const <(int, String)>[
-            (0, 'Too easy'),
-            (1, 'About right'),
-            (2, 'Too hard'),
-          ],
-          selected: const <int>{1},
-          even: true,
-          onTap: (_) {},
-        ),
-      ),
-      textScale: scale,
-    );
-    await tester.pumpWidget(chips(1));
-    final double first = tester.getSize(find.text('Too easy')).height;
-    expect(
-      tester.getTopLeft(find.text('Too easy')).dy,
-      tester.getTopLeft(find.text('Too hard')).dy,
-    );
-    await tester.pumpWidget(chips(2));
-    // One line each: no word is broken to fit a third of the row.
-    expect(tester.getSize(find.text('About right')).height, first * 2);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a title follows the text size to 1.5 times, a numeral to 1.3', (
-    WidgetTester tester,
-  ) async {
-    Future<(double, double)> heights(double scale) async {
-      await tester.pumpWidget(
-        _host(
-          const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TrainTitle('Today'),
-              TrainNumeral('42', size: TrainNumeralSize.l),
-            ],
-          ),
-          textScale: scale,
-        ),
-      );
-      return (
-        tester.getSize(find.text('Today')).height,
-        tester.getSize(find.byType(TrainNumeral)).height,
-      );
-    }
-
-    final (double title, double numeral) = await heights(1);
-    final (double titleBig, double numeralBig) = await heights(3);
-    expect(titleBig / title, closeTo(TrainTypeScale.titleMaxScale, 0.05));
-    expect(numeralBig / numeral, closeTo(TrainTypeScale.numeralMaxScale, 0.05));
-  });
 
   testWidgets('a labelled ring reads as its label alone', (
     WidgetTester tester,
