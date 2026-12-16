@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/call_it/call_it_preview.dart';
 import 'package:tracker/mood/mood_health_settings.dart';
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/mood_prompt_settings.dart';
@@ -41,6 +42,7 @@ List<Widget> previewSettingsRows(BuildContext context, WidgetRef ref) {
           ),
         ),
         if (on) ...moodHealthRows(ref),
+        const CallItPreviewRow(),
       ],
     ),
     const CardFoot(PreviewCopy.foot),
