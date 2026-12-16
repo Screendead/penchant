@@ -1504,6 +1504,14 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
+Round 33, ways to look at your moods after a month or two (2026-12-16; page
+https://claude.ai/artifact/Sz1zwsCZKKuHCjvAfdCqqY, source `docs/pitch/round-33/`, seven prototypes on one synthetic
+60-day person). Asked of Jack, unanswered: for each of the two-month calendar, before and after (what comes before each
+feeling against its base rate), notes read back, the month in review, the drivers map, the rhythm grid and the feelings
+flow, build now / later / never; and whether Claude may read mood notes behind its own switch. Recommendation: build the
+first four now in that order, all on the phone, claiming no causes; the rest later; Claude reading notes later. The
+free-text note Jack asked for (2026-12-16) is built in #498.
+
 Round 32, a mood tracker and one model of what affects what (2026-12-15; page
 https://claude.ai/artifact/ARd3BeV3M8Kxn2dRQJqm4o, source `docs/pitch/round-32/`, designs `docs/design/mood/`).
 Answered by Jack on 2026-12-15:
