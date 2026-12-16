@@ -246,8 +246,30 @@ What this shows about the harness:
   third to a half of that floor once rendered (mood after Wine averaged 0.42 floors). That is the floors doing their
   job, and it is the main thing stage 3 must settle (section 13).
 
-The full table (`TRUTH_LINKS=wide`: twelve links, four of each strength, over the fourteen nodes) at 90, 180 and 365
-days is in the next subsection.
+The full table (`TRUTH_LINKS=wide`: twelve links, four of each strength, as `engine.md` section 2 planted, over the
+fourteen nodes; 100 people per scenario and span; about four and a half minutes on the Mac):
+
+| Engine | Days | Found at 0.15 | 0.25 | 0.40 | Read as 0.15 | 0.25 | 0.40 | False share | Sign right | Direction right | Lag right or next | No link: people shown any | Per person-year | Driver: false share | Driver: false on driven pairs per person |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Stage 2 family | 90 | 0% | 1% | 1% | 0% | 2% | 0% | 60% | 50% | 50% | 100% | 10% | 0.41 | 56% | 0.05 |
+| Stage 2 family | 180 | 0% | 1% | 3% | 1% | 1% | 43% | 47% | 88% | 100% | 100% | 6% | 0.16 | 50% | 0.01 |
+| Stage 2 family | 365 | 0% | 2% | 2% | 2% | 2% | 0% | 38% | 100% | 83% | 100% | 3% | 0.03 | 57% | 0.01 |
+| Every correlation | 90 | 18% | 33% | 51% | 18% | 55% | 92% | 76% | 95% | 78% | 100% | 100% | 83.3 | 76% | 3.67 |
+| Every correlation | 180 | 19% | 50% | 78% | 45% | 89% | 95% | 69% | 97% | 83% | 100% | 100% | 42.2 | 73% | 5.33 |
+| Every correlation | 365 | 31% | 75% | 96% | 83% | 99% | 100% | 63% | 99% | 85% | 100% | 100% | 23.2 | 68% | 7.76 |
+| Shows nothing | each | 0% | 0% | 0% | 0% | 0% | 0% | none shown | | | | 0% | 0 | none shown | 0 |
+
+Planted 0.15, 0.25 and 0.40 read as 0.07, 0.15 and 0.25 at every span. Stage 2 can express seven of the twelve links
+(five are between two streams, which it never compares). Read with care:
+- Stage 2 shows 10 to 15 findings over 100 people a span, so its false share, sign and direction rest on a handful
+  each (the 43% "read as 0.40" at 180 days is 3 of 7). Its no-link line holds: 10%, 6% and 3%.
+- Most of stage 2's false findings are a habit against a stream that a planted link elsewhere moves: the coffee link
+  to energy makes coffee go with the next day's kcal through the shared week, and the urge's link to Snack puts the
+  urge before Wine too. Each holds the week and the trend, not the other nodes; holding yesterday's value of every
+  grouped node (section 3) is what variant A adds against exactly this.
+- The every-correlation engine's recovery shows what the rendered streams carry at all: by 365 days nearly every
+  link read as 0.25 or more, at a false share of 63%. A calibrated engine trades part of that recovery for a false
+  share of 0.10; the gap between this row and the gates is the room the stage 3 engine has.
 
 ## 12. The replay on Jack's data
 
