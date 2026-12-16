@@ -85,9 +85,13 @@ class LinkCard extends StatelessWidget {
 /// page knows, each with its test's words. A link whose test this build does
 /// not know is left out.
 class StreamsView {
-  StreamsView(this.report, List<Vice> vices, {List<LinkTest> tests = linkTests})
-    : streams = report.streams,
-      marks = habitMarks(vices) {
+  StreamsView(
+    this.report,
+    List<Vice> vices, {
+    required bool hour24,
+    List<LinkTest> tests = linkTests,
+  }) : streams = report.streams,
+       marks = habitMarks(vices) {
     final Map<String, Vice> byId = <String, Vice>{
       for (final Vice v in vices) v.id: v,
     };
@@ -105,6 +109,7 @@ class StreamsView {
         habit: habit.name,
         unit: habit.unit,
         locale: formatLocale,
+        hour24: hour24,
       ));
       final ShownLink shown = (
         link: link,
@@ -179,7 +184,12 @@ class InsightsStreamsPage extends ConsumerWidget {
     final InsightsResult? result = ref.watch(insightsProvider).value?.result;
     final List<Vice>? vices = ref.watch(viceListProvider).value;
     final StreamsView? view = result is InsightsComputed && vices != null
-        ? StreamsView(result.report, vices, tests: ref.watch(linkTestsProvider))
+        ? StreamsView(
+            result.report,
+            vices,
+            hour24: MediaQuery.alwaysUse24HourFormatOf(context),
+            tests: ref.watch(linkTestsProvider),
+          )
         : null;
     return CardPage(
       title: StreamsWords.heading,

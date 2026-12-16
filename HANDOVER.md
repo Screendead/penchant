@@ -1526,11 +1526,15 @@ run without Health; 3 the new engine replacing today's cards; 4 the ask-and-test
 propose-experiment; 5 Watch and Mac; 6 Say it writes feelings.
 Stage 1 shipped (#494, 2026-12-15; build 2941 on Jack's iPhone and Mac, Ad Hoc 2942 on the second iPhone), behind
 Settings > Preview > Mood, off by default; the `moods` rules, index and the coach function deployed by CI.
-Stage 2 is in progress on #497 (draft, `feat/mood-engine`; contract `docs/design/mood/stage-2.md`). Done there: the
-streams family's types, its one-off reads, its own false-discovery step, its cards and trace, the run without Health
-values, and the tests that hold the page's family still and keep a link from the coach, the week's words and the
-experiments. Left: the comparisons themselves, in three pieces (mood; food, training and weight; urges and
-check-ins), each in its own files.
+Stage 2 is built on #497 (`feat/mood-engine`; contract `docs/design/mood/stage-2.md`), not yet merged or on a
+device: the streams family's types, one-off reads, own false-discovery step, cards and trace, the run without
+Health values, the tests that hold the page's family still and keep a link from the coach, the week's words and the
+experiments, and all eighteen comparisons (five of mood, ten of food, training and weight, three of urges and
+check-ins). With no link anywhere the family shows any card to 9.0% of 200 made-up people and 7.2% of 1,000,
+against its line of one in ten. Next: merge once CI passes, install, and Jack reads the section with the switch on.
+Left open (the contract's section 9; none makes a false card): a prompt answered with the phone in hand for the
+first glass can pass as a drawn moment before that use; the one-column weekday hold shrinks a weekly habit's
+day-after difference a little; the simulations add minutes to `flutter test` in CI.
 
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source
 `docs/pitch/round-31/`). All answered by Jack on 2026-12-15 and merged: the year look-back (#477), the dial's minute

@@ -250,6 +250,11 @@ class InsightsPage extends ConsumerStatefulWidget {
       'not medical advice, and a pattern doesn’t show that one thing '
       'causes another.';
 
+  static const String footJournalOnly =
+      'Worked out on this device from your journal; Penchant sends none of '
+      'it anywhere. These are patterns in your own days, not medical advice, '
+      'and a pattern doesn’t show that one thing causes another.';
+
   static const String hoursAfterNote =
       'Heart rate in the hours after a use comes from the last '
       '$hoursAfterMaxEvents uses of each habit in the past year, against '
@@ -614,17 +619,23 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
               ),
           ],
         ),
-        const CardFoot(InsightsPage.foot),
+        CardFoot(
+          view.value != null && _journalOnly(view.value!)
+              ? InsightsPage.footJournalOnly
+              : InsightsPage.foot,
+        ),
       ],
     );
   }
 
+  // A report made with no Health values, which only the Mood switch lets
+  // through: the page shows it where it would have said to connect Health.
+  static bool _journalOnly(InsightsView view) =>
+      view.result is InsightsComputed &&
+      insightsRunsOnJournalAlone(view.health, mood: true);
+
   List<Widget> _body(InsightsView view, List<Vice> vices) {
-    // A report made with no Health values, which only the Mood switch lets
-    // through: the page shows it where it would have said to connect Health.
-    final bool journalOnly =
-        view.result is InsightsComputed &&
-        insightsRunsOnJournalAlone(view.health, mood: true);
+    final bool journalOnly = _journalOnly(view);
     if (!journalOnly) {
       switch (view.health) {
         case HealthOnIPhone():
@@ -755,7 +766,12 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
     final ExperimentSuggestion? suggestion = outlook?.suggestion;
     // Absent with the switch off, whatever a view kept from before says.
     final StreamsView? streams = ref.watch(moodPreviewProvider)
-        ? StreamsView(result.report, vices, tests: ref.watch(linkTestsProvider))
+        ? StreamsView(
+            result.report,
+            vices,
+            hour24: MediaQuery.alwaysUse24HourFormatOf(context),
+            tests: ref.watch(linkTestsProvider),
+          )
         : null;
     return <Widget>[
       if (journalOnly) const CardFoot(StreamsWords.journalOnly),

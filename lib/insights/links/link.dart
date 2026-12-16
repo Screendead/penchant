@@ -260,8 +260,9 @@ Link linkOfInsight(
   }
 }
 
-/// What a test's words are given beside the link.
-typedef LinkNames = ({String habit, Unit unit, String locale});
+/// What a test's words are given beside the link. [hour24] is the device's
+/// 24-hour setting, for a time of day in the words.
+typedef LinkNames = ({String habit, Unit unit, String locale, bool hour24});
 
 /// A link in words. For a finding, [headline] says what goes together (never
 /// why) and [detail] what it rests on; for a refusal, [headline] says what

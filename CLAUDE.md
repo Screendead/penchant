@@ -266,7 +266,7 @@ heart-rate summary on its sealed log, and a Full debug bundle its owner sends (`
 only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, the
 workouts Train's watch app runs, and mood logs as State of Mind behind a switch, its read skipping Penchant's own.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
-types. Comparisons share the page's false-discovery family.
+types. Comparisons share the page's false-discovery family; the streams family (Mood on) keeps its own.
 
 **Today and Trends** (`today-and-trends.md`). `Homepage` is the shell: Today, Training, Food, Coach and one Log button in
 a bar, or a rail from 840 pt, hidden places mounted and inert; go to one with `showPlace`. `ViceTracker` is Today: the Day

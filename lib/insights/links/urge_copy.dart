@@ -35,9 +35,11 @@ String urgeAmount(double v, Unit unit, String locale) {
 
 /// A clock time of [minutes] after a day's midnight, as [locale] writes it;
 /// past midnight, as the clock reads then.
-String urgeClock(int minutes, String locale) => DateFormat.jm(
-  locale,
-).format(DateTime(2026, 1, 1, minutes ~/ 60 % 24, minutes % 60));
+String urgeClock(int minutes, LinkNames names) =>
+    (names.hour24
+            ? DateFormat.Hm(names.locale)
+            : DateFormat('h:mm a', names.locale))
+        .format(DateTime(2026, 1, 1, minutes ~/ 60 % 24, minutes % 60));
 
 /// What every comparison here holds fixed, ending with its own
 /// [dayBefore].

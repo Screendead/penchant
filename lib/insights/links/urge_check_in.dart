@@ -159,7 +159,7 @@ Link _habit(
 LinkWords checkInBeforeUseWords(Link link, LinkNames names) {
   final String locale = names.locale;
   final String? before = switch (link.figures['before']) {
-    final double minutes => urgeClock(minutes.round(), locale),
+    final double minutes => urgeClock(minutes.round(), names),
     null => null,
   };
   if (!link.found) {

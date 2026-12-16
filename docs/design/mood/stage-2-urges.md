@@ -39,7 +39,7 @@ hold. The rows, the response, what is held fixed and the floor are the contract'
 ("the urge at the first Wine entry"). A day holding a caught-up entry has no known first entry and is left out.
 `direction` stays `sameDay`.
 
-The table in section 5.3 of the contract still says "mean urge at its entries"; it is not this piece's file to change.
+Section 5.3 of the contract was brought into line with this when the pieces landed.
 
 ### Smaller readings of the contract
 
@@ -64,9 +64,9 @@ The table in section 5.3 of the contract still says "mean urge at its entries"; 
 
 ## 2. What the contract lacks
 
-- `LinkNames` carries the locale but not the device's 24-hour switch, so `checkIn.before.use` writes T as the locale
-  writes a time (`DateFormat.jm`), where the entry sheets follow the device's setting. The two can differ on a phone
-  set to 24 hours in a 12-hour region.
+- `LinkNames` carried the locale but not the device's 24-hour switch, so `checkIn.before.use` wrote T as the locale
+  writes a time. Closed when the pieces landed: `LinkNames.hour24` is the device's setting and `urgeClock` follows
+  it, as the entry sheets do.
 
 ## 3. Figures
 

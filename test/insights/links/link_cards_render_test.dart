@@ -1,13 +1,17 @@
-// Renders the streams family on the Insights page, in both themes: its
-// section under a run with Health, the page of what is not shown, and a run
-// on the journal alone, and at 320 pt with the largest text, failing on any
-// overflow.
+// Renders the streams family on the Insights page, in both themes, from a
+// made-up person run through the family's own comparisons: its section under
+// a run with Health, the page of what is not shown, and a run on the journal
+// alone, each screenful to its end, and at 320 pt with the largest text,
+// failing on any overflow.
 //   flutter test test/insights/links/link_cards_render_test.dart --dart-define=RENDER_DIR=<dir>
 @Tags(<String>['render'])
 library;
 
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
+
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -17,82 +21,96 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Interval;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/data/unit.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/insights/daily_series.dart'
+    show DailyHabitSeries, HabitUse;
 import 'package:tracker/insights/health_source.dart';
-import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/link_copy.dart';
 import 'package:tracker/insights/links/link_streams.dart';
-import 'package:tracker/insights/stats.dart';
-import 'package:tracker/insights/what_follows.dart' show InsightKind;
-import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/links/urge_before_day.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/providers/calendar_provider.dart';
-import 'package:tracker/providers/insights_provider.dart';
-import 'package:tracker/widgets/link_cards.dart';
+import 'package:tracker/providers/insights_provider.dart'
+    show healthConnectedKey;
+import 'package:tracker/widgets/settings_card.dart';
 
+import '../../fakes.dart';
 import '../../insights_harness.dart';
 import '../../render_fonts.dart';
 import '../../render_theme.dart';
+import 'body_support.dart';
+import 'mood_people.dart';
+import 'synthetic_person.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
-// A comparison standing in for the pieces', with a card's worth of words.
-List<Link> _run(LinkContext c) => <Link>[
-  for (final String id in c.habitIds)
-    if (id == 'coffee')
-      const Link(
-        test: 'render.mood',
-        habitId: 'coffee',
-        subject: 'valence',
-        direction: LinkDirection.afterHabit,
-        units: 64,
-        exposed: 31,
-        effect: -0.21,
-        interval: Interval(-0.33, -0.09),
-        pValue: 1e-5,
-        floor: 0.12,
-      )
-    else
-      Link(
-        test: 'render.mood',
-        habitId: id,
-        subject: 'valence',
-        direction: LinkDirection.afterHabit,
-        units: id == 'tea' ? 9 : 40,
-        exposed: 4,
-        effect: id == 'tea' ? null : 0.03,
-        pValue: id == 'tea' ? null : 0.6,
-        floor: 0.12,
-        refusal: id == 'tea' ? LinkRefusal.tooFewDays : LinkRefusal.withinNoise,
-      ),
+// A made-up person through the family's own comparisons, with a link planted
+// for each piece so every kind of card is drawn: a less pleasant mood the day
+// after Wine and a more pleasant one on its entries, Snack on days with
+// caffeine in a meal, and Wine the day after a noted urge for it.
+SyntheticPerson _person() {
+  final Random r = Random(20261216);
+  SyntheticPerson p = syntheticPerson(r);
+  final DailyHabitSeries before = DailyHabitSeries.fromUses(p.uses);
+  final Set<DateTime> noted =
+      notedUrgeDays(p.streams.urges, p.uses, through: p.through)['wine'] ??
+      const <DateTime>{};
+  p = personWith(
+    p,
+    uses: <HabitUse>[
+      ...p.uses,
+      for (final DateTime day in noted)
+        if (!addDays(day, 1).isAfter(p.through) &&
+            before.lateDayTotal('wine', addDays(day, 1)) == 0 &&
+            r.nextDouble() < 0.5)
+          HabitUse(
+            habitId: 'wine',
+            at: addDays(day, 1).add(const Duration(hours: 22, minutes: 30)),
+            amount: 1,
+          ),
+    ],
+  );
+  p = plantUse(p, r, <DateTime>{
+    for (final FoodItem f in p.streams.food)
+      if ((f.caffeineMg ?? 0) > 0) f.day,
+  }, chance: 0.6);
+  return changed(p, (MoodMoment m, DailyHabitSeries habits) {
+    if (m.source == MoodSource.entry) return moved(m, valence: 0.3);
+    return habits.lateDayTotal('wine', addDays(m.day, -1)) > 0
+        ? moved(m, valence: -0.3)
+        : m;
+  });
+}
+
+final SyntheticPerson _made = _person();
+
+final List<Vice> _vices = <Vice>[
+  fakeVice('coffee', name: 'Coffee'),
+  fakeVice('wine', name: 'Wine', unit: Unit.drink),
+  fakeVice('snack', name: 'Snack'),
 ];
 
-LinkWords _words(Link link, LinkNames names) => link.found
-    ? LinkWords(
-        headline:
-            'The day after ${names.habit}, your mood at check-ins was a '
-            'little less pleasant.',
-        detail:
-            'Over ${link.units} days with a check-in mood, ${link.exposed} '
-            'of them after ${names.habit}, with your other habits, the '
-            'weekday and the month held fixed.',
-      )
-    : LinkWords(
-        headline: 'Mood the day after ${names.habit}',
-        detail: linkRefusalReason(link, need: 21),
-      );
-
-const LinkTest _test = LinkTest(
-  id: 'render.mood',
-  run: _run,
-  words: _words,
-  echoes: <LinkEcho>[
-    (
-      subject: 'valence',
-      metricId: 'sleepDeep',
-      kind: InsightKind.use,
-      source: 'your State of Mind logs in Apple Health',
+final List<ViceActivity> _journal = <ViceActivity>[
+  for (final (int i, HabitUse u) in _made.uses.indexed)
+    ViceActivity(
+      id: 'use-$i',
+      viceID: u.habitId,
+      quantity: u.amount.ceil(),
+      ownerID: ownerID,
+      createdAt: Timestamp.fromDate(u.at),
+      urge: u.urge,
     ),
-  ],
+];
+
+// By widget, not by text: a skin may redraw a label's letters.
+final Finder _heading = find.byWidgetPredicate(
+  (Widget w) => w is CardSectionLabel && w.text == StreamsWords.heading,
+);
+final Finder _whyNot = find.byWidgetPredicate(
+  (Widget w) => w is CardRow && w.label == StreamsWords.whyNot,
 );
 
 void main() {
@@ -127,15 +145,18 @@ void main() {
             overrides: <Override>[
               ...insightsOverrides(
                 health: FakeHealthSource(
-                  read: HealthValues(insightsJournal().health),
+                  read: HealthValues(<DailyOutcome>[
+                    for (final night in nights(_made, Random(3)))
+                      DailyOutcome(night.date, night.metricId, night.value),
+                  ]),
                 ),
-                runner: (InsightsInput input) async =>
-                    computeInsights(input, tests: const <LinkTest>[_test]),
+                vices: AsyncData<List<Vice>>(_vices),
+                activities: AsyncData<List<ViceActivity>>(_journal),
+                today: addDays(_made.through, 1),
                 mood: true,
-                streams: const InsightStreams(),
+                streams: _made.streams,
               ),
               calendarSourceProvider.overrideWithValue(null),
-              linkTestsProvider.overrideWithValue(const <LinkTest>[_test]),
             ],
             child: RepaintBoundary(
               key: frame,
@@ -154,38 +175,7 @@ void main() {
           MaterialPageRoute<void>(builder: (_) => const InsightsPage()),
         );
         await tester.pumpAndSettle();
-        if (!journalOnly) {
-          // At the largest text the card fills the screen: bring its own
-          // words up, then the row under it for the drill-in.
-          await tester.scrollUntilVisible(
-            find.textContaining('your State of Mind logs in Apple Health'),
-            300,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.pumpAndSettle();
-          if (scene == 'why') {
-            await tester.scrollUntilVisible(
-              find.text(StreamsWords.whyNot),
-              300,
-              scrollable: find.byType(Scrollable).first,
-            );
-            await tester.pumpAndSettle();
-          }
-        }
-        if (scene == 'why') {
-          await tester.tap(find.text(StreamsWords.whyNot));
-          await tester.pumpAndSettle();
-        }
-        if (journalOnly) {
-          expect(find.text(StreamsWords.journalOnly), findsOneWidget);
-        } else if (scene == 'section') {
-          expect(
-            find.textContaining('your State of Mind logs in Apple Health'),
-            findsOneWidget,
-          );
-        }
-        expect(tester.takeException(), isNull);
-        await tester.runAsync(() async {
+        Future<void> shot(String name) => tester.runAsync(() async {
           final ui.Image image =
               await (frame.currentContext!.findRenderObject()!
                       as RenderRepaintBoundary)
@@ -195,9 +185,54 @@ void main() {
           );
           await Directory(_dir).create(recursive: true);
           await File(
-            '$_dir/streams-$scene-$look.png',
+            '$_dir/streams-$name-$look.png',
           ).writeAsBytes(png!.buffer.asUint8List());
         });
+        // Every screenful from where the list stands to its end, or to
+        // [until] coming into view: a card that overflows anywhere fails.
+        // At the largest text only the first two are kept as stills.
+        Future<void> walk(String name, {Finder? until}) async {
+          for (int i = 1; i < 60; i++) {
+            expect(tester.takeException(), isNull);
+            if (scale == 1 || i <= 2) await shot('$name-$i');
+            if (until != null && until.hitTestable().evaluate().isNotEmpty) {
+              return;
+            }
+            final ScrollPosition position = tester
+                .state<ScrollableState>(find.byType(Scrollable).last)
+                .position;
+            if (position.pixels >= position.maxScrollExtent) return;
+            position.jumpTo(
+              min(position.pixels + 560, position.maxScrollExtent),
+            );
+            await tester.pumpAndSettle();
+          }
+        }
+
+        if (journalOnly) {
+          expect(find.text(StreamsWords.journalOnly), findsOneWidget);
+          await shot(scene);
+        }
+        await tester.scrollUntilVisible(
+          _heading,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        if (scene == 'why') {
+          await tester.scrollUntilVisible(
+            _whyNot,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(_whyNot);
+          await tester.pumpAndSettle();
+          await walk(scene);
+        } else {
+          await walk(scene, until: _whyNot);
+        }
+        expect(tester.takeException(), isNull);
       }, skip: _dir.isEmpty);
     }
   }

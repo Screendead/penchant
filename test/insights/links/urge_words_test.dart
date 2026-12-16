@@ -12,11 +12,12 @@ import 'package:tracker/insights/stats.dart';
 // branch of any comparison's words says why, praises, or counts urges
 // passed, and a refusal for too few days names a count that is short.
 
-// The locale as the page gives it, for a region that writes 18:45.
+// The locale as the page gives it, on a device set to 24-hour time.
 final LinkNames _names = (
   habit: 'Wine',
   unit: Unit.drink,
   locale: localeForFormatting(const <Locale>[Locale('en', 'GB')]),
+  hour24: true,
 );
 
 Link _link(

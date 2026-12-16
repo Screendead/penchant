@@ -213,6 +213,11 @@ ways, in a false-discovery family of their own.
 - `test/insights/links/link_family_null_test.dart` runs every registered comparison together on made-up people with
   no link (`synthetic_person.dart`) and holds the share shown any card to one in ten: run it when a comparison is
   added, and fix the comparison, never the bound.
+- The eighteen comparisons are built (2026-12-16; listed in `insights.md`, specified in the contract's section 5).
+  Mood is worded in sizes against the person's own spread ("a little", "noticeably", "much"), never a number; only
+  `mood.at.entry` reads a log made on an entry's sheet, and its words never say the feeling came first; no
+  comparison reads a log the person started, one the coach asked for, one about the whole day, or a check-in
+  answered more than an hour after it was drawn.
 
 **Apple Health** (`lib/mood/state_of_mind.dart`, `state_of_mind_sync.dart`, `mood_health_settings.dart`). Settings ›
 Preview › "Write moods to Apple Health", under Mood while it is on, iPhone on iOS 18+ only (`stateOfMindAvailable`),

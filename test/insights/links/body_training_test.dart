@@ -274,6 +274,7 @@ void main() {
           habit: 'Snack',
           unit: Unit.item,
           locale: 'en_GB',
+          hour24: true,
         )).detail,
         'too few days with a session done yet: 0 of 14',
       );

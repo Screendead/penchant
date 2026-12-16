@@ -258,6 +258,29 @@ compared with each habit in a false-discovery family of their own (`InsightsRepo
 never meets, and an iPhone with no Health values still gets a report from the journal's own comparisons
 (`insightsRunsOnJournalAlone`), each Health-dependent one left out with its reason. With the switch off, everything
 in this file is as it was: no report and no journal read without Health values.
+- **The family** is eighteen comparisons (`linkTests`, `lib/insights/links/`), each one link per habit and subject:
+  five of the wheel's mood (`mood_links.dart`: the day after a use and after more of it, the day before, the three
+  hours before a use, and as an entry is logged), ten of food, training and weight (`body_links.dart`: a day's
+  caffeine, alcohol, kcal and last meal, sessions and their effort, the weight trend, and the next day's kcal,
+  effort and weigh-in) and three of urges and check-ins (`urge_links.dart`: a noted urge the day before, the urge
+  at the day's first entry against its total, check-ins before the usual first use). Urges and check-ins are only
+  ever the column judged, never the response and never counted. It has its own Benjamini-Hochberg step
+  (`judgeLinks`) after the page's family is judged; neither reads the other's p-values, so the page's family gains
+  no comparison and loses no finding (`test/insights/links/streams_off_test.dart`).
+- **What each holds fixed**, its least days and its floor are in the contract's section 5. Every one holds the
+  weekday, a trend and a level per period; a comparison through `whatFollows` runs on a private `OutcomeSeries` and
+  must hold the weekday (`mustHold`) or refuse. Only `food.day.lastMeal` needs Health (sleep onset) and refuses
+  without it.
+- **The run on the journal alone** makes the page's comparisons that need no Health value (habit after habit,
+  calendar, places, entry triggers, day tags, the check-in card, the reminder and training outcomes) and the whole
+  streams family; what was left out is listed under "Needs Apple Health" (`StreamsReport.unavailable`). Such a
+  report is not kept in `last-report`, and experiments stay unavailable.
+- **Calibration** is measured, never tuned: each comparison's null and power simulations sit beside it
+  (`test/insights/links/mood_*`, `body_*`, `urge_*`), and `link_family_null_test.dart` holds the share of made-up
+  people with no link who are shown any card to one in ten (measured 9.0% of 200, 7.2% of 1,000; the contract's
+  section 9). A comparison over a line is fixed in its design.
+- Nothing but the Insights page and the trace reads a link (`link_leaks_test.dart`). The page is drawn to PNGs by
+  `test/insights/links/link_cards_render_test.dart`.
 
 **The trace** (Diagnostics' Insights section, `diagnostics.md`). A new gate in `what_follows.dart` goes through
 `_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new

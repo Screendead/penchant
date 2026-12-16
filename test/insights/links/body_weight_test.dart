@@ -239,6 +239,7 @@ void main() {
           habit: 'Snack',
           unit: Unit.item,
           locale: 'en_GB',
+          hour24: true,
         )).detail,
         'too few morning weigh-ins yet: 0 of 14',
       );
@@ -319,6 +320,7 @@ void main() {
           habit: 'Snack',
           unit: Unit.item,
           locale: 'en_GB',
+          hour24: true,
         )).detail,
         'too few weigh-ins yet: 13 of 14',
       );

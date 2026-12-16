@@ -24,7 +24,11 @@ bar after every other so touch indices hold, and names their count in the summar
 lists the day's urges (`UrgeRow`), each opening its sheet (strength, "What happened?", Delete). Never in totals,
 averages, Ask or the letter. In Insights an urge is never an outcome and never counted; while the Mood switch is on,
 the streams family reads urges and check-ins as inputs set against a habit's use (`mood.md`, Insights; Jack,
-2026-12-15). Neutral words: no praise, streaks or counts of urges passed. The export adds
+2026-12-15): whether the habit is logged the day after a noted urge for it (`urge.before.day`; an urge marked Had
+one, or followed by an entry within 30 minutes, is the use itself and is not read), the day's total against the urge
+at its first entry (`urge.entry.amount`), and whether it is logged later on days whose check-ins before its usual
+first use ran higher (`checkIn.before.use`; only check-ins answered within an hour of the moment drawn). The habit
+is always the response; no card reports how many urges there were or what they came to. Neutral words: no praise, streaks or counts of urges passed. The export adds
 `penchant-urges-<date>.csv` and an `urges` array.
 
 **Random check-ins** (round 24 "A few random check-ins a day"). Off by default, per device: Settings > Reminder >

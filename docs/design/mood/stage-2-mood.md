@@ -163,7 +163,6 @@ p-values; run by hand to read the figures, which the test prints only when it fa
 `mood.before.day` 1). When the three pieces land together and that test is over its line, `mood.before.moment` is
 the first of this piece's comparisons to look at.
 
-## 6. What the contract still says
+## 6. The contract
 
-`stage-2.md` section 5.1 describes the two moment comparisons as matched differences on an intercept. Section 2
-above is what is built; that file belongs to the contract and was not edited here.
+`stage-2.md` section 5.1 was brought into line with section 2 above when the pieces landed.

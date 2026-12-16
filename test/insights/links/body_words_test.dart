@@ -15,8 +15,18 @@ import 'synthetic_person.dart';
 
 // Each food, training and weight card and refusal as the page shows it.
 
-const LinkNames _wine = (habit: 'Wine', unit: Unit.drink, locale: 'en_GB');
-const LinkNames _coffee = (habit: 'Coffee', unit: Unit.item, locale: 'en_GB');
+const LinkNames _wine = (
+  habit: 'Wine',
+  unit: Unit.drink,
+  locale: 'en_GB',
+  hour24: true,
+);
+const LinkNames _coffee = (
+  habit: 'Coffee',
+  unit: Unit.item,
+  locale: 'en_GB',
+  hour24: true,
+);
 
 const String _dayBasis =
     'Compared within the same weekday and month, allowing for whether you '
@@ -410,9 +420,12 @@ void main() {
           tests: bodyLinkTests,
         );
         for (final Link link in report.links) {
-          final LinkWords w = bodyTest(
-            link.test,
-          ).words(link, (habit: 'Wine', unit: Unit.drink, locale: 'en_GB'));
+          final LinkWords w = bodyTest(link.test).words(link, (
+            habit: 'Wine',
+            unit: Unit.drink,
+            locale: 'en_GB',
+            hour24: true,
+          ));
           final String text = '${w.headline}: ${w.detail}';
           seen.add('${link.test} ${link.refusal?.name ?? 'found'}');
           expect(w.headline, isNotEmpty, reason: link.test);

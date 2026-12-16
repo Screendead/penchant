@@ -3,9 +3,10 @@
 Stage 2 of round 32 (`HANDOVER.md`; design `engine.md`, section 12.2 without its secrecy split). Mood, food, training,
 weight, urges and random check-ins enter Insights against each habit, in both directions, judged in a
 false-discovery family of their own; and Insights runs on the journal alone on an iPhone with no Health values.
-Everything is behind Settings › Preview › Mood. This file is the contract every piece builds to. A piece that has to
-depart from it says where and why in its own file beside this one (`stage-2-mood.md`, `stage-2-body.md`,
-`stage-2-urges.md`), in the same commit.
+Everything is behind Settings › Preview › Mood. This file is the contract every piece was built to, brought into line
+with what was built when the three pieces landed (2026-12-16). Each piece's own file beside this one
+(`stage-2-mood.md`, `stage-2-body.md`, `stage-2-urges.md`) holds why it departed from the first draft, the
+measurement behind each departure and its null and power figures.
 
 Jack's decisions that bind it (2026-12-15):
 - The new comparisons go in their own false-discovery family. The page's family (everything Insights compared before
@@ -110,6 +111,8 @@ already spreads in. Nothing else is registered anywhere.
 - A `Link` is data only: `test`, `habitId`, `subject`, `direction`, `units` and `exposed`, `effect`, `shown`,
   `interval`, `pValue`, `floor`, `figures` (named numbers the words read) and `checks` (each gate met, for the
   trace). The codec, trace and cards need no change for a new comparison.
+- `LinkNames` is what the words are given beside the link: the habit's name and unit, the locale, and the device's
+  24-hour setting (`hour24`), so a time of day in a card reads as the entry sheets write it.
 
 `LinkContext` gives: every use (`uses`, `habits`), the streams, the page's outcomes (`outcomes`: to hold fixed or to
 time by, never to test here), `from`, `through` (the last whole day; today is never a row), `hasHealth`, `skip`
@@ -121,7 +124,10 @@ Rules every comparison keeps:
 2. **Days are the unit** unless the comparison says otherwise, each day one row. Fit by least squares
    (`fitLeastSquares`), then `judgeDays`: the standard error widened for neighbouring days that resemble each other,
    and a 7-day block bootstrap. A finding needs both the widened interval and the bootstrap's to exclude zero at
-   `gates.level`; otherwise `LinkRefusal.withinNoise`, with its p-value.
+   `gates.level`; otherwise `LinkRefusal.withinNoise`, with its p-value. The same-day comparisons of 5.2 widen by
+   the larger of `judgeDays`' rule and `scoreWidening` (`body_judge.dart`; Newey and West over gaps up to 14 days):
+   a column that holds for a week or two at a time is alike at a fortnight's distance by more than `judgeDays`
+   allows for.
 3. **Time is held fixed**: a trend and a level per period (`periodsOf`; a one-period span gets a level for its second
    half), and when the span holds several periods the column judged must vary within `gates.minMixedPeriods` of them
    (`varyingPeriods`), else `LinkRefusal.uneven`.
@@ -130,7 +136,12 @@ Rules every comparison keeps:
    `usualByWeekday`), or for a comparison run through `whatFollows` the outcome's usual on that weekday as a
    condition (`usualOnWeekday`, `lib/insights/links/link_week.dart`). `whatFollows` leaves a condition out, without
    saying so, when it cannot join the model, so such a comparison passes `mustHold: {weekdayConditionId}` to
-   `linkOfInsight`: a finding that did not hold the week is refused as `LinkRefusal.notHeld`.
+   `linkOfInsight`: a finding that did not hold the week is refused as `LinkRefusal.notHeld`. The same-day
+   comparisons of 5.2 hold a level for each weekday instead of the one column: where the feature itself has a week
+   in it (sessions on set days) the one column shrinks the difference and overstates its error
+   (`stage-2-body.md` 1.1). Both sides must then be found within the same weekdays, else `LinkRefusal.entangled`
+   before fitting. The one column still errs only towards nothing, so it makes no false card where it remains
+   (`urge.before.day`, `checkIn.before.use`, the day-after comparisons).
 5. **Gates**: `gates.minDays` (21) rows, `gates.minExposedDays` and `gates.minUnexposedDays` (7) each side, 10
    residual days beyond the model's columns, else `LinkRefusal.tooFewDays`. A stream is judged at all only with 14
    days holding a value (above 0 for an amount).
@@ -151,15 +162,16 @@ Nothing is tuned to it. Calibration is by measurement on data with no link:
 
 - **Each comparison** has null simulations in its piece's tests, in the style of
   `test/insights/day_tags_test.dart`: the plain case, and the confound most likely to fool it (the week, a slow
-  drift, the time of day, selection on the use). They measure the share of its p-values under 0.05 (at most about
-  0.06) and the share of made-up people shown a card (at most 0.10), and a power case measures how often a planted
+  drift, the time of day, selection on the use). They measure the share of its p-values under 0.05 (every one
+  measured under 0.06; asserted under 0.07, the bound the family's test puts on the same share, so a share of
+  exactly 0.05 cannot fail on sampling scatter) and the share of made-up people shown a card (at most 0.10), and a
+  power case measures how often a planted
   effect of a stated size is found. A comparison over the line is fixed in its design (hold more fixed, tighten the
   unit, refuse sooner), never by moving the line or the test's bound.
 - **The family whole** is measured by `test/insights/links/link_family_null_test.dart`: every registered comparison
   on `syntheticPerson` (`test/insights/links/synthetic_person.dart`: a journal and all six streams with the week, runs
   of days, slow drifts, a time-of-day drift and entry-selected moods, and no link), 200 people of 180 days. At most
-  one person in ten may be shown any card. With no comparison registered it passes on nothing; it is the check to run
-  when the pieces land together.
+  one person in ten may be shown any card. Section 9 has what it measured with all eighteen registered.
 - Power is limited by days, as `engine.md` section 2 works out: at 90 days only a strong link shows. A comparison
   that cannot reach its floor on a person's data refuses rather than adding a p-value.
 
@@ -178,9 +190,13 @@ values from `moodDays` (as State of Mind's, `FloorRule.ownSpread`); a stream wit
 | `mood.after.use` | The day's mood (`moodDays`) the day after a day with the habit, against after a day without | Day with a mood value the next day | What `whatFollows` holds (every other habit's use, trend, periods, the outcome's level shifts, cycle phase and day length where they qualify), and the mood's usual on its weekday | 21 days, 7 each side | `afterHabit` |
 | `mood.after.amount` | The same, per more of the habit among days with it (`doseFollows`), sized across the habit's interquartile range | Day with the habit and a mood value the next day | As above | 21 days with the habit | `afterHabit` |
 | `mood.before.day` | The day's mood on the day before, against whether the habit is used the next day | Day d with a mood value on d - 1 | The habit's own use and amount on d - 1, every other habit's use on d - 1, the mood on d - 2, the habit's usual on d's weekday, the mood's usual on d - 1's weekday, trend, periods | 21 days, 7 each side | `beforeHabit` |
-| `mood.before.moment` | A `checkIn` log in the 3 hours before the day's first use, against `checkIn` logs within 90 minutes of the same clock time on other days within 14 days either side that have no use of the habit in the 3 hours after them | Day with such a log and at least one matched log; the day's value is its log less the mean of its matches | Nothing more: the match holds the time of day, and the test is of the mean difference against 0 (`judgeDays` on an intercept, as `check_in_urges.dart`) | 14 days | `beforeHabit` |
-| `mood.at.entry` | An `entry` log of the habit, against `checkIn` logs matched as above to the entry's time | Day with an entry log and a match; the day's mean difference | As `mood.before.moment` | 14 days | `beforeHabit` |
+| `mood.before.moment` | The day's first `checkIn` log in the 3 hours before the day's first use, against a `checkIn` log on a day of the habit's span with none of the habit yet that day and none in the 3 hours after it, within 90 minutes on the clock of a log on the habit's side on a day within 14 days either way | Day, on one side only, giving one moment | The moment's clock time, the mood's and the habit's usual on that weekday, whether the habit was used the day before, trend, periods | 14 days on the habit's side, 7 on the other, 10 residual days | `beforeHabit` |
+| `mood.at.entry` | The day's first `entry` log of the habit, against `checkIn` logs chosen as above for the entry's time | As `mood.before.moment` | As `mood.before.moment` | As `mood.before.moment` | `beforeHabit` |
 
+- The two moment comparisons are fitted over days like every other (`judgeMoodColumn`), not as matched differences
+  on an intercept: a match held the time of day but not the week, and one matched log served every nearby day, so
+  the day values were not separate observations (27% and 17% of p-values under 0.05 with no link;
+  `stage-2-mood.md` section 2). A day whose times were caught up later gives no moment.
 - `mood.after.use` and `mood.after.amount` echo Health's `moodValence` for subject `valence` (`InsightKind.use` and
   `InsightKind.dose`), source "your State of Mind logs in Apple Health".
 - `mood.at.entry` says how the person feels when they log the habit against how they feel at that hour otherwise. It
@@ -226,14 +242,19 @@ Inputs only. Nothing here predicts an urge, counts urges, or adds an urge to a t
 | Id | Subject | What is compared | Unit | Held fixed | Least, floor | Direction |
 |---|---|---|---|---|---|---|
 | `urge.before.day` | `noted` | Whether the habit is used on more of the days after a day with an urge for it noted | Day d of the habit's span from its first noted urge on | The habit's usual on d's weekday, trend, periods, whether it was used on d - 1 | 21 days, 7 each side, 14 days with an urge; 10 points | `beforeHabit` |
-| `urge.entry.amount` | `entry` | The habit's day total on days whose mean urge at its entries is above the person's median, against the other days with an urge on an entry | Day with an entry of the habit carrying an urge | The habit's usual total on that weekday, trend, periods, the day before's total | 21 days, 7 each side; 20% of the other days' mean total, on both `effect` and `shown` | `sameDay` |
+| `urge.entry.amount` | `entry` | The habit's day total on days whose first entry with an urge was above the person's median, against the other days with an urge on an entry | Day with an entry of the habit carrying an urge | The habit's usual total on that weekday, trend, periods, the day before's total | 21 days, 7 each side; 20% of the other days' mean total, on both `effect` and `shown` | `sameDay` |
 | `checkIn.before.use` | `checkIn` | Whether the habit is used later on more of the days whose check-ins before its usual first use ran above the person's median | Day with a check-in answered before T, the habit's median first-use time over its span, and no use of the habit before T | The habit's usual on that weekday, trend, periods, used the day before | 21 days, 7 each side; 10 points | `beforeHabit` |
 
 - An urge whose outcome is `hadOne`, or one followed by an entry of its habit within 30 minutes, is the use itself
   and is not a noted urge for `urge.before.day`.
 - `checkIn.before.use` takes the same clock window every day (up to T), so a day with a use and a day without are
   read over the same hours: check-in urges rise through the day, and a window that ended at the use would differ for
-  that alone. The response is a use at or after T.
+  that alone. The response is a use at or after T. T is rounded to five minutes, since the card states it.
+- `urge.entry.amount` reads the day's first entry with an urge, not the mean of its entries: a mean of more entries
+  sits nearer the person's average, so which side of the median a day fell on depended on its entry count, which is
+  the total being compared (7.8% of p-values under 0.05 with no link, 16.5% with a lopsided urge;
+  `stage-2-urges.md` section 1).
+- `urge.before.day`'s rows start the day after the first noted urge, and it needs 14 rows that follow a noted urge.
 
 ## 6. The run without Health values
 
@@ -290,9 +311,33 @@ stay unavailable (they need a Health measure), and the page says "Running on you
 A piece that needs something the contract lacks says what in its own departures file, and does without it in its
 own files; it does not change a shared file.
 
-## 9. When the pieces land
+## 9. The pieces together
 
-No piece's tests can measure the family. Whoever merges the three pieces into `feat/mood-engine` runs
-`flutter test test/insights/links/link_family_null_test.dart` with all three registered. If it fails, its message
-names the comparisons the cards came from, and the owner of each fixes the comparison (its design, never the bound
-or the line). The same run checks no two tests share an id.
+Measured on 2026-12-16 with all eighteen comparisons registered, by the loop of
+`test/insights/links/link_family_null_test.dart` (seed 42, made-up people with no link and no Health values, so
+`food.day.lastMeal` refuses):
+
+| People | P-values | Under 0.05 | Cards | People shown any card |
+|---|---|---|---|---|
+| 200 (the test as committed) | 7,800 | 4.6% | 19 | 9.0% |
+| 1,000 (`--dart-define=FAMILY_NULL_PEOPLE=1000`) | 38,999 | 4.5% | 78 | 7.2% |
+
+On the 1,000 the cards came from sixteen comparisons, none with more than twelve (`mood.before.moment` 12,
+`mood.before.day` and `checkIn.before.use` 8, `food.day.caffeine` 7). The line is Benjamini-Hochberg's own rate, so
+with every comparison at its nominal rate about one person in ten less what the floors remove is the expected
+reading, and at 200 people the share has a standard error of 0.02: a run of the committed test on changed code can
+land either side of 0.10 by chance. Read the 1,000-person figure before concluding a comparison is at fault, and
+then fix the comparison (its design, never the bound or the line). The same file checks no two tests share an id.
+
+`test/insights/links/link_cards_render_test.dart` draws the page from a made-up person with a link planted for each
+piece, through these comparisons, to PNGs.
+
+Left open, none of which makes a false card:
+- A prompt drawn within the hour and answered with the phone in hand for the first glass passes as a drawn moment
+  and can be the only log before that use (`mood.before.moment`). Closing it needs a margin before the use or a
+  narrower `drawnMomentWindow`; nothing in the made-up person can measure it.
+- That no moment after a use that day stands for "that hour otherwise" rests on argument, not measurement.
+- The day-after comparisons, `urge.before.day` and `checkIn.before.use` hold the week as one column, which shrinks
+  a weekly habit's difference a little (273 of a planted 300 kcal for Wine). A second condition, the habit's usual
+  on the weekday before, is the likely remedy and is untried.
+- The simulations are the larger part of the family's test time (section 4 says why each exists).
