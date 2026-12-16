@@ -139,7 +139,7 @@ npm --prefix functions test               # node --test over the pure summary ar
 ```
 
 CI (`.github/workflows/`) uses GitHub-hosted runners, free while the repo is public. `checks.yml` runs
-`dart analyze --fatal-infos --fatal-warnings`, the `dart format` check and `flutter test` on every PR to `master`
+`dart analyze --fatal-infos --fatal-warnings`, the `dart format` check and `flutter test` (4 shards; gate `analyze_and_test`) on every PR to `master`
 except prose-only ones (Markdown, `docs/`, `ideas/`, `tech-debt/`); `rules-tests.yml` runs the rules suite on PRs
 touching the rules, indexes, `firebase.json` or the suite. A PR with no checks has nothing to wait for.
 
