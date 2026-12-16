@@ -1504,6 +1504,14 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
+Round 34, every open choice (2026-12-16; page https://claude.ai/artifact/NMM1KRt93mPCj3EnNKnHFJ, source
+`docs/pitch/round-34/`, media rebuilt by the tracker-tools round-34 `build-media.sh`). Supersedes round 33's page, whose
+seven mood-view calls it carries over unanswered. Asked of Jack: five demos built overnight, each behind its own
+Preview switch, draft PRs, build / later / never: When you eat (#500), What's still in you (#501, plus separate or
+shared rings), Race last time (#502, plus which session counts as last time), Call it (#503, plus kept storage and
+backup), Chapters (#504). Recommendation: build all five, cheapest first. And from mood stage 2 (#497): hide the "mood
+when you log a habit" card until unanswered check-ins are recorded (recommended) or keep it.
+
 Round 33, ways to look at your moods after a month or two (2026-12-16; page
 https://claude.ai/artifact/Sz1zwsCZKKuHCjvAfdCqqY, source `docs/pitch/round-33/`, seven prototypes on one synthetic
 60-day person). Asked of Jack, unanswered: for each of the two-month calendar, before and after (what comes before each
@@ -1533,8 +1541,36 @@ training, weight, urges and check-ins into today's engine both ways in their own
 run without Health; 3 the new engine replacing today's cards; 4 the ask-and-test loop and the coach's cite and
 propose-experiment; 5 Watch and Mac; 6 Say it writes feelings.
 Stage 1 shipped (#494, 2026-12-15; build 2941 on Jack's iPhone and Mac, Ad Hoc 2942 on the second iPhone), behind
-Settings > Preview > Mood, off by default; the `moods` rules, index and the coach function deployed by CI. Next:
-stage 2.
+Settings > Preview > Mood, off by default; the `moods` rules, index and the coach function deployed by CI.
+Stage 2 shipped (#497 merged 2026-12-16; with the mood note and Journal, #498, build 2996 on Jack's iPhone and Mac).
+The second iPhone's Ad Hoc build failed twice: Xcode's developer account sign-in lapsed ("No Accounts"); it waits on
+Jack signing in again in Xcode, then `install-adhoc.sh`. The mood-at-entry card's call is on the round 34 page. Next:
+stage 3, whose replay needs a Full debug bundle from Jack. What stage 2 holds (`feat/mood-engine`; contract
+`docs/design/mood/stage-2.md`): the streams family's types, one-off reads, own false-discovery step, cards and trace, the run without
+Health values, the tests that hold the page's family still and keep a link from the coach, the week's words and the
+experiments, and all eighteen comparisons (five of mood, ten of food, training and weight, three of urges and
+check-ins). With no link anywhere the family shows any card to 8.8% of 400 made-up people and 7.2% of 1,000,
+against its line of one in ten. Jack reads the section with the switch on.
+An independent check (2026-12-16; the contract's section 9 has its figures) ran every comparison on a harsher
+made-up person and fixed three things in the mood comparisons, the first two each with a test that fails without
+the fix: a low
+day that brings a habit on was read as the habit lowering the day after (a false "day after" card for 5% of
+people, now 0.5%; the day-after comparisons hold the mood on the habit's own day, and read both days from the
+check-ins before the habit, so a habit that starts the day, a morning coffee, has no day-after mood comparison);
+mornings left unanswered after a use read as a day of less energy (the time of day is now taken out of each
+check-in's mood); and slow moods against a habit in spells of weeks gave too many low p-values (standard errors
+widened as the body comparisons' are). It also proved
+the switch off is `master` to the byte on six made-up journals, and the page's family unchanged with all eighteen
+comparisons really run.
+Left open (the contract's section 9): "mood when you log a habit" sets entry-sheet feelings against check-ins, two
+ways of answering, so a person who skips check-ins when low gets a difference that is not the habit's (a third of
+the floor in the check's simulation, a card for 12% of people judged alone against the line of 10%), and nothing
+can hold that fixed until unanswered prompts are kept: whether it stays on the page until then is Jack's call
+(not yet pitched); the weight trend against a habit that comes in spells of weeks gives 8.3% of p-values under 0.05
+where 5% is the rate, three remedies tried and none kept; "mood before a use" with a prompt an hour stays at 8% to
+9%; the one-column weekday hold shrinks a weekly habit's day-after difference a little (towards nothing); the
+simulations add about three and a half minutes to `flutter test` in CI. The prompt answered with the phone in hand
+for the first glass was measured and is small (a seventh of the floor).
 
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source
 `docs/pitch/round-31/`). All answered by Jack on 2026-12-15 and merged: the year look-back (#477), the dial's minute

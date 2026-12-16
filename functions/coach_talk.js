@@ -155,29 +155,6 @@ const LOAD_KINDS = ['db', 'db2', 'kb', 'bar', 'machine'];
 const LOAD_LISTS = ['db', 'db2', 'kb'];
 // The capability a device built to Train 2 sends, and the limits without it.
 const TRAIN2 = 'train2';
-// Photos and food.
-const TRAIN3 = 'train3';
-// Meals logged since the coach last spoke, and "another" (one-event.md).
-const TRAIN4 = 'train4';
-// The intake answers' dates, mark_stale and log_habit (coach-contract.md).
-const TRAIN6 = 'train6';
-// The kitchen and the week's meals (coach-kitchen.md).
-const TRAIN7 = 'train7';
-// Buying, the budget and a plan's prices (coach-kitchen.md, "Buying and the
-// budget"); and, in a household turn, the household's shared kitchen and
-// plan: the request's `household`, portions, who cooks, and cooked
-// (coach-kitchen.md, "In a household").
-const TRAIN8 = 'train8';
-// The children a household cooks for: the request's `dependents`, a plan's
-// `children` and `childOnly`, a member's `diet.dairyFree`
-// (coach-kitchen.md, "Children").
-const TRAIN9 = 'train9';
-// A batch they cooked saved as a food: save_batch, and a saved food's
-// `batch` in the request (coach-food-photos.md, "A cooked batch").
-const TRAIN10 = 'train10';
-// The person's daily mood, under "Share my mood and what drives it"
-// (coach-contract.md, "What is sent").
-const TRAIN11 = 'train11';
 const MAX_STALE = 12;
 const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
@@ -571,29 +548,29 @@ const SEE_PHOTOS = {
   description: FOOD_WORDS.see_photos,
   input_schema: { type: 'object', properties: { photos: { type: 'array', items: str } }, required: ['photos'], additionalProperties: false },
 };
-const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...readTools([TRAIN3]), SEE_PHOTOS];
-const TOOLS4 = [...actionTools(ACTIONS4, { ...TOOL_WORDS, ...FOOD_WORDS4 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
+const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...readTools(['train3']), SEE_PHOTOS];
+const TOOLS4 = [...actionTools(ACTIONS4, { ...TOOL_WORDS, ...FOOD_WORDS4 }), ...readTools(['train3', 'train4']), SEE_PHOTOS];
 // An app with train6 but not train4 is no build there is.
-const TOOLS6 = [...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
+const TOOLS6 = [...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6 }), ...readTools(['train3', 'train4']), SEE_PHOTOS];
 const TOOLS7 = [
-  ...actionTools(ACTIONS7, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7 }), ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
+  ...actionTools(ACTIONS7, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7 }), ...readTools(['train3', 'train4', 'train5', 'train7']), SEE_PHOTOS,
 ];
 const TOOLS8 = [
   ...actionTools(ACTIONS8, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8 }),
-  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
+  ...readTools(['train3', 'train4', 'train5', 'train7']), SEE_PHOTOS,
 ];
 const TOOLS8H = [
   ...actionTools(ACTIONS8H, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8, ...WORDS8H }),
-  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7, TRAIN8]), SEE_PHOTOS,
+  ...readTools(['train3', 'train4', 'train5', 'train7', 'train8']), SEE_PHOTOS,
 ];
 const words9 = (words) => ({ ...words, set_meal_plan: `${words.set_meal_plan}${WORDS9.set_meal_plan}` });
 const TOOLS9 = [
   ...actionTools(ACTIONS9, words9({ ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8 })),
-  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
+  ...readTools(['train3', 'train4', 'train5', 'train7']), SEE_PHOTOS,
 ];
 const TOOLS9H = [
   ...actionTools(ACTIONS9H, words9({ ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8, ...WORDS8H })),
-  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7, TRAIN8]), SEE_PHOTOS,
+  ...readTools(['train3', 'train4', 'train5', 'train7', 'train8']), SEE_PHOTOS,
 ];
 const BATCH_TOOL = actionTools([SAVE_BATCH], WORDS10)[0];
 // A household's tools only in a household turn: train8 is in every new

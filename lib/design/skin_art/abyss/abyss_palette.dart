@@ -96,7 +96,6 @@ abstract final class AbyssPalette {
   static const Color glow = Color(0xFF5CF6E6);
   static const Color glowPale = Color(0xFFC4FFF7);
   static const Color teal = Color(0xFF18BFB2);
-  static const Color tealDeep = Color(0xFF0A5D66);
   static const Color magenta = Color(0xFFFF4FD8);
   static const Color violet = Color(0xFF8E7BFF);
   static const Color snow = Color(0xFFA8C3CC);

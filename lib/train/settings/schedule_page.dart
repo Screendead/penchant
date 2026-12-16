@@ -13,6 +13,7 @@ import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/held_choices.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/train_setup.dart'
@@ -39,7 +40,7 @@ List<int> minutesWith(int? current) =>
     <int>{...sessionMinutes, ?current}.toList()..sort();
 
 /// The days, the time and how long a session can be, with the reminder.
-class TrainSchedulePage extends ConsumerWidget {
+class TrainSchedulePage extends ConsumerStatefulWidget {
   const TrainSchedulePage({super.key});
 
   static const String title = 'Schedule';
@@ -60,27 +61,41 @@ class TrainSchedulePage extends ConsumerWidget {
       'never shows a number.';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TrainSchedulePage> createState() => _TrainSchedulePageState();
+}
+
+class _TrainSchedulePageState extends ConsumerState<TrainSchedulePage>
+    with HeldChoices<TrainSchedulePage> {
+  static const String _minutes = 'minutes';
+
+  int? _storedMinutes() {
+    final CoachState? coach = ref.read(intakeCoachStateProvider).value;
+    return coach == null
+        ? null
+        : intakeNumber(coach.intake, sessionMinutesId)?.round();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(intakeCoachStateProvider, (_, _) => settleHeld());
     final TrainingProfile? p = ref.watch(trainingProfileProvider).value;
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     if (p == null) {
       return const TrainRoute(
-        eyebrow: eyebrow,
-        title: title,
+        eyebrow: TrainSchedulePage.eyebrow,
+        title: TrainSchedulePage.title,
         children: <Widget>[SettingsLoading()],
       );
     }
     final List<int> times = trainTimes(p.trainAtMinute);
-    final int? minutes = coach == null
-        ? null
-        : intakeNumber(coach.intake, sessionMinutesId)?.round();
+    final int? minutes = shown(_minutes, _storedMinutes());
     final List<int> lengths = minutesWith(minutes);
     String timeWords(int m) =>
         nudgeTimeLabel(context, TimeOfDay(hour: m ~/ 60, minute: m % 60));
     return TrainRoute(
-      eyebrow: eyebrow,
-      title: title,
+      eyebrow: TrainSchedulePage.eyebrow,
+      title: TrainSchedulePage.title,
       children: <Widget>[
         const TrainSectionLabel(TrainSetupWords.daysLabel),
         TrainDayPicker(
@@ -90,7 +105,9 @@ class TrainSchedulePage extends ConsumerWidget {
                 ? (<int>{...p.weekdays}..remove(day))
                 : <int>{...p.weekdays, day};
             if (next.isEmpty) {
-              messenger.showSnackBar(const SnackBar(content: Text(needDay)));
+              messenger.showSnackBar(
+                const SnackBar(content: Text(TrainSchedulePage.needDay)),
+              );
               return;
             }
             saveProfileEdit(ref, messenger, withWeekdays(next));
@@ -104,7 +121,7 @@ class TrainSchedulePage extends ConsumerWidget {
             inset: 16,
             children: <Widget>[
               TrainStepperRow(
-                label: timeLabel,
+                label: TrainSchedulePage.timeLabel,
                 values: <String>[for (final int m in times) timeWords(m)],
                 index: times.indexOf(p.trainAtMinute),
                 width: 196,
@@ -112,26 +129,35 @@ class TrainSchedulePage extends ConsumerWidget {
                     saveProfileEdit(ref, messenger, withTrainAt(times[i])),
               ),
               TrainStepperRow(
-                label: lengthLabel,
+                label: TrainSchedulePage.lengthLabel,
                 detail: minutes == null ? 'Not set' : null,
                 values: <String>[for (final int m in lengths) '$m'],
-                unit: lengthUnit,
+                unit: TrainSchedulePage.lengthUnit,
                 index: lengths.indexOf(minutes ?? 45),
                 onChanged: coach?.writable ?? true
-                    ? (int i) => saveCoachEdit(
-                        ref,
-                        messenger,
-                        answerEdit(
-                          sessionMinutesId,
-                          IntakeAnswer(at: clock.now(), number: lengths[i]),
+                    ? (int i) => hold(
+                        _minutes,
+                        lengths[i],
+                        () => saveCoachEdit(
+                          ref,
+                          messenger,
+                          answerEdit(
+                            sessionMinutesId,
+                            IntakeAnswer(at: clock.now(), number: lengths[i]),
+                          ),
                         ),
+                        stored: _storedMinutes,
                       )
                     : null,
               ),
             ],
           ),
         ),
-        SettingsFoot(minutes == null ? lengthUnset : lengthFoot),
+        SettingsFoot(
+          minutes == null
+              ? TrainSchedulePage.lengthUnset
+              : TrainSchedulePage.lengthFoot,
+        ),
         settingsGap,
         TrainCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -148,7 +174,7 @@ class TrainSchedulePage extends ConsumerWidget {
         if (defaultTargetPlatform == TargetPlatform.iOS) ...<Widget>[
           settingsGap,
           const _WeighInNoticeCard(),
-          const SettingsFoot(weighFoot),
+          const SettingsFoot(TrainSchedulePage.weighFoot),
         ],
       ],
     );

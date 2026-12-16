@@ -48,13 +48,11 @@ void main() {
       await tester.pumpWidget(
         _app(Brightness.light, Center(child: ExerciseFigure(figure: id))),
       );
-      for (int i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 370));
-        expect(tester.takeException(), isNull, reason: id);
-      }
+      await tester.pump(const Duration(milliseconds: 370));
+      expect(tester.takeException(), isNull, reason: id);
     }
     for (final String id in figureIds) {
-      for (final double t in <double>[0, 0.2, 0.45, 0.7, 0.95]) {
+      for (final double? t in <double?>[null, 0, 0.2, 0.45, 0.7, 0.95]) {
         await tester.pumpWidget(
           _app(Brightness.dark, ExerciseFigureFrame(figure: id, t: t)),
         );

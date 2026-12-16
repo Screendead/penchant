@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your month, in review</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+.hero { background: var(--accent); color: var(--onAccent); border: 0; }
+.hero .mu { color: color-mix(in srgb, var(--onAccent) 75%, transparent); }
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.nums div { font-size: 12.5px; line-height: 1.25; }
+.nums b { display: block; font: 500 30px var(--mono); }
+.big { font: 900 22px/1.2 var(--display); margin: 2px 0 6px; }
+.stack { display: flex; height: 22px; border-radius: 7px; overflow: hidden; background: var(--surface2); margin: 4px 0 8px; }
+.stack span { height: 100%; }
+.sl { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.kicker { font: 700 12px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ctx { font: 500 12px var(--mono); color: var(--muted); margin: 2px 0 6px; }
+.pt { padding: 8px 0; border-top: 1px solid var(--line); }
+.pt:first-of-type { border-top: 0; }
+.claude { border: 1px dashed var(--outline); background: transparent; }
+.off { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.off i { width: 34px; height: 20px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); position: relative; display: inline-block; }
+.off i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--outline); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Your month</h1>
+  <div class="sub">A look back, written on the phone from your own logs, notes and days.</div>
+  <div id="span"></div>
+</div>
+<div class="pad" id="main"></div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PD, U = P.ui;
+  let n = 60;
+  const UNP = ['flat', 'sadness', 'fear', 'anger'], PLE = ['joy', 'love'];
+  const LOW = [
+    { label: 'after a night under 6 hours', f: (l, D) => D.days[l.day].sleep < 6 },
+    { label: 'on a day with over 5 hours booked', f: (l, D) => D.days[l.day].busy > 5 },
+    { label: 'the day after two or more glasses', f: (l, D) => l.day > 0 && D.days[l.day - 1].wine >= 2 },
+    { label: 'on a Sunday evening', f: (l, D) => D.days[l.day].wd === 6 && l.h >= 17.5 },
+    { label: 'in mid-afternoon', f: (l) => l.h >= 14 && l.h < 17 },
+  ];
+  const HIGH = [
+    { label: 'within 3 hours of training', f: (l, D) => { const t = D.days[l.day].train; return !!t && l.h > t.at && l.h - t.at <= 3; } },
+    { label: 'on an evening with people', f: (l, D) => D.days[l.day].social && l.h >= 18.5 },
+    { label: 'at a weekend', f: (l, D) => D.days[l.day].weekend },
+    { label: 'on a day over 10,000 steps', f: (l, D) => D.days[l.day].steps > 10000 },
+  ];
+  const mix = (ls) => { const c = {}; ls.forEach((l) => { c[l.fam] = (c[l.fam] || 0) + 1; }); return c; };
+  const stack = (ls) => { const c = mix(ls); return `<div class="stack">${P.FAMILIES.map((f) => (c[f.id] ? `<span style="width:${(100 * c[f.id]) / ls.length}%;background:var(--d-${f.id})"></span>` : '')).join('')}</div>`; };
+  function stood(D, logs, label, set) {
+    const lab = logs.map((l) => (set.includes(l.fam) ? 'y' : 'n'));
+    const k = lab.filter((x) => x === 'y').length;
+    if (k < 8) return { k, rows: [] };
+    return { k, rows: label.map((a, i) => {
+      const has = logs.map((l) => a.f(l, D));
+      const inF = logs.filter((l, j) => lab[j] === 'y' && has[j]).length, inAll = has.filter(Boolean).length;
+      const band = P.permBand(lab, has, 'y', 400, 31 + i);
+      return { a, inF, inAll, n: logs.length, up: inF / k > band[1] };
+    }).filter((r) => r.up) };
+  }
+  function render() {
+    const D = P.upTo(n);
+    const from = n - 30, to = n - 1;
+    const inM = (l) => l.day >= from && l.day <= to;
+    const all = D.logs.filter((l) => l.span === 'now');
+    const logs = all.filter(inM), prev = n > 30 ? all.filter((l) => l.day < from) : null;
+    const notes = D.logs.filter((l) => inM(l) && l.note);
+    const daysLogged = new Set(logs.map((l) => l.day)).size;
+    const c = mix(logs), top = P.FAMILIES.slice().sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0));
+    const range = `${P.fmtDay(P.days[from].date)} to ${P.fmtDay(P.days[to].date)}`;
+    let h = `<div class="card hero"><div class="kicker" style="color:inherit;opacity:.7">${n === 30 ? 'Your first month' : 'Your second month'}</div><div class="big">${range}</div>
+      <p class="mu">Mostly ${top[0].label} and ${top[1].label}${prev ? (() => { const cp = mix(prev); const tp = P.FAMILIES.slice().sort((a, b) => (cp[b.id] || 0) - (cp[a.id] || 0)); const same = new Set([tp[0].id, tp[1].id]); return same.has(top[0].id) && same.has(top[1].id) ? ', as the month before' : `, against ${tp[0].label} and ${tp[1].label} the month before`; })() : ''}.</p>
+      <div class="nums"><div><b>${logs.length}</b>feelings logged</div><div><b>${daysLogged}</b>of 30 days with a log</div><div><b>${notes.length}</b>notes written</div></div></div>`;
+
+    h += `<div class="card"><div class="kicker">The mix</div>${prev ? `<div class="sl"><span>This month</span><span>${logs.length} logs</span></div>${stack(logs)}<div class="sl"><span>The month before</span><span>${prev.length} logs</span></div>${stack(prev)}` : stack(logs)}
+      <div class="row" style="flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)">${P.FAMILIES.map((f) => `<span>${U.dot(f.id)} ${f.label} ${c[f.id] || 0}</span>`).join('')}</div>`;
+    if (prev) {
+      const cp = mix(prev), ch = P.FAMILIES.map((f) => ({ f, a: c[f.id] || 0, b: cp[f.id] || 0, d: (c[f.id] || 0) / logs.length - (cp[f.id] || 0) / prev.length })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0];
+      h += `<p style="margin-top:10px">Biggest change: ${ch.d > 0 ? 'more' : 'less'} ${ch.f.label}, ${ch.a} logs against ${ch.b}. <span class="mu small">${Math.abs(ch.a - ch.b) < 6 ? 'A small shift; it could be an ordinary month-to-month wobble.' : ''}</span></p>`;
+    }
+    h += `</div>`;
+
+    const dayP = [];
+    for (let d = from; d <= to; d++) { const ls = logs.filter((l) => l.day === d); if (ls.length >= 2) dayP.push({ d, ls, v: ls.reduce((a, l) => a + P.pleasant(l), 0) / ls.length }); }
+    dayP.sort((a, b) => b.v - a.v);
+    const dayCard = (x, title) => { const dd = P.days[x.d]; const withNote = x.ls.filter((l) => l.note).slice(0, 2); return `<div class="pt"><b>${title}: ${P.fmtDay(dd.date)}</b><div class="ctx">${dd.sleep.toFixed(1)} h sleep · ${dd.busy ? dd.busy + ' h booked' : 'calendar clear'}${dd.train ? ' · ' + dd.train.kind.toLowerCase() : ''}${dd.wine ? ' · wine ' + dd.wine : ''}</div>${(withNote.length ? withNote : x.ls.slice(0, 2)).map((l) => U.logRow(l)).join('')}</div>`; };
+    if (dayP.length >= 2) h += `<div class="card"><div class="kicker">Your best and hardest day</div>${dayCard(dayP[0], 'Best')}${dayCard(dayP[dayP.length - 1], 'Hardest')}</div>`;
+
+    const lo = stood(D, logs, LOW, UNP), hi = stood(D, logs, HIGH, PLE);
+    const line = (r, k, what) => `<div class="pt">${r.inF} of your ${k} ${what} logs came ${r.a.label} (${U.pct(r.inF, k)}%), against ${U.pct(r.inAll, r.n)}% of all your logs.</div>`;
+    h += `<div class="card"><div class="kicker">What came before</div>
+      <h3 style="margin-top:6px">Your lower moments</h3>${lo.k < 8 ? `<p class="mu">Too few unpleasant logs to compare.</p>` : lo.rows.length ? lo.rows.map((r) => line(r, lo.k, 'unpleasant')).join('') : `<p class="mu">Nothing stood out beyond chance this month.</p>`}
+      <h3 style="margin-top:12px">Your better moments</h3>${hi.k < 8 ? `<p class="mu">Too few Joy or Love logs to compare.</p>` : hi.rows.length ? hi.rows.map((r) => line(r, hi.k, 'Joy or Love')).join('') : `<p class="mu">Nothing stood out beyond chance this month.</p>`}
+      <p class="small mu" style="margin-top:8px">Shown only where the count is above what chance alone would give. Seen together, not shown to cause.</p></div>`;
+
+    const tags = {}; logs.forEach((l) => l.about.forEach((t) => { if (!t.startsWith('habit:')) tags[t] = (tags[t] || 0) + 1; }));
+    const tt = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (tt.length) h += `<div class="card"><div class="kicker">In your words</div><p style="margin-top:6px">You tagged ${tt.map(([t, k]) => `${U.aboutLabel(t)} ${k} time${k === 1 ? '' : 's'}`).join(', ')}.</p>${notes.slice(-1).map((l) => `<p class="mu">Last note of the month: “${U.esc(l.note)}”</p>`).join('')}</div>`;
+
+    const res = P.links(n), cons = res.links.filter((r) => r.grade === 'consistent'), early = res.links.filter((r) => r.grade === 'early');
+    h += `<div class="card"><div class="kicker">What the model can say</div>${cons.length ? cons.map((r) => `<div class="pt"><span class="grade consistent">Consistent</span> ${r.L.label}</div>`).join('') : ''}${early.length ? early.map((r) => `<div class="pt"><span class="grade early">Early</span> ${r.L.label}</div>`).join('') : ''}${!cons.length && !early.length ? '<p class="mu">Nothing yet. A month is too short for any link to clear chance.</p>' : ''}
+      <p class="small mu" style="margin-top:8px">${cons.length ? '' : 'Nothing is consistent yet. '}Each month of logging adds to this; the drivers map holds the detail.</p></div>`;
+    h += `<div class="card claude"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Have Claude write it as a letter</h2><span class="off"><i></i>Off</span></div><p class="small mu" style="margin-top:8px">Claude's Letter, which looks back over the last 1, 3 or 6 months, already exists behind its own switch and is sent only on a tap. With mood on, it could also take this review's figures and your feelings' notes. Without that switch, this page is written on the phone from fixed templates and nothing is sent.</p></div>`;
+    h += `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'A first month is a description: what you felt, when, and what you wrote. Its "what came before" lines rest on few logs and often show nothing.' : 'A second month adds the comparison with the first, and the first model findings, mostly early. Change between two months is often noise; the page says when it is small.'}</div>`;
+    document.getElementById('main').innerHTML = h;
+  }
+  P.mountSpan(document.getElementById('span'), (v) => { n = v; render(); });
+})();
+</script>
+</body>
+</html>

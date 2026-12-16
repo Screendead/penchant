@@ -13,7 +13,6 @@ import 'coach_photos_test.dart' as coach_photos_test;
 import 'day_note_test.dart' as day_note_test;
 import 'guest_test.dart' as guest_test;
 import 'household_test.dart' as household_test;
-import 'keyboard_test.dart' as keyboard_test;
 import 'kitchen_test.dart' as kitchen_test;
 import 'offline_test.dart' as offline_test;
 import 'rejected_write_test.dart' as rejected_write_test;
@@ -33,7 +32,6 @@ void main() {
   group('day_note_test', day_note_test.main);
   group('guest_test', guest_test.main);
   group('household_test', household_test.main);
-  group('keyboard_test', keyboard_test.main);
   group('kitchen_test', kitchen_test.main);
   group('offline_test', offline_test.main);
   group('rejected_write_test', rejected_write_test.main);

@@ -21,7 +21,6 @@ import 'package:tracker/design/skin_art/neon/neon_tube.dart';
 // Dial's rim, and the rim flares with a ring of light and a spray of sparks.
 
 const double neonLaunchSeconds = 2.2;
-const double neonSwitchSeconds = 2.6;
 const double neonSavedSeconds = 0.95;
 
 double _easeOutCubic(double t) => 1 - math.pow(1 - t, 3).toDouble();

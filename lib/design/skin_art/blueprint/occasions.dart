@@ -3,7 +3,6 @@ import 'dart:ui' show BlendMode, Image, Picture, PictureRecorder, lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:flutter/services.dart';
 import 'package:tracker/design/skin_art/blueprint/blueprint_ink.dart';
 import 'package:tracker/design/skin_art/blueprint/pen.dart';
 import 'package:tracker/design/skin_art/blueprint/title_block.dart';
@@ -192,8 +191,6 @@ void paintBlueprintPlotter(Canvas c, Size size, double t, BlueprintInk ink) {
 /// The moment in the entry-saved occasion (0 to 1, about 1.4 s) at which the
 /// stamp strikes: the time for a firm haptic.
 const double blueprintStampStrike = 0.16;
-
-Future<void> blueprintStampHaptic() => HapticFeedback.mediumImpact();
 
 final PerBrightness<Image> _stamps = PerBrightness<Image>(
   (Image i) => i.dispose(),

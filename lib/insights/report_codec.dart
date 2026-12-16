@@ -9,6 +9,8 @@ import 'package:tracker/insights/day_tags.dart';
 import 'package:tracker/insights/habit_follows.dart';
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/links/link.dart';
+import 'package:tracker/insights/links/link_family.dart';
 import 'package:tracker/insights/measure_shifts.dart';
 import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/places.dart';
@@ -25,7 +27,7 @@ import 'package:tracker/providers/insights_provider.dart';
 
 /// Raise with any change to what is written below or to the report's types,
 /// so a file an older build wrote reads as absent.
-const int insightsViewFormat = 8;
+const int insightsViewFormat = 9;
 
 /// [view] as bytes to seal; null for a view with no computed report, which is
 /// never kept. Throws only on a value JSON cannot hold.
@@ -214,6 +216,10 @@ Map<String, Object?> _report(InsightsReport r) => <String, Object?>{
     for (final CheckInUrge u in r.checkInUrges) _checkInUrge(u),
   ],
   'findingCutoff': _od(r.findingCutoff),
+  'streams': switch (r.streams) {
+    null => null,
+    final StreamsReport s => _streams(s),
+  },
 };
 
 InsightsReport _readReport(Map<String, Object?> m) => InsightsReport(
@@ -243,6 +249,70 @@ InsightsReport _readReport(Map<String, Object?> m) => InsightsReport(
   dayTags: _list(m, 'dayTags', _each(_readDayTags)),
   checkInUrges: _list(m, 'checkInUrges', _each(_readCheckInUrge)),
   findingCutoff: _odbl(m, 'findingCutoff'),
+  streams: _opt(m, 'streams', _readStreams),
+);
+
+Map<String, Object?> _streams(StreamsReport s) => <String, Object?>{
+  'links': <Object?>[for (final Link l in s.links) _link(l)],
+  'cutoff': _od(s.cutoff),
+  'unavailable': <Object?>[
+    for (final Unavailable u in s.unavailable)
+      <String, Object?>{'comparison': u.comparison, 'need': u.need.name},
+  ],
+};
+
+StreamsReport _readStreams(Map<String, Object?> m) => StreamsReport(
+  links: _list(m, 'links', _each(_readLink)),
+  cutoff: _odbl(m, 'cutoff'),
+  unavailable: _list(
+    m,
+    'unavailable',
+    _each(
+      (Map<String, Object?> u) => (
+        comparison: _str(u, 'comparison'),
+        need: _enum(HealthNeed.values, u, 'need'),
+      ),
+    ),
+  ),
+);
+
+// A link's gates are the trace's alone: a report read back has none.
+Map<String, Object?> _link(Link l) => <String, Object?>{
+  'test': l.test,
+  'habitId': l.habitId,
+  'subject': l.subject,
+  'direction': l.direction.name,
+  'units': l.units,
+  'exposed': l.exposed,
+  'effect': _od(l.effect),
+  'shown': _od(l.shown),
+  'interval': _ointerval(l.interval),
+  'pValue': _od(l.pValue),
+  'floor': _od(l.floor),
+  'figures': <String, Object>{
+    for (final MapEntry<String, double> e in l.figures.entries)
+      e.key: _d(e.value),
+  },
+  'refusal': l.refusal?.name,
+};
+
+Link _readLink(Map<String, Object?> m) => Link(
+  test: _str(m, 'test'),
+  habitId: _str(m, 'habitId'),
+  subject: _str(m, 'subject'),
+  direction: _enum(LinkDirection.values, m, 'direction'),
+  units: _int(m, 'units'),
+  exposed: _int(m, 'exposed'),
+  effect: _odbl(m, 'effect'),
+  shown: _odbl(m, 'shown'),
+  interval: _opt(m, 'interval', _readInterval),
+  pValue: _odbl(m, 'pValue'),
+  floor: _odbl(m, 'floor'),
+  figures: <String, double>{
+    for (final MapEntry<String, Object?> e in _map(_req(m, 'figures')).entries)
+      e.key: _toDouble(e.value),
+  },
+  refusal: _oenum(LinkRefusal.values, m, 'refusal'),
 );
 
 Map<String, Object?> _checkInUrge(CheckInUrge u) => <String, Object?>{

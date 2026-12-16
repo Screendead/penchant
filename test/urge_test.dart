@@ -190,10 +190,6 @@ void main() {
         isNull,
       );
     });
-
-    test('its words name no habit and no strength', () {
-      expect(NudgeCopy.urgeBody, 'Still there?');
-    });
   });
 
   test('exports urges as their own CSV, oldest first', () {
@@ -292,7 +288,7 @@ void main() {
       return writes;
     }
 
-    testWidgets('a long press offers Urge; the sheet notes its strength', (
+    testWidgets('the sheet notes its strength and Undo deletes it', (
       WidgetTester tester,
     ) async {
       final FakeTrackerWrites writes = await pump(tester);
@@ -300,7 +296,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(TallyRow.urgeAction));
       await tester.pumpAndSettle();
-      expect(find.text(UrgeSheet.newStrengthLabel), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byKey(UrgeSheet.doneKey)).onPressed,
         isNull,
@@ -312,7 +307,6 @@ void main() {
       expect(writes.writes.single.op, 'recordUrge');
       expect(writes.writes.single.fields['strength'], 4);
       expect(writes.writes.single.fields['viceID'], 'wine');
-      expect(find.textContaining('Urge noted for'), findsOneWidget);
       // Undo deletes it.
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();

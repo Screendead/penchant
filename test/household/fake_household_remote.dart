@@ -49,6 +49,10 @@ class FakeHouseholdRemote implements HouseholdRemote {
   /// phone killed mid-move would stop.
   int? failAfter;
 
+  /// Each leave and dissolve commits, then is sent again and refused, as the
+  /// SDK resends a batch whose answer was lost after the commit.
+  bool resendLeaves = false;
+
   /// With no connection: every transaction and server read fails with
   /// `unavailable`, and plain writes of ticks wait in order until [online].
   bool offline = false;
@@ -235,6 +239,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
     wraps.remove('$hid/$uid');
     summaryRecords.remove('$hid/$uid');
     _notify();
+    if (resendLeaves) await leave(hid: hid, uid: uid);
   }
 
   @override
@@ -250,6 +255,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
     wraps.remove('$hid/$uid');
     households.remove(hid);
     _notify();
+    if (resendLeaves) await dissolve(hid: hid, uid: uid);
   }
 
   void _member(String hid) {

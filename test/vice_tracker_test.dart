@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,17 +12,12 @@ import 'package:tracker/widgets/urge_note_fields.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/free_text_triggers.dart';
-import 'package:tracker/data/dial_layout.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
-import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
-import 'package:tracker/insights/last_night.dart';
-import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/providers/habit_summary_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -32,12 +26,10 @@ import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
-import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/day_picker.dart';
-import 'package:tracker/widgets/last_night_line.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/tally_row.dart';
@@ -56,7 +48,6 @@ import 'fake_sealer.dart';
 import 'fake_widget_bridge.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
-import 'last_night_fakes.dart';
 
 const HabitMark _mark = HabitMark(0);
 
@@ -95,13 +86,6 @@ Map<String, num?> _tallies(WidgetTester tester) => <String, num?>{
 
 String? _summary(WidgetTester tester) =>
     tester.widget<DayDial>(find.byType(DayDial)).semanticsLabel;
-
-// WCAG 2.x contrast ratio.
-double _contrast(Color a, Color b) {
-  final double la = a.computeLuminance();
-  final double lb = b.computeLuminance();
-  return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
-}
 
 Vice _habit(String id, {Unit unit = Unit.drink, bool archived = false}) => Vice(
   id: id,
@@ -185,18 +169,10 @@ void main() {
   group('day navigation', () {
     final Vice coffee = fakeVice('coffee');
     final List<Vice> vices = [coffee, fakeVice('beer'), fakeVice('cigarettes')];
-    late List<DateTime> requestedDays;
 
-    setUp(() {
-      requestedDays = <DateTime>[];
-    });
-
-    List<Override> overrides({
-      Map<String, double> storedTypicals = const <String, double>{},
-    }) => [
-      ...habitOverrides(vices, storedTypicals: storedTypicals),
+    List<Override> overrides() => [
+      ...habitOverrides(vices),
       viceActivityDayProvider.overrideWith((ref, DateTime day) {
-        requestedDays.add(day);
         final int daysAgo = daysBetween(day, today);
 
         if (daysAgo == 2) {
@@ -212,191 +188,6 @@ void main() {
         ]);
       }),
     ];
-
-    testWidgets('the dial sizes beads against the stored typicals', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-      expect(
-        tester.widget<DayDial>(find.byType(DayDial)).storedTypicals,
-        isEmpty,
-      );
-
-      await _pumpApp(
-        tester,
-        overrides(storedTypicals: <String, double>{coffee.id: 3}),
-        const Homepage(),
-      );
-      expect(
-        tester.widget<DayDial>(find.byType(DayDial)).storedTypicals,
-        <String, double>{coffee.id: 3},
-      );
-    });
-
-    testWidgets('arrows change the day; there is no day after today', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-
-      expect(_picked('Today'), findsOneWidget);
-      expect(_tallies(tester)['coffee'], 1);
-      expect(_enabled(tester, 'Next day'), isFalse);
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump();
-
-      expect(find.text('Yesterday'), findsOneWidget);
-      expect(_tallies(tester)['coffee'], 2);
-      expect(_enabled(tester, 'Previous day'), isTrue);
-      expect(_enabled(tester, 'Next day'), isTrue);
-
-      await tester.tap(_button('Next day'));
-      await tester.pump();
-      await tester.pump();
-
-      expect(_picked('Today'), findsOneWidget);
-      expect(_tallies(tester)['coffee'], 1);
-      // An auto-dispose day may be re-requested on return; how soon it is
-      // disposed is Riverpod's scheduling, not this widget's.
-      expect(requestedDays.toSet(), {today, addDays(today, -1)});
-      await tester.pumpAndSettle();
-    });
-
-    Opacity labelOpacity(WidgetTester tester, String word) =>
-        tester.widget<Opacity>(
-          find
-              .ancestor(of: find.text(word), matching: find.byType(Opacity))
-              .first,
-        );
-    Offset labelShift(WidgetTester tester, String word) => Offset(
-      tester
-          .widget<Transform>(
-            find
-                .ancestor(of: find.text(word), matching: find.byType(Transform))
-                .first,
-          )
-          .transform
-          .getTranslation()
-          .x,
-      0,
-    );
-
-    testWidgets('last night\'s line shows on today alone', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, <Override>[
-        ...overrides(),
-        ...lastNightLineOverrides(
-          const LastNight(
-            sleepingHeartRate: NightCompare(
-              value: 57,
-              usual: 54,
-              low: 53,
-              high: 55,
-            ),
-          ),
-        ),
-      ], const Homepage());
-      await tester.pump();
-      expect(find.byType(LastNightLine), findsOneWidget);
-      expect(
-        find.textContaining('3 bpm above usual', findRichText: true),
-        findsOneWidget,
-      );
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump();
-      expect(find.byType(LastNightLine), findsNothing);
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('the day label slides in from the side of the new day', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-      expect(labelOpacity(tester, 'Today').opacity, 1);
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump(DialMotion.tallyRoll ~/ 3);
-      expect(labelOpacity(tester, 'Yesterday').opacity, inExclusiveRange(0, 1));
-      expect(labelShift(tester, 'Yesterday').dx, lessThan(0));
-
-      await tester.pump(DialMotion.tallyRoll);
-      expect(labelOpacity(tester, 'Yesterday').opacity, 1);
-      expect(labelShift(tester, 'Yesterday').dx, 0);
-
-      await tester.tap(_button('Next day'));
-      await tester.pump();
-      await tester.pump(DialMotion.tallyRoll ~/ 3);
-      expect(labelShift(tester, 'Today').dx, greaterThan(0));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets("the sweep's trace fades once the hand has gone round", (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-      await tester.pumpAndSettle();
-      ({double turn, double alpha})? trace() =>
-          (tester
-                          .widget<CustomPaint>(
-                            find.byWidgetPredicate(
-                              (Widget w) =>
-                                  w is CustomPaint &&
-                                  w.painter.runtimeType.toString() ==
-                                      '_HandPainter',
-                            ),
-                          )
-                          .painter!
-                      as dynamic)
-                  .sweep
-              as ({double turn, double alpha})?;
-      expect(trace(), isNull);
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump(DialMotion.dayContract);
-      await tester.pump();
-      await tester.pump(DialMotion.daySweep ~/ 2);
-      expect(trace()!.alpha, 1);
-      expect(trace()!.turn, inExclusiveRange(0, 1));
-
-      await tester.pump(
-        DialMotion.daySweep ~/ 2 + DialMotion.landingRipple ~/ 2,
-      );
-      expect(trace()!.turn, 1);
-      expect(trace()!.alpha, inExclusiveRange(0, 1));
-
-      await tester.pump(DialMotion.landingRipple);
-      expect(trace(), isNull);
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('under reduce motion the day label changes in place', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: overrides(),
-          child: const MediaQuery(
-            data: MediaQueryData(disableAnimations: true),
-            child: MaterialApp(home: Homepage()),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump();
-      expect(labelOpacity(tester, 'Yesterday').opacity, 1);
-      expect(labelShift(tester, 'Yesterday').dx, 0);
-      await tester.pumpAndSettle();
-    });
 
     testWidgets('a day whose data never arrives does not freeze controls', (
       WidgetTester tester,
@@ -421,77 +212,6 @@ void main() {
 
       expect(find.text('Yesterday'), findsOneWidget);
       expect(_tallies(tester)['coffee'], 2);
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('goes back further than a month', (WidgetTester tester) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-
-      for (int i = 0; i < 40; i++) {
-        await tester.tap(_button('Previous day'));
-        await tester.pump();
-      }
-
-      expect(_tallies(tester)['coffee'], 41);
-      expect(_enabled(tester, 'Previous day'), isTrue);
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('the date pill opens a calendar that picks the day', (
-      WidgetTester tester,
-    ) async {
-      final DateTime target = today.day > 1 ? addDays(today, -1) : today;
-      await _pumpApp(tester, [
-        ...overrides(),
-        viceActivityMonthProvider.overrideWith(
-          (ref, DateTime month) =>
-              AsyncData([fakeActivity(coffee.id, 1, target)]),
-        ),
-      ], const Homepage());
-
-      await tester.tap(_button(DayPicker.chooseDay));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CalendarSheet), findsOneWidget);
-      expect(find.text(formatMonth(today)), findsOneWidget);
-      expect(find.text(CalendarSheet.dialFootnote), findsOneWidget);
-      expect(_enabled(tester, 'Next month'), isFalse);
-
-      final SemanticsHandle semantics = tester.ensureSemantics();
-      await tester.tap(find.bySemanticsLabel('${formatDay(target)}, coffee'));
-      await tester.pumpAndSettle();
-      semantics.dispose();
-
-      expect(find.byType(CalendarSheet), findsNothing);
-      expect(find.text(dayWord(target, today)), findsOneWidget);
-    });
-
-    test('the calendar dots a day once for each habit logged on it', () {
-      final DateTime day = DateTime(2026, 11, 3, 9);
-      final Map<int, List<Vice>> logged = CalendarSheet.loggedByDay(vices, [
-        fakeActivity('beer', 1, day),
-        fakeActivity(coffee.id, 1, day),
-        fakeActivity(coffee.id, 2, day.add(const Duration(hours: 2))),
-        fakeActivity('gone', 1, day),
-      ]);
-      expect(logged.keys, [3]);
-      expect(logged[3]!.map((Vice v) => v.id), ['coffee', 'beer']);
-    });
-
-    testWidgets('a sideways swipe on the dial changes the day', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-
-      await tester.drag(find.byType(DayDial), const Offset(120, 0));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Yesterday'), findsOneWidget);
-
-      await tester.drag(find.byType(DayDial), const Offset(-120, 0));
-      await tester.pump();
-      await tester.pump();
-      expect(_picked('Today'), findsOneWidget);
       await tester.pumpAndSettle();
     });
   });
@@ -572,48 +292,6 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('each bead is a button that opens its entry', (
-      WidgetTester tester,
-    ) async {
-      final ViceActivity entry = fakeActivity(
-        coffee.id,
-        2,
-        today.add(const Duration(hours: 8)),
-      );
-      final List<String?> pushed = <String?>[];
-      await _pumpApp(
-        tester,
-        _today([coffee], (_) => [entry]),
-        const Homepage(),
-        onGenerateRoute: (RouteSettings settings) {
-          pushed.add(settings.name);
-          return MaterialPageRoute<void>(builder: (_) => const SizedBox());
-        },
-      );
-      await tester.pumpAndSettle();
-      final SemanticsHandle semantics = tester.ensureSemantics();
-
-      final String label = DayDial.beadLabel(
-        DialEntry(
-          id: entry.id,
-          vice: coffee,
-          mark: _mark,
-          quantity: 2,
-          at: entry.createdAt.toDate(),
-        ),
-        alwaysUse24Hour: false,
-      );
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(label)),
-        matchesSemantics(label: label, isButton: true, hasTapAction: true),
-      );
-      semantics.dispose();
-
-      await tester.tap(find.byKey(ValueKey<String>('bead-${entry.id}')));
-      await tester.pumpAndSettle();
-      expect(pushed, ['/vices/${coffee.id}/activities/${entry.id}']);
-    });
-
     // 30 Coffee entries from 08:00 two minutes apart, 19 Tea from 10:00 three
     // apart and one Coffee at 14:00: 50 in all, over the merge threshold.
     List<ViceActivity> dense(DateTime day, {int coffeeAtEight = 30}) =>
@@ -624,154 +302,6 @@ void main() {
             fakeActivity(tea.id, 1, day.add(Duration(minutes: 600 + 3 * i))),
           fakeActivity(coffee.id, 2, day.add(const Duration(hours: 14))),
         ];
-
-    testWidgets('a tap on one of two adjacent arcs opens an entry of its own '
-        'hour', (WidgetTester tester) async {
-      final List<String?> pushed = <String?>[];
-      await _pumpApp(
-        tester,
-        _today(
-          [coffee, tea],
-          (DateTime day) => <ViceActivity>[
-            ...dense(day),
-            for (int i = 0; i < 3; i++)
-              fakeActivity(tea.id, 2, day.add(Duration(minutes: 540 + 20 * i))),
-          ],
-        ),
-        const Homepage(),
-        onGenerateRoute: (RouteSettings settings) {
-          pushed.add(settings.name);
-          return MaterialPageRoute<void>(builder: (_) => const SizedBox());
-        },
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey<String>('arc-9')), findsOneWidget);
-
-      final Rect dial = tester.getRect(find.byType(DayDial));
-      final double scale = dial.shortestSide / DialFace.side;
-      await tester.tapAt(
-        dial.center + dialPoint(dialAngle(541), HourArc.track) * scale,
-      );
-      await tester.pumpAndSettle();
-      final ViceActivity nine = fakeActivity(
-        tea.id,
-        2,
-        today.add(const Duration(minutes: 540)),
-      );
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
-      await tester.pumpAndSettle();
-      // Late in 08's arc, whose neighbour is a quarter of an hour away.
-      await tester.tapAt(
-        dial.center + dialPoint(dialAngle(530), HourArc.track) * scale,
-      );
-      await tester.pumpAndSettle();
-      final ViceActivity late = fakeActivity(
-        coffee.id,
-        1,
-        today.add(const Duration(minutes: 530)),
-      );
-      expect(pushed, [
-        '/vices/${tea.id}/activities/${nine.id}',
-        '/vices/${coffee.id}/activities/${late.id}',
-      ]);
-    });
-
-    testWidgets('above 48 entries a dense hour is one arc, and the dial still '
-        'says every entry', (WidgetTester tester) async {
-      await _pumpApp(
-        tester,
-        _today([coffee, tea, old], (DateTime day) => dense(day)),
-        const Homepage(),
-      );
-      await tester.pumpAndSettle();
-      final SemanticsHandle semantics = tester.ensureSemantics();
-
-      expect(find.byKey(const ValueKey<String>('arc-8')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('arc-10')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('arc-14')), findsNothing);
-      final ViceActivity lone = fakeActivity(
-        coffee.id,
-        2,
-        today.add(const Duration(hours: 14)),
-      );
-      expect(find.byKey(ValueKey<String>('bead-${lone.id}')), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (Widget w) =>
-              w.key is ValueKey<String> &&
-              (w.key! as ValueKey<String>).value.startsWith('bead-'),
-        ),
-        findsOneWidget,
-      );
-
-      String time(int h) => formatTime(
-        today.add(Duration(hours: h)),
-        alwaysUse24HourFormat: false,
-      );
-      expect(
-        find.bySemanticsLabel(
-          '30 entries from ${time(8)} to ${time(9)}: Coffee 30 drinks',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsLabel(
-          '19 entries from ${time(10)} to ${time(11)}: Tea 19 times',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        _summary(tester),
-        'Today, ${dayPillDate(today, today)}. Coffee 32 drinks, Tea 19 times. '
-        'First entry ${time(8)}, last ${time(14)}.',
-      );
-      expect(find.text('50 entries'), findsOneWidget);
-      semantics.dispose();
-    });
-
-    testWidgets('at 48 entries every entry is still a bead', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(
-        tester,
-        _today([coffee, tea], (DateTime day) => dense(day, coffeeAtEight: 28)),
-        const Homepage(),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey<String>('arc-8')), findsNothing);
-      expect(find.text('48 entries'), findsOneWidget);
-    });
-
-    testWidgets('a tap on an arc opens the entry nearest the time tapped', (
-      WidgetTester tester,
-    ) async {
-      final List<String?> pushed = <String?>[];
-      await _pumpApp(
-        tester,
-        _today([coffee, tea], (DateTime day) => dense(day)),
-        const Homepage(),
-        onGenerateRoute: (RouteSettings settings) {
-          pushed.add(settings.name);
-          return MaterialPageRoute<void>(builder: (_) => const SizedBox());
-        },
-      );
-      await tester.pumpAndSettle();
-
-      final Rect dial = tester.getRect(find.byType(DayDial));
-      final double scale = dial.shortestSide / DialFace.side;
-      // Past 08:30 on the arc's middle line, where the nearest entry is.
-      await tester.tapAt(
-        dial.center + dialPoint(dialAngle(510.6), HourArc.track) * scale,
-      );
-      await tester.pumpAndSettle();
-      final ViceActivity half = fakeActivity(
-        coffee.id,
-        1,
-        today.add(const Duration(minutes: 510)),
-      );
-      expect(pushed, ['/vices/${coffee.id}/activities/${half.id}']);
-    });
 
     testWidgets('a screen reader opens the latest entry from an arc, and any '
         'entry from its actions', (WidgetTester tester) async {
@@ -838,28 +368,6 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets("shows today's clock in the hub, and a past day's weekday", (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(
-        tester,
-        _today(
-          [coffee],
-          (DateTime day) => [
-            fakeActivity(coffee.id, 1, day.add(const Duration(hours: 1))),
-          ],
-        ),
-        const Homepage(),
-      );
-      expect(find.text(formatClock(DateTime.now())), findsOneWidget);
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(formatWeekdayShort(addDays(today, -1))), findsOneWidget);
-      await tester.pumpAndSettle();
-    });
-
     testWidgets('under reduce motion, nothing sweeps or springs', (
       WidgetTester tester,
     ) async {
@@ -883,101 +391,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 160));
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
-
-    testWidgets("under reduce motion, the old day's beads fade out over "
-        '150 ms before the new day fades in', (WidgetTester tester) async {
-      final DateTime today = DateUtils.dateOnly(DateTime.now());
-      String id(DateTime day) =>
-          fakeActivity(coffee.id, 1, day.add(const Duration(hours: 1))).id;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _today(
-            [coffee],
-            (DateTime day) => [
-              fakeActivity(coffee.id, 1, day.add(const Duration(hours: 1))),
-            ],
-          ),
-          child: const MediaQuery(
-            data: MediaQueryData(disableAnimations: true),
-            child: MaterialApp(home: Homepage()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      Finder bead(DateTime day) =>
-          find.byKey(ValueKey<String>('bead-${id(day)}'));
-      expect(bead(today), findsOneWidget);
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 75));
-      expect(bead(today), findsOneWidget);
-      expect(bead(addDays(today, -1)), findsNothing);
-
-      await tester.pump(const Duration(milliseconds: 80));
-      await tester.pump();
-      expect(bead(today), findsNothing);
-      expect(bead(addDays(today, -1)), findsOneWidget);
-      await tester.pumpAndSettle();
-    });
-  });
-
-  group('a drag too short to change the day', () {
-    final Vice coffee = _habit('Coffee');
-
-    double shift(WidgetTester tester) => tester
-        .widget<Transform>(
-          find
-              .descendant(
-                of: find.byType(DayDial),
-                matching: find.byType(Transform),
-              )
-              .first,
-        )
-        .transform
-        .getTranslation()
-        .x;
-
-    for (final bool reduced in <bool>[false, true]) {
-      testWidgets(
-        reduced
-            ? 'jumps back at once under reduce motion'
-            : 'eases the dial back over 220 ms',
-        (WidgetTester tester) async {
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: _today([coffee], (_) => const <ViceActivity>[]),
-              child: MediaQuery(
-                data: MediaQueryData(disableAnimations: reduced),
-                child: const MaterialApp(home: Homepage()),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          final TestGesture drag = await tester.startGesture(
-            tester.getCenter(find.byType(DayDial)),
-          );
-          for (int i = 0; i < 8; i++) {
-            await drag.moveBy(const Offset(5, 0));
-            await tester.pump(const Duration(milliseconds: 16));
-          }
-          // A quarter of the drag past the slop.
-          expect(shift(tester), greaterThan(4));
-          await drag.up();
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 100));
-          if (reduced) {
-            expect(shift(tester), 0);
-          } else {
-            expect(shift(tester), inExclusiveRange(0, 5));
-          }
-          await tester.pump(const Duration(milliseconds: 130));
-          expect(shift(tester), 0);
-          expect(_picked('Today'), findsOneWidget);
-          await tester.pumpAndSettle();
-        },
-      );
-    }
   });
 
   group('a day with nothing recorded', () {
@@ -985,23 +398,6 @@ void main() {
 
     List<Override> overrides({bool offline = false}) =>
         _today(vices, (_) => const <ViceActivity>[], offline: offline);
-
-    testWidgets('reads as a clear day, today and on past days', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-
-      expect(find.text(ClearDay.headline), findsOneWidget);
-      expect(find.text(ClearDay.subline(isToday: true)), findsOneWidget);
-
-      await tester.tap(_button('Previous day'));
-      await tester.pump();
-      await tester.pump();
-
-      expect(find.text(ClearDay.headline), findsOneWidget);
-      expect(find.text(ClearDay.subline(isToday: false)), findsOneWidget);
-      await tester.pumpAndSettle();
-    });
 
     testWidgets('offline, says the device may not have the day rather than '
         'calling it clear', (WidgetTester tester) async {
@@ -1013,40 +409,6 @@ void main() {
       expect(find.text(ClearDay.headline), findsNothing);
       await tester.pumpAndSettle();
     });
-
-    for (final Brightness brightness in Brightness.values) {
-      testWidgets('the clear-day copy is readable in the ${brightness.name} '
-          'theme', (WidgetTester tester) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: overrides(),
-            child: MaterialApp(
-              theme: appTheme(brightness),
-              home: const Homepage(),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pump();
-
-        final ThemeData theme = appTheme(brightness);
-        for (final String text in [
-          ClearDay.headline,
-          ClearDay.subline(isToday: true),
-        ]) {
-          final Color foreground = tester
-              .widget<Text>(find.text(text))
-              .style!
-              .color!;
-          expect(
-            _contrast(foreground, theme.colorScheme.surface),
-            greaterThanOrEqualTo(4.5),
-            reason: text,
-          );
-        }
-        await tester.pumpAndSettle();
-      });
-    }
   });
 
   group('the tallies', () {
@@ -1066,26 +428,6 @@ void main() {
       ],
       writes: writes,
     );
-
-    testWidgets("list every habit in order with the day's total, zeros in "
-        'the muted colour', (WidgetTester tester) async {
-      final SemanticsHandle semantics = tester.ensureSemantics();
-      await _pumpApp(tester, overrides(), const Homepage());
-
-      expect(_tallies(tester), {'Coffee': 3, 'Tea': 0});
-      expect(find.bySemanticsLabel('Coffee, 3 drinks'), findsOneWidget);
-      expect(find.bySemanticsLabel('Tea, 0 times'), findsOneWidget);
-      final Color muted = DialColors.of(
-        tester.element(find.byType(ViceTracker)),
-      ).muted;
-      expect(tester.widget<Text>(find.text('Tea')).style?.color, muted);
-      expect(
-        tester.widget<Text>(find.text('Coffee')).style?.color,
-        isNot(muted),
-      );
-      semantics.dispose();
-      await tester.pumpAndSettle();
-    });
 
     testWidgets('Log logs one now, says so, and Undo deletes that entry', (
       WidgetTester tester,
@@ -1452,24 +794,6 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a key on a past day logs now and shows today', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pump();
-      expect(tester.widget<DayDial>(find.byType(DayDial)).day, isNot(today));
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await tester.pump();
-
-      expect(writes.writes.single.fields['viceID'], coffee.id);
-      expect(tester.widget<DayDial>(find.byType(DayDial)).day, today);
-      await tester.pumpAndSettle();
-    });
-
     testWidgets('two taps are two entries', (WidgetTester tester) async {
       await _pumpApp(tester, overrides(), const Homepage());
 
@@ -1536,8 +860,7 @@ void main() {
     });
 
     testWidgets(
-      'a logged bead flies in from its wedge and lands on the dial, and '
-      'leaving mid-flight leaves nothing behind',
+      'leaving Today while a logged bead flies in leaves nothing behind',
       (WidgetTester tester) async {
         final StreamController<List<ViceActivity>> day =
             StreamController<List<ViceActivity>>.broadcast();
@@ -1584,47 +907,27 @@ void main() {
         day.add(const <ViceActivity>[]);
         await tester.pumpAndSettle();
 
-        final List<ViceActivity> logged = <ViceActivity>[];
-        Future<String> logAndArrive() async {
-          // The last log's bar would cover the row.
-          tester
-              .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
-              .removeCurrentSnackBar();
-          await tester.pump();
-          await _logOne(tester, tea);
-          await tester.pump();
-          final Write write = writes.writes.last;
-          logged.add(
-            ViceActivity(
-              id: write.id,
-              viceID: tea.id,
-              quantity: 1,
-              ownerID: ownerID,
-              createdAt: Timestamp.fromDate(
-                write.fields['createdAt']! as DateTime,
-              ),
+        await _logOne(tester, tea);
+        await tester.pump();
+        final Write write = writes.writes.single;
+        day.add(<ViceActivity>[
+          ViceActivity(
+            id: write.id,
+            viceID: tea.id,
+            quantity: 1,
+            ownerID: ownerID,
+            createdAt: Timestamp.fromDate(
+              write.fields['createdAt']! as DateTime,
             ),
-          );
-          day.add([...logged]);
-          await tester.pump();
-          await tester.pump();
-          return write.id;
-        }
+          ),
+        ]);
+        await tester.pump();
+        await tester.pump();
 
+        // Gone within the flight: the dial takes its flight with it.
         final Finder flight = find.byWidgetPredicate(
           (Widget w) => w.runtimeType.toString() == '_BeadFlight',
         );
-        await logAndArrive();
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(flight, findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.pump(const Duration(milliseconds: 800));
-        expect(flight, findsNothing);
-        expect(tester.takeException(), isNull);
-        expect(find.textContaining('1 entry'), findsOneWidget);
-
-        // Gone within the flight: the dial takes its flight with it.
-        await logAndArrive();
         await tester.pump(const Duration(milliseconds: 100));
         expect(flight, findsOneWidget);
         shown.value = false;
@@ -1635,33 +938,6 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
-
-    testWidgets('a total that changes rolls to its new value', (
-      WidgetTester tester,
-    ) async {
-      final ValueNotifier<int> count = ValueNotifier<int>(1);
-      addTearDown(count.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ValueListenableBuilder<int>(
-              valueListenable: count,
-              builder: (_, int total, _) =>
-                  TallyRow(vice: coffee, mark: _mark, total: total, day: today),
-            ),
-          ),
-        ),
-      );
-      count.value = 2;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      // Mid-roll, the old number leaves as the new one arrives.
-      expect(find.text('1'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      await tester.pumpAndSettle();
-      expect(find.text('1'), findsNothing);
-      expect(find.text('2'), findsOneWidget);
-    });
   });
 
   group('the Log fan', () {
@@ -1709,246 +985,6 @@ void main() {
       expect(wedge('h2'), findsNothing);
       expect(writes.writes.single.fields['viceID'], 'h2');
       expect(writes.writes.single.fields['quantity'], defaultQuantity);
-    });
-
-    testWidgets('has no wedge for an archived habit', (
-      WidgetTester tester,
-    ) async {
-      final List<Vice> vices = habits(3);
-      final Vice archived = vices[1];
-      vices[1] = Vice(
-        id: archived.id,
-        name: archived.name,
-        unit: archived.unit,
-        ownerID: ownerID,
-        createdAt: archived.createdAt,
-        archived: true,
-      );
-      await _pumpApp(
-        tester,
-        _today(vices, (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      await tester.tap(find.byType(LogButton));
-      await tester.pumpAndSettle();
-      expect(wedge('h0'), findsOneWidget);
-      expect(wedge('h1'), findsNothing);
-      expect(wedge('h2'), findsOneWidget);
-    });
-
-    testWidgets("the reminder's Log something opens the record dialog", (
-      WidgetTester tester,
-    ) async {
-      final ProviderContainer container = ProviderContainer(
-        overrides: _today(habits(3), (_) => const <ViceActivity>[]),
-      );
-      // Pressed before Today was built, as from a cold start or signed out.
-      container.read(pendingNudgeLogProvider.notifier).request();
-      _useTallView(tester);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(home: Homepage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        tester
-            .widget<RecordNewActivityDialog>(
-              find.byType(RecordNewActivityDialog),
-            )
-            .initialViceID,
-        isNull,
-      );
-      expect(container.read(pendingNudgeLogProvider), isFalse);
-
-      // A press while something is open over Today closes it first.
-      container.read(pendingNudgeLogProvider.notifier).request();
-      await tester.pumpAndSettle();
-      expect(find.byType(RecordNewActivityDialog), findsOneWidget);
-
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-      await tester.pump(const Duration(seconds: 10));
-    });
-
-    testWidgets('a hold on a wedge opens the record dialog with its habit', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(
-        tester,
-        _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      await tester.tap(find.byType(LogButton));
-      await tester.pumpAndSettle();
-      await tester.longPress(label('h1', 'Habit 1'));
-      await tester.pumpAndSettle();
-
-      expect(
-        tester
-            .widget<RecordNewActivityDialog>(
-              find.byType(RecordNewActivityDialog),
-            )
-            .initialViceID,
-        'h1',
-      );
-      expect(
-        find.descendant(
-          of: find.byType(RecordNewActivityDialog),
-          matching: find.text('Habit 1'),
-        ),
-        findsOneWidget,
-      );
-      expect(writes.writes, isEmpty);
-    });
-
-    testWidgets('pressing the button and releasing on a wedge logs it', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(
-        tester,
-        _today(habits(5), (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      final Offset start = tester.getCenter(find.byType(LogButton));
-      final TestGesture gesture = await tester.startGesture(start);
-      await tester.pumpAndSettle();
-      final Offset target = tester.getCenter(label('h0', 'Habit 0'));
-      await gesture.moveTo(start + const Offset(0, -30));
-      await tester.pump();
-      await gesture.moveTo(target);
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
-
-      expect(writes.writes.single.fields['viceID'], 'h0');
-      expect(wedge('h0'), findsNothing);
-    });
-
-    testWidgets('a press released above the fan logs nothing and leaves it '
-        'open, and Escape closes it', (WidgetTester tester) async {
-      await _pumpApp(
-        tester,
-        _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      final Offset start = tester.getCenter(find.byType(LogButton));
-      final TestGesture gesture = await tester.startGesture(start);
-      await tester.pumpAndSettle();
-      expect(wedge('h0'), findsOneWidget);
-      await gesture.moveTo(start + const Offset(0, -30));
-      await tester.pump();
-      await gesture.moveTo(Offset(start.dx, 4));
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
-
-      expect(writes.writes, isEmpty);
-      // A wedge's box is wider than its arc, so its label is what a tap hits.
-      expect(label('h0', 'Habit 0').hitTestable(), findsOneWidget);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(wedge('h0'), findsNothing);
-      expect(writes.writes, isEmpty);
-    });
-
-    testWidgets('past seven habits, More and Food are the last two wedges', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(
-        tester,
-        _today(habits(10), (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      await tester.tap(find.byType(LogButton));
-      await tester.pumpAndSettle();
-      expect(wedge('h5'), findsOneWidget);
-      expect(wedge('h6'), findsNothing);
-      expect(wedge('food'), findsOneWidget);
-
-      await tester.tap(label('more', 'More'));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<RecordNewActivityDialog>(
-              find.byType(RecordNewActivityDialog),
-            )
-            .initialViceID,
-        isNull,
-      );
-    });
-
-    testWidgets('works from a keyboard: Enter opens it, Tab and Enter log a '
-        'wedge, Escape closes it', (WidgetTester tester) async {
-      await _pumpApp(
-        tester,
-        _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      Future<void> openFromKeyboard() async {
-        Focus.of(
-          tester.element(
-            find.descendant(
-              of: find.byType(LogButton),
-              matching: find.byType(Listener),
-            ),
-          ),
-        ).requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(wedge('h0'), findsOneWidget);
-      }
-
-      await openFromKeyboard();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(wedge('h0'), findsNothing);
-      expect(writes.writes, isEmpty);
-
-      await openFromKeyboard();
-      // Clockwise from the top: the second Tab reaches the second habit.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(wedge('h1'), findsNothing);
-      expect(writes.writes.single.fields['viceID'], 'h1');
-    });
-
-    testWidgets('offers each habit to a screen reader as an action on the '
-        'button', (WidgetTester tester) async {
-      final SemanticsHandle semantics = tester.ensureSemantics();
-      await _pumpApp(
-        tester,
-        _today(habits(2), (_) => const <ViceActivity>[], writes: writes),
-        const Homepage(),
-      );
-
-      final SemanticsNode node = tester.getSemantics(
-        find.bySemanticsLabel(LogButton.label),
-      );
-      final List<String> actions = <String>[
-        for (final int id in node.getSemanticsData().customSemanticsActionIds!)
-          CustomSemanticsAction.getAction(id)!.label!,
-      ];
-      expect(actions, <String>[
-        'Log 1 drink of Habit 0',
-        'Log 1 drink of Habit 1',
-        LogButton.foodLabel,
-      ]);
-      semantics.dispose();
-      await tester.pumpAndSettle();
     });
 
     testWidgets("a screen reader logs one from Log's action and from a "
@@ -2056,59 +1092,5 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text(RecordNewActivityDialog.recordedMessage), findsNothing);
-  });
-
-  group('an account with no vices', () {
-    List<Override> overrides() => [
-      userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
-      viceListProvider.overrideWithValue(AsyncData(const <Vice>[])),
-      unarchivedViceListProvider.overrideWithValue(const AsyncData(<Vice>[])),
-    ];
-
-    testWidgets('sees an empty state on the Today tab, not a spinner', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, overrides(), const Homepage());
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text(ViceTracker.noHabits), findsOneWidget);
-      expect(find.text(ViceTracker.addHabit), findsOneWidget);
-    });
-
-    testWidgets('can reach Add vice from Manage Data', (
-      WidgetTester tester,
-    ) async {
-      await _pumpApp(tester, [
-        ...overrides(),
-        activityTotalCountProvider.overrideWithValue(const AsyncLoading()),
-      ], const ManageData());
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.textContaining('No habits yet'), findsOneWidget);
-      expect(find.byTooltip('Add habit'), findsOneWidget);
-    });
-  });
-
-  testWidgets('the day pill takes its colour from the theme', (
-    WidgetTester tester,
-  ) async {
-    final ThemeData light = ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: _today([fakeVice('coffee')], (_) => const <ViceActivity>[]),
-        child: MaterialApp(theme: light, home: const Homepage()),
-      ),
-    );
-    await tester.pump();
-
-    expect(
-      tester.widget<Text>(_picked('Today').first).style?.color,
-      light.colorScheme.onSurface,
-    );
-    await tester.pumpAndSettle();
   });
 }

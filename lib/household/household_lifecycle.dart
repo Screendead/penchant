@@ -25,9 +25,29 @@ Future<void> leaveOrDissolve(
   HouseholdRemote remote,
   HouseholdRecord record,
   String uid,
-) => record.members.length <= 1 && record.members.contains(uid)
-    ? remote.dissolve(hid: record.hid, uid: uid)
-    : remote.leave(hid: record.hid, uid: uid);
+) async {
+  try {
+    await (record.members.length <= 1 && record.members.contains(uid)
+        ? remote.dissolve(hid: record.hid, uid: uid)
+        : remote.leave(hid: record.hid, uid: uid));
+  } on FirebaseException catch (e, stack) {
+    // The SDK sends a batch again when its answer is lost after the commit,
+    // and the rules refuse a leave or dissolve that already happened: it is
+    // done when the household, read from the server, no longer holds [uid].
+    if (e.code != 'permission-denied' ||
+        await _stillIn(remote, record.hid, uid)) {
+      Error.throwWithStackTrace(e, stack);
+    }
+  }
+}
+
+Future<bool> _stillIn(HouseholdRemote remote, String hid, String uid) async {
+  try {
+    return (await remote.household(hid))?.members.contains(uid) ?? false;
+  } on Object {
+    return true;
+  }
+}
 
 /// Leaves every household [uid] is in (two while a move is unfinished),
 /// whether or not this device can open it. [beforeCommit] runs before the

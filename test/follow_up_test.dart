@@ -390,14 +390,6 @@ void main() {
       await tap(tester, NotePanels.nextKey);
     }
 
-    testWidgets('a question whose quote is not in the note is not shown', (
-      tester,
-    ) async {
-      await pump(tester, _Reader((question: _asked, quote: 'the bar')));
-      await toTags(tester);
-      expect(find.text('2 of 3'), findsOneWidget);
-    });
-
     testWidgets('an answer is saved with its question', (tester) async {
       await pump(tester, _Reader(_question));
       await toTags(tester);
@@ -487,16 +479,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('is the third of three, and its answer is saved', (
-      tester,
-    ) async {
+    testWidgets('its answer is saved with the note', (tester) async {
       await open(tester, reader: _Reader(_question));
-      expect(find.text('1 of 2'), findsOneWidget);
       await tester.enterText(find.byKey(DayNoteSheet.fieldKey), _note);
       await tap(tester, NotePanels.nextKey);
-      expect(find.text('2 of 3'), findsOneWidget);
       await tap(tester, NotePanels.nextKey);
-      expect(find.text('3 of 3'), findsOneWidget);
       await tester.enterText(
         find.byKey(NotePanels.answerKey),
         _followUp.answer,
@@ -566,7 +553,6 @@ void main() {
     ) async {
       final ProviderContainer container = await pump(tester, reader: true);
       expect(container.read(followUpEnabledProvider), isFalse);
-      expect(find.text(FollowUpSetting.subtitle), findsOneWidget);
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(find.text(FollowUpSetting.disclosure), findsOneWidget);

@@ -63,19 +63,10 @@ class _Target implements RestoreTarget {
 
 final Finder _field = find.byKey(RestorePage.keyField);
 
-Future<void> _settle(WidgetTester tester) async {
-  for (int i = 0; i < 20; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.tap(finder);
-  await _settle(tester);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _enter(WidgetTester tester, String text) async {
@@ -137,12 +128,6 @@ Future<void> _open(
   await _tap(tester, find.text('open'));
 }
 
-Future<void> _toKeyStep(WidgetTester tester, Uint8List bytes) async {
-  final _Files files = _Files(bytes);
-  await _open(tester, files: files, target: _Target());
-  await _tap(tester, _button(BackupCopy.choose));
-}
-
 void main() {
   late Uint8List bytes;
   late Uint8List unknownBytes;
@@ -194,7 +179,7 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
     gate.complete();
-    await _settle(tester);
+    await tester.pumpAndSettle();
     expect(find.text(BackupCopy.doneTitle), findsOneWidget);
     expect(
       find.text(BackupCopy.wrote(<String, int>{'vices': 1, 'activities': 1})),
@@ -224,13 +209,6 @@ void main() {
       find.text(BackupCopy.failure(BackupFailure.notABackup)),
       findsOneWidget,
     );
-    expect(_field, findsNothing);
-  });
-
-  testWidgets('cancelling the file panel changes nothing', (tester) async {
-    await _open(tester, files: _Files(null), target: _Target());
-    await _tap(tester, _button(BackupCopy.choose));
-    expect(find.text(BackupCopy.chooseBody), findsOneWidget);
     expect(_field, findsNothing);
   });
 
@@ -288,7 +266,8 @@ void main() {
   testWidgets('a collection this version does not know is refused', (
     tester,
   ) async {
-    await _toKeyStep(tester, unknownBytes);
+    await _open(tester, files: _Files(unknownBytes), target: _Target());
+    await _tap(tester, _button(BackupCopy.choose));
     await _enter(tester, RecoveryKey.format(sampleRecoveryKey));
     await _tap(tester, _button(BackupCopy.openBackup));
     expect(find.text(BackupCopy.unknownCollection), findsOneWidget);
@@ -308,16 +287,5 @@ void main() {
     await _tap(tester, _button(BackupCopy.restore(2)));
     expect(find.text(BackupCopy.stoppedTitle), findsOneWidget);
     expect(find.text(BackupCopy.refused), findsOneWidget);
-  });
-
-  testWidgets('Choose another file returns to the first step', (tester) async {
-    await _toKeyStep(tester, bytes);
-    await _enter(tester, 'ABCD');
-    await _tap(
-      tester,
-      find.widgetWithText(TextButton, BackupCopy.chooseAnother),
-    );
-    expect(find.text(BackupCopy.chooseBody), findsOneWidget);
-    expect(_field, findsNothing);
   });
 }

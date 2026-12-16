@@ -2,14 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/insights/experiment.dart';
-import 'package:tracker/main.dart';
-import 'package:tracker/providers/package_info_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
@@ -17,8 +14,6 @@ import 'package:tracker/reminder/heavy_day.dart';
 import 'package:tracker/reminder/heavy_day_nudge.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/reminder_settings.dart';
-import 'package:tracker/settings.dart';
-import 'package:tracker/widgets/settings_card.dart';
 
 class _FakeScheduler implements NudgeScheduler {
   _FakeScheduler({this.grant = true, this.launched}) : permitted = grant;
@@ -112,93 +107,46 @@ final Finder _heavySwitch = find.descendant(
   matching: find.byType(Switch),
 );
 
-Widget _app(_FakeScheduler scheduler, {Widget home = const Settings()}) =>
-    ProviderScope(
-      overrides: [
-        nudgeSchedulerProvider.overrideWithValue(scheduler),
-        userProvider.overrideWith((ref) => Stream.value(null)),
-        userProfileProvider.overrideWith((ref) => Stream.value(null)),
-        packageInfoProvider.overrideWith(
-          (ref) async => PackageInfo(
-            appName: 'Penchant',
-            packageName: 'penchant',
-            version: '0.2.0',
-            buildNumber: '212',
-          ),
-        ),
-      ],
-      child: MaterialApp(
-        theme: appTheme(Brightness.light),
-        onGenerateRoute: generateRoute,
-        home: home,
-      ),
-    );
+Widget _app(_FakeScheduler scheduler) => ProviderScope(
+  overrides: [
+    nudgeSchedulerProvider.overrideWithValue(scheduler),
+    userProvider.overrideWith((ref) => Stream.value(null)),
+  ],
+  child: MaterialApp(
+    theme: appTheme(Brightness.light),
+    home: const ReminderSettings(),
+  ),
+);
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
-  testWidgets('turning it on asks for permission and schedules it daily', (
-    WidgetTester tester,
-  ) async {
+  test('turning it on asks for permission and schedules it daily; a new '
+      'time reschedules it only while it is on', () async {
     final _FakeScheduler scheduler = _FakeScheduler();
-    await tester.pumpWidget(_app(scheduler));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Reminder'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Reminder'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text(ReminderSettings.switchLabel));
-    await tester.pumpAndSettle();
-
-    expect(scheduler.permissionRequests, 1);
-    expect(scheduler.scheduled, <TimeOfDay>[NudgeSettings.defaultTime]);
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(DailyNudge.enabledKey), isTrue);
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.widgetWithText(CardRow, 'Reminder'),
-        matching: find.text('Off'),
-      ),
-      findsNothing,
+    final ProviderContainer container = ProviderContainer(
+      overrides: [nudgeSchedulerProvider.overrideWithValue(scheduler)],
     );
-    expect(find.text('9:00 PM'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Reminder'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Reminder'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(ReminderSettings.switchLabel));
-    await tester.pumpAndSettle();
-    expect(scheduler.cancels, 1);
-    expect(prefs.getBool(DailyNudge.enabledKey), isFalse);
-  });
-
-  testWidgets('a new time reschedules it, and only while it is on', (
-    WidgetTester tester,
-  ) async {
-    final _FakeScheduler scheduler = _FakeScheduler();
-    await tester.pumpWidget(_app(scheduler, home: const ReminderSettings()));
-    await tester.pumpAndSettle();
-    final ProviderContainer container = ProviderScope.containerOf(
-      tester.element(find.byType(ReminderSettings)),
-    );
+    addTearDown(container.dispose);
+    container.read(dailyNudgeProvider);
+    await pumpEventQueue();
     final DailyNudge nudge = container.read(dailyNudgeProvider.notifier);
 
     await nudge.setTime(const TimeOfDay(hour: 7, minute: 30));
     expect(scheduler.scheduled, isEmpty);
-    await nudge.turnOn();
+    expect(await nudge.turnOn(), isTrue);
+    expect(scheduler.permissionRequests, 1);
     await nudge.setTime(const TimeOfDay(hour: 22, minute: 15));
-    await tester.pumpAndSettle();
-
     expect(scheduler.scheduled, const <TimeOfDay>[
       TimeOfDay(hour: 7, minute: 30),
       TimeOfDay(hour: 22, minute: 15),
     ]);
-    expect(find.text('10:15 PM'), findsOneWidget);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(DailyNudge.enabledKey), isTrue);
+
+    await nudge.turnOff();
+    expect(scheduler.cancels, 1);
+    expect(prefs.getBool(DailyNudge.enabledKey), isFalse);
   });
 
   test('a saved reminder is scheduled again at launch', () async {
@@ -253,7 +201,7 @@ void main() {
       DailyNudge.enabledKey: true,
     });
     final _FakeScheduler scheduler = _FakeScheduler()..permitted = false;
-    await tester.pumpWidget(_app(scheduler, home: const ReminderSettings()));
+    await tester.pumpWidget(_app(scheduler));
     await tester.pumpAndSettle();
 
     expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
@@ -329,7 +277,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final _FakeScheduler scheduler = _FakeScheduler();
-    await tester.pumpWidget(_app(scheduler, home: const ReminderSettings()));
+    await tester.pumpWidget(_app(scheduler));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text(ReminderSettings.heavyFoot), 100);
     expect(tester.widget<Switch>(_heavySwitch).value, isFalse);
@@ -353,7 +301,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final _FakeScheduler scheduler = _FakeScheduler();
-    await tester.pumpWidget(_app(scheduler, home: const ReminderSettings()));
+    await tester.pumpWidget(_app(scheduler));
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch).at(1)).value, isFalse);
     expect(scheduler.reviewSchedules, 0);

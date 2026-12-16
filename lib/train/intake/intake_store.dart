@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -66,6 +68,13 @@ class _Held {
 
   final CoachEdit edit;
   final String what;
+  final Stopwatch since = Stopwatch()..start();
+
+  /// How long it was queued before the drain that first tried it started.
+  Duration? waited;
+
+  /// How many edits that drain wrote together.
+  int batch = 0;
 
   /// How the last try went; one never tried was dropped with its user.
   IntakeSave outcome = IntakeSave.failed;
@@ -98,12 +107,22 @@ class CoachIntakeStore implements IntakeStore {
     final _Held held = _Held(edit, what);
     _held.add(held);
     await (_queue = _queue.then((_) => _drain(uid)));
+    diag.event(DiagCode.coachEdit, <String, Object>{
+      'outcome': held.outcome,
+      'waitMs': ?held.waited,
+      'ms': held.since.elapsed,
+      'batch': held.batch,
+    });
     return held.outcome;
   }
 
   Future<void> _drain(String uid) async {
     if (_held.isEmpty || _heldFor != uid) return;
     final List<_Held> held = List<_Held>.of(_held);
+    for (final _Held h in held) {
+      h.waited ??= h.since.elapsed;
+      h.batch = held.length;
+    }
     try {
       _written = await _ref
           .read(coachStoreProvider)

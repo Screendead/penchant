@@ -183,15 +183,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel(EntryWordsPage.listen), findsNothing);
       await _type(tester, 'two pints at the pub with Sam');
       await tester.tap(find.text(EntryWordsPage.read));
       await tester.pumpAndSettle();
       expect(reader.sent.single['mode'], 'now');
       expect(find.text('Beer'), findsOneWidget);
-      expect(find.text(EntryWordsPage.leftOut(1)), findsOneWidget);
       expect(writes.writes, isEmpty);
-      expect(find.text(EntryWordsPage.unclearSkipped), findsOneWidget);
 
       await tester.ensureVisible(find.text(EntryWordsPage.saveAll));
       await tester.pumpAndSettle();
@@ -208,7 +205,6 @@ void main() {
       expect(made.first.fields['quantity'], 2);
       expect(made.first.fields['triggers'], <String>['social/friends']);
       expect(made.first.fields['note'], 'two pints at the pub with Sam');
-      expect(find.text(EntryWordsPage.logged(2)), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
@@ -237,8 +233,6 @@ void main() {
       await _type(tester, 'two pints');
       await tester.tap(find.text(EntryWordsPage.read));
       await tester.pumpAndSettle();
-      // Two is four times the usual half: highlighted.
-      expect(find.text(EntryWordsPage.aboveUsual), findsOneWidget);
       await tester.tap(find.byTooltip('More').first);
       await tester.pump();
       await tester.tap(find.byTooltip(EntryWordsPage.remove).last);

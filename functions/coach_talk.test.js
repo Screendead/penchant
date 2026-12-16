@@ -648,7 +648,8 @@ test('the fixture\'s meal-plan words are the ones MEAL_PLAN_ASK matches', () => 
   for (const words of fixture.mealPlanAsks.no) assert.ok(!talk.MEAL_PLAN_ASK.test(words), words);
 });
 
-test('a model call still writing at the deadline is stopped and the turn times out', async () => {
+test('a model call still writing at the deadline is stopped and the turn times out', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const client = {
     messages: {
       stream: (body, options) => ({
@@ -656,7 +657,9 @@ test('a model call still writing at the deadline is stopped and the turn times o
       }),
     },
   };
-  const turn = await talk.coachTalk(client, request(), { budgetMs: 5050 });
+  const pending = talk.coachTalk(client, request(), { budgetMs: 5050 });
+  t.mock.timers.tick(5050);
+  const turn = await pending;
   assert.equal(turn.reason, 'timeout');
 });
 

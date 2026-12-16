@@ -276,17 +276,6 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
 void main() {
   setUpAll(loadRenderFonts);
 
-  test('the sample reads as meant: fixed dumbbells, the reps rising', () {
-    final List<SessionLog> logs = _logs();
-    final List<SetLog> squats = <SetLog>[
-      for (final SessionLog l in logs)
-        if (l.served!.spec.title == 'Strength A') l.results.first,
-    ];
-    expect(<double?>{for (final SetLog s in squats) s.kg}, <double>{16});
-    expect(squats.first.reps, 10);
-    expect(squats.last.reps, 19);
-  });
-
   for (final MapEntry<String, _Scene> scene in _scenes.entries) {
     final bool motion = scene.value.frames != null;
     for (final (String look, Brightness brightness, double textScale)

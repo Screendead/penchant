@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// Every Claude session loads CLAUDE.md, so its size is paid each time. It grew from 47k to 132k bytes in eight
-// days of feature paragraphs before the detail moved to docs/architecture/.
+// Every Claude session loads CLAUDE.md, so its size is paid each time.
 const claudeMdByteCap = 28000;
 
 void main() {
