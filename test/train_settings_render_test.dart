@@ -5,6 +5,9 @@
 //
 // Skipped without RENDER_DIR.
 
+@Tags(<String>['render'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 

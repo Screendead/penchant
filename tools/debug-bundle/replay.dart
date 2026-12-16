@@ -186,8 +186,27 @@ List<String> replayTraceDiff(LoadedBundle b, InsightsReplay insights) {
   )) {
     out.add('families${d.substring(1)}');
   }
+  for (final String d in jsonDiff(
+    _streamsLessNames(phone['streams']),
+    _streamsLessNames(mac['streams']),
+  )) {
+    out.add('streams${d.substring(1)}');
+  }
   return out;
 }
+
+// The streams family of a trace without each link's habit alias, which
+// depends on the habit list the trace was named from.
+Object? _streamsLessNames(Object? streams) => switch (streams) {
+  final Map<String, Object?> s => <String, Object?>{
+    ...s,
+    'links': <Object?>[
+      for (final Object? l in s['links'] as List<Object?>? ?? const <Object?>[])
+        <String, Object?>{...?(l as Map<String, Object?>?)}..remove('habit'),
+    ],
+  },
+  _ => streams,
+};
 
 /// Settling a finished plan cancels its notifications; here there are none.
 class _NoNotifications implements NudgeScheduler {

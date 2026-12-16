@@ -779,8 +779,8 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
 
 ## Training outside the plan (`lib/train/coach/outside.dart`)
 
-Each Train open reads Health's workouts since the ledger began (at most 60 days back) and records new ones in
-`coachState.workouts` (`WorkoutRecord`, `w<n>`, deduplicated by start, the newest 120 kept). A workout is planned when
+Each Train open, and each turn the person starts (a recording runs first, waited for up to 5 s, so a workout that reached Health while the app stayed open is not missed), reads every one of Health's workouts since the ledger began (at most 60 days back; the channel's read has no row limit) and records new ones in
+`coachState.workouts` (`WorkoutRecord`, `w<n>`, deduplicated by start, the newest 120 kept; a new one is written even when it pushes the oldest out). A workout is planned when
 a logged session's `loggedAt` falls from 15 minutes before its start to 3 hours after its end; otherwise it is outside
 the plan. A credit against a session enters the ledger as a done log of that session (as `makesUp` when the workout
 came after the session's day).

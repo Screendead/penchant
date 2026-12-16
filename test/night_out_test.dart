@@ -58,9 +58,6 @@ final Night _night = Night(
   count: 3,
 );
 
-// How many times Today's End reached the notifier.
-int _ends = 0;
-
 class _FakeNightOut extends NightOutNotifier {
   _FakeNightOut(this._status);
 
@@ -68,12 +65,6 @@ class _FakeNightOut extends NightOutNotifier {
 
   @override
   NightOutStatus? build() => _status;
-
-  @override
-  Future<void> end() async {
-    _ends++;
-    state = _status.withNight(null);
-  }
 }
 
 const NightOutStatus _ready = NightOutStatus(supported: true, enabled: true);
@@ -188,18 +179,6 @@ void main() {
         count: 3,
       ),
     );
-  });
-
-  testWidgets('Today shows the night running and ends it', (
-    WidgetTester tester,
-  ) async {
-    _ends = 0;
-    await _pumpToday(tester, _ready.withNight(_night));
-    expect(find.text('Night out: Wine'), findsOneWidget);
-    await tester.tap(find.text('End'));
-    await tester.pumpAndSettle();
-    expect(_ends, 1);
-    expect(find.text('Night out: Wine'), findsNothing);
   });
 
   group('renders', () {

@@ -40,6 +40,10 @@ class _StoreHealth implements HealthSource {
       HealthRequestStatus.unnecessary;
 
   @override
+  Future<HealthRequestStatus> workoutReadStatus() async =>
+      HealthRequestStatus.unnecessary;
+
+  @override
   Future<bool> requestAuthorization() async => true;
 
   @override

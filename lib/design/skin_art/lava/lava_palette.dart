@@ -67,9 +67,7 @@ abstract final class LavaPalette {
 /// Basalt and magma, beyond the palette's roles.
 abstract final class LavaInk {
   static const Color obsidian = Color(0xFF0A0706);
-  static const Color basaltDeep = Color(0xFF0E0A09);
   static const Color basalt = Color(0xFF1B1513);
-  static const Color basaltLight = Color(0xFF3A2E2A);
   static const Color ash = Color(0xFF4A403C);
   static const Color soot = Color(0xFF050302);
   static const Color goldWhite = Color(0xFFFFF3D6);

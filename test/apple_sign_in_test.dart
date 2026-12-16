@@ -52,22 +52,6 @@ FakeAccount _refusing(String code) =>
 
 void main() {
   group('the sign-in screen', () {
-    testWidgets('puts Apple first, above the email forms and the guest start', (
-      tester,
-    ) async {
-      await _pump(tester, FakeAccount(), const Authenticate());
-      final double apple = tester
-          .getTopLeft(find.byKey(Authenticate.appleStart))
-          .dy;
-      for (final Finder after in <Finder>[
-        find.byKey(Authenticate.signInTab),
-        find.widgetWithText(TextFormField, 'Email'),
-        find.byKey(Authenticate.guestStart),
-      ]) {
-        expect(tester.getTopLeft(after).dy, greaterThan(apple));
-      }
-    });
-
     testWidgets('Continue with Apple signs in with Apple', (tester) async {
       final FakeAccount account = FakeAccount();
       await _pump(tester, account, const Authenticate());

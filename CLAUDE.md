@@ -84,7 +84,7 @@ E2E_DEVICE=<udid> tools/e2e.sh    # another simulator, or where no "iPhone 18 Pr
 E2E_DEVICE=macos tools/e2e.sh     # all_test.dart as a macOS app; never on this Mac (Hard rules)
 tools/run-emulated.sh             # flutter run against fresh emulators; Emulator UI on http://localhost:4000
 tools/e2e-screenshots.sh <dir> [file]  # e2e.sh plus a PNG in <dir> for each screenshot(tester, name) call; needs a simulator
-tools/e2e-screenshots.sh <dir> integration_test/keyboard_test.dart  # stills of the entry sheets under the simulator's real keyboard (test text input unregistered; in all_test.dart, skipped off iOS). test/keyboard_audit_test.dart raises a fake one on every text field at three sizes: add a new field's surface there
+tools/e2e-screenshots.sh <dir> integration_test/keyboard_test.dart  # stills of the entry sheets under the simulator's real keyboard (test text input unregistered; skipped off iOS; not in all_test.dart). test/keyboard_audit_test.dart raises a fake one on every text field at three sizes: add a new field's surface there
 E2E_DEVICE=<iPhone 18 Pro Max udid> tools/e2e-screenshots.sh docs/pitch/round-14/store-screenshots integration_test/store_screenshots_test.dart  # App Store shots, 1320x2868; not in all_test.dart (seeding takes minutes)
 ```
 
@@ -139,7 +139,7 @@ npm --prefix functions test               # node --test over the pure summary ar
 ```
 
 CI (`.github/workflows/`) uses GitHub-hosted runners, free while the repo is public. `checks.yml` runs
-`dart analyze --fatal-infos --fatal-warnings`, the `dart format` check and `flutter test` on every PR to `master`
+`dart analyze --fatal-infos --fatal-warnings`, the `dart format` check and `flutter test` (4 shards; gate `analyze_and_test`) on every PR to `master`
 except prose-only ones (Markdown, `docs/`, `ideas/`, `tech-debt/`); `rules-tests.yml` runs the rules suite on PRs
 touching the rules, indexes, `firebase.json` or the suite. A PR with no checks has nothing to wait for.
 
@@ -257,7 +257,7 @@ result leaves it; the Analyst sends cut results from a figures-only database tha
 
 **Urges, check-ins and prompts** (`urges-and-check-ins.md`). `urges` and `checkIns` are born sealed; notifications
 never name a habit or amount, and their actions are foreground (a background action has no journal key). Urges never
-count in totals, Insights, Ask or the letter.
+count in totals, Ask or the letter; Insights takes them as inputs only, with Mood on (`mood.md`).
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
@@ -266,7 +266,7 @@ heart-rate summary on its sealed log, and a Full debug bundle its owner sends (`
 only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, the
 workouts Train's watch app runs, and mood logs as State of Mind behind a switch, its read skipping Penchant's own.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
-types. Comparisons share the page's false-discovery family.
+types. Comparisons share the page's false-discovery family; the streams family (Mood on) keeps its own.
 
 **Today and Trends** (`today-and-trends.md`). `Homepage` is the shell: Today, Training, Food, Coach and one Log button in
 a bar, or a rail from 840 pt, hidden places mounted and inert; go to one with `showPlace`. `ViceTracker` is Today: the Day

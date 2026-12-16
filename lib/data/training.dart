@@ -102,7 +102,6 @@ Set<T> _names<T extends Enum>(List<T> values, Object? value) => <T>{
     for (final Object? name in value) ?_byName(values, name),
 };
 
-/// The profile's sealed content.
 Map<String, Object?> trainingProfileContent(
   TrainingProfile p,
 ) => <String, Object?>{

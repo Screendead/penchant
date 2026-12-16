@@ -57,11 +57,11 @@ class _Mesh {
     return out;
   }
 
-  ui.Vertices vertices({bool withColors = true}) => ui.Vertices.raw(
+  ui.Vertices vertices() => ui.Vertices.raw(
     ui.VertexMode.triangles,
     pos,
     textureCoordinates: tex,
-    colors: withColors ? colors : null,
+    colors: colors,
     indices: idx,
   );
 }
@@ -69,10 +69,6 @@ class _Mesh {
 final Paint _plain = Paint()..filterQuality = FilterQuality.medium;
 final Paint _glow = Paint()
   ..filterQuality = FilterQuality.medium
-  ..colorFilter = const ColorFilter.matrix(LavaHeat.glowMatrix);
-final Paint _glowAdd = Paint()
-  ..filterQuality = FilterQuality.medium
-  ..blendMode = BlendMode.plus
   ..colorFilter = const ColorFilter.matrix(LavaHeat.glowMatrix);
 
 int _white(double alpha) =>
@@ -83,10 +79,7 @@ class LavaTransitions {
   LavaTransitions({this.seed = 0});
 
   final int seed;
-  final _Mesh _melt = _Mesh(72, 18);
-  final _Mesh _cool = _Mesh(26, 44);
   final _Mesh _band = _Mesh(48, 2);
-  final Path _lip = Path();
   final Path _seam = Path();
   final Path _clip = Path();
 
@@ -127,13 +120,6 @@ class LavaTransitions {
     _shB = _shA;
     _imgA = image;
     return _shA = _shaderOf(image);
-  }
-
-  /// The y of the old page's running top edge at x, at melt progress [t],
-  /// for a page arriving above it to show only where the old one has gone.
-  double meltLip(double x, double w, double h, double t) {
-    final double run = math.pow(lavaClamp01(t), 1.55).toDouble();
-    return 0.7 * h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
   }
 
   // ---- The page fall: no meshes, so it draws the same on every renderer.
@@ -351,109 +337,6 @@ class LavaTransitions {
   }) {
     paintFallOut(canvas, size, from, t, scale: scale);
     paintCoolAbove(canvas, size, to, t, scale: scale);
-  }
-
-  /// The old screen melting: columns sag and run, stretching as they fall,
-  /// heating as they go, with a molten lip along the top edge.
-  void paintMeltOut(
-    Canvas canvas,
-    Size size,
-    ui.Image screen,
-    double t, {
-    double scale = 1,
-  }) {
-    if (t >= 1) return;
-    if (t <= 0) {
-      canvas.drawImageRect(
-        screen,
-        Offset.zero & Size(screen.width.toDouble(), screen.height.toDouble()),
-        Offset.zero & size,
-        _plain,
-      );
-      return;
-    }
-    final double w = size.width, h = size.height;
-    final _Mesh m = _melt;
-    final double run = math.pow(t, 1.55).toDouble();
-    final double alpha = 1 - lavaSmoothstep(0.72, 1, t);
-    _lip.reset();
-    for (int i = 0; i < m.nx; i++) {
-      final double x = w * i / (m.nx - 1);
-      // The page sags as one at first; the drips run ahead later.
-      final double d = h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
-      for (int j = 0; j < m.ny; j++) {
-        final double v = j / (m.ny - 1);
-        final double y = h * v;
-        final int o = (j * m.nx + i) * 2;
-        m.pos[o] = x;
-        // The lower part runs faster, so the page stretches as it sags.
-        m.pos[o + 1] = y + d * (0.7 + 0.45 * v);
-        m.tex[o] = x * scale;
-        m.tex[o + 1] = y * scale;
-        // Heat: a band along the running top edge, hotter as it goes.
-        final double heat = lavaClamp01(t * 2.2) * lavaClamp01(1 - v * 3.2);
-        m.colors[j * m.nx + i] = _white(heat * 0.9 * alpha);
-      }
-      final double ly = d * 0.7;
-      if (i == 0) {
-        _lip.moveTo(x, ly);
-      } else {
-        _lip.lineTo(x, ly);
-      }
-    }
-    _plain
-      ..shader = _shader(screen)
-      ..color = Color.fromRGBO(255, 255, 255, alpha);
-    canvas.drawVertices(
-      m.vertices(withColors: false),
-      BlendMode.srcOver,
-      _plain,
-    );
-    _plain
-      ..shader = null
-      ..color = const Color(0xFFFFFFFF);
-    _glowAdd.shader = _shader(screen);
-    canvas.drawVertices(m.vertices(), BlendMode.modulate, _glowAdd);
-    _glowAdd.shader = null;
-    lavaStrokeGlow(canvas, _lip, (0.7 + 0.6 * t) * alpha, 2);
-  }
-
-  /// The new screen arriving red-hot and cooling to itself in patches, the
-  /// coolest first, as a lava flow crusts over.
-  void paintCoolIn(
-    Canvas canvas,
-    Size size,
-    ui.Image screen,
-    double t, {
-    double scale = 1,
-  }) {
-    final Rect src =
-        Offset.zero & Size(screen.width.toDouble(), screen.height.toDouble());
-    if (t >= 1) {
-      canvas.drawImageRect(screen, src, Offset.zero & size, _plain);
-      return;
-    }
-    canvas.drawImageRect(screen, src, Offset.zero & size, _glow);
-    final double w = size.width, h = size.height;
-    final _Mesh m = _cool;
-    final double front = t * 1.3 - 0.15;
-    for (int j = 0; j < m.ny; j++) {
-      for (int i = 0; i < m.nx; i++) {
-        final double x = w * i / (m.nx - 1), y = h * j / (m.ny - 1);
-        final int o = (j * m.nx + i) * 2;
-        m.pos[o] = x;
-        m.pos[o + 1] = y;
-        m.tex[o] = x * scale;
-        m.tex[o + 1] = y * scale;
-        final double n = lavaFbm2(x / 70, y / 70, seed + 9, octaves: 2);
-        m.colors[j * m.nx + i] = _white(
-          lavaSmoothstep(n - 0.14, n + 0.14, front),
-        );
-      }
-    }
-    _plain.shader = _shader(screen);
-    canvas.drawVertices(m.vertices(), BlendMode.modulate, _plain);
-    _plain.shader = null;
   }
 
   /// Switching places: a molten seam sweeps across the screen; behind it the

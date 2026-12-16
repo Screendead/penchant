@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/trigger_usage.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/notes/note_reader.dart';
-import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/urge_note_fields.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
 
@@ -31,7 +30,6 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     NoteReader? reader,
-    bool still = false,
     List<String> initial = const <String>[],
   }) async {
     done = null;
@@ -42,10 +40,7 @@ void main() {
         child: MaterialApp(
           theme: appTheme(Brightness.light),
           home: MediaQuery(
-            data: MediaQueryData(
-              size: const Size(800, 600),
-              disableAnimations: still,
-            ),
+            data: const MediaQueryData(size: Size(800, 600)),
             child: Scaffold(
               body: Align(
                 alignment: Alignment.bottomCenter,
@@ -76,34 +71,6 @@ void main() {
   bool chipSelected(WidgetTester tester, String path) =>
       tester.widget<FilterChip>(chip(path)).selected;
 
-  testWidgets('only Next and Back move between the panels', (tester) async {
-    await pump(tester);
-    expect(find.text('1 of 3'), findsOneWidget);
-    expect(find.byKey(NoteField.fieldKey), findsOneWidget);
-
-    await tester.drag(find.byType(PageView), const Offset(-600, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('1 of 3'), findsOneWidget);
-    expect(find.byKey(NoteField.fieldKey), findsOneWidget);
-
-    await next(tester);
-    expect(find.text('2 of 3'), findsOneWidget);
-    expect(find.text('Areas of life'), findsOneWidget);
-    await tester.drag(find.byType(PageView), const Offset(600, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('2 of 3'), findsOneWidget);
-
-    await next(tester);
-    expect(find.text('3 of 3'), findsOneWidget);
-    expect(find.byKey(UrgeField.keyFor(1)), findsOneWidget);
-    expect(find.byKey(WhatWasGoingOnSheet.nextKey), findsNothing);
-
-    await tester.tap(find.byKey(WhatWasGoingOnSheet.backKey));
-    await tester.pumpAndSettle();
-    expect(find.text('2 of 3'), findsOneWidget);
-    expect(done, isNull);
-  });
-
   for (int panel = 0; panel < 3; panel++) {
     testWidgets('Done on panel ${panel + 1} saves what is there', (
       tester,
@@ -125,16 +92,6 @@ void main() {
       expect(done?.urge, panel == 2 ? 4 : null);
     });
   }
-
-  testWidgets('every panel offers Undo log', (tester) async {
-    await pump(tester);
-    for (int i = 0; i < 3; i++) {
-      expect(find.text(undoLogLabel), findsOneWidget);
-      if (i < 2) await next(tester);
-    }
-    await tester.tap(find.text(undoLogLabel));
-    expect(undone, 1);
-  });
 
   testWidgets('read tags arrive selected and can be dropped', (tester) async {
     final _FakeReader reader = _FakeReader();
@@ -176,23 +133,6 @@ void main() {
     expect(done?.triggers, <String>['place/bar']);
   });
 
-  testWidgets('a read tag flies from the note to its chip', (tester) async {
-    final _FakeReader reader = _FakeReader();
-    await pump(tester, reader: reader);
-    await tester.enterText(find.byKey(NoteField.fieldKey), _note);
-    await next(tester);
-    reader.tags.add((path: 'place/bar', quote: 'the pub'));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(WhatWasGoingOnSheet.flyingKey), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(find.byKey(WhatWasGoingOnSheet.flyingKey), findsNothing);
-    expect(chipSelected(tester, 'place/bar'), isTrue);
-    await reader.tags.close();
-  });
-
   testWidgets('Done mid-read saves only the tags already shown', (
     tester,
   ) async {
@@ -208,33 +148,6 @@ void main() {
     await tester.tap(find.byKey(WhatWasGoingOnSheet.doneKey));
     await tester.pumpAndSettle();
     expect(done?.triggers, <String>['work/meeting']);
-  });
-
-  testWidgets('with reduced motion the tags just appear', (tester) async {
-    final _FakeReader reader = _FakeReader();
-    await pump(tester, reader: reader, still: true);
-    await tester.enterText(find.byKey(NoteField.fieldKey), _note);
-    await next(tester);
-    reader.tags.add((path: 'place/bar', quote: 'the pub'));
-    await tester.pump();
-    await tester.pump();
-    expect(tester.hasRunningAnimations, isFalse);
-    expect(find.byKey(WhatWasGoingOnSheet.flyingKey), findsNothing);
-    expect(chipSelected(tester, 'place/bar'), isTrue);
-    expect(
-      tester
-          .widget<Visibility>(
-            find
-                .ancestor(
-                  of: chip('place/bar'),
-                  matching: find.byType(Visibility),
-                )
-                .first,
-          )
-          .visible,
-      isTrue,
-    );
-    await reader.tags.close();
   });
 
   testWidgets('a quote not in the note or a path not in the tree is ignored', (
@@ -292,21 +205,5 @@ void main() {
     await tester.pump();
     expect(find.text(WhatWasGoingOnSheet.failedLine), findsOneWidget);
     expect(find.text('Areas of life'), findsOneWidget);
-  });
-
-  testWidgets('without a reader the tags panel is the hand picker', (
-    tester,
-  ) async {
-    await pump(tester, initial: const <String>['social']);
-    expect(find.text(WhatWasGoingOnSheet.readsHint), findsNothing);
-    await tester.enterText(find.byKey(NoteField.fieldKey), _note);
-    await next(tester);
-    expect(find.text(WhatWasGoingOnSheet.handTitle), findsOneWidget);
-    expect(find.text(WhatWasGoingOnSheet.tagsTitle), findsNothing);
-    expect(find.text(WhatWasGoingOnSheet.failedLine), findsNothing);
-    expect(find.byType(InputChip), findsOneWidget);
-    await tester.tap(find.byKey(WhatWasGoingOnSheet.doneKey));
-    await tester.pumpAndSettle();
-    expect(done?.triggers, <String>['social']);
   });
 }

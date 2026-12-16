@@ -17,6 +17,9 @@ import 'package:tracker/insights/health_source.dart' as hs;
 import 'package:tracker/insights/hours_after.dart';
 import 'package:tracker/insights/insights_recorder.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/links/link.dart';
+import 'package:tracker/insights/links/link_family.dart';
+import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/measure_shifts.dart';
 import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/places.dart';
@@ -137,12 +140,15 @@ class InsightsTrace {
 
 /// [computeInsights] on [input], traced. Its report is the one the same
 /// input gives without a trace: the recorder is only ever written.
-InsightsTrace traceInsights(InsightsInput input) {
+InsightsTrace traceInsights(
+  InsightsInput input, {
+  List<LinkTest> tests = linkTests,
+}) {
   final InsightsRecorder recorder = InsightsRecorder();
   final Stopwatch watch = Stopwatch()..start();
   final InsightsReport report = recordInsights(
     recorder,
-    () => computeInsights(input),
+    () => computeInsights(input, tests: tests),
   );
   final int micros = watch.elapsedMicroseconds;
   final Map<HabitFinding, int> shown = Map<HabitFinding, int>.identity();
@@ -215,6 +221,14 @@ InsightsTrace traceInsights(InsightsInput input) {
       for (final PlaceStay s in input.stays) ('placeStays', s.arrival),
       for (final DayTags t in input.dayTags) ('taggedDays', t.day),
       for (final CheckInAnswer c in input.checkIns) ('checkIns', c.at),
+      if (input.streams case final InsightStreams s) ...<(String, DateTime)>[
+        for (final MoodMoment m in s.moods) ('moods.${m.source.name}', m.at),
+        for (final FoodItem f in s.food) ('foodItems', f.day),
+        for (final SessionMoment x in s.sessions) ('sessions', x.day),
+        for (final WeightMoment w in s.weighIns) ('weighIns', w.at),
+        for (final UrgeMoment u in s.urges) ('urges', u.at),
+        for (final CheckInMoment c in s.checkIns) ('checkInMoments', c.at),
+      ],
     ]),
     conditions: <String, int>{
       for (final DayCondition c in input.conditions) c.id: c.days,
@@ -797,6 +811,61 @@ List<Map<String, Object?>> _families(
     ),
 ];
 
+// The streams family as the trace shows it: its own false-discovery step,
+// each link with the gates it met, and what a run without Health left out.
+Map<String, Object?> _streamsFamily(
+  StreamsReport streams,
+  TraceNames names, {
+  required bool full,
+}) {
+  final double q = const InsightGates().falseDiscoveryRate;
+  final int tested = streams.tested;
+  final double? line = streams.cutoff;
+  final Map<String, int> perTest = <String, int>{};
+  for (final Link l in streams.links) {
+    perTest[l.test] = (perTest[l.test] ?? 0) + (l.pValue == null ? 0 : 1);
+  }
+  return <String, Object?>{
+    'family': InsightFamily.streams.name,
+    'falseDiscovery': <String, Object?>{
+      'q': q,
+      'family': tested,
+      'tests': perTest,
+      'line': _n(line),
+      'kept': line == null ? 0 : (line * tested / q).round(),
+    },
+    'links': <Object?>[
+      for (final Link l in streams.links)
+        <String, Object?>{
+          'test': l.test,
+          'habit': names.habit(l.habitId),
+          'habitId': l.habitId,
+          'subject': l.subject,
+          'direction': l.direction.name,
+          'units': l.units,
+          'exposed': l.exposed,
+          'estimate': _n(l.effect),
+          'shown': _n(l.shown),
+          'interval': _interval(l.interval),
+          'pValue': _n(l.pValue),
+          'floor': _n(l.floor),
+          'size': _n(l.size),
+          'verdict': l.refusal?.name ?? 'found',
+          'gates': <Object?>[for (final TraceGate g in l.checks) _gate(g)],
+          if (full)
+            'figures': <String, Object?>{
+              for (final MapEntry<String, double> e in l.figures.entries)
+                e.key: _n(e.value),
+            },
+        },
+    ],
+    'unavailable': <Object?>[
+      for (final Unavailable u in streams.unavailable)
+        <String, Object?>{'comparison': u.comparison, 'need': u.need.name},
+    ],
+  };
+}
+
 /// [trace] as JSON, every habit and tag through [names]. [full] adds the
 /// raw means a State only bundle leaves out. [experiments], when worked
 /// out, fills each shown finding's plan or its first blocking gate.
@@ -877,6 +946,8 @@ Map<String, Object?> insightsTraceJson(
     },
     'comparisons': comparisons,
     'families': _families(report, names, full: full),
+    if (report.streams case final StreamsReport streams)
+      'streams': _streamsFamily(streams, names, full: full),
     'experiments': outlook == null
         ? null
         : <String, Object?>{

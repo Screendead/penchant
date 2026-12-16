@@ -9,6 +9,7 @@ import 'package:tracker/insights/daylight.dart';
 import 'package:tracker/insights/health_sample_cache.dart';
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart' show InsightsInput;
+import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/places.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -130,6 +131,7 @@ class EngineInputs {
     this.location,
     this.dayTags = const <DayTags>[],
     this.checkIns = const <CheckInAnswer>[],
+    this.streams,
   });
 
   final List<ViceActivity> activities;
@@ -157,6 +159,10 @@ class EngineInputs {
   /// Every answered check-in that opened.
   final List<CheckInAnswer> checkIns;
 
+  /// What the streams family reads; null while the Mood switch is off, which
+  /// leaves the family out of the run.
+  final InsightStreams? streams;
+
   /// What the engine is given for these inputs.
   InsightsInput toInput() => InsightsInput.from(
     activities: activities,
@@ -170,6 +176,7 @@ class EngineInputs {
     location: location,
     dayTags: dayTags,
     checkIns: checkIns,
+    streams: streams,
     archived: <String>{
       if (archived.isNotEmpty) ...archived.split(engineArchivedSeparator),
     },
@@ -189,7 +196,8 @@ class EngineInputs {
       listEquals(other.stays, stays) &&
       other.location == location &&
       _sameDayTags(other.dayTags, dayTags) &&
-      listEquals(other.checkIns, checkIns);
+      listEquals(other.checkIns, checkIns) &&
+      other.streams == streams;
 
   @override
   int get hashCode => Object.hash(
@@ -205,6 +213,7 @@ class EngineInputs {
     location,
     dayTags.length,
     checkIns.length,
+    streams,
   );
 }
 

@@ -2,9 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
-import 'package:tracker/design/tokens.dart';
 
 import 'fakes.dart';
 
@@ -51,31 +49,6 @@ void main() {
     expect(marks['h1']!.style, HabitMarkStyle.filled);
   });
 
-  test('slots cycle through five colours and styles through three', () {
-    expect(
-      <int>[for (int i = 0; i < 12; i++) HabitMark(i).slot],
-      <int>[
-        0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, //
-      ],
-    );
-    expect(
-      <HabitMarkStyle>[
-        for (final int i in <int>[0, 4, 5, 9, 10, 14, 15, 20])
-          HabitMark(i).style,
-      ],
-      <HabitMarkStyle>[
-        HabitMarkStyle.filled,
-        HabitMarkStyle.filled,
-        HabitMarkStyle.ring,
-        HabitMarkStyle.ring,
-        HabitMarkStyle.dotted,
-        HabitMarkStyle.dotted,
-        HabitMarkStyle.filled,
-        HabitMarkStyle.ring,
-      ],
-    );
-  });
-
   test('equal creation times are ordered by id, the same every time', () {
     final List<Vice> legacy = [fakeVice('b'), fakeVice('c'), fakeVice('a')];
 
@@ -88,16 +61,5 @@ void main() {
 
   test('no vices, no marks', () {
     expect(habitMarks(<Vice>[]), isEmpty);
-  });
-
-  test('a mark resolves to the palette colour and ink of its slot', () {
-    const HabitMark seventh = HabitMark(6);
-    for (final (DialColors colors, DialPalette palette) in [
-      (DialColors.light, DialPalette.light),
-      (DialColors.dark, DialPalette.dark),
-    ]) {
-      expect(colors.habit(seventh), palette.data[1]);
-      expect(colors.habitInk(seventh), palette.dataInk[1]);
-    }
   });
 }

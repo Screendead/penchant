@@ -101,6 +101,9 @@ CoachState decodeState(List<int> bytes) {
   }
 }
 
+/// How a write to the coach's state ended, for its diagnostics event.
+enum CoachWriteOutcome { ok, refused, firebase, timeout, threw }
+
 class FirestoreCoachStore implements CoachStore {
   FirestoreCoachStore(this._firestore, this._sealer);
 
@@ -167,37 +170,86 @@ class FirestoreCoachStore implements CoachStore {
   Future<CoachState> update(
     String uid,
     CoachState Function(CoachState current) change,
-  ) {
-    final DocumentReference<Map<String, dynamic>> doc = _stateDoc(uid);
-    final FileSealer sealer = _fileSealer;
-    return _firestore.runTransaction<CoachState>((Transaction tx) async {
-      final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(doc);
-      final CoachState current =
-          await _open(uid, snap.data(), strict: true) ?? const CoachState();
-      if (!current.writable) throw const CoachStateRefused('read_only');
-      final int rev = snap.exists ? current.rev + 1 : 1;
-      final CoachState next = change(
-        current,
-      ).copyWith(rev: rev, version: coachStateVersion);
-      final Uint8List sealed = await sealer.sealFile(
-        encodeState(next),
-        context: sealContext(coachStateCollection, uid),
-      );
-      if (snap.exists) {
-        tx.update(doc, <String, Object?>{
-          sealedField: Blob(sealed),
-          'rev': rev,
-        });
-      } else {
-        tx.set(doc, <String, Object?>{
-          sealedField: Blob(sealed),
-          'ownerID': uid,
-          'createdAt': clock.now(),
-          'rev': rev,
-        });
-      }
-      return next;
-    });
+  ) async {
+    final Stopwatch total = Stopwatch()..start();
+    final Stopwatch phase = Stopwatch();
+    int attempts = 0;
+    Duration read = Duration.zero;
+    Duration open = Duration.zero;
+    Duration seal = Duration.zero;
+    int bytes = 0;
+    CoachWriteOutcome outcome = CoachWriteOutcome.ok;
+    DiagReason? reason;
+    try {
+      final DocumentReference<Map<String, dynamic>> doc = _stateDoc(uid);
+      final FileSealer sealer = _fileSealer;
+      return await _firestore.runTransaction<CoachState>((
+        Transaction tx,
+      ) async {
+        attempts++;
+        phase
+          ..reset()
+          ..start();
+        final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(doc);
+        read += phase.elapsed;
+        phase.reset();
+        final CoachState current =
+            await _open(uid, snap.data(), strict: true) ?? const CoachState();
+        open += phase.elapsed;
+        if (!current.writable) throw const CoachStateRefused('read_only');
+        final int rev = snap.exists ? current.rev + 1 : 1;
+        final CoachState next = change(
+          current,
+        ).copyWith(rev: rev, version: coachStateVersion);
+        phase.reset();
+        final Uint8List sealed = await sealer.sealFile(
+          encodeState(next),
+          context: sealContext(coachStateCollection, uid),
+        );
+        seal += phase.elapsed;
+        bytes = sealed.length;
+        if (snap.exists) {
+          tx.update(doc, <String, Object?>{
+            sealedField: Blob(sealed),
+            'rev': rev,
+          });
+        } else {
+          tx.set(doc, <String, Object?>{
+            sealedField: Blob(sealed),
+            'ownerID': uid,
+            'createdAt': clock.now(),
+            'rev': rev,
+          });
+        }
+        return next;
+      });
+    } on CoachStateRefused catch (e) {
+      outcome = CoachWriteOutcome.refused;
+      reason = DiagReason(e.reason);
+      rethrow;
+    } on FirebaseException catch (e) {
+      outcome = CoachWriteOutcome.firebase;
+      reason = DiagReason(e.code);
+      rethrow;
+    } on TimeoutException {
+      outcome = CoachWriteOutcome.timeout;
+      rethrow;
+    } catch (e) {
+      outcome = CoachWriteOutcome.threw;
+      reason = DiagReason(e.runtimeType.toString());
+      rethrow;
+    } finally {
+      diag.event(DiagCode.coachStateWrite, <String, Object>{
+        'outcome': outcome,
+        'reason': ?reason,
+        'attempts': attempts,
+        'ms': total.elapsed,
+        'readMs': read,
+        'openMs': open,
+        'sealMs': seal,
+        'bytes': bytes,
+      });
+    }
   }
 
   @override

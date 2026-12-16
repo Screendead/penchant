@@ -176,7 +176,7 @@ class TermAnsi extends ThemeExtension<TermAnsi> {
 }
 
 /// The tube's own colours beyond the palette: the phosphor at its levels of
-/// excitation, from the white-hot core of a fresh glyph to the faint ghost a
+/// excitation, from the white-hot core of a fresh glyph to the faint trace a
 /// sweep leaves behind.
 @immutable
 class TermInk {
@@ -188,7 +188,6 @@ class TermInk {
     this.phosphor = const Color(0xFF33FF66),
     this.dim = const Color(0xFF1C9E44),
     this.faint = const Color(0xFF0E5226),
-    this.ghost = const Color(0xFF07301A),
     this.red = const Color(0xFFFF3B5C),
     this.blue = const Color(0xFF2E8CFF),
     this.danger = const Color(0xFFFF6A5E),
@@ -202,7 +201,6 @@ class TermInk {
   final Color phosphor;
   final Color dim;
   final Color faint;
-  final Color ghost;
   // The two guns a glitch pulls apart from the green.
   final Color red;
   final Color blue;
