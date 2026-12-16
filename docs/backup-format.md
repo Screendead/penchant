@@ -57,11 +57,11 @@ int); a map as `{"$map": {…}}`, a timestamp as `{"$timestamp": [seconds, nanos
 could open: one, or two while a move to a fresh key was unfinished, the fresh one first. `wrapped` is
 `households/{hid}/keys/{uid}`'s wrap of the household key under the journal key (associated data
 `penchant:v1:household-key-wrap:{hid}:{uid}`), `keyID` the household's, `summary` the member's own
-`households/{hid}/summaries/{uid}` envelope when it has one (never the other member's), and `collections` every
-kitchen item and plan as stored: `rev`, `sealed` (a file envelope under the household key bound to
-`households/{hid}/{collection}/{id}`) and `createdAt`, tagged as above. `collections` also carries `settings` (the
-household's food settings and its ledger of applied ticks); restore leaves it, since the restored account keeps its
-own buying level and budget.
+`households/{hid}/summaries/{uid}` envelope when it has one (never the other member's), and `collections` every document of the household's five shelves as stored (`kitchenItems`, `mealPlans`, `dependents`
+for children, `batches`, `settings`; `HouseholdShelf`): `rev`, `sealed` (a file envelope under the household key bound to
+`households/{hid}/{collection}/{id}`) and `createdAt`, tagged as above. Restore lands kitchen items, plans and children in the restored account's own collections, adds batches to its saved
+foods, and leaves `settings` (the household's food settings and its ledgers), since the restored account keeps its own
+buying level and budget.
 
 One envelope, not a chunked stream: `padFile` takes up to 2^31 bytes and AES-GCM's limit for one message is about
 64 GiB, while a journal of 20,000 entries is a few megabytes. No new construction is needed.
@@ -71,7 +71,7 @@ One envelope, not a chunked stream: `padFile` takes up to 2^31 bytes and AES-GCM
 Each step fails closed with its own message; nothing is written before the last passes.
 
 1. Magic: else "not a Penchant backup". A file shorter than the fixed part that starts with it is "incomplete".
-2. Version: larger is "newer format"; smaller or zero is "not a backup".
+2. Version: larger than 2 is "newer format"; below 1 (`BackupFile.oldestVersion`) is "not a backup"; 1 and 2 open.
 3. Header parses; file length equals 13 + H + `bodyLength` + 32: shorter is "incomplete", longer "damaged".
 4. Checksum: else "damaged". It is unkeyed, so it catches accidents, not someone who rewrites it.
 5. Unwrap `wrapped` with the recovery key and `uid`: else "wrong recovery key". A changed `uid` or `wrapped` with the

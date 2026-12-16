@@ -1,4 +1,4 @@
-# Navigation, Today, Trends, the split view and reduce motion
+# Navigation, Today, Trends, the split view, reduce motion, note search and Your year
 
 **Navigation.** `main.dart` gates on `userProvider`: a user → `Homepage`, an error → `AuthStateFailure`, no event yet
 → `AuthStateLoading` (so a restored session never shows sign-in first), a null user → `Authenticate`. `generateRoute`
@@ -27,7 +27,8 @@ the places, Log under them and Settings at the foot: icons with their names at 8
 its side, and in full at 196 pt from a 1100 pt window. **Settings** has one way in: below 840 pt the gear
 (`SettingsGear`, `SettingsGear.openKey`) at the right of every place's top bar, Today's (`TodayHeader`) included, since
 the bar's slots are full; from 840 pt the rail's foot, which is on every place, and the top-bar gears go. The Penchant menu
-has neither Settings nor Habits: what it keeps is Insights, Search, Ask and Letter (each while on) and the sync line.
+has neither Settings nor Habits: what it keeps is Insights, Search, Chapters (while Settings › Preview › Chapters is on),
+Ask and Letter (each while on) and the sync line.
 `Settings` (`lib/settings.dart`, `/settings`) is one page of sections, each row opening a page
 or acting in place: Account; Habits (your habits, Reminder, Calendar tag suggestions on a Mac); Training, its pages
 listed in place (`trainingSettingsRows`: Kit and loads, Schedule, Units, Watch, During a session, About you, Programme,
@@ -96,7 +97,7 @@ apart along the arc, never off it. The dial's side follows the window, never the
 
 The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) is the app's one way to log,
 beside the coach. It has up to eight wedges: the habits, More when they do not fit, Workout in ink while Train is set up
-(`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `training.md`
+(`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `food-and-kitchen.md`
 Weigh-ins), Mood in ink while the Mood preview switch is on (`showMoodSheet`, `mood.md`), then Food in ink, which opens
 `showFoodSheet`; Say it is the hub, about now or, under its own switch, earlier
 days (`claude-features.md`). Under a skin with no curves (`skinSquare`, Terminal) the wedges' inner edges are chords and
@@ -152,11 +153,19 @@ bucket the mean of its days (`bucketHealth`, `lib/data/trend_breakdowns.dart`; a
 the day the night ended), scaled to its own low and high, named in the summary, readout and legend; only its id is
 kept. What set it off (`TriggerBars`, `lib/trends/trigger_bars.dart`) splits each bucket's tagged entries by
 top-level trigger area (`triggerShares`: an entry in several areas counts an equal part to each, free text as Own
-words, past four areas the least merged into Other), sharing the chart's cursor, adjust and arrow keys. It reads the range through the graph query alone, one per habit drawn
-(hour profile, week and stats come from the same entries), builds its panel only once it leaves the strip, and a tap on a day point opens that day's dial and read-only tallies in the sheet (`TrendsDay`). The chart is one
+words; with more than four areas, the three heaviest plus Other), sharing the chart's cursor, adjust and arrow keys. It reads the range through the graph query alone, one per habit drawn
+(hour profile, week and stats come from the same entries), builds its panel only once it leaves the strip, and a tap on a day point opens that day's dial, read-only tallies and any urges noted that day in the sheet (`TrendsDay`). The chart is one
 `Semantics` node labelled `TrendsChart.summary`, valued with the cursor's readout; arrow keys and a screen reader's
 adjust move the cursor, Enter or activate opens its day. fl_chart paints titles outside the widget tree, so tests read
 them from the chart's data. The open sheet covers Today, which takes no focus and is not read out; the bar stays.
+
+**The habit's line on the chart** (`HabitLine`, `lib/data/habit_line.dart`; sealed `lineAmount` and `linePeriod`,
+`data-model.md`). A habit's own line is an amount a day or over 7 days; a missing or out-of-range half reads as no line.
+`TrendsSheet` draws it only on the count view (not Spend or Units) and only when the chart's buckets match its period:
+a day line on the by-day chart, a week line on the by-week chart; otherwise a note says which view shows it
+(`lineElsewhere`). It is a dashed horizontal line labelled "your line N" (`TrendsChart._lineMark`); the axis grows to
+hold it. The "Over your line" tile takes the peak tile's place and counts buckets whose total is over the amount
+(`TrendsChart.overLine`, strictly greater), and the chart's summary says the same. Nothing changes colour or alerts.
 
 Beside the rail, from `ViceTracker.splitWidth` (760 pt, so any window of 840 pt but a small phone on its side), the same
 `ViceTracker` state lays out a split view: Today's column (`ViceTracker.splitColumnWidth`) beside `TrendsSheet.pane`, the
@@ -200,3 +209,31 @@ sheet with the 24 hours around now. `lib/body_load/body_load.dart` is pure arith
 and 6 g an hour; an entry's mg or grams come from its own strength else the habit's (8 g a UK unit, as Trends counts),
 and entries with none count nothing and are counted in the line. It reads Today's own day query, for today and
 yesterday, and only while the switch is on and a habit has a strength; nothing is stored or sent.
+
+**Note search** (`lib/notes/note_search_page.dart`, `/search`, from the Penchant menu and the Mac's Edit > Find,
+Cmd-F, which `MyApp` hands `AppMenuBar` while someone is signed in and the app is not covered). It searches entry
+notes, day notes and saved follow-up answers on the device, from the whole-journal read and `allDayNotesProvider`;
+locked items are skipped and counted. Word search (`lib/notes/note_search.dart`, pure) folds case and diacritics
+(`FoldedText` keeps each folded unit's span of the original for highlights), drops English stop words unless the
+query is nothing else, lets a word of three letters or more match words it begins, and ranks every word (or the
+query as written) above some words (more of them first), recent first within each; the page shows the first 100
+(`NoteSearchPage.shownLimit`); results group by day and open
+the entry editor or day note sheet by their routes. Meaning search (`lib/notes/note_meaning.dart`) asks
+`ios/Runner/SentenceEmbeddingChannel.swift` (both Runners) for Apple's `NLEmbedding.sentenceEmbedding` in the
+device's first language, embeds notes lazily in batches of 64, keeps the vectors in memory for the signed-in uid,
+and adds notes matching no word from cosine 0.40, below every word match under "Close in meaning". It is off by
+default behind a per-device switch on the page (`noteSearchMeaning`), shown only where the embedding exists.
+`tools/note-search-trial.swift` measures both searches on made-up notes; keep its rules in step.
+
+**Your year** (`lib/year/`, `lib/providers/year_provider.dart`). A row at the foot of Insights, beside Last week, from
+December 1 to January 15 (`reviewYearFor`: this year through December, last year until the 15th) opens `YearPage`
+(`/insights/year`): a swipeable run of cards, each one dial of the year in the Day Dial's grammar (January at the top,
+months as spokes, quarters heavier, each day a stroke in from the rim scaled to the habit's 95th-percentile day, a
+hand tip where a running year has reached). A cover with one ring per habit (oldest outermost), a card per habit
+logged on at least `habitFloorDays` days (busiest and quietest month by daily average over that month's days in the
+span, counted only with `monthFloorDays` of them), Training (the plan's sessions logged done, snacks excluded, from
+`everySessionLogProvider`) and Weigh-ins (the year's first and latest, the rest as an ink line) when there is enough to
+draw; no card is zero-filled. `buildYearSummary` is a pure fold; the journal comes from the same
+`viceActivityRangeProvider(insightsRange(today))` key Insights reads, so opening it costs no second read. A journal
+begun mid-year says "Since <day>"; nothing is stored or sent. The dial draws round once over 1.6 s when its card first
+shows; under reduce motion it fades in over 150 ms (`AnimationBehavior.preserve`).

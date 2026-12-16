@@ -168,21 +168,21 @@ Logging meals, saved foods, the Food place, the kitchen, meal plans, shopping, s
 | [Photos to the coach](food-and-kitchen.md#photos-to-the-coach) | shipped | [coach-food-photos.md](../../docs/fitness/coach-food-photos.md) |  |
 | [Saved foods](food-and-kitchen.md#saved-foods) | shipped | [coach-food-photos.md](../../docs/fitness/coach-food-photos.md) |  |
 | [A cooked batch](food-and-kitchen.md#a-cooked-batch) | shipped | [coach-food-photos.md](../../docs/fitness/coach-food-photos.md) |  |
-| [The Day view](food-and-kitchen.md#the-day-view) | shipped | [training.md](../../docs/architecture/training.md) |  |
-| [Food Trends](food-and-kitchen.md#trends) | shipped | [training.md](../../docs/architecture/training.md) |  |
-| [When you eat](food-and-kitchen.md#when-you-eat) | Preview: When you eat | [training.md](../../docs/architecture/training.md) |  |
+| [The Day view](food-and-kitchen.md#the-day-view) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
+| [Food Trends](food-and-kitchen.md#trends) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
+| [When you eat](food-and-kitchen.md#when-you-eat) | Preview: When you eat | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
 | [The kitchen](food-and-kitchen.md#the-kitchen) | shipped | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) |  |
 | [The week's meals](food-and-kitchen.md#the-weeks-meals) | shipped | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) |  |
-| ["I had this"](food-and-kitchen.md#i-had-this) | shipped | [training.md](../../docs/architecture/training.md) |  |
+| ["I had this"](food-and-kitchen.md#i-had-this) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
 | [Shopping list](food-and-kitchen.md#shopping-list) | shipped | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) |  |
 | [Buying level and weekly food budget](food-and-kitchen.md#buying-level-and-weekly-food-budget) | shipped | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) |  |
-| [Cookbook](food-and-kitchen.md#cookbook) | shipped | [training.md](../../docs/architecture/training.md) |  |
-| [Food spend](food-and-kitchen.md#food-spend) | shipped | [training.md](../../docs/architecture/training.md) |  |
+| [Cookbook](food-and-kitchen.md#cookbook) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
+| [Food spend](food-and-kitchen.md#food-spend) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
 | [Households](food-and-kitchen.md#households) | partly built | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) | [household.md](../../docs/design/household.md) |
 | [Tonight on Today](food-and-kitchen.md#tonight-on-today) | shipped | [today-and-trends.md](../../docs/architecture/today-and-trends.md) |  |
 | [Children](food-and-kitchen.md#children) | shipped | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) |  |
-| [Weigh-ins and weight](food-and-kitchen.md#weigh-ins-and-weight) | shipped | [training.md](../../docs/architecture/training.md) |  |
-| [Eating to match (the meal guide)](food-and-kitchen.md#eating-to-match-the-meal-guide) | shipped | [training.md](../../docs/architecture/training.md) |  |
+| [Weigh-ins and weight](food-and-kitchen.md#weigh-ins-and-weight) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
+| [Eating to match (the meal guide)](food-and-kitchen.md#eating-to-match-the-meal-guide) | shipped | [food-and-kitchen.md](../../docs/architecture/food-and-kitchen.md) |  |
 | [What the coach sees of food](food-and-kitchen.md#what-the-coach-sees-of-food) | shipped | [coach-kitchen.md](../../docs/fitness/coach-kitchen.md) |  |
 
 ### [Mood](mood.md)
