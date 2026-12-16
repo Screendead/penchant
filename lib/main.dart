@@ -11,6 +11,7 @@ import 'package:tracker/train/rewards/standing_widget.dart';
 import 'package:tracker/notes/note_search_page.dart';
 import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/ask/ask_page.dart';
+import 'package:tracker/chapters/chapters_page.dart';
 import 'package:tracker/claude/claude_working_gallery.dart';
 import 'package:tracker/letter/letter_page.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
@@ -443,6 +444,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const MoodHistoryPage();
     case ['search']:
       return const NoteSearchPage();
+    case ['chapters']:
+      return const ChaptersPage();
     case ['train']:
       return const TrainPage();
     case ['train', 'plan']:

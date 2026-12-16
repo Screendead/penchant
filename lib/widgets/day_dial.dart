@@ -163,7 +163,12 @@ class DayDial extends ConsumerStatefulWidget {
     this.shadeFromMinute,
     this.marks = const <RimMark>[],
     this.habitless = false,
+    this.underlay,
   });
+
+  /// Painted at the dial's size over the face and under the hand, rim and
+  /// beads; it takes no taps and says nothing to a screen reader.
+  final Widget? underlay;
 
   /// The day's meals and sessions, on the rim.
   final List<RimMark> marks;
@@ -1263,6 +1268,12 @@ class _DayDialState extends ConsumerState<DayDial>
                                   painter: _SkinDialPainter(skinTheme!, clock),
                                 ),
                               ),
+                        ),
+                      ),
+                    if (widget.underlay case final Widget under)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(child: under),
                         ),
                       ),
                     ExcludeSemantics(child: hand),
