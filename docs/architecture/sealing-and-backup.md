@@ -50,9 +50,13 @@ account-wide `saved` and `cardDismissed` flags; the rules let only the owner tou
 key anywhere it makes one, saves it to the keychain, then creates the record in a transaction, so of two racing
 devices the loser adopts the winner's record and asks for its recovery key. A `keyID` that differs from the keychain's
 locks the journal behind `RecoveryKeyGate`'s recovery-key entry. No key here (`KeyNeedsRecovery.otherKeyHere` false)
-locks it behind the gate's waiting page instead, since iCloud Keychain may deliver the key after the first look
-(`key-promotion` C, Jack, 2026-11-11): rechecks keep reading the keychain and the right key opens it with nothing
-typed; "Enter recovery key instead" leads to entry. The gate also holds every route while
+locks it behind the gate's waiting page instead, since iCloud Keychain may deliver the key after the first look (`RecoveryKeyWaitingPage`): rechecks keep reading
+the keychain and the right key opens it with nothing typed; after 2 minutes (`slowAfter`) it adds "Still waiting.
+iCloud Keychain can take a while; you can enter your recovery key instead."; "Enter recovery key instead" leads to
+entry. Copying the recovery key goes through `SecretClipboard` (`lib/journal_key/secret_clipboard.dart`, native
+`SecretPasteboard`), never a plain clipboard write: on iOS a local-only pasteboard item expiring after 2 minutes; on
+macOS, which has no local-only item, Universal Clipboard still carries it, marked concealed and transient and cleared
+after 2 minutes if still there. The gate also holds every route while
 `journalKeyPendingProvider` says no key is here and the server has not answered. Offline with no key: `KeyUnknown`, no
 gate, nothing creatable; each recheck (every 5 s and on resume) reads the keychain and asks the server again.
 `StoredKey.location` and `syncRefusal` (the keychain's status code alone, for a refused synced lookup or write)
@@ -79,7 +83,7 @@ legacy documents midway; legacy plaintext goes in past the rules (`createBypassi
 `startApp` (`smoke_test.dart`) seal with the real key. `storedContent` and `storedViceID` open sealed
 documents with either key.
 
-**Backup** (round 24 "A sealed backup you hold", Jack, 2026-11-16). Settings > Account > Backup (`BackupPage`,
+**Backup.** Settings > Privacy and data > Backup, beside Recovery key, both shown only while sealing is on (`BackupPage`,
 `lib/backup/backup_page.dart`, route `/settings/backup`) saves one file through the system's save panel and restores
 one into an empty account; Today's `BackupOfferCard` offers it monthly (once the recovery key is saved and a month old,
 no backup or dismissal on this device in 30 days, dates per uid in shared_preferences), never a notification. Format:
@@ -145,14 +149,15 @@ summary read from the other phone is parsed into bounded types before anything o
 **The household in a backup, restore and export** (`lib/household/household_lifecycle.dart`). `Account` reaches the
 household through `AccountHouseholds` (`ServiceAccountHouseholds` over `HouseholdService` and the journal key; household
 documents have no `ownerID`). A backup (format 2) carries, per household this device can open (two while a move is
-unfinished, the fresh one first), the member's own wrap and summary envelope and every kitchen item and plan as stored,
+unfinished, the fresh one first), the member's own wrap and summary envelope and every document of all five shelves as stored (kitchen items, meal
+plans, children, batches and settings),
 envelopes unopened; never the other member's summary. `makeBackup`'s self-check counts them too. Restore unwraps the
 household key with the backup's journal key and source uid, opens each document at `households/{hid}/{shelf}/{id}`, and
-lands it in the restored account's own `kitchenItems` or `mealPlans`, sealed again under its key at an id from
+lands a kitchen item, plan or child in the restored account's own `kitchenItems`, `mealPlans` or `dependents`
+(`settings` stays with the household; batches, below), sealed again under its key at an id from
 `restoredID('households/{shelf}', …)` (so a document both households of a move hold lands once, and never at a
 personal document's id, except a document the member brought in (`broughtInDocId`), which lands over the own document
 it came from, and an own kitchen item the household no longer holds stays out once `settings/broughtIn` lists the
 member); it never re-joins (the uid is new and the other member's copy newer), and a wrap or document
 that will not open counts under "earlier key". The household's `batches` join the restored coach state's saved foods
-instead, over an own food of the same name. The export adds a household kitchen CSV, a meal-plans CSV (one row per
-planned meal), the household's batches (`penchant-household-batches-*.json`) and the member's own summary as JSON.
+instead, over an own food of the same name. The export adds a household kitchen CSV, a meal-plans CSV (one row per planned meal), the household's batches (`penchant-household-batches-*.json`), its children (`penchant-household-children-*.json`) and the member's own summary as JSON.

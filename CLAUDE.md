@@ -250,7 +250,7 @@ Device files holding journal content, findings or Health-derived values are seal
 the backup's key.
 
 **Claude features** (`claude-features.md`, `ask-and-analyst.md`, `server.md`). Note reader, follow-up question, tag
-older notes, tidy my tags, weekly review in words, Ask, Analyst, Letter, Say it, Catch up and Train's coach: each off by default or
+older notes, tidy my tags, weekly review in words, Ask, Analyst, Letter, Say it and Train's coach: each off by default or
 sent only on a tap (the coach also sends unasked while "Let the coach run my plan" is on; Jack, 2026-12-08), each a callable in `functions/` with its own daily cap, refusing a guest or an unverified email
 (`claudeAllowedProvider`, `verifiedCaller`), and logging reason codes and counts only, never content. Each doc says
 exactly what is sent. Ask's model SQL runs on the device under the layers in `lib/ask/journal_db.dart` and no row or
