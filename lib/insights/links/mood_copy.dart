@@ -205,8 +205,8 @@ LinkWords moodAtEntryWords(Link l, LinkNames n) {
                 'pleasant than at check-ins at that time of day.',
       detail:
           'Over ${l.exposed} days with a feeling logged on ${n.habit}, '
-          'against ${_against(l, n)}, with ${_heldAtMoments(n)} held fixed. It is '
-          'how you feel as you log it, not which came first.',
+          'against ${_against(l, n)}, with ${_heldAtMoments(n)} held '
+          'fixed. It is how you feel as you log it, not which came first.',
     );
   }
   return LinkWords(
