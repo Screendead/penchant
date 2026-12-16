@@ -2,6 +2,8 @@
 // device already holds, gathered when Run is tapped, kept in memory only and
 // dropped with the result (docs/architecture/diagnostics.md).
 
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -16,6 +18,7 @@ import 'package:tracker/diagnostics/diag_sections.dart';
 import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/diagnostics/state_sections.dart';
 import 'package:tracker/insights/experiment.dart';
+import 'package:tracker/insights/health_source.dart' show HealthRequestStatus;
 import 'package:tracker/insights/health_sync.dart';
 import 'package:tracker/insights/insights_report.dart' show insightsRange;
 import 'package:tracker/insights/last_report_file.dart';
@@ -26,9 +29,17 @@ import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/providers/package_info_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/train/coach/store.dart' show coachStateProvider;
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/outside.dart';
+import 'package:tracker/train/coach/proactive.dart'
+    show CoachHealthRead, coachHealthWait, workoutsSince;
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/model.dart' show SessionLog;
+import 'package:tracker/train/rewards/ledger_engine.dart' show LogFact;
+import 'package:tracker/train/rewards/rewards_source.dart';
 
 /// Where the Insights view a probe reads came from.
 enum ConsoleInsightsFrom {
@@ -60,6 +71,7 @@ class ConsoleSnapshot {
     this.watch,
     this.scheduler,
     this.coachPacket,
+    this.coachWorkouts,
     this.insightsTrace,
   });
 
@@ -104,6 +116,10 @@ class ConsoleSnapshot {
   /// the probe that shows it.
   final Future<CoachPacket> Function()? coachPacket;
 
+  /// Health's workouts as a recording of the coach's state reads them, and
+  /// the state they go into; asked only by the probe that shows them.
+  final Future<CoachWorkoutsRead> Function()? coachWorkouts;
+
   /// The Insights engine run again, traced, as the bundle's `insights`
   /// section has it (`insightsTraceOf`, State only names); asked only by a
   /// probe that reads it, since it runs the engine.
@@ -114,6 +130,80 @@ class ConsoleSnapshot {
     final InsightsComputed c => c,
     _ => null,
   };
+}
+
+/// What `coach workouts` reads: Health's workouts from the window a
+/// recording reads, the coach's state and the logs that make a workout a
+/// planned session.
+class CoachWorkoutsRead {
+  const CoachWorkoutsRead({
+    required this.health,
+    this.since,
+    this.rows,
+    this.state,
+    this.logs = const <LogFact>[],
+    this.access,
+  });
+
+  /// From [workoutsSince]; null without a coach state.
+  final DateTime? since;
+  final CoachHealthRead health;
+
+  /// As the channel answered, oldest first; null when it did not.
+  final List<HealthWorkout>? rows;
+  final CoachState? state;
+
+  /// [logTimes] of every log.
+  final List<LogFact> logs;
+
+  /// Whether HealthKit would still ask for some read type.
+  final HealthRequestStatus? access;
+}
+
+/// Reads [CoachWorkoutsRead] as a recording would, without recording: it
+/// writes nothing and records no event.
+Future<CoachWorkoutsRead> readCoachWorkouts(DiagContext c) async {
+  final CoachState? state = await c.value<CoachState?>(
+    coachStateProvider,
+    wait: consoleWait,
+  );
+  final List<SessionLog>? logs = await c.value(
+    everySessionLogProvider,
+    wait: consoleWait,
+  );
+  HealthRequestStatus? access;
+  try {
+    access = await c
+        .read(healthSourceProvider)
+        .requestStatus()
+        .timeout(coachHealthWait);
+  } catch (_) {
+    access = null;
+  }
+  final DateTime? since = state == null ? null : workoutsSince(state, c.now);
+  List<HealthWorkout>? rows;
+  CoachHealthRead health = CoachHealthRead.notAsked;
+  if (since != null) {
+    try {
+      rows = await c
+          .read(healthWorkoutSourceProvider)
+          .workouts(since)
+          .timeout(coachHealthWait);
+      health = rows == null ? CoachHealthRead.none : CoachHealthRead.ok;
+    } on TimeoutException {
+      health = CoachHealthRead.timeout;
+    } catch (_) {
+      health = CoachHealthRead.threw;
+    }
+  }
+  return CoachWorkoutsRead(
+    health: health,
+    since: since,
+    rows: rows,
+    state: state,
+    logs: logTimes(logs ?? const <SessionLog>[]),
+    access: access,
+  );
 }
 
 /// How long the console waits for each read.
@@ -193,6 +283,7 @@ Future<ConsoleSnapshot> gatherConsoleSnapshot(
     watch: await section(diagWatch),
     scheduler: await section(diagScheduler),
     coachPacket: () => container.read(coachTalkProvider).packet(),
+    coachWorkouts: () => readCoachWorkouts(c),
     insightsTrace: () => trace ??= insightsTraceOf(c),
   );
 }

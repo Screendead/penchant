@@ -37,6 +37,7 @@ enum DiagCode {
   coachTurnFailed(DiagArea.coach, 'coach.turn.failed'),
   coachReplyRefused(DiagArea.coach, 'coach.reply.refused'),
   coachActionRefused(DiagArea.coach, 'coach.action.refused'),
+  coachOpen(DiagArea.coach, 'coach.open', timing: true),
   writeRejected(DiagArea.writes, 'writes.rejected'),
   writeHeldRefused(DiagArea.writes, 'writes.heldRefused'),
   sealedOpenFailed(DiagArea.sealing, 'sealing.open.failed'),
