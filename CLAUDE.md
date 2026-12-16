@@ -211,6 +211,8 @@ exist; raise the cap only with Jack's say-so.
 | `diagnostics.md` | `lib/diagnostics/`, Settings > About, the event log, debug bundles, `diag.event` calls anywhere |
 | `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
 
+What the app does, area by area: `docs/product/`.
+
 Flutter over Firebase Auth + Firestore (project `screendead-vice-tracker`) for iOS 15+ and macOS 12+ only; both
 platforms are bundle ID `com.screendead.penchant` on one Firebase iOS app registration. The app is Penchant and its UI
 says "habit"; Dart identifiers, routes, Firestore names and export columns keep "vice" (Jack, 2026-11-05, #81).
