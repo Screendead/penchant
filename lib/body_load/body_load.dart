@@ -154,7 +154,4 @@ class LoadCurve {
     }
     return null;
   }
-
-  // The slow clearer's highest point in [0, minutes): the band's full scale.
-  double peak(int minutes) => slow.take(minutes).fold(0, max);
 }
