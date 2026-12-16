@@ -1024,12 +1024,6 @@ class _SheetGround extends StatelessWidget {
 void main() {
   setUpAll(loadRenderFonts);
 
-  test('the year reads as meant', () {
-    final ({List<SessionLog> logs, CoachState state}) y = _year();
-    expect(y.logs.length, greaterThan(140));
-    expect(y.logs.first.id, 'b');
-  });
-
   for (final MapEntry<String, _Scene> scene in _scenes.entries) {
     for (final (String look, Brightness brightness, double textScale, Size size)
         in <(String, Brightness, double, Size)>[

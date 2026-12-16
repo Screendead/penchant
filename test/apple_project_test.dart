@@ -30,9 +30,8 @@ List<String> _targetBuildSettings(String pbxproj) {
       .toList();
 }
 
-// App Store Connect rejects an app icon that has an alpha channel, and the
-// plain copy no longer strips one the way flutter_launcher_icons'
-// remove_alpha_ios did. Returns the width, height and whether the PNG can
+// App Store Connect rejects an app icon that has an alpha channel, and nothing
+// in the build strips one. Returns the width, height and whether the PNG can
 // carry transparency (colour type 4 or 6, or a tRNS chunk).
 ({int width, int height, bool alpha}) _png(String path) {
   final ByteData b = File(path).readAsBytesSync().buffer.asByteData();

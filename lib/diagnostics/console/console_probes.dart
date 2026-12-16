@@ -27,6 +27,8 @@ import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/talk.dart' show CoachPacket;
 
 typedef ConsoleProbeHelp = ({String usage, String about});
@@ -57,6 +59,12 @@ const List<ConsoleProbeHelp> consoleProbes = <ConsoleProbeHelp>[
     about:
         'what the coach would be sent now, by the turn\'s own code: its parts '
         'and sizes, one part, or all of it',
+  ),
+  (
+    usage: 'coach workouts',
+    about:
+        'Health\'s workouts as the coach\'s state reads them: each row and '
+        'whether it is recorded, the workouts stored, and the last records',
   ),
   (
     usage: 'health coverage',
@@ -109,6 +117,8 @@ Future<String> _run(String probe, ConsoleSnapshot s) async {
       return await _explainFinding(words.skip(2).toList(), s);
     case 'coach packet':
       return _coachPacket(words.elementAtOrNull(2), s);
+    case 'coach workouts':
+      return _coachWorkouts(s);
     case 'health coverage':
       return _healthCoverage(s);
   }
@@ -805,6 +815,122 @@ Future<String> _coachPacket(String? part, ConsoleSnapshot s) async {
     return 'No part "${_oneLine(part)}". Parts: ${packet.keys.join(', ')}.';
   }
   return '$assumed\n"$part": ${pretty.convert(packet[part])}';
+}
+
+/// How many `coach.open` events `coach workouts` shows.
+const int coachOpenEventsShown = 8;
+
+Future<String> _coachWorkouts(ConsoleSnapshot s) async {
+  final CoachWorkoutsRead? r = await s.coachWorkouts?.call();
+  if (r == null) return 'Not on this device.';
+  final StringBuffer out = StringBuffer();
+  final CoachState? state = r.state;
+  final List<HealthWorkout>? rows = r.rows;
+  out.writeln(
+    'Health read: ${r.health.name}'
+    '${rows == null ? '' : ', ${rows.length} rows, ${rows.where((HealthWorkout w) => w.own).length} Penchant\'s own'}'
+    '; the read has no row limit. HealthKit access: '
+    '${r.access?.name ?? 'unknown'} (shouldRequest: some read type was '
+    'never asked for, and reads of it return nothing).',
+  );
+  if (state == null) {
+    out.writeln('No coach state, so no window and nothing recorded.');
+  } else {
+    out
+      ..writeln(
+        'Window: from ${consoleAt(r.since!)} (the ledger\'s start, at most '
+        '60 days back). takenOverAt ${state.takenOverAt == null ? '-' : consoleAt(state.takenOverAt!)}, '
+        'closedThrough ${state.closedThrough == null ? '-' : consoleDay(state.closedThrough!)}, '
+        'nextWorkout ${state.nextWorkout}, ${state.workouts.length} stored.',
+      )
+      ..writeln();
+  }
+  if (rows != null) {
+    final Set<int> known = <int>{
+      for (final WorkoutRecord w in state?.workouts ?? const <WorkoutRecord>[])
+        w.start.millisecondsSinceEpoch,
+    };
+    String recorded(HealthWorkout h) {
+      if (known.contains(h.start.millisecondsSinceEpoch)) return 'yes';
+      if (h.own) return 'own';
+      if (r.since != null && h.start.isBefore(r.since!)) return 'before';
+      if (!h.end.isAfter(h.start)) return 'empty';
+      return 'no';
+    }
+
+    out
+      ..writeln('Health\'s rows, oldest first:')
+      ..writeln(
+        consoleTable(
+          <String>['start', 'activity', 'min', 'own', 'recorded', 'planned'],
+          <List<Object?>>[
+            for (final HealthWorkout h in rows)
+              <Object?>[
+                consoleAt(h.start),
+                h.activity,
+                h.end.difference(h.start).inMinutes,
+                h.own,
+                recorded(h),
+                plannedWorkout(
+                  WorkoutRecord(
+                    id: '-',
+                    start: h.start,
+                    minutes: h.end.difference(h.start).inMinutes,
+                    activity: h.activity,
+                  ),
+                  r.logs,
+                ),
+              ],
+          ],
+        ),
+      )
+      ..writeln();
+  }
+  if (state != null) {
+    final DateTime from = addDays(startOfDay(s.now), -14);
+    final List<WorkoutRecord> recent = <WorkoutRecord>[
+      for (final WorkoutRecord w in state.workouts)
+        if (!w.start.isBefore(from)) w,
+    ];
+    out
+      ..writeln('Stored in the coach\'s state, last 14 days:')
+      ..writeln(
+        consoleTable(
+          <String>['id', 'start', 'activity', 'min', 'credit'],
+          <List<Object?>>[
+            for (final WorkoutRecord w in recent)
+              <Object?>[
+                w.id,
+                consoleAt(w.start),
+                w.activity,
+                w.minutes,
+                w.credit?.name,
+              ],
+          ],
+        ),
+      )
+      ..writeln();
+  }
+  final List<DiagEvent> opens = <DiagEvent>[
+    for (final DiagEvent e in s.events)
+      if (e.code == DiagCode.coachOpen) e,
+  ];
+  out
+    ..writeln('Records of the coach\'s state (coach.open), newest first:')
+    ..write(
+      consoleTable(
+        <String>['at', 'run', 'fields'],
+        <List<Object?>>[
+          for (final DiagEvent e in opens.take(coachOpenEventsShown))
+            <Object?>[consoleAt(e.at), e.run, diagEventFields(e)],
+        ],
+        maxCell: 200,
+        footer:
+            '(the last ${opens.length < coachOpenEventsShown ? opens.length : coachOpenEventsShown} '
+            'of ${opens.length})',
+      ),
+    );
+  return out.toString();
 }
 
 String _healthCoverage(ConsoleSnapshot s) {

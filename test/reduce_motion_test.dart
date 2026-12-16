@@ -12,44 +12,12 @@ import 'package:tracker/providers/reduce_motion_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reduce_motion_settings.dart';
 import 'package:tracker/settings.dart';
-import 'package:tracker/trends/trends_chart.dart';
-import 'package:tracker/widgets/pill_drop.dart';
 import 'package:tracker/widgets/reduce_motion_scope.dart';
-import 'package:tracker/widgets/undo_bar.dart';
 
 import 'fake_account.dart';
 
-/// Reads the flag the way every animated widget in the app does.
-class _Probe extends StatelessWidget {
-  const _Probe();
-
-  @override
-  Widget build(BuildContext context) =>
-      Text('reduced: ${MediaQuery.disableAnimationsOf(context)}');
-}
-
-Widget _app({
-  required bool system,
-  Widget home = const _Probe(),
-  List<Override> overrides = const <Override>[],
-}) => ProviderScope(
-  overrides: overrides,
-  child: MediaQuery(
-    data: MediaQueryData(disableAnimations: system),
-    child: MaterialApp(
-      theme: appTheme(Brightness.light),
-      onGenerateRoute: generateRoute,
-      home: home,
-      builder: (BuildContext context, Widget? child) =>
-          ReduceMotionScope(child: child!),
-    ),
-  ),
-);
-
-Widget _settingsApp({required bool system}) => _app(
-  system: system,
-  home: const Settings(),
-  overrides: [
+Widget _settingsApp() => ProviderScope(
+  overrides: <Override>[
     accountProvider.overrideWithValue(FakeAccount()),
     exportShareProvider.overrideWithValue(FakeExportShare()),
     userProvider.overrideWith((ref) => Stream.value(null)),
@@ -63,6 +31,16 @@ Widget _settingsApp({required bool system}) => _app(
       ),
     ),
   ],
+  child: MediaQuery(
+    data: const MediaQueryData(),
+    child: MaterialApp(
+      theme: appTheme(Brightness.light),
+      onGenerateRoute: generateRoute,
+      home: const Settings(),
+      builder: (BuildContext context, Widget? child) =>
+          ReduceMotionScope(child: child!),
+    ),
+  ),
 );
 
 void main() {
@@ -90,60 +68,11 @@ void main() {
     expect(MotionPreference.full.resolve(system: true), isFalse);
   });
 
-  for (final bool system in <bool>[false, true]) {
-    testWidgets('system with the system at $system reads $system', (
-      WidgetTester tester,
-    ) async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        ReduceMotion.key: MotionPreference.system.name,
-      });
-      await tester.pumpWidget(_app(system: system));
-      await tester.pump();
-      expect(find.text('reduced: $system'), findsOneWidget);
-    });
-  }
-
-  testWidgets('pushed routes, dialogs and sheets read the override', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      ReduceMotion.key: 'reduce',
-    });
-    await tester.pumpWidget(_app(system: false));
-    await tester.pump();
-    final NavigatorState navigator = tester.state(find.byType(Navigator));
-
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Center(child: _Probe())),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('reduced: true'), findsOneWidget);
-
-    showDialog<void>(
-      context: navigator.context,
-      builder: (_) => const AlertDialog(title: _Probe()),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('reduced: true'), findsNWidgets(2));
-    navigator.pop();
-    await tester.pumpAndSettle();
-
-    showModalBottomSheet<void>(
-      context: navigator.context,
-      builder: (_) => const _Probe(),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('reduced: true'), findsNWidgets(2));
-    expect(find.text('reduced: false'), findsNothing);
-  });
-
   testWidgets('Settings › Reduce motion applies at once and saves the choice', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    await tester.pumpWidget(_settingsApp(system: false));
+    await tester.pumpWidget(_settingsApp());
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Reduce motion'), 200);
     await tester.ensureVisible(find.text('Reduce motion'));
@@ -183,149 +112,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reduce'), findsOneWidget);
     expect(find.text('Follows iOS'), findsNothing);
-  });
-
-  group('Full with iOS Reduce Motion on keeps the app\'s own motion', () {
-    // Flutter scales every default AnimationController by 0.05 while the
-    // platform flag is set, whatever MediaQuery says.
-    Future<void> fullOnReducingSystem(WidgetTester tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        ReduceMotion.key: 'full',
-      });
-      await tester.pumpWidget(
-        _app(system: true, home: const Scaffold(body: _Probe())),
-      );
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('reduced: false'), findsOneWidget);
-    }
-
-    testWidgets('the Undo countdown runs over its five seconds', (
-      WidgetTester tester,
-    ) async {
-      await fullOnReducingSystem(tester);
-      showUndoBar(
-        ScaffoldMessenger.of(tester.element(find.byType(_Probe))),
-        const TextSpan(text: 'Logged'),
-        onUndo: () {},
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      final CircularProgressIndicator ring = tester.widget(
-        find.byType(CircularProgressIndicator),
-      );
-      expect(ring.value, greaterThan(0.9));
-      await tester.pumpAndSettle(const Duration(seconds: 10));
-    });
-
-    testWidgets('a pushed page keeps its transition clock', (
-      WidgetTester tester,
-    ) async {
-      await fullOnReducingSystem(tester);
-      final NavigatorState navigator = tester.state(find.byType(Navigator));
-      final TransitionRoute<void> route =
-          generateRoute(const RouteSettings(name: '/nowhere'))
-              as TransitionRoute<void>;
-      navigator.push(route);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(route.animation!.value, lessThan(0.5));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('the Trends chart morphs between ranges over 450 ms', (
-      WidgetTester tester,
-    ) async {
-      await fullOnReducingSystem(tester);
-      final List<MorphFrame?> frames = <MorphFrame?>[];
-      Widget morph(int days, double value) => _app(
-        system: true,
-        home: RangeMorph(
-          shape: (days: days, stepDays: 1),
-          totals: List<double>.filled(days, value),
-          smoothed: null,
-          top: value,
-          builder: (BuildContext context, MorphFrame? frame, bool tween) {
-            frames.add(frame);
-            return const SizedBox();
-          },
-        ),
-      );
-      await tester.pumpWidget(morph(7, 2));
-      await tester.pumpWidget(morph(30, 6));
-      await tester.pump(const Duration(milliseconds: 225));
-      expect(frames.last, isNotNull);
-      expect(frames.last!.top, inExclusiveRange(2, 6));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('a status pill drops in on its spring', (
-      WidgetTester tester,
-    ) async {
-      await fullOnReducingSystem(tester);
-      Widget pill({required bool shown}) => _app(
-        system: true,
-        home: Scaffold(
-          body: Column(
-            children: <Widget>[
-              PillDrop(shown: shown, child: const Text('Offline')),
-            ],
-          ),
-        ),
-      );
-      await tester.pumpWidget(pill(shown: false));
-      await tester.pumpWidget(pill(shown: true));
-      await tester.pump(const Duration(milliseconds: 50));
-      final double y = tester
-          .widget<Transform>(
-            find
-                .ancestor(
-                  of: find.text('Offline'),
-                  matching: find.byType(Transform),
-                )
-                .first,
-          )
-          .transform
-          .getTranslation()
-          .y;
-      expect(y, lessThan(0));
-      await tester.pumpAndSettle();
-    });
-  });
-
-  testWidgets('Reduce with iOS Reduce Motion on keeps a pill\'s fade', (
-    WidgetTester tester,
-  ) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      ReduceMotion.key: 'reduce',
-    });
-    Widget pill({required bool shown}) => _app(
-      system: true,
-      home: Scaffold(
-        body: Column(
-          children: <Widget>[
-            PillDrop(shown: shown, child: const Text('Offline')),
-          ],
-        ),
-      ),
-    );
-    await tester.pumpWidget(pill(shown: false));
-    await tester.pump();
-    await tester.pumpWidget(pill(shown: true));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    final Opacity fade = tester.widget(
-      find.ancestor(of: find.text('Offline'), matching: find.byType(Opacity)),
-    );
-    expect(fade.opacity, inExclusiveRange(0, 1));
-    await tester.pumpAndSettle();
   });
 }

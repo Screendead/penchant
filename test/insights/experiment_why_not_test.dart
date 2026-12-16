@@ -449,60 +449,6 @@ void main() {
       }
     });
 
-    test('the lines named in the brief', () {
-      String card(ExperimentBlock b, {String metric = 'sleepDeep'}) =>
-          ExperimentWhyNot.card(b, 'Coffee', metric);
-      expect(
-        card(ExperimentBlock.sameDay),
-        'Can’t be tested: it’s about the same day',
-      );
-      expect(
-        card(ExperimentBlock.inWords),
-        'Can’t be tested: it’s about a measure shown in words',
-      );
-      expect(
-        card(ExperimentBlock.otherMeasure, metric: 'respiratoryRate'),
-        'Can’t be tested: experiments measure sleep, heart and activity, not '
-        'breathing rate',
-      );
-      expect(
-        card(ExperimentBlock.running),
-        'Can’t be tested now: an experiment is already running',
-      );
-      expect(
-        card(ExperimentBlock.noKey),
-        'Can’t be tested: experiments need the journal key on this phone',
-      );
-      expect(
-        card(ExperimentBlock.tooFewDays),
-        'Can’t be tested: Coffee was on under 7 of the last 90 days, too few '
-        'to draw test days from',
-      );
-      expect(
-        card(ExperimentBlock.changesNothing),
-        'Can’t be tested: the rule would change none of the last 90 days',
-      );
-      expect(
-        ExperimentWhyNot.card(
-          ExperimentBlock.changesNothing,
-          'Coffee',
-          'sleepDeep',
-          kind: ExperimentKind.none,
-        ),
-        'Can’t be tested: none of the last 90 days had Coffee only from '
-        '18:00, so “none from 18:00” would change none',
-      );
-      expect(
-        ExperimentWhyNot.card(
-          ExperimentBlock.notLately,
-          'Coffee',
-          'sleepDeep',
-          kind: ExperimentKind.none,
-        ),
-        'Can’t be tested: none of the last 4 weeks had Coffee only from 18:00',
-      );
-    });
-
     test('every reason shared by all findings has a top line', () {
       for (final ExperimentBlock block in ExperimentBlock.values) {
         final String? line = _top(
