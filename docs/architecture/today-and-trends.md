@@ -189,7 +189,9 @@ so an untouched new entry is logged at the moment of saving, to the second. The 
 **What's still in you** (`lib/body_load/`, a Settings › Preview switch, off by default; `preview.inYourSystem` and the
 bedtime `preview.inYourSystem.bed` in shared_preferences, kept across sign-out). While it is on, today's dial gets
 `DayDial.underlay`, a `BodyLoadBand`: for each unarchived habit with a strength, a translucent band in its colour inside
-the rim (radius 119 inward, at most 17 units, on its own scale per habit), the fast clearer's extent stronger, the slow
+the rim, on its own scale per habit: caffeine from radius 119 inward, at most 17 units, and alcohol in its own lane
+from 101 inward, at most 14, under the beads, so the two never overlap (`bandLayoutProvider`; `BandLayout.shared` puts
+both in the caffeine lane, kept for the render test's comparison), the fast clearer's extent stronger, the slow
 one's lighter beyond it, the middle as a line, and the hours still to come at half strength. It sweeps in from 00 over
 1.4 s, or fades in 150 ms under reduce motion; it takes no taps and says nothing to a screen reader, so with the switch
 off the dial is unchanged. `BodyLoadLines` under `DayLine` gives one line per habit with some still in you, opening a

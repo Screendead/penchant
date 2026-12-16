@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/body_load/body_load.dart';
 import 'package:tracker/body_load/body_load_day.dart';
@@ -9,11 +10,15 @@ import 'package:tracker/data/dial_layout.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 
-// Where the band sits, in the dial's 320-unit face: it grows inward from
-// just inside the rim's session arcs, under the beads.
+// Where the bands sit, in the dial's 320-unit face: caffeine grows inward
+// from just inside the rim's session arcs; alcohol has its own lane inside
+// that, under the beads, so the two never overlap. Shared puts both in the
+// caffeine lane.
 abstract final class LoadBand {
   static const double base = 119;
   static const double depth = 17;
+  static const double innerBase = 101;
+  static const double innerDepth = 14;
   // The full scale never shrinks below these, so a single small cup does
   // not fill the band.
   static const double caffeineScale = 120;
@@ -23,15 +28,28 @@ abstract final class LoadBand {
   static const double ahead = 0.5;
 }
 
+enum BandLayout { rings, shared }
+
+/// Lets a render show the shared lane beside the rings.
+final Provider<BandLayout> bandLayoutProvider = Provider<BandLayout>(
+  (Ref ref) => BandLayout.rings,
+);
+
 /// Today's caffeine and alcohol on the Day Dial: per habit, a translucent
 /// band in its colour whose depth is the amount still in the body, the slow
 /// clearer's extent lighter beyond the fast one's and the middle clearer
 /// drawn as a line. It sweeps in from midnight; under reduce motion it fades.
 class BodyLoadBand extends StatefulWidget {
-  const BodyLoadBand({super.key, required this.loads, required this.today});
+  const BodyLoadBand({
+    super.key,
+    required this.loads,
+    required this.today,
+    this.layout = BandLayout.rings,
+  });
 
   final List<HabitLoad> loads;
   final DateTime today;
+  final BandLayout layout;
 
   @override
   State<BodyLoadBand> createState() => _BodyLoadBandState();
@@ -97,6 +115,7 @@ class _BodyLoadBandState extends State<BodyLoadBand>
                 painter: _BandPainter(
                   loads: widget.loads,
                   today: widget.today,
+                  layout: widget.layout,
                   now: clock.now(),
                   colours: <Color>[
                     for (final HabitLoad l in widget.loads)
@@ -118,6 +137,7 @@ class _BandPainter extends CustomPainter {
   _BandPainter({
     required this.loads,
     required this.today,
+    required this.layout,
     required this.now,
     required this.colours,
     required this.reveal,
@@ -126,6 +146,7 @@ class _BandPainter extends CustomPainter {
 
   final List<HabitLoad> loads;
   final DateTime today;
+  final BandLayout layout;
   final DateTime now;
   final List<Color> colours;
   final double reveal;
@@ -143,6 +164,10 @@ class _BandPainter extends CustomPainter {
     for (int i = 0; i < loads.length; i++) {
       final HabitLoad load = loads[i];
       final LoadCurve curve = load.curve;
+      final bool inner =
+          layout == BandLayout.rings && load.kind == LoadKind.alcohol;
+      final double base = inner ? LoadBand.innerBase : LoadBand.base;
+      final double lane = inner ? LoadBand.innerDepth : LoadBand.depth;
       final int offset = today.difference(curve.from).inMinutes;
       final double full = max(
         curve.slow.skip(offset).take(minutesPerDay).fold(0, max),
@@ -151,7 +176,7 @@ class _BandPainter extends CustomPainter {
             : LoadBand.alcoholScale,
       );
       double depth(List<double> series, int minute) =>
-          LoadBand.depth *
+          lane *
           min(1, series[(offset + minute).clamp(0, series.length - 1)] / full);
       for (final (int from, int to, double share) in <(int, int, double)>[
         (0, min(nowMinute, end), 1),
@@ -160,9 +185,33 @@ class _BandPainter extends CustomPainter {
         if (to <= from) continue;
         final Color c = colours[i];
         final double a = opacity * share;
-        _area(canvas, from, to, (int m) => depth(curve.slow, m), c, 0.16 * a);
-        _area(canvas, from, to, (int m) => depth(curve.fast, m), c, 0.26 * a);
-        _line(canvas, from, to, (int m) => depth(curve.middle, m), c, 0.9 * a);
+        _area(
+          canvas,
+          base,
+          from,
+          to,
+          (int m) => depth(curve.slow, m),
+          c,
+          0.16 * a,
+        );
+        _area(
+          canvas,
+          base,
+          from,
+          to,
+          (int m) => depth(curve.fast, m),
+          c,
+          0.26 * a,
+        );
+        _line(
+          canvas,
+          base,
+          from,
+          to,
+          (int m) => depth(curve.middle, m),
+          c,
+          0.9 * a,
+        );
       }
     }
     canvas.restore();
@@ -181,6 +230,7 @@ class _BandPainter extends CustomPainter {
 
   void _area(
     Canvas canvas,
+    double base,
     int from,
     int to,
     double Function(int) depth,
@@ -192,18 +242,15 @@ class _BandPainter extends CustomPainter {
     final Path path = Path();
     final double a0 = dialAngle(from.toDouble());
     final double a1 = dialAngle(to.toDouble());
-    path.moveTo(LoadBand.base * cos(a0), LoadBand.base * sin(a0));
+    path.moveTo(base * cos(a0), base * sin(a0));
     path.arcTo(
-      Rect.fromCircle(center: Offset.zero, radius: LoadBand.base),
+      Rect.fromCircle(center: Offset.zero, radius: base),
       a0,
       a1 - a0,
       false,
     );
     for (final int m in ms.reversed) {
-      final Offset p = dialPoint(
-        dialAngle(m.toDouble()),
-        LoadBand.base - depth(m),
-      );
+      final Offset p = dialPoint(dialAngle(m.toDouble()), base - depth(m));
       path.lineTo(p.dx, p.dy);
     }
     path.close();
@@ -215,6 +262,7 @@ class _BandPainter extends CustomPainter {
 
   void _line(
     Canvas canvas,
+    double base,
     int from,
     int to,
     double Function(int) depth,
@@ -229,7 +277,7 @@ class _BandPainter extends CustomPainter {
         drawing = false;
         continue;
       }
-      final Offset p = dialPoint(dialAngle(m.toDouble()), LoadBand.base - d);
+      final Offset p = dialPoint(dialAngle(m.toDouble()), base - d);
       if (drawing) {
         path.lineTo(p.dx, p.dy);
       } else {
@@ -251,6 +299,7 @@ class _BandPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BandPainter old) =>
       old.loads != loads ||
+      old.layout != layout ||
       old.reveal != reveal ||
       old.opacity != opacity ||
       old.now.minute != now.minute ||

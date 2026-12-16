@@ -1,6 +1,8 @@
 // What's still in you, on a synthetic day: stills of Today, its sheet and the
 // Preview switch in Paper light and dark, Terminal, larger text and 320 pt,
-// and the demo's scenes captured every 16 ms for tools/in-your-system-video.sh:
+// Today with the bands in their own rings and in one shared lane, side by side
+// (today-<layout>-<look>.png), and the demo's scenes captured every 16 ms for
+// tools/in-your-system-video.sh:
 //   flutter test test/in_your_system_frames_render_test.dart --dart-define=RENDER_DIR=<dir>
 // Stills go to <dir>/<name>.png, each scene to <dir>/<scene>/frame-NNN.png.
 @Tags(<String>['render'])
@@ -22,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/body_load/body_load_band.dart';
 import 'package:tracker/body_load/body_load_preview.dart';
 import 'package:tracker/body_load/body_load_settings.dart';
 import 'package:tracker/data/habit_strength.dart';
@@ -232,6 +235,7 @@ Future<GlobalKey> _pump(
   required _Look look,
   bool on = true,
   bool reduced = false,
+  BandLayout layout = BandLayout.rings,
 }) async {
   debugDisableShadows = false;
   addTearDown(() => debugDisableShadows = true);
@@ -248,7 +252,10 @@ Future<GlobalKey> _pump(
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
-      overrides: _overrides(),
+      overrides: <Override>[
+        ..._overrides(),
+        bandLayoutProvider.overrideWithValue(layout),
+      ],
       child: RepaintBoundary(
         key: frame,
         child: MediaQuery(
@@ -382,6 +389,25 @@ void main() {
         await _still(tester, frame, 'settings-${look.name}');
       });
     }, skip: _dir.isEmpty);
+  }
+
+  for (final BandLayout layout in BandLayout.values) {
+    for (final _Look look in _looks.take(3)) {
+      testWidgets('Today, ${layout.name} bands, ${look.name}', (
+        WidgetTester tester,
+      ) async {
+        await withClock(Clock.fixed(_now), () async {
+          final GlobalKey frame = await _pump(
+            tester,
+            _todayPage,
+            look: look,
+            layout: layout,
+          );
+          expect(tester.takeException(), isNull);
+          await _still(tester, frame, 'today-${layout.name}-${look.name}');
+        });
+      }, skip: _dir.isEmpty);
+    }
   }
 
   testWidgets('Today under reduce motion, the band fades in', (

@@ -834,7 +834,11 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
                   shadeFromMinute: shadeFrom,
                   onSwipe: (int days) => _selectDay(addDays(day, days)),
                   underlay: day == today && loads != null && loads.isNotEmpty
-                      ? BodyLoadBand(loads: loads, today: today)
+                      ? BodyLoadBand(
+                          loads: loads,
+                          today: today,
+                          layout: ref.watch(bandLayoutProvider),
+                        )
                       : null,
                 ),
               ),
