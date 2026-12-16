@@ -26,7 +26,7 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/insights/daily_series.dart'
-    show DailyHabitSeries, HabitUse;
+    show DailyHabitSeries, HabitUse, daysFrom;
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/links/link_copy.dart';
 import 'package:tracker/insights/links/link_streams.dart';
@@ -87,6 +87,26 @@ SyntheticPerson _person() {
 
 final SyntheticPerson _made = _person();
 
+// Sleep onsets, so the last-meal comparison runs, and State of Mind logs from
+// outside Penchant that are also less pleasant the day after Wine, so the
+// card says the page's own finding agrees.
+List<DailyOutcome> _health() {
+  final Random r = Random(3);
+  final DailyHabitSeries habits = DailyHabitSeries.fromUses(_made.uses);
+  return <DailyOutcome>[
+    for (final night in nights(_made, r))
+      DailyOutcome(night.date, night.metricId, night.value),
+    for (final DateTime d in daysFrom(personStart, _made.through))
+      DailyOutcome(
+        d,
+        HealthMetric.moodValence.id,
+        0.2 +
+            0.15 * normal(r) -
+            (habits.lateDayTotal('wine', addDays(d, -1)) > 0 ? 0.3 : 0),
+      ),
+  ];
+}
+
 final List<Vice> _vices = <Vice>[
   fakeVice('coffee', name: 'Coffee'),
   fakeVice('wine', name: 'Wine', unit: Unit.drink),
@@ -144,12 +164,7 @@ void main() {
           ProviderScope(
             overrides: <Override>[
               ...insightsOverrides(
-                health: FakeHealthSource(
-                  read: HealthValues(<DailyOutcome>[
-                    for (final night in nights(_made, Random(3)))
-                      DailyOutcome(night.date, night.metricId, night.value),
-                  ]),
-                ),
+                health: FakeHealthSource(read: HealthValues(_health())),
                 vices: AsyncData<List<Vice>>(_vices),
                 activities: AsyncData<List<ViceActivity>>(_journal),
                 today: addDays(_made.through, 1),
@@ -231,6 +246,19 @@ void main() {
           await walk(scene);
         } else {
           await walk(scene, until: _whyNot);
+        }
+        if (journalOnly) {
+          // What the run left out for want of Health, at the page's end.
+          await tester.ensureVisible(_whyNot);
+          await tester.pumpAndSettle();
+          await tester.tap(_whyNot);
+          await tester.pumpAndSettle();
+          final ScrollPosition position = tester
+              .state<ScrollableState>(find.byType(Scrollable).last)
+              .position;
+          position.jumpTo(position.maxScrollExtent);
+          await tester.pumpAndSettle();
+          await shot('$scene-needs');
         }
         expect(tester.takeException(), isNull);
       }, skip: _dir.isEmpty);

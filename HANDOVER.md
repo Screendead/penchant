@@ -1532,9 +1532,10 @@ Health values, the tests that hold the page's family still and keep a link from 
 experiments, and all eighteen comparisons (five of mood, ten of food, training and weight, three of urges and
 check-ins). With no link anywhere the family shows any card to 9.0% of 200 made-up people and 7.2% of 1,000,
 against its line of one in ten. Next: merge once CI passes, install, and Jack reads the section with the switch on.
-Left open (the contract's section 9; none makes a false card): a prompt answered with the phone in hand for the
-first glass can pass as a drawn moment before that use; the one-column weekday hold shrinks a weekly habit's
-day-after difference a little; the simulations add minutes to `flutter test` in CI.
+Left open (the contract's section 9): a prompt answered with the phone in hand for the first glass can pass as a
+drawn moment before that use, which is unmeasured and could bias "mood before a use" on a real journal; the
+one-column weekday hold shrinks a weekly habit's day-after difference a little (towards nothing); the simulations
+add about two and a half minutes to `flutter test` in CI.
 
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source
 `docs/pitch/round-31/`). All answered by Jack on 2026-12-15 and merged: the year look-back (#477), the dial's minute

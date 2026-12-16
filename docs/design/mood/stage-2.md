@@ -140,8 +140,9 @@ Rules every comparison keeps:
    comparisons of 5.2 hold a level for each weekday instead of the one column: where the feature itself has a week
    in it (sessions on set days) the one column shrinks the difference and overstates its error
    (`stage-2-body.md` 1.1). Both sides must then be found within the same weekdays, else `LinkRefusal.entangled`
-   before fitting. The one column still errs only towards nothing, so it makes no false card where it remains
-   (`urge.before.day`, `checkIn.before.use`, the day-after comparisons).
+   before fitting. Where the one column remains (`urge.before.day`, `checkIn.before.use`, the day-after
+   comparisons) the same arithmetic says it errs towards nothing; that is measured for `food.after.energy` and
+   inferred for the rest (section 9).
 5. **Gates**: `gates.minDays` (21) rows, `gates.minExposedDays` and `gates.minUnexposedDays` (7) each side, 10
    residual days beyond the model's columns, else `LinkRefusal.tooFewDays`. A stream is judged at all only with 14
    days holding a value (above 0 for an amount).
@@ -332,12 +333,15 @@ then fix the comparison (its design, never the bound or the line). The same file
 `test/insights/links/link_cards_render_test.dart` draws the page from a made-up person with a link planted for each
 piece, through these comparisons, to PNGs.
 
-Left open, none of which makes a false card:
-- A prompt drawn within the hour and answered with the phone in hand for the first glass passes as a drawn moment
-  and can be the only log before that use (`mood.before.moment`). Closing it needs a margin before the use or a
-  narrower `drawnMomentWindow`; nothing in the made-up person can measure it.
+Left open:
+- **Unmeasured, and it can bias `mood.before.moment`.** A prompt drawn within the hour and answered with the phone
+  in hand for the first glass passes as a drawn moment and can be the only log before that use: a moment selected
+  on the use, which on a real journal could make a card where there is no link. Closing it needs a margin before
+  the use or a narrower `drawnMomentWindow`. The made-up person's feeling at such a moment is drawn like any other,
+  so no simulation here measures it.
 - That no moment after a use that day stands for "that hour otherwise" rests on argument, not measurement.
-- The day-after comparisons, `urge.before.day` and `checkIn.before.use` hold the week as one column, which shrinks
-  a weekly habit's difference a little (273 of a planted 300 kcal for Wine). A second condition, the habit's usual
-  on the weekday before, is the likely remedy and is untried.
+- The comparisons that hold the week as one column shrink a weekly habit's difference a little. Measured for
+  `food.after.energy` only (273 of a planted 300 kcal for Wine); for the other day-after comparisons,
+  `urge.before.day` and `checkIn.before.use` it is inferred from the same arithmetic, not measured. It errs towards
+  nothing. A second condition, the habit's usual on the weekday before, is the likely remedy and is untried.
 - The simulations are the larger part of the family's test time (section 4 says why each exists).
