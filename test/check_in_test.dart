@@ -438,23 +438,30 @@ void main() {
       return (writes, scheduler);
     }
 
-    testWidgets('one tap answers and Undo deletes it', (
-      WidgetTester tester,
-    ) async {
-      final (FakeTrackerWrites writes, FakeCheckInScheduler scheduler) =
-          await pump(tester);
-      await tester.tap(find.byKey(CheckInSheet.keyFor(0)));
-      await tester.pumpAndSettle();
-      final Write write = writes.writes.single;
-      expect(write.op, 'recordCheckIn');
-      expect(write.id, 'abc');
-      expect(write.fields['strength'], 0);
-      expect(write.fields['answeredVia'], 'sheet');
-      expect(scheduler.withdrawn, <String>['abc']);
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(writes.writes.last.op, 'deleteCheckIn');
-    });
+    testWidgets(
+      'one tap answers, reachable and labelled, and Undo deletes it',
+      (WidgetTester tester) async {
+        final (FakeTrackerWrites writes, FakeCheckInScheduler scheduler) =
+            await pump(tester);
+        expect(find.bySemanticsLabel('0, no urge'), findsOneWidget);
+        for (int n = 0; n <= 5; n++) {
+          final Size size = tester.getSize(find.byKey(CheckInSheet.keyFor(n)));
+          expect(size.height, greaterThanOrEqualTo(44));
+          expect(size.width, greaterThanOrEqualTo(44));
+        }
+        await tester.tap(find.byKey(CheckInSheet.keyFor(0)));
+        await tester.pumpAndSettle();
+        final Write write = writes.writes.single;
+        expect(write.op, 'recordCheckIn');
+        expect(write.id, 'abc');
+        expect(write.fields['strength'], 0);
+        expect(write.fields['answeredVia'], 'sheet');
+        expect(scheduler.withdrawn, <String>['abc']);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(writes.writes.last.op, 'deleteCheckIn');
+      },
+    );
 
     testWidgets('without the journal key nothing is written', (
       WidgetTester tester,
