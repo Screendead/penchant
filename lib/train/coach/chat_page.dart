@@ -96,11 +96,14 @@ class CoachTurns extends Notifier<CoachTurnView> {
   bool canStart() => !state.busy && !ref.read(proactiveCoachProvider).running;
 
   Future<TalkResult?> run(TurnAsk ask, {CoachTrigger? retryOf}) async {
-    ref.read(proactiveCoachProvider.notifier).clearFailure();
+    final ProactiveCoach proactive = ref.read(proactiveCoachProvider.notifier)
+      ..clearFailure();
     state = CoachTurnView(asking: ask);
+    final CoachState? written = await proactive.closeDays();
+    if (!ref.mounted) return null;
     final TalkResult result = await ref
         .read(coachTalkProvider)
-        .turn(ask, retryOf: retryOf);
+        .turn(ask, retryOf: retryOf, written: written);
     if (!ref.mounted) return result;
     state = CoachTurnView(
       failure: result.failure,

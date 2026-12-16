@@ -407,13 +407,18 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     if (next != null && ref.mounted) await open(tapped: next);
   }
 
-  /// Closes the days since the last open, so that what Today says is owed is
-  /// true, with nothing sent to the coach: no turn, and no contact with it.
-  Future<void> closeDays() async {
-    if (_opening || _closing) return;
+  /// Closes the days since the last open and records Health's new workouts,
+  /// so that what Today says is owed is true, with nothing sent to the
+  /// coach: no turn, and no contact with it. Also runs before each turn the
+  /// person starts: a workout that reached Health while the app stayed open
+  /// is otherwise missing from what the coach is told. The state it wrote,
+  /// or null when it wrote none.
+  Future<CoachState?> closeDays() async {
+    if (_opening || _closing) return null;
     _closing = true;
+    CoachState? written;
     try {
-      await _open(null, false, contact: false);
+      written = await _open(null, false, contact: false);
     } catch (e, stack) {
       reportError(e, stack, context: 'while closing the coach’s days');
     } finally {
@@ -423,37 +428,38 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     if ((tapped != null || _openNext) && ref.mounted) {
       _waitingTap = null;
       _openNext = false;
-      await open(tapped: tapped);
+      unawaited(open(tapped: tapped));
     }
+    return written;
   }
 
-  Future<void> _open(
+  Future<CoachState?> _open(
     CoachTrigger? tapped,
     bool ask, {
     bool contact = true,
   }) async {
     final String? uid = ref.read(userProvider).value?.uid;
-    if (uid == null) return;
+    if (uid == null) return null;
     final CoachState? read = await settledValue<CoachState?>(
       ref,
       coachStateProvider,
     );
-    if (read == null || !read.writable || !ref.mounted) return;
+    if (read == null || !read.writable || !ref.mounted) return null;
     final TrainingProfile? profile = await settledValue<TrainingProfile?>(
       ref,
       trainingProfileProvider,
     );
-    if (profile == null || !ref.mounted) return;
+    if (profile == null || !ref.mounted) return null;
     final List<SessionLog>? logs = await settledValue(
       ref,
       everySessionLogProvider,
     );
-    if (logs == null || !ref.mounted) return;
+    if (logs == null || !ref.mounted) return null;
     final CoachStore store;
     try {
       store = ref.read(coachStoreProvider);
     } catch (_) {
-      return;
+      return null;
     }
     final List<StoredMessage> stored =
         await settledValue(ref, coachMessagesProvider) ??
@@ -514,10 +520,10 @@ class ProactiveCoach extends Notifier<ProactiveView> {
           return e.state;
         });
       } on CoachStateRefused {
-        return;
+        return null;
       } catch (e, stack) {
         reportError(e, stack, context: 'while closing the coach’s days');
-        return;
+        return null;
       }
     }
     for (final MedalAward m in fresh) {
@@ -538,7 +544,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
 
     // Read again after the waits above: a turn that went meanwhile, the
     // debrief's included, may be the one that answers these occasions.
-    if (turn == null || !ref.mounted || _turnTaken(talk)) return;
+    if (turn == null || !ref.mounted || _turnTaken(talk)) return written;
     state = ProactiveView(running: true, ask: turn.ask);
     TalkResult result;
     try {
@@ -547,13 +553,14 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       reportError(e, stack, context: 'while the coach opened a turn');
       result = const TalkResult.failed(TalkFailure.other);
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted) return written;
     if (result.ok) {
       state = const ProactiveView();
     } else {
       _failed++;
       state = ProactiveView(ask: turn.ask, failure: result.failure);
     }
+    return written;
   }
 
   // A turn is in flight, or the debrief is waiting to ask for one.
