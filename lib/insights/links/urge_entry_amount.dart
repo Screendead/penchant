@@ -1,7 +1,8 @@
 // `urge.entry.amount`: a habit's day total on days when the urge noted at
-// its entries ran above the person's usual, against the other days with an
-// urge on an entry (docs/design/mood/stage-2.md, section 5.3). The urge is
-// the input and the day's total the response.
+// its first entry ran above the person's usual, against the other days with
+// an urge on an entry (docs/design/mood/stage-2.md, section 5.3, as
+// stage-2-urges.md changes it). The urge is the input and the day's total
+// the response.
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/limits.dart';
@@ -19,9 +20,15 @@ const String urgeEntryAmountId = 'urge.entry.amount';
 /// other days' mean total.
 const double urgeEntryAmountFloor = 0.2;
 
-/// For each habit, its day total on the days whose mean urge at its entries
-/// is above the person's median of such days, against its total on the other
-/// days with an urge on an entry.
+/// For each habit, its day total on the days whose first entry with an urge
+/// put it above the person's median of such days, against its total on the
+/// other days with an urge on an entry.
+///
+/// One entry's urge stands for the day, the earliest with one, and never the
+/// mean over the day's entries: a mean of more entries sits closer to the
+/// person's average, so which side of the median it falls depends on how
+/// many entries the day has, and that count is the total being compared. A
+/// day holding a caught-up entry has no known first one and is left out.
 ///
 /// The rows are the days of the habit's span holding an entry of it with an
 /// urge. Held fixed beside the urge: the habit's usual total on that weekday
@@ -29,23 +36,24 @@ const double urgeEntryAmountFloor = 0.2;
 /// period and the day before's total.
 List<Link> urgeEntryAmount(LinkContext c) {
   final DateTime last = startOfDay(c.through);
-  final Map<String, Map<DateTime, List<int>>> urges =
-      <String, Map<DateTime, List<int>>>{};
-  for (final HabitUse u in c.uses) {
-    final int? urge = u.urge;
-    if (urge == null || u.amount <= 0 || u.day.isAfter(last)) continue;
-    urges
-        .putIfAbsent(u.habitId, () => <DateTime, List<int>>{})
-        .putIfAbsent(u.day, () => <int>[])
-        .add(urge);
+  final Map<String, Map<DateTime, HabitUse>> first =
+      <String, Map<DateTime, HabitUse>>{};
+  for (final HabitUse u in timedUses(c.uses)) {
+    if (u.urge == null || u.amount <= 0 || u.day.isAfter(last)) continue;
+    final Map<DateTime, HabitUse> days = first.putIfAbsent(
+      u.habitId,
+      () => <DateTime, HabitUse>{},
+    );
+    final HabitUse? earlier = days[u.day];
+    if (earlier == null || u.at.isBefore(earlier.at)) days[u.day] = u;
   }
   return <Link>[
     for (final String id in c.habitIds)
-      _habit(id, urges[id] ?? const <DateTime, List<int>>{}, c),
+      _habit(id, first[id] ?? const <DateTime, HabitUse>{}, c),
   ];
 }
 
-Link _habit(String id, Map<DateTime, List<int>> urges, LinkContext c) {
+Link _habit(String id, Map<DateTime, HabitUse> first, LinkContext c) {
   final DailyHabitSeries habits = c.habits;
   double total(DateTime day) => habits.lateDayTotal(id, day);
 
@@ -61,11 +69,10 @@ Link _habit(String id, Map<DateTime, List<int>> urges, LinkContext c) {
     usual = usualByWeekday(<DateTime, double>{
       for (final DateTime d in whole) d: total(d),
     });
-    days.addAll(whole.where(urges.containsKey));
+    days.addAll(whole.where(first.containsKey));
   }
   final List<double> urge = <double>[
-    for (final DateTime d in days)
-      mean(<double>[for (final int u in urges[d]!) u.toDouble()]),
+    for (final DateTime d in days) first[d]!.urge!.toDouble(),
   ];
   final double cut = urge.isEmpty ? 0 : median(urge);
   final UrgeRows rows = (
@@ -94,13 +101,13 @@ Link _habit(String id, Map<DateTime, List<int>> urges, LinkContext c) {
   );
 }
 
-/// "On days when the urge you noted at Wine ran above your usual, the day
-/// came to 3.1 drinks, against 2.2 on your other days with an urge noted."
-/// Says what goes together, never why.
+/// "On days when the urge at the first Wine entry was above your usual, the
+/// day came to 3.1 drinks, against 2.2 on your other days with an urge
+/// noted." Says what goes together, never why.
 LinkWords urgeEntryAmountWords(Link link, LinkNames names) {
   if (!link.found) {
     return LinkWords(
-      headline: 'The urge noted at entries and ${names.habit}’s day total',
+      headline: 'The urge at the first entry and ${names.habit}’s day total',
       detail: switch (link.refusal) {
         LinkRefusal.tooFewDays => urgeTooFew(
           link,
@@ -114,18 +121,17 @@ LinkWords urgeEntryAmountWords(Link link, LinkNames names) {
     );
   }
   final String locale = names.locale;
-  final double cut = link.figures['cut']!;
   return LinkWords(
     headline:
-        'On days when the urge you noted at ${names.habit} ran above your '
-        'usual, the day came to '
+        'On days when the urge at the first ${names.habit} entry was above '
+        'your usual, the day came to '
         '${urgeAmount(link.figures['higher']!, names.unit, locale)}, against '
         '${urgeNumber(link.figures['other']!, locale)} on your other days '
         'with an urge noted.',
     detail:
         'Over ${urgeCount(link.units, locale)} days with an urge noted on an '
-        'entry, ${urgeCount(link.exposed, locale)} of them above your usual '
-        'of ${urgeNumber(cut, locale)} of $maxUrge. '
+        'entry, ${urgeCount(link.exposed, locale)} of them above your usual, '
+        '${urgeNumber(link.figures['cut']!, locale)} of $maxUrge. '
         '${urgeHeldFixed('the day before’s total')}',
   );
 }

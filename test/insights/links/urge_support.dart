@@ -48,18 +48,20 @@ typedef NullShares = ({double under5, double cards, int tested, int people});
 
 /// On [people] made-up people with no link, each passed through [change]:
 /// the share of [run]'s p-values under 0.05, and the share of people shown a
-/// card once its links are judged as a family.
+/// card once its links are judged as a family. [change] draws from a
+/// generator of its own, so one [seed] gives the same people with it and
+/// without: the two results differ by what was changed and nothing else.
 NullShares nullShares(
   int seed,
   List<Link> Function(LinkContext c) run, {
   SyntheticPerson Function(SyntheticPerson p, Random r)? change,
   int people = 1000,
 }) {
-  final Random r = Random(seed);
+  final Random r = Random(seed), changes = Random(seed + 1);
   int tested = 0, under5 = 0, withCard = 0;
   for (int k = 0; k < people; k++) {
     SyntheticPerson person = syntheticPerson(r);
-    if (change != null) person = change(person, r);
+    if (change != null) person = change(person, changes);
     final List<Link> judged = judgeLinks(run(contextFor(person))).links;
     for (final Link l in judged) {
       if (l.pValue case final double p) {

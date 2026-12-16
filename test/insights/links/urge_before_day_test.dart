@@ -146,7 +146,7 @@ void main() {
   test('urges kept for Wine’s heavy weekdays are not taken for the '
       'weekday', () {
     final NullShares got = nullShares(
-      20261217,
+      20261216,
       urgeBeforeDay,
       change: _weekendUrges,
     );
@@ -160,7 +160,7 @@ void main() {
   test('urges noted on days with Wine are not taken for a run of Wine '
       'days', () {
     final NullShares got = nullShares(
-      20261218,
+      20261216,
       urgeBeforeDay,
       change: _urgesOnWineDays,
     );

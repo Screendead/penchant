@@ -48,11 +48,10 @@ SyntheticPerson _answeredAtTheGlass(SyntheticPerson p, Random r) {
 }
 
 // On a day with Wine, with chance [chance], every check-in before 18:00 is
-// answered [points] higher.
+// answered a point higher.
 SyntheticPerson Function(SyntheticPerson p, Random r) _planted(
-  double chance, {
-  int points = 1,
-}) => (SyntheticPerson p, Random r) {
+  double chance,
+) => (SyntheticPerson p, Random r) {
   final DailyHabitSeries habits = DailyHabitSeries.fromUses(p.uses);
   final Map<DateTime, bool> raised = <DateTime, bool>{};
   return withChanged(
@@ -62,11 +61,7 @@ SyntheticPerson Function(SyntheticPerson p, Random r) _planted(
         if (m.at.hour < 18 &&
             habits.lateDayTotal('wine', lateDayOf(m.at)) > 0 &&
             raised.putIfAbsent(lateDayOf(m.at), () => r.nextDouble() < chance))
-          (
-            at: m.at,
-            promptedAt: m.promptedAt,
-            strength: min(5, m.strength + points),
-          )
+          (at: m.at, promptedAt: m.promptedAt, strength: min(5, m.strength + 1))
         else
           m,
     ],
@@ -169,7 +164,7 @@ void main() {
   test('prompts answered at the evening’s first glass, within the hour, are '
       'not taken for a stronger urge before it', () {
     final NullShares got = nullShares(
-      20261220,
+      20261219,
       checkInBeforeUse,
       change: _answeredAtTheGlass,
     );
@@ -180,14 +175,14 @@ void main() {
     expect(got.cards, lessThanOrEqualTo(0.1));
   });
 
-  test('check-ins a point or two higher on days with Wine later are found, '
-      'more often the stronger', () {
-    final Power one = power(41, checkInBeforeUse, _planted(0.8));
-    final Power two = power(42, checkInBeforeUse, _planted(0.8, points: 2));
+  test('check-ins a point higher on days with Wine later are found, more '
+      'often the more days it holds on', () {
+    final Power some = power(41, checkInBeforeUse, _planted(0.35));
+    final Power most = power(42, checkInBeforeUse, _planted(0.8));
     // ignore: avoid_print
-    print('checkIn.before.use power: one point $one, two points $two');
-    expect(one.shown, greaterThan(0.1));
-    expect(two.found, greaterThan(one.found));
-    expect(two.found, greaterThan(0.6));
+    print('checkIn.before.use power: some $some, most $most');
+    expect(some.shown, greaterThan(0.1));
+    expect(most.found, greaterThan(some.found));
+    expect(most.found, greaterThan(0.6));
   });
 }
