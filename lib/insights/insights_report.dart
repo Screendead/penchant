@@ -19,6 +19,9 @@ import 'package:tracker/insights/habit_follows.dart';
 import 'package:tracker/insights/health_source.dart' as hs;
 import 'package:tracker/insights/hours_after.dart';
 import 'package:tracker/insights/insights_recorder.dart';
+import 'package:tracker/insights/links/link.dart';
+import 'package:tracker/insights/links/link_family.dart';
+import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/measure_shifts.dart';
 import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/places.dart';
@@ -103,6 +106,8 @@ class InsightsInput {
     this.conditions = const <DayCondition>[],
     this.dayTags = const <DayTags>[],
     this.checkIns = const <CheckInAnswer>[],
+    this.streams,
+    this.hasHealth = true,
   });
 
   factory InsightsInput.from({
@@ -119,6 +124,7 @@ class InsightsInput {
     RoughLocation? location,
     List<DayTags> dayTags = const <DayTags>[],
     List<CheckInAnswer> checkIns = const <CheckInAnswer>[],
+    InsightStreams? streams,
   }) {
     final ({DateTime start, DateTime end}) range = insightsRange(today);
     final DateTime unfinished = startOfDay(today);
@@ -154,6 +160,8 @@ class InsightsInput {
       stays: stays,
       dayTags: dayTags,
       checkIns: checkIns,
+      streams: streams,
+      hasHealth: health.isNotEmpty,
       conditions: <DayCondition>[
         cyclePhases(<DateTime>[
           for (final hs.DailyOutcome o in health)
@@ -196,6 +204,15 @@ class InsightsInput {
 
   /// Every answered random check-in that opened.
   final List<CheckInAnswer> checkIns;
+
+  /// What the streams family runs on; null leaves the family out, which is
+  /// every run while the Mood switch is off. Nothing here reaches the page's
+  /// family.
+  final InsightStreams? streams;
+
+  /// Whether Health gave any value. False only on a run the Mood switch let
+  /// through without them.
+  final bool hasHealth;
 }
 
 /// The fewest days with a session a [hs.sessionMetricIds] outcome needs to be
@@ -349,7 +366,13 @@ class InsightsReport {
     this.dayTags = const <HabitDayTags>[],
     this.checkInUrges = const <CheckInUrge>[],
     this.findingCutoff,
+    this.streams,
   });
+
+  /// The streams family, judged apart from everything else here: null when
+  /// the run was given no streams. Nothing outside the Insights page and the
+  /// trace reads it.
+  final StreamsReport? streams;
 
   /// The p-value under which a comparison in [findings]' family passed the
   /// false-discovery step ([falseDiscoveryLine]); null when none did. A
@@ -712,9 +735,27 @@ InsightsReport computeInsights(InsightsInput input) {
   final Set<String> found = <String>{for (final f in shown) f.habitId};
   final List<String> refusedIds =
       refusals.keys.where((id) => !found.contains(id)).toList()..sort();
+  // After everything of the page's family, and reading none of its
+  // p-values: the two families never meet.
+  final StreamsReport? streams = switch (input.streams) {
+    null => null,
+    final InsightStreams given => streamsReport(
+      LinkContext(
+        uses: input.uses,
+        streams: given,
+        outcomes: outcomes,
+        from: input.from,
+        through: addDays(input.through, -1),
+        hasHealth: input.hasHealth,
+        skip: input.archived,
+        conditions: input.conditions,
+      ),
+    ),
+  };
   return insightsStage(
     'judge',
     () => InsightsReport(
+      streams: streams,
       findingCutoff: falseDiscoveryLine(after, alongside: alongside),
       hoursAfterChecks: hours.length,
       floors: floors,
