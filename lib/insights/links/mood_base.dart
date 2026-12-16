@@ -10,6 +10,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/insights/calendar_days.dart' show varyingPeriods;
 import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/insights_recorder.dart' show TraceGate;
+import 'package:tracker/insights/insights_report.dart' show noiseShare;
 import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/links/link_week.dart';
@@ -25,10 +26,6 @@ const String energySubject = 'energy';
 /// compared with anything.
 const int minMoodStreamDays = 14;
 
-/// The share of the person's day-to-day spread in a subject that is its
-/// floor, as for Apple Health's State of Mind (`FloorRule.ownSpread`).
-const double moodFloorShare = 0.5;
-
 /// The fewest days a model must have beyond its columns.
 const int minMoodResidualDays = 10;
 
@@ -43,8 +40,7 @@ class MoodSeries {
   MoodSeries._(this.subject, this.days)
     : floor = days.length < minMoodStreamDays
           ? null
-          : switch (moodFloorShare *
-                sqrt(sampleVariance(days.values.toList()))) {
+          : switch (noiseShare * sqrt(sampleVariance(days.values.toList()))) {
               final double f when f > 1e-9 => f,
               _ => null,
             };
@@ -52,8 +48,9 @@ class MoodSeries {
   final String subject;
   final Map<DateTime, double> days;
 
-  /// Null while the stream has too few days, or the same value on all of
-  /// them: nothing is fitted then.
+  /// Half the standard deviation of the day values, as for Apple Health's
+  /// State of Mind (`FloorRule.ownSpread`). Null while the stream has too
+  /// few days, or the same value on all of them: nothing is fitted then.
   final double? floor;
 
   /// What the subject usually is on each weekday, over every day it has a

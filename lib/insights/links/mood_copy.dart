@@ -47,27 +47,25 @@ String? _streamRefusal(Link l) {
 String _tooFew(
   Link l, {
   required String days,
-  required int need,
   required String withIt,
-  required int needWith,
   required String withoutIt,
   required String noneWithout,
-  int? without,
 }) {
-  final int other = without ?? l.units - l.exposed;
-  if (l.exposed < needWith && needWith >= need) {
-    return 'too few $withIt yet: ${l.exposed} of $needWith';
+  final int without = l.units - l.exposed;
+  if (l.units < _gates.minDays) {
+    return 'too few $days yet: ${l.units} of ${_gates.minDays}';
   }
-  if (l.units < need) return 'too few $days yet: ${l.units} of $need';
-  if (l.exposed < needWith) {
-    return 'too few $withIt yet: ${l.exposed} of $needWith';
+  if (l.exposed < _gates.minExposedDays) {
+    return 'too few $withIt yet: ${l.exposed} of ${_gates.minExposedDays}';
   }
-  if (other == 0) return noneWithout;
-  if (other < _gates.minUnexposedDays) {
-    return 'too few $withoutIt yet: $other of ${_gates.minUnexposedDays}';
+  if (without == 0) return noneWithout;
+  if (without < _gates.minUnexposedDays) {
+    return 'too few $withoutIt yet: $without of ${_gates.minUnexposedDays}';
   }
-  return 'too few days once the rest is held fixed';
+  return _tooFewToHold;
 }
+
+const String _tooFewToHold = 'too few days once the rest is held fixed';
 
 LinkWords moodAfterUseWords(Link l, LinkNames n) {
   if (l.found) {
@@ -86,9 +84,7 @@ LinkWords moodAfterUseWords(Link l, LinkNames n) {
           LinkRefusal.tooFewDays => _tooFew(
             l,
             days: 'days with a mood at a check-in the day after',
-            need: _gates.minDays,
             withIt: 'of them after ${n.habit}',
-            needWith: _gates.minExposedDays,
             withoutIt: 'of them after a day without ${n.habit}',
             noneWithout: 'no days without ${n.habit} to set it against',
           ),
@@ -105,8 +101,8 @@ LinkWords moodAfterAmountWords(Link l, LinkNames n) {
           'day.',
       detail:
           'Over ${l.units} days with ${n.habit} and a mood at a check-in the '
-          'day after, with ${_heldWithHabits(l)} held fixed. The size is from '
-          'one of your lighter days to one of your heavier ones.',
+          'day after, sized between one of your lighter days and one of your '
+          'heavier ones, with ${_heldWithHabits(l)} held fixed.',
     );
   }
   return LinkWords(
@@ -142,9 +138,7 @@ LinkWords moodBeforeDayWords(Link l, LinkNames n) {
           LinkRefusal.tooFewDays => _tooFew(
             l,
             days: 'days with a mood at a check-in on the two days before',
-            need: _gates.minDays,
             withIt: 'of them with ${n.habit}',
-            needWith: _gates.minExposedDays,
             withoutIt: 'of them without ${n.habit}',
             noneWithout: 'no days without ${n.habit} to set it against',
           ),
@@ -161,25 +155,24 @@ String _against(Link l, LinkNames n) {
       '${other == 1 ? 'day' : 'days'} with no ${n.habit} around them';
 }
 
-String _momentRefusal(Link l, LinkNames n, {required String withIt}) =>
-    _streamRefusal(l) ??
-    switch (l.refusal) {
-      LinkRefusal.tooFewDays => _tooFew(
-        l,
-        days: 'days',
-        need: 0,
-        withIt: withIt,
-        needWith: minMomentDays,
-        withoutIt:
-            'other days with a check-in at that time of day and no '
-            '${n.habit} around it',
-        noneWithout:
-            'no other days with a check-in at that time of day and no '
-            '${n.habit} around it',
-        without: _figure(l, otherDaysFigure),
-      ),
-      _ => linkRefusalReason(l, need: minMomentDays),
-    };
+String _heldAtMoments(LinkNames n) =>
+    'the time of day, the weekday, the month and ${n.habit} the day before';
+
+String _momentRefusal(Link l, LinkNames n, {required String withIt}) {
+  if (_streamRefusal(l) case final String stream) return stream;
+  if (l.refusal != LinkRefusal.tooFewDays) {
+    return linkRefusalReason(l, need: minMomentDays);
+  }
+  if (l.exposed < minMomentDays) {
+    return 'too few $withIt yet: ${l.exposed} of $minMomentDays';
+  }
+  final int other = _figure(l, otherDaysFigure);
+  if (other < _gates.minUnexposedDays) {
+    return 'too few other days with a check-in at that time of day and no '
+        '${n.habit} around it yet: $other of ${_gates.minUnexposedDays}';
+  }
+  return _tooFewToHold;
+}
 
 LinkWords moodBeforeMomentWords(Link l, LinkNames n) {
   if (l.found) {
@@ -189,8 +182,7 @@ LinkWords moodBeforeMomentWords(Link l, LinkNames n) {
           '${_atCheckIns(l)} than at that time on other days.',
       detail:
           'Over ${l.exposed} days with a check-in in those hours, against '
-          '${_against(l, n)}, with the time of day, the weekday and the '
-          'month held fixed.',
+          '${_against(l, n)}, with ${_heldAtMoments(n)} held fixed.',
     );
   }
   return LinkWords(
@@ -198,7 +190,7 @@ LinkWords moodBeforeMomentWords(Link l, LinkNames n) {
     detail: _momentRefusal(
       l,
       n,
-      withIt: 'days with a check-in in the 3 hours before ${n.habit}',
+      withIt: 'days with a check-in in the 3 hours before it',
     ),
   );
 }
@@ -213,9 +205,8 @@ LinkWords moodAtEntryWords(Link l, LinkNames n) {
                 'pleasant than at check-ins at that time of day.',
       detail:
           'Over ${l.exposed} days with a feeling logged on ${n.habit}, '
-          'against ${_against(l, n)}, with the time of day, the weekday and '
-          'the month held fixed. It is how you feel as you log it, not which '
-          'came first.',
+          'against ${_against(l, n)}, with ${_heldAtMoments(n)} held fixed. It is '
+          'how you feel as you log it, not which came first.',
     );
   }
   return LinkWords(

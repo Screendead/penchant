@@ -281,6 +281,10 @@ Link _judge(
         <double>[for (final DateTime d in days) at(d).minute.toDouble()],
         <double>[for (final DateTime d in days) series.usual[d.weekday]!],
         <double>[for (final DateTime d in days) usualUse[d.weekday]!],
+        <double>[
+          for (final DateTime d in days)
+            c.habits.lateDayTotal(id, addDays(d, -1)) > 0 ? 1 : 0,
+        ],
       ],
       gates: c.gates,
     ),
