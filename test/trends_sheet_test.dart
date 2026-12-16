@@ -28,8 +28,9 @@ import 'package:tracker/trends/trends_chart.dart';
 import 'package:tracker/trends/trends_day.dart';
 import 'package:tracker/trends/trends_sheet.dart';
 import 'package:tracker/trends/weekday_grid.dart';
-import 'package:tracker/widgets/place_bar.dart';
+import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/day_dial.dart';
+import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
 
@@ -63,7 +64,11 @@ void _usePhone(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-Future<void> _pump(WidgetTester tester, List<ViceActivity> activities) async {
+Future<void> _pump(
+  WidgetTester tester,
+  List<ViceActivity> activities, {
+  bool open = true,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[
@@ -80,7 +85,9 @@ Future<void> _pump(WidgetTester tester, List<ViceActivity> activities) async {
     ),
   );
   await tester.pumpAndSettle();
-  await openTrends(tester);
+  if (open) {
+    await openTrends(tester);
+  }
 }
 
 void main() {
@@ -128,6 +135,63 @@ void main() {
       tester.widget<TrendsDay>(find.byType(TrendsDay)).day,
       addDays(_today, -1),
     );
+    semantics.dispose();
+  });
+
+  testWidgets('in the split view a screen reader hears where a day activated '
+      'on the chart went', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(1200 * 2, 800 * 2);
+    addTearDown(tester.view.reset);
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    final List<Object?> announced = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (Object? message) async {
+        final Map<Object?, Object?> event = message! as Map<Object?, Object?>;
+        if (event['type'] == 'announce') {
+          announced.add((event['data']! as Map<Object?, Object?>)['message']);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(
+            SystemChannels.accessibility,
+            null,
+          ),
+    );
+    await _pump(tester, <ViceActivity>[_daysAgo(0, 2)], open: false);
+
+    for (final SemanticsAction action in <SemanticsAction>[
+      SemanticsAction.decrease,
+      SemanticsAction.decrease,
+      SemanticsAction.tap,
+    ]) {
+      tester.binding.performSemanticsAction(
+        SemanticsActionEvent(
+          type: action,
+          viewId: tester.view.viewId,
+          nodeId: tester.getSemantics(find.byType(TrendsChart)).id,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final DateTime twoAgo = addDays(_today, -2);
+    expect(
+      tester
+          .widget<DayDial>(
+            find.descendant(
+              of: find.byType(ViceTracker),
+              matching: find.byType(DayDial),
+            ),
+          )
+          .day,
+      twoAgo,
+    );
+    expect(announced, <String>[TrendsSheet.shownOnDial(twoAgo)]);
     semantics.dispose();
   });
 }

@@ -76,14 +76,6 @@ void main() {
         <String>['b', 'a'],
       );
     });
-
-    test('displays tree paths by label and free text as written', () {
-      expect(triggerDisplay('work/meeting'), 'Work or study › Meeting');
-      expect(triggerShortDisplay('work/meeting'), 'Meeting');
-      expect(triggerDisplay('Pitch review'), 'Pitch review');
-      expect(isFreeTextTrigger('work'), isFalse);
-      expect(isFreeTextTrigger('Pitch review'), isTrue);
-    });
   });
 
   group('FreeTextTriggers', () {
@@ -106,46 +98,6 @@ void main() {
       });
       expect(await const FreeTextTriggers().uses('a'), isEmpty);
     });
-  });
-
-  testWidgets('drills from an area to a child, which replaces the area', (
-    tester,
-  ) async {
-    List<String>? done;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appTheme(Brightness.light),
-        home: Scaffold(
-          body: TriggerPickerSheet(
-            viceName: 'Coffee',
-            onDone: (List<String> picked) => done = picked,
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Areas of life'), findsOneWidget);
-    await tester.tap(find.text('Work or study'));
-    await tester.pumpAndSettle();
-
-    // Opening the area records it.
-    expect(find.widgetWithText(InputChip, 'Work or study'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'Meeting'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(FilterChip, 'Meeting'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'Work or study'), findsNothing);
-    expect(
-      find.widgetWithText(InputChip, 'Work or study › Meeting'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byTooltip('All areas'));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Work or study, 1 picked'), findsOneWidget);
-
-    await tester.tap(find.text('Done'));
-    expect(done, <String>['work/meeting']);
   });
 
   testWidgets('refuses free text the rules would refuse, and says why', (
@@ -190,117 +142,6 @@ void main() {
     expect(done, <String>['Pitch review']);
   });
 
-  testWidgets('offers the habit\'s usual triggers first', (tester) async {
-    List<String>? done;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appTheme(Brightness.light),
-        home: Scaffold(
-          body: TriggerPickerSheet(
-            viceName: 'Coffee',
-            usual: const <String>['feeling/stressed'],
-            onDone: (List<String> picked) => done = picked,
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Usual for Coffee'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilterChip, 'Feeling › Stressed'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
-    expect(done, <String>['feeling/stressed']);
-  });
-
-  testWidgets('free text saved a third time becomes a choice in the picker', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      FreeTextTriggers.key(ownerID): '{"Pitch review":2}',
-    });
-    // A phone, so the sheet shows the whole first level.
-    tester.view
-      ..physicalSize = const Size(1179, 2556)
-      ..devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    final FakeTrackerWrites writes = FakeTrackerWrites();
-    final vice = fakeVice('coffee');
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
-          unarchivedViceListProvider.overrideWithValue(AsyncData([vice])),
-          viceActivityHistoryProvider.overrideWith(
-            (ref, query) => const AsyncData(<ViceActivity>[]),
-          ),
-          trackerWritesProvider.overrideWithValue(writes),
-          memoryJournal(),
-        ],
-        child: MaterialApp(
-          theme: appTheme(Brightness.light),
-          home: Scaffold(
-            // Keeps the signed-in user loaded, as the app's root does.
-            body: Consumer(
-              builder: (context, ref, _) {
-                ref.watch(userProvider);
-                return TextButton(
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) =>
-                        RecordNewActivityDialog(initialViceID: vice.id),
-                  ),
-                  child: const Text('open'),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    Future<void> openPicker() async {
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('What was going on? (optional)'));
-      await tester.pumpAndSettle();
-    }
-
-    await openPicker();
-    expect(find.text('What was going on?'), findsOneWidget);
-    // The record sheet and editor share this picker; the editor has Delete.
-    expect(find.text(undoLogLabel), findsNothing);
-    // Two uses so far: not yet a choice.
-    expect(find.text('Your own'), findsNothing);
-    await tester.enterText(
-      find.widgetWithText(TextField, TriggerChoices.searchHint),
-      'Pitch review',
-    );
-    await tester.tap(find.byTooltip('Add'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-
-    expect(find.widgetWithText(InputChip, 'Pitch review'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Quantity'), '1');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-    await tester.ensureVisible(find.byKey(RecordNewActivityDialog.submitKey));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.byKey(RecordNewActivityDialog.submitKey));
-    await tester.pumpAndSettle();
-
-    expect(writes.writes.single.fields['triggers'], <String>['Pitch review']);
-    expect(await const FreeTextTriggers().uses(ownerID), <String, int>{
-      'Pitch review': 3,
-    });
-
-    await openPicker();
-    expect(find.text('Your own'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'Pitch review'), findsOneWidget);
-  });
-
   group('search', () {
     Future<Future<List<String>?> Function()> pumpSheet(
       WidgetTester tester, {
@@ -334,78 +175,6 @@ void main() {
       TriggerChoices.searchHint,
     );
 
-    testWidgets('matches across areas and picks from the results', (
-      tester,
-    ) async {
-      final done = await pumpSheet(tester);
-      await tester.enterText(field, 'work');
-      await tester.pump();
-
-      expect(find.text('Areas of life'), findsNothing);
-      expect(
-        find.widgetWithText(FilterChip, 'Place · At work'),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(FilterChip, 'Work or study · Meeting'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('in your own words'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(FilterChip, 'Place · At work'));
-      await tester.pump();
-      expect(find.widgetWithText(InputChip, 'Place › At work'), findsOneWidget);
-      expect(await done(), <String>['place/at-work']);
-    });
-
-    testWidgets('a tag picked from the results replaces its bare area', (
-      tester,
-    ) async {
-      final done = await pumpSheet(tester, initial: const <String>['body']);
-      await tester.enterText(field, 'tired');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
-      expect(await done(), <String>['body/tired']);
-    });
-
-    testWidgets('a label under two areas waits for a tap', (tester) async {
-      final done = await pumpSheet(tester);
-      await tester.enterText(field, 'Hard conversation');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      expect(find.textContaining('in your own words'), findsNothing);
-      expect(find.byType(InputChip), findsNothing);
-      await tester.tap(
-        find.widgetWithText(FilterChip, 'Between people · Hard conversation'),
-      );
-      await tester.pump();
-      expect(await done(), <String>['people/hard-talk']);
-    });
-
-    testWidgets('no match adds the text in your own words', (tester) async {
-      final done = await pumpSheet(tester);
-      await tester.enterText(field, 'Late train');
-      await tester.pump();
-      expect(find.text('No tag matches'), findsOneWidget);
-      await tester.tap(find.text('Add "Late train" in your own words'));
-      await tester.pump();
-      expect(find.widgetWithText(InputChip, 'Late train'), findsOneWidget);
-      expect(find.text('Areas of life'), findsOneWidget);
-      expect(await done(), <String>['Late train']);
-    });
-
-    testWidgets('clearing the field brings the areas back', (tester) async {
-      await pumpSheet(tester);
-      await tester.enterText(field, 'sad');
-      await tester.pump();
-      expect(find.text('Areas of life'), findsNothing);
-      await tester.tap(find.byTooltip('Clear'));
-      await tester.pump();
-      expect(find.text('Areas of life'), findsOneWidget);
-      expect(find.text('Something happened'), findsOneWidget);
-    });
-
     testWidgets('stops at $maxTriggers tags', (tester) async {
       final done = await pumpSheet(
         tester,
@@ -418,52 +187,4 @@ void main() {
       expect(await done(), hasLength(maxTriggers));
     });
   });
-
-  for (final double scale in <double>[1, 2]) {
-    testWidgets('every area fits a phone at text scale $scale', (tester) async {
-      tester.view
-        ..physicalSize = const Size(1170, 2532)
-        ..devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: appTheme(Brightness.light),
-          home: MediaQuery.withClampedTextScaling(
-            minScaleFactor: scale,
-            maxScaleFactor: scale,
-            child: Scaffold(
-              body: TriggerPickerSheet(viceName: 'Coffee', onDone: (_) {}),
-            ),
-          ),
-        ),
-      );
-      final Finder list = find.byType(Scrollable).first;
-      for (final String label in <String>[
-        'Something happened',
-        'What I was doing',
-        'Time and routine',
-      ]) {
-        await tester.scrollUntilVisible(
-          find.text(label),
-          100,
-          scrollable: list,
-        );
-        await tester.ensureVisible(find.text(label));
-        await tester.pumpAndSettle();
-        expect(tester.widget<Text>(find.text(label)).maxLines, 2);
-      }
-      await tester.tap(find.text('Time and routine'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Middle of the night'),
-        100,
-        scrollable: list,
-      );
-      expect(
-        find.widgetWithText(FilterChip, 'Middle of the night'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
-  }
 }

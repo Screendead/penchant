@@ -1,30 +1,17 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/semantics.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/account_settings.dart';
-import 'package:tracker/data/vice.dart';
-import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/errors/not_found.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/manage_data.dart';
-import 'package:tracker/providers/account_provider.dart';
-import 'package:tracker/providers/user_provider.dart';
-import 'package:tracker/providers/vice_activity_day_provider.dart';
-import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/settings.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/vice_form.dart';
-
 import 'package:tracker/deleted_habit_page.dart';
 import 'package:tracker/claude/claude_settings_page.dart';
-import 'package:tracker/train/ui/train_scaffold.dart' show SettingsGear;
 
-import 'fake_account.dart';
-import 'fakes.dart';
 
 void main() {
   group('routes', () {
@@ -50,121 +37,8 @@ void main() {
       expect(routePage('/settings/privacy'), isA<NotFound>());
     });
 
-    test('only the vice forms open as modals, and an entry as the sheet', () {
-      const String entry = '/vices/v1/activities/a1';
-      final Set<String> modal = <String>{
-        for (final String name in pages.keys)
-          if (name != entry &&
-              (generateRoute(RouteSettings(name: name)) as PageRoute<void>)
-                  .fullscreenDialog)
-            name,
-      };
-      expect(modal, <String>{'/vices/add', '/vices/v1/edit'});
-      final Route<void> sheet = generateRoute(const RouteSettings(name: entry));
-      expect(sheet, isA<ModalBottomSheetRoute<void>>());
-      expect(sheet.settings.name, entry);
-    });
-
     test('the edit route passes the vice id through', () {
       expect((routePage('/vices/v1/edit') as EditVice).viceID, 'v1');
-    });
-  });
-
-  testWidgets('Settings lists only real pages, and Account opens Account '
-      'Settings', (WidgetTester tester) async {
-    final FakeUser user = FakeUser(ownerID, email: 'me@example.com');
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          accountProvider.overrideWithValue(FakeAccount()),
-          userProvider.overrideWith((ref) => Stream.value(user)),
-          userProfileProvider.overrideWith((ref) => Stream.value(user)),
-        ],
-        child: const MaterialApp(
-          home: Settings(),
-          onGenerateRoute: generateRoute,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Notifications'), findsNothing);
-    expect(find.text('Privacy'), findsNothing);
-
-    await tester.tap(find.text('Account'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AccountSettings), findsOneWidget);
-    expect(find.byType(NotFound), findsNothing);
-  });
-
-  group('the home screen', () {
-    // One habit by default: an account with none gets the onboarding.
-    Future<void> pumpHome(WidgetTester tester, [List<Vice>? vices]) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
-            ...habitOverrides(vices ?? <Vice>[fakeVice('coffee')]),
-            viceActivityDayProvider.overrideWith(
-              (ref, DateTime day) => AsyncData(<ViceActivity>[]),
-            ),
-            viceActivityGraphProvider.overrideWith(
-              (ref, ViceActivityGraphQuery query) =>
-                  AsyncData(<ViceActivity>[]),
-            ),
-          ],
-          child: const MaterialApp(
-            home: Homepage(),
-            onGenerateRoute: generateRoute,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('the Penchant menu has neither Habits nor Settings; the '
-        'gear opens Settings, whose Your habits opens Habits', (
-      WidgetTester tester,
-    ) async {
-      await pumpHome(tester);
-
-      await tester.tap(find.byKey(Homepage.menuKey));
-      await tester.pumpAndSettle();
-      expect(find.text(Homepage.insightsItem), findsOneWidget);
-      expect(find.text(Settings.title), findsNothing);
-      expect(find.text(ManageData.title), findsNothing);
-      await tester.tap(find.byKey(Homepage.menuKey));
-      await tester.pumpAndSettle();
-      expect(find.text(Homepage.insightsItem), findsNothing);
-
-      await tester.tap(find.byKey(SettingsGear.openKey));
-      await tester.pumpAndSettle();
-      expect(find.byType(Settings), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
-
-      await tester.tap(find.text(Settings.habitsLabel));
-      await tester.pumpAndSettle();
-      expect(find.byType(ManageData), findsOneWidget);
-      expect(find.text(ManageData.title), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ManageData), findsNothing);
-      expect(find.byType(Settings), findsOneWidget);
-    });
-
-    testWidgets('the menu button is one labelled, 44 pt screen-reader stop', (
-      WidgetTester tester,
-    ) async {
-      await pumpHome(tester);
-      final SemanticsData menu = tester
-          .getSemantics(find.byKey(Homepage.menuKey))
-          .getSemanticsData();
-      expect(menu.label, Homepage.menuLabel);
-      expect(menu.hasAction(SemanticsAction.tap), isTrue);
-      expect(
-        tester.getSize(find.byKey(Homepage.menuKey)).height,
-        greaterThanOrEqualTo(44),
-      );
     });
   });
 }

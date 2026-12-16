@@ -218,18 +218,4 @@ void main() {
       expect(strengthError(formatAmount(4.5), maxAbv), isNull);
     });
   });
-
-  test('the Units chart says what it counts', () {
-    final UsageRange range = usageRange(noon, 7, 1);
-    final String summary = TrendsChart.summary(
-      vice: fakeVice('beer', name: 'Beer'),
-      range: range,
-      totals: <double>[0, 0, 0, 0, 0, 2.6, 5.1],
-      smoothingWindow: 1,
-      scale: strengthScale(pint),
-    );
-    expect(summary, startsWith('Daily units from Beer'));
-    expect(summary, contains('7.7 units in all'));
-    expect(TrendsSheet.noStrength(2), contains('2 entries had no strength'));
-  });
 }

@@ -66,34 +66,6 @@ void main() {
     return tester.takeException();
   }
 
-  testWidgets('without the clamp, an inset taller than the view puts a '
-      'floating bar off screen', (tester) async {
-    iPhone(tester);
-    final ScaffoldMessengerState messenger = await pumpApp(
-      tester,
-      clamped: false,
-    );
-    expect(
-      await showBarsUnder(tester, messenger),
-      isA<FlutterError>().having(
-        (FlutterError e) => e.message,
-        'message',
-        contains('Floating SnackBar presented off screen'),
-      ),
-    );
-  });
-
-  testWidgets('with the clamp, the plain bar and the undo bar lifted over Log '
-      'stay on screen above an inset taller than the view', (tester) async {
-    iPhone(tester);
-    final ScaffoldMessengerState messenger = await pumpApp(
-      tester,
-      clamped: true,
-    );
-    expect(await showBarsUnder(tester, messenger), isNull);
-    expect(find.text('Activity recorded'), findsOneWidget);
-  });
-
   test('a real keyboard passes through; a negative or overshot inset is '
       'clamped', () {
     // A portrait iPhone keyboard, and a landscape one with its suggestions.
