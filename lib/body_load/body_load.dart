@@ -44,10 +44,9 @@ double caffeineLeft(double mg, double hours, double halfLife) {
   return mg * ka / (ka - ke) * (exp(-ke * hours) - exp(-ka * hours));
 }
 
-// The amount still to clear at [from] and each minute after it, for
-// [minutes] minutes. Alcohol is one pool: absorption fills it and the liver
-// takes a fixed rate from it, so two drinks clear no faster than one; what is
-// still being absorbed counts as still to clear.
+// The amount in the body at [from] and each minute after it, for [minutes]
+// minutes. Alcohol is one pool: absorption fills it and the liver takes a
+// fixed rate from it, so two drinks clear no faster than one.
 List<double> loadSeries(
   LoadKind kind,
   List<Dose> doses,
@@ -84,22 +83,18 @@ List<double> _alcoholSeries(
   final DateTime first = start.isBefore(from) ? start : from;
   final int lead = from.difference(first).inMinutes;
   final double perMinute = gramsPerHour / 60;
-  double gut = 0;
   double body = 0;
   final List<double> out = <double>[];
   for (int i = 0; i < lead + minutes; i++) {
     final DateTime t = first.add(Duration(minutes: i));
     for (final Dose d in doses) {
       final int since = (t.difference(d.at).inSeconds / 60).floor();
-      if (since == 0) gut += d.amount;
       if (since >= 0 && since < AlcoholModel.absorbMinutes) {
-        final double step = d.amount / AlcoholModel.absorbMinutes;
-        gut -= step;
-        body += step;
+        body += d.amount / AlcoholModel.absorbMinutes;
       }
     }
     body = max(0, body - perMinute);
-    if (i >= lead) out.add(max(0, gut) + body);
+    if (i >= lead) out.add(body);
   }
   return out;
 }

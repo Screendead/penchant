@@ -185,3 +185,16 @@ sheet and the editor: a mini `TimeDial` (the day's other entries faded, a knob s
 today; a slider to a screen reader, arrow and page keys) over an `EntryTimeController`, whose null time follows the clock
 so an untouched new entry is logged at the moment of saving, to the second. The day under the dial opens the
 `CalendarSheet` to move the entry to another day.
+
+**What's still in you** (`lib/body_load/`, a Settings › Preview switch, off by default; `preview.inYourSystem` and the
+bedtime `preview.inYourSystem.bed` in shared_preferences, kept across sign-out). While it is on, today's dial gets
+`DayDial.underlay`, a `BodyLoadBand`: for each unarchived habit with a strength, a translucent band in its colour inside
+the rim (radius 119 inward, at most 17 units, on its own scale per habit), the fast clearer's extent stronger, the slow
+one's lighter beyond it, the middle as a line, and the hours still to come at half strength. It sweeps in from 00 over
+1.4 s, or fades in 150 ms under reduce motion; it takes no taps and says nothing to a screen reader, so with the switch
+off the dial is unchanged. `BodyLoadLines` under `DayLine` gives one line per habit with some still in you, opening a
+sheet with the 24 hours around now. `lib/body_load/body_load.dart` is pure arithmetic: caffeine by the Bateman function
+(absorption 4 an hour, half-lives 3, 5 and 7 hours), alcohol as one pool absorbed over 40 minutes and cleared at 10, 8
+and 6 g an hour; an entry's mg or grams come from its own strength else the habit's (8 g a UK unit, as Trends counts),
+and entries with none count nothing and are counted in the line. It reads the two day queries Today already makes
+(today and yesterday) and only while the switch is on; nothing is stored or sent.

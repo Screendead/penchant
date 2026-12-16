@@ -69,8 +69,8 @@ DateTime _roundTo10(DateTime t) {
   return over >= 5 ? floor.add(const Duration(minutes: 10)) : floor;
 }
 
-/// "about 140 mg in you now, about 70 mg at 23:00", or for alcohol "about
-/// 9 g of alcohol to clear, clear by about 01:40".
+/// "about 140 mg in you now, 70 mg at 23:00", or for alcohol "about 9 g of
+/// alcohol to clear, by about 01:40".
 String loadBody(
   HabitLoad load,
   DateTime now,
@@ -85,10 +85,10 @@ String loadBody(
   final String body = switch (load.kind) {
     LoadKind.caffeine =>
       'about ${BodyLoadCopy.amount(load.kind, curve.at(now))} in you now, '
-          '${curve.at(bed) < gone ? 'clear by about ${time(_roundTo10(clear!))}' : 'about ${BodyLoadCopy.amount(load.kind, curve.at(bed))} at ${time(bed)}'}',
+          '${curve.at(bed) < gone ? 'clear by about ${time(_roundTo10(clear!))}' : '${BodyLoadCopy.amount(load.kind, curve.at(bed))} at ${time(bed)}'}',
     LoadKind.alcohol =>
       'about ${BodyLoadCopy.amount(load.kind, curve.at(now))} of alcohol to '
-          'clear${clear == null ? '' : ', clear by about ${time(_roundTo10(clear))}'}',
+          'clear${clear == null ? '' : ', by about ${time(_roundTo10(clear))}'}',
   };
   return load.without == 0
       ? body
@@ -148,7 +148,12 @@ class _BodyLoadLinesState extends ConsumerState<BodyLoadLines> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (final HabitLoad l in shown)
-            _LoadLine(load: l, now: now, bed: bed),
+            _LoadLine(
+              key: ValueKey<String>('body-load-${l.vice.id}'),
+              load: l,
+              now: now,
+              bed: bed,
+            ),
         ],
       ),
     );
@@ -156,7 +161,12 @@ class _BodyLoadLinesState extends ConsumerState<BodyLoadLines> {
 }
 
 class _LoadLine extends StatelessWidget {
-  const _LoadLine({required this.load, required this.now, required this.bed});
+  const _LoadLine({
+    super.key,
+    required this.load,
+    required this.now,
+    required this.bed,
+  });
 
   final HabitLoad load;
   final DateTime now;
@@ -178,6 +188,28 @@ class _LoadLine extends StatelessWidget {
       height: 1.35,
     );
     void open() => showBodyLoadSheet(context, load);
+    final bool large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget swatch = _Swatch(color: colors.habit(load.mark));
+    final Widget chevron = StrokeIcon(
+      DialGlyph.right,
+      size: 14,
+      color: colors.muted,
+    );
+    final Widget text = Text.rich(
+      TextSpan(
+        style: words,
+        children: <InlineSpan>[
+          TextSpan(
+            text: load.vice.name,
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          TextSpan(text: ' · $body'),
+        ],
+      ),
+    );
     return Semantics(
       button: true,
       label: '${load.vice.name}, $body',
@@ -191,32 +223,33 @@ class _LoadLine extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                _Swatch(color: colors.habit(load.mark)),
-                const SizedBox(width: 9),
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(
-                      style: words,
-                      children: <InlineSpan>[
-                        TextSpan(
-                          text: load.vice.name,
-                          style: TextStyle(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        TextSpan(text: ' · $body'),
-                      ],
+            // One line on the narrowest phone; at large text it wraps.
+            child: large
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      swatch,
+                      const SizedBox(width: 9),
+                      Flexible(child: text),
+                      const SizedBox(width: 4),
+                      chevron,
+                    ],
+                  )
+                : Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          swatch,
+                          const SizedBox(width: 9),
+                          text,
+                          const SizedBox(width: 4),
+                          chevron,
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                StrokeIcon(DialGlyph.right, size: 14, color: colors.muted),
-              ],
-            ),
           ),
         ),
       ),
