@@ -209,7 +209,8 @@ exist; raise the cap only with Jack's say-so.
 | `design.md` | `lib/design/`, fonts, habit colours, `lib/report/`, `lib/app_lock/` |
 | `mood.md` | `lib/mood/`, `lib/data/mood.dart`, `moods`, the mood palette, Settings › Preview |
 | `diagnostics.md` | `lib/diagnostics/`, Settings > About, the event log, debug bundles, `diag.event` calls anywhere |
-| `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
+| `food-and-kitchen.md` | `lib/train/{food,kitchen,body}/`, the meal guide, household switches |
+| `training.md` | other `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/*WorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
 
 What the app does, area by area: `docs/product/`.
 
@@ -290,15 +291,14 @@ keeps nothing of the user's after a run.
 **Server side** (`server.md`). `functions/index.js`: the scheduled `monthlySummaries` (reads only `viceID` and
 `quantity`) and `dailyOrphanCleanup` (dry while `DELETE_ORPHANED_DATA` is false), and the Claude callables.
 
-**Train** (`training.md`; the coach's interface is `docs/fitness/coach-contract.md`). Its card is on Today, its inbox at
+**Train** (`training.md`; the coach's interface: `docs/fitness/coach-contract.md`). Its card is on Today, its inbox at
 the top of Coach; launching into Today never opens the coach (`TrainHost`). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
 picks (`TrainingProfile.startWeek`; choosing one restamps `weekSetAt` and never wipes logs), or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
 transactions; `coachStateVersion` 6: a build reading a higher one never writes it). Every step has bounds (the coach's,
-else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone, though
-the player Start opens does not use it yet. The coach acts only through tool calls that both the server and the device check
+else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone. The coach acts only through tool calls that both the server and the device check
 (`functions/coach_talk_fixture.json`), and the server refuses Train-only fields to an app that does not send
 `caps: ["train2"]`, so the function deploys before the app. Nothing read from Health or the journal leaves the device
-except through the coach's off-by-default switches (Jack, 2026-12-08): Health by the words agreed to (live heart rate
+except through the coach's off-by-default switches: Health by the words agreed to (live heart rate
 only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only, mood (`train11`)
 as 14 days of daily means and word ids. A log's heart-rate summary, feedback, breaches and timeline are stored on it,
 sealed.

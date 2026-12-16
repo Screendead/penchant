@@ -96,7 +96,7 @@ apart along the arc, never off it. The dial's side follows the window, never the
 
 The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) is the app's one way to log,
 beside the coach. It has up to eight wedges: the habits, More when they do not fit, Workout in ink while Train is set up
-(`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `training.md`
+(`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `food-and-kitchen.md`
 Weigh-ins), Mood in ink while the Mood preview switch is on (`showMoodSheet`, `mood.md`), then Food in ink, which opens
 `showFoodSheet`; Say it is the hub, about now or, under its own switch, earlier
 days (`claude-features.md`). Under a skin with no curves (`skinSquare`, Terminal) the wedges' inner edges are chords and
