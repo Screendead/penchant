@@ -1,6 +1,6 @@
 # Handover — Tracker
 
-*Updated 2026-11-11 (after the fourth run). Audience: the next agent, or Jack. The current task; `CLAUDE.md` says what
+*Updated 2026-12-16 (round 34 answered). Audience: the next agent, or Jack. The current task; `CLAUDE.md` says what
 this file holds and how to keep it.*
 
 ## The goal
@@ -1502,23 +1502,67 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
   0.3 px at 3.1x text.
 - **Still owed from earlier:** the coach's self-research design; raising the stale CLAUDE.md lines with Jack.
 
+## Jack's calls, rounds 33 and 34 (answered 2026-12-16)
+
+Answered on the round 34 page (https://claude.ai/artifact/NMM1KRt93mPCj3EnNKnHFJ, source `docs/pitch/round-34/`),
+which carried round 33's seven mood-view calls. Jack's instruction with the answers: "Plan out the new features and put
+placeholders in where building them in anger would take real time." Each demo was finished and merged behind its own
+Preview switch, off by default; what is still owed is the queue below.
+
+- **When you eat** (#500): "Build it". Merged. Owed: a device pass with a real food log and VoiceOver.
+- **What's still in you** (#501): "Build it"; rings: "Separate rings" (coffee at the rim, alcohol on its own band
+  inside; the default in code). Merged with a test that a dose before midnight counts after it. Owed: a device pass.
+- **Your chapters** (#504): "Build it". Merged; chapter names are in the kept sealed folder, so sign-out and
+  delete-everything remove them. Owed: chapter names in backup and restore (the backup holds only Firestore
+  collections today: needs a device-files section, `BackupFile` version 3 and `docs/backup-format.md`; a restore
+  recomputes the chapters but loses typed names until then), timing on the phone, tuning on many habits.
+- **Race last time** (#502): "Build it"; last time = "Same title, else same kind and steps". Merged: the last
+  finished run with the same title wins even over a more recent same-shape run, and the sheet names the rule used;
+  the chip fades in (150 ms under reduce motion). Owed: strength sets (needs a design for last time on a set: reps and
+  load), the dashed line's own fade, a device pass on iPhone and Watch.
+- **Call it** (#503): "Build it"; storage: "Kept storage"; backup, restore and export: "Yes". Merged with the sealed
+  `call-it` file in kept storage (Application Support), removed at sign-out. Owed: backup, restore and export (the
+  same backup version 3 as chapter names: build them together), the Monday reminder, VoiceOver on the range slider on
+  a device.
+- **Mood at entries**: "Hide it for now". Done (#527): the comparison still runs inside the streams family, so no
+  other comparison's false-discovery step moves, but the page never shows it, found or refused. It comes back once
+  the model corrects for unanswered prompts.
+- **The new model**, three calls (spec `docs/design/mood/stage-3.md` section 13, merged with its harness in #520):
+  - pass mark: "Relative to what is findable": find at least half of what the every-correlation engine finds in the
+    same run, false share at most 1 in 10; the sign, direction, lag and no-link gates unchanged. In the harness now.
+    Stage 2's family fails it at every span (it finds 1% to 3% of planted links); the stage 3 engine must pass it.
+  - coach, weekly review and experiments: "Move them in the same stage". Stage 3 now includes moving the coach's
+    findings share, the weekly review and its words, and the experiment card and suggestion onto the model, under the
+    same switch.
+  - unanswered prompts: "Record them". Already recorded since the moods collection landed (2026-12-15): a sealed
+    `MoodMiss` in `moods` at the prompt's id, with kind, time and odds, for check-in mood prompts and entry-sheet
+    prompts (tested in `test/mood/mood_prompts_test.dart`). Not yet read by Insights. Known gaps, each a modelling
+    choice, not a slip: sign-out drops prompts still waiting (the list is device-only); a prompt withdrawn when
+    check-ins or Mood are turned off is written as unanswered; offline, the existing-log check reads only the cache.
+- **Mood views**: two-month calendar, before and after, your notes read back, month in review: "Build now". Placeholders
+  merged (#526): a "More views" list in the mood history opens a screen for each saying what it will show; Your notes
+  links to the Journal page. "Before each habit" is untouched. Drivers map, rhythm grid, feelings flow: "Later".
+- **Claude reading mood notes for themes**: "Yes, now", behind its own switch, off by default, notes in view sent on a
+  tap, daily cap, refused to guests and unverified emails, counts logged only. Not built: plan only (a dead switch for
+  something that sends data was not shipped).
+
+**Queue from these calls, in order** (each its own PR; UI merges after a render is looked at):
+1. Backup version 3 with a device-files section: chapter names and Call it's calls through backup, restore and
+   export, with the format doc and a restore test under a new key.
+2. The four mood views for real, in order: calendar, before and after (replacing the history's "before each habit"
+   only once it is at least as good), your notes read back (by feeling, by tag, distinctive words), month in review.
+   Prototypes: `docs/pitch/round-34/p3-calendar.html`, `p1-before-after.html`, `p5-journal.html`, `p6-month.html`.
+3. Claude reading mood notes: a callable in `functions/` on the shared limits (`claude-features.md`), its switch, the
+   Lens screen, and the exact payload documented.
+4. Stage 3: the engine (variant A), the unanswered-prompt stream fed to it, the coach, weekly review and experiments
+   moved onto it, then the replay on a Full bundle with a few weeks of Mood data, then Jack sees the comparison
+   before the switch goes on.
+5. Demo leftovers: Call it's Monday reminder; Race last time on strength sets and the line's fade; device passes for
+   all five.
+
 ## Calls waiting on Jack (UNDECIDED)
 
-Round 34, every open choice (2026-12-16; page https://claude.ai/artifact/NMM1KRt93mPCj3EnNKnHFJ, source
-`docs/pitch/round-34/`, media rebuilt by the tracker-tools round-34 `build-media.sh`). Supersedes round 33's page, whose
-seven mood-view calls it carries over unanswered. Asked of Jack: five demos built overnight, each behind its own
-Preview switch, draft PRs, build / later / never: When you eat (#500), What's still in you (#501, plus separate or
-shared rings), Race last time (#502, plus which session counts as last time), Call it (#503, plus kept storage and
-backup), Chapters (#504). Recommendation: build all five, cheapest first. And from mood stage 2 (#497): hide the "mood
-when you log a habit" card until unanswered check-ins are recorded (recommended) or keep it.
-
-Round 33, ways to look at your moods after a month or two (2026-12-16; page
-https://claude.ai/artifact/Sz1zwsCZKKuHCjvAfdCqqY, source `docs/pitch/round-33/`, seven prototypes on one synthetic
-60-day person). Asked of Jack, unanswered: for each of the two-month calendar, before and after (what comes before each
-feeling against its base rate), notes read back, the month in review, the drivers map, the rhythm grid and the feelings
-flow, build now / later / never; and whether Claude may read mood notes behind its own switch. Recommendation: build the
-first four now in that order, all on the phone, claiming no causes; the rest later; Claude reading notes later. The
-free-text note Jack asked for (2026-12-16) is built in #498.
+Rounds 33 and 34: answered 2026-12-16 (section above). No calls open from them.
 
 Round 32, a mood tracker and one model of what affects what (2026-12-15; page
 https://claude.ai/artifact/ARd3BeV3M8Kxn2dRQJqm4o, source `docs/pitch/round-32/`, designs `docs/design/mood/`).
