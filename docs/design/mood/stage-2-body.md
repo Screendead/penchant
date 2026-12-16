@@ -29,7 +29,7 @@ days refuses a little sooner ("too few days yet to hold the weekday and month fi
 
 One refusal is new with it. Days of the same weekday can only be compared on weekdays that hold both sides, so both
 sides must number their least (7, or 14 session days) among those weekdays, else `LinkRefusal.entangled` before
-fitting, in the trace as `apartFromWeekday`: "too tied to the weekday to tell apart from it yet". Someone who trains
+fitting, in the trace as `highDaysApartFromWeekday` and `otherDaysApartFromWeekday`: "too tied to the weekday to tell apart from it yet". Someone who trains
 every Monday, Wednesday and Friday without fail has no day to compare. On 90 days 11% of the made-up
 people's comparisons are refused this way, since a missed session is the only day that says anything, and none on
 180.
@@ -104,6 +104,10 @@ A habit's days are clipped to `LinkContext.from` as well as `through`, as `whatF
 - **What a card states.** A same-day card states the two plain shares, so `shown` is their difference and the
   floor reads it too. A day-after card states the difference with the week, the month and the other habits held
   fixed, and no plain means, so `shown` is null and the floor reads `effect` alone.
+- **A stream on one weekday.** A day-after finding must hold the weekday (`mustHold`), except when every value of
+  the series falls on one weekday (weigh-ins on Mondays only): the column is then constant and cannot join, and the
+  week is the same for every day compared, so nothing is left to hold. Without this such a person's findings would
+  read "the weekday could not be held fixed on these days yet" for ever.
 - **A stream that never varies** (every value the same) refuses as `steady` before fitting: its floor, half its
   standard deviation, would be 0.
 
@@ -116,8 +120,9 @@ Neither of these is changed here, since both sit in shared files.
   habit's days that the weekday explains is not compared but still counts. Measured: 300 kcal planted the day after
   Wine (four days in five on Fridays and Saturdays, about two in five otherwise) comes out at 273 on average, and is
   found 83% of the time against 85.5% for Snack, which has no week. It errs towards nothing, so no false card comes
-  of it. A second condition, the habit's own usual on the weekday before, would remove it; it applies to the mood
-  piece's day-after comparisons as much as to these.
+  of it. A second condition, the habit's own usual on the weekday before, is the likely remedy (not tried here); the
+  same arithmetic applies to the mood piece's day-after comparisons, and to any same-day comparison that holds the
+  week as rule 4's one column.
 - **The family's line is Benjamini-Hochberg's own rate.** With every comparison at its nominal rate and no link
   anywhere, one step at q = 0.10 shows some card to about one person in ten, less whatever the floors remove. The
   ten comparisons here, judged together, gave 9% on 400 people (`body_family_test.dart`). `link_family_null_test`'s

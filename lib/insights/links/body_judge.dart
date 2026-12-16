@@ -241,17 +241,27 @@ Link sameDayLink(
     x[r] == 1 ? mixedHigh++ : mixedRest++;
   }
   final int needHigh = minHigh ?? gates.minExposedDays;
-  final bool apart =
-      mixedHigh >= needHigh && mixedRest >= gates.minUnexposedDays;
-  checks.add(
-    TraceGate(
-      'apartFromWeekday',
-      apart,
-      value: <int>[mixedHigh, mixedRest],
-      limit: <int>[needHigh, gates.minUnexposedDays],
-    ),
-  );
-  if (!apart) return link(refusal: LinkRefusal.entangled);
+  final int needRest = gates.minUnexposedDays;
+  checks
+    ..add(
+      TraceGate(
+        'highDaysApartFromWeekday',
+        mixedHigh >= needHigh,
+        value: mixedHigh,
+        limit: needHigh,
+      ),
+    )
+    ..add(
+      TraceGate(
+        'otherDaysApartFromWeekday',
+        mixedRest >= needRest,
+        value: mixedRest,
+        limit: needRest,
+      ),
+    );
+  if (mixedHigh < needHigh || mixedRest < needRest) {
+    return link(refusal: LinkRefusal.entangled);
+  }
 
   final List<int> period = periodsOf(days, gates.minPeriodDays);
   if (period.last > 0) {
@@ -420,6 +430,11 @@ double scoreWidening(
 /// fixed beside what [whatFollows] holds. The floor is half the standard
 /// deviation of [series], never under [minFloor].
 ///
+/// A finding that could not hold the weekday is refused as
+/// [LinkRefusal.notHeld], unless every value falls on one weekday (someone
+/// who weighs in on Mondays): the week is then the same for every day
+/// compared and there is nothing to hold.
+///
 /// [series] never joins [LinkContext.outcomes]: that would put it in the
 /// page's family. Under [bodyStreamMinDays] days with a value, or with every
 /// value the same, each habit is refused with no p-value.
@@ -471,6 +486,8 @@ List<Link> afterLinks(
     ];
   }
   final Set<String> report = c.habitIds.toSet();
+  final bool oneWeekday =
+      within.keys.map((DateTime d) => d.weekday).toSet().length == 1;
   return <Link>[
     for (final HabitInsight insight in whatFollows(
       habits: c.habits,
@@ -494,7 +511,9 @@ List<Link> afterLinks(
           subject: subject,
           direction: LinkDirection.afterHabit,
           floor: max(minFloor, spread / 2),
-          mustHold: const <String>{weekdayConditionId},
+          mustHold: oneWeekday
+              ? const <String>{}
+              : const <String>{weekdayConditionId},
           checks: checks,
         ),
   ];

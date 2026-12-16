@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/unit.dart';
+import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/links/body_days.dart';
 import 'package:tracker/insights/links/body_judge.dart';
 import 'package:tracker/insights/links/body_words.dart';
@@ -321,6 +322,52 @@ void main() {
         )).detail,
         'too few weigh-ins yet: 13 of 14',
       );
+    });
+
+    test('someone who weighs in on one weekday only is not refused for the '
+        'weekday, which is the same for every day compared', () {
+      final Set<DateTime> snack = useDays(person, 'snack');
+      final List<WeightMoment> mondays = <WeightMoment>[
+        for (final WeightMoment w in sorted)
+          if (w.at.weekday == DateTime.monday)
+            (
+              at: w.at,
+              kg:
+                  w.kg +
+                  (snack.contains(addDays(startOfDay(w.at), -1)) ? 1.5 : 0),
+            ),
+      ];
+      // On three Mondays in ten the made-up person skips the scale; fill
+      // them, so the weigh-in before is never more than a week old.
+      final Set<DateTime> weighed = <DateTime>{
+        for (final WeightMoment w in mondays) startOfDay(w.at),
+      };
+      final List<WeightMoment> every = <WeightMoment>[
+        ...mondays,
+        for (final DateTime d in daysFrom(personStart, person.through))
+          if (d.weekday == DateTime.monday && !weighed.contains(d))
+            (
+              at: d.add(const Duration(hours: 7)),
+              kg: 78 + (snack.contains(addDays(d, -1)) ? 1.5 : 0),
+            ),
+      ];
+      final Link scale = linkOf(
+        runBody(
+          weightAfterScaleId,
+          contextFor(
+            personWith(
+              person,
+              streams: streamsWith(person.streams, weighIns: every),
+            ),
+          ),
+        ),
+        'snack',
+      );
+      expect(scale.units, greaterThanOrEqualTo(21));
+      expect(scale.pValue, isNotNull);
+      expect(scale.refusal, isNot(LinkRefusal.notHeld));
+      expect(scale.found, isTrue);
+      expect(scale.effect, greaterThan(1));
     });
 
     test('today is never a row: a weigh-in after the last whole day changes '
