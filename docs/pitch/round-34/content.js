@@ -23,7 +23,8 @@ window.PAGE = {
        "h": "Shipped",
        "cls": "yes",
        "list": [
-        "You can now write a note on each feeling you log, and read every note back on a new Journal page, newest first, with search. Sealed with your journal key like the rest of the journal; nothing new leaves the phone."
+        "You can now write a note on each feeling you log, and read every note back on a new Journal page, newest first, with search. Sealed with your journal key like the rest of the journal; nothing new leaves the phone.",
+        "Mood stage two: mood, food, training, weight, urges and check-ins now feed Insights in both directions, in their own section, and Insights runs without Apple Health. Behind the Mood switch. One call on it is on this page."
        ]
       },
       {
@@ -599,7 +600,64 @@ window.PAGE = {
   {
    "id": "analysis",
    "heading": "From last night's analysis work",
-   "steps": []
+   "steps": [
+    {
+     "id": "analysis-entry-mood",
+     "tab": "Mood at entries",
+     "kind": "Call",
+     "title": "Keep or hide the card \"When you log a habit, your mood is ... than at check-ins\"?",
+     "verdict": "Hide it for now",
+     "vc": "no",
+     "mine": "One of the new mood cards can show a difference that comes from how you answer, not from the habit. Hide that one card until the app records unanswered check-ins.",
+     "pr": "https://github.com/Screendead/penchant/pull/497",
+     "stills": [
+      {"src": "media/links-cards.webp", "cap": "The new Insights section, made-up person. The third card is the one in question."},
+      {"src": "media/links-journal-only.webp", "cap": "With no Apple Health connected, Insights now runs on the journal alone and says what needs Health."}
+     ],
+     "cards": [
+      {
+       "h": "What shipped overnight",
+       "cls": "yes",
+       "list": [
+        "Mood stage two is built and checked: mood, food, training, weight, urges and check-ins now go into Insights in both directions, in their own section (\"Mood, food, training and urges\"), only while the Mood switch is on.",
+        "18 comparisons, tested on made-up people with no real links: 7 in 100 people would see any false card, under the 1 in 10 line. Today's Insights cards are byte-for-byte unchanged with the new section on or off.",
+        "An independent check caught and fixed three real errors before merge, the worst a card that said \"the day after Wine your mood is lower\" when in truth low days led to Wine.",
+        "Without Apple Health, Insights now runs on the journal alone instead of showing nothing.",
+        "It merges once its checks pass and goes on your iPhone and Mac and her phone, still behind the Mood switch."
+       ]
+      },
+      {
+       "h": "The problem with one card",
+       "cls": "no",
+       "list": [
+        "The card compares feelings you log on a habit's entry with your answers to random check-ins at the same hour.",
+        "Those are two different ways of answering. You log a feeling with an entry whatever your mood; a random check-in is easier to ignore when you are low, so check-ins look happier than your days really are.",
+        "In simulation, someone who skips check-ins twice as often on low days, with no real link, is shown this card 12 times in 100 (the line is 10), reading entries as less pleasant. Logging feelings on entries only when good pushes it the other way.",
+        "The app cannot correct this today, because it does not record the check-ins you leave unanswered. The other four mood cards do not have this problem."
+       ]
+      },
+      {
+       "h": "For your information, no decision needed",
+       "list": [
+        "A habit that starts your day (coffee before your first check-in) gets no \"the day after, your mood was ...\" card. To say honestly which came first, the comparison needs your mood from before the habit, and there is none. It is listed under \"What isn't shown, and why\"."
+       ]
+      }
+     ],
+     "calls": [
+      {
+       "id": "analysis-entry-mood-card",
+       "q": "The card comparing your mood at a habit's entries with your check-ins: keep it or hide it?",
+       "opts": [
+        {"label": "Hide it for now", "detail": "About an hour's work. It comes back once a later stage records unanswered check-ins, which lets the bias be corrected."},
+        {"label": "Keep it", "detail": "It stays as worded, on the two household phones only, and may reflect how you answer rather than the habit."}
+       ],
+       "rec": "Hide it for now",
+       "why": "It is the one comparison in the new section whose bias cannot be measured or bounded from what the app keeps, and losing it costs only the use of entry-sheet feelings in Insights until unanswered check-ins are recorded.",
+       "ifnothing": "It stays visible, as built, behind the Mood switch."
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "mood",
