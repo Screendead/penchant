@@ -24,7 +24,15 @@ window.PAGE = {
        "cls": "yes",
        "list": [
         "You can now write a note on each feeling you log, and read every note back on a new Journal page, newest first, with search. Sealed with your journal key like the rest of the journal; nothing new leaves the phone.",
-        "Mood stage two: mood, food, training, weight, urges and check-ins now feed Insights in both directions, in their own section, and Insights runs without Apple Health. Behind the Mood switch. One call on it is on this page."
+        "Mood stage two: mood, food, training, weight, urges and check-ins now feed Insights in both directions, in their own section, and Insights runs without Apple Health. Behind the Mood switch. One call on it is on this page.",
+        "Both are on your iPhone and Mac (build 2996)."
+       ]
+      },
+      {
+       "h": "One thing only you can do",
+       "cls": "no",
+       "list": [
+        "Her phone did not get last night's build: Xcode's sign-in to your developer account has lapsed (\"No Accounts\", missing token), so the build for her phone cannot be signed. Open Xcode, Settings, Accounts, and sign in again; then tell me and I will install it on her phone (about 15 minutes, nothing for you to do)."
        ]
       },
       {
