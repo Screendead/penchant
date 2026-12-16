@@ -476,7 +476,12 @@ const List<_Comparison> _comparisons = <_Comparison>[
   lastUseLineFollows,
 ];
 
-InsightsReport computeInsights(InsightsInput input) {
+/// [tests] are the streams family's comparisons, run only when [input] holds
+/// streams; a test passes its own to plant one.
+InsightsReport computeInsights(
+  InsightsInput input, {
+  List<LinkTest> tests = linkTests,
+}) {
   final DailyHabitSeries habits = DailyHabitSeries.fromUses(input.uses);
   final HoursAfterPlan? plan = input.samples.isEmpty
       ? null
@@ -750,6 +755,7 @@ InsightsReport computeInsights(InsightsInput input) {
         skip: input.archived,
         conditions: input.conditions,
       ),
+      tests: tests,
     ),
   };
   return insightsStage(

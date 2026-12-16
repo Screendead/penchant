@@ -258,7 +258,16 @@ class LinkWords {
 /// subject by another route (Apple Health's State of Mind for the wheel's
 /// pleasantness). The two are never merged or compared; a card of the test
 /// says when the page's finding for the same habit agrees or disagrees.
-typedef LinkEcho = ({String subject, String metricId, InsightKind kind});
+///
+/// [source] names that route as the card's line ends: "your State of Mind
+/// logs in Apple Health". Both effects must run the same way round (higher
+/// is more of the same thing) for the same [kind] a day later.
+typedef LinkEcho = ({
+  String subject,
+  String metricId,
+  InsightKind kind,
+  String source,
+});
 
 /// One comparison of the streams family. Top-level functions only, since the
 /// engine runs in another isolate and [linkTests] is a constant.

@@ -34,6 +34,7 @@ import 'package:tracker/insights/habit_follows.dart';
 import 'package:tracker/insights/hours_after.dart';
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/last_night.dart';
+import 'package:tracker/insights/links/link_copy.dart';
 import 'package:tracker/insights/measure_shifts.dart';
 import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/payoff_copy.dart';
@@ -64,6 +65,7 @@ import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/weekly_review_page.dart';
 import 'package:tracker/widgets/line_offer.dart';
+import 'package:tracker/widgets/link_cards.dart';
 import 'package:tracker/widgets/after_event_card.dart';
 import 'package:tracker/widgets/at_place_card.dart';
 import 'package:tracker/widgets/bead_painter.dart';
@@ -618,54 +620,62 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
   }
 
   List<Widget> _body(InsightsView view, List<Vice> vices) {
-    switch (view.health) {
-      case HealthOnIPhone():
-        return const <Widget>[
-          _MessageCard(
-            'Insights',
-            body:
-                'Open Penchant on your iPhone to see what follows each '
-                'habit. Apple Health keeps its data there.',
-          ),
-        ];
-      case HealthUnsupported():
-        return const <Widget>[
-          _MessageCard(
-            'Insights',
-            body: 'Insights need Apple Health, which this device doesn’t have.',
-          ),
-        ];
-      case HealthNotConnected():
-        return const <Widget>[
-          _MessageCard(
-            'How it works',
-            body:
-                'Insights compare your sleep, heart, activity, mindfulness, '
-                'reminders and mood after days '
-                'with each habit against days without it. Connect Apple '
-                'Health to start.',
-          ),
-        ];
-      case HealthLocked():
-        return <Widget>[
-          _MessageCard(
-            'Health is locked',
-            body:
-                'Apple Health can’t be read while your iPhone is locked. '
-                'Unlock it and try again.',
-            onRetry: _retryHealth,
-          ),
-        ];
-      case HealthFailed():
-        return <Widget>[
-          _MessageCard(
-            'Health couldn’t be read',
-            body: 'Try again in a moment.',
-            onRetry: _retryHealth,
-          ),
-        ];
-      case HealthReady():
-        break;
+    // A report made with no Health values, which only the Mood switch lets
+    // through: the page shows it where it would have said to connect Health.
+    final bool journalOnly =
+        view.result is InsightsComputed &&
+        insightsRunsOnJournalAlone(view.health, mood: true);
+    if (!journalOnly) {
+      switch (view.health) {
+        case HealthOnIPhone():
+          return const <Widget>[
+            _MessageCard(
+              'Insights',
+              body:
+                  'Open Penchant on your iPhone to see what follows each '
+                  'habit. Apple Health keeps its data there.',
+            ),
+          ];
+        case HealthUnsupported():
+          return const <Widget>[
+            _MessageCard(
+              'Insights',
+              body:
+                  'Insights need Apple Health, which this device doesn’t have.',
+            ),
+          ];
+        case HealthNotConnected():
+          return const <Widget>[
+            _MessageCard(
+              'How it works',
+              body:
+                  'Insights compare your sleep, heart, activity, mindfulness, '
+                  'reminders and mood after days '
+                  'with each habit against days without it. Connect Apple '
+                  'Health to start.',
+            ),
+          ];
+        case HealthLocked():
+          return <Widget>[
+            _MessageCard(
+              'Health is locked',
+              body:
+                  'Apple Health can’t be read while your iPhone is locked. '
+                  'Unlock it and try again.',
+              onRetry: _retryHealth,
+            ),
+          ];
+        case HealthFailed():
+          return <Widget>[
+            _MessageCard(
+              'Health couldn’t be read',
+              body: 'Try again in a moment.',
+              onRetry: _retryHealth,
+            ),
+          ];
+        case HealthReady():
+          break;
+      }
     }
     final InsightsResult? result = view.result;
     if (result == null) {
@@ -743,7 +753,12 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
     ];
     final ExperimentOutlook? outlook = ref.watch(experimentOutlookProvider);
     final ExperimentSuggestion? suggestion = outlook?.suggestion;
+    // Absent with the switch off, whatever a view kept from before says.
+    final StreamsView? streams = ref.watch(moodPreviewProvider)
+        ? StreamsView(result.report, vices)
+        : null;
     return <Widget>[
+      if (journalOnly) const CardFoot(StreamsWords.journalOnly),
       if (costs.firstDay case final DateTime first)
         CardFoot(InsightsPage.span(first)),
       if (view.updating)
@@ -967,6 +982,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
             ),
           ],
         ),
+      ...?streams?.section(context),
       DialCard(
         children: <Widget>[
           CardRow(
