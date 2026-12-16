@@ -22,6 +22,8 @@ import 'package:tracker/settings.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/letter/letter_page.dart';
 import 'package:tracker/letter/letter_setting.dart';
+import 'package:tracker/chapters/chapters_page.dart';
+import 'package:tracker/chapters/chapters_preview.dart';
 import 'package:tracker/notes/note_search_page.dart';
 import 'package:tracker/onboarding/onboarding.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -450,6 +452,14 @@ class PenchantMenu extends ConsumerWidget {
                     Navigator.of(context).pushNamed(NoteSearchPage.route),
                 child: const Text(Homepage.searchItem),
               ),
+              if (ref.watch(chaptersPreviewProvider))
+                MenuItemButton(
+                  style: itemStyle,
+                  leadingIcon: const StrokeIcon(DialGlyph.chapters, size: 20),
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(ChaptersPage.route),
+                  child: const Text(ChaptersPage.menuItem),
+                ),
               if (ask)
                 MenuItemButton(
                   style: itemStyle,

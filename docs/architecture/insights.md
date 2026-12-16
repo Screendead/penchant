@@ -290,6 +290,15 @@ in this file is as it was: no report and no journal read without Health values.
   what it finds over the same links, span and strength) with a false share of at most 0.10; the CI checks fail that
   engine on false share and one that shows nothing on recovery.
 
+**Chapters** (`lib/chapters/`, round 34, Jack picked it 2026-12-16). Behind Settings > Preview > Chapters, off by
+default; a menu item after Search and `/chapters` while it is on. `chapters_math.dart` (pure, run with `compute()`)
+splits whole Monday weeks of every habit, done Train sessions and weigh-ins into chapters: series standardised by
+median and week-to-week noise, PELT over a summed Gaussian mean-shift cost (penalty 1.5 x series x log(weeks), chapters
+at least 4 weeks, at most 12), boundary certainty from a 4-week moving-block bootstrap with a likelihood profile.
+It reads `viceActivityRangeProvider(insightsRange(today))`, `everySessionLogProvider` and `weighInsProvider` only, and
+claims no causes. Names the person gives are sealed in the kept file `chapter-names` (`sealing-and-backup.md`);
+nothing leaves the device.
+
 **The trace** (Diagnostics' Insights section, `diagnostics.md`). A new gate in `what_follows.dart` goes through
 `_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new
 comparison of the page's family
