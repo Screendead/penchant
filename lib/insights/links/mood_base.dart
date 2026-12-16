@@ -11,6 +11,7 @@ import 'package:tracker/insights/calendar_days.dart' show varyingPeriods;
 import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/insights_recorder.dart' show TraceGate;
 import 'package:tracker/insights/insights_report.dart' show noiseShare;
+import 'package:tracker/insights/links/body_judge.dart' show scoreWidening;
 import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/links/link_week.dart';
@@ -268,8 +269,8 @@ MoodJudged judgeMoodColumn({
     return result(refusal: LinkRefusal.tooFewDays);
   }
   final (
-    fit: LinearFit widened,
-    :double inflation,
+    fit: _,
+    inflation: double neighbours,
     :Interval? Function(double level) bootstrap,
   ) = judgeDays(
     rows,
@@ -279,6 +280,15 @@ MoodJudged judgeMoodColumn({
     days,
     gates,
   );
+  // A mood's slow part and a habit's spells both last weeks: days a
+  // fortnight apart are alike by more than the neighbours' rule allows for.
+  final double inflation = max(
+    neighbours,
+    scoreWidening(partialOut(rows, y, fit, 1), <int>[
+      for (final DateTime d in days) daysBetween(days.first, d),
+    ], maxCorrelation: gates.maxSerialCorrelation),
+  );
+  final LinearFit widened = fit.judgedAs(inflation);
   final double effect = widened.coefficients[1];
   final Interval interval = widened.interval(1, level: gates.level);
   final double pValue = widened.pValue(1);
