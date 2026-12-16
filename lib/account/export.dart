@@ -761,8 +761,8 @@ String exportTrainingSessionsCsv(AccountData data) {
 }
 
 // Every stored field, unknown ones included, so nothing logged is lost, and
-// on an entry the food it was. A
-// photo that opened is a file of its own beside this one.
+// on an entry the food it was. A photo that opened is a file of its own beside
+// this one.
 String exportJson(AccountData data, DateTime exportedAt) {
   List<Map<String, Object?>> documents(List<StoredDocument> docs) =>
       <Map<String, Object?>>[

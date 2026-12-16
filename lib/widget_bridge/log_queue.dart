@@ -95,7 +95,6 @@ Future<FlushLeft> flushQueuedLogs({
   return (next: batch.next, refused: refused, unacknowledged: unacknowledged);
 }
 
-// done: the log can leave the queue.
 enum _Written { done, refused, unacknowledged }
 
 Future<_Written> _write(
