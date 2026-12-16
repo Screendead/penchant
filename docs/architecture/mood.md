@@ -196,7 +196,8 @@ ways, in a false-discovery family of their own.
 - The day's mood for a day-level comparison is `moodDays`: the mean of that day's logs asked for after a random
   check-in and answered within an hour of the moment drawn (`moodAtDrawnMoment`). A log made on an entry's sheet
   exists only because the habit was used then, and one the person started, or a prompt answered hours late, comes
-  at a moment they chose, so none of those joins it.
+  at a moment they chose, so none of those joins it. Each log counts less what the person's logs usually are at its
+  time of day, so a day whose answers came late in it is not a day of less energy for that.
 - The wheel and Health's State of Mind stay two series: `moodValence` stays in the page's family (it never holds a
   log Penchant wrote), the streams family tests the wheel alone, and a card says in one line when the page's finding
   for the same habit agrees or runs the other way (`LinkTest.echoes`, `linkEchoLine`).

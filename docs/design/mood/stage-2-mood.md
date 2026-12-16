@@ -11,8 +11,9 @@ words). The simulations are `test/insights/links/mood_*_test.dart`, on `syntheti
 ## 1. What is built as the contract has it
 
 - `mood.after.use` and `mood.after.amount`: `whatFollows` and `doseFollows` on an `OutcomeSeries` made inside the
-  call (metric ids `wheel.valence` and `wheel.energy`, never in `InsightsInput.outcomes`), with `usualOnWeekday` as a
-  condition and `mustHold: {weekdayConditionId}`. Both echo Health's `moodValence` for `valence`.
+  call (metric ids `wheel.valence` and `wheel.energy`, never in `InsightsInput.outcomes`), with `usualOnWeekday` and
+  the mood on the habit's own day (`moodThatDay`, section 7) as conditions, both in `mustHold`. Both echo Health's
+  `moodValence` for `valence`.
 - `mood.before.day`: rows, response, column and what is held fixed are the contract's. The other habits' columns go
   when they make the model unsolvable (two habits on the same days), as `before_use.dart` does.
 - The floor is half the standard deviation of the subject's `moodDays` values. Under 14 such days every comparison
@@ -92,27 +93,29 @@ share the committed tests measure is under 0.06. The share of people shown a car
 ## 4. Figures: no link
 
 Every card is false. "Under 0.05" is the share of the comparison's p-values; "a card" is the share of people the
-comparison shows one when its links are judged alone. These are what the committed tests print.
+comparison shows one when its links are judged alone. These are what the committed tests print, as the code stands
+after the independent check (section 7).
 
 | Comparison | Case | People | P-values | Under 0.05 | A card |
 |---|---|---|---|---|---|
-| `mood.after.use` | The made-up person | 500 | 2,000 | 4.4% | 0.8% |
-| | A stronger week (Friday and Saturday another 0.3 up, both subjects) | 500 | 2,000 | 4.3% | 0.4% |
-| `mood.after.amount` | The made-up person | 500 | 2,000 | 4.1% | 1.2% |
-| | A stronger week | 500 | 2,000 | 3.9% | 0.4% |
-| `mood.before.day` | The made-up person | 600 | 2,400 | 5.0% | 0.8% |
-| | A stronger week | 600 | 2,400 | 4.9% | 0.2% |
-| `mood.before.moment` | The made-up person, three prompts a day | 1,500 | 6,000 | 5.0% | 8.4% |
-| | A prompt an hour | 1,000 | 4,000 | 5.8% | 6.4% |
-| | A prompt an hour and a steeper day (another 0.6 down from 09:00 to 21:00, both subjects) | 600 | 2,400 | 5.9% | 5.7% |
-| `mood.at.entry` | The made-up person, three prompts a day | 1,000 | 2,000 | 5.1% | 7.2% |
-| | A prompt an hour | 1,000 | 2,000 | 5.1% | 8.0% |
-| | A prompt an hour and a steeper day | 1,000 | 2,000 | 5.3% | 7.5% |
+| `mood.after.use` | The made-up person | 500 | 2,000 | 4.4% | 0.6% |
+| | A stronger week (Friday and Saturday another 0.3 up, both subjects) | 500 | 2,000 | 4.5% | 0.0% |
+| `mood.after.amount` | The made-up person | 500 | 2,000 | 4.3% | 1.4% |
+| | A stronger week | 500 | 2,000 | 3.9% | 0.2% |
+| `mood.before.day` | The made-up person | 600 | 2,400 | 4.5% | 1.3% |
+| | A stronger week | 600 | 2,400 | 4.3% | 0.2% |
+| `mood.before.moment` | The made-up person, three prompts a day | 1,500 | 6,000 | 4.2% | 7.4% |
+| | A prompt an hour | 1,000 | 4,000 | 4.9% | 5.6% |
+| | A prompt an hour and a steeper day (another 0.6 down from 09:00 to 21:00, both subjects) | 600 | 2,400 | 4.7% | 6.7% |
+| `mood.at.entry` | The made-up person, three prompts a day | 1,000 | 2,000 | 4.4% | 6.9% |
+| | A prompt an hour | 1,000 | 2,000 | 4.5% | 7.6% |
+| | A prompt an hour and a steeper day | 1,000 | 2,000 | 4.4% | 7.3% |
 
 The week is the confound of the day comparisons, the time of day (with Wine in the evening and energy falling
 through the day) that of the moment comparisons, and the made-up person carries both.
 
-**How the moment comparisons' figures were reached.** The seeds were fixed before the first run and never changed.
+**How the moment comparisons' figures were reached**, as measured before the independent check (the two tables
+below are that history, not the code as it stands). The seeds were fixed before the first run and never changed.
 The people counts of `mood.before.moment` were raised after it, and its design changed twice on what was measured:
 
 | `mood.before.moment` as it stood | Three prompts a day | A prompt an hour | And a steeper day |
@@ -143,13 +146,13 @@ Each on Wine and pleasantness, judged among all five mood comparisons as the pag
 
 | Comparison | Planted | People | Found |
 |---|---|---|---|
-| `mood.after.use` | 0.3 less pleasant the day after Wine | 200 | 98.5% |
-| `mood.after.amount` | 0.1 less pleasant for each glass the day before | 150 | 23% |
-| | 0.2 less pleasant for each glass | 150 | 77% |
-| `mood.before.day` | 0.3 less pleasant the day before a day with Wine | 200 | 100% |
-| `mood.before.moment` | 0.3 less pleasant in the 3 hours before the first glass, three prompts a day | 150 | 81% |
+| `mood.after.use` | 0.3 less pleasant the day after Wine | 200 | 97.5% |
+| `mood.after.amount` | 0.1 less pleasant for each glass the day before | 150 | 27% |
+| | 0.2 less pleasant for each glass | 150 | 79% |
+| `mood.before.day` | 0.3 less pleasant the day before a day with Wine | 200 | 99.5% |
+| `mood.before.moment` | 0.3 less pleasant in the 3 hours before the first glass, three prompts a day | 150 | 78% |
 | | The same, a prompt an hour | 150 | 99% |
-| `mood.at.entry` | 0.3 more pleasant on Wine's entries, three prompts a day | 200 | 77.5% |
+| `mood.at.entry` | 0.3 more pleasant on Wine's entries, three prompts a day | 200 | 76% |
 
 Wine's days differ by a glass or two between a lighter and a heavier one, so 0.1 a glass sits at the floor and is
 mostly refused as too small.
@@ -157,7 +160,8 @@ mostly refused as too small.
 On the made-up person `mood.before.moment` has its days at three prompts a day, six in ten answered, over 180 days.
 With fewer prompts or fewer days it refuses with its count, as the contract expects.
 
-**The piece whole.** The loop of `link_family_null_test.dart` with only this piece registered (200 people, 3,600
+**The piece whole**, before the independent check. The loop of `link_family_null_test.dart` with only this piece
+registered (200 people, 3,600
 p-values; run by hand to read the figures, which the test prints only when it fails): 4.9% under 0.05, and 11 people
 (5.5%) shown any card, 13 cards in all (`mood.before.moment` 8, `mood.at.entry` 2, `mood.after.use` 2,
 `mood.before.day` 1). When the three pieces land together and that test is over its line, `mood.before.moment` is
@@ -166,3 +170,27 @@ the first of this piece's comparisons to look at.
 ## 6. The contract
 
 `stage-2.md` section 5.1 was brought into line with section 2 above when the pieces landed.
+
+## 7. After the independent check (2026-12-16)
+
+Someone who built none of this ran the comparisons on a harsher made-up person (`stage-2.md` section 9 has the
+whole of it). Three things changed here, each measured before and after:
+
+- **The day-after comparisons hold the mood on the habit's own day** (`moodThatDay`, `mood_after.dart`). Rows are
+  the days with a mood that day and the next; the column held is the earlier day's mood less its weekday's usual,
+  and a finding that could not hold it is refused as `notHeld`. Without it, a person whose low days bring Wine on
+  (and whose mood carries over, with nothing following Wine) was shown "the day after Wine, your mood was less
+  pleasant": 9.7% of 300 such people on `syntheticPerson(lowDaysBringWine: 0.2)`, 0.7% with it. The mean
+  difference fitted fell from -0.10 to -0.05; what is left is the part a day's few logs cannot say about its mood.
+  Less the weekday's usual, because the first attempt held the plain value and gave a weekend habit a difference of
+  -0.02 with no link: Saturday's lift is not carried into Sunday.
+- **The time of day is taken out of a day's mood** (`moodDays`, `link_streams.dart`): each log at a drawn moment
+  less a curve over the clock fitted to all of them. With 8 in 10 prompts before 13:00 unanswered the day after
+  Wine, energy the day after read 0.056 lower over 300 people with no link (a third of the floor); with it, 0.001.
+- **`judgeMoodColumn` widens by the larger of the neighbours' rule and `scoreWidening`**, as the body's same-day
+  comparisons do. On slow moods (0.9 a day) and a habit in spells of weeks, a prompt an hour, `mood.before.moment`
+  had 10.0% and 10.6% of p-values under 0.05; with it 8.3% and 9.0%, and at three prompts a day 5.1% and 5.2%.
+
+Two guards in `mood_after_test.dart` fail without the first two. What the check measured and left as it is: the
+phone in hand for the first glass (small), `mood.at.entry` against check-ins a person answers less when low (not
+small, and not fixable without the unanswered prompts), and `mood.before.moment` at a prompt an hour.
