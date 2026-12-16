@@ -30,6 +30,7 @@ class Knobs {
     this.eveningAnswerOnUse = 1.0,
     this.dayBeforeLow = 0,
     this.checkInsPerDay = 3,
+    this.firstGlassAt = 18 * 60 + 30,
   });
 
   final int days;
@@ -64,6 +65,9 @@ class Knobs {
   /// Valence this much lower through the day before a day with Wine.
   final double dayBeforeLow;
   final int checkInsPerDay;
+
+  /// The earliest the day's first glass comes, in minutes after midnight.
+  final int firstGlassAt;
 }
 
 double _normal(Random r) =>
@@ -137,7 +141,7 @@ SyntheticPerson harshPerson(Random r, [Knobs k = const Knobs()]) {
     final bool wineToday = wine[i];
     final bool wineYesterday = i > 0 && wine[i - 1];
     final bool wineTomorrow = i + 1 < days && wine[i + 1];
-    final int firstGlass = 18 * 60 + 30 + r.nextInt(60);
+    final int firstGlass = k.firstGlassAt + r.nextInt(60);
 
     ({double valence, double energy}) feeling(int minutes, {double more = 0}) {
       double v = 0.05 + (weekend ? k.weekendMood : 0) + moodSlow[i];

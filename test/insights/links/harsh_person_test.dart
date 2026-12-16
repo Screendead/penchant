@@ -46,6 +46,8 @@ const Map<String, Knobs> _scenarios = <String, Knobs>{
     useLowersNext: 0.3,
   ),
   'sameDayLift': Knobs(sameDayLift: 0.3),
+  'sameDayLiftMorning': Knobs(sameDayLift: 0.3, firstGlassAt: 10 * 60),
+  'nullMorning': Knobs(firstGlassAt: 10 * 60),
   'sameDayLiftEvening': Knobs(sameDayLift: 0.3, eveningAnswerOnUse: 1.6),
   'morningSkip': Knobs(morningSkipAfterUse: 0.8),
   'pour': Knobs(pourFeeling: 0.3),
