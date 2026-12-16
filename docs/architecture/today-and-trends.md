@@ -196,5 +196,5 @@ off the dial is unchanged. `BodyLoadLines` under `DayLine` gives one line per ha
 sheet with the 24 hours around now. `lib/body_load/body_load.dart` is pure arithmetic: caffeine by the Bateman function
 (absorption 4 an hour, half-lives 3, 5 and 7 hours), alcohol as one pool absorbed over 40 minutes and cleared at 10, 8
 and 6 g an hour; an entry's mg or grams come from its own strength else the habit's (8 g a UK unit, as Trends counts),
-and entries with none count nothing and are counted in the line. It reads the two day queries Today already makes
-(today and yesterday) and only while the switch is on; nothing is stored or sent.
+and entries with none count nothing and are counted in the line. It reads Today's own day query, for today and
+yesterday, and only while the switch is on and a habit has a strength; nothing is stored or sent.
