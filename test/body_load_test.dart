@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/body_load/body_load.dart';
+import 'package:tracker/body_load/body_load_day.dart';
+import 'package:tracker/data/habit_strength.dart';
+
+import 'fakes.dart';
 
 void main() {
   final DateTime t0 = DateTime(2026, 12, 15, 8);
@@ -30,6 +34,22 @@ void main() {
     // about four hours.
     final DateTime clear = curve.clearAfter(t0)!;
     expect(clear.difference(t0).inMinutes, inInclusiveRange(235, 245));
+    // Minutes after a drink, the part not yet absorbed is still to clear.
+    final DateTime soon = t0.add(const Duration(minutes: 5));
+    expect(curve.shown(soon), closeTo(32 - 6 * 8 / 60, 0.01));
+  });
+
+  test('entries without a strength give no dose', () {
+    final a = fakeActivity('coffee', 2, t0);
+    expect(doseOf(const HabitStrength.caffeine(), a), isNull);
+    expect(doseOf(const HabitStrength.caffeine(caffeineMg: 95), a), 190);
+    expect(
+      doseOf(
+        const HabitStrength.alcohol(unit: StrengthUnit.ukUnit, servingMl: 175),
+        a,
+      ),
+      isNull,
+    );
   });
 
   test('no dose counts nothing', () {

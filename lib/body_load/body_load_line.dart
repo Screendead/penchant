@@ -84,10 +84,10 @@ String loadBody(
   final DateTime? clear = curve.clearAfter(now);
   final String body = switch (load.kind) {
     LoadKind.caffeine =>
-      'about ${BodyLoadCopy.amount(load.kind, curve.at(now))} in you now, '
-          '${curve.at(bed) < gone ? 'clear by about ${time(_roundTo10(clear!))}' : '${BodyLoadCopy.amount(load.kind, curve.at(bed))} at ${time(bed)}'}',
+      'about ${BodyLoadCopy.amount(load.kind, curve.shown(now))} in you now, '
+          '${curve.shown(bed) < gone ? 'clear by about ${time(_roundTo10(clear!))}' : '${BodyLoadCopy.amount(load.kind, curve.shown(bed))} at ${time(bed)}'}',
     LoadKind.alcohol =>
-      'about ${BodyLoadCopy.amount(load.kind, curve.at(now))} of alcohol to '
+      'about ${BodyLoadCopy.amount(load.kind, curve.shown(now))} of alcohol to '
           'clear${clear == null ? '' : ', by about ${time(_roundTo10(clear))}'}',
   };
   return load.without == 0
@@ -139,7 +139,7 @@ class _BodyLoadLinesState extends ConsumerState<BodyLoadLines> {
     final DateTime bed = nextBed(now, ref.watch(bodyLoadBedProvider));
     final List<HabitLoad> shown = <HabitLoad>[
       for (final HabitLoad l in loads)
-        if (l.curve.at(now) >= clearBelow(l.kind)) l,
+        if (l.curve.shown(now) >= clearBelow(l.kind)) l,
     ];
     if (shown.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -188,28 +188,26 @@ class _LoadLine extends StatelessWidget {
       height: 1.35,
     );
     void open() => showBodyLoadSheet(context, load);
-    final bool large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final Widget swatch = _Swatch(color: colors.habit(load.mark));
     final Widget chevron = StrokeIcon(
       DialGlyph.right,
       size: 14,
       color: colors.muted,
     );
-    final Widget text = Text.rich(
-      TextSpan(
-        style: words,
-        children: <InlineSpan>[
-          TextSpan(
-            text: load.vice.name,
-            style: TextStyle(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w600,
-            ),
+    final TextSpan span = TextSpan(
+      style: words,
+      children: <InlineSpan>[
+        TextSpan(
+          text: load.vice.name,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w600,
           ),
-          TextSpan(text: ' · $body'),
-        ],
-      ),
+        ),
+        TextSpan(text: ' · $body'),
+      ],
     );
+    final Widget text = Text.rich(span);
     return Semantics(
       button: true,
       label: '${load.vice.name}, $body',
@@ -223,33 +221,45 @@ class _LoadLine extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            // One line on the narrowest phone; at large text it wraps.
-            child: large
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      swatch,
-                      const SizedBox(width: 9),
-                      Flexible(child: text),
-                      const SizedBox(width: 4),
-                      chevron,
-                    ],
-                  )
-                : Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+            // One line when a little shrinking fits it, as on the narrowest
+            // phone; wrapped when that would make it small to read.
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints c) {
+                final TextPainter measure = TextPainter(
+                  text: span,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  textDirection: Directionality.of(context),
+                )..layout();
+                final bool fits = (measure.width + 41) * 0.88 <= c.maxWidth;
+                measure.dispose();
+                return !fits
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
                           swatch,
                           const SizedBox(width: 9),
-                          text,
+                          Flexible(child: text),
                           const SizedBox(width: 4),
                           chevron,
                         ],
-                      ),
-                    ),
-                  ),
+                      )
+                    : Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              swatch,
+                              const SizedBox(width: 9),
+                              text,
+                              const SizedBox(width: 4),
+                              chevron,
+                            ],
+                          ),
+                        ),
+                      );
+              },
+            ),
           ),
         ),
       ),

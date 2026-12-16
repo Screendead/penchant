@@ -97,14 +97,14 @@ final Vice _wine = Vice(
 
 final List<Vice> _vices = <Vice>[_coffee, _wine];
 
-// Three coffees (the afternoon one a double) and two glasses of wine.
+// Three coffees and two glasses of wine.
 List<ViceActivity> _entries(DateTime day) => day != _today
     ? const <ViceActivity>[]
     : <ViceActivity>[
         for (final (Vice v, int minute, int n) in <(Vice, int, int)>[
           (_coffee, 8 * 60 + 10, 1),
           (_coffee, 10 * 60 + 30, 1),
-          (_coffee, 15 * 60 + 45, 2),
+          (_coffee, 15 * 60 + 45, 1),
           (_wine, 19 * 60 + 30, 1),
           (_wine, 20 * 60 + 45, 1),
         ])

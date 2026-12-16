@@ -102,7 +102,14 @@ List<double> _alcoholSeries(
 // A habit's load over a window from [from], a minute apiece, for each of the
 // three clearers.
 class LoadCurve {
-  LoadCurve._(this.kind, this.from, this.fast, this.middle, this.slow);
+  LoadCurve._(
+    this.kind,
+    this.doses,
+    this.from,
+    this.fast,
+    this.middle,
+    this.slow,
+  );
 
   factory LoadCurve.of(
     LoadKind kind,
@@ -124,10 +131,11 @@ class LoadCurve {
     };
     List<double> run(double rate) =>
         loadSeries(kind, doses, rate, from, minutes);
-    return LoadCurve._(kind, from, run(f), run(m), run(s));
+    return LoadCurve._(kind, doses, from, run(f), run(m), run(s));
   }
 
   final LoadKind kind;
+  final List<Dose> doses;
   final DateTime from;
   final List<double> fast;
   final List<double> middle;
@@ -138,14 +146,39 @@ class LoadCurve {
   int _index(DateTime t) =>
       t.difference(from).inMinutes.clamp(0, middle.length - 1);
 
+  // What the middle clearer has absorbed at [t].
   double at(DateTime t) => middle[_index(t)];
+
+  // What is still to be absorbed at [t].
+  double pending(DateTime t) => doses.fold(0, (double sum, Dose d) {
+    final double hours = t.difference(d.at).inSeconds / 3600;
+    if (hours < 0) return sum;
+    return sum +
+        switch (kind) {
+          LoadKind.caffeine =>
+            d.amount * exp(-CaffeineModel.absorbPerHour * hours),
+          // The series absorbs a drink's first minute at once.
+          LoadKind.alcohol =>
+            d.amount *
+                max(
+                  0,
+                  1 - ((hours * 60).floor() + 1) / AlcoholModel.absorbMinutes,
+                ),
+        };
+  });
+
+  // Alcohol still to clear counts the drink not yet absorbed; caffeine "in
+  // you" is what has reached the body.
+  double shown(DateTime t) =>
+      at(t) + (kind == LoadKind.alcohol ? pending(t) : 0);
 
   // The first minute after [after] at which the middle clearer is clear, or
   // null when it is not within the window.
   DateTime? clearAfter(DateTime after) {
     final double gone = clearBelow(kind);
     for (int i = _index(after); i < middle.length; i++) {
-      if (middle[i] < gone) return from.add(Duration(minutes: i));
+      final DateTime t = from.add(Duration(minutes: i));
+      if (middle[i] < gone && pending(t) < gone) return t;
     }
     return null;
   }
