@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your week's rhythm</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+.grid { display: grid; grid-template-columns: 40px repeat(6, minmax(0, 1fr)) 34px; gap: 4px; margin-top: 10px; align-items: center; }
+.grid .hd { font: 500 10.5px var(--mono); color: var(--muted); text-align: center; line-height: 1.15; }
+.grid .rl { font-weight: 600; font-size: 13px; }
+.cell { aspect-ratio: 1 / 1; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; justify-content: center; font: 500 11px var(--mono); color: var(--text); padding: 0; position: relative; }
+.cell.thin { border-style: dashed; color: var(--muted); background: transparent; }
+.cell .n { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: var(--muted); }
+.margin { height: 10px; border-radius: 5px; }
+.scale { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.scale .bar { flex: 1; height: 10px; border-radius: 5px; }
+.hist { display: flex; align-items: flex-end; gap: 2px; height: 70px; margin-top: 8px; }
+.hist div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: 100%; }
+.hist span { display: block; border-radius: 2px; }
+.axis { display: flex; justify-content: space-between; font: 500 10px var(--mono); color: var(--muted); margin-top: 3px; }
+.stat { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.stat:first-of-type { border-top: 0; }
+.stat .v { display: block; font-weight: 400; font-size: 13.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Your rhythm</h1>
+  <div class="sub">How you feel by time of day and day of the week.</div>
+  <div id="span"></div>
+</div>
+<div class="pad">
+  <div class="seg" id="measure" role="radiogroup" aria-label="Measure"><button role="radio" data-m="p">Pleasant</button><button role="radio" data-m="e">Energy</button><button role="radio" data-m="c">How many</button></div>
+  <div class="seg" id="source" role="radiogroup" aria-label="Which logs"><button role="radio" data-s="all">All logs</button><button role="radio" data-s="asked">Asked at random only</button></div>
+  <div class="seg" id="rows" role="radiogroup" aria-label="Rows"><button role="radio" data-r="day">Each day</button><button role="radio" data-r="fold">Weekdays and weekends</button></div>
+  <div id="main"></div>
+</div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PD, U = P.ui;
+  let n = 60, m = 'p', src = 'all', rows = 'day';
+  const BANDS = [[6, 9, '6–9'], [9, 12, '9–12'], [12, 14, '12–2'], [14, 17, '2–5'], [17, 20, '5–8'], [20, 24, '8–12']];
+  const THIN = 3;
+  const pv = (l) => P.FAM[l.fam].p * (0.45 + 0.11 * (l.strength || 3));
+  const ev = (l) => P.FAM[l.fam].e * (0.45 + 0.11 * (l.strength || 3));
+  const val = (ls) => (m === 'c' ? ls.length : ls.length ? ls.reduce((a, l) => a + (m === 'p' ? pv(l) : ev(l)), 0) / ls.length : null);
+  function colour(v) {
+    if (v === null) return 'transparent';
+    if (m === 'c') return `color-mix(in srgb, var(--d-flat) ${Math.min(100, v * 9)}%, var(--surface))`;
+    const k = Math.min(1, Math.abs(v) / 0.45);
+    return `color-mix(in srgb, ${v >= 0 ? 'var(--pos)' : 'var(--neg)'} ${Math.round(12 + k * 78)}%, var(--surface))`;
+  }
+  const fmt = (v) => (m === 'c' ? String(v) : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).slice(1));
+  function render() {
+    const D = P.upTo(n);
+    const logs = D.logs.filter((l) => l.span === 'now' && (src === 'all' || (l.prompted && l.via === 'checkIn')));
+    const rowDefs = rows === 'day' ? P.DOW.map((d, i) => ({ label: d, test: (day) => day.wd === i })) : [{ label: 'Wkdy', test: (day) => !day.weekend }, { label: 'Wknd', test: (day) => day.weekend }];
+    const cellLogs = (r, b) => logs.filter((l) => r.test(D.days[l.day]) && l.h >= BANDS[b][0] && l.h < BANDS[b][1]);
+    let h = `<div class="card"><h2>${m === 'p' ? 'How pleasant' : m === 'e' ? 'How much energy' : 'How many logs'}</h2>
+      <p class="mu small">${m === 'c' ? 'Where your logs fall. Empty and thin cells are where the app knows least.' : 'Each cell is the average of its logs. A dashed cell has fewer than ' + THIN + ' logs and shows no average. Tap a cell to see its logs.'}</p>
+      <div class="grid"><span></span>${BANDS.map((b) => `<span class="hd">${b[2]}</span>`).join('')}<span class="hd">all</span>`;
+    rowDefs.forEach((r, ri) => {
+      h += `<span class="rl">${r.label}</span>`;
+      BANDS.forEach((b, bi) => {
+        const ls = cellLogs(r, bi), v = val(ls);
+        const thin = m !== 'c' && ls.length < THIN;
+        h += `<button class="cell${thin ? ' thin' : ''}" data-r="${ri}" data-b="${bi}" aria-label="${r.label} ${b[2]}: ${ls.length} logs" style="background:${thin ? 'transparent' : colour(v)}">${thin ? (ls.length ? '' : '·') : m === 'c' ? v : ''}${m !== 'c' ? `<span class="n">${ls.length}</span>` : ''}</button>`;
+      });
+      const all = logs.filter((l) => r.test(D.days[l.day])), v = val(all);
+      h += `<span class="margin" style="background:${colour(m === 'c' ? v / 6 : v)}" title="${r.label}"></span>`;
+    });
+    h += `<span class="rl mu small">all</span>${BANDS.map((b, bi) => { const ls = logs.filter((l) => l.h >= b[0] && l.h < b[1]); const v = val(ls); return `<span class="margin" style="background:${colour(m === 'c' ? v / 7 : v)}"></span>`; }).join('')}<span></span></div>`;
+    if (m !== 'c') h += `<div class="scale"><span>${m === 'p' ? 'Unpleasant' : 'Low'}</span><span class="bar" style="background:linear-gradient(90deg,var(--neg),var(--surface),var(--pos))"></span><span>${m === 'p' ? 'Pleasant' : 'High'}</span></div>`;
+    h += `</div>`;
+
+    const stands = [];
+    const bandStats = BANDS.map((b, bi) => { const ls = logs.filter((l) => l.h >= b[0] && l.h < b[1]); return { b, ls, v: ls.length ? ls.reduce((a, l) => a + pv(l), 0) / ls.length : 0 }; }).filter((x) => x.ls.length >= 8);
+    if (bandStats.length) {
+      const lo = bandStats.reduce((a, b) => (b.v < a.v ? b : a)), hi = bandStats.reduce((a, b) => (b.v > a.v ? b : a));
+      const share = (ls, fs) => U.pct(ls.filter((l) => fs.includes(l.fam)).length, ls.length);
+      stands.push([`Lowest time of day: ${lo.b[2]}`, `${share(lo.ls, ['flat', 'sadness', 'fear', 'anger'])}% of ${lo.ls.length} logs unpleasant`]);
+      stands.push([`Highest: ${hi.b[2]}`, `${share(hi.ls, ['flat', 'sadness', 'fear', 'anger'])}% of ${hi.ls.length} logs unpleasant`]);
+    }
+    const sun = logs.filter((l) => D.days[l.day].wd === 6 && l.h >= 17.5), other = logs.filter((l) => D.days[l.day].wd !== 6 && l.h >= 17.5);
+    const fear = (ls) => ls.filter((l) => l.fam === 'fear').length;
+    if (sun.length) stands.push(['Fear on Sunday evenings', `${fear(sun)} of ${sun.length} logs, against ${U.pct(fear(other), other.length)}% of other evenings' logs`]);
+    const wk = logs.filter((l) => !D.days[l.day].weekend), we = logs.filter((l) => D.days[l.day].weekend);
+    const unpl = (ls) => ls.filter((l) => ['flat', 'sadness', 'fear', 'anger'].includes(l.fam)).length;
+    stands.push(['Weekdays against weekends', `${U.pct(unpl(wk), wk.length)}% unpleasant on weekdays (${wk.length} logs), ${U.pct(unpl(we), we.length)}% at weekends (${we.length} logs)`]);
+    h += `<div class="card"><h2>What stands out</h2>${stands.map((s) => `<div class="stat"><span>${s[0]}</span><span class="v">${s[1]}</span></div>`).join('')}</div>`;
+
+    const all = D.logs.filter((l) => l.span === 'now');
+    const hrs = []; for (let x = 7; x < 24; x++) hrs.push(x);
+    const self = (x) => all.filter((l) => !l.prompted && Math.floor(l.h) === x);
+    const asked = (x) => all.filter((l) => l.prompted && Math.floor(l.h) === x);
+    const mx = Math.max(...hrs.map((x) => self(x).length + asked(x).length), 1);
+    const selfAll = all.filter((l) => !l.prompted), askedAll = all.filter((l) => l.prompted);
+    const unp = (ls) => U.pct(ls.filter((l) => ['flat', 'sadness', 'fear', 'anger'].includes(l.fam)).length, ls.length);
+    h += `<div class="card"><h2>When you log</h2><p class="mu small">Logs you started yourself, on top of the ones the app asked for. Unprompted logs come when something is going on, so they lean unpleasant: ${unp(selfAll)}% of yours, against ${unp(askedAll)}% when asked. That is why "Asked at random only" is the fairer picture of an ordinary hour.</p>
+      <div class="hist">${hrs.map((x) => `<div title="${x}:00"><span style="height:${(self(x).length / mx) * 100}%;background:var(--accent)"></span><span style="height:${(asked(x).length / mx) * 100}%;background:var(--d-flat)"></span></div>`).join('')}</div>
+      <div class="axis"><span>07</span><span>12</span><span>17</span><span>23</span></div>
+      <div class="legend" style="display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-top:8px"><span><span class="dot" style="background:var(--accent)"></span> Started yourself</span><span><span class="dot" style="background:var(--d-flat)"></span> Asked</span></div></div>`;
+    h += `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'About four of each weekday so far, so most cells hold two or three logs. Read the time-of-day row at the bottom and the weekday column at the right; leave single cells alone.' : 'About eight of each weekday. Time-of-day and weekday averages are steady; single cells still move with one odd week. Weekdays and weekends is the fairer view until about three months.'} This is a description of when you feel what. It does not say why.</div>`;
+    document.getElementById('main').innerHTML = h;
+    document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === m)));
+    document.querySelectorAll('#source button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.s === src)));
+    document.querySelectorAll('#rows button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.r === rows)));
+    render.cellLogs = (ri, bi) => ({ label: rowDefs[ri].label + ', ' + BANDS[bi][2], ls: cellLogs(rowDefs[ri], bi) });
+  }
+    document.getElementById('measure').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { m = b.dataset.m; render(); } });
+  document.getElementById('source').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { src = b.dataset.s; render(); } });
+  document.getElementById('rows').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { rows = b.dataset.r; render(); } });
+  document.getElementById('main').addEventListener('click', (e) => {
+    const c = e.target.closest('.cell'); if (!c) return;
+    const { label, ls } = render.cellLogs(+c.dataset.r, +c.dataset.b);
+    const byDay = {}; ls.forEach((l) => { (byDay[l.day] = byDay[l.day] || []).push(l); });
+    U.sheet().open(`<h2>${label}</h2><p class="mu small">${ls.length} log${ls.length === 1 ? '' : 's'}</p>${Object.keys(byDay).map((d) => `<h3 style="margin-top:10px">${P.fmtDay(P.days[d].date)}</h3>${byDay[d].map((l) => U.logRow(l)).join('')}`).join('') || '<p class="mu">Nothing logged here yet.</p>'}`);
+  });
+  P.mountSpan(document.getElementById('span'), (v) => { n = v; render(); });
+})();
+</script>
+</body>
+</html>

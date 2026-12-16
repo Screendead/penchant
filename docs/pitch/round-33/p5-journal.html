@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your notes, read back</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+.search { width: 100%; font: 15px var(--body); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; min-height: 44px; margin-top: 10px; }
+.words { display: grid; gap: 6px; margin-top: 8px; }
+.word { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 8px 12px; min-height: 44px; }
+.word[aria-pressed=true] { border: 2px solid var(--accent); }
+.word b { font-weight: 700; }
+.word .v { font: 500 12px var(--mono); color: var(--muted); text-align: right; }
+.word .meter { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--surface2); position: relative; overflow: hidden; }
+.word .meter span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+mark { background: color-mix(in srgb, var(--d-joy) 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.dayh { font: 700 13px var(--display); margin: 14px 0 0; color: var(--muted); }
+.claude { border: 1px dashed var(--outline); background: transparent; }
+.off { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.off i { width: 34px; height: 20px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); position: relative; display: inline-block; }
+.off i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--outline); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Your notes</h1>
+  <div class="sub">What you wrote with each feeling, read back by feeling or by what it was about. Read on the phone only.</div>
+  <div id="span"></div>
+</div>
+<div class="pad">
+  <div class="seg" id="by" role="radiogroup" aria-label="Read by"><button role="radio" data-b="fam">By feeling</button><button role="radio" data-b="about">By what it was about</button></div>
+  <input class="search" id="q" type="search" placeholder="Search your notes" aria-label="Search your notes" autocomplete="off">
+  <div id="main"></div>
+</div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PD, U = P.ui;
+  let n = 60, by = 'fam', fam = 'fear', about = 'work', word = null, q = '';
+  const STOP = new Set('the a an and or but of to in on at for with by from up about into over after before again then once is are was were be been am i me my we our you it its this that these those not no so too very just all any some more most other own same than can will would should could did do does had has have having off out only also there here what which who whom why how when where while as if because until been being a bit got get went go going still again day night really much one two three'.split(' '));
+  const tok = (s) => (s.toLowerCase().match(/[a-z']+/g) || []).map((w) => w.replace(/'s$/, '')).filter((w) => w.length > 2 && !STOP.has(w));
+  function apart(inNotes, outNotes) {
+    const cin = {}, cout = {};
+    inNotes.forEach((l) => new Set(tok(l.note)).forEach((w) => { cin[w] = (cin[w] || 0) + 1; }));
+    outNotes.forEach((l) => new Set(tok(l.note)).forEach((w) => { cout[w] = (cout[w] || 0) + 1; }));
+    const a = inNotes.length, b = outNotes.length;
+    const sets = {};
+    inNotes.forEach((l, i) => new Set(tok(l.note)).forEach((w) => { (sets[w] = sets[w] || []).push(i); }));
+    const seen = {};
+    return Object.keys(cin).filter((w) => cin[w] >= 3).filter((w) => { const k = sets[w].join(',') + '|' + (cout[w] || 0); if (seen[k]) { seen[k].also.push(w); return false; } seen[k] = { w, also: [] }; return true; }).map((w) => {
+      const pi = (cin[w] + 0.5) / (a + 1), po = ((cout[w] || 0) + 0.5) / (b + 1);
+      const also = Object.values(seen).find((x) => x.w === w).also;
+      return { w, also, cin: cin[w], cout: cout[w] || 0, a, b, score: Math.log(pi / (1 - pi)) - Math.log(po / (1 - po)) };
+    }).filter((x) => x.score > 0.9).sort((x, y) => y.score - x.score).slice(0, 6);
+  }
+  function render() {
+    const D = P.upTo(n);
+    const notes = D.logs.filter((l) => l.note);
+    document.querySelectorAll('#by button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.b === by)));
+    let h = '';
+    if (by === 'fam') {
+      h += `<div class="chips" style="margin-top:12px">${P.FAMILIES.map((f) => `<button class="chip" data-fam="${f.id}" aria-pressed="${f.id === fam}">${U.dot(f.id)}${f.label}</button>`).join('')}</div>`;
+    } else {
+      const tags = Object.keys(P.ABOUT).concat(P.HABITS.map((x) => 'habit:' + x.id));
+      h += `<div class="chips" style="margin-top:12px">${tags.map((t) => `<button class="chip" data-about="${t}" aria-pressed="${t === about}">${U.aboutLabel(t)}</button>`).join('')}</div>`;
+    }
+    const sel = by === 'fam' ? (l) => l.fam === fam || (l.second && l.second.fam === fam) : (l) => l.about.includes(about);
+    const inN = notes.filter(sel), outN = notes.filter((l) => !sel(l));
+    const name = by === 'fam' ? U.famLabel(fam) : U.aboutLabel(about);
+    const ws = apart(inN, outN);
+    h += `<div class="card"><h2>Words that set ${name} apart</h2>`;
+    if (inN.length < 6) h += `<p class="mu">${inN.length} note${inN.length === 1 ? '' : 's'} so far. Word patterns start at about 6 notes and a word used at least 3 times.</p>`;
+    else if (!ws.length) h += `<p class="mu">No word comes up in these ${inN.length} notes clearly more than in your others yet.</p>`;
+    else h += `<p class="mu small">Words in your ${inN.length} ${name} notes that you rarely use elsewhere. Tap one to read those notes.</p><div class="words">${ws.map((x) => `<button class="word" data-word="${x.w}" aria-pressed="${x.w === word}"><span><b>${x.w}</b>${x.also.length ? `<span class="mu small"> with ${x.also.join(', ')}</span>` : ''}</span><span class="v">${x.cin} of ${x.a} · ${U.pct(x.cout, x.b)}% elsewhere</span><span class="meter"><span style="width:${(100 * x.cin) / x.a}%;background:${by === 'fam' ? `var(--d-${fam})` : 'var(--accent)'}"></span></span></button>`).join('')}</div>`;
+    h += `</div>`;
+    let list = inN;
+    const filt = word || q.trim().toLowerCase();
+    if (word) list = list.filter((l) => tok(l.note).includes(word));
+    if (q.trim()) list = notes.filter((l) => l.note.toLowerCase().includes(q.trim().toLowerCase()));
+    list = list.slice().sort((a, b) => b.at - a.at);
+    const groups = []; list.forEach((l) => { const g = groups[groups.length - 1]; if (g && g.day === l.day) g.ls.push(l); else groups.push({ day: l.day, ls: [l] }); });
+    h += `<div class="card"><h2>${q.trim() ? `Notes with “${U.esc(q.trim())}”` : word ? `${name} notes with “${word}”` : `${name} notes`}</h2><p class="mu small">${list.length} note${list.length === 1 ? '' : 's'}, newest first${word ? ' · <button class="close" data-clear="1" style="min-height:30px;padding:0 10px">Show all</button>' : ''}</p>
+      ${groups.slice(0, 30).map((g) => `<div class="dayh">${P.fmtDay(P.days[g.day].date)}</div>${g.ls.map((l) => U.logRow(l, filt)).join('')}`).join('') || '<p class="mu">None yet.</p>'}</div>`;
+    h += `<div class="card claude"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Claude reads my notes</h2><span class="off"><i></i>Off</span></div>
+      <p class="small mu" style="margin-top:8px">A separate switch, not built: off by default, and the only way a note would leave the phone. On a tap it would send the notes in view to Claude, which would group them into themes in your words, across different phrasings (a deadline, the deck, a changed brief, all one theme), and say which themes came before which feelings. The phone would check every theme against your own counts before showing it.</p></div>`;
+    h += `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'Around 40 notes: enough to read back and search, and for one or two words to stand out in the commonest feelings.' : 'About 100 notes: a few words per common feeling stand out clearly; rare feelings still have too few notes.'} A word that stands out is what you tend to write about, not what causes the feeling. All of it is worked out on the phone; nothing is sent.</div>`;
+    document.getElementById('main').innerHTML = h;
+  }
+  document.getElementById('by').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { by = b.dataset.b; word = null; render(); } });
+  document.getElementById('q').addEventListener('input', (e) => { q = e.target.value; word = null; render(); });
+  document.getElementById('main').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-fam]'); if (f) { fam = f.dataset.fam; word = null; render(); return; }
+    const a = e.target.closest('[data-about]'); if (a) { about = a.dataset.about; word = null; render(); return; }
+    const w = e.target.closest('[data-word]'); if (w) { word = word === w.dataset.word ? null : w.dataset.word; render(); return; }
+    if (e.target.closest('[data-clear]')) { word = null; render(); }
+  });
+  P.mountSpan(document.getElementById('span'), (v) => { n = v; render(); });
+})();
+</script>
+</body>
+</html>

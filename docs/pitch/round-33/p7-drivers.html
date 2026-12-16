@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your drivers</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+svg { display: block; width: 100%; height: auto; margin-top: 4px; touch-action: manipulation; }
+.node { cursor: pointer; }
+.node circle { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.node.on circle { stroke: var(--text); stroke-width: 2; }
+.node.sel circle { fill: var(--accent); }
+.node.sel text, .node.off.sel text { fill: var(--onAccent); }
+.node.sel circle { opacity: 1 !important; }
+.node text { fill: var(--text); font: 600 11.5px var(--body); text-anchor: middle; dominant-baseline: middle; }
+.node.off text { fill: var(--muted); }
+.edge { fill: none; stroke: var(--text); stroke-linecap: round; }
+.edge.early { stroke-dasharray: 3 5; stroke: var(--muted); }
+.lab { font: 700 11px var(--mono); fill: var(--text); text-anchor: middle; dominant-baseline: middle; }
+.labbg { fill: var(--bg); }
+.mood circle { fill: var(--f-joy); stroke: var(--d-joy); stroke-width: 2; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.key svg { width: 28px; height: 8px; display: inline-block; vertical-align: middle; margin: 0 4px 0 0; }
+.lk { padding: 10px 0; border-top: 1px solid var(--line); }
+.lk:first-of-type { border-top: 0; }
+.lk .s { font-weight: 600; }
+.cmp2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.cmp2 div { background: var(--surface2); border-radius: 14px; padding: 10px; font-size: 13px; }
+.cmp2 b { display: block; font: 700 14px var(--display); margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Your drivers</h1>
+  <div class="sub">What the model has found moves your mood, and what your mood moves. Tap anything on the map.</div>
+  <div id="span"></div>
+</div>
+<div class="pad">
+  <div class="card" style="padding:10px 10px 12px"><div id="map"></div>
+    <div class="key"><span><svg viewBox="0 0 28 8"><line x1="2" y1="4" x2="26" y2="4" stroke="currentColor" stroke-width="3" style="color:var(--text)"/></svg>Consistent</span><span><svg viewBox="0 0 28 8"><line x1="2" y1="4" x2="26" y2="4" stroke-dasharray="3 5" stroke-width="2" stroke-linecap="round" style="stroke:var(--muted)"/></svg>Early</span><span>+ more pleasant · − less</span><span>Faded: nothing found</span></div>
+  </div>
+  <div id="detail"></div>
+  <div id="list"></div>
+  <div class="honest" id="honest"></div>
+</div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PD, U = P.ui;
+  let n = 60, sel = 'sleep';
+  const W = 360, H = 330, cx = W / 2, cy = H / 2, R = 122;
+  const NODES = ['Sleep', 'Calendar', 'Training', 'Wine', 'Coffee', 'Steps', 'People'];
+  const pos = {}; NODES.forEach((nm, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / NODES.length; pos[nm] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+  pos.Mood = [cx, cy];
+  const LAG = { sleep: 'the day after', busy: 'the same day', train: 'the same day', wine: 'the next morning', coffee: 'the same day', steps: 'the same day', people: 'the same evening', moodWine: 'that evening' };
+  const size = (s) => { const a = Math.abs(s); return a >= 0.3 ? 'a clear difference' : a >= 0.15 ? 'a noticeable difference' : 'a small difference'; };
+  function render() {
+    const res = P.links(n);
+    const byFrom = {}; res.links.forEach((r) => { const k = r.L.reverse ? r.L.to : r.L.from; (byFrom[k] = byFrom[k] || []).push(r); });
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of links between mood and other things">`;
+    res.links.forEach((r) => {
+      if (r.grade === 'none') return;
+      const other = r.L.reverse ? r.L.to : r.L.from;
+      const [x1, y1] = pos[other], [x2, y2] = pos.Mood;
+      const bend = r.L.reverse ? 18 : r.L.id === 'wine' ? -18 : 0;
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+      const qx = mx - (dy / len) * bend, qy = my + (dx / len) * bend;
+      const w = r.grade === 'consistent' ? 2 + 7 * Math.min(1, Math.abs(r.std) / 0.45) : 2;
+      svg += `<path class="edge ${r.grade}" d="M${x1},${y1} Q${qx},${qy} ${x2},${y2}" stroke-width="${w}"/>`;
+      const t = r.L.reverse ? 0.62 : 0.42, lx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * qx + t * t * x2, ly = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * qy + t * t * y2;
+      const sign = r.L.reverse ? (r.beta < 0 ? '−→' : '+→') : r.beta > 0 ? '+' : '−';
+      svg += `<g class="node" data-link="${r.L.id}"><circle class="labbg" cx="${lx}" cy="${ly}" r="11"/><text class="lab" x="${lx}" y="${ly}">${sign}</text></g>`;
+    });
+    NODES.forEach((nm) => {
+      const rs = byFrom[nm] || [], on = rs.some((r) => r.grade !== 'none');
+      const isSel = rs.some((r) => r.L.id === sel);
+      const [x, y] = pos[nm];
+      svg += `<g class="node ${on ? 'on' : 'off'}${isSel ? ' sel' : ''}" data-link="${rs[0] ? rs.find((r) => r.grade !== 'none')?.L.id || rs[0].L.id : ''}" tabindex="0" role="button" aria-label="${nm}"><circle cx="${x}" cy="${y}" r="31" style="${on ? '' : 'opacity:.55'}"/><text x="${x}" y="${y}">${nm}</text></g>`;
+    });
+    svg += `<g class="mood"><circle cx="${cx}" cy="${cy}" r="38"/><text x="${cx}" y="${cy}" style="font:700 14px var(--display);fill:var(--text);text-anchor:middle;dominant-baseline:middle">Mood</text></g></svg>`;
+    document.getElementById('map').innerHTML = svg;
+
+    const r = res.links.find((x) => x.L.id === sel) || res.links[0];
+    let d = `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><h2 style="margin:0">${r.L.label}</h2><span class="grade ${r.grade}">${r.grade === 'none' ? 'Not found' : r.grade === 'consistent' ? 'Consistent' : 'Early'}</span></div>`;
+    if (r.grade === 'none') d += `<p class="mu" style="margin-top:8px">Nothing to show after ${n === 182 ? 'six months' : n + ' days'}. Either there is no link, or it is too small to tell from chance with ${r.n} days. ${n < 182 ? 'More days will tell.' : ''}</p>`;
+    else d += `<p style="margin-top:8px">${r.L.reverse ? `On afternoons that were less pleasant, wine that evening was more likely.` : `${r.beta > 0 ? 'More pleasant' : 'Less pleasant'} ${LAG[r.L.id]}: ${size(r.std)}.`} Seen across ${r.n} days, ${r.grade === 'consistent' ? 'the same way in each half of them, and it passes the test for chance across every link the model checks.' : 'leaning one way, but not yet clear of chance once every link the model checks is counted.'}</p>`;
+    d += `<p class="small mu">Held fixed: weekday or weekend, ${r.L.reverse ? 'whether you had wine the day before' : 'how yesterday felt'}${r.L.adjSleep ? ', and last night\'s sleep' : ''}.</p>`;
+    if (r.raw) d += `<div class="cmp2"><div><b>Without sleep held fixed</b>${Math.abs(r.raw.z) >= 2 ? 'Coffee goes with flatter days, clearly.' : Math.abs(r.raw.z) >= 1.3 ? 'Coffee leans towards flatter days.' : 'Nothing much.'}</div><div><b>With sleep held fixed</b>${r.grade === 'none' ? 'Nothing. The extra cups follow short nights; the nights do the work.' : 'The link holds even at the same sleep.'}</div></div>`;
+    d += `</div>`;
+    document.getElementById('detail').innerHTML = d;
+    const grp = (g) => res.links.filter((x) => x.grade === g);
+    const li = (x) => `<div class="lk"><button class="close" data-link="${x.L.id}" style="min-height:0;border:0;background:none;padding:0;text-align:left"><span class="s">${x.L.label}</span></button></div>`;
+    document.getElementById('list').innerHTML = `<div class="card"><h2>Every link checked</h2>
+      ${grp('consistent').length ? `<h3 style="margin-top:10px">Consistent</h3>${grp('consistent').map(li).join('')}` : ''}
+      ${grp('early').length ? `<h3 style="margin-top:10px">Early</h3>${grp('early').map(li).join('')}` : ''}
+      <h3 style="margin-top:10px">Not found yet</h3>${grp('none').map(li).join('') || '<p class="mu">None.</p>'}
+      <p class="small mu" style="margin-top:8px">Tested (your own experiment settled it): none yet. Only an experiment earns that grade.</p></div>`;
+    document.getElementById('honest').innerHTML = `<b>What this can say after ${n === 182 ? 'six months' : n + ' days'}.</b> ${n === 30 ? 'Almost nothing yet, and the page says so: a month is too short for any link to clear chance once every comparison is counted.' : n === 60 ? 'Several links lean one way (early); none is clear of chance yet. This matches the simulation behind the model: at two to three months only strong links show, and often only as early.' : 'The strong links are now consistent; weak ones (steps, time with people) still are not found, as expected. A link that weakens or grows would say since when.'} The grades on this prototype come from a simple stand-in for the model, run on made-up data with planted links; the real model is stage 2 of the mood build. Nothing leaves the phone; the coach sees these only under "Share my mood and what drives it".`;
+    document.querySelectorAll('[data-n="182"]').forEach((b) => b.setAttribute('aria-label', 'After six months'));
+  }
+  document.body.addEventListener('click', (e) => { const g = e.target.closest('[data-link]'); if (g && g.dataset.link) { sel = g.dataset.link; render(); } });
+  document.body.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const g = e.target.closest('[data-link]'); if (g && g.dataset.link) { e.preventDefault(); sel = g.dataset.link; render(); } } });
+  P.mountSpan(document.getElementById('span'), (v) => { n = v; render(); }, 60, true);
+})();
+</script>
+</body>
+</html>
