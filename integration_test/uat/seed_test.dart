@@ -81,6 +81,13 @@ void main() {
     await pumpUntil(tester, find.byType(app.MyApp));
     await register(tester, persona.email, password: uatPassword);
     final String uid = FirebaseAuth.instance.currentUser!.uid;
+    // Verified as a real user would be, so features gated on a verified
+    // email (Claude's) behave normally; the reload and fresh token carry it
+    // into this session.
+    await _verifyEmail(uid);
+    await FirebaseAuth.instance.currentUser!.reload();
+    await FirebaseAuth.instance.currentUser!.getIdToken(true);
+    expect(FirebaseAuth.instance.currentUser!.emailVerified, isTrue);
     final ProviderContainer container = ProviderScope.containerOf(
       tester.element(find.byType(Homepage, skipOffstage: false)),
     );
@@ -275,6 +282,31 @@ Future<void> _drain(WidgetTester tester, List<Future<void>> pending) async {
   pending.clear();
   await Future.wait(batch).timeout(const Duration(minutes: 2));
   await tester.pump();
+}
+
+Future<void> _verifyEmail(String uid) async {
+  final HttpClient client = HttpClient();
+  try {
+    final HttpClientRequest request = await client.postUrl(
+      Uri.parse(
+        'http://$emulatorHost:$authEmulatorPort/identitytoolkit.googleapis.com/'
+        'v1/projects/$emulatorProjectId/accounts:update',
+      ),
+    );
+    request.headers
+      ..set(HttpHeaders.authorizationHeader, 'Bearer owner')
+      ..contentType = ContentType.json;
+    request.write(
+      jsonEncode(<String, Object?>{'localId': uid, 'emailVerified': true}),
+    );
+    final HttpClientResponse response = await request.close();
+    final String text = await response.transform(utf8.decoder).join();
+    if (response.statusCode != HttpStatus.ok) {
+      throw StateError('verifying $uid: ${response.statusCode} $text');
+    }
+  } finally {
+    client.close();
+  }
 }
 
 // Deletes [email]'s account and every document it owns from the emulators,
