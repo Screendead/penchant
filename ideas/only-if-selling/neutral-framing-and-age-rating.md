@@ -1,6 +1,6 @@
 # Keep the framing neutral, rate the app 18+, and show a disclaimer
 
-**Priority:** release blocker
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
@@ -38,6 +38,6 @@ reviewer notes short: a personal journal, no encouragement, insights computed on
 
 **Revenue impact:** Reduces release risk; a rejection blocks all revenue.
 
-**Depends on:** [positioning](positioning-and-target-user.md); [`neutral-empty-states-use-the-error-colour`](../../tech-debt/accessibility-and-localization/neutral-empty-states-use-the-error-colour.md).
+**Depends on:** [positioning](positioning-and-target-user.md); `neutral-empty-states-use-the-error-colour` (no longer in `tech-debt/`).
 
 **Needs Jack:** no. 18+ (`r2-age`, Jack, 2026-11-06); the rest waits on a release.

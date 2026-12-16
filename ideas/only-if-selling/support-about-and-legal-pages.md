@@ -1,6 +1,6 @@
 # Build the Support, About and legal pages the listing and Settings point to
 
-**Priority:** release blocker
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 

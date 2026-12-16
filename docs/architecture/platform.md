@@ -64,7 +64,7 @@ token or its failure, so `callClaude` bounds the whole call, not only the SDK's 
 line, `App Check (<provider>): ...`, with the outcome, error codes and time, never the token; PenchantSync's asks for an
 uncached token, since the keychain group gives it the app's. On the Mac it goes through `logToMacConsole`: the macOS
 engine sends Dart's prints to stdout, so `debugPrint`, `reportError`'s included, never reaches Console.app there. State,
-Jack's console steps, the switches and the lock-out risks: `ideas/release-blockers/backend-hardening.md`.
+Jack's console steps, the switches and the lock-out risks: `ideas/next/backend-hardening.md`.
 Enforced since 2026-12-11 on Cloud Firestore, Cloud Storage and Authentication (Jack, in the console) and on every
 callable (`enforceAppCheck` in `CALLABLE`). The Firebase iOS app's Team ID must be the signing team, `8N575942RT`, or
 every token is refused with `PERMISSION_DENIED`. After a refusal the SDK waits before asking again (a day after a 400

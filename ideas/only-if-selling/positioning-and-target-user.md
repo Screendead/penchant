@@ -1,12 +1,12 @@
 # Position the app as a neutral journal for learning about yourself
 
-**Priority:** release blocker
+**Priority:** only if selling (parked: Penchant is for the household, not the App Store; `r2-privacy`, Jack, 2026-11-06)
 
 ## What
 
 The app is a journal for the things people consume or do by habit. They log each one in detail, and the app shows
 the trends and what goes with them, so the user learns about themselves. Cutting down can coexist as an optional goal
-(see [optional goals](../growth-later/optional-goals-and-limits.md)), but the journal and its insights are the point.
+(built as a habit's optional line, `docs/architecture/data-model.md`), but the journal and its insights are the point.
 What remains to build is the copy that says so: the store description and keywords, the onboarding line, the About
 text, and a short tone guide that every later screen follows.
 
