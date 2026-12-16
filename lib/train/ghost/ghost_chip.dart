@@ -20,6 +20,7 @@ class GhostRead {
     required this.today,
     this.bpm,
     this.missing,
+    this.lead = 0,
   });
 
   final GhostNow now;
@@ -37,6 +38,9 @@ class GhostRead {
   /// Why last time has no heart rate to compare; null while it has one or
   /// is still being read.
   final HeartMissing? missing;
+
+  /// Seconds of count-in before the step's own time starts.
+  final int lead;
 
   /// "142 now, 151 last time": only with both.
   String? get heartWords {
@@ -57,7 +61,8 @@ class GhostRead {
   }
 
   /// "1:20 in", where in the step under way.
-  String get intoWords => '${clockWords(Duration(seconds: now.intoSec))} in';
+  String get intoWords =>
+      '${clockWords(Duration(seconds: now.intoSec - lead))} in';
 
   /// Why there is no line for last time, in one line.
   String? get missingWords => switch (missing) {
@@ -111,14 +116,22 @@ class GhostChip extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         onTap: () => showTrainSheet<void>(context, GhostSheet(read: read)),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ExcludeSemantics(
-              child: CustomPaint(
-                size: const Size(18, 10),
-                painter: _DashGlyph(heart == null ? dial.line : dial.muted),
+            if (heart != null) ...<Widget>[
+              Padding(
+                padding: EdgeInsets.only(
+                  top: MediaQuery.textScalerOf(context).scale(10),
+                ),
+                child: ExcludeSemantics(
+                  child: CustomPaint(
+                    size: const Size(18, 2),
+                    painter: _DashGlyph(dial.muted),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,8 +176,8 @@ class GhostSheet extends StatelessWidget {
         Text(
           missing == null
               ? 'The dashed line is your heart rate then. Each step starts '
-                    'where this one started, so a rest that ran long last '
-                    'time does not push the rest of it out of line.'
+                    'where this one started, so a step that ran long last '
+                    'time does not push later ones out of line.'
               : '$missing, so only the pace is compared: when each step '
                     'began, against when it began then.',
           style: DialTypeScale.body.copyWith(color: dial.muted),

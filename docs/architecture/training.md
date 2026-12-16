@@ -285,6 +285,15 @@ asks the player's one leave question (Keep going, End and save, Discard). At the
 engine saving the workout, and replaces its route with the debrief on that log. A discard writes nothing and
 discards the workout; a session ended early with no set kept and under a minute gone (`worthSaving`) is discarded.
 
+**Race last time** (Preview, `lib/train/ghost/`, off by default: `ghostPreviewProvider`, key `preview.ghost`, one row in
+`previewSettingsRows`). When on, the player picks the latest log begun in the player with the same `sessionKey`, else the
+same kind and player-step count (`lastRunOf`), and reads its Health workout once through `sessionWorkoutHeartProvider`,
+held in memory for the page. `GhostTrack` keys each `StepMark` by (step, rest, nth time it began), so repeated rounds and
+skips line up step by step; each stretch of last time's heart rate starts where this run's did and is cut where this
+run's ended. The live chart draws it dashed in `muted`; `GhostChip` under the heart card gives "now, last time" (only with
+a live rate and a reading of last time within 15 s) and the pace at the current step's start. Nothing new is stored or
+sent. Unit test: `test/ghost_track_test.dart`; renders: `test/ghost_frames_render_test.dart`.
+
 **A workout started on the wrist** (`lib/train/player/player_follow.dart`). `watchStartedProvider` listens to the
 Watch's start command and state alongside `upcomingSessionsProvider` and yields the session and its start time.
 `MyApp` (`lib/main.dart`) listens to it and calls `openWatchStarted`, which pushes the player with `watchStart`

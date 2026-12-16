@@ -90,6 +90,9 @@ class GhostLoader {
       today: now,
       bpm: bpm,
       missing: _missing,
+      lead: run.step.kind == PlayerStepKind.timed
+          ? SessionRun.leadIn.inSeconds
+          : 0,
     );
   }
 
