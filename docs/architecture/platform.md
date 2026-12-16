@@ -32,8 +32,7 @@ the test.
 output, read by Dart's `initializeApp`). Removing either breaks one side; regenerating either file restores it. It is a
 public identifier: Firebase says such keys "do not need to be treated as secrets" and are "OK to include in code or
 checked-in config files", provided the key is restricted to Firebase APIs and setup follows the page's guidelines
-(https://firebase.google.com/docs/projects/api-keys). Today Firestore rules are the protection (App Check, below, is not
-enforced). The key's restrictions live in the production project's Google Cloud console, which Claude does not touch and
+(https://firebase.google.com/docs/projects/api-keys). Firestore rules and App Check (enforced on Firestore, Storage, Auth and every callable; below) are the protection. The key's restrictions live in the production project's Google Cloud console, which Claude does not touch and
 repo files cannot show. Seen there by Jack on 2026-11-09: the key Firebase made on 2026-11-05 allows the iOS app
 `com.screendead.penchant` only and 8 APIs (Cloud Firestore, Cloud Datastore, Cloud Logging, Firebase App Check, Firebase
 Installations, Firebase Management, Identity Toolkit, Token Service); the macOS app uses it under the same bundle ID.

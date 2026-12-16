@@ -48,8 +48,9 @@ tags; Today shows the note's first line under the tallies. Insights reads the ta
 below), never the text or follow-up.
 
 The rules check `ownerID` against the stored document on read, update and delete and the incoming one on create, fix
-each collection's field set and types on create, allow updates only to `name`/`unit`/`archived`/`category` (vices) and
-`quantity`/`createdAt`/`amount`/`triggers` (activities), and validate only changed fields, so legacy documents (vices
+each collection's field set and types on create, allow updates only to listed fields (vices: `name`, `unit`, `archived`, `category`, `unitLabel`, `unitSingular`,
+`costPerUnit`, `currency`, `lineAmount`, `linePeriod`, `sealed`; activities: `quantity`, `createdAt`, `amount`,
+`triggers`, `sealed`, `updatedAt`), and validate only changed fields, so legacy documents (vices
 without `archived`, names over 60, zero quantities, activities whose vice is gone) stay readable and editable.
 `updatedAt` (activities and day notes, `lib/data/updated_at.dart`): plaintext, never sealed, set by `TrackerWrites` and
 the first-launch migrator to `FieldValue.serverTimestamp()` on every create and update of those two collections and
@@ -139,11 +140,10 @@ Health (the headless engine has no `HealthChannel`; its calls fail quietly).
 
 **Days.** An entry counts on the local day, in the viewer's current zone, of its `createdAt` instant. Day windows and
 graph buckets are local midnights from `lib/data/day.dart` (never `Duration(days:)`, which drifts an hour across DST).
-The logging zone is not stored, so an entry near midnight can move a day in another zone; storing it would be a new
-activity field, optional under `r2-data-model` (not built). `createdAt` is the device clock at logging (or the picked
+The logging zone is stored, sealed, as the entry's `zone` (above), but day placement does not use it, so an entry
+near midnight can move a day when viewed in another zone. `createdAt` is the device clock at logging (or the picked
 time), not server time: a pending `FieldValue.serverTimestamp()` matches no `createdAt` range query until
-acknowledged, so an offline entry would vanish from Today, and the server would stamp it with the sync time. Jack kept
-the device clock (`r4-server-time`, 2026-11-06), so a wrong or hand-set clock places an entry at that time. Vices per
+acknowledged, so an offline entry would vanish from Today, and the server would stamp it with the sync time. So a wrong or hand-set clock places an entry at that time. Vices per
 user and vice lists stay uncapped for 1.0 (`r4-vice-cap`, Jack, 2026-11-06).
 
 **Indexes.** A new composite query shape needs a `firestore.indexes.json` entry; until deployed, Firestore throws
