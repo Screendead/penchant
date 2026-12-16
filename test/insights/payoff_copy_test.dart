@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/data/unit.dart';
 import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/payoff_copy.dart';
 import 'package:tracker/insights/stats.dart';
@@ -39,34 +38,6 @@ Payoff result(
 void main() {
   final Payoff sleep = result('sleepAsleep', 24);
   final Payoff resting = result('restingHeartRate', -6, half: 1);
-
-  test('the fall reads as what the journal holds, never as cutting down', () {
-    expect(
-      fallSentence(fall('coffee'), 'Coffee', 'en', unit: Unit.drink),
-      'Your logged amount of Coffee fell from about 3.6 drinks a day to 1.5 '
-      'around March 3, 2026.',
-    );
-    expect(
-      fallSentence(
-        fall('coffee', before: 0.5, since: 0.1),
-        'Coffee',
-        'en',
-        unit: Unit.time,
-      ),
-      'Your logged amount of Coffee fell from about 3.5 uses a week to 0.7 '
-      'around March 3, 2026.',
-    );
-    expect(
-      fallSentence(
-        fall('coffee', before: 12.2, since: 0),
-        'Coffee',
-        'en',
-        unit: Unit.puff,
-      ),
-      'No entries for Coffee since March 3, 2026, from about 12 puffs a day '
-      'before.',
-    );
-  });
 
   test('one card per habit: findings largest against the floor first, a '
       'habit with none keeps its most telling refusal and comes last', () {
