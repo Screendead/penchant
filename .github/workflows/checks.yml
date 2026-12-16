@@ -37,13 +37,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
-      - name: Test (shard ${{ matrix.shard }} of 4)
+      - name: Test (shard ${{ matrix.shard }} of 0-3)
         # A zone with daylight saving, so the day-arithmetic tests can fail.
         env:
           TZ: Europe/London
