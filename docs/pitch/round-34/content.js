@@ -673,6 +673,70 @@ window.PAGE = {
        "ifnothing": "It stays visible, as built, behind the Mood switch."
       }
      ]
+    },
+    {
+     "id": "analysis-new-model",
+     "tab": "The new model",
+     "kind": "Calls",
+     "title": "Three choices before the new Insights model is built",
+     "verdict": "Set the bar by what is findable; record skipped check-ins",
+     "vc": "yes",
+     "mine": "The new model (it will replace today's Insights cards, as you chose) now has its test bench: made-up people with planted cause-and-effect links, and a scorer any engine must pass. Building it showed the bar as written cannot be met by anything honest.",
+     "pr": "https://github.com/Screendead/penchant/pull/520",
+     "cards": [
+      {
+       "h": "What exists now",
+       "list": [
+        "A generator of made-up people with every stream the app records (habits, sleep, heart, steps, mood at random check-ins with some skipped, meals, training, weight, urges) and links planted at known strengths and delays.",
+        "A scorer: how many planted links an engine finds, how often what it shows is false, and whether it gets the direction and delay right. It correctly fails an engine that shows every correlation (too many false) and one that shows nothing (finds nothing).",
+        "Not built yet: the model itself. The replacement also waits on a Full debug bundle from you (Settings, About, Diagnostics, with the Mood switch on)."
+       ]
+      },
+      {
+       "h": "Why the bar needs you",
+       "cls": "no",
+       "list": [
+        "The design's targets (find 90% of strong links in 6 months) were measured on clean values. Seen through what the app actually records (a few check-ins a day, entries, a noisy scale), a strong link reads about half as strong.",
+        "Even an engine that shows every correlation with no protection against false ones finds only 78% of strong links and 50% of medium ones at 6 months. So no honest engine will meet the written targets (my inference from that ceiling, not proven)."
+       ]
+      }
+     ],
+     "calls": [
+      {
+       "id": "analysis-model-bar",
+       "q": "How should the new model's pass mark for finding real links be set?",
+       "opts": [
+        {"label": "Relative to what is findable", "detail": "Pass if it finds at least half of what the show-everything engine finds, while keeping false findings to 1 in 10. The false, direction and no-link checks stay exactly as designed."},
+        {"label": "Keep the written targets", "detail": "90% of strong links in 6 months as designed. Likely never met, so today's cards would stay indefinitely."},
+        {"label": "Plant stronger links", "detail": "Keep the numbers but test on links stronger than the design called strong. Easier to pass, less meaningful."}
+       ],
+       "rec": "Relative to what is findable",
+       "why": "It judges the model against what your data can show at all, and keeps every protection against false findings as written.",
+       "ifnothing": "The written targets stand, and the new model likely never replaces today's cards."
+      },
+      {
+       "id": "analysis-model-interim",
+       "q": "Until the coach, weekly review and experiments move to the new model (the stage after), what should they read?",
+       "opts": [
+        {"label": "Today's comparisons, unshown", "detail": "They keep reading today's findings, computed in the background. For a few weeks the coach may mention a finding the page shows differently or not at all."},
+        {"label": "Move them in the same stage", "detail": "Everything switches at once; the replacement is delayed by that work."}
+       ],
+       "rec": "Today's comparisons, unshown",
+       "why": "It lets the page change sooner, and the mismatch lasts only until the next stage.",
+       "ifnothing": "Today's comparisons, unshown."
+      },
+      {
+       "id": "analysis-record-skips",
+       "q": "Record the check-ins you leave unanswered (time, odds, answered or not), sealed, from the next build?",
+       "opts": [
+        {"label": "Record them", "detail": "A new optional record per prompt shown, sealed with your journal key, compatible with existing data. It lets the model correct for skipping check-ins when low, and would let the mood-at-entry card come back corrected."},
+        {"label": "Don't record", "detail": "The model can never correct for when you skip check-ins."}
+       ],
+       "rec": "Record them",
+       "why": "Skipping check-ins on low days is the one bias the model cannot otherwise measure, and the record holds nothing you wrote.",
+       "ifnothing": "Nothing is recorded; the bias stays uncorrected."
+      }
+     ]
     }
    ]
   },
