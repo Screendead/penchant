@@ -1,0 +1,41 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/body_load/body_load.dart';
+
+void main() {
+  final DateTime t0 = DateTime(2026, 12, 15, 8);
+
+  test('caffeine halves over one half-life once absorbed', () {
+    for (final double h in <double>[3, 5, 7]) {
+      final double at2 = caffeineLeft(100, 2, h);
+      expect(caffeineLeft(100, 2 + h, h) / at2, closeTo(0.5, 0.01));
+    }
+    // One half-life after the peak region, about half the dose is left.
+    expect(caffeineLeft(100, 0.75 + 5, 5), inInclusiveRange(44, 52));
+  });
+
+  test('alcohol clears at the stated rate as one pool', () {
+    final LoadCurve curve = LoadCurve.of(
+      LoadKind.alcohol,
+      <Dose>[(at: t0, amount: 16), (at: t0, amount: 16)],
+      t0,
+      8 * 60,
+    );
+    // Absorbed after 40 minutes; then 8 g an hour leave, not 16.
+    final double atOneHour = curve.at(t0.add(const Duration(hours: 1)));
+    final double atTwoHours = curve.at(t0.add(const Duration(hours: 2)));
+    expect(atOneHour - atTwoHours, closeTo(8, 0.01));
+    expect(curve.fast[120] < curve.middle[120], isTrue);
+    expect(curve.middle[120] < curve.slow[120], isTrue);
+    // 32 g at 8 g an hour, the first 40 minutes partly absorbed: clear by
+    // about four hours.
+    final DateTime clear = curve.clearAfter(t0)!;
+    expect(clear.difference(t0).inMinutes, inInclusiveRange(235, 245));
+  });
+
+  test('no dose counts nothing', () {
+    for (final LoadKind kind in LoadKind.values) {
+      final LoadCurve curve = LoadCurve.of(kind, const <Dose>[], t0, 60);
+      expect(curve.slow.every((double v) => v == 0), isTrue);
+    }
+  });
+}
