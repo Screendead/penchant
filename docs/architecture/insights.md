@@ -286,8 +286,9 @@ in this file is as it was: no report and no journal read without Health values.
   `test/insights/links/link_cards_render_test.dart`.
 - **Stage 3** (the model that replaces today's cards) is planned in `docs/design/mood/stage-3.md`; no engine is built
   yet. Its acceptance gates are measured by an engine-agnostic harness over made-up people with planted links
-  (`test/insights/truth/`), whose CI checks fail an engine that shows every correlation on false share and one that
-  shows nothing on recovery.
+  (`test/insights/truth/`). Recovery is gated relative to the engine that shows every correlation (at least half of
+  what it finds over the same links, span and strength) with a false share of at most 0.10; the CI checks fail that
+  engine on false share and one that shows nothing on recovery.
 
 **The trace** (Diagnostics' Insights section, `diagnostics.md`). A new gate in `what_follows.dart` goes through
 `_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new

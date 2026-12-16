@@ -255,6 +255,12 @@ class TruthFigures {
     for (final PersonScore s in planted) {
       for (int i = 0; i < s.person.planted.length; i++) {
         final PlantedLink p = s.person.planted[i];
+        final (PlantedLink, int, int) link = _byLink[p.toString()] ?? (p, 0, 0);
+        _byLink[p.toString()] = (
+          p,
+          link.$2 + (s.found.contains(i) ? 1 : 0),
+          link.$3 + 1,
+        );
         if (!engine.reaches(p)) {
           outOfReach.add(p.toString());
           continue;
@@ -314,6 +320,8 @@ class TruthFigures {
   final int days;
   final Map<double, (int, int)> _recovery = <double, (int, int)>{};
   final Map<double, (int, int)> _byObserved = <double, (int, int)>{};
+  final Map<String, (PlantedLink, int, int)> _byLink =
+      <String, (PlantedLink, int, int)>{};
   final Set<String> outOfReach = <String>{};
 
   /// False findings with links planted, and every finding with none, by
@@ -337,6 +345,19 @@ class TruthFigures {
   /// Planted links found, of those of [strength] the engine can express.
   Share recovery(double strength) {
     final (int hits, int of) = _recovery[strength] ?? (0, 0);
+    return Share(hits, of);
+  }
+
+  /// Planted links of [strength] found, of those [reach] accepts, whether or
+  /// not this engine can express them: the reference measured over another
+  /// engine's reach.
+  Share recoveryWhere(double strength, bool Function(PlantedLink) reach) {
+    int hits = 0, of = 0;
+    for (final (PlantedLink p, int h, int o) in _byLink.values) {
+      if (p.strength != strength || !reach(p)) continue;
+      hits += h;
+      of += o;
+    }
     return Share(hits, of);
   }
 
@@ -365,11 +386,15 @@ class TruthFigures {
       driverPeople == 0 ? 0 : driverFalseOnDriven / driverPeople;
 }
 
-/// The acceptance targets of engine.md section 9 (1 and 2), for [days] of
-/// data. Recovery is checked only at the strengths and spans section 9 names.
+/// The acceptance targets for [days] of data (docs/design/mood/stage-3.md,
+/// section 10). Recovery is relative (Jack, 2026-12-16): at each gated
+/// strength an engine must find at least [relative] of the share the
+/// reference engine (every plain correlation) finds at the same span, over the
+/// links the engine can express. The other targets are engine.md section 9's.
 class TruthGates {
   TruthGates({
     required this.recovery,
+    this.relative = 0.5,
     this.falseShare = 0.10,
     this.nullAny = 0.10,
     this.direction = 0.95,
@@ -377,22 +402,20 @@ class TruthGates {
     this.lag = 0.80,
   });
 
-  /// Section 9's recovery floors: strong at 90 and 180 days, medium at 180
-  /// and 365. Strong at 365 is held to its 180-day floor (inferred: more data
-  /// cannot lower the target). Judged on the planted strength, as section 2
-  /// planted it; the strength the rendered streams read is reported beside
-  /// it ([TruthFigures.recoveryObserved]), and which scale the gate should
-  /// use is open (docs/design/mood/stage-3.md, section 13).
+  /// The strengths and spans engine.md section 9 named: strong from 90 days,
+  /// medium from 180. Others are reported, not gated.
   factory TruthGates.forDays(int days) => TruthGates(
     recovery: switch (days) {
-      >= 365 => <double, double>{0.40: 0.90, 0.25: 0.95},
-      >= 180 => <double, double>{0.40: 0.90, 0.25: 0.50},
-      >= 90 => <double, double>{0.40: 0.40},
-      _ => <double, double>{},
+      >= 180 => <double>{0.40, 0.25},
+      >= 90 => <double>{0.40},
+      _ => <double>{},
     },
   );
 
-  final Map<double, double> recovery;
+  final Set<double> recovery;
+
+  /// The least share of the reference's recovery an engine must reach.
+  final double relative;
 
   /// At most this share of what is shown is on no planted pair.
   final double falseShare;
@@ -408,7 +431,9 @@ class TruthGates {
 
   /// Every gate [f] misses, by name; a gate with nothing to count is not
   /// missed (an engine that shows nothing has no false share).
-  List<String> failures(TruthFigures f) {
+  /// A gated strength the reference finds none of, or with nothing planted
+  /// within [f]'s reach, counts as missed: a bar of zero is no bar.
+  List<String> failures(TruthFigures f, {required TruthFigures reference}) {
     final List<String> failed = <String>[];
     void atLeast(String name, Share s, double line) {
       final double? v = s.share;
@@ -420,12 +445,22 @@ class TruthGates {
       if (v != null && v > line) failed.add('$name $s > ${_pct(line)}');
     }
 
-    for (final MapEntry<double, double> e in recovery.entries) {
-      final Share s = f.recovery(e.key);
+    for (final double strength in recovery) {
+      final Share s = f.recovery(strength);
+      final Share ref = reference.recoveryWhere(strength, f.engine.reaches);
       if (s.of == 0) {
-        failed.add('recovery ${e.key}: nothing planted within reach');
+        failed.add('recovery $strength: nothing planted within reach');
+      } else if (ref.hits == 0) {
+        failed.add('recovery $strength: the reference finds none');
       } else {
-        atLeast('recovery ${e.key}', s, e.value);
+        final double line = relative * ref.share!;
+        final double? v = s.share;
+        if (v != null && v < line) {
+          failed.add(
+            'recovery $strength $s < ${_pct(line)} '
+            '(${_pct(relative)} of the reference\'s $ref)',
+          );
+        }
       }
     }
     atMost('false share', f.falseShare, falseShare);
@@ -443,6 +478,7 @@ String _pct(double v) => '${(100 * v).toStringAsFixed(0)}%';
 class TruthRun {
   const TruthRun({
     required this.figures,
+    required this.reference,
     required this.observed,
     required this.people,
     this.stage2Person = const <String, Share>{},
@@ -456,6 +492,17 @@ class TruthRun {
   /// Each engine's figures, one per span of days.
   final Map<String, List<TruthFigures>> figures;
 
+  /// The engine recovery is measured against ([TruthGates.relative]).
+  final String reference;
+
+  /// Every gate [f] misses, against the reference at [f]'s span.
+  List<String> failures(TruthFigures f) => TruthGates.forDays(f.days).failures(
+    f,
+    reference: figures[reference]!.firstWhere(
+      (TruthFigures r) => r.days == f.days,
+    ),
+  );
+
   /// Per span, each planted strength as the rendered streams read it
   /// ([observedStrength]), one value per person and link.
   final Map<int, Map<double, List<double>>> observed;
@@ -467,21 +514,26 @@ class TruthRun {
 /// them. Each person is drawn once and run through every engine.
 TruthRun runHarness({
   required List<TruthEngine> engines,
+  required TruthEngine reference,
   required List<int> days,
   required int people,
   List<PlantedLink> links = TruthLinks.ci,
   int seed = 3000,
   int stage2People = 0,
 }) {
+  final List<TruthEngine> all = <TruthEngine>[
+    ...engines,
+    if (!engines.any((TruthEngine e) => e.name == reference.name)) reference,
+  ];
   final Map<String, List<TruthFigures>> out = <String, List<TruthFigures>>{
-    for (final TruthEngine e in engines) e.name: <TruthFigures>[],
+    for (final TruthEngine e in all) e.name: <TruthFigures>[],
   };
   final Map<int, Map<double, List<double>>> observed =
       <int, Map<double, List<double>>>{};
   for (final int span in days) {
     final Map<String, Map<Scenario, List<PersonScore>>> scores =
         <String, Map<Scenario, List<PersonScore>>>{
-          for (final TruthEngine e in engines)
+          for (final TruthEngine e in all)
             e.name: <Scenario, List<PersonScore>>{
               for (final Scenario s in Scenario.values) s: <PersonScore>[],
             },
@@ -515,14 +567,14 @@ TruthRun runHarness({
             }
           }
         }
-        for (final TruthEngine e in engines) {
+        for (final TruthEngine e in all) {
           scores[e.name]![scenario]!.add(
             PersonScore(person, e.run(person.input), observed: strengths),
           );
         }
       }
     }
-    for (final TruthEngine e in engines) {
+    for (final TruthEngine e in all) {
       out[e.name]!.add(
         TruthFigures(
           engine: e,
@@ -538,20 +590,21 @@ TruthRun runHarness({
   if (stage2People > 0) {
     final Random r = Random(42);
     final Map<String, int> any = <String, int>{
-      for (final TruthEngine e in engines) e.name: 0,
+      for (final TruthEngine e in all) e.name: 0,
     };
     for (int p = 0; p < stage2People; p++) {
       final TruthPerson person = truthOfStage2(syntheticPerson(r));
-      for (final TruthEngine e in engines) {
+      for (final TruthEngine e in all) {
         if (e.run(person.input).isNotEmpty) any[e.name] = any[e.name]! + 1;
       }
     }
-    for (final TruthEngine e in engines) {
+    for (final TruthEngine e in all) {
       stage2Person[e.name] = Share(any[e.name]!, stage2People);
     }
   }
   return TruthRun(
     figures: out,
+    reference: reference.name,
     observed: observed,
     people: people,
     stage2Person: stage2Person,
@@ -609,7 +662,7 @@ String truthTable(TruthRun run) {
         '| ${f.driverFalseShare} '
         '| ${f.driverFalseOnDrivenPerPerson.toStringAsFixed(2)} |',
       );
-      final List<String> failed = TruthGates.forDays(f.days).failures(f);
+      final List<String> failed = run.failures(f);
       notes.add(
         '${e.key}, ${f.days} days: '
         '${failed.isEmpty ? 'meets every gate' : 'misses ${failed.join('; ')}'}'
@@ -621,7 +674,10 @@ String truthTable(TruthRun run) {
       );
     }
   }
-  b.writeln('\n${run.people} people per scenario and span.');
+  b.writeln(
+    '\n${run.people} people per scenario and span. Recovery is gated at '
+    'half of what ${run.reference} finds over the same links.',
+  );
   for (final MapEntry<int, Map<double, List<double>>> span
       in run.observed.entries) {
     final List<double> keys = span.value.keys.toList()..sort();
