@@ -185,6 +185,10 @@ journal?"). A log may carry `note`, the person's own words, optional and never a
   wheel"). After that it is written when typing pauses (800 ms), when the field is left and at Done, never per
   keystroke. The sheet's scroll view sits above the keyboard's inset. `MoodLogSheet` edits it under "What it was
   about"; Save takes a note-only change.
+- **Placeholder views** (`lib/mood/mood_view_placeholders.dart`): under the history's Journal row, "More views" lists
+  Calendar, Before and after, Your notes and Month in review, each opening a "Coming in a later build" screen that
+  says what it will show (Your notes links to the Journal). Replace a screen with the real view; the "before each
+  habit" section stays.
 - The mood history's rows show its first three lines; a Journal row under the week opens `MoodJournalPage`
   (`lib/mood/mood_journal_page.dart`): every log with a note, newest first by the day it counts on, each with its time,
   feelings, tags and the whole note; a search box matches every word typed against the note, the feelings in words
