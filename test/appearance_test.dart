@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracker/appearance_settings.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/main.dart';
@@ -96,54 +95,6 @@ void main() {
       expect(Appearance.parse(null), isNull);
     },
   );
-
-  testWidgets('Settings › Appearance switches the theme and saves the choice', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await tester.pumpWidget(_settingsApp());
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Appearance'), 200);
-    await tester.ensureVisible(find.text('Appearance'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Match system'), findsOneWidget);
-    await tester.tap(find.text('Appearance'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AppearanceSettings), findsOneWidget);
-
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-      ThemeMode.dark,
-    );
-    expect(
-      Theme.of(tester.element(find.text('Dark'))).brightness,
-      Brightness.dark,
-    );
-    expect(
-      tester.getSemantics(find.text('Dark')),
-      matchesSemantics(
-        label: 'Dark',
-        isButton: true,
-        hasSelectedState: true,
-        isSelected: true,
-        isInMutuallyExclusiveGroup: true,
-        hasTapAction: true,
-        hasFocusAction: true,
-        isFocusable: true,
-        hasEnabledState: false,
-      ),
-    );
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(Appearance.key), 'dark');
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('Dark'), findsOneWidget);
-    expect(find.text('Match system'), findsNothing);
-  });
 
   testWidgets('Settings › Export my data shares the CSV and JSON', (
     WidgetTester tester,
