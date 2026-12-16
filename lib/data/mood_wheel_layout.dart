@@ -148,7 +148,6 @@ class MoodWheelShape {
     return path..close();
   }
 
-  /// The hub's outline.
   Path hubPath() => straight
       ? (Path()..addPolygon(<Offset>[
           for (int i = 0; i < count; i++)
@@ -156,7 +155,6 @@ class MoodWheelShape {
         ], true))
       : (Path()..addOval(Rect.fromCircle(center: centre, radius: inner)));
 
-  /// Where wedge [i]'s name sits.
   Offset labelPoint(int i) =>
       _at(middle(i), inner + MoodWheelGeometry.labelBands * band);
 }

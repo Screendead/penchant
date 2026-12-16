@@ -211,6 +211,35 @@ Map<String, List<List<Object?>>> consoleTraceRows(
             ).map((List<Object?> p) => '${p[0]}=${p[1]}').join(' '),
           },
         ].map(_sqlValue).toList(),
+      // The streams family's links, judged apart: `family` says so.
+      for (final Map<String, Object?> l in _maps(
+        (trace['streams'] as Map<String, Object?>?)?['links'],
+      ))
+        <Object?>[
+          'streams',
+          l['habitId'],
+          number[l['habitId']],
+          l['subject'],
+          l['test'],
+          l['estimate'],
+          _at(l['interval'], 0),
+          _at(l['interval'], 1),
+          l['pValue'],
+          l['verdict'],
+          <String>[
+            for (final String k in const <String>[
+              'direction',
+              'units',
+              'exposed',
+              'shown',
+              'floor',
+              'size',
+            ])
+              '$k=${l[k]}',
+            for (final Map<String, Object?> g in _maps(l['gates']))
+              '${g['gate']}:${g['pass']}',
+          ].join(' '),
+        ].map(_sqlValue).toList(),
     ],
     'insights_stages': <List<Object?>>[
       for (final Map<String, Object?> st in _maps(trace['stages']))

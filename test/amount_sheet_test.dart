@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/formats.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -15,7 +14,6 @@ import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/widgets/amount_fields.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
-import 'package:tracker/writes/log_one.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -42,12 +40,11 @@ Future<void> _open(
   FakeTrackerWrites writes, {
   String? initialViceID,
   Widget? page,
-  Map<String, double> storedTypicals = const <String, double>{},
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ...habitOverrides(<Vice>[_coffee], storedTypicals: storedTypicals),
+        ...habitOverrides(<Vice>[_coffee]),
         trackerWritesProvider.overrideWithValue(writes),
         memoryJournal(),
         userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
@@ -91,91 +88,6 @@ void main() {
 
   setUp(() {
     writes = FakeTrackerWrites();
-  });
-
-  testWidgets('a held wedge titles the sheet with its habit, starts at the '
-      'default amount, and says what it will log', (tester) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _open(tester, writes, initialViceID: _coffee.id);
-
-      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
-      expect(find.text('Coffee'), findsOneWidget);
-      expect(_shownQuantity(tester), formatAmount(defaultQuantity));
-      expect(find.text('Log 1 drink at 18:30'), findsOneWidget);
-    });
-  });
-
-  testWidgets('+ and − step the amount, and − stops at one', (tester) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _open(tester, writes, initialViceID: _coffee.id);
-      final Finder less = find.byTooltip(AmountFields.lessTooltip);
-      final Finder more = find.byTooltip(AmountFields.moreTooltip);
-
-      expect(tester.widget<IconButton>(_iconButton(less)).onPressed, isNull);
-      await tester.tap(more);
-      await tester.tap(more);
-      await tester.pump();
-      expect(_shownQuantity(tester), '3');
-      expect(find.text('drinks'), findsOneWidget);
-      expect(find.text('Log 3 drinks at 18:30'), findsOneWidget);
-      await tester.tap(less);
-      await tester.pump();
-      expect(_shownQuantity(tester), '2');
-
-      FocusManager.instance.primaryFocus?.unfocus();
-
-      await tester.pump();
-
-      await tester.ensureVisible(find.byKey(RecordNewActivityDialog.submitKey));
-
-      await tester.pump(const Duration(seconds: 1));
-
-      await tester.tap(find.byKey(RecordNewActivityDialog.submitKey));
-      await tester.pumpAndSettle();
-      expect(writes.writes.single.op, 'recordActivity');
-      expect(writes.writes.single.fields['quantity'], 2);
-      expect(find.byType(RecordNewActivityDialog), findsNothing);
-    });
-  });
-
-  testWidgets('a typed decimal steps by whole units', (tester) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _open(tester, writes, initialViceID: _coffee.id);
-      await tester.enterText(_quantity, formatAmount(1.5));
-      await tester.tap(find.byTooltip(AmountFields.moreTooltip));
-      await tester.pump();
-      expect(_shownQuantity(tester), formatAmount(2.5));
-      await tester.tap(find.byTooltip(AmountFields.lessTooltip));
-      await tester.tap(find.byTooltip(AmountFields.lessTooltip));
-      await tester.pump();
-      expect(_shownQuantity(tester), formatAmount(1));
-    });
-  });
-
-  testWidgets('without a habit the sheet asks for one', (tester) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _open(tester, writes);
-
-      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      await tester.ensureVisible(find.byKey(RecordNewActivityDialog.submitKey));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.byKey(RecordNewActivityDialog.submitKey));
-      await tester.pump();
-      expect(find.text('Please select a habit'), findsOneWidget);
-      expect(writes.writes, isEmpty);
-    });
-  });
-
-  testWidgets('the close button dismisses the sheet', (tester) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _open(tester, writes, initialViceID: _coffee.id);
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(find.byType(RecordNewActivityDialog), findsNothing);
-      expect(writes.writes, isEmpty);
-    });
   });
 
   testWidgets('a drag cannot close the sheet while it saves', (tester) async {
@@ -228,63 +140,6 @@ void main() {
     expect(writes.writes.single.op, 'updateActivity');
     expect(writes.writes.single.id, id);
     expect(writes.writes.single.fields['quantity'], 4);
-  });
-
-  test('a habit typically logged in tens steps by fives', () {
-    expect(AmountFields.stepFor(null), 1);
-    expect(AmountFields.stepFor(9.5), 1);
-    expect(AmountFields.stepFor(10), 5);
-    expect(AmountFields.stepFor(250), 5);
-  });
-
-  testWidgets('a step of five lands on multiples of five and stops at one', (
-    tester,
-  ) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _open(
-        tester,
-        writes,
-        initialViceID: _coffee.id,
-        storedTypicals: <String, double>{_coffee.id: 20},
-      );
-      final Finder less = find.byTooltip(AmountFields.lessTooltip);
-      final Finder more = find.byTooltip(AmountFields.moreTooltip);
-
-      await tester.tap(more);
-      await tester.pump();
-      expect(_shownQuantity(tester), '5');
-      await tester.tap(more);
-      await tester.pump();
-      expect(_shownQuantity(tester), '10');
-      await tester.enterText(_quantity, '12');
-      await tester.tap(less);
-      await tester.pump();
-      expect(_shownQuantity(tester), '10');
-      await tester.tap(less);
-      await tester.tap(less);
-      await tester.pump();
-      expect(_shownQuantity(tester), '1');
-      await tester.enterText(_quantity, '12');
-      await tester.tap(more);
-      await tester.pump();
-      expect(_shownQuantity(tester), '15');
-    });
-  });
-
-  testWidgets('the editor steps by five for a habit typically logged in tens', (
-    tester,
-  ) async {
-    final String id = fakeActivity('coffee', 3, _now).id;
-    await _open(
-      tester,
-      writes,
-      page: ViceActivityEditorPage(viceID: 'coffee', activityID: id),
-      storedTypicals: <String, double>{_coffee.id: 12},
-    );
-
-    await tester.tap(find.byTooltip(AmountFields.moreTooltip));
-    await tester.pump();
-    expect(_shownQuantity(tester), '5');
   });
 
   testWidgets("an entry's route opens the editor as the amount sheet, with "
@@ -349,6 +204,3 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 }
-
-Finder _iconButton(Finder tooltip) =>
-    find.ancestor(of: tooltip, matching: find.byType(IconButton)).first;

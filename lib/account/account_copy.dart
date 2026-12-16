@@ -7,9 +7,6 @@ abstract final class AccountCopy {
       'Could not load your account. Try again.';
 
   static const String exportTitle = 'Export my data';
-  static const String exportSubtitle =
-      'A spreadsheet of every entry and a full copy of your account, '
-      'through the share sheet.';
   static const String exportFormats = 'CSV, JSON';
   static const String exportSubject = 'Penchant data export';
   static String exportFailed(String reason) =>

@@ -4,7 +4,6 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/painting.dart';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:tracker/design/skin_art/blueprint/blueprint_ink.dart';
 import 'package:tracker/design/skin_art/blueprint/chrome.dart';
 import 'package:tracker/design/skin_art/blueprint/pen.dart';
@@ -15,9 +14,6 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 // the top guide; and the outline is traced again from under the finger, two pen
 // tips running round to meet on the far side. Every particle is a pure
 // function of its age, so a frame allocates nothing.
-
-/// The press's haptic: one precise tick.
-Future<void> blueprintPressHaptic() => HapticFeedback.selectionClick();
 
 /// How long a press's particles live, in seconds, the longest included.
 const double blueprintPressLife = 0.8;

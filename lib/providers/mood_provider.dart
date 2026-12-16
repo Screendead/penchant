@@ -79,19 +79,6 @@ final dayMoodsProvider = Provider.autoDispose
           .whenData((List<Mood> all) => moodsOfDay(all, own.start));
     });
 
-/// The prompts in [window] nobody answered, newest first.
-final unansweredMoodPromptsProvider = Provider.autoDispose
-    .family<AsyncValue<List<Mood>>, MoodWindow>(
-      (ref, window) => ref
-          .watch(moodRecordsProvider(window))
-          .whenData(
-            (List<Mood> all) => <Mood>[
-              for (final Mood m in all)
-                if (m.miss != null) m,
-            ],
-          ),
-    );
-
 /// The logs among [records], in their order.
 List<Mood> moodLogsOf(List<Mood> records) => <Mood>[
   for (final Mood m in records)

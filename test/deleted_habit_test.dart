@@ -8,7 +8,6 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/deleted_habit_page.dart';
-import 'package:tracker/formats.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/deleted_habit_provider.dart';
@@ -162,35 +161,6 @@ void main() {
   });
 
   group('Deleted habit page', () {
-    testWidgets('lists the entries newest first by day', (
-      WidgetTester tester,
-    ) async {
-      await pump(tester, route: DeletedHabitPage.route);
-      expect(find.text('3 entries'), findsOne);
-      final Finder earlier = find.text(
-        formatShortDay(DateTime(now.year, now.month, now.day - 3)),
-      );
-      expect(find.text('Today'), findsOne);
-      expect(find.text('Yesterday'), findsOne);
-      expect(earlier, findsOne);
-      expect(
-        tester.getTopLeft(find.text('Today')).dy,
-        lessThan(tester.getTopLeft(find.text('Yesterday')).dy),
-      );
-      expect(
-        tester.getTopLeft(find.text('Yesterday')).dy,
-        lessThan(tester.getTopLeft(earlier).dy),
-      );
-      expect(find.byTooltip(DeletedHabitPage.deleteEntry), findsNWidgets(3));
-      for (final Element button
-          in find.byTooltip(DeletedHabitPage.deleteEntry).evaluate()) {
-        expect(
-          tester.getSize(find.byWidget(button.widget)).width,
-          greaterThanOrEqualTo(44),
-        );
-      }
-    });
-
     testWidgets('deletes one entry after confirming it on the page', (
       WidgetTester tester,
     ) async {
@@ -249,24 +219,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 entry'), findsOne);
       expect(find.text(DeletedHabitPage.failed(1, denied)), findsOne);
-    });
-
-    testWidgets('reads each row as its day, time and amount', (
-      WidgetTester tester,
-    ) async {
-      final SemanticsHandle semantics = tester.ensureSemantics();
-      await pump(tester, route: DeletedHabitPage.route);
-      final String when = formatDayAndTime(
-        orphans.first.createdAt.toDate(),
-        alwaysUse24HourFormat: false,
-      );
-      expect(
-        find.bySemanticsLabel(
-          RegExp('^${RegExp.escape(when)}.*2\$', dotAll: true),
-        ),
-        findsOne,
-      );
-      semantics.dispose();
     });
 
     testWidgets('offers Retry when the read fails', (

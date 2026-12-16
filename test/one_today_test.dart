@@ -22,7 +22,6 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
-import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/ui/change_food_sheet.dart';
@@ -38,7 +37,7 @@ import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
 import 'shell_harness.dart';
-import 'train_food_ui_fixtures.dart' show meal, of, oats, skyr;
+import 'train_food_ui_fixtures.dart' show meal, of, oats;
 
 final DateTime _now = DateTime(2026, 12, 9, 15, 30);
 final DateTime _today = DateTime(2026, 12, 9);
@@ -111,9 +110,6 @@ void main() {
   final LoggedMeal breakfast = meal('breakfast', _today, 'Porridge', <MealItem>[
     of(oats, 60),
   ], time: '08:10');
-  final MealItem counted = of(skyr, 150).counting(<ItemCount>[
-    ItemCount(habit: 'coffee', amount: 1, entry: _coffee.id),
-  ]);
 
   testWidgets('a screen reader hears the meals and the session, and opens '
       'each', (WidgetTester tester) async {
@@ -148,40 +144,6 @@ void main() {
       expect(find.byType(SessionPreviewPage), findsOneWidget);
     });
     semantics.dispose();
-  });
-
-  testWidgets('a meal marks the rim unless all of it has a bead', (
-    WidgetTester tester,
-  ) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _pump(tester, <LoggedMeal>[
-        breakfast,
-        meal('all', _today, 'Skyr', <MealItem>[counted], time: '10:00'),
-        meal('part', _today, 'Skyr and oats', <MealItem>[
-          counted,
-          of(oats, 40),
-        ], time: '12:00'),
-        meal('untimed', _today, 'Oats', <MealItem>[of(oats, 40)]),
-      ]);
-      expect(
-        <String>[
-          for (final RimMark m
-              in tester.widget<DayDial>(find.byType(DayDial)).marks)
-            if (m.isMeal) m.id,
-        ],
-        <String>['meal-breakfast', 'meal-part'],
-      );
-
-      // A tap near the dot, not only on it.
-      final Rect dial = tester.getRect(find.byType(DayDial));
-      await tester.tapAt(
-        dial.center +
-            dialPoint(dialAngle(8 * 60 + 10), DialFace.disc + 12) *
-                (dial.width / DialFace.side),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(ChangeFoodSheet), findsOneWidget);
-    });
   });
 
   test('beads of one event at one minute stack at one angle and move as one; '

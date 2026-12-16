@@ -7,18 +7,25 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/check_in.dart';
+import 'package:tracker/data/urge.dart' show UrgeOutcome;
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/insights/after_event.dart';
 import 'package:tracker/insights/day_tags.dart';
 import 'package:tracker/insights/daylight.dart';
 import 'package:tracker/insights/health_source.dart';
+import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/places.dart';
 import 'package:tracker/insights/report_codec.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
+import 'package:tracker/train/model.dart' show SessionOutcome;
 
 /// Raised with any change to what [engineInputsOut] writes.
-const int engineInputsFormat = 1;
+const int engineInputsFormat = 2;
+
+/// The format before the streams family's inputs, which [engineInputsIn]
+/// still reads, as a run without them.
+const int _formatBeforeStreams = 1;
 
 int _t(DateTime d) => d.microsecondsSinceEpoch;
 
@@ -100,14 +107,185 @@ Map<String, Object?> engineInputsOut(EngineInputs inputs) => <String, Object?>{
   'checkIns': <Object>[
     for (final CheckInAnswer c in inputs.checkIns) <int>[_t(c.at), c.strength],
   ],
+  'streams': switch (inputs.streams) {
+    null => null,
+    final InsightStreams s => _streamsOut(s),
+  },
 };
+
+// Figures and times alone, as the engine reads them: never a word, a note or
+// what a meal was.
+Map<String, Object?> _streamsOut(InsightStreams s) => <String, Object?>{
+  'alcoholHabits': s.alcoholHabits,
+  'caffeineHabits': s.caffeineHabits,
+  'moods': <Object>[
+    for (final MoodMoment m in s.moods)
+      <Object?>[
+        _t(m.at),
+        _t(m.day),
+        _d(m.valence),
+        _d(m.energy),
+        m.source.name,
+        m.overall,
+        m.habitId,
+        m.odds == null ? null : _d(m.odds!),
+        m.promptedAt == null ? null : _t(m.promptedAt!),
+      ],
+  ],
+  'food': <Object>[
+    for (final FoodItem f in s.food)
+      <Object?>[
+        _t(f.day),
+        f.minutes,
+        f.kcal == null ? null : _d(f.kcal!),
+        f.caffeineMg == null ? null : _d(f.caffeineMg!),
+        f.alcoholG == null ? null : _d(f.alcoholG!),
+        f.countsAs,
+      ],
+  ],
+  'sessions': <Object>[
+    for (final SessionMoment x in s.sessions)
+      <Object?>[
+        _t(x.day),
+        x.at == null ? null : _t(x.at!),
+        x.outcome.name,
+        x.effort,
+      ],
+  ],
+  'weighIns': <Object>[
+    for (final WeightMoment w in s.weighIns) <Object>[_t(w.at), _d(w.kg)],
+  ],
+  'urges': <Object>[
+    for (final UrgeMoment u in s.urges)
+      <Object?>[
+        _t(u.at),
+        u.habitId,
+        u.strength,
+        u.outcome?.name,
+        u.outcomeAt == null ? null : _t(u.outcomeAt!),
+      ],
+  ],
+  'checkIns': <Object>[
+    for (final CheckInMoment c in s.checkIns)
+      <Object?>[
+        _t(c.at),
+        c.promptedAt == null ? null : _t(c.promptedAt!),
+        c.strength,
+      ],
+  ],
+};
+
+double? _numOrNull(Object? v) => v == null ? null : _num(v);
+
+List<Object?> _rows(Map<String, Object?> m, String key) =>
+    m[key]! as List<Object?>;
+
+InsightStreams _streamsIn(Map<String, Object?> m) => InsightStreams(
+  alcoholHabits: <String>[
+    for (final Object? id in _rows(m, 'alcoholHabits')) id! as String,
+  ],
+  caffeineHabits: <String>[
+    for (final Object? id in _rows(m, 'caffeineHabits')) id! as String,
+  ],
+  moods: <MoodMoment>[
+    for (final Object? row in _rows(m, 'moods'))
+      if (row case [
+        final Object? at,
+        final Object? day,
+        final Object? valence,
+        final Object? energy,
+        final String source,
+        final bool overall,
+        final String? habitId,
+        final Object? odds,
+        final Object? promptedAt,
+      ])
+        (
+          at: _at(at),
+          day: _at(day),
+          valence: _num(valence),
+          energy: _num(energy),
+          source: MoodSource.values.byName(source),
+          overall: overall,
+          habitId: habitId,
+          odds: _numOrNull(odds),
+          promptedAt: _atOrNull(promptedAt),
+        ),
+  ],
+  food: <FoodItem>[
+    for (final Object? row in _rows(m, 'food'))
+      if (row case [
+        final Object? day,
+        final int? minutes,
+        final Object? kcal,
+        final Object? caffeineMg,
+        final Object? alcoholG,
+        final String countsAs,
+      ])
+        (
+          day: _at(day),
+          minutes: minutes,
+          kcal: _numOrNull(kcal),
+          caffeineMg: _numOrNull(caffeineMg),
+          alcoholG: _numOrNull(alcoholG),
+          countsAs: countsAs,
+        ),
+  ],
+  sessions: <SessionMoment>[
+    for (final Object? row in _rows(m, 'sessions'))
+      if (row case [
+        final Object? day,
+        final Object? at,
+        final String outcome,
+        final int? effort,
+      ])
+        (
+          day: _at(day),
+          at: _atOrNull(at),
+          outcome: SessionOutcome.values.byName(outcome),
+          effort: effort,
+        ),
+  ],
+  weighIns: <WeightMoment>[
+    for (final Object? row in _rows(m, 'weighIns'))
+      if (row case [final Object? at, final Object? kg])
+        (at: _at(at), kg: _num(kg)),
+  ],
+  urges: <UrgeMoment>[
+    for (final Object? row in _rows(m, 'urges'))
+      if (row case [
+        final Object? at,
+        final String habitId,
+        final int strength,
+        final String? outcome,
+        final Object? outcomeAt,
+      ])
+        (
+          at: _at(at),
+          habitId: habitId,
+          strength: strength,
+          outcome: outcome == null ? null : UrgeOutcome.values.byName(outcome),
+          outcomeAt: _atOrNull(outcomeAt),
+        ),
+  ],
+  checkIns: <CheckInMoment>[
+    for (final Object? row in _rows(m, 'checkIns'))
+      if (row case [
+        final Object? at,
+        final Object? promptedAt,
+        final int strength,
+      ])
+        (at: _at(at), promptedAt: _atOrNull(promptedAt), strength: strength),
+  ],
+);
 
 /// What [engineInputsOut] wrote. Throws [FormatException] for anything
 /// else, or a newer format.
 EngineInputs engineInputsIn(Object? json) {
   try {
     final Map<String, Object?> m = json! as Map<String, Object?>;
-    if (m['format'] != engineInputsFormat) {
+    if (m['format'] != engineInputsFormat &&
+        m['format'] != _formatBeforeStreams) {
       throw const FormatException('another engine inputs format');
     }
     return EngineInputs(
@@ -194,6 +372,10 @@ EngineInputs engineInputsIn(Object? json) {
           if (row case [final Object? at, final int strength])
             (at: _at(at), strength: strength),
       ],
+      streams: switch (m['streams']) {
+        final Map<String, Object?> streams => _streamsIn(streams),
+        _ => null,
+      },
     );
   } on FormatException {
     rethrow;

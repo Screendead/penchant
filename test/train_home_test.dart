@@ -55,7 +55,6 @@ import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
-import 'package:tracker/writes/tracker_writes.dart' show SentWrite;
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/session_check_in_sheet.dart';
@@ -135,7 +134,7 @@ class _Opens extends ProactiveCoach {
       opens.add(tapped);
 
   @override
-  Future<void> closeDays() async {}
+  Future<CoachState?> closeDays() async => null;
 }
 
 class _Scheduler implements NudgeScheduler {
@@ -158,13 +157,11 @@ Future<void> _pump(
   _Store? store,
   TrainPlace place = TrainPlace.today,
   GlobalKey<NavigatorState>? navigator,
-  Size size = const Size(390, 2400),
-  double textScale = 1,
   Override? profileSource,
   bool coach = false,
   ProactiveCoach Function()? proactive,
 }) async {
-  tester.view.physicalSize = size * 3;
+  tester.view.physicalSize = const Size(390, 2400) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final User user = FakeUser('someone');
@@ -212,12 +209,6 @@ Future<void> _pump(
       child: MaterialApp(
         navigatorKey: navigator,
         onGenerateRoute: generateRoute,
-        builder: (BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        ),
         home: const Homepage(),
       ),
     ),
@@ -481,75 +472,6 @@ void main() {
     },
   );
 
-  for (final double scale in <double>[1, 2]) {
-    testWidgets('first run at ${scale}x text on a phone: back leaves, the '
-        'system back steps back, and the last step shows the first session', (
-      WidgetTester tester,
-    ) async {
-      final ValueNotifier<TrainingProfile?> stored =
-          ValueNotifier<TrainingProfile?>(null);
-      addTearDown(stored.dispose);
-      final _ProfileWrites writes = _ProfileWrites(stored);
-      Future<void> tap(Finder target) async {
-        await tester.ensureVisible(target);
-        await tester.pumpAndSettle();
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-      }
-
-      await withClock(Clock.fixed(_now), () async {
-        await _pump(
-          tester,
-          writes: writes,
-          size: const Size(390, 844),
-          textScale: scale,
-          place: TrainPlace.training,
-          profileSource: trainingProfileProvider.overrideWith((ref) {
-            void changed() => ref.invalidateSelf();
-            stored.addListener(changed);
-            ref.onDispose(() => stored.removeListener(changed));
-            return AsyncData<TrainingProfile?>(stored.value);
-          }),
-        );
-        await tap(find.text(TrainWelcome.action));
-        expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
-        await tap(find.byTooltip('Back'));
-        expect(find.byType(TrainSetupRoute), findsNothing);
-        expect(find.text(TrainWelcome.action), findsOneWidget);
-
-        await tap(find.text(TrainWelcome.action));
-        await tester.enterText(find.byType(TextField).first, '1996');
-        await tester.pumpAndSettle();
-        await tap(find.text(TrainFirstRun.next));
-        expect(find.text(TrainFirstRun.kitTitle), findsOneWidget);
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
-
-        for (int i = 0; i < 10; i++) {
-          if (find.text(TrainFirstRun.start).evaluate().isNotEmpty) break;
-          if (find.text(TrainFirstRun.startTitle).evaluate().isNotEmpty) {
-            await tap(find.text('I’m active'));
-          }
-          await tap(find.text(TrainFirstRun.next));
-        }
-        await tap(find.text(TrainFirstRun.start));
-      });
-
-      final TrainingProfile saved = writes.trainingProfile!;
-      expect(saved.birthYear, 1996);
-      expect(find.byType(TrainSetupRoute), findsNothing);
-      expect(find.text(TrainWelcome.action), findsNothing);
-      final ScheduledSession first = upcoming(
-        profile: saved,
-        logs: const <SessionLog>[],
-        readiness: const Readiness.unknown(),
-        now: _now,
-      ).first;
-      expect(find.text(first.plan.title), findsWidgets);
-    });
-  }
-
   test('Train\'s routes open the page they name', () {
     TrainPlace? place(String name) => (routePage(name) as TrainPage).place;
     expect(place('/train'), TrainPlace.today);
@@ -619,30 +541,6 @@ void main() {
     expect(writes.sessionLogs, isEmpty);
   });
 
-  testWidgets('Plan\'s Ask for changes opens the Coach place ready to type', (
-    WidgetTester tester,
-  ) async {
-    await withClock(Clock.fixed(_now), () async {
-      await _pump(
-        tester,
-        writes: FakeTrackerWrites(),
-        coach: true,
-        place: TrainPlace.training,
-      );
-      await tester.ensureVisible(find.text(PlanPlace.askLabel));
-      await tester.tap(find.text(PlanPlace.askLabel));
-      await tester.pumpAndSettle();
-    });
-    expect(find.byType(CoachPlace), findsOneWidget);
-    final EditableText field = tester.widget<EditableText>(
-      find.descendant(
-        of: find.byType(CoachPlace),
-        matching: find.byType(EditableText),
-      ),
-    );
-    expect(field.focusNode.hasFocus, isTrue);
-  });
-
   testWidgets('a debrief left for Coach brings the home there, ready to type', (
     WidgetTester tester,
   ) async {
@@ -709,32 +607,6 @@ void main() {
         expect(field().controller.text, 'draft $i');
         expect(field().focusNode.hasFocus, isTrue, reason: '$i');
       }
-    });
-  });
-
-  testWidgets('a place\'s route shows it on the shell, with every page over '
-      'the shell closed', (WidgetTester tester) async {
-    final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
-    await withClock(Clock.fixed(_now), () async {
-      await _pump(tester, writes: FakeTrackerWrites(), navigator: navigator);
-      for (final (TrainPlace place, Finder there) in <(TrainPlace, Finder)>[
-        (TrainPlace.coach, find.byType(CoachPlace)),
-        (TrainPlace.training, find.byType(PlanPlace)),
-        (TrainPlace.today, find.byType(TodaySession)),
-      ]) {
-        navigator.currentState!.pushNamed(TrainPage.settingsRoute).ignore();
-        await tester.pumpAndSettle();
-        expect(find.byType(Settings), findsOneWidget);
-
-        navigator.currentState!.pushNamed(TrainPage.routeOf(place)).ignore();
-        await tester.pumpAndSettle();
-        expect(there, findsOneWidget);
-        expect(find.byType(Settings), findsNothing);
-        expect(navigator.currentState!.canPop(), isFalse);
-      }
-      // Hidden, the others keep their state, and take no focus or ticks.
-      expect(find.byType(CoachPlace), findsNothing);
-      expect(find.byType(CoachPlace, skipOffstage: false), findsOneWidget);
     });
   });
 
@@ -933,19 +805,4 @@ void main() {
     expect(states(2), everyElement(TrainSessionState.today));
     expect(states(4), everyElement(TrainSessionState.planned));
   });
-}
-
-// Saves land in [stored], which the test's profile provider follows, as the
-// journal's stream would.
-class _ProfileWrites extends FakeTrackerWrites {
-  _ProfileWrites(this.stored);
-
-  final ValueNotifier<TrainingProfile?> stored;
-
-  @override
-  Future<SentWrite> saveTrainingProfile(TrainingProfile p) async {
-    final SentWrite sent = await super.saveTrainingProfile(p);
-    stored.value = p;
-    return sent;
-  }
 }

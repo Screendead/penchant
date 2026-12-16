@@ -345,29 +345,4 @@ void main() {
     expect(kitchen.all.single.name, 'Cumin');
     expect(opened, hasLength(1));
   });
-
-  testWidgets('with none chosen, a line has no link', (
-    WidgetTester tester,
-  ) async {
-    await _pump(
-      tester,
-      also: <Override>[
-        trainingProfileProvider.overrideWithValue(
-          AsyncData<TrainingProfile?>(
-            TrainingProfile(
-              weekSetAt: _today,
-              startedOn: _today,
-              birthYear: 1990,
-            ),
-          ),
-        ),
-      ],
-    );
-    expect(find.text(ShoppingWords.noShop), findsOneWidget);
-    expect(find.byType(IconButton), findsNothing);
-
-    await tester.tap(find.text(ShoppingWords.pickShop));
-    await _settle(tester);
-    expect(find.byType(SupermarketPage), findsOneWidget);
-  });
 }

@@ -112,13 +112,6 @@ String formatCount(num count) =>
 String pluralWord(num count, {required String one, required String other}) =>
     Intl.plural(count, one: one, other: other, locale: 'en');
 
-String relativeDay(int daysAgo) => switch (daysAgo) {
-  0 => 'Today',
-  1 => 'Yesterday',
-  _ =>
-    '${formatCount(daysAgo)} ${pluralWord(daysAgo, one: 'day', other: 'days')} ago',
-};
-
 // The dial is a 24-hour face, so the times on it are 24-hour whatever the
 // device's setting.
 String formatClock(DateTime moment) =>

@@ -136,25 +136,13 @@ final intakeSuggestionsProvider =
       );
     });
 
-// The channel answers the oldest 200 workouts from a start, so it is read
-// page by page from the last start seen.
 Future<List<HealthWorkout>?> _workouts(
   HealthWorkoutSource source,
   DateTime since,
 ) async {
-  final List<HealthWorkout> all = <HealthWorkout>[];
-  DateTime from = since;
-  for (int page = 0; page < 20; page++) {
-    final List<HealthWorkout>? some;
-    try {
-      some = await source.workouts(from);
-    } catch (_) {
-      return null;
-    }
-    if (some == null) return null;
-    all.addAll(some);
-    if (some.length < 200) return all;
-    from = some.last.start.add(const Duration(milliseconds: 1));
+  try {
+    return await source.workouts(since);
+  } catch (_) {
+    return null;
   }
-  return all;
 }

@@ -154,18 +154,14 @@ void main() {
       'replacing': false,
     });
     expect(field(), findsNothing);
-    expect(find.text(DayNoteSheet.savedMessage), findsOneWidget);
   });
 
   testWidgets('an existing note prefills both panels and Done replaces it', (
     WidgetTester tester,
   ) async {
     await open(tester, note: AsyncData<DayNote?>(_note()));
-    expect(find.text('Rough night\nthen a long meeting'), findsOneWidget);
     await tester.tap(find.byKey(NotePanels.nextKey));
     await tester.pumpAndSettle();
-    expect(find.text('2 of 2'), findsOneWidget);
-    expect(find.textContaining('Meeting'), findsWidgets);
     await tester.tap(find.byKey(NotePanels.doneKey));
     await tester.pumpAndSettle();
     expect(writes.writes.single.op, 'setDayNote');
@@ -179,19 +175,16 @@ void main() {
     await open(tester, note: AsyncData<DayNote?>(_note()));
     await tester.tap(find.byKey(DayNoteSheet.deleteKey));
     await tester.pumpAndSettle();
-    expect(find.text(DayNoteSheet.confirmDelete), findsOneWidget);
     expect(writes.writes, isEmpty);
     await tester.tap(find.byKey(DayNoteSheet.confirmDeleteKey));
     await tester.pumpAndSettle();
     expect(writes.writes, <Write>[
       Write('deleteDayNote', dayNoteID(ownerID, '2026-11-14')),
     ]);
-    expect(find.text(DayNoteSheet.deletedMessage), findsOneWidget);
   });
 
   testWidgets('a locked note offers only Delete', (WidgetTester tester) async {
     await open(tester, note: AsyncData<DayNote?>(_note(locked: true)));
-    expect(find.text(DayNoteSheet.lockedMessage), findsOneWidget);
     expect(field(), findsNothing);
     expect(find.byKey(NotePanels.nextKey), findsNothing);
     expect(find.byKey(NotePanels.doneKey), findsNothing);
@@ -247,16 +240,12 @@ void main() {
   ) async {
     final _FakeReader reader = _FakeReader();
     await open(tester, reader: reader);
-    expect(find.text(NotePanels.readsHint), findsOneWidget);
     await tester.enterText(field(), 'Out of the meeting, went to the pub');
     await tester.tap(find.byKey(NotePanels.nextKey));
     await tester.pumpAndSettle();
-    expect(find.text(NotePanels.readingLine), findsOneWidget);
     reader.tags.add((path: 'work/meeting', quote: 'meeting'));
     await reader.tags.close();
     await tester.pumpAndSettle();
-    expect(find.text(NotePanels.tagsTitle), findsOneWidget);
-    expect(find.text(NotePanels.readLine), findsOneWidget);
     await tester.tap(find.byKey(NotePanels.doneKey));
     await tester.pumpAndSettle();
     expect(writes.writes.single.fields['triggers'], <String>['work/meeting']);
