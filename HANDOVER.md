@@ -1504,6 +1504,14 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
+Round 34, every open choice (2026-12-16; page https://claude.ai/artifact/NMM1KRt93mPCj3EnNKnHFJ, source
+`docs/pitch/round-34/`, media rebuilt by the tracker-tools round-34 `build-media.sh`). Supersedes round 33's page, whose
+seven mood-view calls it carries over unanswered. Asked of Jack: five demos built overnight, each behind its own
+Preview switch, draft PRs, build / later / never: When you eat (#500), What's still in you (#501, plus separate or
+shared rings), Race last time (#502, plus which session counts as last time), Call it (#503, plus kept storage and
+backup), Chapters (#504). Recommendation: build all five, cheapest first. And from mood stage 2 (#497): hide the "mood
+when you log a habit" card until unanswered check-ins are recorded (recommended) or keep it.
+
 Round 33, ways to look at your moods after a month or two (2026-12-16; page
 https://claude.ai/artifact/Sz1zwsCZKKuHCjvAfdCqqY, source `docs/pitch/round-33/`, seven prototypes on one synthetic
 60-day person). Asked of Jack, unanswered: for each of the two-month calendar, before and after (what comes before each
