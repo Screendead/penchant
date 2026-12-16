@@ -263,10 +263,10 @@ Planted 0.15, 0.25 and 0.40 read as 0.07, 0.15 and 0.25 at every span. Stage 2 c
 (five are between two streams, which it never compares). Read with care:
 - Stage 2 shows 10 to 15 findings over 100 people a span, so its false share, sign and direction rest on a handful
   each (the 43% "read as 0.40" at 180 days is 3 of 7). Its no-link line holds: 10%, 6% and 3%.
-- Most of stage 2's false findings are a habit against a stream that a planted link elsewhere moves: the coffee link
-  to energy makes coffee go with the next day's kcal through the shared week, and the urge's link to Snack puts the
-  urge before Wine too. Each holds the week and the trend, not the other nodes; holding yesterday's value of every
-  grouped node (section 3) is what variant A adds against exactly this.
+- Stage 2's false findings are each a habit against a stream with no planted link between them (coffee and the
+  next day's kcal, the urge before Wine, Snack and training). Why each arises is inferred, not checked: every node
+  carries over and several share the week, and stage 2 holds the week and the trend but not the other nodes. Holding
+  yesterday's value of every grouped node (section 3) is what variant A adds against that.
 - The every-correlation engine's recovery shows what the rendered streams carry at all: by 365 days nearly every
   link read as 0.25 or more, at a false share of 63%. A calibrated engine trades part of that recovery for a false
   share of 0.10; the gap between this row and the gates is the room the stage 3 engine has.
