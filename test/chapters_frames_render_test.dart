@@ -587,6 +587,7 @@ void main() {
     final GlobalKey second = GlobalKey();
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey<String>('dark, twice the text'),
         overrides: <Override>[
           ...habitOverrides(_habits),
           userProvider.overrideWith(
