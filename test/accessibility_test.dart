@@ -34,12 +34,10 @@ Future<void> _pump(
 }
 
 // An iPhone SE-sized screen, the smallest the app runs on.
-void _usePhone(WidgetTester tester, {double textScale = 1}) {
+void _usePhone(WidgetTester tester) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(375 * 2, 667 * 2);
-  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
-  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
 List<Override> _day(List<Vice> vices, List<int> quantities) => [
@@ -124,8 +122,6 @@ void main() {
       semantics.dispose();
     });
   });
-
-  // Today's top bar holds the menu, the day and the Settings gear.
 
   group('the sign-in screen', () {
     List<Override> signedOut() => [

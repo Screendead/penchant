@@ -40,12 +40,11 @@ Future<void> _open(
   FakeTrackerWrites writes, {
   String? initialViceID,
   Widget? page,
-  Map<String, double> storedTypicals = const <String, double>{},
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ...habitOverrides(<Vice>[_coffee], storedTypicals: storedTypicals),
+        ...habitOverrides(<Vice>[_coffee]),
         trackerWritesProvider.overrideWithValue(writes),
         memoryJournal(),
         userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),

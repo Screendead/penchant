@@ -55,8 +55,6 @@ Future<void> _open(
   WidgetTester tester,
   FakeTrackerWrites writes, {
   Widget? page,
-  List<Vice>? habits,
-  List<ViceActivity>? todayEntries,
 }) async {
   tester.view.devicePixelRatio = 3;
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -64,7 +62,7 @@ Future<void> _open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ...habitOverrides(habits ?? <Vice>[_coffee]),
+        ...habitOverrides(<Vice>[_coffee]),
         trackerWritesProvider.overrideWithValue(writes),
         memoryJournal(),
         userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
@@ -74,7 +72,7 @@ Future<void> _open(
         viceActivityDayProvider.overrideWith(
           (ref, DateTime day) => AsyncData(
             day == _today
-                ? todayEntries ?? <ViceActivity>[_other, _edited]
+                ? <ViceActivity>[_other, _edited]
                 : const <ViceActivity>[],
           ),
         ),
@@ -143,6 +141,24 @@ void main() {
       await tester.tap(find.byKey(RecordNewActivityDialog.submitKey));
       await tester.pumpAndSettle();
       expect(writes.writes.single.fields['createdAt'], _now);
+    });
+  });
+
+  testWidgets('a time picked on the dial is the time logged', (tester) async {
+    await withClock(Clock.fixed(_now), () async {
+      await _open(tester, writes);
+      await tester.tapAt(_at(tester, 6 * 60));
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(RecordNewActivityDialog.submitKey));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(RecordNewActivityDialog.submitKey));
+      await tester.pumpAndSettle();
+      expect(
+        writes.writes.single.fields['createdAt'],
+        DateTime(2026, 11, 5, 6),
+      );
     });
   });
 

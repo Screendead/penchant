@@ -9,11 +9,6 @@ import 'package:tracker/vice_form.dart';
 import 'fakes.dart';
 
 void main() {
-  // An iPhone on its side with the keyboard up leaves the form well under
-  // the 200 pt its fields take; it must scroll, not overflow.
-
-  // Tests run as neither iOS nor macOS: like the Mac, no label reader.
-
   testWidgets('Save on a locked habit says why it cannot save', (tester) async {
     final Vice v = fakeVice('v');
     final Vice locked = Vice(

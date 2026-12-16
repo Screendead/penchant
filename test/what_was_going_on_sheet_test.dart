@@ -30,7 +30,6 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     NoteReader? reader,
-    bool still = false,
     List<String> initial = const <String>[],
   }) async {
     done = null;
@@ -41,10 +40,7 @@ void main() {
         child: MaterialApp(
           theme: appTheme(Brightness.light),
           home: MediaQuery(
-            data: MediaQueryData(
-              size: const Size(800, 600),
-              disableAnimations: still,
-            ),
+            data: const MediaQueryData(size: Size(800, 600)),
             child: Scaffold(
               body: Align(
                 alignment: Alignment.bottomCenter,
