@@ -27,6 +27,9 @@ class GhostLoader {
   ProviderSubscription<bool>? _switch;
   ProviderSubscription<AsyncValue<WorkoutHeart>>? _heart;
   SessionLog? _log;
+  GhostMatch _match = GhostMatch.title;
+  SessionKind _kind = SessionKind.easy;
+  int _steps = 0;
   GhostTrack? _track;
   HeartMissing? _missing;
 
@@ -35,18 +38,25 @@ class GhostLoader {
     final List<SessionLog> logs =
         ref.read(sessionLogsProvider).value ?? const <SessionLog>[];
     final SessionPlan plan = session.plan;
-    final SessionLog? log = lastRunOf(
+    final ({SessionLog log, GhostMatch match})? last = lastRunOf(
       key: plan.key,
+      title: plan.title,
       shape: (plan.kind, playerSteps(plan).length),
       logs: logs,
       excludeRef: session.ref,
+      titleOf: (SessionLog l) =>
+          profile == null ? null : planOfLog(l, profile)?.title,
       shapeOf: (SessionLog l) {
         final SessionPlan? p = profile == null ? null : planOfLog(l, profile);
         return p == null ? null : (p.kind, playerSteps(p).length);
       },
     );
-    if (log == null) return;
+    if (last == null) return;
+    final SessionLog log = last.log;
     _log = log;
+    _match = last.match;
+    _kind = plan.kind;
+    _steps = playerSteps(plan).length;
     _track = GhostTrack(log: log);
     _heart = ref.listenManual<AsyncValue<WorkoutHeart>>(
       sessionWorkoutHeartProvider(log.id),
@@ -86,6 +96,9 @@ class GhostLoader {
         now.difference(started).inMilliseconds / 1000,
       ),
       title: title,
+      match: _match,
+      kind: _kind,
+      steps: _steps,
       then: log.plannedFor,
       today: now,
       bpm: bpm,

@@ -5,6 +5,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart' show formatLocale;
 import 'package:tracker/train/ghost/ghost_track.dart';
+import 'package:tracker/train/model.dart' show SessionKind;
 import 'package:tracker/train/home/home_sheets.dart' show showTrainSheet;
 import 'package:tracker/train/progress/session_workout_heart.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -16,6 +17,9 @@ class GhostRead {
   const GhostRead({
     required this.now,
     required this.title,
+    this.match = GhostMatch.title,
+    this.kind = SessionKind.easy,
+    this.steps = 0,
     required this.then,
     required this.today,
     this.bpm,
@@ -27,6 +31,12 @@ class GhostRead {
 
   /// The session's title, "4×4 intervals".
   final String title;
+
+  /// Which rule picked last time's run, and this session's [kind] and
+  /// player-step count, which a [GhostMatch.shape] run shares.
+  final GhostMatch match;
+  final SessionKind kind;
+  final int steps;
 
   /// The day last time was planned for.
   final DateTime then;
@@ -84,6 +94,22 @@ class GhostRead {
     return '${DateFormat.EEEE(formatLocale).format(then)}’s $title, $ago';
   }
 
+  /// Why this run was picked, in plain words.
+  String get ruleWords => switch (match) {
+    GhostMatch.title => 'It is the last time you did $title.',
+    GhostMatch.shape =>
+      'You have not finished $title before, so it is the last '
+          '${_kindWords[kind]} session with the same $steps steps.',
+  };
+
+  static const Map<SessionKind, String> _kindWords = <SessionKind, String>{
+    SessionKind.walk: 'walk',
+    SessionKind.easy: 'easy',
+    SessionKind.intervals: 'intervals',
+    SessionKind.strength: 'strength',
+    SessionKind.snack: 'snack',
+  };
+
   /// Whether there is anything to say.
   bool get shows => heartWords != null || paceWords != null;
 }
@@ -109,42 +135,48 @@ class GhostChip extends StatelessWidget {
       color: theme.colorScheme.onSurface,
     );
     final TextStyle quiet = DialTypeScale.bodyS.copyWith(color: dial.muted);
-    return Semantics(
-      button: true,
-      child: TrainCard(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        onTap: () => showTrainSheet<void>(context, GhostSheet(read: read)),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (heart != null) ...<Widget>[
-              Padding(
-                padding: EdgeInsets.only(
-                  top: MediaQuery.textScalerOf(context).scale(10),
-                ),
-                child: ExcludeSemantics(
-                  child: CustomPaint(
-                    size: const Size(18, 2),
-                    painter: _DashGlyph(dial.muted),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: trainDuration(context, DialMotion.fadeThrough),
+      builder: (BuildContext context, double t, Widget? child) =>
+          Opacity(opacity: t, child: child),
+      child: Semantics(
+        button: true,
+        child: TrainCard(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          onTap: () => showTrainSheet<void>(context, GhostSheet(read: read)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              if (heart != null) ...<Widget>[
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.textScalerOf(context).scale(10),
+                  ),
+                  child: ExcludeSemantics(
+                    child: CustomPaint(
+                      size: const Size(18, 2),
+                      painter: _DashGlyph(dial.muted),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (heart != null)
+                      Text('${read.intoWords}: $heart', style: strong),
+                    if (pace != null)
+                      Text(pace, style: heart == null ? strong : quiet),
+                    if (heart == null && missing != null)
+                      Text(missing, style: quiet),
+                  ],
+                ),
               ),
-              const SizedBox(width: 10),
             ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (heart != null)
-                    Text('${read.intoWords}: $heart', style: strong),
-                  if (pace != null)
-                    Text(pace, style: heart == null ? strong : quiet),
-                  if (heart == null && missing != null)
-                    Text(missing, style: quiet),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -170,6 +202,11 @@ class GhostSheet extends StatelessWidget {
           style: DialTypeScale.body.copyWith(
             color: theme.colorScheme.onSurface,
           ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          read.ruleWords,
+          style: DialTypeScale.body.copyWith(color: dial.muted),
         ),
         const SizedBox(height: 10),
         Text(

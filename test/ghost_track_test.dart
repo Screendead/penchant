@@ -62,4 +62,61 @@ void main() {
       isTrue,
     );
   });
+
+  group('lastRunOf', () {
+    SessionLog log(String id, String key, int day) => SessionLog(
+      id: id,
+      sessionKey: key,
+      plannedFor: DateTime(2026, 12, day),
+      outcome: SessionOutcome.done,
+      startedAt: DateTime(2026, 12, day, 18),
+      timeline: const <StepMark>[StepMark(step: 0, atSec: 0)],
+    );
+    // Titles and shapes by key, as the plan of each log would give them.
+    const Map<String, String> titles = <String, String>{
+      'w9-int': '4×4 intervals',
+      'w10-int': '4×4 intervals',
+      'w10-hill': 'Hill repeats',
+      'w10-easy': 'Easy 30',
+    };
+    const Map<String, Object> shapes = <String, Object>{
+      'w9-int': (SessionKind.intervals, 10),
+      'w10-int': (SessionKind.intervals, 10),
+      'w10-hill': (SessionKind.intervals, 10),
+      'w10-easy': (SessionKind.easy, 3),
+    };
+    ({SessionLog log, GhostMatch match})? pick(List<SessionLog> logs) =>
+        lastRunOf(
+          key: 'w11-int',
+          title: '4×4 intervals',
+          shape: (SessionKind.intervals, 10),
+          logs: logs,
+          titleOf: (SessionLog l) => titles[l.sessionKey],
+          shapeOf: (SessionLog l) => shapes[l.sessionKey],
+        );
+
+    test('the same title wins over a more recent run of the same shape', () {
+      final ({SessionLog log, GhostMatch match})? last = pick(<SessionLog>[
+        log('a', 'w9-int', 1),
+        log('b', 'w10-int', 4),
+        log('c', 'w10-hill', 8),
+      ]);
+      expect(last?.log.id, 'b');
+      expect(last?.match, GhostMatch.title);
+    });
+
+    test('with no run by that title, the last of the same shape', () {
+      final ({SessionLog log, GhostMatch match})? last = pick(<SessionLog>[
+        log('c', 'w10-hill', 8),
+        log('d', 'w10-easy', 9),
+      ]);
+      expect(last?.log.id, 'c');
+      expect(last?.match, GhostMatch.shape);
+    });
+
+    test('none found', () {
+      expect(pick(<SessionLog>[log('d', 'w10-easy', 9)]), isNull);
+      expect(pick(const <SessionLog>[]), isNull);
+    });
+  });
 }

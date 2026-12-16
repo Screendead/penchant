@@ -142,14 +142,26 @@ class GhostTrack {
   }
 }
 
-/// The run of the same session before this one: the latest of [logs]
-/// begun in the player whose [SessionLog.sessionKey] is [key]; failing
-/// that, the latest of the same kind and as many steps, by [shapeOf].
-/// Logs from [excludeRef] (this session's own) are passed over.
-SessionLog? lastRunOf({
+/// Which rule picked last time's run.
+enum GhostMatch {
+  /// The last run of a session with the same title.
+  title,
+
+  /// No run by that title: the last of the same kind and as many steps.
+  shape,
+}
+
+/// The run before this one: the latest of [logs] begun in the player whose
+/// [SessionLog.sessionKey] is [key] or whose title, by [titleOf], is
+/// [title], however recent a run of the same shape; failing that, the latest
+/// of the same kind and as many steps, by [shapeOf]. Logs from [excludeRef]
+/// (this session's own) are passed over.
+({SessionLog log, GhostMatch match})? lastRunOf({
   required String key,
+  required String title,
   required Object shape,
   required List<SessionLog> logs,
+  required String? Function(SessionLog log) titleOf,
   required Object? Function(SessionLog log) shapeOf,
   String? excludeRef,
 }) {
@@ -162,6 +174,12 @@ SessionLog? lastRunOf({
           (excludeRef == null || l.ref != excludeRef))
         l,
   ]..sort((SessionLog a, SessionLog b) => b.startedAt!.compareTo(a.startedAt!));
-  return usable.where((SessionLog l) => l.sessionKey == key).firstOrNull ??
-      usable.where((SessionLog l) => shapeOf(l) == shape).firstOrNull;
+  final SessionLog? named = usable
+      .where((SessionLog l) => l.sessionKey == key || titleOf(l) == title)
+      .firstOrNull;
+  if (named != null) return (log: named, match: GhostMatch.title);
+  final SessionLog? shaped = usable
+      .where((SessionLog l) => shapeOf(l) == shape)
+      .firstOrNull;
+  return shaped == null ? null : (log: shaped, match: GhostMatch.shape);
 }
