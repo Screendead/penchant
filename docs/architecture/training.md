@@ -12,7 +12,7 @@ switches and weigh-ins are in `food-and-kitchen.md`.
 
 ## What leaves the device
 
-**What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
+Nothing read from Health or the journal, except a session's heart-rate summary on its
 sealed log (Heart rate against target) and what goes through the coach's switches in Train's settings, each off by
 default (Coach switches): the Health switch sends weekly trends, daily steps and workout minutes,
 each recent workout's type, start, length, distance and average heart rate, each logged session's heart rate against
@@ -55,7 +55,7 @@ that need it to read a profile), and pacing's `p-` keys neither anchor the repla
 
 ## Data
 
-**Data** (`lib/data/training.dart`, `data-model.md` conventions). `trainingProfiles/{uid}` and `trainingSessions`,
+Code: `lib/data/training.dart`, `data-model.md` conventions. `trainingProfiles/{uid}` and `trainingSessions`,
 both born sealed with plaintext `ownerID` and `createdAt` only; rules as `urges`; days stored as `yyyy-MM-dd` keys.
 The profile is read by query (a get of a missing document is denied). Both are in `Account.ownedCollections`,
 `OWNED_COLLECTIONS`, export and restore, as are the coach's `coachState` and `coachMessages` (Coach). Providers in
@@ -279,9 +279,8 @@ removes it.
 
 ## The player
 
-**The player** (`lib/train/player/`: `session_player.dart`, `player_views.dart`, `player_frame.dart`,
-`player_pulse.dart`, `player_words.dart`; `test/train_player_test.dart`, renders in `test/train_render_test.dart`)
-opens from the session preview's Start; home's `start` only opens it. `SessionPlayerPage` owns one `SessionEngine`
+Code: `lib/train/player/`: `session_player.dart`, `player_views.dart`, `player_frame.dart`,
+`player_pulse.dart`, `player_words.dart`; `test/train_player_test.dart`, renders in `test/train_render_test.dart`. The player opens from the session preview's Start; home's `start` only opens it. `SessionPlayerPage` owns one `SessionEngine`
 for its lifetime, built from the profile's maximum heart rate, the kit's loads, last time's sets (`lastSetsOf`),
 pounds, the intake's two bounds answers (`boundsAnswers`) and the coach's turn. A 200 ms ticker calls `engine.tick()`
 and rebuilds while a running step's ring and strip, the live heart chart or a breach move; otherwise (a set waiting
@@ -383,8 +382,8 @@ every other notification over the workout.
 
 ## Coach in a session
 
-**Coach in a session** (`lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
-`test/train_player_coach_test.dart`). Where the coach can answer, a sheet over the session holds this session's part
+Code: `lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
+`test/train_player_coach_test.dart`. Where the coach can answer, a sheet over the session holds this session's part
 of the chat, Talk on at once where the device can listen, quick replies ("Too heavy", "Too easy", "Add a set",
 "Something hurts") and a composer; the timers run on under it. Each turn's `TurnAsk.live` is the running session
 (`LiveTurn`, which `SessionEngine` implements): the request carries `live` (the session as served, the step, the
@@ -472,7 +471,7 @@ sheet closes, and the app then says "If you tapped Add, look for it in the Worko
 
 ## After a session
 
-**After a session** (`DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`). One
+Code: `DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`. One
 route in three parts over one saved log, read from `everySessionLogProvider`. *Done* is celebrated once per log and
 launch (`DebriefAsks.takeCelebration`): the ring closes, a `TrainBurst` runs, the figures count up, and average and
 peak heart rate join when `debriefVitalsProvider` finds them (the log's own heart, else the Watch's summary, else
@@ -508,8 +507,8 @@ with long keys. It cannot record "nothing hurt" as an answer, nor be cleared onc
 
 ## Progress
 
-**Progress** (`ProgressPlace`, `lib/train/progress/`, arithmetic pure in `progress_data.dart`,
-`test/train_progress_test.dart`). Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
+Code: `ProgressPlace`, `lib/train/progress/`, arithmetic pure in `progress_data.dart`,
+`test/train_progress_test.dart`. Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
 distance once Health gives a kilometre), trends, medals and history. `totals` counts a session done or partly done,
 with its minutes as it went (Health's, else the planned). `progressTrends` gives sessions and minutes per whole week
 since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and for the 3 loaded exercises logged in
@@ -582,8 +581,8 @@ finished set change.
 
 ## Standing, misses and medals
 
-**Standing, misses and medals** (`lib/train/rewards/`, `lib/train/coach/rewards.dart`, `test/train_ledger_test.dart`,
-`test/train_rewards_render_test.dart`; the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is
+Code: `lib/train/rewards/`, `lib/train/coach/rewards.dart`, `test/train_ledger_test.dart`,
+`test/train_rewards_render_test.dart`; the rules are in `docs/fitness/coach-contract.md`. `ledger_engine.dart` is
 pure: it closes days into the coach's ledger, reads each entry's status from the logs (never the current plan), and
 derives owed sessions, streaks, standing (replayed in day order, clamped 0 to 1000) and the medals due. What a miss
 costs comes from the intake (`missCostFor`): `style.skip` "Make me owe it" is full, "Let it go, and help me get back
@@ -607,7 +606,7 @@ each midnight. Not yet seen rendered.
 
 ## Coach
 
-**Coach** (`lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`). The
+Code: `lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`. The
 coach talks in the Coach place and changes the plan by actions the device checks and applies (`apply.dart`), writing
 weeks into `coachState`; the table programme serves any week it has not written. Product rules: it owns the plan while
 "Let the coach run my plan" is on (one switch is the consent for its turns going without a tap); it gives the
@@ -623,7 +622,7 @@ format characters the server refuses (`coachText` in `turn.dart`) from every tex
 
 ## A turn
 
-**A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
+Code: `talk.dart`, `turn.dart`, `functions/coach_talk.js`. `coachTurnRequest` builds all that is sent, with
 `caps` from `requestCaps`, `train2` to `train11`: the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
 (`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (`food-and-kitchen.md`, Kitchen and meal plan), the seventh buying, the budget and a plan's prices, and in a household turn a household's (`food-and-kitchen.md`), the eighth children, the ninth a cooked batch (`save_batch`; `coach-food-photos.md`, "A cooked batch"), the tenth daily mood (`mood`, Coach switches); without one the server refuses what it brings as `needs_update`. Each action is a tool call; the server checks each
@@ -672,8 +671,8 @@ time by `sessionWhenWords`, and the coach's weekday and date by `weekdayName` an
 
 ## Coach switches
 
-**Coach switches** (Settings' Coach page, `lib/train/coach/shares.dart`, `coachTurnRequest`,
-`test/train_coach_turn_test.dart`). Three switches, each saying exactly what goes before it turns on.
+Settings' Coach page. Code: `lib/train/coach/shares.dart`, `coachTurnRequest`,
+`test/train_coach_turn_test.dart`. Three switches, each saying exactly what goes before it turns on.
 "Let the coach run my plan" (`coachState.runsPlan`, written through `intakeStoreProvider`, which holds offline edits)
 lets the coach send its turns unasked; it changes when a request goes, never what it holds. "Share Health with your
 coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary (7-day means of HRV, resting heart rate and sleep
@@ -750,7 +749,7 @@ each saying nothing was sent. The words are never logged.
 
 ## Intake
 
-**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 112 questions in
+Code: `lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`. 120 questions in
 15 sections, one section to a full-screen page, every question skippable, each answer saved as given into
 `coachState`'s `intake` through `IntakeStore`, and a last page listing every answer with the "Let the coach run my
 plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask, and the answers the
@@ -778,7 +777,7 @@ factual answer it differs from noticeably (`prefillDisagrees`), or beside one sk
 
 ## Notifications
 
-**Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
+Code: `train_notices.dart`, `train_nudges.dart`. Ids 6000 to 6007: the next 7 sessions at the profile's
 time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); 6060 that
 intake answers are due again (`reaskNotice`: the 8-week day, or the training time after the coach marks some out of
 date; each once, since a time passed is never scheduled again; it names nothing); 6080 to 6083 the weekly weigh-in

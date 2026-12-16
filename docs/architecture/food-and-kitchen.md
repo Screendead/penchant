@@ -41,8 +41,8 @@ starts with it as its usual. The entry's sheet, a saved food, the habit form
 
 ## Meal guide
 
-**Meal guide** (`lib/train/nutrition.dart`, `lib/train/home/eating_page.dart`, `lib/train/food/ui/guide_why.dart`;
-evidence §6.1 items 26–32 and §6.2; `docs/fitness/diet-evidence-2026-12.md`). `nutritionFor(profile, strengthDay:,
+Code: `lib/train/nutrition.dart`, `lib/train/home/eating_page.dart`, `lib/train/food/ui/guide_why.dart`;
+evidence §6.1 items 26–32 and §6.2; `docs/fitness/diet-evidence-2026-12.md`. `nutritionFor(profile, strengthDay:,
 intake:)` returns `GuideItem`s, at most 10, the protein first: each says what to do (`what`), why for this person with
 the figures it was worked from (`why`: "1.2–1.6 g per kg for health × your 62 kg, plus 20 g for the milk you make";
 "65 kg (a stand-in…)" without a weight), what it does, what it won't do, and how strong the evidence is, each at most
@@ -66,7 +66,7 @@ food log holds of it, which only the coach records (`docs/fitness/coach-food-pho
 
 ## Food page
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). The app's Food place (`today-and-trends.md`, The shell), also opened on a day by Today's
+Code: `lib/train/food/ui/`; route `/train/food`. The app's Food place (`today-and-trends.md`, The shell), also opened on a day by Today's
 line of figures and a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
 and the coach. Six tabs (`FoodTab`; the chips scroll sideways): Day, Meals (the week's plan) and Kitchen (Kitchen and
 meal plan), Spend (Food spend), Trends and Saved foods; Meals, Kitchen and Spend load on their own, never waiting on the
@@ -91,7 +91,7 @@ the journal key loads the page shows loading, never an empty day.
 
 ## When you eat
 
-**When you eat** (`lib/train/food/clock/`). Off by default behind Settings > Preview > When you eat; a row on Food's Trends
+Code: `lib/train/food/clock/`. Off by default behind Settings > Preview > When you eat; a row on Food's Trends
 tab opens it. `eating_clock.dart` (pure) reads only `foodLogProvider`: a meal before 04:00 belongs to the day before, times use circular
 statistics (23:30 and 00:30 are an hour apart), the page draws figures only from 10 counted days or more (`clockMinDays`), the usual first and last meal are medians over the latest 28 days with two meals or more, and
 the weekend shift and the change against the 28 days before show only when their 90% bootstrap interval allows it (6 weekend days and 15 weekdays
@@ -189,7 +189,7 @@ draft's words are what tell it. Tests: `test/had_this_render_test.dart`, `test/h
 
 ## Food spend
 
-**Food spend** (`lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
+Code: `lib/train/food/spend/`; storage in `data-model.md`, Food spend. "Log a
 shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,
 note and day; it is opened from the Food place's Spend tab and from the Log button's Food sheet (no wedge of its own:
 the fan holds eight). The receipt is read on the iPhone by the label reader (`labelSourceProvider`, Vision's text
@@ -201,8 +201,8 @@ note or day; stills in `test/food_spend_render_test.dart`.
 
 ## Household switches
 
-**Household switches** (`TrainingProfile.householdName`, `householdShares`, `householdShareSeen`; sealed profile
-fields `householdName`, `householdShareOff`, the switches turned off, and `householdShareSeen`). The three parts a household member's summary
+Code: `TrainingProfile.householdName`, `householdShares`, `householdShareSeen`; sealed profile
+fields `householdName`, `householdShareOff`, the switches turned off, and `householdShareSeen`. The three parts a household member's summary
 may carry to the other member's phone and from there to their coach: diet and allergies, nutrition targets, cooking
 (`HouseholdShare`). All on by default, but a part goes only once `householdShareSeen` reaches `householdShareWords`
 (1), the version of the words on "What you share" (`lib/household/ui/share_page.dart`), which the person agrees to at
@@ -213,8 +213,8 @@ switches cannot be saved, and nothing is shared.
 
 ## Weigh-ins
 
-**Weigh-ins** (`lib/train/body/`, `test/weigh_in_test.dart`, renders in
-`test/weight_render_test.dart`). Each weigh-in is a `weighIns` document (`data-model.md`, Train): its time to the
+Code: `lib/train/body/`, `test/weigh_in_test.dart`, renders in
+`test/weight_render_test.dart`. Each weigh-in is a `weighIns` document (`data-model.md`, Train): its time to the
 minute, kg and optional waist, neck and hips in cm, sealed in the file envelope; `via` says whether the sheet,
 settings or the coach made it. `weighInsProvider` reads them all by owner and sorts by the sealed time.
 `bodyKgProvider` is the weight Train reads everywhere (the meal guide, readiness's alcohol bands, the coach's

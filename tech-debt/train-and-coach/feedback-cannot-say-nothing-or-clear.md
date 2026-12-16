@@ -8,4 +8,4 @@ Feedback cannot record "nothing hurt", "nothing got in the way" or "seen and ski
 
 - `lib/train/feedback.dart:56` — `SessionFeedback`
 - `lib/train/debrief/debrief_facts.dart:133` — `debriefWant`
-- `docs/architecture/training.md:466`
+- `docs/architecture/training.md:504`

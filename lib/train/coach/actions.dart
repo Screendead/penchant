@@ -1422,7 +1422,7 @@ final class RecordRetest extends CoachAction {
   }
 }
 
-/// A weigh-in the person told the coach (food-and-kitchen.md, "Weigh-ins"); [at]
+/// A weigh-in the person told the coach (training.md, "Weigh-ins"); [at]
 /// absent for just now.
 final class LogWeight extends CoachAction {
   const LogWeight({

@@ -264,7 +264,7 @@ count in totals, Ask or the letter; Insights takes them as inputs only, with Moo
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
-and weight; Insights findings; calendar busy times; daily mood; `training.md`), a Train session's
+and weight; Insights findings; calendar busy times; Jack, 2026-12-08; daily mood; `training.md`), a Train session's
 heart-rate summary on its sealed log, and a Full debug bundle its owner sends (`diagnostics.md`). The
 only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, the
 workouts Train's watch app runs, and mood logs as State of Mind behind a switch, its read skipping Penchant's own.
@@ -295,12 +295,11 @@ keeps nothing of the user's after a run.
 the top of Coach; launching into Today never opens the coach (`TrainHost`). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
 picks (`TrainingProfile.startWeek`; choosing one restamps `weekSetAt` and never wipes logs), or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
 transactions; `coachStateVersion` 6: a build reading a higher one never writes it). Every step has bounds (the coach's,
-else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone; the
-player Start opens owns one. The coach acts only through tool calls that both the server and the device check
+else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone. The coach acts only through tool calls that both the server and the device check
 (`functions/coach_talk_fixture.json`), and the server refuses Train-only fields to an app that does not send
 `caps: ["train2"]`, so the function deploys before the app. Nothing read from Health or the journal leaves the device
 except through the coach's off-by-default switches: Health by the words agreed to (live heart rate
-at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only, mood (`train11`)
+only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only, mood (`train11`)
 as 14 days of daily means and word ids. A log's heart-rate summary, feedback, breaches and timeline are stored on it,
 sealed.
 
