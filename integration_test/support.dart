@@ -110,9 +110,8 @@ Future<void> clearEmulators() async {
         '$emulatorProjectId/accounts',
       ),
     ]) {
-      final HttpClientResponse response = await (await client.deleteUrl(
-        uri,
-      )).close();
+      final HttpClientResponse response = await (await client.deleteUrl(uri))
+          .close();
       await response.drain<void>();
       if (response.statusCode != HttpStatus.ok) {
         throw StateError('DELETE $uri returned ${response.statusCode}');
@@ -253,7 +252,11 @@ Future<void> screenshot(WidgetTester tester, String name) async {
 }
 
 // A new account starts on the onboarding, which this skips.
-Future<void> register(WidgetTester tester, String email) async {
+Future<void> register(
+  WidgetTester tester,
+  String email, {
+  String password = 'Passw0rdE2E',
+}) async {
   // Auth keeps the signed-in user in the iOS keychain, which survives both
   // reinstalls and the emulator wipe.
   // A persisted user arrives asynchronously after launch, on the Mac later
@@ -274,8 +277,8 @@ Future<void> register(WidgetTester tester, String email) async {
     () => 'the register form alone',
   );
   await enterText(tester, 'Email', email);
-  await enterText(tester, 'Password', 'Passw0rdE2E');
-  await enterText(tester, 'Confirm password', 'Passw0rdE2E');
+  await enterText(tester, 'Password', password);
+  await enterText(tester, 'Confirm password', password);
   // The keyboard and the password checklist can push the button below the
   // fold; tap scrolls it back.
   final Finder createAccount = find.widgetWithText(
