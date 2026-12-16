@@ -17,15 +17,11 @@ abstract final class BloomMetrics {
   static const double pillBud = 7.5;
   static const double roundBud = 5.4;
   static const double logBud = 7.5;
-  // How far a card's or the bar's vine reaches into it from its edge; content
-  // padding at or past this stays clear of every leaf.
-  static const double vineReach = 9;
   // How far the Log button's leaf rosette reaches past its disc.
   static const double logRosette = 10;
   // A petal bead's extent against the round bead's radius r it stands for
-  // (same area): this many r long along its hour's spoke, and this wide.
+  // (same area): this many r long along its hour's spoke.
   static const double petalBeadLength = 2.59;
-  static const double petalBeadWidth = 1.62;
   // The wreath's stem, in Day Dial face units (DialFace.side 320): outside
   // the disc's rim (124), inside the hour numerals (152).
   static const double wreathRadius = 133;

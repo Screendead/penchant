@@ -6,8 +6,7 @@ import 'package:tracker/mood/vocabulary.dart';
 import 'package:tracker/mood/vocabulary_types.dart';
 
 // The mood families' colours. Each family has one hue and a soft chroma, set
-// in OKLCH from the round 32 prototype's tints (docs/pitch/round-32/
-// proto-e.html), well away from the five habit hues, which mean habits only.
+// in OKLCH, well away from the five habit hues, which mean habits only.
 // Each theme's colours are worked out from its own palette: only lightness
 // moves (and chroma, where sRGB cannot hold it), until every floor below is
 // met, so a new theme needs nothing here. test/mood/mood_palette_test.dart

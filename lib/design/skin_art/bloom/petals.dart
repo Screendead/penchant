@@ -237,34 +237,6 @@ abstract final class BloomPetals {
     drag: 2.6,
     gravity: 52,
   );
-
-  // Leaves shaken loose, for a transition's tail.
-  static List<BloomPetal> shower({
-    required Rect over,
-    required int count,
-    required int seed,
-    double size = 14,
-  }) => <BloomPetal>[
-    for (int i = 0; i < count; i++)
-      BloomPetal(
-        origin: Offset(
-          bloomRange(seed, i * 7, over.left, over.right),
-          bloomRange(seed, i * 7 + 1, over.top, over.bottom),
-        ),
-        velocity: Offset(bloomRange(seed, i * 7 + 2, -30, 90), -20),
-        angle: bloomRange(seed, i * 7 + 3, 0, 6.28),
-        spin: bloomRange(seed, i * 7 + 4, -5, 5),
-        tumble: bloomRange(seed, i * 7 + 5, 2.5, 5),
-        tumblePhase: bloomRange(seed, i * 7 + 6, 0, 6.28),
-        sway: 12,
-        swayRate: 2.8,
-        swayPhase: bloomRange(seed, i * 7 + 8, 0, 6.28),
-        size: size * bloomRange(seed, i * 7 + 9, 0.7, 1.2),
-        life: bloomRange(seed, i * 7 + 10, 1.0, 1.6),
-        tone: bloomRand(seed, i * 7 + 11),
-        kind: BloomFlake.leaf,
-      ),
-  ];
 }
 
 double _angleDiff(double to, double from) {
