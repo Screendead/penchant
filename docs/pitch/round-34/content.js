@@ -24,7 +24,15 @@ window.PAGE = {
        "cls": "yes",
        "list": [
         "You can now write a note on each feeling you log, and read every note back on a new Journal page, newest first, with search. Sealed with your journal key like the rest of the journal; nothing new leaves the phone.",
-        "Mood stage two: mood, food, training, weight, urges and check-ins now feed Insights in both directions, in their own section, and Insights runs without Apple Health. Behind the Mood switch. One call on it is on this page."
+        "Mood stage two: mood, food, training, weight, urges and check-ins now feed Insights in both directions, in their own section, and Insights runs without Apple Health. Behind the Mood switch. One call on it is on this page.",
+        "Both are on your iPhone and Mac (build 2996)."
+       ]
+      },
+      {
+       "h": "One thing only you can do",
+       "cls": "no",
+       "list": [
+        "Her phone did not get last night's build: Xcode's sign-in to your developer account has lapsed (\"No Accounts\", missing token), so the build for her phone cannot be signed. Open Xcode, Settings, Accounts, and sign in again; then tell me and I will install it on her phone (about 15 minutes, nothing for you to do)."
        ]
       },
       {
@@ -81,6 +89,14 @@ window.PAGE = {
       {
        "src": "media/iys-today-dark.webp",
        "cap": "Today in dark."
+      },
+      {
+       "src": "media/iys-rings-light.webp",
+       "cap": "Separate rings: coffee at the rim, wine on its own arc inside it."
+      },
+      {
+       "src": "media/iys-rings-dark.webp",
+       "cap": "Separate rings, dark."
       }
      ],
      "cards": [
@@ -150,16 +166,16 @@ window.PAGE = {
        "opts": [
         {
          "label": "Separate rings",
-         "detail": "Coffee keeps the band at the rim; alcohol gets its own band just inside it, so the two never overlap."
+         "detail": "Coffee keeps the band at the rim; alcohol gets its own band just inside it, so the two never overlap. This is what the demo now draws."
         },
         {
          "label": "One shared ring",
-         "detail": "As the demo is now: both bands at the same place inside the rim."
+         "detail": "Both bands at the same place inside the rim, as first built."
         }
        ],
        "rec": "Separate rings",
-       "why": "In the demo both bands sit at the same place, and from about 19:30 the wine band lies on top of coffee's evening tail (first still), which is the stretch before bed that the feature is for. This is my reading of the stills; separate rings have not been rendered yet, and I would render them for you before merging.",
-       "ifnothing": "It stays as built: one shared ring."
+       "why": "With one shared ring the wine band lies on top of coffee's evening tail from about 19:30 (first still above), the stretch before bed the feature is for. With separate rings (the last two stills) coffee's tail runs unbroken along the rim and wine sits on its own arc inside it. Separate rings are now what the demo draws.",
+       "ifnothing": "It stays as the demo now draws it: separate rings."
       }
      ],
      "id": "demo-in-your-system"
