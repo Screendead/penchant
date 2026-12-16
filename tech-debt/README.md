@@ -20,7 +20,7 @@ correctness or velocity, or breaks the next routine action. **medium**: drift, f
 Evidence line numbers refer to the working tree at `master` on 2026-12-16 (`1f9decf6`); citations drift as code
 moves. Where a gap is known only from a trial or a merged PR's notes, the evidence names that record.
 
-**57 issues: 0 critical, 3 high, 16 medium, 38 low.**
+**57 issues: 0 critical, 2 high, 17 medium, 38 low.**
 
 ## Offline and Write Reliability (7)
 
@@ -38,7 +38,7 @@ Firestore persistence, writes that can be lost or refused, destructive actions t
 
 Sign-in, linking, re-authentication, recovery keys, account deletion and export, and sign-out semantics.
 
-- **high** — ["Continue with Apple" on an existing email account opens a second, empty account](auth-and-account-lifecycle/apple-sign-in-can-open-a-second-empty-account.md)
+- **medium** — ["Continue with Apple" with a hidden or different email opens a second, empty account](auth-and-account-lifecycle/apple-sign-in-can-open-a-second-empty-account.md)
 - **low** — [On the Mac, a copied recovery key still reaches Universal Clipboard](auth-and-account-lifecycle/mac-recovery-key-copy-reaches-universal-clipboard.md)
 
 ## Train and Coach (16)
@@ -109,7 +109,7 @@ Screens or themes that depart from the design or mock-up Jack picked.
 
 Test depth, what CI runs, and tests that cost more than they should.
 
-- **medium** — [No end-to-end test covers Train](ci-and-quality-gates/no-integration-test-covers-train.md)
+- **medium** — [No end-to-end test covers Train's player](ci-and-quality-gates/no-integration-test-covers-train-player.md)
 - **medium** — [The Watch model's tests are not run by CI](ci-and-quality-gates/watch-model-tests-not-in-ci.md)
 - **low** — [The `fan-food` render scene taps an ambiguous "Food"](ci-and-quality-gates/fan-food-scene-taps-an-ambiguous-label.md)
 - **low** — [The household tick path on the shopping page has no widget test](ci-and-quality-gates/household-tick-path-has-no-widget-test.md)

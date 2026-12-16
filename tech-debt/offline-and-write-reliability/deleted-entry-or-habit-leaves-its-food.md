@@ -7,5 +7,4 @@ A habit entry and the meal the coach logged for the same drink are linked. Delet
 ## Evidence
 
 - `docs/architecture/app-structure.md:128` — Today follows the last 100 days of meals
-- `lib/one_event/event_service.dart` — the link between an entry and its meal
-- `HANDOVER.md:1414` — the known gaps of the one-app build (#413)
+- Recorded in merged PR #413 ("Known limits"); the deletion path itself was not re-traced in code

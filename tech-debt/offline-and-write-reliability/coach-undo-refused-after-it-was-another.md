@@ -6,5 +6,5 @@ When a tap and a drink told to the coach are split with "It was another", the co
 
 ## Evidence
 
-- `lib/train/coach/apply.dart:665` and `:672` — the undo is refused as `changed` once the desk's entry has moved
-- `HANDOVER.md:1414` — listed as a known gap of #413
+- `lib/train/coach/apply.dart:665` and `:672` — where a coach undo is refused as `changed`
+- Recorded in merged PR #413 ("Known limits"); the link to `another` was not re-traced in code

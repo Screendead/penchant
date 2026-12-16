@@ -6,4 +6,5 @@ The evidence table gives recovery steps a rest-extension gate. The device judges
 
 ## Evidence
 
-- `lib/train/bounds_watch.dart:59` and `:267` — the kind's window, no extension
+- `lib/train/bounds_watch.dart:59` — each kind is judged over its window
+- Recorded in Train 2's known gaps (#403)
