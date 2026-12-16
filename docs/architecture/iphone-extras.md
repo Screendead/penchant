@@ -59,7 +59,7 @@ habit (`WatchHabitLink`): Apple allows buttons in accessory widgets on iPhone an
 face is two taps. Flutter finds the companion by `WKCompanionAppBundleIdentifier` in `ios/PenchantWatch/Info.plist`
 (the folder must keep the target's name) and then leaves `-sdk` and `ARCHS` off xcodebuild.
 `tools/watch-model.test.sh` runs the model's tests on the Mac; `-penchantDemo list|logged|new-day|signed-out|empty`
-(debug builds) shows made-up habits with no session. Not yet run on a watch, or on a watch simulator.
+(debug builds) shows made-up habits with no session.
 
 **Train on the Lock Screen** (iPhone, iOS 17+). The widget extension carries two more: `TrainSessionWidget`, the
 session player's Live Activity (Lock Screen and Dynamic Island, from `TrainSessionAttributes` in

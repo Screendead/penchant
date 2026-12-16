@@ -19,9 +19,11 @@ device in shared_preferences. Match that style.
 
 **Reads and writes both go through providers.** Widgets read via `ref.watch(...)` on a provider of `AsyncValue` and
 write via `ref.read(trackerWritesProvider)`: one `TrackerWrites` (`lib/writes/tracker_writes.dart`) makes every screen
-write, each to one document. Its methods (`addVice`, `updateVice`, `setViceArchived`, `newActivityID`,
-`recordActivity`, `updateActivity`, `deleteActivity`) return a `SentWrite`: the SDK's future unchanged, the document,
-and for an update the fields set. Timeouts, error messages and Undo stay in the widgets, which pass the write to
+write, each to one document. Its write methods (among them `addVice`, `updateVice`, `setViceArchived`,
+`fillViceCategory`, `recordActivity`, `updateActivity`, `deleteActivity`, `deleteDayNote`; the class holds the full
+list, including urges, check-ins, day notes, moods and Train's profile and session logs) return a `SentWrite`, some
+through a `Future`: the SDK's future unchanged, the document, and for an update the fields set. `newActivityID` only
+mints an id; `cachedContent`, `readUrge` and `moodIDsSince` read. Timeouts, error messages and Undo stay in the widgets, which pass the write to
 `ref.read(rejectedWritesProvider.notifier).settle(write, '<what, named at write time>')`. That runs `settleWrite`
 (`lib/writes/settle_write.dart`): an acknowledgement within `writeTimeout` (10 s; `e2e.yml` builds with
 `--dart-define=WRITE_TIMEOUT_MS=5000`) is success, a timeout is queued (the UI says it will
@@ -42,7 +44,7 @@ its bead, its row in the habit's entries or a deep link. A meal's one editor is 
 (`lib/train/food/ui/event_flow.dart`): the change sheet, which for a meal of several items lists each item's amount, with
 the meal's only delete. Their stepper (`AmountFields`) steps
 by 5 for a habit whose stored typical is 10 or more (`storedTypicalsProvider`), landing on multiples of 5, else by 1. One-tap "log one"
-(`logOne`, `lib/writes/log_one.dart`: a Log-fan wedge tap, a habit key, the Mac's Log menu) logs the habit's default quantity now with a
+(`logOne`, `lib/writes/log_one.dart`: a Log-fan wedge tap, a habit key, the Mac's Log menu) logs 1 (`defaultQuantity`; there is no per-habit default) now with a
 new id per tap, so two taps are two entries. Its Undo bar (`showUndoBar`, `lib/widgets/undo_bar.dart`;
 `undo-duration`: 8 seconds) also asks "What was going on?" (`askWhatWasGoingOn`, `lib/writes/what_was_going_on.dart`:
 the trigger picker for that entry, its pick saved by `updateActivity`, nothing after Undo; opening it closes the bar,

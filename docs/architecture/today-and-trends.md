@@ -27,7 +27,8 @@ the places, Log under them and Settings at the foot: icons with their names at 8
 its side, and in full at 196 pt from a 1100 pt window. **Settings** has one way in: below 840 pt the gear
 (`SettingsGear`, `SettingsGear.openKey`) at the right of every place's top bar, Today's (`TodayHeader`) included, since
 the bar's slots are full; from 840 pt the rail's foot, which is on every place, and the top-bar gears go. The Penchant menu
-has neither Settings nor Habits: what it keeps is Insights, Search, Ask and Letter (each while on) and the sync line.
+has neither Settings nor Habits: what it keeps is Insights, Search, Chapters (while Settings › Preview › Chapters is on),
+Ask and Letter (each while on) and the sync line.
 `Settings` (`lib/settings.dart`, `/settings`) is one page of sections, each row opening a page
 or acting in place: Account; Habits (your habits, Reminder, Calendar tag suggestions on a Mac); Training, its pages
 listed in place (`trainingSettingsRows`: Kit and loads, Schedule, Units, Watch, During a session, About you, Programme,
@@ -152,11 +153,19 @@ bucket the mean of its days (`bucketHealth`, `lib/data/trend_breakdowns.dart`; a
 the day the night ended), scaled to its own low and high, named in the summary, readout and legend; only its id is
 kept. What set it off (`TriggerBars`, `lib/trends/trigger_bars.dart`) splits each bucket's tagged entries by
 top-level trigger area (`triggerShares`: an entry in several areas counts an equal part to each, free text as Own
-words, past four areas the least merged into Other), sharing the chart's cursor, adjust and arrow keys. It reads the range through the graph query alone, one per habit drawn
-(hour profile, week and stats come from the same entries), builds its panel only once it leaves the strip, and a tap on a day point opens that day's dial and read-only tallies in the sheet (`TrendsDay`). The chart is one
+words; with more than four areas, the three heaviest plus Other), sharing the chart's cursor, adjust and arrow keys. It reads the range through the graph query alone, one per habit drawn
+(hour profile, week and stats come from the same entries), builds its panel only once it leaves the strip, and a tap on a day point opens that day's dial, read-only tallies and any urges noted that day in the sheet (`TrendsDay`). The chart is one
 `Semantics` node labelled `TrendsChart.summary`, valued with the cursor's readout; arrow keys and a screen reader's
 adjust move the cursor, Enter or activate opens its day. fl_chart paints titles outside the widget tree, so tests read
 them from the chart's data. The open sheet covers Today, which takes no focus and is not read out; the bar stays.
+
+**The habit's line on the chart** (`HabitLine`, `lib/data/habit_line.dart`; sealed `lineAmount` and `linePeriod`,
+`data-model.md`). A habit's own line is an amount a day or over 7 days; a missing or out-of-range half reads as no line.
+`TrendsSheet` draws it only on the count view (not Spend or Units) and only when the chart's buckets match its period:
+a day line on the by-day chart, a week line on the by-week chart; otherwise a note says which view shows it
+(`lineElsewhere`). It is a dashed horizontal line labelled "your line N" (`TrendsChart._lineMark`); the axis grows to
+hold it. The "Over your line" tile takes the peak tile's place and counts buckets whose total is over the amount
+(`TrendsChart.overLine`, strictly greater), and the chart's summary says the same. Nothing changes colour or alerts.
 
 Beside the rail, from `ViceTracker.splitWidth` (760 pt, so any window of 840 pt but a small phone on its side), the same
 `ViceTracker` state lays out a split view: Today's column (`ViceTracker.splitColumnWidth`) beside `TrendsSheet.pane`, the

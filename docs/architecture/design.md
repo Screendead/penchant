@@ -120,7 +120,7 @@ colour, and nothing there comments on what was had.
 same change, each closing the bar, and Undo at the end; past 1.3 times the text size Undo goes under the words with the
 steps.
 
-**Report** (`lib/report/`, round 24 "A one-page report for a doctor or partner"). Settings > Make a report
+**Report** (`lib/report/`, a one-page PDF report). Settings > Privacy and data > Make a report
 (`ReportOptionsPage`, `/settings/report`) picks habits (none by default), 1, 3, 6 or 12 calendar months ending today
 (`reportWindow`), and Include notes (off: no entry notes, day notes or free-text tags). Make report reads the journal
 through `Account.fetchData`, the export's server read, so offline it fails. `buildReport`
