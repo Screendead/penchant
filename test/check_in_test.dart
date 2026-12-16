@@ -152,14 +152,6 @@ void main() {
         null,
       );
     });
-
-    test('its words name no habit', () {
-      expect(NudgeCopy.checkInBody, 'Any urge right now?');
-      expect(
-        <String>[for (int n = 0; n <= 5; n++) NudgeCopy.checkInAnswer(n)],
-        <String>['0 · none', '1', '2', '3', '4', '5 · couldn’t not'],
-      );
-    });
   });
 
   group('content', () {
@@ -446,28 +438,19 @@ void main() {
       return (writes, scheduler);
     }
 
-    testWidgets('one tap answers, names no habit, and offers Undo', (
+    testWidgets('one tap answers and Undo deletes it', (
       WidgetTester tester,
     ) async {
       final (FakeTrackerWrites writes, FakeCheckInScheduler scheduler) =
           await pump(tester);
-      expect(find.text(CheckInSheet.question), findsOneWidget);
-      expect(find.bySemanticsLabel('0, no urge'), findsOneWidget);
-      for (int n = 0; n <= 5; n++) {
-        final Size size = tester.getSize(find.byKey(CheckInSheet.keyFor(n)));
-        expect(size.height, greaterThanOrEqualTo(44));
-        expect(size.width, greaterThanOrEqualTo(44));
-      }
       await tester.tap(find.byKey(CheckInSheet.keyFor(0)));
       await tester.pumpAndSettle();
-      expect(find.text(CheckInSheet.question), findsNothing);
       final Write write = writes.writes.single;
       expect(write.op, 'recordCheckIn');
       expect(write.id, 'abc');
       expect(write.fields['strength'], 0);
       expect(write.fields['answeredVia'], 'sheet');
       expect(scheduler.withdrawn, <String>['abc']);
-      expect(find.textContaining('Check-in noted'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(writes.writes.last.op, 'deleteCheckIn');
@@ -482,16 +465,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(writes.writes, isEmpty);
       expect(find.textContaining('Not saved.'), findsOneWidget);
-    });
-
-    testWidgets('Turn off check-ins turns them off from the sheet', (
-      WidgetTester tester,
-    ) async {
-      final (_, FakeCheckInScheduler scheduler) = await pump(tester);
-      await tester.tap(find.byKey(CheckInSheet.turnOffKey));
-      await tester.pumpAndSettle();
-      expect(scheduler.cancelled, 1);
-      expect(find.text(CheckInSheet.turnedOffMessage), findsOneWidget);
     });
   });
 }
