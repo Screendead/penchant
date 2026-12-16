@@ -20,6 +20,7 @@ import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/held_choices.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/settings/tap_shares.dart';
@@ -53,8 +54,17 @@ class TrainCoachSettingsPage extends ConsumerStatefulWidget {
       _TrainCoachSettingsPageState();
 }
 
-class _TrainCoachSettingsPageState
-    extends ConsumerState<TrainCoachSettingsPage> {
+class _TrainCoachSettingsPageState extends ConsumerState<TrainCoachSettingsPage>
+    with HeldChoices<TrainCoachSettingsPage> {
+  static const String _health = 'health';
+  static const String _runs = 'runsPlan';
+  static const String _habits = 'habits';
+  static const String _calendar = 'calendar';
+  static const String _mood = 'mood';
+  static String _tap(String habit) => 'tap:$habit';
+
+  CoachState? get _coach => ref.read(intakeCoachStateProvider).value;
+
   Future<bool> _agree(String title, String disclosure) async =>
       await showDialog<bool>(
         context: context,
@@ -89,13 +99,35 @@ class _TrainCoachSettingsPageState
       return;
     }
     if (!mounted) return;
-    await saveProfileEdit(ref, messenger, withHealth(on));
+    await hold(
+      _health,
+      on,
+      () => saveProfileEdit(ref, messenger, withHealth(on)),
+      stored: () => ref.read(trainingProfileProvider).value?.coachSeesHealth,
+    );
   }
 
-  Future<void> _coachEdit(CoachEdit edit) =>
-      saveCoachEdit(ref, ScaffoldMessenger.of(context), edit);
+  Future<void> _coachEdit(
+    String key,
+    bool on,
+    CoachEdit edit,
+    bool Function(CoachState c) stored,
+  ) {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    return hold(
+      key,
+      on,
+      () => saveCoachEdit(ref, messenger, edit),
+      stored: () => _coach == null ? null : stored(_coach!),
+    );
+  }
 
-  Future<void> _runsPlan(bool on) => _coachEdit(runsPlanEdit(on, clock.now()));
+  Future<void> _runsPlan(bool on) => _coachEdit(
+    _runs,
+    on,
+    runsPlanEdit(on, clock.now()),
+    (CoachState c) => c.runsPlan,
+  );
 
   // The intake's habits question and this switch are one answer.
   Future<void> _shareHabits(bool on, {bool again = false}) async {
@@ -110,7 +142,10 @@ class _TrainCoachSettingsPageState
     }
     if (!mounted) return;
     await _coachEdit(
+      _habits,
+      on,
       answerEdit(habitsShareId, IntakeAnswer(at: clock.now(), yes: on)),
+      (CoachState c) => c.seesHabits,
     );
   }
 
@@ -141,7 +176,12 @@ class _TrainCoachSettingsPageState
       }
       if (!mounted) return;
     }
-    await _coachEdit((CoachState c) => c.copyWith(seesCalendar: on));
+    await _coachEdit(
+      _calendar,
+      on,
+      (CoachState c) => c.copyWith(seesCalendar: on),
+      (CoachState c) => c.seesCalendar,
+    );
   }
 
   Future<void> _shareMood(bool on) async {
@@ -154,18 +194,30 @@ class _TrainCoachSettingsPageState
     }
     if (!mounted) return;
     await _coachEdit(
+      _mood,
+      on,
       (CoachState c) => c.copyWith(
         seesMood: on,
         moodWords: on ? coachMoodWords : c.moodWords,
       ),
+      (CoachState c) => c.seesMood,
     );
   }
 
   Future<void> _shareTaps(Vice habit, bool on) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    saySave(
-      messenger,
-      await ref.read(oneEventProvider).setShared(habit.id, shared: on),
+    await hold(
+      _tap(habit.id),
+      on,
+      () async {
+        final IntakeSave saved = await ref
+            .read(oneEventProvider)
+            .setShared(habit.id, shared: on);
+        saySave(messenger, saved);
+        return saved == IntakeSave.saved || saved == IntakeSave.offline;
+      },
+      stored: () =>
+          _coach == null ? null : !_coach!.unshared.contains(habit.id),
     );
   }
 
@@ -202,6 +254,8 @@ class _TrainCoachSettingsPageState
     final AsyncValue<TrainingProfile?> loaded = ref.watch(
       trainingProfileProvider,
     );
+    ref.listen(trainingProfileProvider, (_, _) => settleHeld());
+    ref.listen(intakeCoachStateProvider, (_, _) => settleHeld());
     final TrainingProfile? profile = loaded.value;
     final bool claude = ref.watch(claudeAllowedProvider);
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
@@ -209,8 +263,8 @@ class _TrainCoachSettingsPageState
     final CalendarSource? calendar = ref.watch(calendarSourceProvider);
     // Mood is a preview: its switch shows where Mood does, and wherever it is
     // on, so it can always be turned off.
-    final bool mood =
-        ref.watch(moodPreviewProvider) || (coach?.seesMood ?? false);
+    final bool seesMood = shown(_mood, coach?.seesMood ?? false);
+    final bool mood = ref.watch(moodPreviewProvider) || seesMood;
     if (profile == null) {
       return TrainRoute(
         eyebrow: TrainCoachSettingsPage.eyebrow,
@@ -223,6 +277,7 @@ class _TrainCoachSettingsPageState
         ],
       );
     }
+    final bool seesCalendar = shown(_calendar, coach?.seesCalendar ?? false);
     final bool healthAgain =
         profile.coachSeesHealth && profile.coachHealthSeen < coachHealthWords;
     final bool habitsAgain =
@@ -245,7 +300,7 @@ class _TrainCoachSettingsPageState
               ? _needsEmail(TrainSettingsPage.runsPlanLabel)
               : TrainSwitchRow(
                   title: TrainSettingsPage.runsPlanLabel,
-                  value: coach?.runsPlan ?? false,
+                  value: shown(_runs, coach?.runsPlan ?? false),
                   onChanged: coachWritable ? _runsPlan : null,
                 ),
         ),
@@ -298,7 +353,7 @@ class _TrainCoachSettingsPageState
                       detail: healthAgain
                           ? TrainSettingsPage.healthAgainSubtitle
                           : TrainSettingsPage.healthSubtitle,
-                      value: profile.coachSeesHealth,
+                      value: shown(_health, profile.coachSeesHealth),
                       onChanged: (bool on) => _shareHealth(profile, on),
                       onTap: healthAgain
                           ? () => _shareHealth(profile, true)
@@ -309,7 +364,7 @@ class _TrainCoachSettingsPageState
                       detail: habitsAgain
                           ? TrainSettingsPage.habitsAgainSubtitle
                           : TrainSettingsPage.habitsSubtitle,
-                      value: coach?.seesHabits ?? false,
+                      value: shown(_habits, coach?.seesHabits ?? false),
                       onChanged: coachWritable ? _shareHabits : null,
                       onTap: habitsAgain && coachWritable
                           ? () => _shareHabits(true, again: true)
@@ -320,13 +375,11 @@ class _TrainCoachSettingsPageState
                       detail: calendar == null
                           ? TrainSettingsPage.calendarMacSubtitle
                           : TrainSettingsPage.calendarSubtitle,
-                      value: coach?.seesCalendar ?? false,
+                      value: seesCalendar,
                       // Off works anywhere; on only where a calendar can be
                       // read.
                       onChanged:
-                          coachWritable &&
-                              (calendar != null ||
-                                  (coach?.seesCalendar ?? false))
+                          coachWritable && (calendar != null || seesCalendar)
                           ? (bool on) => _shareCalendar(calendar, on)
                           : null,
                     ),
@@ -334,24 +387,29 @@ class _TrainCoachSettingsPageState
                       TrainSwitchRow(
                         title: TrainSettingsPage.moodLabel,
                         detail: TrainSettingsPage.moodSubtitle,
-                        value: coach?.seesMood ?? false,
+                        value: seesMood,
                         onChanged: coachWritable ? _shareMood : null,
                       ),
                   ],
           ),
         ),
         const SettingsFoot(TrainSettingsPage.coachFoot),
-        if (claude && coach != null) ...<Widget>[
-          settingsGap,
-          TapShares(
-            habits: _tapped(coach, ref.watch(viceListProvider).value),
-            marks: habitMarks(
-              ref.watch(viceListProvider).value ?? const <Vice>[],
+        if (claude && coach != null)
+          if (_tapped(coach, ref.watch(viceListProvider).value)
+              case final List<Vice> tapped) ...<Widget>[
+            settingsGap,
+            TapShares(
+              habits: tapped,
+              marks: habitMarks(
+                ref.watch(viceListProvider).value ?? const <Vice>[],
+              ),
+              unshared: <String>{
+                for (final Vice v in tapped)
+                  if (!shown(_tap(v.id), !coach.unshared.contains(v.id))) v.id,
+              },
+              onChanged: coachWritable ? _shareTaps : null,
             ),
-            unshared: coach.unshared,
-            onChanged: coachWritable ? _shareTaps : null,
-          ),
-        ],
+          ],
       ],
     );
   }
