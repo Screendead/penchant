@@ -1,6 +1,6 @@
 # Mood stage 3: one model of what affects what, replacing today's cards
 
-Stage 3 of round 32 (`HANDOVER.md`; design `engine.md`, variant A, "each thing on its own clock"). Jack's decision
+Stage 3 of round 32 (`docs/history/handover-to-2026-12-16.md`; design `engine.md`, variant A, "each thing on its own clock"). Jack's decision
 (2026-12-15): the new engine **replaces** today's Insights cards, but only after it (1) recovers planted links on
 synthetic data and (2) is replayed on Jack's own data through Diagnostics and compared with today's cards. This file
 is the build plan and the acceptance gates. What exists now is the groundwork that waits on nothing: this plan, the

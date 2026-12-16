@@ -39,4 +39,4 @@ through CI on merge, never from an agent's machine.
   check"), so it is a variant (`getpenchant.app`, `penchantjournal.com`) or a purchase. Chosen before the first
   TestFlight upload.
 
-**Needs Jack:** no call left. The pages wait on a release (`HANDOVER.md`, B3).
+**Needs Jack:** no call left. The pages wait on a release (`HANDOVER.md`, For Jack to do).

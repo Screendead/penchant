@@ -9,7 +9,7 @@ here only together with its type, the server's schema and every caller. `docs/ar
 screens use it.
 
 The coach came from Jack's requests on 2026-12-08 and 2026-12-09, and so did the action set, the live workout, the
-bounds and the debrief. Every specific number below is **Claude's choice** unless it says otherwise; `HANDOVER.md`
+bounds and the debrief. Every specific number below is **Claude's choice** unless it says otherwise; `docs/history/handover-to-2026-12-16.md` ("Jack's calls, Train 2")
 lists the ones Jack might overrule. There is no screening, doctor step or gate (Jack, 2026-12-09: "still no upfront
 doctor checks or red tape").
 
