@@ -284,6 +284,11 @@ in this file is as it was: no report and no journal read without Health values.
   comparison over a line is fixed in its design.
 - Nothing but the Insights page and the trace reads a link (`link_leaks_test.dart`). The page is drawn to PNGs by
   `test/insights/links/link_cards_render_test.dart`.
+- **Stage 3** (the model that replaces today's cards) is planned in `docs/design/mood/stage-3.md`; no engine is built
+  yet. Its acceptance gates are measured by an engine-agnostic harness over made-up people with planted links
+  (`test/insights/truth/`). Recovery is gated relative to the engine that shows every correlation (at least half of
+  what it finds over the same links, span and strength) with a false share of at most 0.10; the CI checks fail that
+  engine on false share and one that shows nothing on recovery.
 
 **The trace** (Diagnostics' Insights section, `diagnostics.md`). A new gate in `what_follows.dart` goes through
 `_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new
