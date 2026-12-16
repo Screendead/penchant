@@ -78,7 +78,7 @@ class DialPage extends StatelessWidget {
                               const SizedBox(width: 12),
                             ],
                             Expanded(
-                              child: Text(
+                              child: _Title(
                                 title,
                                 style: DialTypeScale.displayXL.copyWith(
                                   color: Theme.of(
@@ -114,6 +114,24 @@ class DialPage extends StatelessWidget {
       ),
     );
   }
+}
+
+// A one-word title too wide for the page shrinks to fit rather than break
+// mid-word, as it would at large text on a narrow screen.
+class _Title extends StatelessWidget {
+  const _Title(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => text.trim().contains(' ')
+      ? Text(text, style: style)
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(text, style: style),
+        );
 }
 
 // The 24 pt card: surface, a line rim, and the card shadow in light.
