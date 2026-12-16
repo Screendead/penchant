@@ -45,7 +45,7 @@ and is never resealed).
   `moodRecordsProvider(window)` every document, `moodsProvider(window)` the logs by `createdAt`,
   `dayMoodsProvider(day)` a local day's logs (by `Mood.dayKeyOf`: the query reaches into the next morning for a "today
   overall" log written after midnight; anything placing logs on days, petals or history, goes by `dayKeyOf`),
-  `unansweredMoodPromptsProvider(window)`; `moodDayWindow(day)`, `moodLogsOf`, `moodsOfDay`.
+  `moodDayWindow(day)`, `moodLogsOf`, `moodsOfDay`.
 - Backup and restore carry it like check-ins; restore renames the entry id and `habit:` tags inside the envelope as it
   renames entries and habits (`_Renames.mood`, `test/restore_test.dart`). The export adds `penchant-moods-<date>.csv`
   (ids as stored, the feelings in words) and a `moods` array.
