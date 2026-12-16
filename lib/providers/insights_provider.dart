@@ -79,7 +79,9 @@ const String healthAskedVersionKey = 'healthAskedVersion';
 /// The version this device last asked for decides: a set already asked for is
 /// never asked for again, whatever HealthKit says, since HealthKit keeps
 /// answering that it should ask while any type stays undetermined. HealthKit
-/// can only say no more is needed.
+/// can only say no more is needed. Workouts alone are asked again while
+/// HealthKit says they were never put to the person: the sheet then
+/// determines them, so it shows once.
 final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
   if (defaultTargetPlatform == TargetPlatform.macOS) return false;
   final HealthSource source = ref.watch(healthSourceProvider);
@@ -87,7 +89,8 @@ final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
   try {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if ((prefs.getInt(healthAskedVersionKey) ?? 1) >= healthReadTypesVersion) {
-      return false;
+      return await source.workoutReadStatus() ==
+          HealthRequestStatus.shouldRequest;
     }
   } catch (_) {
     return false;

@@ -407,6 +407,23 @@ enum HealthChannel {
             }
           }
         }
+      case "workoutReadStatus":
+        // A sheet answered before workouts joined readTypes, or one that
+        // never showed, leaves them unasked: reads then return only
+        // Penchant's own.
+        store.getRequestStatusForAuthorization(toShare: [], read: [HKObjectType.workoutType()]) { status, error in
+          DispatchQueue.main.async {
+            if error != nil {
+              result("unknown")
+              return
+            }
+            switch status {
+            case .shouldRequest: result("shouldRequest")
+            case .unnecessary: result("unnecessary")
+            default: result("unknown")
+            }
+          }
+        }
       case "dailyValues":
         guard let args = call.arguments as? [String: Any],
           let metrics = args["metrics"] as? [String],
