@@ -1,0 +1,66 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'truth_engines.dart';
+import 'truth_harness.dart';
+import 'truth_person.dart';
+
+// The planted-link harness proved on engines whose verdict is known before it
+// runs (docs/design/mood/stage-3.md, "Acceptance gates"): it must fail an
+// engine that shows every correlation on its false share and one that shows
+// nothing on recovery, and it must tell stage 2's family, a calibrated
+// engine, from both. Sized for CI; the define runs the table the spec quotes:
+//   flutter test test/insights/truth/truth_harness_test.dart \
+//     --dart-define=TRUTH_PEOPLE=200 --dart-define=TRUTH_DAYS=90,180,365 \
+//     --dart-define=TRUTH_LINKS=wide
+
+const int _people = int.fromEnvironment('TRUTH_PEOPLE', defaultValue: 30);
+const String _days = String.fromEnvironment('TRUTH_DAYS', defaultValue: '180');
+const String _links = String.fromEnvironment('TRUTH_LINKS', defaultValue: 'ci');
+
+void main() {
+  late final Map<String, List<TruthFigures>> figures;
+
+  setUpAll(() {
+    final TruthRun run = runHarness(
+      engines: const <TruthEngine>[
+        stage2Engine,
+        everythingEngine,
+        nothingEngine,
+      ],
+      days: <int>[for (final String d in _days.split(',')) int.parse(d)],
+      people: _people,
+      links: _links == 'wide' ? TruthLinks.wide : TruthLinks.ci,
+    );
+    figures = run.figures;
+    // ignore: avoid_print
+    print(truthTable(run));
+  });
+
+  test('an engine that shows every correlation fails on its false share', () {
+    for (final TruthFigures f in figures[everythingEngine.name]!) {
+      final List<String> failed = TruthGates.forDays(f.days).failures(f);
+      expect(failed, contains(startsWith('false share')));
+      expect(failed, contains(startsWith('null: people shown any')));
+    }
+  });
+
+  test('an engine that shows nothing fails on recovery', () {
+    for (final TruthFigures f in figures[nothingEngine.name]!) {
+      final List<String> failed = TruthGates.forDays(f.days).failures(f);
+      expect(failed, isNotEmpty);
+      expect(failed, everyElement(startsWith('recovery')));
+    }
+  });
+
+  test('stage 2’s family is told from both: it finds the link planted past '
+      'its floors, and with no link shows few people anything', () {
+    for (final TruthFigures f in figures[stage2Engine.name]!) {
+      printOnFailure(
+        '${f.days} days: ${TruthGates.forDays(f.days).failures(f)}',
+      );
+      expect(f.recovery(0.80).share, greaterThanOrEqualTo(0.2));
+      expect(f.nullAny.share, lessThanOrEqualTo(0.25));
+      expect(f.outOfReach, contains(startsWith(TruthNode.sleep)));
+    }
+  });
+}
