@@ -28,16 +28,18 @@ double normal(Random r) =>
     sqrt(-2 * log(1 - r.nextDouble())) * cos(2 * pi * r.nextDouble());
 
 /// What one comparison did over many people: of its p-values, the share
-/// under 0.05; of the people, the share shown a card once the comparison is
-/// judged as a family alone; and why the rest were refused.
+/// under 0.05, and under 0.005, where a family of some twenty comparisons
+/// draws its line; of the people, the share shown a card once the comparison
+/// is judged as a family alone; and why the rest were refused.
 class Measured {
-  int people = 0, tested = 0, under5 = 0, withCard = 0;
+  int people = 0, tested = 0, under5 = 0, underHalf = 0, withCard = 0;
   final Map<String, int> refusals = <String, int>{};
 
   /// For one habit, how often it was found, and found the planted way round.
   int found = 0;
 
   double get falseShare => tested == 0 ? 0 : under5 / tested;
+  double get tailShare => tested == 0 ? 0 : underHalf / tested;
   double get cardShare => people == 0 ? 0 : withCard / people;
   double get foundShare => people == 0 ? 0 : found / people;
 
@@ -58,6 +60,7 @@ class Measured {
       if (l.pValue case final double p) {
         tested++;
         if (p < 0.05) under5++;
+        if (p < 0.005) underHalf++;
       }
       final String why = l.refusal?.name ?? 'found';
       refusals[why] = (refusals[why] ?? 0) + 1;
@@ -72,7 +75,8 @@ class Measured {
   @override
   String toString() =>
       'people $people, p-values $tested, under 5% '
-      '${falseShare.toStringAsFixed(4)}, people with a card '
+      '${falseShare.toStringAsFixed(4)}, under 0.5% '
+      '${tailShare.toStringAsFixed(4)}, people with a card '
       '${cardShare.toStringAsFixed(4)}, verdicts $refusals';
 }
 
