@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Two months at a glance</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.cal .wd { font: 500 10.5px var(--mono); color: var(--muted); text-align: center; }
+.mon { font: 700 15px var(--display); margin: 14px 0 2px; }
+.day { border: 0; background: transparent; padding: 3px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 12px; min-height: 64px; }
+.day:hover { background: var(--surface2); }
+.disc { width: 34px; height: 34px; border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
+.disc::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--surface); }
+.disc.fill::after { display: none; }
+.disc.none { border: 1px dashed var(--line); }
+.disc.none::after { display: none; }
+.num { font: 500 10.5px var(--mono); color: var(--muted); position: relative; z-index: 1; }
+.marks { display: flex; gap: 2px; height: 8px; align-items: center; }
+.mk { width: 6px; height: 6px; border-radius: 50%; }
+.mk.sq { border-radius: 1px; }
+.mk.ring { background: transparent !important; border: 1.5px solid var(--text); }
+.pad0 { visibility: hidden; }
+.ov { margin-top: 10px; }
+.ov .chip[aria-pressed=true] { background: var(--surface); color: var(--text); border: 2px solid var(--accent); }
+.ov .chip[aria-pressed=false] { color: var(--muted); }
+.sum { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.sum:first-of-type { border-top: 0; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0 6px; }
+.facts div { background: var(--surface2); border-radius: 12px; padding: 7px 10px; font-size: 13px; }
+.facts b { display: block; font: 500 15px var(--mono); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Two months</h1>
+  <div class="sub">Every day at a glance, with what else was going on.</div>
+  <div id="span"></div>
+</div>
+<div class="pad">
+  <div class="seg" id="mode" role="radiogroup" aria-label="Show"><button role="radio" data-m="mix">Feelings</button><button role="radio" data-m="p">Pleasant</button></div>
+  <div class="chips ov" id="ov" aria-label="Show alongside"></div>
+  <div class="card" style="padding:10px 12px 12px" id="cal"></div>
+  <div class="card" id="sum"></div>
+  <div class="honest" id="honest"></div>
+</div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PD, U = P.ui;
+  let n = 60, mode = 'mix';
+  const OVS = [
+    { id: 'sleep', label: 'Under 6 h sleep', cls: 'mk', css: 'background:var(--text)', test: (d) => d.sleep < 6 },
+    { id: 'wine', label: 'Wine, 2+', cls: 'mk', css: 'background:var(--h2)', test: (d) => d.wine >= 2 },
+    { id: 'train', label: 'Trained', cls: 'mk ring', css: '', test: (d) => !!d.train },
+    { id: 'busy', label: 'Calendar over 5 h', cls: 'mk sq', css: 'background:var(--muted)', test: (d) => d.busy > 5 },
+  ];
+  const on = new Set(['sleep', 'train']);
+  const pv = (l) => P.FAM[l.fam].p * (0.45 + 0.11 * (l.strength || 3));
+  const UNP = ['flat', 'sadness', 'fear', 'anger'];
+  function disc(ls) {
+    if (!ls.length) return { cls: 'disc none', css: '' };
+    if (mode === 'p') {
+      const v = ls.reduce((a, l) => a + pv(l), 0) / ls.length, k = Math.min(1, Math.abs(v) / 0.45);
+      return { cls: 'disc fill', css: `background:color-mix(in srgb, ${v >= 0 ? 'var(--pos)' : 'var(--neg)'} ${Math.round(15 + k * 80)}%, var(--surface))` };
+    }
+    const c = {}; ls.forEach((l) => { c[l.fam] = (c[l.fam] || 0) + 1; });
+    let a = 0; const stops = [];
+    P.FAMILIES.forEach((f) => { if (c[f.id]) { const b = a + (360 * c[f.id]) / ls.length; stops.push(`var(--d-${f.id}) ${a}deg ${b}deg`); a = b; } });
+    return { cls: 'disc', css: `background:conic-gradient(${stops.join(',')})` };
+  }
+  function render() {
+    const D = P.upTo(n);
+    document.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === mode)));
+    document.getElementById('ov').innerHTML = OVS.map((o) => `<button class="chip" data-ov="${o.id}" aria-pressed="${on.has(o.id)}"><span class="${o.cls}" style="${o.css}"></span>${o.label}</button>`).join('');
+    let h = '', curMon = -1;
+    const all = P.days.slice(0, P.N);
+    for (let i = 0; i < all.length; i++) {
+      const d = all[i];
+      if (d.date.getMonth() !== curMon) {
+        if (curMon !== -1) h += '</div>';
+        curMon = d.date.getMonth();
+        h += `<div class="mon">${['October', 'November', 'December'][curMon - 9] || P.MON[curMon]}</div><div class="cal">${P.DOW.map((w) => `<span class="wd">${w[0]}</span>`).join('')}${'<span class="pad0"></span>'.repeat(d.wd)}`;
+      }
+      if (i >= n) { h += `<span class="day" aria-hidden="true"><span class="disc none" style="opacity:.35"></span><span class="num" style="opacity:.5">${d.date.getDate()}</span></span>`; continue; }
+      const ls = D.logs.filter((l) => l.day === i && l.span === 'now');
+      const ds = disc(ls);
+      h += `<button class="day" data-day="${i}" aria-label="${P.fmtDay(d.date)}, ${ls.length} logs"><span class="${ds.cls}" style="${ds.css}"></span><span class="num">${d.date.getDate()}</span><span class="marks">${OVS.filter((o) => on.has(o.id) && o.test(d)).map((o) => `<span class="${o.cls}" style="${o.css}"></span>`).join('')}</span></button>`;
+    }
+    h += '</div>';
+    h += `<div class="keyrow" style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted);margin-top:10px">${mode === 'mix' ? P.FAMILIES.map((f) => `<span>${U.dot(f.id)} ${f.label}</span>`).join('') : '<span>Yellow: pleasant day · Blue-grey: unpleasant day</span>'}<span>Dashed: nothing logged</span></div>`;
+    document.getElementById('cal').innerHTML = h;
+    const logs = D.logs.filter((l) => l.span === 'now');
+    const rows = OVS.filter((o) => on.has(o.id)).map((o) => {
+      const dd = D.days.filter(o.test), dset = new Set(dd.map((d) => d.i));
+      const a = logs.filter((l) => dset.has(l.day)), b = logs.filter((l) => !dset.has(l.day));
+      const ua = a.filter((l) => UNP.includes(l.fam)).length, ub = b.filter((l) => UNP.includes(l.fam)).length;
+      return `<div class="sum"><b>${o.label}: ${dd.length} day${dd.length === 1 ? '' : 's'}</b><br><span class="mu">${a.length < 5 ? 'Too few logs on those days to compare.' : `${U.pct(ua, a.length)}% of those days' logs were unpleasant (${ua} of ${a.length}), against ${U.pct(ub, b.length)}% on other days.`}</span></div>`;
+    });
+    document.getElementById('sum').innerHTML = `<h2>The marked days</h2>${rows.join('') || '<p class="mu">Pick something above to mark its days.</p>'}`;
+    document.getElementById('honest').innerHTML = `<b>What this can say after ${n} days.</b> ${n === 30 ? 'A month is enough to see your own pattern by eye and to find a day again. Comparisons of marked days rest on a handful of days each.' : 'Two months shows runs and clusters (a bad week, an ill spell) that averages hide. The comparisons are counts: a marked day can share other things, like being a weekday.'} Nothing here leaves the phone.`;
+  }
+  document.getElementById('mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { mode = b.dataset.m; render(); } });
+  document.getElementById('ov').addEventListener('click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; on.has(b.dataset.ov) ? on.delete(b.dataset.ov) : on.add(b.dataset.ov); render(); });
+  document.getElementById('cal').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day]'); if (!b) return;
+    const d = P.days[+b.dataset.day];
+    const ls = P.logs.filter((l) => l.day === d.i);
+    const hb = P.HABITS.map((hh) => ({ hh, c: d.entries.filter((x) => x.habit === hh.id).length })).filter((x) => x.c);
+    U.sheet().open(`<h2>${P.fmtDay(d.date)}</h2>${d.tags.length ? d.tags.map((t) => `<span class="tag">${U.esc(t)}</span>`).join('') : ''}
+      <div class="facts"><div>Sleep<b>${d.sleep.toFixed(1)} h</b></div><div>Calendar<b>${d.busy ? d.busy + ' h' : 'Clear'}</b></div><div>Steps<b>${d.steps.toLocaleString('en-GB')}</b></div><div>Training<b>${d.train ? d.train.kind + ' ' + P.fmtTime(d.train.at) : 'None'}</b></div>
+      ${hb.map((x) => `<div><span class="dot" style="background:var(--${x.hh.color})"></span> ${x.hh.name}<b>${x.c} ${x.hh.unit}${x.c === 1 ? '' : 's'}</b></div>`).join('')}${d.weight ? `<div>Weigh-in<b>${d.weight} kg</b></div>` : ''}${d.urges.length ? `<div>Urges<b>${d.urges.length}</b></div>` : ''}</div>
+      <h3 style="margin-top:12px">Feelings</h3>${ls.map((l) => U.logRow(l)).join('') || '<p class="mu">Nothing logged.</p>'}`);
+  });
+  P.mountSpan(document.getElementById('span'), (v) => { n = v; render(); });
+})();
+</script>
+</body>
+</html>
