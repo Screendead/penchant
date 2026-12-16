@@ -137,8 +137,9 @@ Link _whole(Link link, LinkTest test) {
   );
 }
 
-/// The streams family for [context]: [tests] run, then judged together.
-/// [hasHealth] false lists what the page's family left out.
+/// The streams family for [context]: [tests] run, then judged together. A
+/// context with no Health values ([LinkContext.hasHealth]) also lists what
+/// the page's family left out for want of them.
 StreamsReport streamsReport(
   LinkContext context, {
   List<LinkTest> tests = linkTests,

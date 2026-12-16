@@ -17,6 +17,9 @@ import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/not_yet_box.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
+/// The comparisons whose words the page looks up; a test gives its own.
+final linkTestsProvider = Provider<List<LinkTest>>((ref) => linkTests);
+
 /// One finding of the streams family: the habit, what goes with it, what
 /// that rests on, and, where the page's own family measures the same thing,
 /// whether it agrees.
@@ -176,7 +179,7 @@ class InsightsStreamsPage extends ConsumerWidget {
     final InsightsResult? result = ref.watch(insightsProvider).value?.result;
     final List<Vice>? vices = ref.watch(viceListProvider).value;
     final StreamsView? view = result is InsightsComputed && vices != null
-        ? StreamsView(result.report, vices)
+        ? StreamsView(result.report, vices, tests: ref.watch(linkTestsProvider))
         : null;
     return CardPage(
       title: StreamsWords.heading,

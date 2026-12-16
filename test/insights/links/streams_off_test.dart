@@ -16,7 +16,6 @@ import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/link_family.dart';
 import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/report_codec.dart';
-import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_streams_provider.dart';
@@ -29,11 +28,6 @@ import 'synthetic_person.dart';
 // same report, the same family for its false-discovery step, and no run (nor
 // any read of the journal) without Health values. With it on, the page's
 // family is still that family, to the byte.
-
-class _MoodOn extends MoodPreview {
-  @override
-  bool build() => true;
-}
 
 Map<String, Object?> _reportJson(
   InsightsReport report,
@@ -158,14 +152,11 @@ void main() {
           ...insightsOverrides(
             health: FakeHealthSource(),
             onJournalOpened: () => opened.add(1),
+            mood: mood,
+            streams: streams,
           ),
           healthConnectedProvider.overrideWith((ref) async => connected),
           calendarSourceProvider.overrideWithValue(null),
-          if (mood) moodPreviewProvider.overrideWith(_MoodOn.new),
-          if (streams != null)
-            insightStreamsProvider.overrideWith(
-              (ref, journal) => AsyncData<InsightStreams?>(streams),
-            ),
         ],
       );
       addTearDown(container.dispose);
@@ -248,9 +239,10 @@ void main() {
               failure: PlatformException(code: healthDatabaseInaccessible),
             ),
             onJournalOpened: () => opened.add(1),
+            mood: true,
+            streams: const InsightStreams(),
           ),
           healthConnectedProvider.overrideWith((ref) async => true),
-          moodPreviewProvider.overrideWith(_MoodOn.new),
         ],
       );
       addTearDown(container.dispose);

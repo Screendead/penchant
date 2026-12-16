@@ -15,6 +15,7 @@ import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/links/streams_from.dart';
 import 'package:tracker/insights/report_codec.dart';
 import 'package:tracker/insights/stats.dart';
+import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/train/food/counts.dart';
@@ -101,6 +102,55 @@ void main() {
       expect(report.tested, 2);
       expect(report.unavailable, needsHealth);
     });
+  });
+
+  test('a result of the page’s machinery becomes a link sized as the page '
+      'sizes it', () {
+    const HabitFinding dose = HabitFinding(
+      habitId: 'wine',
+      metricId: 'private',
+      lagDays: 1,
+      usableDays: 40,
+      exposedDays: 40,
+      raw: null,
+      kind: InsightKind.dose,
+      step: 2,
+      effect: -0.1,
+      interval: Interval(-0.16, -0.04),
+      standardized: 0.4,
+      pValue: 0.002,
+      spread: 3,
+    );
+    final Link link = linkOfInsight(
+      dose,
+      test: 'mood.after.amount',
+      subject: 'valence',
+      direction: LinkDirection.afterHabit,
+      floor: 0.1,
+    );
+    // Across the habit's interquartile range of days, as typicalEffect.
+    expect(link.effect, closeTo(typicalEffect(dose), 1e-12));
+    expect(link.interval!.low, closeTo(-0.24, 1e-12));
+    expect(link.size, closeTo(1.5, 1e-12));
+    expect(link.found, isTrue);
+    final Link refused = linkOfInsight(
+      const HabitRefusal(
+        habitId: 'wine',
+        metricId: 'private',
+        lagDays: 1,
+        usableDays: 9,
+        exposedDays: 2,
+        raw: null,
+        reason: RefusalReason.tooFewDays,
+      ),
+      test: 'mood.after.use',
+      subject: 'valence',
+      direction: LinkDirection.afterHabit,
+      floor: 0.1,
+    );
+    expect(refused.refusal, LinkRefusal.tooFewDays);
+    expect(refused.pValue, isNull);
+    expect(refused.units, 9);
   });
 
   test('a report keeps its streams family through the codec, and a link’s '

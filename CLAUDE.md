@@ -257,7 +257,7 @@ result leaves it; the Analyst sends cut results from a figures-only database tha
 
 **Urges, check-ins and prompts** (`urges-and-check-ins.md`). `urges` and `checkIns` are born sealed; notifications
 never name a habit or amount, and their actions are foreground (a background action has no journal key). Urges never
-count in totals, Insights, Ask or the letter.
+count in totals, Ask or the letter; Insights takes them as inputs only, with Mood on (`mood.md`).
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate

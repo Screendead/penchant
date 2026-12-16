@@ -13,11 +13,14 @@ import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/health_sync.dart';
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/last_night.dart';
+import 'package:tracker/insights/links/link_streams.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/check_in_provider.dart';
 import 'package:tracker/providers/day_note_provider.dart';
 import 'package:tracker/providers/daylight_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
+import 'package:tracker/providers/insights_streams_provider.dart';
 import 'package:tracker/providers/last_night_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
@@ -32,6 +35,16 @@ final DateTime insightsToday = DateTime(2026, 11, 8);
 final int insightsHealthCalls = insightsHealthChunks(
   insightsRange(insightsToday),
 ).length;
+
+/// The Mood switch held at [on], so nothing reads shared_preferences for it.
+class FixedMoodPreview extends MoodPreview {
+  FixedMoodPreview(this.on);
+
+  final bool on;
+
+  @override
+  bool build() => on;
+}
 
 class FixedToday extends Today {
   FixedToday(this._day);
@@ -238,7 +251,17 @@ List<Override> insightsOverrides({
   List<DayNote> dayNotes = const <DayNote>[],
   List<CheckInAnswer> checkIns = const <CheckInAnswer>[],
   DateTime? today,
+  bool mood = false,
+  InsightStreams? streams,
 }) => <Override>[
+  moodPreviewProvider.overrideWith(() => FixedMoodPreview(mood)),
+  // What the streams family reads, in place of its Firestore reads; give it
+  // whenever [mood] is on.
+  if (streams != null)
+    insightStreamsProvider.overrideWith(
+      (Ref ref, List<ViceActivity> journal) =>
+          AsyncData<InsightStreams?>(streams),
+    ),
   allCheckInsProvider.overrideWithValue(
     AsyncData<List<CheckInAnswer>>(checkIns),
   ),

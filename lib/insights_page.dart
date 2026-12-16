@@ -755,7 +755,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
     final ExperimentSuggestion? suggestion = outlook?.suggestion;
     // Absent with the switch off, whatever a view kept from before says.
     final StreamsView? streams = ref.watch(moodPreviewProvider)
-        ? StreamsView(result.report, vices)
+        ? StreamsView(result.report, vices, tests: ref.watch(linkTestsProvider))
         : null;
     return <Widget>[
       if (journalOnly) const CardFoot(StreamsWords.journalOnly),

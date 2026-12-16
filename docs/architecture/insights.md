@@ -252,7 +252,16 @@ draw; no card is zero-filled. `buildYearSummary` is a pure fold; the journal com
 begun mid-year says "Since <day>"; nothing is stored or sent. The dial draws round once over 1.6 s when its card first
 shows; under reduce motion it fades in over 150 ms (`AnimationBehavior.preserve`).
 
+**The streams family and the run without Health** (`mood.md`, Insights; the contract is
+`docs/design/mood/stage-2.md`). While the Mood switch is on, mood, food, training, weight, urges and check-ins are
+compared with each habit in a false-discovery family of their own (`InsightsReport.streams`), which the page's family
+never meets, and an iPhone with no Health values still gets a report from the journal's own comparisons
+(`insightsRunsOnJournalAlone`), each Health-dependent one left out with its reason. With the switch off, everything
+in this file is as it was: no report and no journal read without Health values.
+
 **The trace** (Diagnostics' Insights section, `diagnostics.md`). A new gate in `what_follows.dart` goes through
-`_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new family
-is timed with `insightsStage` and joins `InsightsRecorder.alongside`. The recorder is only ever written: the engine
+`_Judged.check`, which returns the gate's own boolean, so the trace names it and the result cannot change; a new
+comparison of the page's family
+is timed with `insightsStage` and joins `InsightsRecorder.alongside` (the streams family never does: it has its own
+step and its own key in the trace). The recorder is only ever written: the engine
 never reads it, and `test/insights/insights_trace_test.dart` compares a traced report with an untraced one.

@@ -22,7 +22,9 @@ sheet. Answering in the app, Undo and Delete cancel that urge's check-in; sign-o
 Trends draws the chosen habit's urges as hollow rings along the chart's foot at their times (`urgeChartPositions`), a
 bar after every other so touch indices hold, and names their count in the summary and the readout; Trends' day view
 lists the day's urges (`UrgeRow`), each opening its sheet (strength, "What happened?", Delete). Never in totals,
-averages, Insights, Ask or the letter. Neutral words: no praise, streaks or counts of urges passed. The export adds
+averages, Ask or the letter. In Insights an urge is never an outcome and never counted; while the Mood switch is on,
+the streams family reads urges and check-ins as inputs set against a habit's use (`mood.md`, Insights; Jack,
+2026-12-15). Neutral words: no praise, streaks or counts of urges passed. The export adds
 `penchant-urges-<date>.csv` and an `urges` array.
 
 **Random check-ins** (round 24 "A few random check-ins a day"). Off by default, per device: Settings > Reminder >
