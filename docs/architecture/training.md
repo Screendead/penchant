@@ -775,6 +775,13 @@ made offline is held by `CoachIntakeStore` in memory and retried: refused then, 
 coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
 the journal key loads the page shows loading, never an empty day.
 
+**When you eat** (`lib/train/food/clock/`; Jack, round 34). Off by default behind Settings > Preview > When you eat; a row on Food's Trends
+tab opens it. `eating_clock.dart` (pure) reads only `foodLogProvider`: a meal before 04:00 belongs to the day before, times use circular
+statistics (23:30 and 00:30 are an hour apart), the usual first and last meal are medians over the latest 28 days with two meals or more, and
+the weekend shift and the change against the 28 days before show only when their 90% bootstrap interval allows it (6 weekend days and 15 weekdays
+for the shift). The page lists each day back 100 days as a bar from first to last meal on a 04:00-to-04:00 axis. It is descriptive: no target
+window, no fasting language. Nothing is stored or sent, and no rule, index or Health read is involved.
+
 **Kitchen and meal plan** (round 28; `docs/fitness/coach-kitchen.md`, the contract; `lib/train/kitchen/`,
 `lib/train/coach/kitchen_apply.dart`, `functions/coach/kitchen.js`, `functions/coach/guides/kitchen.md`). The coach
 records the kitchen from photos (`kitchen_set` for a whole fridge, freezer or cupboard, `kitchen_add`) and takes out what

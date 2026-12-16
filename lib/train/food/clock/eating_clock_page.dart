@@ -234,13 +234,13 @@ class _Figures extends StatelessWidget {
     final Spread? weekend = clock.weekend;
     final String weekendLine = weekend == null
         ? clock.weekendDays < minWeekendDays
-              ? 'Not enough weekends logged yet: '
-                    '${clock.weekendDays} of $minWeekendDays'
-              : 'Not enough weekdays logged yet: '
-                    '${clock.weekdays} of $minWeekdays'
+              ? 'Too few weekend days logged to compare yet '
+                    '(${clock.weekendDays} of $minWeekendDays)'
+              : 'Too few weekdays logged to compare yet '
+                    '(${clock.weekdays} of $minWeekdays)'
         : _none(weekend.value)
-        ? 'Weekends run at about the same time as weekdays'
-        : 'Weekends run ${_shift(weekend.value, 'later', 'earlier')}';
+        ? 'Weekends run about the same as weekdays'
+        : 'Weekends run ${_shift(weekend.value, 'later', 'earlier')} than weekdays';
     return TrainCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
