@@ -11,9 +11,9 @@ words). The simulations are `test/insights/links/mood_*_test.dart`, on `syntheti
 ## 1. What is built as the contract has it
 
 - `mood.after.use` and `mood.after.amount`: `whatFollows` and `doseFollows` on an `OutcomeSeries` made inside the
-  call (metric ids `wheel.valence` and `wheel.energy`, never in `InsightsInput.outcomes`), with `usualOnWeekday` and
-  the mood on the habit's own day (`moodThatDay`, section 7) as conditions, both in `mustHold`. Both echo Health's
-  `moodValence` for `valence`.
+  call (metric ids `wheel.valence` and `wheel.energy`, never in `InsightsInput.outcomes`), once a habit, on the
+  mood before that habit each day (`moodBeforeHabit`, section 7), with `usualOnWeekday` and that mood on the habit's
+  own day (`moodThatDay`) as conditions, both in `mustHold`. Both echo Health's `moodValence` for `valence`.
 - `mood.before.day`: rows, response, column and what is held fixed are the contract's. The other habits' columns go
   when they make the model unsolvable (two habits on the same days), as `before_use.dart` does.
 - The floor is half the standard deviation of the subject's `moodDays` values. Under 14 such days every comparison
@@ -98,10 +98,10 @@ after the independent check (section 7).
 
 | Comparison | Case | People | P-values | Under 0.05 | A card |
 |---|---|---|---|---|---|
-| `mood.after.use` | The made-up person | 500 | 2,000 | 4.4% | 0.6% |
-| | A stronger week (Friday and Saturday another 0.3 up, both subjects) | 500 | 2,000 | 4.5% | 0.0% |
-| `mood.after.amount` | The made-up person | 500 | 2,000 | 4.3% | 1.4% |
-| | A stronger week | 500 | 2,000 | 3.9% | 0.2% |
+| `mood.after.use` | The made-up person | 500 | 2,000 | 4.6% | 2.0% |
+| | A stronger week (Friday and Saturday another 0.3 up, both subjects) | 500 | 2,000 | 4.9% | 0.4% |
+| `mood.after.amount` | The made-up person (Wine alone: Coffee has no check-in before it) | 500 | 1,000 | 4.2% | 0.6% |
+| | A stronger week | 500 | 1,000 | 3.6% | 0.4% |
 | `mood.before.day` | The made-up person | 600 | 2,400 | 4.5% | 1.3% |
 | | A stronger week | 600 | 2,400 | 4.3% | 0.2% |
 | `mood.before.moment` | The made-up person, three prompts a day | 1,500 | 6,000 | 4.2% | 7.4% |
@@ -146,9 +146,9 @@ Each on Wine and pleasantness, judged among all five mood comparisons as the pag
 
 | Comparison | Planted | People | Found |
 |---|---|---|---|
-| `mood.after.use` | 0.3 less pleasant the day after Wine | 200 | 97.5% |
-| `mood.after.amount` | 0.1 less pleasant for each glass the day before | 150 | 27% |
-| | 0.2 less pleasant for each glass | 150 | 79% |
+| `mood.after.use` | 0.3 less pleasant the day after Wine | 200 | 93% |
+| `mood.after.amount` | 0.1 less pleasant for each glass the day before | 150 | 24% |
+| | 0.2 less pleasant for each glass | 150 | 74% |
 | `mood.before.day` | 0.3 less pleasant the day before a day with Wine | 200 | 99.5% |
 | `mood.before.moment` | 0.3 less pleasant in the 3 hours before the first glass, three prompts a day | 150 | 78% |
 | | The same, a prompt an hour | 150 | 99% |
@@ -174,23 +174,31 @@ the first of this piece's comparisons to look at.
 ## 7. After the independent check (2026-12-16)
 
 Someone who built none of this ran the comparisons on a harsher made-up person (`stage-2.md` section 9 has the
-whole of it). Three things changed here, each measured before and after:
+whole of it). Four things changed here, each measured before and after:
 
-- **The day-after comparisons hold the mood on the habit's own day** (`moodThatDay`, `mood_after.dart`). Rows are
-  the days with a mood that day and the next; the column held is the earlier day's mood less its weekday's usual,
-  and a finding that could not hold it is refused as `notHeld`. Without it, a person whose low days bring Wine on
-  (and whose mood carries over, with nothing following Wine) was shown "the day after Wine, your mood was less
-  pleasant": 9.7% of 300 such people on `syntheticPerson(lowDaysBringWine: 0.2)`, 0.7% with it. The mean
-  difference fitted fell from -0.10 to -0.05; what is left is the part a day's few logs cannot say about its mood.
-  Less the weekday's usual, because the first attempt held the plain value and gave a weekend habit a difference of
-  -0.02 with no link: Saturday's lift is not carried into Sunday.
-- **The time of day is taken out of a day's mood** (`moodDays`, `link_streams.dart`): each log at a drawn moment
-  less a curve over the clock fitted to all of them. With 8 in 10 prompts before 13:00 unanswered the day after
-  Wine, energy the day after read 0.056 lower over 300 people with no link (a third of the floor); with it, 0.001.
+- **The day-after comparisons hold the mood on the habit's own day** (`moodThatDay`, `mood_after.dart`): the
+  earlier day's value less its weekday's usual, and a finding that could not hold it is refused as `notHeld`.
+  Without it, a person whose low days bring Wine on (and whose mood carries over, with nothing following Wine) was
+  shown "the day after Wine, your mood was less pleasant": 9.7% of 300 such people on
+  `syntheticPerson(lowDaysBringWine: 0.2)`, 1.3% with it. The mean difference fitted fell from -0.10 to -0.05; what
+  is left is the part a day's few logs cannot say about its mood. Less the weekday's usual, because the first
+  attempt held the plain value and gave a weekend habit a difference of -0.02 with no link: Saturday's lift is not
+  carried into Sunday.
+- **Both days are read from before the habit** (`moodBeforeHabit`): the logs at drawn moments before the day's
+  first use, or on a day without it before the time its first use usually comes. The first version of the fix above
+  held the whole of the habit's day, and a feeling the habit brings that day and that is gone by the next (0.3 more
+  pleasant from the first Snack on) then read as 0.045 less pleasant the day after; read this way, 0.005. A habit
+  with no check-in before it (a morning coffee) refuses. The part of a day before the habit rests on fewer logs
+  than the whole day, so the floor is that series' own half standard deviation when it is the larger, and the
+  comparison shows more cards with no link than it did on whole days (2.0% of people judged alone, from 0.6%): on
+  fewer logs, a difference clear of its noise is more often over the floor too.
+- **The time of day is taken out of every log at a drawn moment** (`drawnMoods`, `link_streams.dart`): each less a
+  curve over the clock fitted to all of them. With 8 in 10 prompts before 13:00 unanswered the day after Wine,
+  energy the day after read 0.056 lower over 300 people with no link (a third of the floor); with it, 0.003.
 - **`judgeMoodColumn` widens by the larger of the neighbours' rule and `scoreWidening`**, as the body's same-day
   comparisons do. On slow moods (0.9 a day) and a habit in spells of weeks, a prompt an hour, `mood.before.moment`
   had 10.0% and 10.6% of p-values under 0.05; with it 8.3% and 9.0%, and at three prompts a day 5.1% and 5.2%.
 
-Two guards in `mood_after_test.dart` fail without the first two. What the check measured and left as it is: the
-phone in hand for the first glass (small), `mood.at.entry` against check-ins a person answers less when low (not
-small, and not fixable without the unanswered prompts), and `mood.before.moment` at a prompt an hour.
+Three guards in `mood_after_test.dart` fail without the first three. What the check measured and left as it is:
+the phone in hand for the first glass (small), `mood.at.entry` against check-ins a person answers less when low
+(not small, and not fixable without the unanswered prompts), and `mood.before.moment` at a prompt an hour.

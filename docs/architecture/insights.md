@@ -271,14 +271,15 @@ in this file is as it was: no report and no journal read without Health values.
   weekday, a trend and a level per period; a comparison through `whatFollows` runs on a private `OutcomeSeries` and
   must hold the weekday (`mustHold`) or refuse. The two day-after mood comparisons also hold the mood on the
   habit's own day (`moodThatDay`), so a low day that brought the habit on is not read as the habit lowering the day
-  after. Only `food.day.lastMeal` needs Health (sleep onset) and refuses without it.
+  after, and read both days from the check-ins before the habit (`moodBeforeHabit`), so a habit with none before it
+  refuses. Only `food.day.lastMeal` needs Health (sleep onset) and refuses without it.
 - **The run on the journal alone** makes the page's comparisons that need no Health value (habit after habit,
   calendar, places, entry triggers, day tags, the check-in card, the reminder and training outcomes) and the whole
   streams family; what was left out is listed under "Needs Apple Health" (`StreamsReport.unavailable`). Such a
   report is not kept in `last-report`, and experiments stay unavailable.
 - **Calibration** is measured, never tuned: each comparison's null and power simulations sit beside it
   (`test/insights/links/mood_*`, `body_*`, `urge_*`), and `link_family_null_test.dart` holds the share of made-up
-  people with no link who are shown any card to one in ten (measured 8.0% of 200, 6.5% of 1,000; the contract's
+  people with no link who are shown any card to one in ten (measured 8.8% of 400, 7.2% of 1,000; the contract's
   section 9, which also holds what an independent check on a harsher made-up person found, fixed and left open). A
   comparison over a line is fixed in its design.
 - Nothing but the Insights page and the trace reads a link (`link_leaks_test.dart`). The page is drawn to PNGs by
