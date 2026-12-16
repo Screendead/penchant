@@ -363,7 +363,8 @@ anywhere unless one is named. That person and the runner that prints these figur
 `archive/mood-stage-2-audit` (`test/insights/links/harsh_person.dart`), kept out of `master` because nothing there
 asserts.
 
-Fixed, each with a test that fails without the fix:
+Fixed. The first, third and fourth each have a guard in `mood_after_test.dart` that fails without the fix; the
+others are held by the null simulations beside each comparison:
 
 | What | Before | After |
 |---|---|---|

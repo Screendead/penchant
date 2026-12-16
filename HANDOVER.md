@@ -1533,7 +1533,8 @@ experiments, and all eighteen comparisons (five of mood, ten of food, training a
 check-ins). With no link anywhere the family shows any card to 8.8% of 400 made-up people and 7.2% of 1,000,
 against its line of one in ten. Next: merge once CI passes, install, and Jack reads the section with the switch on.
 An independent check (2026-12-16; the contract's section 9 has its figures) ran every comparison on a harsher
-made-up person and fixed three things in the mood comparisons, each with a test that fails without the fix: a low
+made-up person and fixed three things in the mood comparisons, the first two each with a test that fails without
+the fix: a low
 day that brings a habit on was read as the habit lowering the day after (a false "day after" card for 5% of
 people, now 0.5%; the day-after comparisons hold the mood on the habit's own day, and read both days from the
 check-ins before the habit, so a habit that starts the day, a morning coffee, has no day-after mood comparison);
