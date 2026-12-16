@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/dial_icons.dart';
@@ -56,9 +57,12 @@ abstract final class EatingClockCopy {
 /// Minutes as "11 h 35", "1 h", "50 min", rounded to 5.
 String clockSpan(double minutes) {
   final int m = (minutes.abs() / 5).round() * 5;
-  if (m < 60) return '$m min';
+  // No-break spaces: "11 h 35" never wraps inside itself.
+  if (m < 60) return '$m\u00a0min';
   final int h = m ~/ 60, r = m % 60;
-  return r == 0 ? '$h h' : '$h h ${r.toString().padLeft(2, '0')}';
+  return r == 0
+      ? '$h\u00a0h'
+      : '$h\u00a0h\u00a0${r.toString().padLeft(2, '0')}';
 }
 
 /// Minutes past midnight as "08:40", rounded to 5.
@@ -216,24 +220,15 @@ class _Figures extends StatelessWidget {
     final ClockChanges ch = clock.changes;
     String? change(Spread? s, String more, String less) =>
         s != null && s.clear && !_none(s.value)
-        ? '${_shift(s.value, more, less)} than ${EatingClockCopy.before}'
+        ? _shift(s.value, more, less)
         : null;
     final List<String> usualChanges = <String>[
-      ?change(
-        ch.first,
-        'later',
-        'earlier',
-      )?.replaceFirst(RegExp('^'), 'First meal '),
-      ?change(
-        ch.last,
-        'later',
-        'earlier',
-      )?.replaceFirst(RegExp('^'), 'Last meal '),
-      ?change(
-        ch.window,
-        'longer',
-        'shorter',
-      )?.replaceFirst(RegExp('^'), 'Window '),
+      if (change(ch.first, 'later', 'earlier') case final String c)
+        'first meal $c',
+      if (change(ch.last, 'later', 'earlier') case final String c)
+        'last meal $c',
+      if (change(ch.window, 'longer', 'shorter') case final String c)
+        'window $c',
     ];
     final String? movesChange = change(ch.moves, 'more', 'less');
     final Spread? weekend = clock.weekend;
@@ -257,7 +252,8 @@ class _Figures extends StatelessWidget {
             detail: usualChanges.isEmpty
                 ? 'First and last meal, the middle of your last '
                       '${math.min(usualDays, clock.countedDays)} days'
-                : '${usualChanges.join('. ')}.',
+                : 'Against ${EatingClockCopy.before}: '
+                      '${usualChanges.join(', ')}.',
           ),
           const _Rule(),
           _Figure(
@@ -273,11 +269,11 @@ class _Figures extends StatelessWidget {
           _Figure(
             line:
                 'Your first meal moves about '
-                '${clockSpan(usual.moves).replaceFirst('min', 'minutes')} '
+                '${clockSpan(usual.moves).replaceFirst('\u00a0min', '\u00a0minutes')} '
                 'day to day',
             detail: movesChange == null
                 ? 'Its usual spread, weekends included'
-                : '$movesChange.',
+                : '$movesChange than ${EatingClockCopy.before}.',
           ),
         ],
       ),
@@ -390,6 +386,7 @@ class _Chart extends StatelessWidget {
         const SizedBox(height: 4),
         for (final ClockDay d in clock.days) ...<Widget>[
           _DayRow(
+            key: ValueKey<DateTime>(d.day),
             day: d,
             usual: usual,
             labels: labels,
@@ -423,6 +420,7 @@ class _Chart extends StatelessWidget {
 
 class _DayRow extends StatelessWidget {
   const _DayRow({
+    super.key,
     required this.day,
     required this.usual,
     required this.labels,
@@ -621,7 +619,7 @@ class _Detail extends StatelessWidget {
       context,
     ).monoS.copyWith(color: scheme.onSurface);
     final String head = <String>[
-      formatDay(d.day),
+      DateFormat.MMMMEEEEd(formatLocale).format(d.day),
       if (d.counted)
         '${clockSpan(d.window * 1.0)} from first to last'
       else
