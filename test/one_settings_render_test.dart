@@ -86,7 +86,8 @@ final Map<String, Widget> _pages = <String, Widget>{
   'diagnostics-full': const DiagnosticsPage(),
   // Diagnostics again, scrolled to the console after a probe ran.
   'console': const DiagnosticsPage(),
-  // Diagnostics again, scrolled to the event log.
+  // Diagnostics again, scrolled to the event log; only for the eye, since the
+  // diagnostics sweep at the largest text already lays out every row.
   'diagnostics-log': const DiagnosticsPage(),
 };
 
@@ -343,7 +344,7 @@ void main() {
             '$_dir/${page.key}-$look.png',
           ).writeAsBytes(png!.buffer.asUint8List());
         });
-      }, skip: _dir.isEmpty && !largest);
+      }, skip: _dir.isEmpty && (!largest || page.key == 'diagnostics-log'));
     }
   }
 }
