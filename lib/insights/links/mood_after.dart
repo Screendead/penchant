@@ -16,6 +16,9 @@ const String moodAfterAmountId = 'mood.after.amount';
 
 const String _stateOfMind = 'your State of Mind logs in Apple Health';
 
+/// The id of the condition that holds the mood on the habit's own day.
+const String moodThatDayConditionId = 'moodThatDay';
+
 const LinkTest moodAfterUse = LinkTest(
   id: moodAfterUseId,
   run: _afterUse,
@@ -49,6 +52,22 @@ List<Link> _afterUse(LinkContext c) => _after(c, moodAfterUseId, amount: false);
 List<Link> _afterAmount(LinkContext c) =>
     _after(c, moodAfterAmountId, amount: true);
 
+/// The days of [series] whose day before has a mood too, each with how far
+/// that earlier mood sat from its own weekday's usual: the rows a day-after
+/// comparison is made on, and the column it holds.
+///
+/// A mood carries over from day to day, and a low day can be why the habit
+/// was used. Without the habit's own day held, the day after a use is less
+/// pleasant for that alone, and the card would say the habit came first.
+/// Less its weekday's usual, because a Saturday's lift is not carried into
+/// Sunday, and a habit of the weekend would be charged with the difference.
+Map<DateTime, double> moodThatDay(MoodSeries series) => <DateTime, double>{
+  for (final DateTime d in series.days.keys)
+    if (addDays(d, -1) case final DateTime before)
+      if (series.days[before] case final double mood)
+        d: mood - series.usual[before.weekday]!,
+};
+
 // The outcome's id is this file's own: the series exists only inside these
 // calls, so the page's family (which names Health's `moodValence`) never
 // holds it.
@@ -57,13 +76,15 @@ List<Link> _after(LinkContext c, String test, {required bool amount}) {
   for (final MoodSeries series in moodSeries(c)) {
     if (series.floor case final double floor) {
       final String metricId = 'wheel.${series.subject}';
+      final Map<DateTime, double> thatDay = moodThatDay(series);
       final OutcomeSeries outcomes = OutcomeSeries.fromOutcomes(<DailyOutcome>[
-        for (final MapEntry<DateTime, double> d in series.days.entries)
-          DailyOutcome(date: d.key, metricId: metricId, value: d.value),
+        for (final DateTime d in thatDay.keys)
+          DailyOutcome(date: d, metricId: metricId, value: series.days[d]!),
       ]);
       final List<DayCondition> conditions = <DayCondition>[
         ...c.conditions,
         usualOnWeekday(series.days, from: c.from, through: c.through),
+        DayCondition.measure(id: moodThatDayConditionId, value: thatDay),
       ];
       final List<HabitInsight> insights = amount
           ? doseFollows(
@@ -93,7 +114,10 @@ List<Link> _after(LinkContext c, String test, {required bool amount}) {
             subject: series.subject,
             direction: LinkDirection.afterHabit,
             floor: floor,
-            mustHold: const <String>{weekdayConditionId},
+            mustHold: const <String>{
+              weekdayConditionId,
+              moodThatDayConditionId,
+            },
             figures: <String, double>{
               ...series.figures,
               othersHeldFigure: _othersHeld(
@@ -136,7 +160,8 @@ int _othersHeld(
 }) {
   final List<DateTime> days = <DateTime>[
     for (final DateTime d in habitSpan(c, id))
-      if (series.days.containsKey(addDays(d, 1)) &&
+      if (series.days.containsKey(d) &&
+          series.days.containsKey(addDays(d, 1)) &&
           (!amount || c.habits.lateDayTotal(id, d) > 0))
         d,
   ];

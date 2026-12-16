@@ -1,6 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/insights/daily_series.dart';
+import 'package:tracker/insights/links/link.dart';
+import 'package:tracker/insights/links/link_family.dart';
 import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/links/mood_after.dart';
 import 'package:tracker/insights/links/mood_base.dart';
@@ -13,7 +17,66 @@ import 'synthetic_person.dart';
 // Wine comes in runs. The figures are measured, never tuned
 // (docs/design/mood/stage-2-mood.md holds them).
 
+// Wine's link with [subject] the day after, over [people] made-up people
+// from [person]: the share shown a card when the comparison is judged alone,
+// and the mean difference fitted.
+({double cards, double effect}) _afterWine(
+  int seed,
+  String subject, {
+  required int people,
+  required SyntheticPerson Function(Random r) person,
+}) {
+  final Random r = Random(seed);
+  int cards = 0, fitted = 0;
+  double effect = 0;
+  for (int k = 0; k < people; k++) {
+    final List<Link> links = judgeLinks(
+      runLinkTests(contextFor(person(r)), tests: <LinkTest>[moodAfterUse]),
+    ).links;
+    final Link wine = links.singleWhere(
+      (Link l) => l.habitId == 'wine' && l.subject == subject,
+    );
+    if (wine.found) cards++;
+    if (wine.effect case final double e) {
+      effect += e;
+      fitted++;
+    }
+  }
+  return (cards: cards / people, effect: effect / fitted);
+}
+
 void main() {
+  // The other direction: a low day makes Wine likelier that day, the mood
+  // carries into the next day, and nothing follows Wine. Without the mood on
+  // Wine's own day held, the day after reads as less pleasant, the same
+  // correlation `mood.before.day` already counts, said the wrong way round.
+  test('a low day that brings Wine on is not Wine lowering the day after', () {
+    final ({double cards, double effect}) got = _afterWine(
+      20261220,
+      valenceSubject,
+      people: 300,
+      person: (Random r) => syntheticPerson(r, lowDaysBringWine: 0.2),
+    );
+    // ignore: avoid_print
+    print('after use, low days bring Wine: $got');
+    expect(got.cards, lessThanOrEqualTo(0.02));
+  });
+
+  // The same feelings, asked for later: after Wine the morning's prompts go
+  // unanswered, energy falls through every day, and a day's plain mean would
+  // be lower for the hours its answers came at.
+  test('mornings missed after Wine are not a day of less energy', () {
+    final ({double cards, double effect}) got = _afterWine(
+      20261221,
+      energySubject,
+      people: 300,
+      person: (Random r) => syntheticPerson(r, morningsMissedAfterWine: 0.8),
+    );
+    // ignore: avoid_print
+    print('after use, mornings missed after Wine: $got');
+    expect(got.effect.abs(), lessThan(0.02));
+  });
+
   for (final (String name, SyntheticPerson Function(SyntheticPerson)? change)
       in <(String, SyntheticPerson Function(SyntheticPerson)?)>[
         ('the made-up person', null),

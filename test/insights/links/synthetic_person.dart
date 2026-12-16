@@ -58,11 +58,20 @@ double _clamp(double v) => v < -1 ? -1 : (v > 1 ? 1 : v);
 /// [days] days from [personStart]. [checkInsPerDay] random prompts are drawn
 /// one in each equal part of 09:00 to 21:00, [answered] of them answered,
 /// each answer followed by a mood log.
+///
+/// Two things a test can turn on, neither of which is anything following
+/// Wine: [lowDaysBringWine] is how much likelier Wine is on a day whose slow
+/// mood sits one of its standard deviations low (the mood comes first), and
+/// [morningsMissedAfterWine] the share of prompts before 13:00 left
+/// unanswered the day after Wine (the same feelings, asked for later in the
+/// day).
 SyntheticPerson syntheticPerson(
   Random r, {
   int days = 180,
   int checkInsPerDay = 3,
   double answered = 0.6,
+  double lowDaysBringWine = 0,
+  double morningsMissedAfterWine = 0,
 }) {
   final List<HabitUse> uses = <HabitUse>[];
   final List<MoodMoment> moods = <MoodMoment>[];
@@ -91,8 +100,12 @@ SyntheticPerson syntheticPerson(
       ),
     );
 
+    final bool wineYesterday = wineBefore;
+    // The slow part's standard deviation is 0.25.
     final bool wine =
-        r.nextDouble() < (weekend ? 0.8 : (wineBefore ? 0.5 : 0.3));
+        r.nextDouble() <
+        (weekend ? 0.8 : (wineBefore ? 0.5 : 0.3)) -
+            lowDaysBringWine * moodSlow / 0.25;
     final int glasses = wine ? 1 + _poisson(r, weekend ? 2 : 0.8) : 0;
     final bool counted = wine && r.nextDouble() < 0.2;
     for (int g = 0; g < glasses; g++) {
@@ -140,6 +153,12 @@ SyntheticPerson syntheticPerson(
     final int part = 720 ~/ checkInsPerDay;
     for (int c = 0; c < checkInsPerDay; c++) {
       final int prompted = 540 + part * c + r.nextInt(part);
+      if (morningsMissedAfterWine > 0 &&
+          wineYesterday &&
+          prompted < 13 * 60 &&
+          r.nextDouble() < morningsMissedAfterWine) {
+        continue;
+      }
       final bool late = r.nextDouble() >= answered;
       // Left alone, then answered with the phone in hand for the first glass.
       if (late && !(wine && prompted < 18 * 60 && r.nextDouble() < 0.3)) {

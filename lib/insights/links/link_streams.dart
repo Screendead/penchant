@@ -6,6 +6,7 @@
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/urge.dart' show UrgeOutcome;
+import 'package:tracker/insights/stats.dart';
 import 'package:tracker/train/model.dart' show SessionOutcome;
 
 /// How a mood log came to be made. The split decides what a log may be
@@ -208,6 +209,42 @@ class InsightStreams {
   );
 }
 
+/// The fewest logs at drawn moments before their time of day is taken out
+/// of them ([moodDays]).
+const int minClockLogs = 30;
+
+// [of] each of [logs], less what the person's logs usually are at that time
+// of day beyond their level: a curve over the clock (level, slope and bend)
+// fitted to every log. Unchanged under [minClockLogs] logs, or when they all
+// come at one time.
+List<double> _lessClock(
+  List<MoodMoment> logs,
+  double Function(MoodMoment m) of,
+) {
+  final List<double> values = <double>[for (final MoodMoment m in logs) of(m)];
+  if (logs.length < minClockLogs) return values;
+  final List<double> clock = <double>[
+    for (final MoodMoment m in logs)
+      (m.at.hour * 60 +
+              m.at.minute +
+              (startOfDay(m.at) == startOfDay(m.day)
+                  ? 0
+                  : Duration.minutesPerDay) -
+              780) /
+          360,
+  ];
+  final LinearFit? fit = fitLeastSquares(<List<double>>[
+    for (final double u in clock) <double>[1, u, u * u],
+  ], values);
+  if (fit == null) return values;
+  double curve(double u) =>
+      fit.coefficients[1] * u + fit.coefficients[2] * u * u;
+  final double level = mean(<double>[for (final double u in clock) curve(u)]);
+  return <double>[
+    for (int i = 0; i < values.length; i++) values[i] - curve(clock[i]) + level,
+  ];
+}
+
 /// The day's mood from the moments the app drew at random: each day's mean
 /// pleasantness and energy over its logs that pass [moodAtDrawnMoment], up to
 /// and including [through]. A day with none has no value.
@@ -217,28 +254,36 @@ class InsightStreams {
 /// between days with the habit and days without for that reason only; a log
 /// the person started, one about the day overall, or a prompt answered long
 /// after it came, comes at a moment or on a day they chose.
+///
+/// Each log counts less what the person's logs usually are at its time of
+/// day: energy falls through the day, and a day whose morning prompts went
+/// unanswered (the morning after a late night) would read as a day of less
+/// energy for the hours its answers came at.
 ({Map<DateTime, double> valence, Map<DateTime, double> energy}) moodDays(
   Iterable<MoodMoment> moods, {
   required DateTime through,
 }) {
   final DateTime last = startOfDay(through);
-  final Map<DateTime, List<MoodMoment>> byDay = <DateTime, List<MoodMoment>>{};
-  for (final MoodMoment m in moods) {
-    if (!moodAtDrawnMoment(m)) continue;
-    final DateTime day = startOfDay(m.day);
-    if (day.isAfter(last)) continue;
-    byDay.putIfAbsent(day, () => <MoodMoment>[]).add(m);
+  final List<MoodMoment> logs = <MoodMoment>[
+    for (final MoodMoment m in moods)
+      if (moodAtDrawnMoment(m) && !startOfDay(m.day).isAfter(last)) m,
+  ];
+  Map<DateTime, double> days(double Function(MoodMoment m) of) {
+    final List<double> values = _lessClock(logs, of);
+    final Map<DateTime, List<double>> byDay = <DateTime, List<double>>{};
+    for (int i = 0; i < logs.length; i++) {
+      byDay
+          .putIfAbsent(startOfDay(logs[i].day), () => <double>[])
+          .add(values[i]);
+    }
+    return <DateTime, double>{
+      for (final MapEntry<DateTime, List<double>> d in byDay.entries)
+        d.key: mean(d.value),
+    };
   }
-  double meanOf(List<MoodMoment> logs, double Function(MoodMoment m) of) =>
-      logs.fold<double>(0, (double s, MoodMoment m) => s + of(m)) / logs.length;
+
   return (
-    valence: <DateTime, double>{
-      for (final MapEntry<DateTime, List<MoodMoment>> d in byDay.entries)
-        d.key: meanOf(d.value, (MoodMoment m) => m.valence),
-    },
-    energy: <DateTime, double>{
-      for (final MapEntry<DateTime, List<MoodMoment>> d in byDay.entries)
-        d.key: meanOf(d.value, (MoodMoment m) => m.energy),
-    },
+    valence: days((MoodMoment m) => m.valence),
+    energy: days((MoodMoment m) => m.energy),
   );
 }
