@@ -25,7 +25,8 @@ window.PAGE = {
        "list": [
         "You can now write a note on each feeling you log, and read every note back on a new Journal page, newest first, with search. Sealed with your journal key like the rest of the journal; nothing new leaves the phone.",
         "Mood stage two: mood, food, training, weight, urges and check-ins now feed Insights in both directions, in their own section, and Insights runs without Apple Health. Behind the Mood switch. One call on it is on this page.",
-        "Both are on your iPhone and Mac (build 2996)."
+        "Both are on your iPhone and Mac (build 2996).",
+        "Housekeeping, nothing to decide: GitHub's 35 security alerts cleared (server and test dependencies, deployed); a rare failure when leaving a household fixed (the leave went through but was reported as refused); PR checks take about 8 minutes instead of 15; an audit removed about 300 tests that only pinned layout or wording and about 280 lines of dead code, keeping every write, key, sealing, rules and statistics test."
        ]
       },
       {
