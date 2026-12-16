@@ -52,6 +52,25 @@ void main() {
     );
   });
 
+  test('an entry before midnight still counts after midnight', () {
+    final DateTime late = DateTime(2026, 12, 14, 23);
+    final DateTime midnight = DateTime(2026, 12, 15);
+    for (final LoadKind kind in LoadKind.values) {
+      final double amount = kind == LoadKind.caffeine ? 200 : 40;
+      final LoadCurve curve = LoadCurve.of(
+        kind,
+        <Dose>[(at: late, amount: amount)],
+        midnight,
+        6 * 60,
+      );
+      expect(curve.at(midnight), greaterThan(0));
+      expect(
+        curve.shown(midnight.add(const Duration(hours: 1))),
+        greaterThan(0),
+      );
+    }
+  });
+
   test('no dose counts nothing', () {
     for (final LoadKind kind in LoadKind.values) {
       final LoadCurve curve = LoadCurve.of(kind, const <Dose>[], t0, 60);
