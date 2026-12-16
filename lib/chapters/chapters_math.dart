@@ -110,10 +110,7 @@ Segmentation segmentWeeks(List<List<double?>> series, {int seed = 34}) {
 /// is too coarse for small whole-number counts. Falls back to the values' own
 /// spread when the differences are all zero.
 (double, double) robustScale(List<double?> s) {
-  final List<double> present = <double>[
-    for (final double? v in s)
-      if (v != null) v,
-  ];
+  final List<double> present = <double>[for (final double? v in s) ?v];
   if (present.length < 2) return (present.isEmpty ? 0 : present.first, 0);
   final double centre = _median(present);
   final List<double> diffs = <double>[
