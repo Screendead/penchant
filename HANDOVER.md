@@ -1542,12 +1542,15 @@ run without Health; 3 the new engine replacing today's cards; 4 the ask-and-test
 propose-experiment; 5 Watch and Mac; 6 Say it writes feelings.
 Stage 1 shipped (#494, 2026-12-15; build 2941 on Jack's iPhone and Mac, Ad Hoc 2942 on the second iPhone), behind
 Settings > Preview > Mood, off by default; the `moods` rules, index and the coach function deployed by CI.
-Stage 2 is built on #497 (`feat/mood-engine`; contract `docs/design/mood/stage-2.md`), not yet merged or on a
-device: the streams family's types, one-off reads, own false-discovery step, cards and trace, the run without
+Stage 2 shipped (#497 merged 2026-12-16; with the mood note and Journal, #498, build 2996 on Jack's iPhone and Mac).
+The second iPhone's Ad Hoc build failed twice: Xcode's developer account sign-in lapsed ("No Accounts"); it waits on
+Jack signing in again in Xcode, then `install-adhoc.sh`. The mood-at-entry card's call is on the round 34 page. Next:
+stage 3, whose replay needs a Full debug bundle from Jack. What stage 2 holds (`feat/mood-engine`; contract
+`docs/design/mood/stage-2.md`): the streams family's types, one-off reads, own false-discovery step, cards and trace, the run without
 Health values, the tests that hold the page's family still and keep a link from the coach, the week's words and the
 experiments, and all eighteen comparisons (five of mood, ten of food, training and weight, three of urges and
 check-ins). With no link anywhere the family shows any card to 8.8% of 400 made-up people and 7.2% of 1,000,
-against its line of one in ten. Next: merge once CI passes, install, and Jack reads the section with the switch on.
+against its line of one in ten. Jack reads the section with the switch on.
 An independent check (2026-12-16; the contract's section 9 has its figures) ran every comparison on a harsher
 made-up person and fixed three things in the mood comparisons, the first two each with a test that fails without
 the fix: a low
