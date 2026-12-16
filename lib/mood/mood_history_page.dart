@@ -20,6 +20,7 @@ import 'package:tracker/mood/mood_journal_page.dart';
 import 'package:tracker/mood/mood_log_sheet.dart';
 import 'package:tracker/mood/mood_marks.dart';
 import 'package:tracker/mood/mood_preview.dart';
+import 'package:tracker/mood/mood_view_placeholders.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -185,6 +186,7 @@ class _MoodHistoryPageState extends ConsumerState<MoodHistoryPage> {
                     ),
                   ],
                 ),
+                const MoodViewEntries(),
               ]
             : <Widget>[
                 CardSectionLabel(MoodHistoryPage.weekLabel),
@@ -214,6 +216,7 @@ class _MoodHistoryPageState extends ConsumerState<MoodHistoryPage> {
                     ),
                   ],
                 ),
+                const MoodViewEntries(),
                 const CardSectionLabel(MoodHistoryPage.mapLabel),
                 DialCard(
                   top: 0,
