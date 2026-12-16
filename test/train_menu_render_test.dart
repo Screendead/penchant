@@ -115,6 +115,7 @@ Future<void> _sheet(
     final ByteData? png = await image.toByteData(
       format: ui.ImageByteFormat.png,
     );
+    await Directory(_dir).create(recursive: true);
     await File('$_dir/$file.png').writeAsBytes(png!.buffer.asUint8List());
   });
 }
