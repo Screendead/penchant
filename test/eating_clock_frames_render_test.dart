@@ -44,13 +44,15 @@ LoggedMeal _meal(DateTime day, int minute, String text) {
   final String time =
       '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
   final DateTime at = on.add(Duration(minutes: m + 2));
+  final int kcal = 180 + text.length * 23 % 500;
   return LoggedMeal(
-    MealEntry(
+    plainMeal(
       day: on,
       time: time,
       text: text,
-      items: const <MealItem>[],
       at: at,
+      kcal: kcal,
+      proteinG: kcal ~/ 22,
     ),
     id: '${_id(on)}-$time',
     createdAt: at,
@@ -355,7 +357,7 @@ void main() {
         tester.getCenter(find.byType(Scrollable).first),
       );
       for (int i = 0; i < 6 * 30; i++) {
-        await drag.moveBy(const Offset(0, -4.2));
+        await drag.moveBy(const Offset(0, -2.4));
         await tester.pump(const Duration(milliseconds: 33));
         await rec.shot();
       }
@@ -364,7 +366,7 @@ void main() {
       await tester.pumpAndSettle();
       await rec.hold(1.4);
       // 18-23 s: a Saturday opens to its meals.
-      final Finder saturday = _row(_saturday(1));
+      final Finder saturday = _row(_saturday(4));
       unawaited(
         Scrollable.ensureVisible(
           tester.element(saturday),
@@ -392,7 +394,7 @@ void main() {
         tester.getCenter(find.byType(Scrollable).first),
       );
       for (int i = 0; i < 75; i++) {
-        await down.moveBy(const Offset(0, -6));
+        await down.moveBy(const Offset(0, -9));
         await tester.pump(const Duration(milliseconds: 33));
         await rec.shot();
       }

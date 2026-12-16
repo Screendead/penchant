@@ -11,7 +11,7 @@ flutter test test/eating_clock_frames_render_test.dart --dart-define=RENDER_DIR=
 ffmpeg -loglevel error -y -framerate 30 -i "$out/demo/frame-%04d.png" \
   -vf "scale=390:-2:flags=lanczos,fps=60" -c:v libx264 -pix_fmt yuv420p \
   -movflags +faststart "$out/eating-clock.mp4"
-poster=$(ls "$out"/demo/frame-*.png | sed -n '660p')
-ffmpeg -loglevel error -y -i "$poster" -vf "scale=390:-2:flags=lanczos" \
-  -quality 90 "$out/eating-clock-poster.webp"
+poster=$(ls "$out"/demo/frame-*.png | sed -n '620p')
+sips --resampleWidth 390 "$poster" --out "$out/poster.png" >/dev/null
+cwebp -quiet -q 90 "$out/poster.png" -o "$out/eating-clock-poster.webp" && rm "$out/poster.png"
 rm -rf "$out/demo"
