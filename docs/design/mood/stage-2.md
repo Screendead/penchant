@@ -1,6 +1,6 @@
 # Mood stage 2: the streams family
 
-Stage 2 of round 32 (`HANDOVER.md`; design `engine.md`, section 12.2 without its secrecy split). Mood, food, training,
+Stage 2 of round 32 (`docs/history/handover-to-2026-12-16.md`; design `engine.md`, section 12.2 without its secrecy split). Mood, food, training,
 weight, urges and random check-ins enter Insights against each habit, in both directions, judged in a
 false-discovery family of their own; and Insights runs on the journal alone on an iPhone with no Health values.
 Everything is behind Settings › Preview › Mood. This file is the contract every piece was built to, brought into line

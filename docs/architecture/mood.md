@@ -1,6 +1,6 @@
 # Mood: the record, the vocabulary, the palette, the preview switch
 
-Round 32 (Jack, 2026-12-15; `HANDOVER.md`, "Round 32"; designs in `docs/design/mood/`, the capture spec is
+Round 32 (Jack, 2026-12-15; `docs/history/handover-to-2026-12-16.md`, "Round 32"; designs in `docs/design/mood/`, the capture spec is
 `critique.md`'s "Recommendation", the prototype `docs/pitch/round-32/proto-e.html`). Built in stages behind a switch;
 this file covers stage 1's foundation. The wheel, its sheet, prompts, history and the engine read and write through
 what is here.

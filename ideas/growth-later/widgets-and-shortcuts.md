@@ -29,7 +29,7 @@ Writing alcohol and caffeine to Apple Health is part of [Apple Health](../insigh
 
 ## Decision
 
-**Jack, 2026-11-07: build all of it, soon** (queue item 6 in `HANDOVER.md`): widgets in every size showing last
+**Jack, 2026-11-07: build all of it, soon** (queue item 6 in `docs/history/handover-to-2026-12-16.md`): widgets in every size showing last
 week's usage or logging one of the top 1, 3 or 8 habits, Control Centre controls, and a menu bar app with the dial
 above the habit list, where a click logs one usage now. App Intents for Siri and Shortcuts are still Claude's
 recommendation, not a call.

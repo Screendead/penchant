@@ -1,7 +1,7 @@
 # Product ideas backlog
 
 What is worth building between today's app and a paid release, as of 2026-11-03, for the positioning Jack chose: a
-neutral journal for seeing trends and learning about yourself (C15–C19 in `HANDOVER.md`). Each subdirectory is one
+neutral journal for seeing trends and learning about yourself (C15–C19 in `docs/history/handover-to-2026-12-16.md`). Each subdirectory is one
 stage of the roadmap, and each file is one idea. Unlike `tech-debt/`, these files are pitches: what the idea is, why
 it matters (with evidence), then either the options with one recommendation (always Claude's, never a decision) or,
 where Jack has decided, the decision with its date and call id. Each ends with the effort, the revenue impact, what
@@ -67,23 +67,23 @@ Each list is in the recommended build order.
 
 ## Where the path stands
 
-The decided calls are C6, C15–C19 and the round-2 to round-10 calls in `HANDOVER.md`. Built: the Day Dial Today, the
+The decided calls are C6, C15–C19 and the round-2 to round-10 calls in `docs/history/handover-to-2026-12-16.md`. Built: the Day Dial Today, the
 one-tap log, trigger tagging, the decimal amount and vice category, guest start, Crashlytics, the macOS target, the Mac
-menu bar and end-to-end encryption of the journal (its open follow-ups are in `HANDOVER.md`). Left, in Claude's order:
+menu bar and end-to-end encryption of the journal (its open follow-ups are in `docs/history/handover-to-2026-12-16.md`). Left, in Claude's order:
 
 1. **The rest of 1.0's capture:** the context fields and the detail sheet after a tap
    ([granular logging](insights/granular-logging-and-data-model.md)), then the free trend views.
-2. **Insights, built free now** (Jack, 2026-11-08: "build it free for me, we can paywall later"; `HANDOVER.md` queue
+2. **Insights, built free now** (Jack, 2026-11-08: "build it free for me, we can paywall later"; `docs/history/handover-to-2026-12-16.md` queue
    item 7): the on-device insights engine, Apple Health with its history, Calendar, the weekly review and trend
    overlays ship unlocked. Pro as one StoreKit 2 purchase waits until he decides to sell.
 3. **Soon** (Jack, 2026-11-07): widgets, Control Centre controls, Siri and Shortcuts through App Intents; where they
-   stand is `HANDOVER.md` queue item 6.
-4. **Store material, once there is a paid Apple team** (none for now, `HANDOVER.md`): screenshots, the support and
+   stand is `docs/history/handover-to-2026-12-16.md` queue item 6.
+4. **Store material, once there is a paid Apple team** (none for now, `docs/history/handover-to-2026-12-16.md`): screenshots, the support and
    legal pages, 18+, TestFlight, then the store. The privacy policy waits until and unless Jack
    decides to sell (`r2-privacy`).
 5. **Later:** self-experiments (randomised n-of-1 tests of a found association), optional goals, and import from other
    journals.
 
-Decided and recorded in `HANDOVER.md`: end-to-end encryption, the daily reminder, 18+, the Mac, Pro at $24.99, StoreKit
+Decided and recorded in `docs/history/handover-to-2026-12-16.md`: end-to-end encryption, the daily reminder, 18+, the Mac, Pro at $24.99, StoreKit
 2, TestFlight on production, guests, presets, triggers, Today, the icon, app lock free, no privacy policy for now, no
 analytics beyond Crashlytics.
