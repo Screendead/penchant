@@ -138,6 +138,7 @@ class MoodPromptRequest {
     odds: odds,
     activityID: activityID ?? draft.activityID,
     vocab: draft.vocab,
+    note: draft.note,
     zone: draft.zone,
   );
 }

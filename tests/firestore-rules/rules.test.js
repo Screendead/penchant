@@ -1851,6 +1851,7 @@ describe('moods', () => {
         ['activity', 'aliceActivity'],
         ['vocab', 1],
         ['zone', 'Europe/London'],
+        ['note', 'What was going on'],
       ]) {
         await assertFails(setDoc(doc(db, 'moods/new'), newMood({ [key]: value })));
       }

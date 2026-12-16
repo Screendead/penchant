@@ -19,6 +19,7 @@ import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/limits.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
@@ -65,7 +66,7 @@ QuerySnapshot<Map<String, dynamic>> _snapshot(
 // Records each set and update the writes make, per document path.
 class _Store {
   _Store() {
-    for (final String name in <String>['vices', 'activities']) {
+    for (final String name in <String>['vices', 'activities', 'moods']) {
       final _Collection collection = _Collection();
       when(() => collection.id).thenReturn(name);
       for (final String id in <String>['coffee', 'a', 'b']) {
@@ -385,6 +386,50 @@ void main() {
             'unit': 'drink',
             'category': 'other',
           },
+        );
+      },
+    );
+
+    test(
+      'a mood log\'s note is sealed with it, on create and update',
+      () async {
+        const String note = 'Argued about the flat. Calmer after a walk.';
+        const MoodLog log = MoodLog(
+          feelings: <MoodFeeling>[MoodFeeling(family: 'fear', word: 'anxious')],
+          note: note,
+        );
+        final SentWrite write = writes.recordMood(
+          'a',
+          ownerID: 'owner',
+          createdAt: DateTime.utc(2026, 12, 15, 9),
+          log: log,
+        );
+        await write.done;
+        final Map<String, Object?> stored = store.sets['moods/a']!;
+        expect(stored.keys.toSet(), <String>{
+          sealedField,
+          'ownerID',
+          'createdAt',
+        });
+        expect(stored.toString(), isNot(contains('flat')));
+        expect(
+          (await sealer.open(
+            (stored[sealedField]! as Blob).bytes,
+            context: 'moods/a',
+          ))['note'],
+          note,
+        );
+        await writes
+            .updateMood('a', log.copyWith(note: () => 'Slept on it.'))
+            .done;
+        final Map<Object, Object?> updated = store.updates['moods/a']!;
+        expect(updated.keys.toSet(), <Object>{sealedField});
+        expect(
+          (await sealer.open(
+            (updated[sealedField]! as Blob).bytes,
+            context: 'moods/a',
+          ))['note'],
+          'Slept on it.',
         );
       },
     );

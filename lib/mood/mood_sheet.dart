@@ -22,6 +22,7 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/insights/daily_series.dart' show lateDayOf;
 import 'package:tracker/mood/mood_capture.dart';
 import 'package:tracker/mood/mood_display.dart';
+import 'package:tracker/mood/mood_note_field.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/mood/mood_wheel.dart';
 import 'package:tracker/mood/mood_words.dart';
@@ -56,6 +57,8 @@ abstract final class MoodSheetCopy {
   static const String nothingToName = 'Nothing to name. That is an answer too.';
   static const String about = 'What’s it about? Optional';
   static const String aHabit = 'A habit';
+  static const String note = 'A note? Optional';
+  static const String noteWaits = 'Saved once you touch the wheel.';
   static const String close = 'Close';
   static const String letGoHub = 'Let go in the centre: nothing changed';
   static const String letGoOff = 'Let go off the wheel: nothing changed';
@@ -204,6 +207,47 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
   // The device's zone when the log was first written, kept through every
   // reseal after.
   String? _zone;
+  final TextEditingController _note = TextEditingController();
+  final FocusNode _noteFocus = FocusNode();
+  // A note is written when typing pauses or the field is left, never on
+  // each keystroke: every write reseals the whole log.
+  Timer? _noteTimer;
+  String? _noteError;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteFocus.addListener(() {
+      if (!_noteFocus.hasFocus) _flushNote();
+    });
+  }
+
+  @override
+  void dispose() {
+    _noteTimer?.cancel();
+    _note.dispose();
+    _noteFocus.dispose();
+    super.dispose();
+  }
+
+  void _noteChanged(String _) {
+    _noteTimer?.cancel();
+    setState(() {
+      _noteError = _capture.draft.answered ? moodNoteError(_log()) : null;
+    });
+    if (_saved != null) {
+      _noteTimer = Timer(const Duration(milliseconds: 800), _flushNote);
+    }
+  }
+
+  void _flushNote() {
+    _noteTimer?.cancel();
+    final MoodLog? saved = _saved;
+    if (!mounted || saved == null || saved.note == moodNoteOf(_note.text)) {
+      return;
+    }
+    setState(_sync);
+  }
 
   MoodOpening get _opening => widget.opening;
 
@@ -225,8 +269,15 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
       promptedAt: prompt?.at,
       odds: prompt?.odds,
       activityID: _opening.activityID,
+      note: moodNoteOf(_note.text),
       zone: _zone,
     );
+  }
+
+  // [log], or with the note last saved when this one does not fit.
+  MoodLog _fitted(MoodLog log) {
+    _noteError = moodNoteError(log);
+    return _noteError == null ? log : log.copyWith(note: () => _saved?.note);
   }
 
   // Writes what the sheet holds: the first answer creates the log, later
@@ -254,7 +305,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
         }
         _createdAt = _opening.at ?? clock.now();
         _zone = ref.read(logZoneProvider);
-        final MoodLog log = _log();
+        final MoodLog log = _fitted(_log());
         write = writes.recordMood(
           widget.moodID,
           ownerID: user.uid,
@@ -263,7 +314,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
         );
         _saved = log;
       } else {
-        final MoodLog log = _log();
+        final MoodLog log = _fitted(_log());
         write = writes.updateMood(widget.moodID, log);
         _saved = log;
       }
@@ -295,7 +346,10 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     });
   }
 
-  void _done() => Navigator.of(context).pop((id: widget.moodID, log: _saved));
+  void _done() {
+    _flushNote();
+    Navigator.of(context).pop((id: widget.moodID, log: _saved));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -320,40 +374,51 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
           children: <Widget>[
             _header(context),
             Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  bottom: DialSpace.m + media.padding.bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    _controls(context),
-                    _feelings(context),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                      child: MoodWheel(
-                        feelings: _capture.draft.feelings,
-                        active: _capture.draft.active,
-                        armed: _capture.armed,
-                        cantSay: _capture.draft.cantSay,
-                        onPick: (String family, int? strength, MoodTouch? t) =>
-                            _change(
-                              () => _capture.pick(
-                                family,
-                                strength: strength,
-                                touch: t,
-                              ),
-                            ),
-                        onCancel: (MoodWheelZone zone) => setState(
-                          () => _flash = zone == MoodWheelZone.hub
-                              ? MoodSheetCopy.letGoHub
-                              : MoodSheetCopy.letGoOff,
+              // The keyboard's height goes outside the scroll view, so a
+              // focused note scrolls clear of it (AmountSheetFrame).
+              child: Padding(
+                padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+                child: SingleChildScrollView(
+                  // The wheel claims its own touches, so only a drag
+                  // elsewhere drops the keyboard.
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(
+                    bottom: DialSpace.m + media.padding.bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _controls(context),
+                      _feelings(context),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                        child: MoodWheel(
+                          feelings: _capture.draft.feelings,
+                          active: _capture.draft.active,
+                          armed: _capture.armed,
+                          cantSay: _capture.draft.cantSay,
+                          onPick:
+                              (String family, int? strength, MoodTouch? t) =>
+                                  _change(
+                                    () => _capture.pick(
+                                      family,
+                                      strength: strength,
+                                      touch: t,
+                                    ),
+                                  ),
+                          onCancel: (MoodWheelZone zone) => setState(
+                            () => _flash = zone == MoodWheelZone.hub
+                                ? MoodSheetCopy.letGoHub
+                                : MoodSheetCopy.letGoOff,
+                          ),
                         ),
                       ),
-                    ),
-                    _words(context),
-                    _aboutSection(context),
-                  ],
+                      _words(context),
+                      _aboutSection(context),
+                      _noteSection(context),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -694,6 +759,20 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     if (_capture.draft.activeFeeling?.word == picked) return;
     _change(() => _capture.setWord(picked));
   }
+
+  Widget _noteSection(BuildContext context) =>
+      _section(context, MoodSheetCopy.note, <Widget>[
+        MoodNoteField(
+          controller: _note,
+          focusNode: _noteFocus,
+          onChanged: _noteChanged,
+          errorText: _noteError,
+          unfocusOnTapOutside: false,
+          helperText: !_capture.draft.answered && moodNoteOf(_note.text) != null
+              ? MoodSheetCopy.noteWaits
+              : null,
+        ),
+      ]);
 
   Widget _aboutSection(BuildContext context) {
     final List<Vice> habits =

@@ -461,6 +461,7 @@ void main() {
               'about': <Object?>['work', 'habit:v-sealed'],
               'via': 'entrySheet',
               'activity': 'a-sealed',
+              'note': 'Deadline moved.\nBetter after lunch.',
               'futureField': 7,
             }),
           },
@@ -502,6 +503,7 @@ void main() {
       'about': <Object?>['work', 'habit:${renamed('vices', 'v-sealed')}'],
       'via': 'entrySheet',
       'activity': renamed('activities', 'a-sealed'),
+      'note': 'Deadline moved.\nBetter after lunch.',
       'futureField': 7,
     });
     expect(
