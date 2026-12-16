@@ -52,7 +52,32 @@ typedef MoodMoment = ({
 
   /// The chance the prompt was shown when it was; null when nobody asked.
   double? odds,
+
+  /// When the prompt came; null when nobody asked. For
+  /// [MoodSource.checkIn] it is the moment the app drew.
+  DateTime? promptedAt,
 });
+
+/// How long after the moment the app drew an answer still stands for that
+/// moment. A prompt can be answered until the end of its day, and one
+/// answered hours later, when the person next picked up the phone (to log a
+/// drink, say), is a moment they chose.
+const Duration drawnMomentWindow = Duration(minutes: 60);
+
+bool _soonAfter(DateTime at, DateTime? promptedAt) {
+  if (promptedAt == null) return false;
+  final Duration late = at.difference(promptedAt);
+  return !late.isNegative && late <= drawnMomentWindow;
+}
+
+/// Whether [m] is a feeling at a moment the app drew: asked for after a
+/// random check-in, about that moment, and answered within
+/// [drawnMomentWindow] of it. The only logs that are a fair sample of the
+/// person's moments.
+bool moodAtDrawnMoment(MoodMoment m) =>
+    m.source == MoodSource.checkIn &&
+    !m.overall &&
+    _soonAfter(m.at, m.promptedAt);
 
 /// One item of a logged meal, or for a meal with no items one row without
 /// figures, so the meal's day and time still count. A figure the item does
@@ -126,6 +151,10 @@ typedef CheckInMoment = ({
   int strength,
 });
 
+/// Whether [c] was answered within [drawnMomentWindow] of the moment the app
+/// drew, so its urge is that moment's.
+bool checkInAtDrawnMoment(CheckInMoment c) => _soonAfter(c.at, c.promptedAt);
+
 /// Every stream of the streams family, each in no promised order. An empty
 /// list is a stream with nothing logged, not a failure to say so.
 @immutable
@@ -137,6 +166,8 @@ class InsightStreams {
     this.weighIns = const <WeightMoment>[],
     this.urges = const <UrgeMoment>[],
     this.checkIns = const <CheckInMoment>[],
+    this.alcoholHabits = const <String>[],
+    this.caffeineHabits = const <String>[],
   });
 
   final List<MoodMoment> moods;
@@ -146,6 +177,12 @@ class InsightStreams {
   final List<UrgeMoment> urges;
   final List<CheckInMoment> checkIns;
 
+  /// The habits that are themselves alcohol, and those that are caffeine, by
+  /// id, sorted: what such a habit is set against must not be the same
+  /// substance logged again with a meal.
+  final List<String> alcoholHabits;
+  final List<String> caffeineHabits;
+
   @override
   bool operator ==(Object other) =>
       other is InsightStreams &&
@@ -154,7 +191,9 @@ class InsightStreams {
       listEquals(other.sessions, sessions) &&
       listEquals(other.weighIns, weighIns) &&
       listEquals(other.urges, urges) &&
-      listEquals(other.checkIns, checkIns);
+      listEquals(other.checkIns, checkIns) &&
+      listEquals(other.alcoholHabits, alcoholHabits) &&
+      listEquals(other.caffeineHabits, caffeineHabits);
 
   @override
   int get hashCode => Object.hash(
@@ -164,18 +203,20 @@ class InsightStreams {
     weighIns.length,
     urges.length,
     checkIns.length,
+    alcoholHabits.length,
+    caffeineHabits.length,
   );
 }
 
 /// The day's mood from the moments the app drew at random: each day's mean
-/// pleasantness and energy over its [MoodSource.checkIn] logs about a moment,
-/// up to and including [through]. A day with none has no value.
+/// pleasantness and energy over its logs that pass [moodAtDrawnMoment], up to
+/// and including [through]. A day with none has no value.
 ///
 /// Only these make a day's series. An entry's log exists on days with a use
 /// alone, and at the moment of use, so a mean that took it in would differ
 /// between days with the habit and days without for that reason only; a log
-/// the person started, or one about the day overall, comes at a moment or on
-/// a day they chose.
+/// the person started, one about the day overall, or a prompt answered long
+/// after it came, comes at a moment or on a day they chose.
 ({Map<DateTime, double> valence, Map<DateTime, double> energy}) moodDays(
   Iterable<MoodMoment> moods, {
   required DateTime through,
@@ -183,7 +224,7 @@ class InsightStreams {
   final DateTime last = startOfDay(through);
   final Map<DateTime, List<MoodMoment>> byDay = <DateTime, List<MoodMoment>>{};
   for (final MoodMoment m in moods) {
-    if (m.source != MoodSource.checkIn || m.overall) continue;
+    if (!moodAtDrawnMoment(m)) continue;
     final DateTime day = startOfDay(m.day);
     if (day.isAfter(last)) continue;
     byDay.putIfAbsent(day, () => <MoodMoment>[]).add(m);

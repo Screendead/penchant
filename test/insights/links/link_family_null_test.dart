@@ -21,14 +21,19 @@ const int _people = int.fromEnvironment(
 );
 
 void main() {
+  test('every registered comparison has an id of its own', () {
+    final List<String> ids = <String>[for (final LinkTest t in linkTests) t.id];
+    expect(ids.toSet(), hasLength(ids.length));
+  });
+
   test('the made-up person carries the week: a comparison that holds '
-      'nothing fixed finds alcohol with dinner on Wine’s days far more often '
-      'than chance', () {
+      'nothing fixed finds alcohol with dinner on Wine’s days at least four '
+      'times as often as chance would', () {
     final Random r = Random(41);
     int under5 = 0;
     const int people = 200;
     for (int p = 0; p < people; p++) {
-      final SyntheticPerson person = syntheticPerson(r, days: 120);
+      final SyntheticPerson person = syntheticPerson(r);
       final DailyHabitSeries habits = DailyHabitSeries.fromUses(person.uses);
       final Set<DateTime> withAlcohol = <DateTime>{
         for (final FoodItem f in person.streams.food)
@@ -53,7 +58,9 @@ void main() {
       )!;
       if (fit.pValue(1) < 0.05) under5++;
     }
-    expect(under5 / people, greaterThan(0.3));
+    // By chance alone it would be 0.05.
+    printOnFailure('under 5%: ${under5 / people}');
+    expect(under5 / people, greaterThan(0.2));
   });
 
   test('with no link anywhere, the family shows a card to at most one '

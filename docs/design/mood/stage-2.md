@@ -4,7 +4,8 @@ Stage 2 of round 32 (`HANDOVER.md`; design `engine.md`, section 12.2 without its
 weight, urges and random check-ins enter Insights against each habit, in both directions, judged in a
 false-discovery family of their own; and Insights runs on the journal alone on an iPhone with no Health values.
 Everything is behind Settings › Preview › Mood. This file is the contract every piece builds to. A piece that has to
-depart from it says where and why in its own section here, in the same commit.
+depart from it says where and why in its own file beside this one (`stage-2-mood.md`, `stage-2-body.md`,
+`stage-2-urges.md`), in the same commit.
 
 Jack's decisions that bind it (2026-12-15):
 - The new comparisons go in their own false-discovery family. The page's family (everything Insights compared before
@@ -54,12 +55,15 @@ before (format 9), with its links.
 
 | Stream | Record | What it holds, and what it leaves out |
 |---|---|---|
-| Mood | `MoodMoment` | Time, the day it counts on (the day a "today overall" log describes, else the evening it belongs to, as a use's day), pleasantness and energy from the vocabulary (`moodLogPoint`), `source`, whether it is about the whole day, for an entry's log its habit, the prompt's odds. No word, family, about tag, strength or touch. "Can't say", a locked log and an unanswered prompt give no record. |
+| Mood | `MoodMoment` | Time, the day it counts on (the day a "today overall" log describes, else the evening it belongs to, as a use's day), pleasantness and energy from the vocabulary (`moodLogPoint`), `source`, whether it is about the whole day, for an entry's log its habit, the prompt's odds and when the prompt came. No word, family, about tag, strength or touch. "Can't say", a locked log and an unanswered prompt give no record. |
 | Food | `FoodItem` | One row per item of a meal: day, the meal's time, kcal, caffeine mg, alcohol g (null when the item does not state it) and `countsAs`, the habits the item was also logged as an entry of. A meal with no items gives one row with no figures. Never a name or what the meal was. Meals an older build kept in the coach state are not read. |
 | Training | `SessionMoment` | The day planned for, when it started (else was logged), the outcome, effort (Borg 6 to 20). Movement snacks are left out. |
 | Weight | `WeightMoment` | Time and kilograms of each weigh-in made in the app. Apple Health's body mass is not read into Insights (it stays Train's). |
 | Urges | `UrgeMoment` | Time, habit, strength 1 to 5, outcome and its time. |
 | Check-ins | `CheckInMoment` | When answered, the random moment it was drawn for, strength 0 to 5. |
+
+`InsightStreams.alcoholHabits` and `caffeineHabits` name the habits that are themselves alcohol or caffeine (by
+category, or by what their Units view counts; `habitSubstances`).
 
 **Mood's sources.** `MoodSource` keeps apart what may be compared with what:
 - `checkIn`: asked after a random check-in, at a moment the app drew. The only source that is a fair sample of the
@@ -69,8 +73,15 @@ before (format 9), with its links.
 - `self`: the person opened the wheel, at a moment they chose (and "today overall" logs, on a day they chose).
 - `coach`: the coach asked.
 
-`moodDays` is the day's mood for every day-level comparison: the mean pleasantness and energy of that day's `checkIn`
-logs about a moment. An `entry` log would pull the mean of a day with a use towards how the person feels at the
+**A drawn moment.** A check-in can be answered until the end of its day, and its mood log keeps the time it was
+made. A prompt drawn for 10:00 and answered at 21:00, with the phone in hand to log a drink, is a moment the person
+chose, the very selection that sets `entry` logs apart. So a `checkIn` log stands for the moment the app drew only
+when it was answered within `drawnMomentWindow` (60 minutes) of `promptedAt` (`moodAtDrawnMoment`); a check-in's urge
+likewise (`checkInAtDrawnMoment`). Every comparison below that says "a drawn moment", "a `checkIn` log" or "a
+check-in" means one that passes. An answer from before `promptedAt` was kept does not.
+
+`moodDays` is the day's mood for every day-level comparison: the mean pleasantness and energy of that day's logs at
+drawn moments. An `entry` log would pull the mean of a day with a use towards how the person feels at the
 moment of use, and a `self` log comes at a low moment, so neither joins the day's series. They are used only where
 this file says so. Stage 2 does not model unanswered prompts.
 
@@ -115,8 +126,11 @@ Rules every comparison keeps:
    half), and when the span holds several periods the column judged must vary within `gates.minMixedPeriods` of them
    (`varyingPeriods`), else `LinkRefusal.uneven`.
 4. **The week is held fixed.** Habits and every stream have a week in them. Each comparison below names the column:
-   the habit's or the stream's usual on that weekday, taken over its whole span (as `day_tags.dart` does), or for a
-   comparison run through `whatFollows` a `DayCondition.measure` of the outcome's usual on that weekday.
+   the habit's or the stream's usual on that weekday, taken over its whole span (as `day_tags.dart` does;
+   `usualByWeekday`), or for a comparison run through `whatFollows` the outcome's usual on that weekday as a
+   condition (`usualOnWeekday`, `lib/insights/links/link_week.dart`). `whatFollows` leaves a condition out, without
+   saying so, when it cannot join the model, so such a comparison passes `mustHold: {weekdayConditionId}` to
+   `linkOfInsight`: a finding that did not hold the week is refused as `LinkRefusal.notHeld`.
 5. **Gates**: `gates.minDays` (21) rows, `gates.minExposedDays` and `gates.minUnexposedDays` (7) each side, 10
    residual days beyond the model's columns, else `LinkRefusal.tooFewDays`. A stream is judged at all only with 14
    days holding a value (above 0 for an amount).
@@ -180,14 +194,17 @@ values from `moodDays` (as State of Mind's, `FloorRule.ownSpread`); a stream wit
 ### 5.2 Food, training and weight (`body_links.dart`)
 
 A day with no meal logged is missing, never zero. An item that is also an entry of the habit judged
-(`foodCountsAs`) is the same event as that entry and is left out of every figure set against that habit.
+(`foodCountsAs`) is the same event as that entry and is left out of every figure set against that habit. A habit
+that is itself alcohol gets no `food.day.alcohol` link, and one that is itself caffeine no `food.day.caffeine` link
+(`InsightStreams.alcoholHabits`, `caffeineHabits`): a glass logged with dinner and not tied to its entry would make
+the strongest and emptiest card on the page. Such a pair returns nothing, not a refusal.
 
 | Id | Subject | What is compared | Unit | Held fixed | Least, floor | Direction |
 |---|---|---|---|---|---|---|
 | `food.day.caffeine` | `caffeine` | Whether the habit is used on more of the days with more caffeine logged with meals than the person's median | Day with a meal logged, in the habit's span | The habit's usual on that weekday, trend, periods, whether it was used the day before | 21 days, 7 each side, 14 days with any; 10 points | `sameDay` |
 | `food.day.alcohol` | `alcohol` | The same for alcohol grams logged with meals | As above | As above | As above | `sameDay` |
 | `food.day.energy` | `energy` | The same for the day's kcal | Day with a meal holding a kcal figure | As above | As above | `sameDay` |
-| `food.day.lastMeal` | `lastMeal` | The same for a last meal closer to bed than the person's median: minutes from the day's last timed meal to the sleep onset that follows (Health's `sleepOnset`) | Day with a timed meal and a sleep onset | As above | As above; `needsHealth` without Health | `sameDay` |
+| `food.day.lastMeal` | `lastMeal` | The same for a last meal closer to bed than the person's median: minutes from day d's last timed meal to the sleep onset that follows, which is Health's `sleepOnset` on day d + 1, in minutes after noon of d | Day with a timed meal and a sleep onset | As above | As above; `needsHealth` without Health | `sameDay` |
 | `food.after.energy` | `energy` | The next day's kcal (items counted as no habit) after a day with the habit, against after a day without (`whatFollows`) | Day with a kcal total the next day | What `whatFollows` holds, and the kcal's usual on its weekday | 21 days, 7 each side, 14 days with a total; half the SD of the person's daily kcal | `afterHabit` |
 | `training.day.session` | `session` | Whether the habit is used on more of the days with a session done than of the other days | Day between the first and last logged session, in the habit's span | The habit's usual on that weekday, trend, periods, used the day before | 21 days, 7 each side, 14 session days; 10 points | `sameDay` |
 | `training.day.effort` | `effort` | Among days with a session done, whether the habit is used on more of the days whose effort is above the person's median | Day with a session done and an effort | As above | 21 such days, 7 each side; 10 points | `sameDay` |
@@ -265,10 +282,17 @@ stay unavailable (they need a Health measure), and the page says "Running on you
 
 | Piece | Owns | Never edits |
 |---|---|---|
-| The contract (done) | `lib/insights/links/link.dart`, `link_streams.dart`, `streams_from.dart`, `link_family.dart`, `link_copy.dart`, `lib/providers/insights_streams_provider.dart`, `lib/widgets/link_cards.dart`, the changes to `insights_report.dart`, `report_codec.dart`, `insights_trace.dart`, `insights_provider.dart`, `insights_session.dart`, `insights_capture.dart`, `insights_page.dart`; `test/insights/links/synthetic_person.dart`, `planted.dart`, `link_family_test.dart`, `link_family_null_test.dart`, `streams_off_test.dart`, `link_leaks_test.dart`, `link_cards_render_test.dart`; this file | |
-| Mood | `lib/insights/links/mood_links.dart` and new `lib/insights/links/mood_*.dart`; `test/insights/links/mood_*` | Everything above |
-| Food, training and weight | `lib/insights/links/body_links.dart` and new `lib/insights/links/body_*.dart`; `test/insights/links/body_*` | Everything above |
-| Urges and check-ins | `lib/insights/links/urge_links.dart` and new `lib/insights/links/urge_*.dart`; `test/insights/links/urge_*` | Everything above |
+| The contract (done) | `lib/insights/links/link.dart`, `link_streams.dart`, `streams_from.dart`, `link_family.dart`, `link_copy.dart`, `link_week.dart`, `lib/providers/insights_streams_provider.dart`, `lib/widgets/link_cards.dart`, the changes to `insights_report.dart`, `report_codec.dart`, `insights_trace.dart`, `insights_provider.dart`, `insights_session.dart`, `insights_capture.dart`, `insights_page.dart`; `test/insights/links/synthetic_person.dart`, `planted.dart`, `link_family_test.dart`, `link_family_null_test.dart`, `streams_off_test.dart`, `link_leaks_test.dart`, `link_cards_render_test.dart`; this file | |
+| Mood | `lib/insights/links/mood_links.dart` and new `lib/insights/links/mood_*.dart`; `test/insights/links/mood_*`; `docs/design/mood/stage-2-mood.md` | Everything above |
+| Food, training and weight | `lib/insights/links/body_links.dart` and new `lib/insights/links/body_*.dart`; `test/insights/links/body_*`; `docs/design/mood/stage-2-body.md` | Everything above |
+| Urges and check-ins | `lib/insights/links/urge_links.dart` and new `lib/insights/links/urge_*.dart`; `test/insights/links/urge_*`; `docs/design/mood/stage-2-urges.md` | Everything above |
 
-A piece that needs something the contract lacks adds a section here saying what, and does without it in its own
-files; it does not change a shared file.
+A piece that needs something the contract lacks says what in its own departures file, and does without it in its
+own files; it does not change a shared file.
+
+## 9. When the pieces land
+
+No piece's tests can measure the family. Whoever merges the three pieces into `feat/mood-engine` runs
+`flutter test test/insights/links/link_family_null_test.dart` with all three registered. If it fails, its message
+names the comparisons the cards came from, and the owner of each fixes the comparison (its design, never the bound
+or the line). The same run checks no two tests share an id.

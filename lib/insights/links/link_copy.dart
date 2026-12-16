@@ -42,6 +42,8 @@ String linkRefusalReason(
     'moves too closely with something else to tell them apart',
   LinkRefusal.withinNoise => 'within the noise, no clear difference',
   LinkRefusal.oneDay => 'rests on a single day',
+  LinkRefusal.notHeld =>
+    'the weekday could not be held fixed on these days yet',
   LinkRefusal.needsHealth => 'needs Apple Health',
   LinkRefusal.chance => 'could be chance, one of many comparisons',
   LinkRefusal.tooSmall => 'too small to matter',

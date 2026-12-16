@@ -155,12 +155,22 @@ void main() {
         );
         await tester.pumpAndSettle();
         if (!journalOnly) {
+          // At the largest text the card fills the screen: bring its own
+          // words up, then the row under it for the drill-in.
           await tester.scrollUntilVisible(
-            find.text(StreamsWords.whyNot),
+            find.textContaining('your State of Mind logs in Apple Health'),
             300,
             scrollable: find.byType(Scrollable).first,
           );
           await tester.pumpAndSettle();
+          if (scene == 'why') {
+            await tester.scrollUntilVisible(
+              find.text(StreamsWords.whyNot),
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.pumpAndSettle();
+          }
         }
         if (scene == 'why') {
           await tester.tap(find.text(StreamsWords.whyNot));
@@ -168,7 +178,7 @@ void main() {
         }
         if (journalOnly) {
           expect(find.text(StreamsWords.journalOnly), findsOneWidget);
-        } else if (scene == 'section' && scale == 1) {
+        } else if (scene == 'section') {
           expect(
             find.textContaining('your State of Mind logs in Apple Health'),
             findsOneWidget,

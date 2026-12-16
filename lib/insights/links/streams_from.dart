@@ -1,10 +1,13 @@
 // The app's records as the streams family reads them
 // (docs/design/mood/stage-2.md, "Streams"). Pure.
 
+import 'package:tracker/data/category.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show parseDayKey;
+import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/urge.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/insights/daily_series.dart' show lateDayOf;
 import 'package:tracker/insights/links/link_streams.dart';
@@ -68,9 +71,31 @@ List<MoodMoment> moodMomentsFrom(
           : habitOf[log.activityID] ??
                 (about.length == 1 ? about.single : null),
       odds: log.prompted ? log.odds : null,
+      promptedAt: log.prompted ? log.promptedAt : null,
     ));
   }
   return out;
+}
+
+/// The habits among [habits] that are alcohol, and those that are caffeine,
+/// by their category or by what their Units view counts; a habit this device
+/// cannot open is neither.
+({List<String> alcohol, List<String> caffeine}) habitSubstances(
+  Iterable<Vice> habits,
+) {
+  final List<String> alcohol = <String>[];
+  final List<String> caffeine = <String>[];
+  for (final Vice v in habits) {
+    if (v.locked) continue;
+    final StrengthUnit? counts = v.strength?.unit;
+    if (v.category == ViceCategory.alcohol || (counts?.alcohol ?? false)) {
+      alcohol.add(v.id);
+    } else if (v.category == ViceCategory.caffeine ||
+        counts == StrengthUnit.mg) {
+      caffeine.add(v.id);
+    }
+  }
+  return (alcohol: alcohol..sort(), caffeine: caffeine..sort());
 }
 
 int? _minutes(String? time) {

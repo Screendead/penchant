@@ -5,6 +5,7 @@ import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/data/urge.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/insights/links/link_streams.dart';
 import 'package:tracker/insights/links/streams_from.dart';
@@ -12,6 +13,7 @@ import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/check_in_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/model.dart' show SessionLog;
@@ -178,8 +180,13 @@ final insightStreamsProvider = Provider.autoDispose
         return const AsyncLoading<InsightStreams?>();
       }
       final DateTime since = key.since;
+      // The page waits for the habits itself before it reads the journal.
+      final ({List<String> alcohol, List<String> caffeine}) substances =
+          habitSubstances(ref.watch(viceListProvider).value ?? const <Vice>[]);
       return AsyncData<InsightStreams?>(
         InsightStreams(
+          alcoholHabits: substances.alcohol,
+          caffeineHabits: substances.caffeine,
           moods: moodMomentsFrom(
             moods.value ?? const <Mood>[],
             journal: journal,

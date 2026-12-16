@@ -3,15 +3,22 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/data/category.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/mood.dart';
+import 'package:tracker/data/unit.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/diagnostics/insights_capture.dart';
-import 'package:tracker/insights/health_source.dart' show DailyOutcome;
+import 'package:tracker/insights/daily_series.dart';
+import 'package:tracker/insights/health_source.dart' as hs;
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/link_copy.dart';
 import 'package:tracker/insights/links/link_family.dart';
 import 'package:tracker/insights/links/link_streams.dart';
+import 'package:tracker/insights/links/link_week.dart';
 import 'package:tracker/insights/links/streams_from.dart';
 import 'package:tracker/insights/report_codec.dart';
 import 'package:tracker/insights/stats.dart';
@@ -104,6 +111,95 @@ void main() {
     });
   });
 
+  test('the week joins the page’s machinery as a column on a made-up '
+      'person, and a finding that did not hold it is refused', () {
+    final SyntheticPerson person = syntheticPerson(Random(6));
+    // A planted link: mood is lower the day after Wine.
+    final DailyHabitSeries habits = DailyHabitSeries.fromUses(person.uses);
+    final List<MoodMoment> moods = <MoodMoment>[
+      for (final MoodMoment m in person.streams.moods)
+        habits.lateDayTotal('wine', addDays(m.day, -1)) > 0
+            ? (
+                at: m.at,
+                day: m.day,
+                valence: m.valence - 0.5,
+                energy: m.energy,
+                source: m.source,
+                overall: m.overall,
+                habitId: m.habitId,
+                odds: m.odds,
+                promptedAt: m.promptedAt,
+              )
+            : m,
+    ];
+    final Map<DateTime, double> valence = moodDays(
+      moods,
+      through: person.through,
+    ).valence;
+    final OutcomeSeries outcomes = OutcomeSeries.fromOutcomes(<DailyOutcome>[
+      for (final MapEntry<DateTime, double> d in valence.entries)
+        DailyOutcome(date: d.key, metricId: 'v', value: d.value),
+    ]);
+    final HabitInsight wine = whatFollows(
+      habits: habits,
+      outcomes: outcomes,
+      metricId: 'v',
+      from: personStart,
+      through: person.through,
+      conditions: <DayCondition>[
+        usualOnWeekday(valence, from: personStart, through: person.through),
+      ],
+    ).firstWhere((HabitInsight i) => i.habitId == 'wine');
+    expect(wine, isA<HabitFinding>());
+    expect((wine as HabitFinding).heldFixed, contains(weekdayConditionId));
+    Link as({required Set<String> mustHold}) => linkOfInsight(
+      wine,
+      test: 'mood.after.use',
+      subject: 'valence',
+      direction: LinkDirection.afterHabit,
+      floor: 0.1,
+      mustHold: mustHold,
+    );
+    expect(as(mustHold: const <String>{weekdayConditionId}).found, isTrue);
+    final Link unheld = as(mustHold: const <String>{'somethingElse'});
+    expect(unheld.refusal, LinkRefusal.notHeld);
+    expect(unheld.pValue, isNotNull);
+    expect(unheld.checks.single.pass, isFalse);
+  });
+
+  test('a habit that is itself alcohol or caffeine is named, so a meal’s '
+      'figure for the same substance is not set against it', () {
+    final ({List<String> alcohol, List<String> caffeine}) got =
+        habitSubstances(<Vice>[
+          fakeVice('wine', name: 'Wine'),
+          fakeVice('walk', name: 'Walk'),
+          Vice(
+            id: 'flat-white',
+            name: 'Flat white',
+            unit: Unit.item,
+            ownerID: 'u',
+            createdAt: Timestamp.fromMillisecondsSinceEpoch(0),
+            archived: false,
+            category: ViceCategory.caffeine,
+          ),
+          Vice(
+            id: 'nightcap',
+            name: 'Nightcap',
+            unit: Unit.item,
+            ownerID: 'u',
+            createdAt: Timestamp.fromMillisecondsSinceEpoch(0),
+            archived: false,
+            strength: const HabitStrength.alcohol(
+              unit: StrengthUnit.ukUnit,
+              servingMl: 50,
+            ),
+          ),
+        ]);
+    expect(got.caffeine, <String>['flat-white']);
+    expect(got.alcohol, contains('nightcap'));
+    expect(got.alcohol.contains('walk'), isFalse);
+  });
+
   test('a result of the page’s machinery becomes a link sized as the page '
       'sizes it', () {
     const HabitFinding dose = HabitFinding(
@@ -155,7 +251,7 @@ void main() {
 
   test('a report keeps its streams family through the codec, and a link’s '
       'card says whether the page’s own measure agrees', () {
-    final ({List<ViceActivity> activities, List<DailyOutcome> health}) j =
+    final ({List<ViceActivity> activities, List<hs.DailyOutcome> health}) j =
         insightsJournal();
     final InsightsReport report = computeInsights(
       InsightsInput.from(
@@ -240,6 +336,9 @@ void main() {
             moodPromptedField: true,
             moodPromptKindField: 'checkIn',
             moodOddsField: 0.25,
+            moodPromptedAtField: late
+                .subtract(const Duration(minutes: 5))
+                .millisecondsSinceEpoch,
           }),
           _mood('sheet', DateTime(2026, 12, 1, 19), <String, Object?>{
             moodFeelingsField: <Object?>[_feeling('joy')],
@@ -256,6 +355,17 @@ void main() {
             moodFeelingsField: <Object?>[_feeling('joy')],
             moodSpanField: 'today',
             moodDayField: '2026-12-01',
+          }),
+          _mood('lateAnswer', DateTime(2026, 12, 1, 21), <String, Object?>{
+            moodFeelingsField: <Object?>[_feeling('sadness')],
+            moodPromptedField: true,
+            moodPromptKindField: 'checkIn',
+            moodPromptedAtField: DateTime(
+              2026,
+              12,
+              1,
+              10,
+            ).millisecondsSinceEpoch,
           }),
           _mood('cantSay', DateTime(2026, 12, 1, 12), <String, Object?>{
             moodCantSayField: true,
@@ -280,11 +390,17 @@ void main() {
         MoodSource.entry,
         MoodSource.entry,
         MoodSource.self,
+        MoodSource.checkIn,
       ]);
       // A feeling after midnight belongs to the evening before, as a use
       // does; a log about a day, to that day.
       expect(got[1].day, DateTime(2026, 12, 1));
       expect(got[1].odds, 0.25);
+      expect(got[1].promptedAt, late.subtract(const Duration(minutes: 5)));
+      expect(moodAtDrawnMoment(got[1]), isTrue);
+      // Answered at 21:00 to a prompt that came at 10:00: a moment chosen.
+      expect(got[5].source, MoodSource.checkIn);
+      expect(moodAtDrawnMoment(got[5]), isFalse);
       expect(got[2].habitId, 'coffee');
       expect(got[3].habitId, 'tea');
       expect(got[4].overall, isTrue);

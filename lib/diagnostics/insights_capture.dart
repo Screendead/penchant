@@ -116,6 +116,8 @@ Map<String, Object?> engineInputsOut(EngineInputs inputs) => <String, Object?>{
 // Figures and times alone, as the engine reads them: never a word, a note or
 // what a meal was.
 Map<String, Object?> _streamsOut(InsightStreams s) => <String, Object?>{
+  'alcoholHabits': s.alcoholHabits,
+  'caffeineHabits': s.caffeineHabits,
   'moods': <Object>[
     for (final MoodMoment m in s.moods)
       <Object?>[
@@ -127,6 +129,7 @@ Map<String, Object?> _streamsOut(InsightStreams s) => <String, Object?>{
         m.overall,
         m.habitId,
         m.odds == null ? null : _d(m.odds!),
+        m.promptedAt == null ? null : _t(m.promptedAt!),
       ],
   ],
   'food': <Object>[
@@ -178,6 +181,12 @@ List<Object?> _rows(Map<String, Object?> m, String key) =>
     m[key]! as List<Object?>;
 
 InsightStreams _streamsIn(Map<String, Object?> m) => InsightStreams(
+  alcoholHabits: <String>[
+    for (final Object? id in _rows(m, 'alcoholHabits')) id! as String,
+  ],
+  caffeineHabits: <String>[
+    for (final Object? id in _rows(m, 'caffeineHabits')) id! as String,
+  ],
   moods: <MoodMoment>[
     for (final Object? row in _rows(m, 'moods'))
       if (row case [
@@ -189,6 +198,7 @@ InsightStreams _streamsIn(Map<String, Object?> m) => InsightStreams(
         final bool overall,
         final String? habitId,
         final Object? odds,
+        final Object? promptedAt,
       ])
         (
           at: _at(at),
@@ -199,6 +209,7 @@ InsightStreams _streamsIn(Map<String, Object?> m) => InsightStreams(
           overall: overall,
           habitId: habitId,
           odds: _numOrNull(odds),
+          promptedAt: _atOrNull(promptedAt),
         ),
   ],
   food: <FoodItem>[

@@ -194,8 +194,9 @@ ways, in a false-discovery family of their own.
   `findingCutoff` never hold a link, and `test/insights/links/streams_off_test.dart` holds the page's family to the
   byte with and without the streams family.
 - The day's mood for a day-level comparison is `moodDays`: the mean of that day's logs asked for after a random
-  check-in. A log made on an entry's sheet exists only because the habit was used then, and one the person started
-  comes at a moment they chose, so neither joins it.
+  check-in and answered within an hour of the moment drawn (`moodAtDrawnMoment`). A log made on an entry's sheet
+  exists only because the habit was used then, and one the person started, or a prompt answered hours late, comes
+  at a moment they chose, so none of those joins it.
 - The wheel and Health's State of Mind stay two series: `moodValence` stays in the page's family (it never holds a
   log Penchant wrote), the streams family tests the wheel alone, and a card says in one line when the page's finding
   for the same habit agrees or runs the other way (`LinkTest.echoes`, `linkEchoLine`).

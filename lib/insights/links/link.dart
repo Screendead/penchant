@@ -51,6 +51,10 @@ enum LinkRefusal {
   /// Rests on a single day.
   oneDay,
 
+  /// Something the comparison must hold fixed (the week) could not join the
+  /// model on these days, so the difference may be that thing's.
+  notHeld,
+
   /// Needs a value only Apple Health has, and the run had none.
   needsHealth,
 
@@ -179,12 +183,19 @@ class Link {
 /// [insight], a result of the page's machinery run on a stream, as a [Link]
 /// of [test]: its effect across a typical spread of days for an amount, as
 /// [typicalEffect] sizes it. [floor] is in the stream's units.
+///
+/// [mustHold] names the [DayCondition.id]s the comparison rests on. The
+/// machinery leaves a condition out when it cannot join the model (a day
+/// without a value, or too close to the time terms), without saying so; a
+/// finding that did not hold every one of them is refused as
+/// [LinkRefusal.notHeld], and still counts as a comparison made.
 Link linkOfInsight(
   HabitInsight insight, {
   required String test,
   required String subject,
   required LinkDirection direction,
   required double floor,
+  Set<String> mustHold = const <String>{},
   Map<String, double> figures = const <String, double>{},
   List<TraceGate> checks = const <TraceGate>[],
 }) {
@@ -215,7 +226,12 @@ Link linkOfInsight(
     floor: floor,
     figures: all,
     refusal: refusal,
-    checks: checks,
+    checks: <TraceGate>[
+      ...checks,
+      if (insight case HabitFinding(:final Set<String> heldFixed))
+        for (final String id in mustHold)
+          TraceGate('held.$id', heldFixed.contains(id)),
+    ],
   );
   switch (insight) {
     case HabitFinding():
@@ -230,6 +246,9 @@ Link linkOfInsight(
           insight.interval.high * scale,
         ),
         pValue: insight.pValue,
+        refusal: insight.heldFixed.containsAll(mustHold)
+            ? null
+            : LinkRefusal.notHeld,
       );
     case HabitRefusal():
       return link(

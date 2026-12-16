@@ -26,6 +26,9 @@ import 'package:tracker/train/model.dart' show SessionOutcome;
 //   compared across times of day differs for that alone.
 // - A third of Wine's entries carry a feeling from the entry sheet, drawn as
 //   any moment at that hour would be.
+// - A prompt left unanswered is sometimes answered at the evening's first
+//   glass instead, hours after it came: a check-in log at a moment the
+//   person chose.
 // - One dinner in five is logged with a glass that is also a Wine entry.
 
 final DateTime personStart = DateTime(2026, 3, 2);
@@ -113,6 +116,7 @@ SyntheticPerson syntheticPerson(
           overall: false,
           habitId: 'wine',
           odds: 1 / 3,
+          promptedAt: null,
         ));
       }
     }
@@ -136,8 +140,12 @@ SyntheticPerson syntheticPerson(
     final int part = 720 ~/ checkInsPerDay;
     for (int c = 0; c < checkInsPerDay; c++) {
       final int prompted = 540 + part * c + r.nextInt(part);
-      if (r.nextDouble() >= answered) continue;
-      final int minutes = prompted + r.nextInt(10);
+      final bool late = r.nextDouble() >= answered;
+      // Left alone, then answered with the phone in hand for the first glass.
+      if (late && !(wine && prompted < 18 * 60 && r.nextDouble() < 0.3)) {
+        continue;
+      }
+      final int minutes = late ? 18 * 60 + 32 : prompted + r.nextInt(10);
       final double urge =
           0.8 + (weekend ? 0.5 : 0) + 1.5 * (minutes - 540) / 720 + urgeSlow;
       checkIns.add((
@@ -155,6 +163,7 @@ SyntheticPerson syntheticPerson(
         overall: false,
         habitId: null,
         odds: 1 / part,
+        promptedAt: at(prompted),
       ));
     }
     // A log the person started, at a low moment.
@@ -170,6 +179,7 @@ SyntheticPerson syntheticPerson(
         overall: false,
         habitId: null,
         odds: null,
+        promptedAt: null,
       ));
     }
 
@@ -254,6 +264,8 @@ SyntheticPerson syntheticPerson(
       weighIns: weighIns,
       urges: urges,
       checkIns: checkIns,
+      alcoholHabits: const <String>['wine'],
+      caffeineHabits: const <String>['coffee'],
     ),
     through: addDays(personStart, days - 1),
   );
