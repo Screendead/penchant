@@ -64,7 +64,7 @@ void main() {
         20261223,
         habit: 'wine',
         subject: valenceSubject,
-        people: 150,
+        people: 75,
         checkInsPerDay: perDay,
         plant: _lowerBeforeWine,
       );
