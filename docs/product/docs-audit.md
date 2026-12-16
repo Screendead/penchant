@@ -338,34 +338,34 @@ Each item gives the doc's claim, then what the code does, with evidence.
 
 ### Logging, Today and Trends
 
-- `app-structure.md`: a one-tap log logs "the habit's default quantity". It always logs 1; there is no per-habit
+- (fixed) `app-structure.md`: a one-tap log logs "the habit's default quantity". It always logs 1; there is no per-habit
   default (`lib/writes/log_one.dart:28`).
-- `app-structure.md`: the list of write methods reads as complete but omits some, for example `fillViceCategory`
+- (fixed) `app-structure.md`: the list of write methods reads as complete but omits some, for example `fillViceCategory`
   (`lib/writes/tracker_writes.dart:269`) and `deleteDayNote` (`:506`).
-- `iphone-extras.md`: "Not yet run on a watch, or on a watch simulator" is a status note the code cannot confirm, and
+- (fixed) `iphone-extras.md`: "Not yet run on a watch, or on a watch simulator" is a status note the code cannot confirm, and
   is likely stale.
-- `today-and-trends.md` (the shell): the Penchant menu list omits Chapters, shown while its Preview switch is on
+- (fixed) `today-and-trends.md` (the shell): the Penchant menu list omits Chapters, shown while its Preview switch is on
   (`lib/homepage.dart:455-462`).
-- `today-and-trends.md` (Trends): "past four areas the least merged into Other". The code keeps the top three plus
+- (fixed) `today-and-trends.md` (Trends): "past four areas the least merged into Other". The code keeps the top three plus
   Other once there are more than four (`lib/data/trend_breakdowns.dart:98-100`).
-- `today-and-trends.md` (Trends): a day opened from the chart also lists that day's urges, not only the dial and
+- (fixed) `today-and-trends.md` (Trends): a day opened from the chart also lists that day's urges, not only the dial and
   tallies (`lib/trends/trends_day.dart:221-235`).
-- `design.md` (Report): "Settings > Make a report" sits under Privacy and data (`lib/settings.dart:92,411`).
+- (fixed) `design.md` (Report): "Settings > Make a report" sits under Privacy and data (`lib/settings.dart:92,411`).
   Imprecise rather than wrong.
 
 ### Insights
 
-- `insights.md` (Call it): the person guesses "next week's total". The call is for the week that holds today, and can
+- (fixed) `insights.md` (Call it): the person guesses "next week's total". The call is for the week that holds today, and can
   be made or changed only on its Monday, until midnight (`lib/call_it/calls.dart:142-150`;
   `lib/call_it/call_it_section.dart:23`).
-- `insights.md` (Calendar and Reminders): "Like everything in Insights they wait for Health values". Under Preview >
+- (fixed) `insights.md` (Calendar and Reminders): "Like everything in Insights they wait for Health values". Under Preview >
   Mood, the run on the journal alone includes calendar and reminders without Health, as the same doc's streams section
   says.
-- `insights.md`: the title lists only sources, yet the doc holds Note search, Your year, Chapters and Call it, and never
+- (fixed) `insights.md`: the title lists only sources, yet the doc holds Note search, Your year, Chapters and Call it, and never
   documents the core comparisons or the Insights page.
-- `floors-literature.md` (Active energy row): "the app reads no body mass". Body mass is read for Train
+- (fixed) `floors-literature.md` (Active energy row): "the app reads no body mass". Body mass is read for Train
   (`lib/insights/health_source.dart:124`), though not used for that floor.
-- `floors-literature.md`: the Mood row follows a paragraph with no table header, so it renders outside the table.
+- (fixed) `floors-literature.md`: the Mood row follows a paragraph with no table header, so it renders outside the table.
 
 ### Claude features and the server
 
