@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/mood/mood_health_settings.dart';
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/mood_prompt_settings.dart';
+import 'package:tracker/train/ghost/ghost_preview.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 abstract final class PreviewCopy {
@@ -41,6 +42,20 @@ List<Widget> previewSettingsRows(BuildContext context, WidgetRef ref) {
           ),
         ),
         if (on) ...moodHealthRows(ref),
+        MergeSemantics(
+          child: CardRow(
+            label: GhostPreview.label,
+            subtitle: GhostPreview.body,
+            onTap: () => ref
+                .read(ghostPreviewProvider.notifier)
+                .set(!ref.read(ghostPreviewProvider)),
+            trailing: Switch.adaptive(
+              value: ref.watch(ghostPreviewProvider),
+              activeTrackColor: Theme.of(context).colorScheme.primary,
+              onChanged: ref.read(ghostPreviewProvider.notifier).set,
+            ),
+          ),
+        ),
       ],
     ),
     const CardFoot(PreviewCopy.foot),

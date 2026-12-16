@@ -15,6 +15,8 @@ import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/ghost/ghost_chip.dart';
+import 'package:tracker/train/ghost/ghost_player.dart';
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/heart.dart';
@@ -159,6 +161,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
   late final SessionEngine _engine;
   late final DateTime _openedAt;
   late final CardioActivity _cardio;
+  late final GhostLoader _ghost;
   LiveWorkout? _live;
   LiveAvailability? _available;
   WatchLink _link = WatchLink.none;
@@ -234,6 +237,13 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
       _engine.talk = (TurnAsk ask) => ref.read(coachTalkProvider).turn(ask);
     }
     _seen = _snapshot();
+    _ghost = GhostLoader(
+      ref: ref,
+      session: widget.session,
+      onChange: () {
+        if (mounted && !_left) setState(() {});
+      },
+    );
     WidgetsBinding.instance.addObserver(this);
     widget.effects.keepAwake(true);
     SessionPlayerPage._open.add(_id);
@@ -264,6 +274,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
     _left = true;
     _timer?.cancel();
     _fillTimer?.cancel();
+    _ghost.close();
     WidgetsBinding.instance.removeObserver(this);
     widget.effects.keepAwake(false);
     if (_cue != null) widget.cues.end();
@@ -404,7 +415,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
         : WatchLink.live;
   }
 
-  PlayerPulse? _pulse() {
+  PlayerPulse? _pulse([GhostRead? ghost]) {
     final LiveWorkout? live = _live;
     if (live == null || _linkNow != WatchLink.live) return null;
     if (!_run.started || _run.finished) return null;
@@ -425,6 +436,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
       },
       hrMax: _engine.hrMax,
       stopBpm: _engine.stopBpm,
+      ghost: GhostLoader.line(ghost),
     );
   }
 
@@ -953,7 +965,13 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
   Widget build(BuildContext context) {
     final BreachFlow? breach = _engine.breach;
     final bool running = _run.started && !_run.finished;
-    final PlayerPulse? pulse = _pulse();
+    final GhostRead? ghost = _ghost.read(
+      _run,
+      _now(),
+      title: _engine.plan.title,
+      bpm: _linkNow == WatchLink.live ? _engine.heart.at(_now()) : null,
+    );
+    final PlayerPulse? pulse = _pulse(ghost);
     final bool heartCard =
         pulse != null &&
         pulse.range != null &&
@@ -966,6 +984,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
       engine: _engine,
       pulse: pulse,
       heartCard: heartCard,
+      ghost: ghost,
       filled: _filled,
       fills: _fills,
       reached: _reached,

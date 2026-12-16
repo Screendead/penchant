@@ -7,6 +7,7 @@ import 'package:tracker/train/loads.dart' show loadNumber, loadWords;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_frame.dart';
+import 'package:tracker/train/ghost/ghost_chip.dart';
 import 'package:tracker/train/player/player_pulse.dart';
 import 'package:tracker/train/player/player_words.dart';
 import 'package:tracker/train/player/session_engine.dart';
@@ -69,6 +70,7 @@ class PlayerViews {
     required this.hands,
     this.pulse,
     this.heartCard = false,
+    this.ghost,
     this.filled,
     this.fills = 0,
     this.reached = 0,
@@ -85,6 +87,9 @@ class PlayerViews {
 
   /// The step under way shows the heart rate opened out.
   final bool heartCard;
+
+  /// Last time's run of this session at this point, while its preview is on.
+  final GhostRead? ghost;
 
   /// The player step of a set just confirmed, while its arc fills.
   final int? filled;
@@ -833,6 +838,10 @@ class PlayerViews {
         if (heart) ...<Widget>[
           const SizedBox(height: 16),
           PlayerHeartCard(pulse: pulse!),
+        ],
+        if (ghost case final GhostRead g when g.shows && !lead) ...<Widget>[
+          const SizedBox(height: 10),
+          GhostChip(read: g),
         ],
         if (move != null) ...<Widget>[
           const SizedBox(height: 14),

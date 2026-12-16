@@ -1,0 +1,196 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/tokens.dart';
+import 'package:tracker/formats.dart' show formatLocale;
+import 'package:tracker/train/ghost/ghost_track.dart';
+import 'package:tracker/train/home/home_sheets.dart' show showTrainSheet;
+import 'package:tracker/train/progress/session_workout_heart.dart';
+import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/player/player_words.dart' show clockWords;
+
+/// What the player says of last time's run at one moment.
+@immutable
+class GhostRead {
+  const GhostRead({
+    required this.now,
+    required this.title,
+    required this.then,
+    required this.today,
+    this.bpm,
+    this.missing,
+  });
+
+  final GhostNow now;
+
+  /// The session's title, "4×4 intervals".
+  final String title;
+
+  /// The day last time was planned for.
+  final DateTime then;
+  final DateTime today;
+
+  /// This run's rate now; null with none live.
+  final int? bpm;
+
+  /// Why last time has no heart rate to compare; null while it has one or
+  /// is still being read.
+  final HeartMissing? missing;
+
+  /// "142 now, 151 last time": only with both.
+  String? get heartWords {
+    final double? ghost = now.bpm;
+    if (bpm == null || ghost == null) return null;
+    return '$bpm now, ${ghost.round()} last time';
+  }
+
+  /// "38 s ahead of last time", "1:12 behind last time".
+  String? get paceWords {
+    final int? ahead = now.aheadSec;
+    if (ahead == null) return null;
+    if (ahead.abs() < 2) return 'Level with last time';
+    final String by = ahead.abs() < 60
+        ? '${ahead.abs()} s'
+        : clockWords(Duration(seconds: ahead.abs()));
+    return ahead > 0 ? '$by ahead of last time' : '$by behind last time';
+  }
+
+  /// "1:20 in", where in the step under way.
+  String get intoWords => '${clockWords(Duration(seconds: now.intoSec))} in';
+
+  /// Why there is no line for last time, in one line.
+  String? get missingWords => switch (missing) {
+    null => null,
+    HeartMissing.notOnThisDevice => 'Last time’s heart rate is on your iPhone',
+    HeartMissing.healthSilent => 'Health gave no heart rate for last time',
+    HeartMissing.noWorkout => 'No heart rate was recorded last time',
+    HeartMissing.noReadings => 'Last time’s workout holds no heart rate',
+  };
+
+  /// "Tuesday’s 4×4 intervals, 6 days ago".
+  String get whichWords {
+    final int days = daysBetween(then, today);
+    final String ago = switch (days) {
+      0 => 'earlier today',
+      1 => 'yesterday',
+      _ => '$days days ago',
+    };
+    return '${DateFormat.EEEE(formatLocale).format(then)}’s $title, $ago';
+  }
+
+  /// Whether there is anything to say.
+  bool get shows => heartWords != null || paceWords != null;
+}
+
+/// The row under the heart card: this run against last time's at this
+/// point, and the pace through the plan. A tap says which run it is.
+class GhostChip extends StatelessWidget {
+  const GhostChip({super.key, required this.read});
+
+  final GhostRead read;
+
+  static const String sheetTitle = 'Last time';
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final String? heart = read.heartWords;
+    final String? pace = read.paceWords;
+    final String? missing = read.missingWords;
+    final TextStyle strong = DialTypeScale.label.copyWith(
+      fontSize: 15,
+      color: theme.colorScheme.onSurface,
+    );
+    final TextStyle quiet = DialTypeScale.bodyS.copyWith(color: dial.muted);
+    return Semantics(
+      button: true,
+      liveRegion: true,
+      child: TrainCard(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        onTap: () => showTrainSheet<void>(context, GhostSheet(read: read)),
+        child: Row(
+          children: <Widget>[
+            ExcludeSemantics(
+              child: CustomPaint(
+                size: const Size(18, 10),
+                painter: _DashGlyph(heart == null ? dial.line : dial.muted),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (heart != null)
+                    Text('${read.intoWords}: $heart', style: strong),
+                  if (pace != null)
+                    Text(pace, style: heart == null ? strong : quiet),
+                  if (heart == null && missing != null)
+                    Text(missing, style: quiet),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Which run the player compares with, and how.
+class GhostSheet extends StatelessWidget {
+  const GhostSheet({super.key, required this.read});
+
+  final GhostRead read;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final String? missing = read.missingWords;
+    return TrainSheet(
+      title: GhostChip.sheetTitle,
+      children: <Widget>[
+        Text(
+          'Compared with ${read.whichWords}, step by step.',
+          style: DialTypeScale.body.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          missing == null
+              ? 'The dashed line is your heart rate then. Each step starts '
+                    'where this one started, so a rest that ran long last '
+                    'time does not push the rest of it out of line.'
+              : '$missing, so only the pace is compared: when each step '
+                    'began, against when it began then.',
+          style: DialTypeScale.body.copyWith(color: dial.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _DashGlyph extends CustomPainter {
+  const _DashGlyph(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    final double y = size.height / 2;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset(x + 4, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashGlyph old) => old.color != color;
+}
