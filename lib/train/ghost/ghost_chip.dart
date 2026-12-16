@@ -111,7 +111,6 @@ class GhostChip extends StatelessWidget {
     final TextStyle quiet = DialTypeScale.bodyS.copyWith(color: dial.muted);
     return Semantics(
       button: true,
-      liveRegion: true,
       child: TrainCard(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         onTap: () => showTrainSheet<void>(context, GhostSheet(read: read)),
