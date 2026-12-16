@@ -4,12 +4,12 @@ import 'package:tracker/insights/replacement.dart';
 import 'package:tracker/insights/replacement_copy.dart';
 import 'package:tracker/insights/stats.dart';
 
-HabitFall fall({double since = 1.5}) => HabitFall(
+final HabitFall _fall = HabitFall(
   habitId: 'cigarettes',
   day: DateTime(2026, 3, 3),
   from: DateTime(2025, 12, 2),
   before: 12,
-  since: since,
+  since: 1.5,
   sinceDays: 60,
 );
 
@@ -18,10 +18,9 @@ Replacement rise(
   double before = 2,
   double since = 5,
   double p = 0.001,
-  double fallSince = 1.5,
   bool began = false,
 }) => Replacement(
-  fall: fall(since: fallSince),
+  fall: _fall,
   riserId: riser,
   before: before,
   since: since,

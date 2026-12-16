@@ -3,18 +3,13 @@ import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/payoff_copy.dart';
 import 'package:tracker/insights/stats.dart';
 
-HabitFall fall(
-  String habit, {
-  double before = 3.6,
-  double since = 1.5,
-  int sinceDays = 60,
-}) => HabitFall(
+HabitFall fall(String habit) => HabitFall(
   habitId: habit,
   day: DateTime(2026, 3, 3),
   from: DateTime(2025, 12, 2),
-  before: before,
-  since: since,
-  sinceDays: sinceDays,
+  before: 3.6,
+  since: 1.5,
+  sinceDays: 60,
 );
 
 Payoff result(
