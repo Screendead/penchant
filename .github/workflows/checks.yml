@@ -12,13 +12,13 @@ on:
   workflow_call:
 permissions:
   contents: read
+concurrency:
+  # head_ref is empty outside pull_request, so calls from the deploy workflow never cancel each other.
+  group: checks-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  analyze_and_test:
+  static:
     runs-on: ubuntu-latest
-    concurrency:
-      # head_ref is empty outside pull_request, so calls from the deploy workflow never cancel each other.
-      group: checks-${{ github.head_ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,9 +32,28 @@ jobs:
         run: tools/health-days.test.sh
       - name: Analyze
         run: dart analyze --fatal-infos --fatal-warnings
-      - name: Test
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+      - name: Test (shard ${{ matrix.shard }} of 4)
         # A zone with daylight saving, so the day-arithmetic tests can fail.
         env:
           TZ: Europe/London
         # Render tools only write PNGs under RENDER_DIR; excluded, they are not compiled.
-        run: flutter test --exclude-tags render
+        run: flutter test --exclude-tags render --total-shards 4 --shard-index ${{ matrix.shard }}
+  # The one name branch rules and the deploy and release workflows wait on.
+  analyze_and_test:
+    needs: [static, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        run: test "${{ needs.static.result }}" = success && test "${{ needs.test.result }}" = success
