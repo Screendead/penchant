@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/body_load/body_load_settings.dart';
 import 'package:tracker/chapters/chapters_preview.dart';
 import 'package:tracker/mood/mood_health_settings.dart';
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/mood_prompt_settings.dart';
+import 'package:tracker/train/food/clock/eating_clock_preview.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 abstract final class PreviewCopy {
@@ -11,6 +13,10 @@ abstract final class PreviewCopy {
   static const String moodLabel = 'Mood';
   static const String moodBody =
       'Log how you feel on a wheel. Still being built, so it may change.';
+  static const String eatingClockLabel = 'When you eat';
+  static const String eatingClockBody =
+      'Your eating window and weekend shift, in Food’s Trends. Still being '
+      'built, so it may change.';
   static const String foot =
       'Features you can try before they are finished. On this device only.';
 }
@@ -42,9 +48,24 @@ List<Widget> previewSettingsRows(BuildContext context, WidgetRef ref) {
           ),
         ),
         if (on) ...moodHealthRows(ref),
+        MergeSemantics(
+          child: CardRow(
+            label: PreviewCopy.eatingClockLabel,
+            subtitle: PreviewCopy.eatingClockBody,
+            onTap: () => ref
+                .read(eatingClockPreviewProvider.notifier)
+                .set(!ref.read(eatingClockPreviewProvider)),
+            trailing: Switch.adaptive(
+              value: ref.watch(eatingClockPreviewProvider),
+              activeTrackColor: Theme.of(context).colorScheme.primary,
+              onChanged: ref.read(eatingClockPreviewProvider.notifier).set,
+            ),
+          ),
+        ),
         const ChaptersPreviewRow(),
       ],
     ),
+    ...bodyLoadPreviewRows(context, ref),
     const CardFoot(PreviewCopy.foot),
     if (on) ...moodPromptSettingsRows(context, ref),
   ];

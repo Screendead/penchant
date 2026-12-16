@@ -4,6 +4,9 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/body_load/body_load_band.dart';
+import 'package:tracker/body_load/body_load_day.dart';
+import 'package:tracker/body_load/body_load_line.dart';
 import 'package:tracker/ask/ask_from_siri.dart';
 import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/providers/show_day_provider.dart';
@@ -695,6 +698,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
           );
     final bool h24 = MediaQuery.alwaysUse24HourFormatOf(context);
+    final List<HabitLoad>? loads = ref.watch(bodyLoadTodayProvider);
     final TrainHome? training = ref.watch(trainHomeProvider).value;
     final TrainActions act = TrainActions(ref, context);
     final List<RimMark> rim = <RimMark>[
@@ -829,6 +833,13 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
                   onBeadTap: _openEntry,
                   shadeFromMinute: shadeFrom,
                   onSwipe: (int days) => _selectDay(addDays(day, days)),
+                  underlay: day == today && loads != null && loads.isNotEmpty
+                      ? BodyLoadBand(
+                          loads: loads,
+                          today: today,
+                          layout: ref.watch(bandLayoutProvider),
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -846,6 +857,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             ),
           ),
         DayLine(day: day),
+        if (day == today) const BodyLoadLines(),
         MoodDayLine(day: day),
         PendingDayNote(selectedDate: day),
         if (day == today) const LastNightLine(),
