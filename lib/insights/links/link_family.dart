@@ -6,6 +6,7 @@ import 'package:tracker/insights/insights_recorder.dart';
 import 'package:tracker/insights/links/body_links.dart';
 import 'package:tracker/insights/links/link.dart';
 import 'package:tracker/insights/links/mood_links.dart';
+import 'package:tracker/insights/links/mood_moments.dart';
 import 'package:tracker/insights/links/urge_links.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
@@ -20,6 +21,13 @@ const List<LinkTest> linkTests = <LinkTest>[
 
 /// The test called [id]; null for an id this build does not know (a report
 /// kept by a later one).
+/// Comparisons run and judged in the family, so every other link's
+/// false-discovery line is as it would be with them shown, but never put on
+/// the page, neither as a card nor among what is not shown. `mood.at.entry`
+/// stays here until its model corrects for prompts left unanswered (Jack,
+/// 2026-12-16).
+const Set<String> hiddenLinkTests = <String>{moodAtEntryId};
+
 LinkTest? linkTest(String id, {List<LinkTest> tests = linkTests}) {
   for (final LinkTest t in tests) {
     if (t.id == id) return t;

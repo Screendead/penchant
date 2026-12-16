@@ -350,6 +350,11 @@ one person either way no longer decides it; the bound is the same. Read the 1,00
 a comparison is at fault, and then fix the comparison (its design, never the bound or the line). The same file
 checks no two tests share an id.
 
+`mood.at.entry` is hidden from the page for now (Jack, 2026-12-16), until its model corrects for prompts left
+unanswered: it stays registered and judged, so the figures above and every other comparison's false-discovery line
+are as they were, and it is listed in `hiddenLinkTests` (`link_family.dart`), which `StreamsView` skips for cards and
+for what is not shown. Taking it out of the family instead would have moved every other comparison's line.
+
 `test/insights/links/link_cards_render_test.dart` draws the page from a made-up person with a link planted for each
 piece, through these comparisons, to PNGs.
 
