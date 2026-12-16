@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -82,6 +83,15 @@ void main() {
       await tester.pumpAndSettle();
     }
   }
+
+  Vice created(Write write) => Vice(
+    id: write.id,
+    name: write.fields['name']! as String,
+    unit: write.fields['unit']! as Unit,
+    ownerID: ownerID,
+    createdAt: Timestamp.now(),
+    archived: false,
+  );
 
   testWidgets('an empty list waits for the server before deciding', (
     WidgetTester tester,
@@ -191,6 +201,43 @@ void main() {
     expect(writes.writes.map((Write w) => w.fields['name']), <String>[
       'Coffee',
     ]);
+  });
+
+  testWidgets('the flow stays up once its habits arrive, and ends with a log', (
+    WidgetTester tester,
+  ) async {
+    await pumpHome(tester, initial: const <Vice>[]);
+    await tester.tap(find.text(OnboardingCopy.start));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coffee'));
+    await tester.pump();
+    await tester.tap(find.text(OnboardingCopy.continueWith(1)));
+    await tester.pumpAndSettle();
+
+    // The new habit reaches the list from the cache before the server says.
+    habits.add(<Vice>[created(writes.writes.single)]);
+    await tester.pumpAndSettle();
+    expect(find.text(OnboardingCopy.disclaimer), findsOneWidget);
+
+    await tester.tap(find.text(OnboardingCopy.acknowledge));
+    await tester.pumpAndSettle();
+    expect(find.text(OnboardingCopy.firstLogTitle), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More Coffee'));
+    await tester.pump();
+    expect(find.text(Unit.drink.label(2)), findsOneWidget);
+    await tester.tap(find.byKey(Onboarding.logKey('Coffee')));
+    await tester.pumpAndSettle();
+
+    final Write logged = writes.writes.last;
+    expect(logged.op, 'recordActivity');
+    expect(logged.fields['viceID'], writes.writes.first.id);
+    expect(logged.fields['quantity'], 2);
+
+    await tester.tap(find.text(OnboardingCopy.toToday));
+    await tester.pumpAndSettle();
+    expect(find.byType(Onboarding), findsNothing);
+    expect(find.byType(ViceTracker), findsOneWidget);
   });
 
   test('every preset has a unique name of 1 to 60', () {

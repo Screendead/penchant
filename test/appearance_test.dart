@@ -14,10 +14,10 @@ import 'package:tracker/settings.dart';
 
 import 'fake_account.dart';
 
-Widget _settingsApp({FakeExportShare? share}) => ProviderScope(
+Widget _settingsApp(FakeExportShare share) => ProviderScope(
   overrides: [
     accountProvider.overrideWithValue(FakeAccount()),
-    exportShareProvider.overrideWithValue(share ?? FakeExportShare()),
+    exportShareProvider.overrideWithValue(share),
     userProvider.overrideWith((ref) => Stream.value(null)),
     userProfileProvider.overrideWith((ref) => Stream.value(null)),
     packageInfoProvider.overrideWith(
@@ -29,14 +29,10 @@ Widget _settingsApp({FakeExportShare? share}) => ProviderScope(
       ),
     ),
   ],
-  child: Consumer(
-    builder: (BuildContext context, WidgetRef ref, _) => MaterialApp(
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
-      themeMode: ref.watch(appearanceProvider),
-      onGenerateRoute: generateRoute,
-      home: const Settings(),
-    ),
+  child: MaterialApp(
+    theme: appTheme(Brightness.light),
+    onGenerateRoute: generateRoute,
+    home: const Settings(),
   ),
 );
 
@@ -101,7 +97,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final FakeExportShare share = FakeExportShare();
-    await tester.pumpWidget(_settingsApp(share: share));
+    await tester.pumpWidget(_settingsApp(share));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Export my data'), 200);
 

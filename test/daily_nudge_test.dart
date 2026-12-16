@@ -2,14 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/insights/experiment.dart';
-import 'package:tracker/main.dart';
-import 'package:tracker/providers/package_info_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
@@ -114,19 +111,9 @@ Widget _app(_FakeScheduler scheduler) => ProviderScope(
   overrides: [
     nudgeSchedulerProvider.overrideWithValue(scheduler),
     userProvider.overrideWith((ref) => Stream.value(null)),
-    userProfileProvider.overrideWith((ref) => Stream.value(null)),
-    packageInfoProvider.overrideWith(
-      (ref) async => PackageInfo(
-        appName: 'Penchant',
-        packageName: 'penchant',
-        version: '0.2.0',
-        buildNumber: '212',
-      ),
-    ),
   ],
   child: MaterialApp(
     theme: appTheme(Brightness.light),
-    onGenerateRoute: generateRoute,
     home: const ReminderSettings(),
   ),
 );
