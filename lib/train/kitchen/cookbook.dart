@@ -1,4 +1,4 @@
-// The cookbook (docs/architecture/training.md, "The cookbook"): every recipe
+// The cookbook (docs/architecture/food-and-kitchen.md, "The cookbook"): every recipe
 // the coach's meal plans have held up to today, read from the plans already
 // stored. Nothing is kept for it.
 

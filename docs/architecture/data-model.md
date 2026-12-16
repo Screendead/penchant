@@ -159,7 +159,7 @@ both born sealed, plaintext `ownerID` and `createdAt` only, updates change `seal
 The coach's `coachState/{uid}` (one sealed file, plaintext `rev` raised by one on each write) and append-only
 `coachMessages` are in `docs/fitness/coach-contract.md`, "Storage". `meals` (the food log, updates change `sealed` alone,
 index as `urges`) and `coachPhotos` (never updated, read one by id) are born sealed in the file envelope with the same
-two plaintext fields; `docs/fitness/coach-food-photos.md`. `weighIns` (round 27, Jack, 2026-12-11; `training.md`,
+two plaintext fields; `docs/fitness/coach-food-photos.md`. `weighIns` (`food-and-kitchen.md`,
 Weigh-ins) is born sealed in the file envelope too, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an
 update changes `sealed` alone. Inside: the weigh-in's own time, kg (20 to 400, two places) and optional waist, neck and
 hips in cm (`lib/train/body/weigh_in.dart`, the only guard). `createdAt` stays as first written while an edit may move
@@ -226,7 +226,7 @@ queues offline (`coach-kitchen.md`, "Ticks").
 field envelope with plaintext `ownerID` and `createdAt` only (the device clock); an update changes `sealed` alone.
 Read by `ownerID` and a `createdAt` window newest first (index as `urges`).
 
-**Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
+**Food spend** (`food-and-kitchen.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
 file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:
 the shop's own time, the total (0.01 to 10,000, two places), an ISO 4217 currency code (a new shop takes the latest
 shop's, else the device region's, `deviceCurrency`), an optional shop name (60 characters) and note (200), and `via`,

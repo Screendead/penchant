@@ -388,22 +388,22 @@ Each item gives the doc's claim, then what the code does, with evidence.
 
 ### Training and the coach
 
-- `docs/fitness/contract.md` is wholly stale. It refers to a safety screen (`gate.dart`), pacing and stop-see-doctor
+- (fixed) `docs/fitness/contract.md` is wholly stale. It refers to a safety screen (`gate.dart`), pacing and stop-see-doctor
   verdicts, a paused state and `programmeWeeks(Track)`. None exist: the verdicts are carry on and drop back
   (`lib/train/plan.dart:17`), the state holds only week and lighter week (`plan.dart:19-25`), and
   `programmeWeeks()` takes no track (`lib/train/programme.dart:20`). Setup does not ask weight
   (`lib/train/train_setup.dart:219-257`).
-- `coach-contract.md:47`: the coach callable has 120 s. It has 360 s (`functions/index.js:443`).
-- `coach-contract.md:200-201` and `:428-429`: the player Start opens does not use the session engine or raise breaches
+- (fixed) `coach-contract.md:47`: the coach callable has 120 s. It has 360 s (`functions/index.js:443`).
+- (fixed) `coach-contract.md:200-201` and `:428-429`: the player Start opens does not use the session engine or raise breaches
   yet. It does (`lib/train/player/session_player.dart:161,221`; `lib/train/player/breach_flow.dart`). CLAUDE.md's
   Train paragraph repeats the claim.
-- `training.md:590` lists request capabilities only up to train10; the app sends train11 too
+- (fixed) `training.md:590` lists request capabilities only up to train10; the app sends train11 too
   (`lib/train/coach/turn.dart:42-53`). The same doc mentions train11 at line 663.
-- `coach-contract.md:646`: "about 110 questions". The bank has 112 (`lib/train/coach/intake_bank.dart`).
+- (fixed) `coach-contract.md:646`: "about 110 questions". The bank has 112 (`lib/train/coach/intake_bank.dart`).
 
 ### Food, kitchen and households
 
-- `training.md` (Food page): "Three views. Day, Trends, Saved foods". The Food place has six tabs: Day, Meals,
+- (fixed) `training.md` (Food page): "Three views. Day, Trends, Saved foods". The Food place has six tabs: Day, Meals,
   Kitchen, Spend, Trends, Saved foods (`lib/train/food/ui/food_page.dart:40-46`).
 - `coach-kitchen.md` (The coach in a household): buying level and budget "stay each person's own", and one household
   budget "is not built". The household shares food settings (`lib/train/kitchen/food_budget_provider.dart:17-23`;

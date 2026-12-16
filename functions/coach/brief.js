@@ -32,7 +32,7 @@ const train3 = (input) => (input.caps || []).includes('train3');
 const train4 = (input) => train3(input) && input.caps.includes('train4');
 // And creatine, which an older app's nutrients refuse (coach-food-photos.md, "Supplements").
 const train5 = (input) => train4(input) && input.caps.includes('train5');
-// And weigh-ins (the body block and log_weight; training.md, "Weigh-ins"), each intake answer's date,
+// And weigh-ins (the body block and log_weight; food-and-kitchen.md, "Weigh-ins"), each intake answer's date,
 // mark_stale and log_habit (coach-contract.md).
 const train6 = (input) => (input.caps || []).includes('train6');
 // And the kitchen and the week's meals (docs/fitness/coach-kitchen.md).
@@ -513,7 +513,7 @@ function spendWords(spend) {
   ]);
 }
 
-// Weigh-ins they logged and body fat, always an estimate (training.md,
+// Weigh-ins they logged and body fat, always an estimate (food-and-kitchen.md,
 // "Weigh-ins").
 function bodyWords(body, today) {
   if (body == null) return null;

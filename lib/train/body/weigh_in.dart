@@ -1,4 +1,4 @@
-// A dated weigh-in (docs/architecture/training.md, "Weigh-ins"): the body
+// A dated weigh-in (docs/architecture/food-and-kitchen.md, "Weigh-ins"): the body
 // weight and, optionally, the tape measurements the body-fat estimate reads.
 // The whole of it is the sealed content of one `weighIns` document; this file
 // is the only guard of what is inside.

@@ -1,4 +1,4 @@
-// "I had this" in the kitchen (docs/architecture/training.md, Kitchen): a
+// "I had this" in the kitchen (docs/architecture/food-and-kitchen.md, "I had this"): a
 // planned meal's recipe taken out of the kitchen and the meal marked
 // cooked, once, however many people log it; and Undo, which puts back what
 // was taken and unmarks it. Alone, the writes are plain ones that queue

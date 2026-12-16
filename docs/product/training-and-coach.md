@@ -619,7 +619,7 @@ Rules:
 
 **Shipped.** The intake is a long, optional questionnaire, one section to a page. It covers goals, history, health,
 body, activity, strength, diet, sleep, habits, schedule, kit, how hard to push, coaching style, motivation and how
-things are now. There are 112 questions in 15 sections. Every question can be skipped. "Save and finish later" keeps
+things are now. There are 120 questions in 15 sections. Every question can be skipped. "Save and finish later" keeps
 what was given. A last page lists every answer, with the "Let the coach run my plan" switch.
 
 Rules:

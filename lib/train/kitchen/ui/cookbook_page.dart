@@ -1,4 +1,4 @@
-// The cookbook (docs/architecture/training.md, "The cookbook"): every recipe
+// The cookbook (docs/architecture/food-and-kitchen.md, "The cookbook"): every recipe
 // the meal plans have held up to today, by meal, each opening as a recipe
 // with "Cook it again", which opens the coach prefilled.
 
