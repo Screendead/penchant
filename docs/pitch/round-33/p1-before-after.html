@@ -130,7 +130,7 @@
       const all = D.logs.filter((l) => l.span === 'now');
       const hi = all.filter((l) => D.days[l.day].coffee >= 3), lo = all.filter((l) => D.days[l.day].coffee < 3);
       const hi6 = hi.filter((l) => D.days[l.day].sleep >= 6), lo6 = lo.filter((l) => D.days[l.day].sleep >= 6);
-      h += `<div class="honest"><b>Hold sleep still.</b> On days with three or more coffees, ${U.pct(fs(hi), hi.length)}% of logs were Flat or Sadness (${fs(hi)} of ${hi.length}), against ${U.pct(fs(lo), lo.length)}% on other days. After nights of 6 hours or more only: ${U.pct(fs(hi6), hi6.length)}% (${fs(hi6)} of ${hi6.length}) against ${U.pct(fs(lo6), lo6.length)}%. Extra cups follow short nights; the drivers map makes this adjustment for every link.</div>`;
+      h += `<div class="honest"><b>Hold sleep still.</b> On days with three or more coffees, ${U.pct(fs(hi), hi.length)}% of logs were Flat or Sadness (${fs(hi)} of ${hi.length}), against ${U.pct(fs(lo), lo.length)}% on other days. After nights of 6 hours or more only: ${U.pct(fs(hi6), hi6.length)}% (${fs(hi6)} of ${hi6.length}) against ${U.pct(fs(lo6), lo6.length)}%. ${(() => { const raw = fs(hi) / Math.max(1, hi.length) - fs(lo) / Math.max(1, lo.length), adj = fs(hi6) / Math.max(1, hi6.length) - fs(lo6) / Math.max(1, lo6.length); return raw < 0.08 ? 'No real gap to explain yet. When one appears, this is the check that tells a habit from the short night before it.' : adj < raw / 2 ? 'The gap mostly goes: extra cups follow short nights.' : 'Here the gap holds even after good nights, so it may be more than sleep.'; })()} The drivers map makes this adjustment for every link.</div>`;
     }
     return h + honestAfter(D, evDays.length);
     function row(lbl, ls) {
@@ -140,7 +140,12 @@
   }
 
   function honest(D, k) {
-    return `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'Counts only. Most feelings have under 20 logs, so a band is wide and one odd week moves a bar. Treat a bar outside its band as something to watch, not a finding.' : 'Counts with a chance check. Strong, frequent pairs show (short nights before flat and sad logs); weaker ones sit inside the band. Nothing here says one thing caused another: the next stage\'s model, holding weekday and sleep fixed, is what grades a link.'} Self-started logs lean more unpleasant than asked ones, so feelings you log unprompted look worse than your average day.</div>`;
+    return `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'Counts only. Most feelings have under 20 logs, so a band is wide and one odd week moves a bar. Treat a bar outside its band as something to watch, not a finding.' : 'Counts with a chance check. Strong, frequent pairs show (short nights before flat and sad logs); weaker ones sit inside the band. Nothing here says one thing caused another: the next stage\'s model, holding weekday and sleep fixed, is what grades a link.'} ${selfNote(D)}</div>`;
+  }
+  function selfNote(D) {
+    const all = D.logs.filter((l) => l.span === 'now'), un = (ls) => U.pct(ls.filter((l) => ['flat', 'sadness', 'fear', 'anger'].includes(l.fam)).length, ls.length);
+    const s = all.filter((l) => !l.prompted), a = all.filter((l) => l.prompted);
+    return un(s) >= un(a) + 8 ? `Logs you start yourself lean unpleasant (${un(s)}% against ${un(a)}% when asked), so every feeling's counts carry some of that.` : `So far the logs you start yourself look like the asked ones (${un(s)}% unpleasant against ${un(a)}%).`;
   }
   function honestAfter(D, k) {
     return `<div class="honest"><b>What this can say after ${n} days.</b> ${n === 30 ? 'A few days of each habit: the mixes are shown, not judged.' : 'Enough for frequent habits to show a lean; a habit seen on fewer than 10 days stays a list of days.'} Mood is only known when you log, so a mix is of the logs you made, not of every hour.</div>`;

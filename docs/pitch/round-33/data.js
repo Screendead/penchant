@@ -314,7 +314,7 @@
   function logRow(l, mark) {
     const name = (l.word || famLabel(l.fam)) + (l.second ? ' and ' + (l.second.word || famLabel(l.second.fam)) : '');
     let note = l.note ? esc(l.note) : '';
-    if (note && mark) note = note.replace(new RegExp('\\b(' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')\\b', 'ig'), '<mark>$1</mark>');
+    if (note && mark) note = note.replace(new RegExp('\\b(' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')\\b', 'ig'), (m) => '<mark>' + m + '</mark>');
     return `<div class="logrow"><span class="t">${P.fmtTime(l.h)}</span>${dot(l.fam)}<span><b>${esc(name)}</b>${l.strength ? ` <span class="mu small">${'●'.repeat(l.strength)}${'○'.repeat(5 - l.strength)}</span>` : ''}<br><span class="mu small">${esc(how(l))}</span>${l.about.map((t) => `<span class="tag">${esc(aboutLabel(t))}</span>`).join('')}${note ? `<div class="note">“${note}”</div>` : ''}</span></div>`;
   }
   function sheet() {
@@ -334,7 +334,7 @@
   P.ui = { esc, famLabel, dot, habitName, aboutLabel, how, logRow, sheet, pct };
 })();
 
-// A stand-in for the stage 2 engine: one regression per link on daily values, weekday or weekend and the
+// A stand-in for the next stage's engine: one regression per link on daily values, weekday or weekend and the
 // thing's own yesterday held fixed, sleep too for links that run through it; Benjamini-Hochberg at 0.1 over
 // a family of 400 tests (the engine's size for about 21 grouped measures; the other tests stand in as nulls); "consistent" also needs the same sign in each half of the days. Its grades are illustrative.
 (function () {
