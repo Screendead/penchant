@@ -7,7 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/data/check_in.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/insights/daily_series.dart' as daily;
+import 'package:tracker/insights/daily_series.dart'
+    show DailyHabitSeries, daysFrom;
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/insights_timing.dart';
@@ -130,6 +135,85 @@ void main() {
         'comparisons',
         'families',
         'report',
+      ]) {
+        expect(
+          jsonEncode(onTrace[key]),
+          jsonEncode(offTrace[key]),
+          reason: key,
+        );
+      }
+    });
+  }
+
+  // The planted comparison above calls none of the page's machinery. The
+  // registered ones do (whatFollows, doseFollows, on series of their own), so
+  // this holds the page's family still against them: a result of theirs that
+  // reached the page's false-discovery step would move its line.
+  for (final int seed in <int>[11, 12]) {
+    test('every registered comparison leaves the page’s family as it '
+        'was, seed $seed', () {
+      final Random r = Random(seed);
+      final SyntheticPerson person = syntheticPerson(r);
+      final DailyHabitSeries habits = DailyHabitSeries.fromUses(person.uses);
+      final List<daily.DailyOutcome> outcomes = <daily.DailyOutcome>[
+        for (final DateTime d in daysFrom(
+          personStart,
+          addDays(person.through, 1),
+        ))
+          for (final (String id, double level, double afterWine)
+              in <(String, double, double)>[
+                (HealthMetric.sleepDeep.id, 70, -14),
+                (HealthMetric.restingHeartRate.id, 58, 4),
+                (HealthMetric.moodValence.id, 0.1, -0.3),
+              ])
+            daily.DailyOutcome(
+              date: d,
+              metricId: id,
+              value:
+                  level +
+                  level.abs() * 0.1 * r.nextDouble() +
+                  (habits.total('wine', addDays(d, -1)) > 0 ? afterWine : 0),
+            ),
+      ];
+      InsightsInput input(InsightStreams? s) => InsightsInput(
+        uses: person.uses,
+        outcomes: outcomes,
+        from: personStart,
+        through: addDays(person.through, 1),
+        checkIns: <CheckInAnswer>[
+          for (final CheckInMoment c in person.streams.checkIns)
+            (at: c.at, strength: c.strength),
+        ],
+        streams: s,
+      );
+      final List<DailyOutcome> health = <DailyOutcome>[
+        for (final daily.DailyOutcome o in outcomes)
+          DailyOutcome(o.date, o.metricId, o.value),
+      ];
+      final InsightsReport off = computeInsights(input(null));
+      final InsightsReport on = computeInsights(input(person.streams));
+      expect(off.findings, isNotEmpty);
+      expect(on.streams!.tested, greaterThan(20));
+
+      final Map<String, Object?> offJson = _reportJson(off, health);
+      final Map<String, Object?> onJson = _reportJson(on, health);
+      expect(offJson.remove('streams'), isNull);
+      expect(onJson.remove('streams'), isNotNull);
+      expect(jsonEncode(onJson), jsonEncode(offJson));
+
+      final Map<String, Object?> offTrace = _traceJson(input(null), linkTests);
+      final Map<String, Object?> onTrace = _traceJson(
+        input(person.streams),
+        linkTests,
+      );
+      expect(offTrace.containsKey('streams'), isFalse);
+      expect(onTrace.containsKey('streams'), isTrue);
+      for (final String key in <String>[
+        'falseDiscovery',
+        'comparisons',
+        'families',
+        'report',
+        'experiments',
       ]) {
         expect(
           jsonEncode(onTrace[key]),
