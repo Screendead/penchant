@@ -137,6 +137,11 @@ class FakeHealthSource implements HealthSource {
     return status;
   }
 
+  HealthRequestStatus workoutStatus = HealthRequestStatus.unnecessary;
+
+  @override
+  Future<HealthRequestStatus> workoutReadStatus() async => workoutStatus;
+
   @override
   Future<bool> requestAuthorization() async {
     authorizationRequests++;
