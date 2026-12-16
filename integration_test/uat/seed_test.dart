@@ -35,6 +35,7 @@ import 'package:tracker/main.dart' as app;
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/reminder/check_ins.dart';
+import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/train/food/clock/eating_clock_preview.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
@@ -120,6 +121,13 @@ void main() {
       // schedule them as turnOn would.
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setBool(CheckIns.enabledKey, true);
+    }
+    if (persona.dailyReminder) {
+      // Saved as Settings › Reminder saves it; like check-ins, the next
+      // launch schedules it.
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(DailyNudge.enabledKey, true);
+      await prefs.setInt(DailyNudge.minutesKey, 21 * 60);
     }
 
     final DateTime now = DateTime.now();

@@ -10,6 +10,7 @@ import 'dart:math';
 import 'package:tracker/data/category.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/habit_strength.dart';
+import 'package:tracker/data/limits.dart';
 import 'package:tracker/data/trigger_tree.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/mood/vocabulary.dart';
@@ -124,6 +125,7 @@ class UatPersona {
     this.habits = const <UatHabit>[],
     this.previews = const <UatPreview>{},
     this.checkIns = false,
+    this.dailyReminder = false,
     this.account = true,
     this.journal,
   });
@@ -134,6 +136,9 @@ class UatPersona {
 
   /// Random check-ins switched on, as Settings would.
   final bool checkIns;
+
+  /// Settings › Reminder's daily nudge switched on, at 21:00.
+  final bool dailyReminder;
 
   /// False for a persona who signs up herself during the test.
   final bool account;
@@ -216,6 +221,33 @@ const String _tired = 'body/tired';
 const String _bored = 'feeling/bored';
 const String _alone = 'social/alone';
 const String _done = 'work/done';
+const String _partner = 'social/partner';
+const String _kids = 'social/kids';
+const String _noSleep = 'body/no-sleep';
+const String _exercise = 'body/exercise';
+const String _scrolling = 'doing/scrolling';
+const String _deadline = 'work/deadline';
+
+const UatHabit _vape = UatHabit('Vape', Unit.puff, ViceCategory.nicotine);
+const UatHabit _run = UatHabit('Run', Unit.minute, ViceCategory.other);
+const UatHabit _takeaway = UatHabit('Takeaway', Unit.item, ViceCategory.food);
+const UatHabit _socialMedia = UatHabit(
+  'Social media',
+  Unit.minute,
+  ViceCategory.other,
+);
+const UatHabit _whisky = UatHabit(
+  'Whisky',
+  Unit.drink,
+  ViceCategory.alcohol,
+  unitLabel: 'drams',
+  unitSingular: 'dram',
+  strength: HabitStrength.alcohol(
+    unit: StrengthUnit.ukUnit,
+    servingMl: 35,
+    abv: 40,
+  ),
+);
 
 final List<UatPersona> uatPersonas = <UatPersona>[
   UatPersona(
@@ -545,6 +577,250 @@ final List<UatPersona> uatPersonas = <UatPersona>[
       }
     }),
   ),
+  // Low motivation: installed it because his partner asked; logs now and
+  // then, on no pattern.
+  UatPersona(
+    'kev',
+    habits: const <UatHabit>[
+      UatHabit(
+        'Energy drinks',
+        Unit.drink,
+        ViceCategory.caffeine,
+        unitLabel: 'cans',
+        unitSingular: 'can',
+        strength: HabitStrength.caffeine(caffeineMg: 160),
+      ),
+      _vape,
+    ],
+    journal: (UatGen g) => g.days(10, (DateTime day, int ago) {
+      if (g.chance(0.4)) {
+        g.times('Energy drinks', day, 1 + g.n(2), from: 9, to: 23);
+      }
+      if (g.chance(0.3)) {
+        g.once('Vape', day, 10, 24, quantity: 5 + g.n(30));
+      }
+    }),
+  ),
+  UatPersona(
+    'sue',
+    habits: const <UatHabit>[_wine, _beer],
+    journal: (UatGen g) => g.days(90, (DateTime day, int ago) {
+      // Steady for two months, then rising over the last month.
+      final double rise = ago < 30 ? 1 + (30 - ago) / 30 : 1;
+      final bool weekend = day.weekday >= DateTime.friday;
+      g.times(
+        'Wine',
+        day,
+        g.around((weekend ? 1.8 : 0.7) * rise),
+        from: 17,
+        to: 23,
+      );
+      g.times(
+        'Beer',
+        day,
+        g.around((weekend ? 0.6 : 0.1) * rise),
+        from: 17,
+        to: 22,
+      );
+    }),
+  ),
+  UatPersona(
+    'raj',
+    habits: const <UatHabit>[_coffee, _beer, _run],
+    journal: (UatGen g) => g.days(200, (DateTime day, int ago) {
+      final bool weekend = day.weekday >= DateTime.saturday;
+      g.times(
+        'Coffee',
+        day,
+        g.around(weekend ? 2 : 3.5),
+        from: 6.5,
+        to: 16,
+        triggers: () => g.maybe(0.1, <String>[_deadline, _tired, _longDay]),
+      );
+      g.times(
+        'Beer',
+        day,
+        g.around(weekend ? 1.8 : 0.4),
+        from: 18,
+        to: 23,
+        triggers: () => g.maybe(0.15, <String>[_friends, _done]),
+      );
+      if (g.chance(weekend ? 0.6 : 0.15)) {
+        g.once('Run', day, 6, 9, quantity: 25 + g.n(40));
+      }
+    }),
+  ),
+  UatPersona(
+    'bev',
+    habits: const <UatHabit>[_wine],
+    journal: (UatGen g) => g.days(60, (DateTime day, int ago) {
+      final bool weekend = day.weekday >= DateTime.friday;
+      g.times('Wine', day, g.around(weekend ? 2.5 : 1.2), from: 18, to: 23);
+    }),
+  ),
+  UatPersona(
+    'liam',
+    habits: const <UatHabit>[_takeaway, _beer],
+    journal: (UatGen g) => g.days(21, (DateTime day, int ago) {
+      final bool weekend = day.weekday >= DateTime.friday;
+      g.times('Beer', day, g.around(weekend ? 3 : 1), from: 18, to: 24);
+      if (g.chance(0.3)) g.meal(day, 13, 1, _lunches);
+      if (g.chance(0.75)) {
+        g.once('Takeaway', day, 19, 22);
+        g.meal(day, 20.5, 1.2, _takeaways);
+      } else {
+        g.meal(day, 19.5, 1, _dinners);
+      }
+    }),
+  ),
+  UatPersona(
+    'ines',
+    habits: const <UatHabit>[_wine, _coffee],
+    previews: const <UatPreview>{UatPreview.mood},
+    journal: (UatGen g) => g.days(45, (DateTime day, int ago) {
+      g.times('Coffee', day, g.around(2), from: 7, to: 15);
+      final bool weekend = day.weekday >= DateTime.friday;
+      final int wine = g.times(
+        'Wine',
+        day,
+        g.around(weekend ? 2 : 0.5),
+        from: 18,
+        to: 23,
+      );
+      // Sparse: she opens the wheel some days only.
+      if (ago < 10 && g.chance(0.45)) g.moods(day, low: wine >= 2, perDay: 1);
+    }),
+  ),
+  // Check-ins and the daily reminder both on: notifications have been
+  // bothering him.
+  UatPersona(
+    'pat',
+    habits: const <UatHabit>[_whisky],
+    checkIns: true,
+    dailyReminder: true,
+    journal: (UatGen g) => g.days(120, (DateTime day, int ago) {
+      g.times('Whisky', day, g.around(1.6), from: 19, to: 23);
+      if (ago < 21 && g.chance(0.35)) g.checkIn(day, g.n(6));
+    }),
+  ),
+  UatPersona(
+    'rosa',
+    habits: const <UatHabit>[_coffee, _wine, _run, _socialMedia],
+    journal: (UatGen g) => g.days(240, (DateTime day, int ago) {
+      final bool weekend = day.weekday >= DateTime.saturday;
+      final bool badNight = g.chance(0.25);
+      final bool workStress = !weekend && g.chance(0.3);
+      final bool ran = g.chance(weekend ? 0.6 : 0.3);
+      g.times(
+        'Coffee',
+        day,
+        g.around(badNight ? 3.5 : 2),
+        from: 6.5,
+        to: 15,
+        triggers: () => badNight ? <String>[_noSleep] : const <String>[],
+      );
+      g.times(
+        'Wine',
+        day,
+        g.around(workStress ? 2 : (weekend ? 1.5 : 0.4)),
+        from: 19,
+        to: 23,
+        triggers: () => <String>[
+          if (workStress) _stressed,
+          if (weekend && g.chance(0.5)) _partner,
+        ],
+      );
+      if (ran) g.once('Run', day, 6, 8, quantity: 20 + g.n(50));
+      g.times(
+        'Social media',
+        day,
+        g.around(3),
+        from: 7,
+        to: 23,
+        quantity: () => 5 + g.n(30),
+        triggers: () => g.maybe(0.2, <String>[_bored, _scrolling]),
+      );
+      if (g.chance(0.85)) {
+        g.note(
+          day,
+          g.rosaNote(
+            badNight: badNight,
+            workStress: workStress,
+            ran: ran,
+            weekend: weekend,
+          ),
+          <String>[
+            if (badNight) _noSleep,
+            if (workStress) _stressed,
+            if (ran) _exercise,
+            if (weekend && g.chance(0.4)) _kids,
+          ],
+        );
+      }
+    }),
+  ),
+  UatPersona(
+    'ben',
+    habits: const <UatHabit>[_coffee, _beer, _wine, _cigarettes, _walks],
+    journal: (UatGen g) => g.days(365, (DateTime day, int ago) {
+      final bool weekend = day.weekday >= DateTime.friday;
+      g.times('Coffee', day, g.around(2.5), from: 7, to: 15);
+      g.times(
+        'Beer',
+        day,
+        g.around(weekend ? 2.5 : 0.5),
+        from: 17,
+        to: 23,
+        triggers: () => g.maybe(0.2, <String>[_friends, _done]),
+      );
+      g.times('Wine', day, g.around(weekend ? 0.8 : 0.3), from: 18, to: 23);
+      g.times('Cigarettes', day, g.around(weekend ? 6 : 4), from: 8, to: 23);
+      if (g.chance(0.35)) g.once('Walks', day, 8, 18, quantity: 20 + g.n(40));
+      if (g.chance(0.08)) {
+        g.note(
+          day,
+          g.pick(<String>[
+            'Back ached all day.',
+            'Grandkids round for lunch.',
+            'Long walk by the river.',
+            'Quiet one, read most of the afternoon.',
+            'Darts night at the club.',
+          ]),
+        );
+      }
+    }),
+  ),
+  UatPersona(
+    'zoe',
+    habits: const <UatHabit>[_coffee, _cigarettes, _socialMedia],
+    journal: (UatGen g) => g.days(20, (DateTime day, int ago) {
+      g.times('Coffee', day, g.around(2), from: 9, to: 17);
+      g.times(
+        'Cigarettes',
+        day,
+        g.around(6),
+        from: 10,
+        to: 24,
+        triggers: () => g.maybe(0.2, <String>[_stressed, _friends, _bored]),
+      );
+      g.times(
+        'Social media',
+        day,
+        g.around(6),
+        from: 8,
+        to: 24,
+        quantity: () => 10 + g.n(50),
+      );
+    }),
+  ),
+];
+
+const List<List<UatMealItem>> _takeaways = <List<UatMealItem>>[
+  <UatMealItem>[UatMealItem('Pizza', 1100, 45)],
+  <UatMealItem>[UatMealItem('Burger and fries', 1000, 38)],
+  <UatMealItem>[UatMealItem('Chicken curry and naan', 1200, 48)],
+  <UatMealItem>[UatMealItem('Kebab', 900, 40)],
+  <UatMealItem>[UatMealItem('Noodles', 800, 28)],
 ];
 
 const List<List<UatMealItem>> _breakfasts = <List<UatMealItem>>[
@@ -701,6 +977,59 @@ class UatGen {
   void checkIn(DateTime day, int strength) =>
       out.checkIns.add(UatCheckIn(_at(day, _hour(10, 21)), strength));
 
+  // A few sentences about the day, on her usual topics.
+  String rosaNote({
+    required bool badNight,
+    required bool workStress,
+    required bool ran,
+    required bool weekend,
+  }) {
+    final List<String> parts = <String>[
+      if (badNight)
+        pick(<String>[
+          'Slept badly, the baby monitor went off twice.',
+          'Awake at 4 again and could not drop off.',
+          'Rubbish night, too hot.',
+        ])
+      else if (chance(0.4))
+        pick(<String>['Slept well for once.', 'Decent eight hours.']),
+      if (workStress)
+        pick(<String>[
+          'Work was relentless, the quarterly review is next week.',
+          'Two hours of meetings that could have been an email.',
+          'My manager changed the brief again at five.',
+        ])
+      else if (!weekend && chance(0.5))
+        pick(<String>[
+          'Work was fine, got the report out.',
+          'Quiet day at work.',
+          'Good one-to-one with my manager.',
+        ]),
+      if (ran)
+        pick(<String>[
+          'Ran before breakfast and felt great after.',
+          'Slow run, legs heavy.',
+          'Parkrun with the club, new best time.',
+        ]),
+      if (chance(0.5))
+        pick(<String>[
+          'Kids were wild at bedtime.',
+          'School run chaos, forgot the PE kit.',
+          'Took the kids to the park after school.',
+          'Homework battles with the eldest.',
+        ]),
+      if (chance(0.4))
+        pick(<String>[
+          'Nice evening with my partner, cooked together.',
+          'Bit of a row with my partner about money.',
+          'Partner away for work, long evening alone.',
+          'Watched a film together on the sofa.',
+        ]),
+    ];
+    if (parts.isEmpty) parts.add('Ordinary day.');
+    return parts.join(' ');
+  }
+
   // An unknown trigger path or mood word reads as absent without an error,
   // so a typo here would silently thin the persona.
   void validate(UatPersona p) {
@@ -710,6 +1039,9 @@ class UatGen {
     for (final UatEntry e in out.entries) {
       if (!habits.contains(e.habit)) throw StateError('no habit ${e.habit}');
       if (e.at.isAfter(now)) throw StateError('${e.habit} after now');
+    }
+    for (final UatDayNote n in out.dayNotes) {
+      if (n.text.length > maxDayNoteLength) throw StateError('note too long');
     }
     for (final String t in <String>[
       for (final UatEntry e in out.entries) ...e.triggers,
