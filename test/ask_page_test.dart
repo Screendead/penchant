@@ -236,7 +236,9 @@ void main() {
       expect(inv.requests, isEmpty);
     });
 
-    testWidgets('on Yes, runs the steps here and shows the checked finding', (WidgetTester tester) async {
+    testWidgets('on Yes, runs the steps here and shows the checked finding', (
+      WidgetTester tester,
+    ) async {
       final FakeInvestigator inv = FakeInvestigator(<InvestigationStep>[
         more(),
         const Finding(

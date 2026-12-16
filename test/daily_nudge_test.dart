@@ -110,27 +110,26 @@ final Finder _heavySwitch = find.descendant(
   matching: find.byType(Switch),
 );
 
-Widget _app(_FakeScheduler scheduler) =>
-    ProviderScope(
-      overrides: [
-        nudgeSchedulerProvider.overrideWithValue(scheduler),
-        userProvider.overrideWith((ref) => Stream.value(null)),
-        userProfileProvider.overrideWith((ref) => Stream.value(null)),
-        packageInfoProvider.overrideWith(
-          (ref) async => PackageInfo(
-            appName: 'Penchant',
-            packageName: 'penchant',
-            version: '0.2.0',
-            buildNumber: '212',
-          ),
-        ),
-      ],
-      child: MaterialApp(
-        theme: appTheme(Brightness.light),
-        onGenerateRoute: generateRoute,
-        home: const ReminderSettings(),
+Widget _app(_FakeScheduler scheduler) => ProviderScope(
+  overrides: [
+    nudgeSchedulerProvider.overrideWithValue(scheduler),
+    userProvider.overrideWith((ref) => Stream.value(null)),
+    userProfileProvider.overrideWith((ref) => Stream.value(null)),
+    packageInfoProvider.overrideWith(
+      (ref) async => PackageInfo(
+        appName: 'Penchant',
+        packageName: 'penchant',
+        version: '0.2.0',
+        buildNumber: '212',
       ),
-    );
+    ),
+  ],
+  child: MaterialApp(
+    theme: appTheme(Brightness.light),
+    onGenerateRoute: generateRoute,
+    home: const ReminderSettings(),
+  ),
+);
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));

@@ -1,6 +1,4 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/ask/ask_answer.dart';
 import 'package:tracker/ask/ask_chart.dart';
@@ -21,11 +19,7 @@ AskRows _months(List<String> months, [List<Object?>? values]) => AskRows(
   ],
 );
 
-Future<void> _pump(
-  WidgetTester tester,
-  AskChartSpec spec,
-  AskRows rows,
-) async {
+Future<void> _pump(WidgetTester tester, AskChartSpec spec, AskRows rows) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: appTheme(Brightness.light),

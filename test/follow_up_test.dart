@@ -479,9 +479,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('its answer is saved with the note', (
-      tester,
-    ) async {
+    testWidgets('its answer is saved with the note', (tester) async {
       await open(tester, reader: _Reader(_question));
       await tester.enterText(find.byKey(DayNoteSheet.fieldKey), _note);
       await tap(tester, NotePanels.nextKey);
