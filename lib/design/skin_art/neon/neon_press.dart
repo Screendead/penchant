@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
-import 'package:flutter/services.dart';
 import 'package:tracker/design/skin_art/neon/neon_palette.dart';
 import 'package:tracker/design/skin_art/neon/neon_tube.dart';
 
@@ -54,13 +53,6 @@ double neonPressScale(double t, {bool reduceMotion = false}) {
     return 1;
   }
   return 1 - 0.03 * math.sin(math.pi * t / 0.3);
-}
-
-/// Two quick buzzes, as the tube flickers.
-Future<void> neonBuzz() async {
-  await HapticFeedback.lightImpact();
-  await Future<void>.delayed(const Duration(milliseconds: 55));
-  await HapticFeedback.lightImpact();
 }
 
 const List<Color> _rgb = <Color>[

@@ -40,7 +40,6 @@ abstract final class LavaTextures {
   static ui.Image get sprites => _sprites ??= _bakeSprites();
   static const Rect blobSprite = Rect.fromLTWH(0, 0, 128, 128);
   static const Rect emberSprite = Rect.fromLTWH(128, 0, 32, 32);
-  static const Rect flakeSprite = Rect.fromLTWH(160, 0, 32, 32);
 
   /// Basalt, tiling every 112 pt, in local coordinates.
   static ui.ImageShader get crust => _crustShader ??= ui.ImageShader(
@@ -207,18 +206,8 @@ abstract final class LavaTextures {
       <double>[0, 0.14, 0.32, 0.6, 1],
       <double>[1, 0.85, 0.32, 0.08, 0],
     );
-    // A crisp, irregular ash flake.
-    final Path flake = Path()
-      ..moveTo(176, 5)
-      ..lineTo(187, 12)
-      ..lineTo(185, 24)
-      ..lineTo(172, 27)
-      ..lineTo(164, 17)
-      ..lineTo(168, 8)
-      ..close();
-    c.drawPath(flake, Paint()..color = const Color(0xFFFFFFFF));
     final ui.Picture pic = rec.endRecording();
-    final ui.Image img = pic.toImageSync(192, 128);
+    final ui.Image img = pic.toImageSync(160, 128);
     pic.dispose();
     return img;
   }
