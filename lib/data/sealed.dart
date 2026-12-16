@@ -94,6 +94,7 @@ const List<String> moodContentFields = <String>[
   'odds',
   'activity',
   'vocab',
+  'note',
   'zone',
 ];
 

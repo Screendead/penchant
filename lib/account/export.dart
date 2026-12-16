@@ -650,6 +650,7 @@ const List<String> moodsCsvHeader = <String>[
   'entry_id',
   'vocabulary',
   'time_zone',
+  'note',
 ];
 
 // One row per mood log or unanswered prompt, oldest first, ids as stored and
@@ -703,6 +704,7 @@ String exportMoodsCsv(AccountData data) {
         log?.activityID,
         log?.vocab,
         content?.zone,
+        log?.note,
       ]),
     );
   }

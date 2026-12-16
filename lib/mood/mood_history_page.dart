@@ -16,6 +16,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/mood/mood_counts.dart';
 import 'package:tracker/mood/mood_display.dart';
+import 'package:tracker/mood/mood_journal_page.dart';
 import 'package:tracker/mood/mood_log_sheet.dart';
 import 'package:tracker/mood/mood_marks.dart';
 import 'package:tracker/mood/mood_preview.dart';
@@ -70,6 +71,12 @@ class MoodHistoryPage extends ConsumerStatefulWidget {
   static const String offTitle = 'Mood is off on this device';
   static const String offBody = 'Turn it on in Settings, under Preview.';
   static const String unsynced = 'Not yet synced';
+  static const String journalNone =
+      'Add a note to a feeling to read it back here.';
+
+  static String journalCount(int notes) =>
+      '${formatCount(notes)} ${pluralWord(notes, one: 'note', other: 'notes')} '
+      'in the last $days days';
 
   static String beforeEntries(int withFeelings, int entries) =>
       'Before ${formatCount(withFeelings)} of ${formatCount(entries)} '
@@ -176,6 +183,21 @@ class _MoodHistoryPageState extends ConsumerState<MoodHistoryPage> {
                       today: today,
                       focus: focus,
                       onDay: _show,
+                    ),
+                  ],
+                ),
+                DialCard(
+                  children: <Widget>[
+                    CardRow(
+                      label: MoodJournalPage.title,
+                      subtitle: switch (logs
+                          .where((Mood m) => m.log?.note != null)
+                          .length) {
+                        0 => MoodHistoryPage.journalNone,
+                        final int n => MoodHistoryPage.journalCount(n),
+                      },
+                      glyph: DialGlyph.right,
+                      onTap: () => MoodJournalPage.open(context),
                     ),
                   ],
                 ),
@@ -672,6 +694,18 @@ class _LogRow extends ConsumerWidget {
                     if (detail.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 3),
                       Text(detail, style: moodMuted(context)),
+                    ],
+                    if (log?.note case final String note) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        note,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: DialTypeScale.bodyS.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          height: 1.4,
+                        ),
+                      ),
                     ],
                   ],
                 ),

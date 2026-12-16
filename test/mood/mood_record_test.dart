@@ -46,6 +46,7 @@ void main() {
       'training',
     ]);
     expect(moodHabitTag('v1'), 'habit:v1');
+    expect(moodNoteField, 'note');
     expect(moodContentFields, <String>[
       'kind',
       'feelings',
@@ -60,6 +61,7 @@ void main() {
       'odds',
       'activity',
       'vocab',
+      'note',
       'zone',
     ]);
     expect(contentFields['moods'], moodContentFields);
@@ -100,6 +102,7 @@ void main() {
     promptedAt: asked,
     odds: 0.25,
     activityID: 'a1',
+    note: 'Deadline moved, "again".\nBetter after lunch.',
     zone: 'Europe/London',
   );
 
@@ -308,6 +311,9 @@ void main() {
       contains(',late,log,"Anxious, very and Tired",fear,anxious,4,0.25,0.5,'),
     );
     expect(lines[3], contains(',work; habit:v1,checkIn,true,checkIn,'));
+    // The note is the last column, quoted, its line break kept.
+    expect(lines[3], endsWith(',Europe/London,"Deadline moved, ""again"".'));
+    expect(lines[4].trim(), 'Better after lunch."');
     expect(
       exportFiles(
         data,

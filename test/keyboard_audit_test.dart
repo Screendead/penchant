@@ -102,6 +102,13 @@ import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
 import 'package:tracker/widgets/urge_note_fields.dart';
 
+import 'package:tracker/data/mood.dart';
+import 'package:tracker/mood/mood_journal_page.dart';
+import 'package:tracker/mood/mood_log_sheet.dart';
+import 'package:tracker/mood/mood_note_field.dart';
+import 'package:tracker/mood/mood_preview.dart';
+import 'package:tracker/mood/mood_sheet.dart';
+import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/diagnostics/console/console_card.dart';
 import 'package:tracker/diagnostics/diagnostics_page.dart';
 
@@ -622,6 +629,72 @@ void main() {
         action: find.byKey(NotePanels.doneKey),
       ),
     );
+  });
+
+  testWidgets('a mood log\'s note, and the journal\'s search', (
+    WidgetTester tester,
+  ) async {
+    final Mood noted = Mood(
+      id: 'm1',
+      ownerID: ownerID,
+      createdAt: Timestamp.fromDate(_now.subtract(const Duration(hours: 2))),
+      content: const MoodLog(
+        feelings: <MoodFeeling>[
+          MoodFeeling(family: 'fear', strength: 3, word: 'anxious'),
+        ],
+        about: <String>['work'],
+        note: 'The deadline moved again.',
+      ),
+    );
+    List<Override> overrides() => <Override>[
+      ..._entryOverrides(),
+      moodRecordsProvider.overrideWith(
+        (Ref ref, MoodWindow w) => AsyncData<List<Mood>>(<Mood>[noted]),
+      ),
+    ];
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      MoodPreview.enabledKey: true,
+    });
+    await withClock(Clock.fixed(_now), () async {
+      _report(<String>[
+        ...await _audit(
+          tester,
+          surface: 'the mood wheel',
+          open: (WidgetTester t) =>
+              _openRoute(t, overrides(), (BuildContext c) => showMoodSheet(c)),
+          fields: <_Field>[
+            _Field('note', _plain(find.byKey(MoodNoteField.fieldKey))),
+          ],
+          action: find.byKey(MoodSheet.doneKey),
+        ),
+        ...await _audit(
+          tester,
+          surface: 'a mood log',
+          open: (WidgetTester t) => _openRoute(
+            t,
+            overrides(),
+            (BuildContext c) => MoodLogSheet.show(c, noted),
+          ),
+          fields: <_Field>[
+            _Field('note', _plain(find.byKey(MoodNoteField.fieldKey))),
+          ],
+          action: find.byKey(MoodLogSheet.saveKey),
+        ),
+        ...await _audit(
+          tester,
+          surface: 'the mood journal',
+          open: (WidgetTester t) => _openRoute(
+            t,
+            overrides(),
+            (BuildContext c) => MoodJournalPage.open(c),
+          ),
+          fields: <_Field>[
+            _Field('search', _plain(find.byKey(MoodJournalPage.searchKey))),
+          ],
+          action: find.text('The deadline moved again.'),
+        ),
+      ]);
+    });
   });
 
   testWidgets('place sheet', (WidgetTester tester) async {

@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tracker/data/activity_content.dart' show readZone, zoneField;
 import 'package:tracker/data/day_note.dart' show dayKey, dayKeyPattern;
 import 'package:tracker/data/json_fields.dart';
+import 'package:tracker/data/limits.dart'
+    show maxDayNoteLength, sealedLengthError;
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/mood/vocabulary.dart' show moodVocabularyVersion;
 
@@ -32,6 +34,7 @@ const String moodPromptedAtField = 'promptedAt';
 const String moodOddsField = 'odds';
 const String moodActivityField = 'activity';
 const String moodVocabField = 'vocab';
+const String moodNoteField = 'note';
 
 const String feelingFamilyField = 'family';
 const String feelingStrengthField = 'strength';
@@ -51,6 +54,28 @@ const int maxMoodAbout = 12;
 
 /// Longest id stored for a family, word or about tag.
 const int maxMoodIdLength = 60;
+
+/// Longest note the sheets take, in UTF-16 units, as a day note's. Multi-byte
+/// or escaped text can still overflow the envelope: [moodNoteError].
+const int maxMoodNoteLength = maxDayNoteLength;
+
+const String moodNoteTooLong =
+    'The note is too long to save with these feelings. Shorten it.';
+
+/// Why [log] cannot be saved with its note, or null. Sealed, so this is the
+/// note's only guard.
+String? moodNoteError(MoodLog log) {
+  if ((log.note?.length ?? 0) > maxMoodNoteLength) {
+    return 'Use $maxMoodNoteLength characters or fewer';
+  }
+  return sealedLengthError(log.encodedLength, tooLong: moodNoteTooLong);
+}
+
+/// [text] as a log stores it: trimmed, and null when nothing is left.
+String? moodNoteOf(String text) {
+  final String trimmed = text.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
 
 /// The fixed about tags, in the order the sheet offers them. A habit is
 /// `habit:<vice id>` ([moodHabitTag]).
@@ -260,6 +285,7 @@ const Set<String> _known = <String>{
   moodOddsField,
   moodActivityField,
   moodVocabField,
+  moodNoteField,
   zoneField,
 };
 
@@ -295,6 +321,7 @@ final class MoodLog extends MoodContent {
     this.activityID,
     this.vocab = moodVocabularyVersion,
     this.laterFeelings = const <Object?>[],
+    this.note,
     super.zone,
     super.rest,
   });
@@ -304,6 +331,7 @@ final class MoodLog extends MoodContent {
     final Object? about = c[moodAboutField];
     final Object? day = c[moodDayField];
     final Object? vocab = c[moodVocabField];
+    final Object? note = c[moodNoteField];
     return MoodLog(
       feelings: <MoodFeeling>[
         if (feelings is List)
@@ -327,6 +355,9 @@ final class MoodLog extends MoodContent {
       laterFeelings: feelings is List
           ? feelings.skip(maxMoodFeelings).toList()
           : const <Object?>[],
+      // Kept whole whatever its length: cut here, a reseal would lose what a
+      // later build allowed.
+      note: note is String && note.trim().isNotEmpty ? note : null,
       zone: readZone(c[zoneField]),
       rest: rest,
     );
@@ -368,6 +399,10 @@ final class MoodLog extends MoodContent {
   /// were until the feelings are changed here.
   final List<Object?> laterFeelings;
 
+  /// What was going on, in the person's own words, to read later. Never sent
+  /// anywhere: not to the coach, Ask, the Analyst, the letter or Health.
+  final String? note;
+
   /// A log names something: a feeling or "can't say".
   bool get answered => cantSay || feelings.isNotEmpty;
 
@@ -377,6 +412,7 @@ final class MoodLog extends MoodContent {
     MoodSpan? span,
     String? Function()? day,
     List<String>? about,
+    String? Function()? note,
   }) => MoodLog(
     feelings: feelings ?? this.feelings,
     cantSay: cantSay ?? this.cantSay,
@@ -393,6 +429,7 @@ final class MoodLog extends MoodContent {
     laterFeelings: feelings == null && cantSay != true
         ? laterFeelings
         : const <Object?>[],
+    note: note == null ? this.note : note(),
     zone: zone,
     rest: span == null
         ? rest
@@ -413,6 +450,7 @@ final class MoodLog extends MoodContent {
     activityID: activityID,
     vocab: vocab,
     laterFeelings: laterFeelings,
+    note: note,
     zone: zone,
     rest: rest,
   );
@@ -437,6 +475,7 @@ final class MoodLog extends MoodContent {
     moodOddsField: ?odds,
     moodActivityField: ?activityID,
     moodVocabField: vocab,
+    moodNoteField: ?note,
     zoneField: ?zone,
     ...rest,
   };

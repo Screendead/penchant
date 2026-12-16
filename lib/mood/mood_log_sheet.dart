@@ -10,6 +10,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/mood/mood_display.dart';
 import 'package:tracker/mood/mood_marks.dart';
+import 'package:tracker/mood/mood_note_field.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/mood/mood_writes.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
@@ -18,7 +19,7 @@ import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
 
 /// One mood log, to read and change: each feeling's word and strength, what it
-/// was about; Delete with Undo.
+/// was about, its note; Delete with Undo.
 class MoodLogSheet extends ConsumerStatefulWidget {
   const MoodLogSheet({super.key, required this.mood, this.canDelete = true});
 
@@ -29,6 +30,7 @@ class MoodLogSheet extends ConsumerStatefulWidget {
   static const String wordLabel = 'Word';
   static const String strengthLabel = 'How strong';
   static const String aboutLabel = 'What it was about';
+  static const String noteLabel = 'Note';
   static const String moreWords = 'More words';
   static const String saveLabel = 'Save';
   static const String deleteLabel = 'Delete';
@@ -74,6 +76,9 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
     ...?widget.mood.log?.feelings,
   ];
   late List<String> _about = <String>[...?widget.mood.log?.about];
+  late final TextEditingController _note = TextEditingController(
+    text: widget.mood.log?.note,
+  );
   // Families whose finer words are shown.
   final Set<String> _allWords = <String>{};
 
@@ -82,7 +87,15 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
   bool get _changed {
     final MoodLog? log = _read;
     if (log == null) return false;
-    return !_same(_feelings, log.feelings) || !_same(_about, log.about);
+    return !_same(_feelings, log.feelings) ||
+        !_same(_about, log.about) ||
+        moodNoteOf(_note.text) != log.note;
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
 
   static bool _same<T>(List<T> a, List<T> b) {
@@ -98,6 +111,7 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
     return log.copyWith(
       feelings: _same(_feelings, log.feelings) ? null : _feelings,
       about: _about,
+      note: () => moodNoteOf(_note.text),
     );
   }
 
@@ -155,6 +169,7 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
     final List<Vice> unarchived =
         ref.watch(unarchivedViceListProvider).value ?? const <Vice>[];
     final String detail = log == null ? '' : moodLogDetail(log, all);
+    final String? noteError = log == null ? null : moodNoteError(_changedLog());
 
     return AmountSheetFrame(
       child: Column(
@@ -240,6 +255,13 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
                     ),
               ],
             ),
+            const SizedBox(height: DialSpace.m),
+            const _Label(MoodLogSheet.noteLabel),
+            MoodNoteField(
+              controller: _note,
+              errorText: noteError,
+              onChanged: (_) => setState(() {}),
+            ),
           ],
           const SizedBox(height: DialSpace.l),
           if (log != null)
@@ -263,7 +285,9 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(44, 48),
                     ),
-                    onPressed: _changed ? () => unawaited(_save()) : null,
+                    onPressed: _changed && noteError == null
+                        ? () => unawaited(_save())
+                        : null,
                     child: const Text(MoodLogSheet.saveLabel),
                   ),
                 ),
