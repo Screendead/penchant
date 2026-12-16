@@ -38,7 +38,7 @@ const String othersHeldFigure = 'others';
 /// One subject's day values ([moodDays]) and what a difference in it must
 /// reach.
 class MoodSeries {
-  MoodSeries._(this.subject, this.days)
+  MoodSeries._(this.subject, this.days, this.logs)
     : floor = days.length < minMoodStreamDays
           ? null
           : switch (noiseShare * sqrt(sampleVariance(days.values.toList()))) {
@@ -48,6 +48,10 @@ class MoodSeries {
 
   final String subject;
   final Map<DateTime, double> days;
+
+  /// Each day's logs at drawn moments that [days] is the mean of: the clock
+  /// minute and the subject's value, the time of day taken out.
+  final Map<DateTime, List<({int minute, double value})>> logs;
 
   /// Half the standard deviation of the day values, as for Apple Health's
   /// State of Mind (`FloorRule.ownSpread`). Null while the stream has too
@@ -94,11 +98,30 @@ class MoodSeries {
 
 /// Both subjects' series for [c], valence first.
 List<MoodSeries> moodSeries(LinkContext c) {
+  final List<DrawnMood> drawn = drawnMoods(c.streams.moods, through: c.through);
   final ({Map<DateTime, double> valence, Map<DateTime, double> energy}) days =
-      moodDays(c.streams.moods, through: c.through);
+      moodDays(drawn);
+  Map<DateTime, List<({int minute, double value})>> logs(
+    double Function(DrawnMood m) of,
+  ) {
+    final Map<DateTime, List<({int minute, double value})>> by =
+        <DateTime, List<({int minute, double value})>>{};
+    for (final DrawnMood m in drawn) {
+      by.putIfAbsent(m.day, () => <({int minute, double value})>[]).add((
+        minute: m.minute,
+        value: of(m),
+      ));
+    }
+    return by;
+  }
+
   return <MoodSeries>[
-    MoodSeries._(valenceSubject, days.valence),
-    MoodSeries._(energySubject, days.energy),
+    MoodSeries._(
+      valenceSubject,
+      days.valence,
+      logs((DrawnMood m) => m.valence),
+    ),
+    MoodSeries._(energySubject, days.energy, logs((DrawnMood m) => m.energy)),
   ];
 }
 

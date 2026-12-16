@@ -213,25 +213,25 @@ class InsightStreams {
 /// of them ([moodDays]).
 const int minClockLogs = 30;
 
-// [of] each of [logs], less what the person's logs usually are at that time
-// of day beyond their level: a curve over the clock (level, slope and bend)
-// fitted to every log. Unchanged under [minClockLogs] logs, or when they all
-// come at one time.
-List<double> _lessClock(
-  List<MoodMoment> logs,
-  double Function(MoodMoment m) of,
-) {
-  final List<double> values = <double>[for (final MoodMoment m in logs) of(m)];
-  if (logs.length < minClockLogs) return values;
+/// One log at a drawn moment as a day's mood takes it: its day, its clock
+/// minutes after that day's midnight (past 1440 after the next one), and
+/// its pleasantness and energy less what the person's logs usually are at
+/// that time of day ([drawnMoods]).
+typedef DrawnMood = ({DateTime day, int minute, double valence, double energy});
+
+int _clockMinute(MoodMoment m) =>
+    m.at.hour * 60 +
+    m.at.minute +
+    (startOfDay(m.at) == startOfDay(m.day) ? 0 : Duration.minutesPerDay);
+
+// [values], one for each of [minutes], less what they usually are at that
+// time of day beyond their level: a curve over the clock (level, slope and
+// bend) fitted to them all. Unchanged under [minClockLogs] of them, or when
+// they all come at one time.
+List<double> _lessClock(List<int> minutes, List<double> values) {
+  if (values.length < minClockLogs) return values;
   final List<double> clock = <double>[
-    for (final MoodMoment m in logs)
-      (m.at.hour * 60 +
-              m.at.minute +
-              (startOfDay(m.at) == startOfDay(m.day)
-                  ? 0
-                  : Duration.minutesPerDay) -
-              780) /
-          360,
+    for (final int minute in minutes) (minute - 780) / 360,
   ];
   final LinearFit? fit = fitLeastSquares(<List<double>>[
     for (final double u in clock) <double>[1, u, u * u],
@@ -245,21 +245,12 @@ List<double> _lessClock(
   ];
 }
 
-/// The day's mood from the moments the app drew at random: each day's mean
-/// pleasantness and energy over its logs that pass [moodAtDrawnMoment], up to
-/// and including [through]. A day with none has no value.
-///
-/// Only these make a day's series. An entry's log exists on days with a use
-/// alone, and at the moment of use, so a mean that took it in would differ
-/// between days with the habit and days without for that reason only; a log
-/// the person started, one about the day overall, or a prompt answered long
-/// after it came, comes at a moment or on a day they chose.
-///
-/// Each log counts less what the person's logs usually are at its time of
-/// day: energy falls through the day, and a day whose morning prompts went
-/// unanswered (the morning after a late night) would read as a day of less
-/// energy for the hours its answers came at.
-({Map<DateTime, double> valence, Map<DateTime, double> energy}) moodDays(
+/// The logs at moments the app drew at random ([moodAtDrawnMoment]) on days
+/// up to and including [through], each less what the person's logs usually
+/// are at its time of day: energy falls through the day, and a day whose
+/// morning prompts went unanswered (the morning after a late night) would
+/// read as a day of less energy for the hours its answers came at.
+List<DrawnMood> drawnMoods(
   Iterable<MoodMoment> moods, {
   required DateTime through,
 }) {
@@ -268,13 +259,42 @@ List<double> _lessClock(
     for (final MoodMoment m in moods)
       if (moodAtDrawnMoment(m) && !startOfDay(m.day).isAfter(last)) m,
   ];
-  Map<DateTime, double> days(double Function(MoodMoment m) of) {
-    final List<double> values = _lessClock(logs, of);
+  final List<int> minutes = <int>[
+    for (final MoodMoment m in logs) _clockMinute(m),
+  ];
+  final List<double> valence = _lessClock(minutes, <double>[
+    for (final MoodMoment m in logs) m.valence,
+  ]);
+  final List<double> energy = _lessClock(minutes, <double>[
+    for (final MoodMoment m in logs) m.energy,
+  ]);
+  return <DrawnMood>[
+    for (int i = 0; i < logs.length; i++)
+      (
+        day: startOfDay(logs[i].day),
+        minute: minutes[i],
+        valence: valence[i],
+        energy: energy[i],
+      ),
+  ];
+}
+
+/// The day's mood: each day's mean pleasantness and energy over [logs]. A
+/// day with none has no value.
+///
+/// Only logs at drawn moments make a day's series. An entry's log exists on
+/// days with a use alone, and at the moment of use, so a mean that took it
+/// in would differ between days with the habit and days without for that
+/// reason only; a log the person started, one about the day overall, or a
+/// prompt answered long after it came, comes at a moment or on a day they
+/// chose.
+({Map<DateTime, double> valence, Map<DateTime, double> energy}) moodDays(
+  Iterable<DrawnMood> logs,
+) {
+  Map<DateTime, double> days(double Function(DrawnMood m) of) {
     final Map<DateTime, List<double>> byDay = <DateTime, List<double>>{};
-    for (int i = 0; i < logs.length; i++) {
-      byDay
-          .putIfAbsent(startOfDay(logs[i].day), () => <double>[])
-          .add(values[i]);
+    for (final DrawnMood m in logs) {
+      byDay.putIfAbsent(m.day, () => <double>[]).add(of(m));
     }
     return <DateTime, double>{
       for (final MapEntry<DateTime, List<double>> d in byDay.entries)
@@ -283,7 +303,7 @@ List<double> _lessClock(
   }
 
   return (
-    valence: days((MoodMoment m) => m.valence),
-    energy: days((MoodMoment m) => m.energy),
+    valence: days((DrawnMood m) => m.valence),
+    energy: days((DrawnMood m) => m.energy),
   );
 }

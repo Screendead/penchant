@@ -133,8 +133,7 @@ void main() {
             : m,
     ];
     final Map<DateTime, double> valence = moodDays(
-      moods,
-      through: person.through,
+      drawnMoods(moods, through: person.through),
     ).valence;
     final OutcomeSeries outcomes = OutcomeSeries.fromOutcomes(<DailyOutcome>[
       for (final MapEntry<DateTime, double> d in valence.entries)
@@ -407,7 +406,7 @@ void main() {
       expect(got[4].day, DateTime(2026, 12, 1));
       expect(got.every((MoodMoment m) => m.valence.abs() <= 1), isTrue);
       final ({Map<DateTime, double> valence, Map<DateTime, double> energy})
-      days = moodDays(got, through: DateTime(2026, 12, 1));
+      days = moodDays(drawnMoods(got, through: DateTime(2026, 12, 1)));
       // Only the moment the app drew makes the day's series.
       expect(days.valence.keys, <DateTime>[DateTime(2026, 12, 1)]);
       expect(days.valence.values.single, got[1].valence);
