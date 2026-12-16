@@ -122,6 +122,11 @@ class _RangeControlState extends State<RangeControl> {
         final double width = box.maxWidth;
         final double perStep = (width - 2 * _inset) / widget.max;
         Widget thumbSemantics(_Thumb t, String name, num value) {
+          num of(CallRange r) => switch (t) {
+            _Thumb.lo => r.lo,
+            _Thumb.mid => r.mid,
+            _Thumb.hi => r.hi,
+          };
           final double at = switch (t) {
             _Thumb.lo => _x(v.lo, width) - RangeControl.endGap,
             _Thumb.mid => _x(v.mid, width),
@@ -137,6 +142,8 @@ class _RangeControlState extends State<RangeControl> {
               enabled: widget.enabled,
               label: '${widget.semanticLabel}, $name',
               value: widget.describe(value),
+              increasedValue: widget.describe(of(_moved(t, v, widget.step))),
+              decreasedValue: widget.describe(of(_moved(t, v, -widget.step))),
               onIncrease: widget.enabled ? () => _nudge(t, 1) : null,
               onDecrease: widget.enabled ? () => _nudge(t, -1) : null,
               child: const SizedBox.expand(),
@@ -250,7 +257,7 @@ class _RangePainter extends CustomPainter {
         y + 9,
         const Radius.circular(9),
       ),
-      Paint()..color = colour.withValues(alpha: 0.28),
+      Paint()..color = Color.alphaBlend(colour.withValues(alpha: 0.28), ring),
     );
     final Paint ends = Paint()..color = colour;
     for (final (double x, _Thumb t) in <(double, _Thumb)>[

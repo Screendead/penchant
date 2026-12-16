@@ -303,19 +303,11 @@ class _CallItemEditor extends StatelessWidget {
                   horizontal: DialSize.minTapTarget / 2 - 6,
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
                     Text(
                       '0',
                       style: DialTypeScale.monoS.copyWith(color: colors.muted),
-                    ),
-                    Expanded(
-                      child: Text(
-                        CallSheetWords.usual(usual, subject.label),
-                        textAlign: TextAlign.center,
-                        style: DialTypeScale.bodyS.copyWith(
-                          color: colors.muted,
-                        ),
-                      ),
                     ),
                     Text(
                       formatCount(scale.max),
@@ -324,6 +316,11 @@ class _CallItemEditor extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+            Text(
+              CallSheetWords.usual(usual, subject.label),
+              textAlign: TextAlign.center,
+              style: DialTypeScale.bodyS.copyWith(color: colors.muted),
             ),
           ],
         ],

@@ -214,10 +214,9 @@ class _CallRow extends StatelessWidget {
               const SizedBox(width: DialSpace.s),
               Text(
                 CallItWords.soFar(soFar),
-                style: DialTypeScale.body.copyWith(
-                  fontFamily: DialFonts.mono,
+                style: DialTypeScale.bodyS.copyWith(
                   fontFeatures: DialFonts.tabular,
-                  color: scheme.onSurface,
+                  color: colors.muted,
                 ),
               ),
             ],
@@ -308,7 +307,6 @@ class _ScoreCard extends StatelessWidget {
                       colour: colour,
                       ink: scheme.onSurface,
                       ground: scheme.surfaceContainerLow,
-                      line: colors.line,
                     ),
                   ),
                 ),
@@ -349,33 +347,30 @@ class _ScorePainter extends CustomPainter {
     required this.colour,
     required this.ink,
     required this.ground,
-    required this.line,
   });
 
   final List<ScoredWeek> weeks;
   final Color colour;
   final Color ink;
   final Color ground;
-  final Color line;
 
   static const double dot = 4.5;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (weeks.isEmpty) return;
-    final num top = weeks.fold<num>(
-      1,
-      (num m, ScoredWeek w) => max(m, max(w.hi, w.actual)),
-    );
+    // The span of the ranges and weeks shown, a step either side, so
+    // narrow ranges stay readable; zero need not be on it.
+    num least = weeks.first.lo;
+    num most = weeks.first.hi;
+    for (final ScoredWeek w in weeks) {
+      least = min(least, min(w.lo, w.actual));
+      most = max(most, max(w.hi, w.actual));
+    }
+    final double bottom = max(0, least - 1).toDouble();
+    final double span = max(2, most + 1 - bottom).toDouble();
     final double usable = size.height - 2 * (dot + 2);
-    double y(num v) => size.height - (dot + 2) - usable * v / top;
-    canvas.drawLine(
-      Offset(0, y(0) + dot + 1),
-      Offset(size.width, y(0) + dot + 1),
-      Paint()
-        ..color = line
-        ..strokeWidth = 1,
-    );
+    double y(num v) => size.height - (dot + 2) - usable * (v - bottom) / span;
     final double slot = size.width / max(weeks.length, 8);
     final double barWidth = min(18, slot * 0.5);
     final Paint bar = Paint()..color = colour.withValues(alpha: 0.4);
@@ -424,6 +419,5 @@ class _ScorePainter extends CustomPainter {
       old.weeks != weeks ||
       old.colour != colour ||
       old.ink != ink ||
-      old.ground != ground ||
-      old.line != line;
+      old.ground != ground;
 }
