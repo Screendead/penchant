@@ -28,7 +28,9 @@ persona=${2:?persona}
 shift 2
 extra=("$@")
 
-if [[ $persona == nadia ]]; then
+# nadia has no data: nothing to install, but a helper already on the device
+# still runs once to remove what an earlier persona left.
+if [[ $persona == nadia ]] && ! xcrun simctl get_app_container "$udid" com.screendead.uat.personaseeder >/dev/null 2>&1; then
   echo "SEED DONE persona=nadia (no data; helper not installed)"
   exit 0
 fi
@@ -73,16 +75,17 @@ tapped=0
 seen=0
 while :; do
   if [[ -f $status ]]; then
-    lines=$(wc -l <"$status")
+    snapshot=$(cat "$status")
+    lines=$(printf '%s\n' "$snapshot" | wc -l)
     if ((lines > seen)); then
-      sed -n "$((seen + 1)),${lines}p" "$status"
+      printf '%s\n' "$snapshot" | sed -n "$((seen + 1)),${lines}p"
       seen=$lines
     fi
-    if grep -q "^AUTH NEEDED" "$status" && ((tapped == 0)) && ! grep -q "^health authorized" "$status"; then
+    if [[ $snapshot == *"AUTH NEEDED"* && $snapshot != *"health authorized"* ]] && ((tapped == 0)); then
       echo "TAP: allow Health access on $udid (Select All N Topics, scroll to the bottom, Allow)"
       tapped=1
     fi
-    last=$(tail -1 "$status")
+    last=$(printf '%s\n' "$snapshot" | tail -1)
     [[ $last == "SEED DONE"* ]] && exit 0
     [[ $last == "SEED FAILED"* ]] && exit 1
   fi
