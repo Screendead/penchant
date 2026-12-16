@@ -308,17 +308,61 @@ List<Boundary> _certainty(
     final int spread = offsets.isEmpty
         ? reach
         : offsets[min(offsets.length - 1, (offsets.length * 0.8).floor())];
+    final ({double near, int spread}) profile = _profile(
+      p,
+      starts[b - 1],
+      week,
+      ends[b],
+    );
     out.add(
       Boundary(
         week: week,
-        share: agree / boundaryResamples,
+        share: min(agree / boundaryResamples, profile.near),
         // A boundary no resample keeps is as unsure as its reach.
         giveOrTake: max(
           1,
-          offsets.length < boundaryResamples ~/ 4 ? reach : spread,
+          max(
+            profile.spread,
+            offsets.length < boundaryResamples ~/ 4 ? reach : spread,
+          ),
         ),
       ),
     );
   }
   return out;
+}
+
+/// Where the boundary at [week] could sit between its neighbours' starts
+/// [from] and [to], holding them fixed: each place weighted by its
+/// likelihood, exp(-cost/2) on unit-variance values. The residual bootstrap
+/// alone keeps the fitted shift where it was found, so it is sure of a place
+/// the data hardly prefers; this is not. Returns the weight within
+/// [agreeWeeks] of [week] and the weeks either side holding 80% of it.
+({double near, int spread}) _profile(_Prefix p, int from, int week, int to) {
+  final List<int> places = <int>[
+    for (int w = from + minChapterWeeks; w <= to - minChapterWeeks; w++) w,
+  ];
+  if (places.length < 2) return (near: 1, spread: 0);
+  final List<double> cost = <double>[
+    for (final int w in places) p.cost(from, w) + p.cost(w, to),
+  ];
+  final double least = cost.reduce(min);
+  final List<double> weight = <double>[
+    for (final double c in cost) exp(-(c - least) / 2),
+  ];
+  final double total = weight.reduce((double a, double b) => a + b);
+  double near = 0;
+  for (int i = 0; i < places.length; i++) {
+    if ((places[i] - week).abs() <= agreeWeeks) near += weight[i];
+  }
+  int spread = 0;
+  while (true) {
+    double held = 0;
+    for (int i = 0; i < places.length; i++) {
+      if ((places[i] - week).abs() <= spread) held += weight[i];
+    }
+    if (held >= 0.8 * total || spread > to - from) break;
+    spread++;
+  }
+  return (near: near / total, spread: spread);
 }
