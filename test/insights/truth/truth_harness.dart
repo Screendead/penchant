@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/stats.dart' show mean;
 
+import '../links/synthetic_person.dart' show syntheticPerson;
 import 'truth_days.dart';
 import 'truth_person.dart';
 
@@ -55,11 +58,17 @@ class TruthEngine {
     required this.name,
     required this.run,
     this.reaches = _always,
+    this.whyMissed,
   });
 
   final String name;
   final List<Finding> Function(InsightsInput input) run;
   final bool Function(PlantedLink link) reaches;
+
+  /// Why the engine did not show [link] for [input], in its own terms (each
+  /// comparison's refusal); empty when it cannot say. Called only for a missed link
+  /// within reach, after [run] on the same input.
+  final List<String> Function(InsightsInput input, PlantedLink link)? whyMissed;
 }
 
 bool _always(PlantedLink link) => true;
@@ -100,8 +109,9 @@ Verdict verdictOf(Finding f, List<PlantedLink> planted) {
   return Verdict.falseLink;
 }
 
-/// engine.md's strength nearest to [r], a strength the streams read: 0.15
-/// from 0.10, 0.25 from 0.20, 0.40 from 0.325. Null under 0.10 or unknown.
+/// engine.md's strength nearest to [r], a link's mean strength as the streams
+/// read it: 0.15 from 0.10, 0.25 from 0.20, 0.40 from 0.325. Null under 0.10
+/// or unknown.
 double? observedBin(double? r) => switch (r) {
   null => null,
   < 0.10 => null,
@@ -227,6 +237,21 @@ class TruthFigures {
     required List<PersonScore> nullData,
     required List<PersonScore> hiddenDriver,
   }) {
+    // Each planted link's read strength, as its mean over these people:
+    // binning a person's link by its own reading would bin it by the very
+    // noise an engine tests, and fill the strong bin with lucky draws.
+    final Map<int, List<double>> reads = <int, List<double>>{};
+    for (final PersonScore s in planted) {
+      for (int i = 0; i < s.observed.length; i++) {
+        if (s.observed[i] case final double r) {
+          reads.putIfAbsent(i, () => <double>[]).add(r);
+        }
+      }
+    }
+    final Map<int, double?> bins = <int, double?>{
+      for (final MapEntry<int, List<double>> e in reads.entries)
+        e.key: observedBin(mean(e.value)),
+    };
     for (final PersonScore s in planted) {
       for (int i = 0; i < s.person.planted.length; i++) {
         final PlantedLink p = s.person.planted[i];
@@ -237,10 +262,18 @@ class TruthFigures {
         final int hit = s.found.contains(i) ? 1 : 0;
         final (int hits, int of) = _recovery[p.strength] ?? (0, 0);
         _recovery[p.strength] = (hits + hit, of + 1);
-        if (observedBin(i < s.observed.length ? s.observed[i] : null)
-            case final double bin) {
+        if (bins[i] case final double bin) {
           final (int h, int o) = _byObserved[bin] ?? (0, 0);
           _byObserved[bin] = (h + hit, o + 1);
+        }
+        if (hit == 0 && engine.whyMissed != null) {
+          final Map<String, int> tally = missed.putIfAbsent(
+            p.toString(),
+            () => <String, int>{},
+          );
+          for (final String why in engine.whyMissed!(s.person.input, p)) {
+            tally[why] = (tally[why] ?? 0) + 1;
+          }
         }
       }
       shown += s.findings.length;
@@ -287,6 +320,10 @@ class TruthFigures {
   /// [Finding.key], to read which pairs an engine is fooled on.
   final Map<String, int> falseKeys = <String, int>{};
   final Map<String, int> nullKeys = <String, int>{};
+
+  /// For each planted link within reach, why the engine missed it, by
+  /// [TruthEngine.whyMissed], with how many people.
+  final Map<String, Map<String, int>> missed = <String, Map<String, int>>{};
   int shown = 0, falseShown = 0, mediated = 0, reversed = 0;
   int hits = 0, signRight = 0, lagKnown = 0, lagNear = 0;
   int directedOnPlanted = 0, directedRight = 0;
@@ -303,8 +340,9 @@ class TruthFigures {
     return Share(hits, of);
   }
 
-  /// Planted links found, of those whose strength the streams read as about
-  /// [strength] ([observedBin]) and the engine can express.
+  /// Planted links found, of those whose mean strength over these people the
+  /// streams read as about [strength] ([observedBin]) and the engine can
+  /// express.
   Share recoveryObserved(double strength) {
     final (int hits, int of) = _byObserved[strength] ?? (0, 0);
     return Share(hits, of);
@@ -341,10 +379,10 @@ class TruthGates {
 
   /// Section 9's recovery floors: strong at 90 and 180 days, medium at 180
   /// and 365. Strong at 365 is held to its 180-day floor (inferred: more data
-  /// cannot lower the target). Judged on the strength the rendered streams
-  /// read ([TruthFigures.recoveryObserved]): section 2 measured them on
-  /// nodes seen without rendering, and an engine can only be asked to find
-  /// what the streams carry.
+  /// cannot lower the target). Judged on the planted strength, as section 2
+  /// planted it; the strength the rendered streams read is reported beside
+  /// it ([TruthFigures.recoveryObserved]), and which scale the gate should
+  /// use is open (docs/design/mood/stage-3.md, section 13).
   factory TruthGates.forDays(int days) => TruthGates(
     recovery: switch (days) {
       >= 365 => <double, double>{0.40: 0.90, 0.25: 0.95},
@@ -383,7 +421,12 @@ class TruthGates {
     }
 
     for (final MapEntry<double, double> e in recovery.entries) {
-      atLeast('recovery ${e.key}', f.recoveryObserved(e.key), e.value);
+      final Share s = f.recovery(e.key);
+      if (s.of == 0) {
+        failed.add('recovery ${e.key}: nothing planted within reach');
+      } else {
+        atLeast('recovery ${e.key}', s, e.value);
+      }
     }
     atMost('false share', f.falseShare, falseShare);
     atMost('null: people shown any', f.nullAny, nullAny);
@@ -402,7 +445,13 @@ class TruthRun {
     required this.figures,
     required this.observed,
     required this.people,
+    this.stage2Person = const <String, Share>{},
   });
+
+  /// Per engine, people shown anything among stage 2's own made-up people
+  /// with no link (`syntheticPerson`, drawn as its family's null test draws
+  /// them); empty unless asked for.
+  final Map<String, Share> stage2Person;
 
   /// Each engine's figures, one per span of days.
   final Map<String, List<TruthFigures>> figures;
@@ -422,6 +471,7 @@ TruthRun runHarness({
   required int people,
   List<PlantedLink> links = TruthLinks.ci,
   int seed = 3000,
+  int stage2People = 0,
 }) {
   final Map<String, List<TruthFigures>> out = <String, List<TruthFigures>>{
     for (final TruthEngine e in engines) e.name: <TruthFigures>[],
@@ -484,7 +534,28 @@ TruthRun runHarness({
       );
     }
   }
-  return TruthRun(figures: out, observed: observed, people: people);
+  final Map<String, Share> stage2Person = <String, Share>{};
+  if (stage2People > 0) {
+    final Random r = Random(42);
+    final Map<String, int> any = <String, int>{
+      for (final TruthEngine e in engines) e.name: 0,
+    };
+    for (int p = 0; p < stage2People; p++) {
+      final TruthPerson person = truthOfStage2(syntheticPerson(r));
+      for (final TruthEngine e in engines) {
+        if (e.run(person.input).isNotEmpty) any[e.name] = any[e.name]! + 1;
+      }
+    }
+    for (final TruthEngine e in engines) {
+      stage2Person[e.name] = Share(any[e.name]!, stage2People);
+    }
+  }
+  return TruthRun(
+    figures: out,
+    observed: observed,
+    people: people,
+    stage2Person: stage2Person,
+  );
 }
 
 String _top(Map<String, int> keys) {
@@ -545,7 +616,8 @@ String truthTable(TruthRun run) {
         '${f.outOfReach.isEmpty ? '' : '; out of its reach: ${f.outOfReach.join(', ')}'}'
         '; shown ${f.shown}, reversed ${f.reversed}, mediated ${f.mediated}'
         '${f.falseKeys.isEmpty ? '' : '; most often false: ${_top(f.falseKeys)}'}'
-        '${f.nullKeys.isEmpty ? '' : '; with no link: ${_top(f.nullKeys)}'}',
+        '${f.nullKeys.isEmpty ? '' : '; with no link: ${_top(f.nullKeys)}'}'
+        '${f.missed.isEmpty ? '' : '; why missed: ${f.missed.entries.map((MapEntry<String, Map<String, int>> m) => '${m.key} ${_top(m.value)}').join('; ')}'}',
       );
     }
   }
@@ -557,6 +629,12 @@ String truthTable(TruthRun run) {
       '- Planted strength as the rendered streams read it, ${span.key} days '
       '(mean partial r, target\'s day before held): '
       '${keys.map((double k) => '$k reads ${mean(span.value[k]!).toStringAsFixed(2)}').join(', ')}',
+    );
+  }
+  for (final MapEntry<String, Share> e in run.stage2Person.entries) {
+    b.writeln(
+      '- ${e.key}, stage 2\'s own made-up people with no link: '
+      '${e.value} of ${e.value.of} shown anything',
     );
   }
   for (final String n in notes) {

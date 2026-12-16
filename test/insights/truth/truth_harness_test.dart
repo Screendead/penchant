@@ -11,11 +11,14 @@ import 'truth_person.dart';
 // engine, from both. Sized for CI; the define runs the table the spec quotes:
 //   flutter test test/insights/truth/truth_harness_test.dart \
 //     --dart-define=TRUTH_PEOPLE=200 --dart-define=TRUTH_DAYS=90,180,365 \
-//     --dart-define=TRUTH_LINKS=wide
+//     --dart-define=TRUTH_LINKS=wide --dart-define=TRUTH_STAGE2_PEOPLE=400
 
 const int _people = int.fromEnvironment('TRUTH_PEOPLE', defaultValue: 30);
 const String _days = String.fromEnvironment('TRUTH_DAYS', defaultValue: '180');
 const String _links = String.fromEnvironment('TRUTH_LINKS', defaultValue: 'ci');
+// Stage 2's own made-up people with no link, drawn as its null test draws
+// them: a check that the adapter reads stage 2 as its own test does.
+const int _stage2People = int.fromEnvironment('TRUTH_STAGE2_PEOPLE');
 
 void main() {
   late final Map<String, List<TruthFigures>> figures;
@@ -30,6 +33,7 @@ void main() {
       days: <int>[for (final String d in _days.split(',')) int.parse(d)],
       people: _people,
       links: _links == 'wide' ? TruthLinks.wide : TruthLinks.ci,
+      stage2People: _stage2People,
     );
     figures = run.figures;
     // ignore: avoid_print

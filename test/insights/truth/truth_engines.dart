@@ -103,30 +103,45 @@ bool stage2Reaches(PlantedLink p) {
       (fromHabit ? _fromHabit : _toHabit).contains(other);
 }
 
+final Expando<StreamsReport> _reports = Expando<StreamsReport>();
+
+StreamsReport _stage2Report(InsightsInput input) =>
+    _reports[input] ??= streamsReport(
+      LinkContext(
+        uses: input.uses,
+        streams: input.streams ?? const InsightStreams(),
+        outcomes: OutcomeSeries.fromOutcomes(input.outcomes),
+        from: input.from,
+        through: input.through,
+        hasHealth: input.hasHealth,
+        skip: input.archived,
+        conditions: input.conditions,
+      ),
+    );
+
 /// Stage 2's family on [input], as [InsightsInput] reaches the engine.
-List<Finding> stage2Findings(InsightsInput input) {
-  final StreamsReport report = streamsReport(
-    LinkContext(
-      uses: input.uses,
-      streams: input.streams ?? const InsightStreams(),
-      outcomes: OutcomeSeries.fromOutcomes(input.outcomes),
-      from: input.from,
-      through: input.through,
-      hasHealth: input.hasHealth,
-      skip: input.archived,
-      conditions: input.conditions,
-    ),
-  );
-  return <Finding>[
-    for (final Link l in report.links)
-      if (l.found) ?findingOfLink(l),
+List<Finding> stage2Findings(InsightsInput input) => <Finding>[
+  for (final Link l in _stage2Report(input).links)
+    if (l.found) ?findingOfLink(l),
+];
+
+/// Each stage 2 comparison of [p]'s pair, with its verdict.
+List<String> stage2WhyMissed(InsightsInput input, PlantedLink p) {
+  final List<String> why = <String>[
+    for (final Link l in _stage2Report(input).links)
+      if (_stage2Node(l) case final String node
+          when (p.source == TruthNode.habit(l.habitId) && p.target == node) ||
+              (p.target == TruthNode.habit(l.habitId) && p.source == node))
+        '${l.test} ${l.refusal?.name ?? 'found'}',
   ];
+  return why.isEmpty ? const <String>['no comparison ran'] : why;
 }
 
 const TruthEngine stage2Engine = TruthEngine(
   name: 'Stage 2 family',
   run: stage2Findings,
   reaches: stage2Reaches,
+  whyMissed: stage2WhyMissed,
 );
 
 /// Shows nothing, ever.

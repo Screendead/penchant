@@ -512,7 +512,8 @@ TruthPerson truthPerson(int seed, TruthSpec spec) {
         ),
       );
     }
-    if (r.nextDouble() < _logistic(1.2 * at(TruthNode.snack))) {
+    final bool snack = r.nextDouble() < _logistic(1.2 * at(TruthNode.snack));
+    if (snack) {
       uses.add(
         HabitUse(
           habitId: 'snack',
@@ -568,23 +569,29 @@ TruthPerson truthPerson(int seed, TruthSpec spec) {
           promptedAt: null,
         ));
       }
-      final int noted = _poisson(r, 0.3 * exp(0.5 * at(TruthNode.urge)));
-      for (int u = 0; u < noted; u++) {
-        final int minutes = 16 * 60 + r.nextInt(300);
-        final bool had = wine && r.nextDouble() < 0.2;
-        urges.add((
-          at: time(minutes),
-          habitId: 'wine',
-          strength: (2.5 + 0.8 * at(TruthNode.urge) + 0.5 * _normal(r))
-              .round()
-              .clamp(1, 5),
-          outcome: had
-              ? UrgeOutcome.hadOne
-              : r.nextBool()
-              ? UrgeOutcome.passed
-              : null,
-          outcomeAt: had ? time(minutes + 15) : null,
-        ));
+      // Noted urges, for Wine in the evening and Snack after lunch.
+      for (final (String habit, int from, bool used) in <(String, int, bool)>[
+        ('wine', 16 * 60, wine),
+        ('snack', 12 * 60, snack),
+      ]) {
+        final int noted = _poisson(r, 0.2 * exp(0.5 * at(TruthNode.urge)));
+        for (int u = 0; u < noted; u++) {
+          final int minutes = from + r.nextInt(180);
+          final bool had = used && r.nextDouble() < 0.2;
+          urges.add((
+            at: time(minutes),
+            habitId: habit,
+            strength: (2.5 + 0.8 * at(TruthNode.urge) + 0.5 * _normal(r))
+                .round()
+                .clamp(1, 5),
+            outcome: had
+                ? UrgeOutcome.hadOne
+                : r.nextBool()
+                ? UrgeOutcome.passed
+                : null,
+            outcomeAt: had ? time(minutes + 15) : null,
+          ));
+        }
       }
     }
 
