@@ -503,15 +503,12 @@ enum HealthChannel {
             }
           }
         }
-      case "heartRateByMinute", "heartRateSeries":
-        // heartRateSeries takes the bucket's length in seconds; the older
-        // name is the same read by the minute.
+      case "heartRateSeries":
         let args = call.arguments as? [String: Any]
-        let seconds = call.method == "heartRateByMinute" ? 60 : (args?["seconds"] as? NSNumber)?.int64Value ?? 0
+        let seconds = (args?["seconds"] as? NSNumber)?.int64Value ?? 0
         guard let from = (args?["start"] as? NSNumber)?.int64Value,
           let to = (args?["end"] as? NSNumber)?.int64Value, from < to, seconds >= minHeartBucketSeconds,
-          seconds <= 3600, (to - from + seconds * 1000 - 1) / (seconds * 1000) <= maxHeartBuckets,
-          call.method != "heartRateByMinute" || to - from <= maxHeartMinutes * 60_000
+          seconds <= 3600, (to - from + seconds * 1000 - 1) / (seconds * 1000) <= maxHeartBuckets
         else {
           result(FlutterError(code: "bad-arguments", message: "\(call.method) takes start and end", details: nil))
           return
@@ -579,10 +576,8 @@ enum HealthChannel {
   }
 
   // Train's heart rate against a session's targets: the workouts that
-  // started in the range, then one workout's heart rate by the minute, or
-  // in finer buckets for the history graph.
+  // started in the range, then one workout's heart rate in buckets.
   // Read on the device only; Dart keeps a summary on the session's sealed log.
-  static let maxHeartMinutes: Int64 = 600
 
   // The finest heart-rate bucket and the most buckets one read returns:
   // the longest session (240 minutes) in 10-second buckets.
