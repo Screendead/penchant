@@ -99,7 +99,7 @@ class CoachTurns extends Notifier<CoachTurnView> {
     final ProactiveCoach proactive = ref.read(proactiveCoachProvider.notifier)
       ..clearFailure();
     state = CoachTurnView(asking: ask);
-    final CoachState? written = await proactive.closeDays();
+    final CoachState? written = await proactive.refreshForTurn();
     if (!ref.mounted) return null;
     final TalkResult result = await ref
         .read(coachTalkProvider)

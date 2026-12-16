@@ -11,6 +11,8 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:tracker/data/day.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -292,6 +294,7 @@ DateTime workoutsSince(CoachState s, DateTime now) {
 bool _sameRecord(CoachState a, CoachState b) =>
     a.closedThrough == b.closedThrough &&
     a.workouts.length == b.workouts.length &&
+    a.nextWorkout == b.nextWorkout &&
     a.commitments
             .where((Commitment c) => c.status == CommitStatus.open)
             .length ==
@@ -363,9 +366,69 @@ class ProactiveView {
   final TalkFailure? failure;
 }
 
+/// What started a recording of the coach's state.
+enum CoachOpenBy {
+  /// An open of Train or a tapped coach notice, which may start a turn.
+  open,
+
+  /// Launch, resume or midnight: the days closed, no turn.
+  close,
+
+  /// A message the person is about to send.
+  message,
+}
+
+/// How a recording of the coach's state ended, as its `coach.open` event
+/// says.
+enum CoachOpenOutcome {
+  written,
+
+  /// Nothing new to write.
+  unchanged,
+  noUser,
+
+  /// No coach state, or it did not settle.
+  noState,
+  notWritable,
+  profileUnsettled,
+  logsUnsettled,
+  noStore,
+  storeRefused,
+  storeThrew,
+  storeTimeout,
+
+  /// The coach went away mid-way (sign-out).
+  gone,
+}
+
+/// How Health's workouts read went for one recording.
+enum CoachHealthRead {
+  ok,
+
+  /// Health could not say: not this platform, or the channel answered an
+  /// error.
+  none,
+  threw,
+  timeout,
+
+  /// Not asked: the recording stopped before it.
+  notAsked,
+}
+
+/// How long a recording waits for Health's channel, and for each write, so
+/// that no recording stays in flight for good.
+const Duration coachHealthWait = Duration(seconds: 10);
+const Duration coachWriteWait = Duration(seconds: 20);
+
+/// How long a message waits for the coach's state to catch up with Health
+/// before it goes with the state as stored.
+const Duration turnRefreshWait = Duration(seconds: 5);
+
 final proactiveCoachProvider = NotifierProvider<ProactiveCoach, ProactiveView>(
   ProactiveCoach.new,
 );
+
+typedef _Recorded = ({CoachState? written, ProactiveTurn? turn});
 
 class ProactiveCoach extends Notifier<ProactiveView> {
   bool _opening = false;
@@ -374,6 +437,9 @@ class ProactiveCoach extends Notifier<ProactiveView> {
   CoachTrigger? _waitingTap;
   DateTime? _failedDay;
   int _failed = 0;
+
+  // The recording in flight, open's or closeDays', to the state it wrote.
+  Future<CoachState?>? _recording;
 
   @override
   ProactiveView build() => const ProactiveView();
@@ -396,7 +462,8 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     }
     _opening = true;
     try {
-      await _open(tapped, turn);
+      final _Recorded r = await _tracked(CoachOpenBy.open, tapped, turn);
+      if (r.turn case final ProactiveTurn t) await _runTurn(t, r.written);
     } catch (e, stack) {
       reportError(e, stack, context: 'while opening the coach');
     } finally {
@@ -409,16 +476,36 @@ class ProactiveCoach extends Notifier<ProactiveView> {
 
   /// Closes the days since the last open and records Health's new workouts,
   /// so that what Today says is owed is true, with nothing sent to the
-  /// coach: no turn, and no contact with it. Also runs before each turn the
-  /// person starts: a workout that reached Health while the app stayed open
-  /// is otherwise missing from what the coach is told. The state it wrote,
-  /// or null when it wrote none.
-  Future<CoachState?> closeDays() async {
+  /// coach: no turn, and no contact with it. The state it wrote, or null
+  /// when it wrote none.
+  Future<CoachState?> closeDays() => _closeDays(CoachOpenBy.close);
+
+  /// Before each turn the person starts, since a workout that reached
+  /// Health while the app stayed open is otherwise missing from what the
+  /// coach is told: waits for a recording already in flight, then records
+  /// again, within [turnRefreshWait] in all. The newest state written, or
+  /// null when none was.
+  Future<CoachState?> refreshForTurn() async {
+    final Stopwatch watch = Stopwatch()..start();
+    CoachState? written;
+    if (_recording case final Future<CoachState?> pending) {
+      written = await pending.timeout(turnRefreshWait, onTimeout: () => null);
+      if (_recording != null) return written;
+    }
+    final Duration left = turnRefreshWait - watch.elapsed;
+    if (left <= Duration.zero || !ref.mounted) return written;
+    final CoachState? again = await _closeDays(
+      CoachOpenBy.message,
+    ).timeout(left, onTimeout: () => null);
+    return again ?? written;
+  }
+
+  Future<CoachState?> _closeDays(CoachOpenBy by) async {
     if (_opening || _closing) return null;
     _closing = true;
     CoachState? written;
     try {
-      written = await _open(null, false, contact: false);
+      written = (await _tracked(by, null, false)).written;
     } catch (e, stack) {
       reportError(e, stack, context: 'while closing the coach’s days');
     } finally {
@@ -433,118 +520,200 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     return written;
   }
 
-  Future<CoachState?> _open(
+  Future<_Recorded> _tracked(CoachOpenBy by, CoachTrigger? tapped, bool ask) {
+    final Future<_Recorded> run = _record(by, tapped, ask);
+    final Future<CoachState?> written = run.then(
+      (_Recorded r) => r.written,
+      onError: (Object _) => null,
+    );
+    _recording = written;
+    unawaited(
+      written.whenComplete(() {
+        if (identical(_recording, written)) _recording = null;
+      }),
+    );
+    return run;
+  }
+
+  /// Closes the days, records Health's workouts and the medals that brings,
+  /// and works out the turn due; one `coach.open` event says how it went.
+  Future<_Recorded> _record(
+    CoachOpenBy by,
     CoachTrigger? tapped,
-    bool ask, {
-    bool contact = true,
-  }) async {
-    final String? uid = ref.read(userProvider).value?.uid;
-    if (uid == null) return null;
-    final CoachState? read = await settledValue<CoachState?>(
-      ref,
-      coachStateProvider,
-    );
-    if (read == null || !read.writable || !ref.mounted) return null;
-    final TrainingProfile? profile = await settledValue<TrainingProfile?>(
-      ref,
-      trainingProfileProvider,
-    );
-    if (profile == null || !ref.mounted) return null;
-    final List<SessionLog>? logs = await settledValue(
-      ref,
-      everySessionLogProvider,
-    );
-    if (logs == null || !ref.mounted) return null;
-    final CoachStore store;
+    bool ask,
+  ) async {
+    final Stopwatch watch = Stopwatch()..start();
+    CoachOpenOutcome outcome = CoachOpenOutcome.gone;
+    CoachHealthRead health = CoachHealthRead.notAsked;
+    List<HealthWorkout>? rows;
+    int fresh = 0;
+    int stored = -1;
     try {
-      store = ref.read(coachStoreProvider);
-    } catch (_) {
-      return null;
-    }
-    final List<StoredMessage> stored =
-        await settledValue(ref, coachMessagesProvider) ??
-        const <StoredMessage>[];
-    final CoachTalk talk = ref.read(coachTalkProvider);
-    final DateTime now = clock.now();
-    final DateTime today = startOfDay(now);
-    if (_failedDay != today) {
-      _failedDay = today;
-      _failed = 0;
-    }
-    final ProactiveTurn? turn =
-        !ask || _turnTaken(talk) || ref.read(coachCallProvider) == null
-        ? null
-        : dueTurn(
-            state: read,
-            messages: <CoachMessage>[
-              for (final StoredMessage m in stored) m.message,
-            ],
-            logs: logs,
-            now: now,
-            trainAtMinute: profile.trainAtMinute,
-            failedToday: _failed,
-            tapped: tapped,
-          );
-
-    final DayPlan planFor = dayPlanFor(
-      profile: profile,
-      logs: logs,
-      weeks: read.weeks,
-    );
-    final List<LogFact> facts = logFacts(logs);
-    final Set<SessionRef> served = <SessionRef>{
-      for (final SessionLog l in logs)
-        if (l.served != null)
-          if (SessionRef.parse(l.ref) case final SessionRef r) r,
-    };
-    final double? km = await _workoutKm(read, now);
-    final List<HealthWorkout>? workouts = await _workouts(read, now);
-    OpenEdit edit(CoachState s) => openEdit(
-      s,
-      planFor: planFor,
-      logs: facts,
-      servedRefs: served,
-      now: now,
-      contact: contact && s.runsPlan,
-      workoutKm: km,
-      workouts: workouts,
-    );
-    final OpenEdit preview = edit(read);
-    List<MedalAward> fresh = const <MedalAward>[];
-    CoachState? written;
-    if (contact && read.runsPlan || !_sameRecord(read, preview.state)) {
-      try {
-        written = await store.update(uid, (CoachState current) {
-          final OpenEdit e = edit(current);
-          fresh = e.newMedals;
-          return e.state;
-        });
-      } on CoachStateRefused {
-        return null;
-      } catch (e, stack) {
-        reportError(e, stack, context: 'while closing the coach’s days');
-        return null;
+      final bool contact = by == CoachOpenBy.open;
+      const _Recorded nothing = (written: null, turn: null);
+      final String? uid = ref.read(userProvider).value?.uid;
+      if (uid == null) {
+        outcome = CoachOpenOutcome.noUser;
+        return nothing;
       }
-    }
-    for (final MedalAward m in fresh) {
-      try {
-        await store.addMessage(
-          uid,
-          CoachMessage(role: MessageRole.event, at: now, medal: m.id),
-        );
-      } catch (e, stack) {
-        reportError(e, stack, context: 'while recording a medal');
+      final CoachState? read = await settledValue<CoachState?>(
+        ref,
+        coachStateProvider,
+      );
+      if (!ref.mounted) return nothing;
+      if (read == null) {
+        outcome = CoachOpenOutcome.noState;
+        return nothing;
       }
-    }
-    if (ref.mounted) {
-      ref.read(awardQueueProvider.notifier).add(<AwardMomentData>[
-        for (final MedalAward m in fresh) AwardMomentData.medal(m),
-      ]);
-    }
+      if (!read.writable) {
+        outcome = CoachOpenOutcome.notWritable;
+        return nothing;
+      }
+      final TrainingProfile? profile = await settledValue<TrainingProfile?>(
+        ref,
+        trainingProfileProvider,
+      );
+      if (!ref.mounted) return nothing;
+      if (profile == null) {
+        outcome = CoachOpenOutcome.profileUnsettled;
+        return nothing;
+      }
+      final List<SessionLog>? logs = await settledValue(
+        ref,
+        everySessionLogProvider,
+      );
+      if (!ref.mounted) return nothing;
+      if (logs == null) {
+        outcome = CoachOpenOutcome.logsUnsettled;
+        return nothing;
+      }
+      final CoachStore store;
+      try {
+        store = ref.read(coachStoreProvider);
+      } catch (_) {
+        outcome = CoachOpenOutcome.noStore;
+        return nothing;
+      }
+      final List<StoredMessage> messages =
+          await settledValue(ref, coachMessagesProvider) ??
+          const <StoredMessage>[];
+      if (!ref.mounted) return nothing;
+      final CoachTalk talk = ref.read(coachTalkProvider);
+      final DateTime now = clock.now();
+      final DateTime today = startOfDay(now);
+      if (_failedDay != today) {
+        _failedDay = today;
+        _failed = 0;
+      }
+      final ProactiveTurn? turn =
+          !ask || _turnTaken(talk) || ref.read(coachCallProvider) == null
+          ? null
+          : dueTurn(
+              state: read,
+              messages: <CoachMessage>[
+                for (final StoredMessage m in messages) m.message,
+              ],
+              logs: logs,
+              now: now,
+              trainAtMinute: profile.trainAtMinute,
+              failedToday: _failed,
+              tapped: tapped,
+            );
 
+      final DayPlan planFor = dayPlanFor(
+        profile: profile,
+        logs: logs,
+        weeks: read.weeks,
+      );
+      final List<LogFact> facts = logFacts(logs);
+      final Set<SessionRef> served = <SessionRef>{
+        for (final SessionLog l in logs)
+          if (l.served != null)
+            if (SessionRef.parse(l.ref) case final SessionRef r) r,
+      };
+      final double? km = await _workoutKm(read, now);
+      final (List<HealthWorkout>? found, CoachHealthRead how) = await _workouts(
+        read,
+        now,
+      );
+      rows = found;
+      health = how;
+      OpenEdit edit(CoachState s) => openEdit(
+        s,
+        planFor: planFor,
+        logs: facts,
+        servedRefs: served,
+        now: now,
+        contact: contact && s.runsPlan,
+        workoutKm: km,
+        workouts: found,
+      );
+      final OpenEdit preview = edit(read);
+      fresh = preview.state.nextWorkout - read.nextWorkout;
+      stored = preview.state.workouts.length;
+      List<MedalAward> medals = const <MedalAward>[];
+      CoachState? written;
+      outcome = CoachOpenOutcome.unchanged;
+      if (contact && read.runsPlan || !_sameRecord(read, preview.state)) {
+        try {
+          written = await store
+              .update(uid, (CoachState current) {
+                final OpenEdit e = edit(current);
+                medals = e.newMedals;
+                return e.state;
+              })
+              .timeout(coachWriteWait);
+          outcome = CoachOpenOutcome.written;
+          stored = written.workouts.length;
+        } on CoachStateRefused {
+          outcome = CoachOpenOutcome.storeRefused;
+          return nothing;
+        } on TimeoutException {
+          outcome = CoachOpenOutcome.storeTimeout;
+          return nothing;
+        } catch (e, stack) {
+          outcome = CoachOpenOutcome.storeThrew;
+          reportError(e, stack, context: 'while closing the coach’s days');
+          return nothing;
+        }
+      }
+      for (final MedalAward m in medals) {
+        try {
+          await store
+              .addMessage(
+                uid,
+                CoachMessage(role: MessageRole.event, at: now, medal: m.id),
+              )
+              .timeout(coachWriteWait);
+        } catch (e, stack) {
+          reportError(e, stack, context: 'while recording a medal');
+        }
+      }
+      if (ref.mounted) {
+        ref.read(awardQueueProvider.notifier).add(<AwardMomentData>[
+          for (final MedalAward m in medals) AwardMomentData.medal(m),
+        ]);
+      }
+      return (written: written, turn: turn);
+    } finally {
+      diag.event(DiagCode.coachOpen, <String, Object>{
+        'by': by,
+        'outcome': outcome,
+        'health': health,
+        if (rows != null) 'rows': rows.length,
+        if (rows != null) 'own': rows.where((HealthWorkout w) => w.own).length,
+        'fresh': fresh,
+        if (stored >= 0) 'stored': stored,
+        'ms': watch.elapsed,
+      });
+    }
+  }
+
+  Future<void> _runTurn(ProactiveTurn turn, CoachState? written) async {
     // Read again after the waits above: a turn that went meanwhile, the
     // debrief's included, may be the one that answers these occasions.
-    if (turn == null || !ref.mounted || _turnTaken(talk)) return written;
+    final CoachTalk talk = ref.read(coachTalkProvider);
+    if (!ref.mounted || _turnTaken(talk)) return;
     state = ProactiveView(running: true, ask: turn.ask);
     TalkResult result;
     try {
@@ -553,14 +722,13 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       reportError(e, stack, context: 'while the coach opened a turn');
       result = const TalkResult.failed(TalkFailure.other);
     }
-    if (!ref.mounted) return written;
+    if (!ref.mounted) return;
     if (result.ok) {
       state = const ProactiveView();
     } else {
       _failed++;
       state = ProactiveView(ask: turn.ask, failure: result.failure);
     }
-    return written;
   }
 
   // A turn is in flight, or the debrief is waiting to ask for one.
@@ -568,13 +736,20 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       talk.busy ||
       ref.read(debriefAsksProvider).values.any((DebriefAsk a) => a.running);
 
-  Future<List<HealthWorkout>?> _workouts(CoachState s, DateTime now) async {
+  Future<(List<HealthWorkout>?, CoachHealthRead)> _workouts(
+    CoachState s,
+    DateTime now,
+  ) async {
     try {
-      return await ref
+      final List<HealthWorkout>? rows = await ref
           .read(healthWorkoutSourceProvider)
-          .workouts(workoutsSince(s, now));
+          .workouts(workoutsSince(s, now))
+          .timeout(coachHealthWait);
+      return (rows, rows == null ? CoachHealthRead.none : CoachHealthRead.ok);
+    } on TimeoutException {
+      return (null, CoachHealthRead.timeout);
     } catch (_) {
-      return null;
+      return (null, CoachHealthRead.threw);
     }
   }
 
@@ -584,7 +759,8 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     try {
       return await ref
           .read(workoutDistanceSourceProvider)
-          .workoutKm(startOfDay(since));
+          .workoutKm(startOfDay(since))
+          .timeout(coachHealthWait);
     } catch (_) {
       return null;
     }
