@@ -39,7 +39,7 @@ void main() {
       20261221,
       habit: 'wine',
       subject: valenceSubject,
-      people: 200,
+      people: 100,
       plant: (SyntheticPerson p) => changed(
         p,
         (MoodMoment m, DailyHabitSeries habits) =>

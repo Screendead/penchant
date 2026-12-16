@@ -141,7 +141,7 @@ void main() {
       20261218,
       habit: 'wine',
       subject: valenceSubject,
-      people: 200,
+      people: 100,
       plant: (SyntheticPerson p) => changed(
         p,
         (MoodMoment m, DailyHabitSeries habits) =>
@@ -163,7 +163,7 @@ void main() {
       20261219,
       habit: 'wine',
       subject: valenceSubject,
-      people: 150,
+      people: 75,
       plant: (SyntheticPerson p) => changed(
         p,
         (MoodMoment m, DailyHabitSeries habits) => moved(

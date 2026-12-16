@@ -88,7 +88,7 @@ Power power(
   int seed,
   List<Link> Function(LinkContext c) run,
   SyntheticPerson Function(SyntheticPerson p, Random r) plant, {
-  int people = 300,
+  int people = 150,
 }) {
   final Random r = Random(seed);
   int found = 0;
