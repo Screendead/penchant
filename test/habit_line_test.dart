@@ -7,14 +7,12 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/usage_series.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/trends/trends_chart.dart';
 import 'package:tracker/widgets/line_offer.dart';
 import 'package:tracker/widgets/rejected_writes_banner.dart';
-import 'package:tracker/widgets/tally_row.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';

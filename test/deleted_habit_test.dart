@@ -8,7 +8,6 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/deleted_habit_page.dart';
-import 'package:tracker/formats.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/deleted_habit_provider.dart';

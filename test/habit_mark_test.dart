@@ -2,9 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
-import 'package:tracker/design/tokens.dart';
 
 import 'fakes.dart';
 

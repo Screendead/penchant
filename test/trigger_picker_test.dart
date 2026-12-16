@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/free_text_triggers.dart';
@@ -7,14 +6,8 @@ import 'package:tracker/data/limits.dart';
 import 'package:tracker/data/trigger_usage.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/providers/tracker_writes_provider.dart';
-import 'package:tracker/providers/unarchived_vice_list_provider.dart';
-import 'package:tracker/providers/user_provider.dart';
-import 'package:tracker/providers/vice_activity_history_provider.dart';
-import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
 
-import 'fake_writes.dart';
 import 'fakes.dart';
 
 void main() {

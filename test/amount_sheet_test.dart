@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/formats.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -15,7 +14,6 @@ import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/widgets/amount_fields.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
-import 'package:tracker/writes/log_one.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -207,6 +205,3 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 }
-
-Finder _iconButton(Finder tooltip) =>
-    find.ancestor(of: tooltip, matching: find.byType(IconButton)).first;

@@ -6,10 +6,6 @@ import 'package:tracker/data/limits.dart';
 import 'package:tracker/data/usage_series.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/formats.dart';
-import 'package:tracker/trends/trends_chart.dart';
-import 'package:tracker/trends/trends_sheet.dart';
-
-import 'fakes.dart';
 
 const HabitStrength pint = HabitStrength.alcohol(
   unit: StrengthUnit.ukUnit,

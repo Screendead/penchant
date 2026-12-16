@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/trigger_usage.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/notes/note_reader.dart';
-import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/urge_note_fields.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
 

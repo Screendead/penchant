@@ -1,10 +1,8 @@
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/dial_layout.dart';
-import 'package:tracker/data/fan_layout.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/habit_mark.dart';
@@ -45,10 +43,6 @@ void main() {
   });
 
   group('a dense hour', () {
-    List<double> minutes(int n, double first, double step) => <double>[
-      for (int i = 0; i < n; i++) first + step * i,
-    ];
-
     test("numbers an arc's entries that read alike, so each is an action", () {
       final Vice coffee = Vice(
         id: 'c',

@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/account_settings.dart';
 import 'package:tracker/errors/not_found.dart';
@@ -11,7 +10,6 @@ import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/vice_form.dart';
 import 'package:tracker/deleted_habit_page.dart';
 import 'package:tracker/claude/claude_settings_page.dart';
-
 
 void main() {
   group('routes', () {

@@ -1,28 +1,19 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/train/ui/train_scaffold.dart' show SettingsGear;
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/main.dart';
-import 'package:tracker/providers/unarchived_vice_list_provider.dart';
-import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
-import 'package:tracker/providers/vice_activity_history_provider.dart';
-import 'package:tracker/trends/trends_chart.dart';
-import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/tally_row.dart';
-import 'package:tracker/widgets/record_new_activity_dialog.dart';
 
-import 'fake_writes.dart';
 import 'fakes.dart';
 import 'trends_harness.dart';
 
@@ -71,23 +62,6 @@ final List<Vice> _three = [
   fakeVice('beer'),
   fakeVice('tea'),
 ];
-
-final List<Vice> _longNamed = [
-  fakeVice('elderflower', name: 'Sparkling elderflower water'),
-  fakeVice('coffee'),
-  fakeVice('tea'),
-];
-
-// Scrolls [finder] to the middle of the screen, clear of the Log button.
-Future<void> _centre(WidgetTester tester, Finder finder) async {
-  // Today's list builds its rows only as they near the screen.
-  for (int i = 0; i < 20 && finder.evaluate().isEmpty; i++) {
-    await tester.drag(find.byType(ListView).first, const Offset(0, -150));
-    await tester.pump();
-  }
-  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
-  await tester.pumpAndSettle();
-}
 
 void main() {
   group('screen readers', () {
