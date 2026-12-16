@@ -45,7 +45,7 @@ class SealedCallStore implements CallStore {
 /// Null while no journal key is loaded, when calls can be neither read nor
 /// made.
 final callStoreProvider = Provider<CallStore?>((ref) {
-  final SealedFiles? files = ref.watch(sealedFilesProvider);
+  final SealedFiles? files = ref.watch(keptSealedFilesProvider);
   return files == null ? null : SealedCallStore(files);
 });
 

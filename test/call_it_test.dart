@@ -1,9 +1,17 @@
 import 'dart:convert';
 
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/call_it/call_it_providers.dart';
 import 'package:tracker/call_it/call_scoring.dart';
 import 'package:tracker/call_it/calls.dart';
+import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/providers/device_files_provider.dart';
+
+import 'fake_sealer.dart';
 
 final DateTime _week = DateTime(2026, 12, 14);
 
@@ -27,6 +35,38 @@ Map<String, Map<DateTime, num>> _totals(List<num> actuals) =>
 String _drinks(num n) => '$n drinks';
 
 void main() {
+  test('calls are kept under Application Support, never Caches', () async {
+    final Directory root = await Directory.systemTemp.createTemp('call-it');
+    addTearDown(() => root.delete(recursive: true));
+    final Directory caches = Directory('${root.path}/caches')..createSync();
+    final Directory support = Directory('${root.path}/support')..createSync();
+    final DeviceFiles device = DeviceFiles(
+      caches: () async => caches,
+      support: () async => support,
+    );
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        sealedFilesProvider.overrideWithValue(
+          device.forUser('alice', FakeFileSealer()),
+        ),
+        keptSealedFilesProvider.overrideWithValue(
+          device.keptForUser('alice', FakeFileSealer()),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final WeekCall call = _calls(<(num, num, num)>[(1, 2, 3)]).single;
+    await container.read(callStoreProvider)!.save(<WeekCall>[call]);
+    expect(
+      support.listSync(recursive: true).whereType<File>().map((f) => f.path),
+      contains(endsWith(callsFile)),
+    );
+    expect(caches.listSync(recursive: true).whereType<File>(), isEmpty);
+
+    await device.clearAll();
+    expect(support.listSync(recursive: true).whereType<File>(), isEmpty);
+  });
+
   test('scores coverage, the mean error and its t interval', () {
     final ItemScore s = scoreCalls(
       calls: _calls(List<(num, num, num)>.filled(8, (3, 4, 5))),
