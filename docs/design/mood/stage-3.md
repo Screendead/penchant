@@ -174,12 +174,17 @@ people; the engine passes only with every one met on the full run (at least 200 
 | Lag right or the next window | at least 80% | `engine.md` 9.1 |
 | Hidden driver | reported, not gated: false share and false links per person on driven pairs | `engine.md` 2.4: only randomisation removes them |
 
-**The scale strength is judged on.** `engine.md` measured its skeleton on nodes seen as they are. The generator
-renders each node through what the app records (a habit as entries, mood at a few random moments, a scale's noise),
-and a link planted at 0.40 reads as a partial correlation of about 0.25 in the rendered streams (section 11). An
-engine can only be asked to find what the streams carry, so recovery is gated on the strength the streams read: each
-planted link, in each person, is put in the nearest of 0.15, 0.25 and 0.40 by its rendered partial correlation with
-the target's day before held fixed (from 0.10, 0.20 and 0.325). The table reports recovery on both scales.
+**The scale strength is judged on is open.** `engine.md` measured its skeleton on nodes seen as they are. The
+generator renders each node through what the app records (a habit as entries, mood at a few random moments, a
+scale's noise), and a link planted at 0.40 reads as a partial correlation of about 0.21 to 0.25 in the rendered
+streams; even one planted at 0.80 reads about 0.32 (section 11). The harness gates on the planted strength, as
+`engine.md` wrote the targets, and reports beside it recovery by the strength the streams read (each link binned by
+its mean reading over the people, to the nearest of 0.15, 0.25 and 0.40, from 0.10, 0.20 and 0.325; binning each
+person's own reading would sort links by the same noise an engine tests). On the planted scale, the engine that
+shows every plain correlation already falls under the strong and medium targets at 180 days; on the read scale,
+nothing the generator plants reads as strong. Which scale the gates use changes how hard Jack's bar is, so it is
+his call (section 13). A gated strength with nothing planted within an engine's reach counts as missed, never as
+met.
 
 Not yet measured by the harness, and owed before the switch goes on (`engine.md` 9.1 to 9.3): 95% ranges covering the
 truth 93% to 97% of the time (needs the finding's interval); week-to-week flicker under 5% (needs a rerun a week
@@ -199,24 +204,27 @@ Jack's export, section 12).
   weigh-ins, quiet days, prompts answered less when low, no Health at all. It renders every stream the engine reads:
   entries with times and amounts, check-ins and mood logs at random prompts with the drawn moment kept (entry and
   self-started logs too), meals with kcal, caffeine and alcohol, sessions with effort, weigh-ins, noted urges, and
-  Health's sleep, HRV, resting heart rate and steps. `truthOfStage2` wraps stage 2's `syntheticPerson` as a person
-  with no link.
+  Health's sleep, HRV, resting heart rate and steps. Noted urges come for Wine and Snack. `truthOfStage2` wraps
+  stage 2's `syntheticPerson` as a person with no link; the full run draws 400 of them as stage 2's own null test
+  does, so stage 2's row there must match that test's 8.8%.
 - `truth_harness.dart`: an engine is `List<Finding> Function(InsightsInput)` with what it can express (`reaches`). A
   finding is a source, a target, a lag, a sign and whether it is directed. Each is scored as a hit (the planted pair,
   the right way round or undirected), reversed, mediated (two planted links end to end) or false. Per span of days
   and per engine it reports recovery by planted strength and by read strength, false share, sign, direction and lag
   accuracy, people shown anything with no link and findings per person-year, and with a hidden driver the false
-  share and false links on driven pairs; then each gate missed and the pairs most often false.
+  share and false links on driven pairs; then each gate missed, the pairs most often false, and, for an engine that
+  can say (`whyMissed`; stage 2 gives each comparison's refusal), why each planted link within reach was missed.
 - `truth_days.dart`: the streams as one value per node per day, and `observedStrength`, a planted link's strength as
   the rendered streams read it.
 - `truth_engines.dart`: stage 2's family as a stand-in engine (each test id mapped to a node pair: `afterHabit` runs
   from the habit, `beforeHabit` to it, `sameDay` and `mood.at.entry` undirected), an engine that shows every plain
   correlation at p under 0.05 the same day or a day apart, and one that shows nothing.
-- `truth_harness_test.dart`: the three checks, 30 people per scenario at 180 days, about 16 seconds. The full table:
+- `truth_harness_test.dart`: the three checks, 30 people per scenario at 180 days, about 17 seconds on the Mac. The
+  full table:
 
 ```
 flutter test test/insights/truth/truth_harness_test.dart --dart-define=TRUTH_PEOPLE=200 \
-  --dart-define=TRUTH_DAYS=90,180,365 --dart-define=TRUTH_LINKS=wide
+  --dart-define=TRUTH_DAYS=90,180,365 --dart-define=TRUTH_LINKS=wide --dart-define=TRUTH_STAGE2_PEOPLE=400
 ```
 
 ### What it measured (2026-12-16)
@@ -303,22 +311,38 @@ and a recommendation on turning the switch on.
 
 1. **A Full debug bundle with the Mood switch on.** The replay comparison (section 12) and so the replacement wait on
    it.
-2. **Floors against the recovery gates.** The floors that make a card worth acting on (half the person's own spread)
-   refuse most links of engine.md's "strong" size once they pass through what the app records: stage 2 found none of
-   the links planted at 0.40 and 40% of those at 0.80. If stage 3 keeps those floors, the recovery gates for medium
-   links cannot be met by any engine and strong ones barely; if it lowers them, cards show effects too small to act
-   on. Options: keep the floors and gate recovery on links large enough to clear them (fewer, surer cards; the page
-   says more "still learning"); keep the gates and lower the floors for the model (more cards, smaller effects);
-   keep both and count early links as found for the gates (the map shows them as leaning, with no size).
-   Recommendation: the first, with the gates restated as recovery of links whose rendered effect is at or above the
-   floor, measured by the same harness.
-3. **What the coach, the weekly review and experiments read between stage 3 and stage 4.** Proposed: today's
+2. **How hard the synthetic bar is: which scale the recovery gates use.** `engine.md`'s targets (strong links 90%
+   found at 180 days, medium 95% at 365) were measured on nodes seen as they are. Through what the app records, a
+   link planted at 0.40 reads at about 0.23, and an engine that shows every plain correlation, with no false-discovery
+   control at all, finds 78% of strong and 50% of medium links at 180 days (section 11). So on the planted scale no
+   calibrated engine is likely to meet the targets (inferred from that ceiling, not proven); on the read scale the
+   generator plants nothing strong enough to test the strong target. Options:
+   - keep `engine.md`'s numbers on the planted scale: the bar stays as written and stage 3 likely never passes it,
+     so the replacement waits indefinitely;
+   - restate the targets as a share of what the every-correlation ceiling finds (for example a calibrated engine finds
+     at least half of what that ceiling finds, at a false share of 0.10): a bar set by what the data carry;
+   - plant stronger links so some read as 0.40 and gate on the read scale: keeps `engine.md`'s numbers, but on links
+     larger than `engine.md` called strong.
+   Recommendation: the second. It measures the engine against what is findable at all and keeps the false-share,
+   direction and null gates exactly as written.
+3. **The floors.** The floors that make a card worth acting on (half the person's own spread, Jack's rule for State of
+   Mind) also apply to the model. Measured on stage 2: the links it missed were refused as within the noise (and, for
+   the urge before Snack, too few days for one comparison), not as too small; the 0.40 mood link's mean effect also sat
+   under the floor (0.42 floors), so either check would have refused it. Whether the floors cost the model links it
+   could otherwise show is not measured yet (inferred likely for medium links). No call now; it comes back with
+   numbers once the engine exists.
+4. **What the coach, the weekly review and experiments read between stage 3 and stage 4.** Proposed: today's
    comparisons, still computed unshown, until stage 4 moves each to the model. Cost: for a few weeks the coach or the
    weekly review may name a finding the page now shows differently, or not at all. The other option pulls those
    three into stage 3 and delays the replacement.
-4. **Which cards go** (section 8): shown to Jack with the replay comparison, since it changes his page.
+5. **The replay's agreement targets** (section 12: same sign on every shared pair, 80% of replaced cards carried, 90%
+   of intervals overlapping). Proposed here, not in `engine.md`; they set how close the model must stay to today's
+   page before the switch.
+6. **Recording unanswered prompts.** The model cannot hold non-response fixed without them (and round 34's call on
+   the mood-at-entry card turns on the same records). It is new stored data: an optional record per prompt shown
+   (time, odds, answered or not), sealed, shape-compatible. Recommendation: record them from the next build.
+7. **Which cards go** (section 8): shown to Jack with the replay comparison, since it changes his page.
 
-Not for Jack (decided here, reversible): the node list, lag windows and terms held fixed (from `engine.md`); the
-gates' sign target and the shadow-agreement targets (proposals in this file); mood read as pleasantness and energy
-only until the words are in the streams; unanswered prompts recorded as a build item (secrecy no longer applies, and
-an optional record keeps the data shape compatible); running in the page's isolate under a 3-second budget.
+Not for Jack (decided here, reversible): the node list, lag windows and terms held fixed (from `engine.md`); the sign
+target; mood read as pleasantness and energy only until the words are in the streams; running in the page's isolate
+under a 3-second budget.
