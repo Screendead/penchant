@@ -204,6 +204,48 @@ family's; a mixed log the mean of both), up to three vocabulary ids and the shar
 `lib/train/coach/coach_mood.dart`). Never times, about tags, touches, linked entries, odds or misses. Words 2 will add
 what drives it, asked again before it goes.
 
+**Insights: the streams family** (stage 2; the contract, with every comparison, is `docs/design/mood/stage-2.md`).
+While the switch is on, Insights compares mood, food, training, weight, urges and check-ins with each habit, both
+ways, in a false-discovery family of their own.
+- The engine side is `lib/insights/links/`. `InsightStreams` (`link_streams.dart`) is what it reads: plain records
+  made by `streams_from.dart` from the logs, meals, sessions, weigh-ins, urges and check-ins that
+  `insightStreamsProvider` (`lib/providers/insights_streams_provider.dart`) reads once per open, with a `get` and no
+  listener, over 400 days, by query shapes the app already makes; null, with nothing read, while the switch is off.
+  A mood moment carries pleasantness and energy from the vocabulary and how it came to be made (`MoodSource`), never
+  a word; a food item carries figures and which habits it was also logged as, never a name.
+- A comparison is a `LinkTest` in its piece's list (`mood_links.dart`, `body_links.dart`, `urge_links.dart`), which
+  `linkTests` (`link_family.dart`) spreads in; it returns `Link`s, data only. `streamsReport` runs them after the
+  page's family is judged and `judgeLinks` puts them through one Benjamini-Hochberg step of their own, then each
+  link's floor. The result is `InsightsReport.streams`; the page's `findings`, its other lists and its
+  `findingCutoff` never hold a link, and `test/insights/links/streams_off_test.dart` holds the page's family to the
+  byte with and without the streams family.
+- The day's mood for a day-level comparison is `moodDays`: the mean of that day's logs asked for after a random
+  check-in and answered within an hour of the moment drawn (`moodAtDrawnMoment`). A log made on an entry's sheet
+  exists only because the habit was used then, and one the person started, or a prompt answered hours late, comes
+  at a moment they chose, so none of those joins it. Each log counts less what the person's logs usually are at its
+  time of day (`drawnMoods`), so a day whose answers came late in it is not a day of less energy for that.
+- The wheel and Health's State of Mind stay two series: `moodValence` stays in the page's family (it never holds a
+  log Penchant wrote), the streams family tests the wheel alone, and a card says in one line when the page's finding
+  for the same habit agrees or runs the other way (`LinkTest.echoes`, `linkEchoLine`).
+- Nothing but the Insights page (`lib/widgets/link_cards.dart`: a section after What sets it off, and a page of what
+  is not shown and why) and the trace reads `InsightsReport.streams`. The coach's findings share, the weekly review
+  and its words, experiments, Ask, the Analyst and the letter do not, and `test/insights/links/link_leaks_test.dart`
+  fails when a file of theirs names it.
+- **Without Health values** (`insightsRunsOnJournalAlone`, `lib/providers/insights_provider.dart`): with the switch
+  on, an iPhone where Health is not connected, not available or empty runs the engine on the journal alone; a locked
+  phone, a failed read and the Mac are as before. The page's comparisons that rest on Health are left out and listed
+  with what they need (`StreamsReport.unavailable`); such a report is not kept in the sealed `last-report` file.
+- The report's format is 9 (`insightsViewFormat`); a Full debug bundle's engine inputs are format 2 and carry the
+  streams as times and figures (`diagnostics.md`).
+- `test/insights/links/link_family_null_test.dart` runs every registered comparison together on made-up people with
+  no link (`synthetic_person.dart`) and holds the share shown any card to one in ten: run it when a comparison is
+  added, and fix the comparison, never the bound.
+- The eighteen comparisons are built (2026-12-16; listed in `insights.md`, specified in the contract's section 5).
+  Mood is worded in sizes against the person's own spread ("a little", "noticeably", "much"), never a number; only
+  `mood.at.entry` reads a log made on an entry's sheet, and its words never say the feeling came first; no
+  comparison reads a log the person started, one the coach asked for, one about the whole day, or a check-in
+  answered more than an hour after it was drawn.
+
 **Apple Health** (`lib/mood/state_of_mind.dart`, `state_of_mind_sync.dart`, `mood_health_settings.dart`). Settings ›
 Preview › "Write moods to Apple Health", under Mood while it is on, iPhone on iOS 18+ only (`stateOfMindAvailable`),
 off by default, per device and user in shared_preferences `healthStateOfMind.<uid>`; nothing is written while the

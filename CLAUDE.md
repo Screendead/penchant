@@ -257,7 +257,7 @@ result leaves it; the Analyst sends cut results from a figures-only database tha
 
 **Urges, check-ins and prompts** (`urges-and-check-ins.md`). `urges` and `checkIns` are born sealed; notifications
 never name a habit or amount, and their actions are foreground (a background action has no journal key). Urges never
-count in totals, Insights, Ask or the letter.
+count in totals, Ask or the letter; Insights takes them as inputs only, with Mood on (`mood.md`).
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
@@ -266,7 +266,7 @@ heart-rate summary on its sealed log, and a Full debug bundle its owner sends (`
 only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, the
 workouts Train's watch app runs, and mood logs as State of Mind behind a switch, its read skipping Penchant's own.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
-types. Comparisons share the page's false-discovery family.
+types. Comparisons share the page's false-discovery family; the streams family (Mood on) keeps its own.
 
 **Today and Trends** (`today-and-trends.md`). `Homepage` is the shell: Today, Training, Food, Coach and one Log button in
 a bar, or a rail from 840 pt, hidden places mounted and inert; go to one with `showPlace`. `ViceTracker` is Today: the Day
