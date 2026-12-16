@@ -2,6 +2,9 @@
 // is served with, grouped by kind, and the moves of each of the table's sequences in order. A name over the wrong
 // drawing passes every other test, so look at these after changing the menu or a figure:
 //   flutter test test/train_menu_render_test.dart --dart-define=RENDER_DIR=<dir>
+@Tags(<String>['render'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
