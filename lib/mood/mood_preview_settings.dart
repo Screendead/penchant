@@ -7,6 +7,7 @@ import 'package:tracker/mood/mood_health_settings.dart';
 import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/mood_prompt_settings.dart';
 import 'package:tracker/train/food/clock/eating_clock_preview.dart';
+import 'package:tracker/train/ghost/ghost_preview.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 abstract final class PreviewCopy {
@@ -60,6 +61,20 @@ List<Widget> previewSettingsRows(BuildContext context, WidgetRef ref) {
               value: ref.watch(eatingClockPreviewProvider),
               activeTrackColor: Theme.of(context).colorScheme.primary,
               onChanged: ref.read(eatingClockPreviewProvider.notifier).set,
+            ),
+          ),
+        ),
+        MergeSemantics(
+          child: CardRow(
+            label: GhostPreview.label,
+            subtitle: GhostPreview.body,
+            onTap: () => ref
+                .read(ghostPreviewProvider.notifier)
+                .set(!ref.read(ghostPreviewProvider)),
+            trailing: Switch.adaptive(
+              value: ref.watch(ghostPreviewProvider),
+              activeTrackColor: Theme.of(context).colorScheme.primary,
+              onChanged: ref.read(ghostPreviewProvider.notifier).set,
             ),
           ),
         ),

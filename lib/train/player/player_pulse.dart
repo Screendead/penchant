@@ -80,6 +80,7 @@ class PlayerPulse {
     this.phases = const <int, TrainPhase>{},
     this.hrMax,
     this.stopBpm,
+    this.ghost = const <chart.HeartReading>[],
   });
 
   final DateTime now;
@@ -109,6 +110,9 @@ class PlayerPulse {
   /// The maximum the zones are cut from; no graph without it.
   final int? hrMax;
   final int? stopBpm;
+
+  /// Last time's run of this session on this one's clock, step by step.
+  final List<chart.HeartReading> ghost;
 
   double _seconds(DateTime at) {
     final DateTime from = startedAt ?? readings.first.at;
@@ -157,6 +161,8 @@ class PlayerPulse {
       stopBpm: stopBpm?.toDouble(),
       end: end,
       height: height,
+      ghost: ghost,
+      ghostGap: 15,
     );
   }
 

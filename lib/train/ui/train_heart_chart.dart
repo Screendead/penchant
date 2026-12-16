@@ -188,7 +188,9 @@ class TrainHeartChart extends StatefulWidget {
     this.semanticsLabel,
     this.t,
   }) : live = false,
-       window = null;
+       window = null,
+       ghost = const <HeartReading>[],
+       ghostGap = heartGapSeconds;
 
   // The session so far, as wide and as tall as its box: the spans shaded,
   // the last span's range as a band, the latest reading as a dot in its
@@ -207,6 +209,8 @@ class TrainHeartChart extends StatefulWidget {
     this.gap = heartGapSeconds,
     this.semanticsLabel,
     this.t,
+    this.ghost = const <HeartReading>[],
+    this.ghostGap = heartGapSeconds,
   }) : live = true,
        marks = const <HeartMark>[],
        selected = null,
@@ -238,6 +242,11 @@ class TrainHeartChart extends StatefulWidget {
   // Fixes the draw-in at a moment, 0 to 1; null in the app.
   final double? t;
 
+  // Another run on this one's clock, drawn dashed behind the line; readings
+  // further apart than [ghostGap] are not joined.
+  final List<HeartReading> ghost;
+  final double ghostGap;
+
   @override
   State<TrainHeartChart> createState() => _TrainHeartChartState();
 }
@@ -268,6 +277,9 @@ class _TrainHeartChartState extends State<TrainHeartChart> {
     final double start = _start;
     return _HeartPainter(
       runs: heartRuns(widget.readings, gap: widget.gap),
+      ghost: widget.ghost.isEmpty
+          ? const <List<HeartReading>>[]
+          : heartRuns(widget.ghost, gap: widget.ghostGap),
       spans: widget.spans,
       marks: widget.marks,
       hrMax: widget.hrMax,
@@ -456,6 +468,7 @@ class _DashPainter extends CustomPainter {
 class _HeartPainter extends CustomPainter {
   _HeartPainter({
     required this.runs,
+    this.ghost = const <List<HeartReading>>[],
     required this.spans,
     required this.marks,
     required this.hrMax,
@@ -478,6 +491,7 @@ class _HeartPainter extends CustomPainter {
   });
 
   final List<List<HeartReading>> runs;
+  final List<List<HeartReading>> ghost;
   final List<HeartSpan> spans;
   final List<HeartMark> marks;
   final int hrMax;
@@ -578,6 +592,45 @@ class _HeartPainter extends CustomPainter {
         path.lineTo(x(run[i].seconds), y(run[i].bpm));
       }
       canvas.drawPath(path, stroke);
+    }
+  }
+
+  // Dashed along each run as a whole, so short steps between readings still
+  // read as dashes rather than as a solid line.
+  void _ghost(
+    Canvas canvas,
+    double Function(double) x,
+    double Function(double) y,
+  ) {
+    if (ghost.isEmpty) return;
+    const double dash = 4;
+    const double space = 4;
+    final Paint stroke = Paint()
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..color = muted;
+    for (final List<HeartReading> run in ghost) {
+      double along = 0;
+      for (int i = 1; i < run.length; i++) {
+        if (run[i].seconds < start || run[i - 1].seconds > end) continue;
+        final Offset a = Offset(x(run[i - 1].seconds), y(run[i - 1].bpm));
+        final Offset b = Offset(x(run[i].seconds), y(run[i].bpm));
+        final double length = (b - a).distance;
+        if (length == 0) continue;
+        final Offset unit = (b - a) / length;
+        double at = 0;
+        while (at < length) {
+          final double phase = along % (dash + space);
+          final double step = phase < dash
+              ? math.min(dash - phase, length - at)
+              : math.min(dash + space - phase, length - at);
+          if (phase < dash) {
+            canvas.drawLine(a + unit * at, a + unit * (at + step), stroke);
+          }
+          at += step;
+          along += step;
+        }
+      }
     }
   }
 
@@ -842,6 +895,13 @@ class _HeartPainter extends CustomPainter {
       highest = math.max(highest, r.bpm);
       latest = r;
     }
+    for (final List<HeartReading> run in ghost) {
+      for (final HeartReading r in run) {
+        if (r.seconds < start || r.seconds > end) continue;
+        lowest = math.min(lowest, r.bpm);
+        highest = math.max(highest, r.bpm);
+      }
+    }
     if (current?.low != null) {
       lowest = math.min(lowest, current!.low!);
       highest = math.max(highest, current.low!);
@@ -914,6 +974,7 @@ class _HeartPainter extends CustomPainter {
       ..restore()
       ..save()
       ..clipRect(Rect.fromLTRB(0, 0, size.width * reveal + 1, size.height));
+    _ghost(canvas, x, y);
     _line(canvas, x, y, 2);
     canvas.restore();
     if (latest != null && reveal >= 1) {
