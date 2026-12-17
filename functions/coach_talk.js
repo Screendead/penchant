@@ -1935,6 +1935,25 @@ function asTurnAction(a, context = {}) {
 
 const BREACH_TYPES = ['decide', 'adjust_dose', 'swap_exercise', 'remember'];
 
+// What a turn with no `profile` refuses as no_plan: the person never set
+// Train up, so there is no plan, block or ledger to change. The app refuses
+// the same (noPlanTypes); the fixture's noPlan.types holds both to it.
+const NO_PLAN_TYPES = [
+  'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'set_block', 'record_retest',
+  'credit_workout', 'write_off_owed', 'weekly_verdict', 'decide', 'end_session',
+];
+
+// Why [a] cannot apply in a turn with no `profile`, before checkTurnAction:
+// the person never set Train up, so there is no plan, and no meal guide for
+// the kitchen the request then leaves out. The app refuses the same
+// (noProfileRefusal).
+function noProfileRefusal(a, input) {
+  if (input.profile != null) return null;
+  if (NO_PLAN_TYPES.includes(a?.type)) return 'no_plan';
+  if (KITCHEN_TYPES.includes(a?.type)) return 'no_kitchen';
+  return null;
+}
+
 // The step [index] of the session [ref] as the request holds it: the one
 // under way, or one in the plan. Null when the request does not hold it.
 function stepAt(ref, index, context) {
@@ -2282,6 +2301,8 @@ const HINTS = {
   no_habits: 'they do not share their habits with you, so none can be logged',
   unknown_habit: 'use a habit\'s name as their habits list gives it',
   same_name: 'two of their habits have that name: ask them to rename one',
+  no_plan: 'they have not set up Train, so there is no plan to change: answer in words, and if training comes up you may suggest setting it up in Train',
+  no_kitchen: 'they have not set up Train, so you are not shown their kitchen and cannot change it or plan meals: you may suggest setting it up in Train',
 };
 
 // The hint for a refused call: for a load, the two of their loads nearest
@@ -2556,7 +2577,7 @@ async function coachTalk(client, input, options = {}) {
         }
         if (seen.has(call)) return { type: 'tool_result', tool_use_id: call.id, ...seen.get(call) };
         const a = asTurnAction(labelled({ ...(isObject(call.input) ? call.input : {}), type: call.name }), context);
-        let why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
+        let why = actions.length >= 12 ? 'too_many' : noProfileRefusal(a, input) ?? checkTurnAction(a, menu, input.now, context);
         if (why == null && a.type === 'decide' && actions.some((x) => x.type === 'decide')) why = 'one_decide';
         const did = why != null ? null : FOOD_TYPES.includes(a.type) ? context.food?.apply(a)
           : KITCHEN_TYPES.includes(a.type) ? context.kitchenState?.apply(a) : null;
@@ -2617,6 +2638,8 @@ module.exports = {
   TURN_BUDGET_MS,
   MEAL_PLAN_TURN_BUDGET_MS,
   MEAL_PLAN_ASK,
+  KITCHEN_TYPES,
+  NO_PLAN_TYPES,
   asksMealPlan,
   budgetFor,
   TOOLS,

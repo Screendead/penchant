@@ -130,7 +130,7 @@ final siriQuestionReadyProvider = Provider<SiriQuestion?>((Ref ref) {
   SiriQuestion to(SiriAskOutcome outcome) =>
       (question: question, outcome: outcome);
   if (ref.watch(askJournalProvider) != null) return to(SiriAskOutcome.ask);
-  if (useFirebaseEmulators) return to(SiriAskOutcome.noService);
+  if (claudeUnreachable) return to(SiriAskOutcome.noService);
   // Until the profile and the saved switch are read, both look like no.
   if (!ref.watch(userProfileProvider).hasValue) return null;
   if (!ref.watch(claudeAllowedProvider)) return to(SiriAskOutcome.verifyEmail);

@@ -219,7 +219,7 @@ typedef CoachCall =
     Future<Object?> Function(Map<String, Object?> data, Duration timeout);
 
 final Provider<CoachCall?> coachCallProvider = Provider<CoachCall?>((ref) {
-  if (useFirebaseEmulators) return null;
+  if (claudeUnreachable) return null;
   if (ref.watch(userProvider).value == null) return null;
   if (!ref.watch(claudeAllowedProvider)) return null;
   return (Map<String, Object?> data, Duration timeout) =>
@@ -286,8 +286,8 @@ class CoachTalk {
   /// What a turn the person started now, with no words or photos, would
   /// send the coach: built by the turn's own path and stopped before the
   /// call, so nothing is written or sent. [CoachPacket.request] is null when
-  /// no turn could be built (no one signed in, no training profile, or the
-  /// logs not loaded). For Diagnostics (docs/architecture/diagnostics.md).
+  /// no turn could be built (no one signed in, or the logs not loaded). For
+  /// Diagnostics (docs/architecture/diagnostics.md).
   Future<CoachPacket> packet({
     Duration wait = const Duration(seconds: 10),
   }) async {
@@ -355,11 +355,13 @@ class CoachTalk {
     );
     final CoachCall? call = ref.read(coachCallProvider);
     final User? user = ref.read(userProvider).value;
-    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    // Null only once read: a profile still loading is not one never set up.
+    final AsyncValue<TrainingProfile?> read = ref.read(trainingProfileProvider);
+    final TrainingProfile? profile = read.value;
     final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
     if ((call == null && capture == null) ||
         user == null ||
-        profile == null ||
+        !read.hasValue ||
         logs == null) {
       return const TalkResult.failed(TalkFailure.other);
     }
@@ -412,24 +414,32 @@ class CoachTalk {
     }
 
     final Readiness readiness = ref.read(readinessProvider);
-    final CoachMenu menu = coachMenu(profile.equipment, cardio: profile.cardio);
-    final List<ScheduledSession> table = upcoming(
-      profile: profile,
-      logs: logs,
-      readiness: readiness,
-      now: now,
-      days: planAheadDays + 1,
-    );
-    final List<ScheduledSession> plan = upcoming(
-      profile: profile,
-      logs: logs,
-      readiness: readiness,
-      now: now,
-      days: planAheadDays + 1,
-      authored: state.weeks,
-      menu: menu,
-      coachRuns: state.runsPlan,
-    );
+    // With no profile Train was never set up: no kit, so no menu, and no
+    // plan; the request says nothing of either (coachTurnRequest).
+    final CoachMenu menu = profile == null
+        ? CoachMenu(const <MenuItem>[])
+        : coachMenu(profile.equipment, cardio: profile.cardio);
+    final List<ScheduledSession> table = profile == null
+        ? const <ScheduledSession>[]
+        : upcoming(
+            profile: profile,
+            logs: logs,
+            readiness: readiness,
+            now: now,
+            days: planAheadDays + 1,
+          );
+    final List<ScheduledSession> plan = profile == null
+        ? const <ScheduledSession>[]
+        : upcoming(
+            profile: profile,
+            logs: logs,
+            readiness: readiness,
+            now: now,
+            days: planAheadDays + 1,
+            authored: state.weeks,
+            menu: menu,
+            coachRuns: state.runsPlan,
+          );
     final List<CoachMessage> chat = <CoachMessage>[
       for (final StoredMessage m
           in (ref.read(coachMessagesProvider).value ?? const <StoredMessage>[])
@@ -444,7 +454,7 @@ class CoachTalk {
             ?.outcomes ??
         const <ActionOutcome>[];
     final TrainState? train = ref.read(trainStateProvider).value;
-    final CoachHealthShare? health = profile.coachSeesHealth
+    final CoachHealthShare? health = profile?.coachSeesHealth ?? false
         ? await _share(() => ref.read(coachHealthShareProvider.future))
         : null;
     final List<CoachHabitShare>? habits = state.seesHabits
@@ -485,7 +495,8 @@ class CoachTalk {
       wait: mealsWait,
     );
     final BodyFatEstimate? scaleFat =
-        profile.coachSeesHealth &&
+        profile != null &&
+            profile.coachSeesHealth &&
             profile.coachHealthSeen >= coachHealthBodyFatWords
         ? (await _share(() => ref.read(bodyHealthProvider.future)))?.latestFat
         : null;
@@ -519,17 +530,20 @@ class CoachTalk {
       foodSpendProvider,
       wait: mealsWait,
     );
-    final NutritionGuide guide = nutritionFor(
-      profile,
-      intake: state.intake,
-      bodyKg: weighIns?.firstOrNull?.kg,
-      strengthDay: plan.any(
-        (ScheduledSession s) =>
-            s.plan.kind == SessionKind.strength &&
-            s.at.day == now.day &&
-            s.at.month == now.month,
-      ),
-    );
+    // The meal guide is Train's (planGuideProvider): none without a profile.
+    final NutritionGuide? guide = profile == null
+        ? null
+        : nutritionFor(
+            profile,
+            intake: state.intake,
+            bodyKg: weighIns?.firstOrNull?.kg,
+            strengthDay: plan.any(
+              (ScheduledSession s) =>
+                  s.plan.kind == SessionKind.strength &&
+                  s.at.day == now.day &&
+                  s.at.month == now.month,
+            ),
+          );
     // In a household the kitchen and plans read above are the household's
     // (kitchenStoreProvider), sent under `household` with the partner's
     // summary; `kitchen` keeps only this person's targets.
@@ -569,32 +583,38 @@ class CoachTalk {
             sharedFoodsProvider,
             wait: mealsWait,
           );
-    final BuyingLevel? buying = shared == null ? profile.buying : shared.buying;
+    final BuyingLevel? buying = shared == null
+        ? profile?.buying
+        : shared.buying;
     final FoodBudget? budget = shared == null
-        ? profile.foodBudget
+        ? profile?.foodBudget
         : shared.budget;
-    var (
-      Map<String, Object?> kitchenJson,
-      Map<String, String> handles,
-    ) = coachKitchenJson(
-      targets: MealTargets.of(
-        guide,
-        meals: switch (intakeNumber(state.intake, 'diet.meals')) {
-          final num n when n >= 1 && n <= 8 => n.round(),
-          _ => null,
-        },
-      ),
-      now: now,
-      currency: deviceCurrency(),
-      items: members == null ? kitchenItems : null,
-      plans: members == null ? mealPlans : null,
-      buying: buying,
-      budget: budget,
-      childRefs: childRefs,
-    );
+    // `kitchen` must carry the guide's targets, and `household` comes only
+    // beside it, so with no guide neither goes, and the kitchen's actions are
+    // refused below.
+    Map<String, Object?>? kitchenJson;
+    Map<String, String> handles = const <String, String>{};
+    if (guide != null) {
+      (kitchenJson, handles) = coachKitchenJson(
+        targets: MealTargets.of(
+          guide,
+          meals: switch (intakeNumber(state.intake, 'diet.meals')) {
+            final num n when n >= 1 && n <= 8 => n.round(),
+            _ => null,
+          },
+        ),
+        now: now,
+        currency: deviceCurrency(),
+        items: members == null ? kitchenItems : null,
+        plans: members == null ? mealPlans : null,
+        buying: buying,
+        budget: budget,
+        childRefs: childRefs,
+      );
+    }
     Map<String, Object?>? householdJson;
     Map<String, SlotRef> slots = const <String, SlotRef>{};
-    if (members != null) {
+    if (members != null && guide != null) {
       (householdJson, handles, slots) = coachHouseholdJson(
         members: members,
         now: now,
@@ -631,7 +651,7 @@ class CoachTalk {
           .toList(),
       outcomes: outcomes,
       menu: menu,
-      mealGuide: guide.items,
+      mealGuide: guide?.items ?? const <GuideItem>[],
       week: train?.week,
       weeks: programmeWeeks(),
       lighterWeek: train?.lighterWeek ?? false,
@@ -750,8 +770,15 @@ class CoachTalk {
       });
       return const TalkResult.failed(TalkFailure.other);
     }
-    final List<CoachAction> actions = turnActions(reply.actions, context);
-    final CoachLoads? loads = coachLoads(profile.kit);
+    final List<CoachAction> actions = <CoachAction>[
+      for (final CoachAction a in turnActions(reply.actions, context))
+        if ((profile == null ? noProfileRefusal(a.type) : null)
+            case final String why)
+          RefusedAction(a.type, why)
+        else
+          a,
+    ];
+    final CoachLoads? loads = profile == null ? null : coachLoads(profile.kit);
     final List<String?> refusals = checkReply(
       actions,
       menu,
@@ -801,7 +828,7 @@ class CoachTalk {
           shared: habits?.map((CoachHabitShare h) => h.name),
           loads: loads,
           live: context,
-          inPounds: profile.liftsInPounds,
+          inPounds: profile?.liftsInPounds ?? false,
           meals: shown,
           newMealId: () => ref.read(mealStoreProvider).newId(),
           newWeighInId: () => ref.read(weighInStoreProvider).newId(),

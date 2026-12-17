@@ -29000,5 +29000,138 @@
         ]
       }
     }
+  },
+  "noPlan": {
+    "types": [
+      "set_week",
+      "move_session",
+      "skip_session",
+      "swap_exercise",
+      "adjust_dose",
+      "set_block",
+      "record_retest",
+      "credit_workout",
+      "write_off_owed",
+      "weekly_verdict",
+      "decide",
+      "end_session"
+    ],
+    "kitchenTypes": [
+      "kitchen_set",
+      "kitchen_add",
+      "kitchen_use",
+      "set_meal_plan",
+      "cooked"
+    ],
+    "request": {
+      "v": 1,
+      "caps": [
+        "train2",
+        "train3",
+        "train4",
+        "train5",
+        "train6",
+        "train7",
+        "train8",
+        "train9",
+        "train10",
+        "train11"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "text": "Are eggs good for breakfast?",
+      "now": {
+        "date": "2026-12-08",
+        "weekday": "Tuesday",
+        "time": "18:30"
+      },
+      "intake": {
+        "answers": [
+          {
+            "id": "push.overall",
+            "section": "push",
+            "a": "9",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "body.sex",
+            "section": "body",
+            "a": "Male",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "health.hrMeds",
+            "section": "health",
+            "a": "Yes",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "goals.sport",
+            "section": "goals",
+            "a": "Swimming, A racket sport",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "diet.pattern",
+            "section": "diet",
+            "skipped": true,
+            "at": "2026-12-01"
+          },
+          {
+            "id": "style.tone",
+            "section": "style",
+            "a": "Warm: encouraging and kind",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "style.skip",
+            "section": "style",
+            "a": "Let it go, and help me get back to it",
+            "at": "2026-12-01"
+          }
+        ],
+        "coachQuestions": [],
+        "finished": false,
+        "reaskDue": false
+      },
+      "memory": [
+        {
+          "id": "m1",
+          "topic": "injury",
+          "note": "Left knee clicks.",
+          "at": "2026-12-01"
+        }
+      ],
+      "logs": [],
+      "ledger": [],
+      "stats": null,
+      "records": {
+        "verdicts": [],
+        "commendations": [],
+        "purchases": [],
+        "checkIns": []
+      },
+      "meals": {
+        "recent": [],
+        "items": []
+      },
+      "chat": [],
+      "refused": [],
+      "applied": [],
+      "commitments": [
+        {
+          "id": "k1",
+          "what": "Two runs before Sunday.",
+          "made": "2026-12-07",
+          "by": "2026-12-13",
+          "measure": "workouts",
+          "target": 2,
+          "have": 0,
+          "status": "open"
+        }
+      ],
+      "menu": []
+    }
   }
 }

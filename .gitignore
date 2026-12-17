@@ -53,3 +53,4 @@ app.*.map.json
 # Debug bundles: a Full one is a journal unsealed. They live outside the repository (tools/debug-bundle/README.md).
 penchant-debug-*.json
 *.debug.json
+functions/.env.local

@@ -47,9 +47,8 @@ abstract class AskJournal {
 final Provider<AskJournal?> askJournalProvider = Provider<AskJournal?>((
   Ref ref,
 ) {
-  // The function exists only in production, which a flagged build must never
-  // reach.
-  if (useFirebaseEmulators) return null;
+  // A flagged build reaches the function only through a functions emulator.
+  if (claudeUnreachable) return null;
   if (!ref.watch(askJournalEnabledProvider)) return null;
   if (ref.watch(userProvider).value == null) return null;
   if (!ref.watch(claudeAllowedProvider)) return null;
