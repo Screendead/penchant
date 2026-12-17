@@ -191,9 +191,8 @@ State: shipped.
 
 The Meals tab shows the coach's plan for this week (today first), then each day with its totals against its targets,
 and next week once planned. A meal opens its recipe: ingredients (each marked when the kitchen holds it), steps,
-active time and figures for one serving. The person asks the coach for a plan. The empty next week says "Your coach
-plans it from Sunday, or now if you ask"; no rule makes the coach plan meals unasked, so a rebuild should either do
-so or change those words.
+active time and figures for one serving. The person asks the coach for a plan; nothing plans meals unasked. The empty next week says "Your coach
+plans one when you ask".
 
 Rules:
 

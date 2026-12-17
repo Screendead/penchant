@@ -488,10 +488,12 @@ Map<String, Object?>? _specJson(SessionPlan plan) =>
 /// shares mood under the words naming it. [live] is the session
 /// under way as `liveJson` gives it: its heart rate, and a heart-rate
 /// breach, go only while Health is shared under the words that name them.
+/// A null [profile] is a person who never set Train up: `profile`, `plan`
+/// and `block` are left out, and Health is not shared.
 Map<String, Object?> coachTurnRequest({
   required List<CoachTrigger> triggers,
   required DateTime now,
-  required TrainingProfile profile,
+  required TrainingProfile? profile,
   required CoachState state,
   required List<ScheduledSession> upcoming,
   required Readiness readiness,
@@ -533,12 +535,11 @@ Map<String, Object?> coachTurnRequest({
   };
   final Set<String> stale = state.intake.staleIds;
   final DateTime logsFrom = addDays(today, -logDays);
-  final bool heart =
-      profile.coachSeesHealth &&
-      profile.coachHealthSeen >= coachHealthDetailWords;
-  final bool liveHeart =
-      profile.coachSeesHealth &&
-      profile.coachHealthSeen >= coachHealthLiveWords;
+  final bool seesHealth = profile?.coachSeesHealth ?? false;
+  final int healthSeen = profile?.coachHealthSeen ?? 0;
+  final bool heart = seesHealth && healthSeen >= coachHealthDetailWords;
+  final bool liveHeart = seesHealth && healthSeen >= coachHealthLiveWords;
+  final int? age = profile == null ? null : now.year - profile.birthYear;
   return <String, Object?>{
     'v': requestVersion,
     'caps': requestCaps,
@@ -551,35 +552,33 @@ Map<String, Object?> coachTurnRequest({
       'weekday': weekdayName(today),
       'time': _hhmm(now),
     },
-    'profile': <String, Object?>{
-      'age': (now.year - profile.birthYear).clamp(10, 110),
-      if (bodyKg ?? profile.bodyKg case final double kg
-          when kg >= 20 && kg <= 400)
-        'bodyKg': double.parse(kg.toStringAsFixed(1)),
-      if (profile.restingHr case final int hr when hr >= 20 && hr <= 150)
-        'restingHr': hr,
-      'weekdays': <String>[
-        for (final int d in profile.weekdays.toList()..sort())
-          weekdayChoices[d - 1],
-      ],
-      'time':
-          '${_two(profile.trainAtMinute ~/ 60)}:${_two(profile.trainAtMinute % 60)}',
-      'kit': <String>[for (final Equipment e in profile.equipment) e.name],
-      'cardio': profile.cardio.name,
-      'week': ?week,
-      'weeks': ?weeks,
-      'loads': ?coachLoads(profile.kit)?.toJson(),
-    },
+    if (profile != null)
+      'profile': <String, Object?>{
+        'age': age!.clamp(10, 110),
+        if (bodyKg ?? profile.bodyKg case final double kg
+            when kg >= 20 && kg <= 400)
+          'bodyKg': double.parse(kg.toStringAsFixed(1)),
+        if (profile.restingHr case final int hr when hr >= 20 && hr <= 150)
+          'restingHr': hr,
+        'weekdays': <String>[
+          for (final int d in profile.weekdays.toList()..sort())
+            weekdayChoices[d - 1],
+        ],
+        'time':
+            '${_two(profile.trainAtMinute ~/ 60)}:${_two(profile.trainAtMinute % 60)}',
+        'kit': <String>[for (final Equipment e in profile.equipment) e.name],
+        'cardio': profile.cardio.name,
+        'week': ?week,
+        'weeks': ?weeks,
+        'loads': ?coachLoads(profile.kit)?.toJson(),
+      },
     'intake': <String, Object?>{
       'answers': <Map<String, Object?>>[
         for (final MapEntry<String, IntakeAnswer> e
             in state.intake.answers.entries)
           // An answer whose question no longer applies (a cycle answered
           // before a change of sex) stays on the device.
-          if (intakeQuestion(
-                e.key,
-              )?.asks(state.intake, age: now.year - profile.birthYear) ??
-              true)
+          if (intakeQuestion(e.key)?.asks(state.intake, age: age) ?? true)
             if (asked[e.key] case final IntakeQuestion? q)
               <String, Object?>{
                 'id': e.key,
@@ -618,37 +617,40 @@ Map<String, Object?> coachTurnRequest({
           'at': dayKey(n.at),
         },
     ],
-    'plan': <String, Object?>{
-      'lighterWeek': lighterWeek,
-      'runsPlan': state.runsPlan,
-      'readiness': readiness.level.name,
-      'weekStarts': <String>[dayKey(monday), dayKey(addDays(monday, 7))],
-      'authored': <String, Object?>{
-        'thisWeek': state.weeks.any((AuthoredWeek w) => w.weekStart == monday),
-        'nextWeek': state.weeks.any(
-          (AuthoredWeek w) => w.weekStart == addDays(monday, 7),
-        ),
+    if (profile != null)
+      'plan': <String, Object?>{
+        'lighterWeek': lighterWeek,
+        'runsPlan': state.runsPlan,
+        'readiness': readiness.level.name,
+        'weekStarts': <String>[dayKey(monday), dayKey(addDays(monday, 7))],
+        'authored': <String, Object?>{
+          'thisWeek': state.weeks.any(
+            (AuthoredWeek w) => w.weekStart == monday,
+          ),
+          'nextWeek': state.weeks.any(
+            (AuthoredWeek w) => w.weekStart == addDays(monday, 7),
+          ),
+        },
+        'days': <Map<String, Object?>>[
+          for (int i = 0; i <= planAheadDays; i++)
+            <String, Object?>{
+              'date': dayKey(addDays(today, i)),
+              'weekday': weekdayName(addDays(today, i)),
+              'sessions': <Map<String, Object?>>[
+                for (final ScheduledSession s in upcoming)
+                  if (startOfDay(s.at) == addDays(today, i) && s.ref != null)
+                    <String, Object?>{
+                      'ref': s.ref,
+                      'key': _cut(s.plan.key, 60),
+                      'title': _cut(s.plan.title, 60),
+                      'kind': s.plan.kind.name,
+                      'minutes': s.plan.minutes.clamp(0, 600),
+                      'spec': ?_specJson(s.plan),
+                    },
+              ].take(4).toList(),
+            },
+        ],
       },
-      'days': <Map<String, Object?>>[
-        for (int i = 0; i <= planAheadDays; i++)
-          <String, Object?>{
-            'date': dayKey(addDays(today, i)),
-            'weekday': weekdayName(addDays(today, i)),
-            'sessions': <Map<String, Object?>>[
-              for (final ScheduledSession s in upcoming)
-                if (startOfDay(s.at) == addDays(today, i) && s.ref != null)
-                  <String, Object?>{
-                    'ref': s.ref,
-                    'key': _cut(s.plan.key, 60),
-                    'title': _cut(s.plan.title, 60),
-                    'kind': s.plan.kind.name,
-                    'minutes': s.plan.minutes.clamp(0, 600),
-                    'spec': ?_specJson(s.plan),
-                  },
-            ].take(4).toList(),
-          },
-      ],
-    },
     // A movement snack's log is left out: the server names a log by its day
     // when it has no ref, reads the kind of none, and takes a day's last
     // listed log for the session just done, so a snack would read as the
@@ -666,7 +668,9 @@ Map<String, Object?> coachTurnRequest({
           'day': dayKey(l.plannedFor),
           'title': _cut(
             l.served?.spec.title ??
-                planForKey(l.sessionKey, profile)?.title ??
+                (profile == null
+                    ? null
+                    : planForKey(l.sessionKey, profile)?.title) ??
                 'Session',
             60,
           ),
@@ -818,8 +822,8 @@ Map<String, Object?> coachTurnRequest({
     'household': ?household,
     if (dependents != null && dependents.isNotEmpty) 'dependents': dependents,
     'spend': ?spend,
-    if (profile.coachSeesHealth && health != null)
-      'health': health.toJson(words: profile.coachHealthSeen),
+    if (seesHealth && health != null)
+      'health': health.toJson(words: healthSeen),
     if (heart) 'workouts': _workouts(state, logs, today),
     if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
@@ -834,7 +838,7 @@ Map<String, Object?> coachTurnRequest({
                 .where(
                   (CoachFinding f) =>
                       coachFindingOutcomes.contains(f.outcome) &&
-                      (!f.fromHealth || profile.coachSeesHealth),
+                      (!f.fromHealth || seesHealth),
                 )
                 .take(12))
           f.toJson(),
@@ -852,7 +856,8 @@ Map<String, Object?> coachTurnRequest({
           for (final CoachMoodDay d in mood.take(moodDays)) d.toJson(),
         ],
       },
-    if (state.block != null || state.retestResults.isNotEmpty)
+    if (profile != null &&
+        (state.block != null || state.retestResults.isNotEmpty))
       'block': coachBlockJson(state, upcoming, today),
     'live': ?_liveShared(live, heart: liveHeart),
     if (meals != null)

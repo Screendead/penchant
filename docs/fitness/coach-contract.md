@@ -44,8 +44,8 @@ verdict due, quiet, check-in, intake done, breach)
   `coach-kitchen.md`, "Children"); the rest on `claude-sonnet-5-5` at effort low
   (`max_tokens` 8000, or 24000 for a `train7` message asking for a week of meals: `coach-kitchen.md`, "Models"), all
   with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them (90 s with photos); the
-  callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,
-  and the device waits 30 s. Calls that only read (below) come on top of the 5, at most 3 of them, within the same
+  device waits 125 s; the callable allows 360 s, for a week of meals. A `breach` turn runs on Sonnet with at most 2
+  model calls in 25 s, and the device waits 30 s. Calls that only read (below) come on top of the 5, at most 3 of them, within the same
   110 s.
 - **The model reads a brief, not the request** (`functions/coach/brief.js`). The checks use the request as sent; the
   model gets it as plain lines in three blocks, slowest-changing first: who they are (profile, loads, intake, meal
@@ -197,8 +197,8 @@ given when the session is placed, unique on its day, and never reused.
   cannot make (planned before the kit changed) refuses no change to another step, nor one leaving `kg` out.
 - **In a session** (`SessionRun`, `lib/train/player/session_run.dart`) a set's load steps through the item's list
   (2.5 kg or 5 lb steps when there is none), starting at the step's `kg`, else the last logged load for the variant,
-  either moved to the nearest in the list (a step planned before the kit changed may hold a load it cannot make). The player Start opens today does not use it yet and steps 2.5 kg or 5 lb from the
-  last load.
+  either moved to the nearest in the list (a step planned before the kit changed may hold a load it cannot make). The
+  player Start opens runs it through `SessionEngine`.
 - **A logged set can be corrected**: `SessionLog.withResults` and `updateSessionLog`.
 
 ## Moves
@@ -282,7 +282,7 @@ the ids of the answers given. The applier (`apply.dart`) runs the stateful ones,
 | `set_block` | `start`, `weeks`, `goal`, `phases[{weeks, name, focus}]`, `retests[{day, title, measure}]`, `why` | Blocks, below | Replaces the block whole. |
 | `record_retest` | `retest` (`t<n>`), `day`, `value` > 0 | day not ahead, ≤13 back | One per re-test (`no_retest`, `already_given`). |
 | `end_session` | `why` ≤200 | only in a turn carrying `live` (else `no_live`) | Ends the session under way; in a breach reply it reads as `decide` `end`. |
-| `log_weight` (`train6`) | `kg` 20–400, `waistCm` 40–250?, `neckCm` 20–80?, `hipsCm` 50–250?, `at` local `yyyy-MM-ddTHH:mm`? (absent: now) | each figure in bounds (else `shape`); `at` not ahead of now (`future`), ≤6 days back (`too_old`) | Writes a `weighIns` document (`training.md`, Weigh-ins) after the state, `via` coach. No undo: the editor changes or deletes it. |
+| `log_weight` (`train6`) | `kg` 20–400, `waistCm` 40–250?, `neckCm` 20–80?, `hipsCm` 50–250?, `at` local `yyyy-MM-ddTHH:mm`? (absent: now) | each figure in bounds (else `shape`); `at` not ahead of now (`future`), ≤6 days back (`too_old`) | Writes a `weighIns` document (`food-and-kitchen.md`, Weigh-ins) after the state, `via` coach. No undo: the editor changes or deletes it. |
 | `decide` | `verdict`, `why` 1–240, `restSec` 15–600 | only in a turn whose `live` has a `breach` (else `no_breach`); A breach, below | Goes to the running session, never to `coachState`. |
 | `kitchen_set`, `kitchen_add`, `kitchen_use`, `set_meal_plan` (`train7`; a child's servings `train9`) | `coach-kitchen.md`, "Actions" and "Children" | `coach-kitchen.md`, "Actions", "Plan checks" and "Children" | Kitchen items and the week's plan are documents of their own (`kitchenItems`, `mealPlans`), written after the state, never in it. No undo: the kitchen page edits the kitchen, and a plan is replaced by another. |
 | `mark_stale` (`train6`) | `answers` 1–12 intake ids, distinct; `why` ≤200? | each an answer the request sent, not skipped (`no_answer`) | Not all already marked (`same`). Marks each in `intake.stale` with the time; its question comes back on the re-ask card (Intake). The answer stands, and is sent, until a newer one is given. |
@@ -342,7 +342,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | --- | --- |
 | `v`, `caps`, `triggers`, `retryOf?`, `text?` (≤1000), `checkInTopic?` | the turn |
 | `now` | `{date: "yyyy-MM-dd", weekday, time: "HH:mm"}` |
-| `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity, `loads` |
+| `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity, `loads`. Absent, with `plan` and `block`, for a person who never set Train up: `menu` is then empty, `kitchen` and `household` absent (no meal guide), and the server refuses `NO_PLAN_TYPES` as `no_plan` and the kitchen's actions as `no_kitchen` in the turn, as the app does (fixture `noPlan`). Old apps always send it, so an app sending none before the function deploys is safe, but the old function tells the coach nothing of it: deploy the function first |
 | `intake` | every answered question that still applies as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue`. With `train6` (Jack, 2026-12-11) each answer has `at`, the day it was given, and `stale: true` while marked out of date; the brief writes them beside the answer, a date and not an age, so the cached part changes only when an answer does |
 | `memory` | `[{id, topic, note, at: date}]` |
 | `plan` | the table's week and lighter week; readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes); `runsPlan` |
@@ -425,8 +425,7 @@ steps still ahead; they are never written to `coachState`. The log keeps the ses
 
 ## A breach
 
-This is `BreachFlow` (`lib/train/player/breach_flow.dart`), run by `SessionEngine`; the player Start opens today does
-not raise breaches yet.
+This is `BreachFlow` (`lib/train/player/breach_flow.dart`), run by the `SessionEngine` the player Start opens owns.
 
 1. The player holds the run and shows a full-screen panel: what was measured, against which range.
 2. For a load or rep count, 8 s of "Wrong number? Fix it" first, which returns to the set.
@@ -643,7 +642,7 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
   later" keeps the answers so far in `coachState`. A summary page lists every answer, tapping one edits it, and holds
   the "Let the coach run my plan" switch. Routes `/train/intake`, `/train/intake/now` (the re-ask) and
   `/train/answers` ("Your answers", also from the Coach settings page).
-- **The bank** (`lib/train/coach/intake_bank.dart`, about 110 questions in 15 sections; `intakeQuestion(id, state)` looks
+- **The bank** (`lib/train/coach/intake_bank.dart`, 120 questions in 15 sections; `intakeQuestion(id, state)` looks
   one up, bank or coach-added):
 
   | section | examples (id: kind) |

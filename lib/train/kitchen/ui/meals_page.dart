@@ -51,8 +51,7 @@ class MealsWords {
       'Your coach plans a week of meals to hit your targets, using what is '
       'in your kitchen first and what you have time to cook.';
   static const String emptyNext =
-      'Nothing planned for next week yet. Your coach plans it from Sunday, '
-      'or now if you ask.';
+      'Nothing planned for next week yet. Your coach plans one when you ask.';
   static const String ask = 'Ask your coach for one';
   static const String failed = 'Your meal plan didn’t load';
   static const String estimateNote =

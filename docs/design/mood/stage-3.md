@@ -336,7 +336,8 @@ Answered 2026-12-16:
 2. **What the coach, the weekly review and experiments read before the model**: "Move them in the same stage". They
    switch with the page, and the replacement waits on that work (section 8).
 3. **Recording unanswered prompts**: "Record them". What exists in the code today: every mood prompt the app puts in
-   its ledger (a random check-in's mood prompt, the prompt after an entry, the coach's) gets a sealed `moods` record
+   its ledger (a random check-in's mood prompt and the prompt after an entry; the record's `coach` prompt kind is
+   reserved, and nothing raises a coach mood prompt yet) gets a sealed `moods` record
    of kind `unanswered` once it can no longer be answered (`MoodPromptLedger.sweep`, `MoodMiss`: prompt kind, the
    moment it came and the odds it was drawn at), unless a log was written at its id. The ledger takes check-in prompts
    only while mood prompts are on (`moodPromptsActiveProvider`), so with the Mood switch off nothing is recorded.

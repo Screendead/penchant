@@ -8,9 +8,10 @@ copy of the journal; no row or result leaves the device (Jack: "just has to be m
 `today`, `weekday`, `habits` (`id`, `name`, `unit`, `unit_one`, `archived`; `askHabits`' order, ids from
 `numberedHabits`, the same the tables use) and `history`, this session's last 5 answered questions with the server's
 own answer for each (its SQL, never what it found). `functions/ask_journal.js` (`validInput`, then Claude Sonnet 5.5
-by default or Haiku 5.5, each at its fastest accepted thinking and effort, structured output over
+at its fastest accepted thinking and effort; the app never names a model, and only the trial tool asks for Haiku 5.5;
+structured output over
 `functions/ask_query_schema.json`, prior turns as earlier user and assistant messages; 40 s request, 60 s handler,
-65 s on the device) answers `{kind: answer | needs_insights | cannot_answer, reason, cards}`, 1 to 3 cards of
+65 s on the device; cap 60 a day per uid per instance, `server.md`) answers `{kind: answer | needs_insights | cannot_answer, reason, cards}`, 1 to 3 cards of
 `{title, explain, sql, chart: {type, x, y, series, x_kind}}`; `validAnswer` there and `parseAskAnswer`
 (`lib/ask/ask_answer.dart`, the same limits, a test compares) check it whole before anything runs. The database
 (`lib/ask/journal_db.dart`) is SQLite at `:memory:` with temp storage in memory, built when the page has its one read
@@ -28,7 +29,9 @@ allowing only SELECT, recursive CTEs, reads of the listed columns in `main` (a t
 1 MB values, short SQL, expression depth 100, 20 compound parts, short LIKE patterns, no bound variables), defensive
 mode, no trusted schema, triggers or views, extension loading off, `query_only`; and a progress handler stopping a
 statement past 250 ms, with 500 rows kept and 256 KB of results at most. It runs on the UI isolate: ordinary queries
-take milliseconds, the worst a 250 ms stop per card. A refused or failed card shows "Penchant couldn't run that"
+take milliseconds, the worst a 250 ms stop per card. A failed call (the daily cap, a refusal, the network, a reply
+that fails the checks) shows the one generic "Couldn't read the question just now. Nothing was counted."
+(`AskPage.failed`). A refused or failed card shows "Penchant couldn't run that"
 beside the others; every card shows its title and sentence as plain text, "Show query" and "Counted on this device".
 `AskChart` (`lib/ask/ask_chart.dart`) treats the chart spec as untrusted: `planAskChart` checks columns, types and
 `x_kind` against the result and falls back to a table; number, bar, multi-series line, table; months "Dec 2025" at

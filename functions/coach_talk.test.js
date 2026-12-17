@@ -199,6 +199,45 @@ test('validInput takes the device\'s request with every switch on', () => {
   assert.deepEqual(talk.validInput(fixture.request), fixture.request);
 });
 
+test('a turn with no training profile is taken, told Train is not set up, and refused any plan or kitchen change', async () => {
+  // test/train_coach_turn_test.dart builds noPlan from coachTurnRequest.
+  const input = fixture.noPlan.request;
+  assert.deepEqual(talk.validInput(input), input);
+  assert.deepEqual(talk.NO_PLAN_TYPES, fixture.noPlan.types);
+  assert.deepEqual(talk.KITCHEN_TYPES, fixture.noPlan.kitchenTypes);
+  const brief = JSON.stringify(talk.messageRequest(input));
+  assert.match(brief, /Train is not set up/);
+  assert.doesNotMatch(brief, /of the programme|The plan, next 14 days|Training block/);
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        use('r', 'look_up', { parts: Object.keys(PARTS) }),
+        use('g', 'open_guide', { names: ['plan', 'kitchen', 'food'] }),
+      ],
+    },
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        use('a', 'set_week', { weekStart: '2026-12-07', sessions: [] }),
+        use('k', 'kitchen_add', { items: [{ name: 'Eggs', place: 'fridge' }] }),
+        use('b', 'remember', { note: 'Asks about eggs.', topic: 'food' }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Eggs are fine.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, input);
+  assert.equal(turn.reason, 'ok');
+  assert.deepEqual(turn.types, ['remember']);
+  assert.ok(client.sent[1].messages.at(-1).content.every((r) => r.is_error === undefined));
+  const results = client.sent[2].messages.at(-1).content;
+  assert.match(results[0].content, /^Refused: no_plan \(they have not set up Train/);
+  assert.match(results[1].content, /^Refused: no_kitchen \(they have not set up Train/);
+  assert.equal(results[2].content, 'Accepted.');
+});
+
 test('validInput holds Health and habits to their allowlist', () => {
   const all = () => JSON.parse(JSON.stringify(fixture.request));
   const bad = [

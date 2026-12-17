@@ -1,4 +1,15 @@
-# Urges, random check-ins and the heavy-day prompt
+# The daily reminder, urges, random check-ins and the heavy-day prompt
+
+**Daily reminder** (`lib/reminder/daily_nudge.dart`). Settings › Reminder, off by default, per device
+(`dailyNudgeProvider`; shared_preferences `nudge.enabled` and `nudge.minutes`, default 21:00). Turning it on asks
+notification permission; a refusal, or permission withdrawn later in system Settings, is said on the page. One
+notification, id 1, repeats daily at the time (`scheduleDaily`, `matchDateTimeComponents: time`), on iOS and macOS;
+the trigger keeps the zone it was scheduled in, so every launch schedules it again to follow a change of zone. Its body
+is `NudgeCopy.body` ("Anything to add to today?"), naming no habit, with two actions in category `daily-nudge`: "Log
+something", a foreground action that opens the Log once Today shows (`pendingNudgeLogProvider`, waiting through
+sign-in), and "Clean day", a background action whose handler does nothing, so it only dismisses. The same file
+schedules the Monday 09:00 weekly review notification (`weeklyReviewReminderProvider`, its own switch) and routes
+every other notification's tap (`NudgeAction`).
 
 **Urges** (round 24 "Log an urge", Jack, 2026-11-16). An urge that need not have become an entry: long-press (or
 secondary-click) a tile on Today, or its screen reader's custom action "Urge", or Option-Cmd-1 to 9 and the Mac's
