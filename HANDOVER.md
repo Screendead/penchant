@@ -1,6 +1,6 @@
 # Handover — Penchant
 
-*Updated 2026-12-16. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
+*Updated 2026-12-17. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
 Everything this file held before 2026-12-16 (every round's calls, Claude's as-built defaults, measurements, device
 notes) is in `docs/history/handover-to-2026-12-16.md`, unchanged.*
 
@@ -10,6 +10,14 @@ A production-quality journal (habits, food, training, mood) for Jack's own use (
 not actually going to put it on the App Store; it's just for me"). Build it with release polish. Store, legal and
 payment work waits until he decides to sell. The order stays: make what exists work, keep it safe to change, burn
 down the debt, then build from `ideas/`.
+
+**The rebuild (Jack, 2026-12-17).** Jack's stated goal: rebuild Penchant from the ground up in Swift (perhaps with
+Metal), to clear the technical and UX debt of weeks of features added without one plan. Keep the useful features in
+their best and most accessible form, not a port. The app comes to the user: opening it shows what it needs from them
+today, to tick off; notifications only for what matters (such as check-ins the models need). The coach broadens into
+the main way to use the whole app, with rich UI in its messages; the ordinary UI stays as the free, fast alternative.
+What stays: the database, the Watch connection, the useful data inputs, the Terminal and Neon themes. **Nothing goes
+into the new app until the whole plan is written and Jack has approved it.** Groundwork: `docs/rebuild/README.md`.
 
 ## How to use this file
 
@@ -29,13 +37,19 @@ down the debt, then build from `ideas/`.
 - Open pull requests: the product docs (#532) until merged (2026-12-16).
 - Jack's iPhone and Mac: build 3112 (`master` at #528: the five round 34 demos, the mood view placeholders, the hidden
   mood-at-entry card), installed 2026-12-16.
-- A simulated user acceptance test is running on three local simulators; its catalogue goes in `docs/uat/`.
+- The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
+  harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
+- Rebuild planning has started (The goal, above). Five calls on its shape are open (Waiting on Jack).
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
   off by default.
 
 ## Next
+
+**Paused (Claude, 2026-12-17) until Jack answers "What the current app gets during the rebuild" (Waiting on
+Jack).** Start no item below except 1, and no `tech-debt/` work. The cloud lead takes none of them. If Jack chooses
+to freeze the current app, these items become input to the rebuild plan; if he keeps building both, the pause ends.
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -76,7 +90,15 @@ down the debt, then build from `ideas/`.
 
 ## Waiting on Jack
 
-No pitched call is open: rounds 33 and 34 were answered on 2026-12-16. Two calls are not yet pitched (item 9):
+Rebuild, first calls, on https://claude.ai/artifact/KaihZw8AjyFK5vSonGpuNa (answers in its database, collection
+`answers`, ids `current-1`, `sees-1`, `onechat-1`, `brain-1`, `devices-1`). Recommendations in brackets:
+- What the current app gets while the rebuild is planned and built (freeze it: fixes and installs only).
+- How much of the journal the coach sees (everything, after one consent; each answer says what it read).
+- Whether the eight separate Claude features become abilities of one coach (yes, with quick doors in the UI).
+- Who answers routine chat requests (the phone first, Claude for open-ended ones).
+- What the first Swift build runs on (iPhone and Watch, iOS 26 and later; the Mac keeps the current app meanwhile).
+
+Two older calls are not yet pitched (item 9):
 
 - **Orphaned data clean-up: start deleting?** Firebase deletes guest accounts after 30 days but leaves their
   Firestore data. A nightly job (04:30 UTC, `functions/cleanup.js`) finds that data. When two runs a day apart agree

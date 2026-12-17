@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penchant rebuild: the first calls</title>
+<meta name="claude:search" content="A guided decision page for rebuilding the Penchant journal app in Swift: what a simulated user test of 24 people found, and five foundational questions answered by tapping a choice, each with options, costs and a recommendation. Steps run one at a time with a summary of answers at the end.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F4EF,#151412);--sf:light-dark(#FFFFFF,#1F1D1B);--sf2:light-dark(#EFECE5,#2A2825);
+--ink:light-dark(#1D1C1A,#F3F0EA);--mu:light-dark(#635E56,#ACA79D);--ln:light-dark(#1D1C1A1F,#F3F0EA24);
+--ok:light-dark(#E3EFE4,#15241B);--okInk:light-dark(#276B43,#9ED8B0);--inv:light-dark(#1D1C1A,#F3F0EA);--onInv:light-dark(#F6F4EF,#1D1C1A);
+--acc:light-dark(#B4372A,#F08A7A);--hold:light-dark(#FBEFD9,#2C2412);--holdInk:light-dark(#8A5A00,#F2C46B);--no:light-dark(#F7E4E1,#2B1714)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.05}
+h1{font-weight:900;font-size:clamp(36px,6vw,54px);letter-spacing:-.02em}
+h2{font-weight:900;font-size:clamp(30px,4.6vw,46px);letter-spacing:-.01em;margin-bottom:10px}
+h3{font-weight:700;font-size:19px;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 10px;max-width:70ch}
+a{color:inherit}
+ul{margin:0;padding-left:20px}li{margin-bottom:8px;max-width:70ch}
+.band{padding:clamp(22px,4vw,52px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mu{color:var(--mu)}
+.lede{font-size:19px;max-width:62ch;margin-top:12px}
+header.top{background:var(--inv);color:var(--onInv)}
+header.top .lede{color:color-mix(in srgb,var(--onInv) 82%,transparent)}
+.route{display:grid;gap:8px;margin-top:26px;max-width:900px}
+.route button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;font:inherit;color:var(--onInv);background:color-mix(in srgb,var(--onInv) 8%,transparent);border:1px solid color-mix(in srgb,var(--onInv) 16%,transparent);border-radius:14px;padding:12px 14px;cursor:pointer;min-height:56px}
+.route .n{font:900 20px "Red Hat Display",sans-serif;opacity:.7}
+.route b{display:block;font-size:17px}
+.route .m{font-size:14.5px;opacity:.78}
+.route .st{font-size:13px;font-weight:700;opacity:.85;white-space:nowrap}
+.v{display:inline-block;font:700 13px "Red Hat Text",sans-serif;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.v.yes{background:var(--ok);color:var(--okInk)}.v.part{background:var(--hold);color:var(--holdInk)}.v.hold{background:var(--no);color:var(--acc)}
+.go{font:700 16px "Red Hat Text",sans-serif;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:14px 22px;min-height:48px;cursor:pointer;margin-top:22px}
+.note{margin-top:20px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--onInv) 10%,transparent);max-width:900px;font-size:15.5px}
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:10px;padding:8px max(4vw,16px)}
+nav.steps .dots{display:flex;gap:4px;overflow-x:auto;flex:1}
+nav.steps .dots button{flex:none;min-width:40px;min-height:40px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:700 14px "Red Hat Text",sans-serif;cursor:pointer;position:relative}
+nav.steps .dots button[aria-current=step]{background:var(--inv);color:var(--onInv)}
+nav.steps .dots button.done::after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--okInk);border:2px solid var(--bg)}
+.arrow{min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font-size:18px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kind{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--sf2);color:var(--mu);margin:0 8px 10px 0}
+.call-mine{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;margin:16px 0;max-width:880px}
+.call-mine .v{font-size:15px;padding:6px 12px}
+.call-mine p{margin:0;flex:1 1 260px}.call-mine .v{flex:none}
+.head{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,4vw,48px);align-items:start}
+@media(max-width:860px){.head{grid-template-columns:minmax(0,1fr)}}
+.without{border-left:3px solid var(--acc);padding-left:14px;margin-top:14px}
+.gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.gallery figure{flex:none;margin:0;width:min(62vw,250px);scroll-snap-align:start}
+.gallery figure.wide{width:min(88vw,560px)}
+.gallery img,.gallery video{width:100%;border-radius:18px;display:block;background:var(--sf2);border:1px solid var(--ln)}
+.gallery figure.wide img{border-radius:10px}
+.gallery figcaption{font-size:13.5px;color:var(--mu);margin-top:6px}
+.gnav{display:flex;gap:8px;margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:26px}
+.box{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:18px}
+.box.yes{border-top:4px solid var(--okInk)}.box.no{border-top:4px solid var(--acc)}
+.box p:last-child{margin-bottom:0}
+.prs a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.call{background:var(--sf);border:2px solid var(--ink);border-radius:18px;padding:20px;margin-top:22px;max-width:880px}
+.call .q{font-family:"Red Hat Display",sans-serif;font-weight:700;font-size:22px;line-height:1.2;margin-bottom:8px}
+.choices{display:grid;gap:8px;margin:14px 0 10px}
+.choice{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px}
+.choice .ring{width:20px;height:20px;border-radius:50%;border:2px solid var(--mu);margin-top:2px}
+.choice[aria-checked=true]{border-color:var(--okInk);background:var(--ok)}
+.choice[aria-checked=true] .ring{border:6px solid var(--okInk)}
+.choice b{display:block}
+.choice span.d{font-size:14.5px;color:var(--mu)}
+.rec{font-size:12px;font-weight:700;background:var(--inv);color:var(--onInv);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+textarea{width:100%;font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;min-height:64px;resize:vertical}
+.saved{font-size:14px;font-weight:700;color:var(--okInk);min-height:22px;margin-top:6px}
+.saved.err{color:var(--acc)}
+details{margin-top:10px;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:4px 16px;max-width:880px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details p,details pre{margin-bottom:12px}
+pre{white-space:pre-wrap;font:13.5px/1.5 "Red Hat Text",sans-serif;margin:0}
+.small{font-size:14.5px}
+.next{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:28px;max-width:880px}
+.next button{font:700 16px "Red Hat Text",sans-serif;border-radius:999px;padding:13px 20px;min-height:48px;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--ink)}
+.next button.fwd{background:var(--inv);color:var(--onInv);border:0}
+.status{display:grid;gap:10px;margin-top:14px;max-width:900px}
+.status div{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.copy{font:700 15px "Red Hat Text",sans-serif;background:var(--inv);color:var(--onInv);border:0;border-radius:999px;padding:12px 18px;min-height:44px;cursor:pointer}
+.banner{background:var(--ok);color:var(--okInk);border-radius:12px;padding:10px 14px;font-weight:500;margin-top:16px;font-size:15px;max-width:900px}
+.banner.warn{background:var(--sf2);color:var(--ink)}
+.protos{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 0 10px;margin-top:14px}
+.proto{flex:none;margin:0;width:min(86vw,330px);scroll-snap-align:start}
+.pf{width:100%;aspect-ratio:360/740;border-radius:28px;overflow:hidden;border:1px solid var(--ln);background:var(--sf2);position:relative}
+.pf iframe{position:absolute;top:0;left:0;width:360px;height:740px;border:0;transform-origin:0 0}
+.proto figcaption{font-size:14px;color:var(--mu);margin-top:8px}.proto figcaption b{color:var(--ink)}.proto figcaption a{display:inline-flex;min-height:44px;align-items:center;font-weight:700;color:var(--ink)}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px;background:var(--sf)}th,td{border-bottom:1px solid var(--ln);padding:10px 12px;text-align:left;vertical-align:top}th{font-weight:700}
+section[hidden]{display:none}
+img.still{display:none!important}
+@media(prefers-reduced-motion:reduce){video{display:none!important}img.still{display:block!important}}
+</style>
+</head>
+<body>
+<header class="top band" id="hdr">
+ <div class="wrap">
+  <h1>The Swift rebuild: first calls</h1>
+  <p class="lede" id="lede"></p>
+  <div class="note" id="themes"></div>
+  <div class="route" id="route"></div>
+  <button class="go" data-go="1">Start the walk</button>
+ </div>
+</header>
+<nav class="steps" id="steps" aria-label="Steps"><button class="arrow" id="prev" aria-label="Previous option">‹</button><div class="dots" id="dots"></div><button class="arrow" id="nxt" aria-label="Next option">›</button></nav>
+<main id="main"></main>
+<script id="data" type="application/json">{"lede": "Five calls that shape the plan for rebuilding Penchant in Swift, after a simulated test with 24 users. My recommendation on each is marked. About ten minutes.", "intro": ["First, a short read of what the user test found. Then five calls, one per step. Each says what exists today, the options with their costs, my recommendation, and what happens if you do nothing. Your answers save as you tap.", "These are only the calls that decide the plan's shape. Design comes later, as mock-ups."], "themes": "You said the rebuild keeps the database, the Watch connection, the useful data inputs, and the Terminal and Neon themes. None of these calls touches those.", "options": [{"id": "found", "tab": "What the test found", "kind": "Read first", "title": "24 simulated users, given goals and no directions", "lead": "", "intro": ["Overnight, 24 AI testers each played a person with a goal (log a takeaway, see if I drink more, plan dinners, start running) and used the real app on an iPhone simulator. Each had months of seeded history. Nobody was told how to use the app. Three per area, at high, medium and low patience. The twelve who tried the coach ran again once the coach could answer. A person who chose not to make an account also ran again, allowed to make one. Claude usage for the whole test came to about an eighth of the agreed spending limit.", "Every report, with its screenshots, is in the repository under docs/uat/2026-12-17. What follows is the part that matters for the rebuild."], "shots": [{"src": "shots/raj-2-03-coach-cant-see-habits.jpg", "cap": "The coach answers, but cannot see the journal. Raj quit here."}, {"src": "shots/dan-2-06-coach-price-tag.jpg", "cap": "Every coach reply shows what it cost. Seven testers asked if they were being charged."}, {"src": "shots/lena-2-02-no-call-this-week.jpg", "cap": "The weekly guessing game, found after about 22 taps, is closed until Monday."}, {"src": "shots/marcus-2-04-before-after-coming-later.jpg", "cap": "The answer Marcus dug for is a placeholder: \"Coming in a later build\"."}], "cards": [{"h": "Outcomes", "list": ["First run: 8 of 24 got what they came for, 13 partly, 3 gave up or were blocked.", "Re-run with the coach answering: 4 of 12 got it, 5 partly, 3 gave up or were blocked. Two results improved because of the coach (a 5k running plan; logging a day by typing it), and one got worse.", "Low-patience testers succeeded only where one obvious button did the job (the + button). Everything needing Settings, a menu or setup lost them."]}, {"h": "What failed", "cls": "no", "list": ["Opening the app answered nobody's question. Testers wanted a verdict (\"am I drinking more?\") on the first screen and got figures.", "Almost everyone went to the Coach tab to ask the app something, about habits, food, mood or how to use the app. The coach reads as training-only, could not see the journal, and told seven of the ten who used it in the re-run that it could not see their journal or that they had logged nothing.", "Features live 2 to 7 taps deep: Insights under an unlabelled logo menu; Ask, Letter and Call it behind switches in Settings; a GP report under Privacy.", "Placeholders and half-features (\"Coming in a later build\", a Monday-only game) and screens that contradict each other (Trends against Insights, the plan against the coach)."]}, {"h": "What they loved, and the rebuild keeps", "cls": "yes", "list": ["One-tap logging from +, with Undo. \"Plus, Takeaway, done. That's all I want from it.\"", "Telling the coach what you ate. \"Telling it what I ate is a dream.\"", "Trends depth, Chapters, the eating-window card, the export, the GP report, the Letter, Ask your journal's answers.", "The coach rewriting a training plan when asked. Honest, cautious wording, and previews before anything goes to Claude."]}, {"h": "What this means", "list": ["The rebuild's direction is the right one: testers were already treating the chat as the front door, and the first screen is where most of them were lost.", "The five calls that follow decide the shape of the plan. Everything else (the first screen, the coach's message kit, which features merge or go) is design, and comes to you later as mock-ups, before anything is built."]}], "calls": []}, {"id": "current", "tab": "The current app meanwhile", "kind": "Call", "title": "What happens to the current app while the rebuild is planned and built", "verdict": "Freeze it", "vc": "yes", "mine": "Anything built in the current app now is built twice, and some of it changes the data the new app must keep reading.", "intro": ["Today the current app has a queue of twelve items: four real mood views, Claude reading mood notes, the mood model, a new backup format, more Insights sources, a guessing-game reminder, and paying down technical debt. The cloud lead may start some of these on its own. Overnight I paused new work in the handover file until you answer this, so nothing new has started."], "cards": [{"h": "Freeze it (recommended)", "cls": "yes", "list": ["The current app gets only fixes for things that break on your phones, and the usual installs. No new features, no debt work.", "The designs in the queue (the mood model, the mood views, the new backup format) are not lost: they become input to the plan.", "Against: no new features until the Swift app overtakes the current one. If the rebuild were abandoned, those weeks would be lost."]}, {"h": "Keep building both", "list": ["The queue carries on, by the cloud lead and local sessions, while the plan is written.", "Against: features get built twice; every change to stored data (the backup format first) moves the target the Swift app must match; attention splits."]}], "calls": [{"id": "current-1", "q": "What should the current app get while the rebuild is planned and built?", "opts": [{"label": "Freeze it", "detail": "Fixes for breakages and installs only. The queue is parked and its designs feed the plan."}, {"label": "Keep building both", "detail": "The queue continues in the current app alongside the plan."}], "rec": "Freeze it", "why": "The rebuild replaces this code, so new work here is spent twice, and data changes now make the new app's job harder.", "ifnothing": "The pause I set stays: nothing new starts, and the current app stays as installed."}]}, {"id": "sees", "tab": "What the coach sees", "kind": "Call", "title": "How much of the journal the coach sees", "verdict": "Everything, after one consent", "vc": "yes", "mine": "A coach that is the main way to use the app has to see what it is asked about. One clear consent, with each answer saying what it read, keeps it honest.", "intro": ["Today the coach sees training data. Habits (as daily totals), Insights findings, calendar busy times, mood and Health reach it only through switches that are off by default, in Training settings, and those switches do not appear at all until a training plan exists. Notes, cravings and day notes never reach it. In the test, seven of the ten testers who used the coach were told it could not see their journal or that they had logged nothing. Whatever the coach sees goes to Anthropic with each message, under Anthropic's API terms, as Claude features do today."], "cards": [{"h": "Everything, after one consent (recommended)", "cls": "yes", "list": ["The first time you open the chat, one plain screen lists what the coach can read: habits, food, training, mood, notes, Health summaries, calendar, findings. All ticked; untick any. One Privacy page changes it later.", "The coach fetches only what a question needs, and each answer says what it read: \"Read: drinks and notes, last 30 days\".", "Against: more of the journal leaves the phone than today."]}, {"h": "Ask in the chat, area by area", "list": ["The first time a question needs an area: \"I need your drinks to answer this. Share drinks / Not now\". Asked once per area.", "Least data sent, and the ask comes exactly when it makes sense.", "Against: a few interruptions in the first week, and some answers start with a question instead of an answer."]}, {"h": "Switches in settings, as today", "list": ["Today's per-area switches, moved out from behind Train.", "Against: the test showed people never find them; the coach stays half-blind for most users."]}], "calls": [{"id": "sees-1", "q": "How much of the journal should the coach see?", "opts": [{"label": "Everything, after one consent", "detail": "One screen the first time, all areas ticked, each can be unticked; every answer says what it read."}, {"label": "Ask in the chat, area by area", "detail": "The coach asks for an area the first time a question needs it."}, {"label": "Switches in settings", "detail": "Per-area switches, off by default, no longer hidden behind Train."}], "rec": "Everything, after one consent", "why": "It makes the coach useful from the first message, which the test showed is where people judge it, while the consent screen and the \"what I read\" line keep you in control.", "ifnothing": "The plan assumes today's model (separate switches, off by default), and the coach stays unable to answer most habit and mood questions."}]}, {"id": "onechat", "tab": "One conversation", "kind": "Call", "title": "Whether the separate Claude features become one coach", "verdict": "One coach does it all", "vc": "yes", "mine": "Testers hunted for each feature separately and asked what made one different from another. One conversation that can do all of it, with quick doors in the UI, is what you described.", "intro": ["Today Claude appears as eight separate features: the coach, Ask your journal, Investigate, the Letter, Say it, the weekly review in words, the note reader and tidying tags. Each has its own switch (most off by default), its own page and its own daily limit. In the test, people found Ask and the Letter only after 5 to 7 taps through Settings, and Ask and Investigate gave different figures for the same question. The coach today reaches about 30 of the app's roughly 150 features."], "cards": [{"h": "One coach does it all (recommended)", "cls": "yes", "list": ["Every Claude feature becomes something the coach does, in one thread. Results arrive as cards: a chart, a table, a letter, a plan, a link into the app, a button that opens a full page.", "The UI keeps fast doors to the same abilities: a Letter button opens the coach already writing one.", "One switch, one daily allowance, one explanation of cost.", "Against: the biggest server change of the rebuild; one model doing everything is harder to test. The current safeguard carries over: the server and the phone both check every action the coach takes."]}, {"h": "A coach that links to separate features", "list": ["The coach answers and points to Ask, the Letter and the rest as their own pages, each keeping its switch.", "Against: the hunt the test found stays; overlaps and contradictions between features stay."]}], "calls": [{"id": "onechat-1", "q": "Should the separate Claude features become abilities of one coach?", "opts": [{"label": "One coach does it all", "detail": "One thread; results as rich cards that open full pages; quick doors in the UI to the same abilities."}, {"label": "A coach that links to separate features", "detail": "The coach points to the features, which keep their own pages and switches."}], "rec": "One coach does it all", "why": "It is your goal stated plainly, and the test showed separate features are where people get lost and where the app contradicts itself.", "ifnothing": "The plan keeps eight separate Claude features, each with its own page and switch."}]}, {"id": "brain", "tab": "Phone or Claude", "kind": "Call", "title": "Who answers routine requests in the chat", "verdict": "The phone first, Claude for thinking", "vc": "yes", "mine": "If chat is the main way in, \"had two coffees\" must be instant and free. Claude is for the questions worth waiting for.", "intro": ["Today every coach message goes to Claude on Anthropic's servers. Testers waited 20 to 40 seconds for replies, each reply cost a few US cents, and all of it comes out of the same monthly Anthropic budget as everything else. If the chat becomes the main way to use the app, routine requests (log this, undo that, open my trends, how many this week) would multiply that. Apple gives apps an on-device language model from iOS 26; I have not yet tried it in this project."], "cards": [{"h": "The phone first, Claude for thinking (recommended)", "cls": "yes", "list": ["Routine requests are handled on the phone: instant, free, nothing leaves it. Logging, undo, opening pages, counts and simple questions from your own figures.", "Claude takes anything open-ended: planning, letters, investigations, \"why do I drink more on Thursdays?\". Each reply says which one answered.", "Against: two paths to build and keep consistent, and the on-device model is much weaker, so the rule for handing over matters. The plan would include a test set of real requests."]}, {"h": "Claude for everything", "list": ["One brain, the best answers, the simplest build.", "Against: every message waits on the network and costs money, and the cost grows with use."]}, {"h": "The phone only, unless you ask for Claude", "list": ["Everything on the phone; Claude only when you tap \"Ask Claude\".", "Against: weaker answers by default, and the coach feels like two different things."]}], "calls": [{"id": "brain-1", "q": "Who should answer routine requests in the chat?", "opts": [{"label": "The phone first, Claude for thinking", "detail": "On-device for routine requests; Claude for anything open-ended; each reply says which answered."}, {"label": "Claude for everything", "detail": "Every message goes to Claude."}, {"label": "The phone only, unless asked", "detail": "Claude only when you ask for it."}], "rec": "The phone first, Claude for thinking", "why": "It makes the chat fast and free enough to be the main way in, and keeps Claude's cost and wait for the questions that need it.", "ifnothing": "The plan assumes Claude answers everything, as today."}]}, {"id": "devices", "tab": "Devices and systems", "kind": "Call", "title": "What the first Swift build runs on", "verdict": "iPhone and Watch first, iOS 26 and later", "vc": "yes", "mine": "The first second of the day happens on the phone, and the Watch connection is one of the things you said stays. The Mac can keep the current app until its turn.", "intro": ["Today the app runs on iPhone (iOS 15 and later), Apple Watch and Mac (macOS 12 and later). The iPhone and Mac apps are Flutter; the Watch app, widgets and Mac helpers are already Swift. Because the new app keeps the same database, the new iPhone app and the current Mac app can be used side by side during the switch. I have not checked which iOS version the second person's iPhone runs."], "cards": [{"h": "iPhone and Watch first, iOS 26 and later (recommended)", "cls": "yes", "list": ["The first Swift build is iPhone and Watch, on iOS and watchOS 26 or later (this year's and last year's). The Mac keeps the current app until a Swift Mac build follows.", "Newer systems give the newest SwiftUI and Apple's on-device model, which the previous call relies on.", "Against: the Mac waits; both phones must run iOS 26 or later."]}, {"h": "iPhone, Watch and Mac together", "list": ["One SwiftUI app with Mac layouts from the first build.", "Against: a longer wait for the first build you can try, and Mac layouts designed before the phone design has settled."]}, {"h": "Older systems too (iOS 17 and later)", "list": ["Runs on more phones.", "Against: no on-device model, older SwiftUI, more code for nobody: the app has two users."]}], "calls": [{"id": "devices-1", "q": "What should the first Swift build run on?", "opts": [{"label": "iPhone and Watch first, iOS 26 and later", "detail": "The Mac keeps the current app until a Swift Mac build follows."}, {"label": "iPhone, Watch and Mac together", "detail": "All three from the first build."}, {"label": "Older systems too", "detail": "iOS 17 and later, without the on-device model."}], "rec": "iPhone and Watch first, iOS 26 and later", "why": "It gets a build onto your phone soonest, on the systems the coach design needs, without breaking the Mac in the meantime.", "ifnothing": "The plan covers all three devices at once on iOS 26 and later, and the first build you can try arrives later."}]}, {"id": "next", "tab": "What happens next", "kind": "Plan", "title": "After your answers", "intro": ["Nothing goes into the new app until the whole plan is written and you have approved it."], "cards": [{"h": "Done overnight", "list": ["The user test, with every report and screenshot.", "Inventories of what stays, read from the code: every stored field and how it is encrypted, the server functions, the Watch and widget connections, the Terminal and Neon themes in full detail with stills, and every data input with what uses it.", "A fix that lets the coach answer people with no training plan, merged into the current app's code (not yet installed on your phones)."]}, {"h": "Next, from your answers", "list": ["The plan: the first screen (\"what the app needs from you today\"), the coach and everything its messages can show, which features merge, improve or go, the notifications the models need and no more, and the order of building.", "A page of mock-ups for the first screen and the coach's message kit, with the plan's remaining calls."]}], "calls": []}]}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const paras=a=>(Array.isArray(a)?a:[a]).filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('');
+const media=m=>m.type==='video'?`<video src="${esc(m.src)}" poster="${esc(m.poster)}" muted loop playsinline autoplay preload="metadata"></video><img class="still" src="${esc(m.poster)}" alt="">`:`<img src="${esc(m.src)}" alt="${esc(m.cap)}" loading="lazy">`;
+const O=D.options, N=O.length;
+const steps=['start',...O.map(o=>o.id),'answers'];
+const allCalls=[];O.forEach(o=>o.calls.forEach(c=>allCalls.push({o,c})));
+let answers={},db=null;const LS='penchant-rebuild1-answers';
+try{answers=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){answers={}}
+document.getElementById('lede').textContent=D.lede;
+document.getElementById('themes').textContent=D.themes;
+document.getElementById('route').innerHTML=O.map((o,i)=>`<button data-go="${i+1}"><span class="n">${i+1}</span><span><b>${esc(o.title)}</b><span class="m">${esc(o.mine||o.lead||'')}</span></span><span class="st" data-rst="${esc(o.id)}">${esc(o.verdict||'')}</span></button>`).join('');
+document.getElementById('dots').innerHTML=steps.map((s,i)=>`<button data-go="${i}" data-dot="${esc(s)}" aria-label="${i===0?'Overview':i===N+1?'Your answers':esc(O[i-1].tab)}">${i===0?'☰':i===N+1?'✓':i}</button>`).join('');
+const choiceHTML=c=>`<div class="call" id="call-${esc(c.id)}">
+ <div class="q">${esc(c.q)}</div>
+ <div class="choices" role="radiogroup" aria-label="${esc(c.q)}">${c.opts.map(op=>`<button class="choice" role="radio" aria-checked="false" data-call="${esc(c.id)}" data-choice="${esc(op.label)}"><span class="ring"></span><span><b>${esc(op.label)}${op.label===c.rec?'<span class="rec">Recommended</span>':''}</b><span class="d">${esc(op.detail)}</span></span></button>`).join('')}</div>
+ <p class="small"><b>Why the recommendation:</b> ${esc(c.why)}</p>
+ <p class="small mu"><b>If you do nothing:</b> ${esc(c.ifnothing)}</p>
+ <label class="small mu" for="note-${esc(c.id)}">Anything to add (optional)</label>
+ <textarea id="note-${esc(c.id)}" data-note="${esc(c.id)}" placeholder="A note for this question"></textarea>
+ <div class="saved" data-saved="${esc(c.id)}"></div></div>`;
+let html=`<section id="s-start" class="band"><div class="wrap"><h2>How to read this</h2>${paras(D.intro)}<div id="dbstate"></div>
+ <div class="next"><span></span><button class="fwd" data-go="1">Start: ${esc(O[0].tab)} →</button></div></div></section>`;
+html+=O.map((o,i)=>`<section id="s-${esc(o.id)}" class="band" hidden><div class="wrap">
+ <span class="kind">${i+1} of ${N}</span><span class="kind">${esc(o.kind)}</span>
+ <h2>${esc(o.title)}</h2>
+ ${o.verdict?`<div class="call-mine"><span class="v ${esc(o.vc)}">${esc(o.verdict)}</span><p>${esc(o.mine)}</p></div>`:''}
+ ${paras(o.intro)}
+ ${o.protos&&o.protos.length?`<div class="protos">${o.protos.map(p=>`<figure class="proto"><div class="pf"><iframe src="${esc(p.src)}" title="${esc(p.label)}" loading="lazy"></iframe></div><figcaption><b>${esc(p.label)}</b> ${esc(p.cap||'')} <a href="${esc(p.src)}">Open full screen</a></figcaption></figure>`).join('')}</div>`:''}
+ ${o.shots&&o.shots.length?`<div class="protos">${o.shots.map(p=>`<figure class="shot"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy" style="width:220px;border-radius:14px;border:1px solid var(--ln)"><figcaption class="small mu" style="max-width:220px;margin-top:6px">${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''}
+ ${o.cards&&o.cards.length?`<div class="two">${o.cards.map(c=>`<div class="box ${esc(c.cls||'')}"><h3>${esc(c.h)}</h3>${c.list?`<ul>${c.list.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${paras(c.p)}</div>`).join('')}</div>`:''}
+ ${o.table?`<div class="scroll"><table><thead><tr>${o.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.table.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+ ${o.calls.map(choiceHTML).join('')}
+ ${(o.more||[]).map(d=>`<details><summary>${esc(d.h)}</summary>${paras(d.p)}</details>`).join('')}
+ <div class="next"><button data-go="${i}">← ${i===0?'Overview':esc(O[i-1].tab)}</button><button class="fwd" data-go="${i+2}">${i+1<N?'Next: '+esc(O[i+1].tab):'See your answers'} →</button></div>
+</div></section>`).join('');
+html+=`<section id="s-answers" class="band" hidden><div class="wrap">
+ <h2>Your answers</h2><p>Every answer saves as you tap. If saving isn't working on this device, copy them and paste them into the chat.</p>
+ <div id="anslist" class="status"></div><p style="margin-top:16px"><button class="copy" id="copy">Copy my answers</button> <span class="saved" id="copied"></span></p>
+ <div class="next"><button data-go="${N}">← ${esc(O[N-1].tab)}</button><span></span></div></div></section>`;
+document.getElementById('main').innerHTML=html;
+let cur=0;
+function go(i,push=true){i=Math.max(0,Math.min(steps.length-1,+i||0));cur=i;
+ steps.forEach((s,j)=>{document.getElementById('s-'+s).hidden=j!==i;const d=document.querySelector(`[data-dot="${CSS.escape(s)}"]`);if(j===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
+ document.getElementById('hdr').hidden=i!==0;
+ if(location.hash!=='#'+steps[i])history.replaceState(null,'','#'+steps[i]);
+ if(push)(i===0?document.body:document.getElementById('steps')).scrollIntoView({block:'start'});
+ const dd=document.querySelector(`[data-dot="${CSS.escape(steps[i])}"]`),bx=document.getElementById('dots');bx.scrollLeft=dd.offsetLeft-bx.offsetLeft-bx.clientWidth/2+dd.clientWidth/2}
+document.getElementById('prev').addEventListener('click',()=>go(cur-1));
+document.getElementById('nxt').addEventListener('click',()=>go(cur+1));
+document.addEventListener('keydown',e=>{if(e.target.closest('textarea'))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+ const n=e.target.closest('[data-g]');if(n){const el=document.getElementById('g-'+n.dataset.g);el.scrollBy({left:(+n.dataset.d)*el.clientWidth*0.8,behavior:'smooth'});return}
+ const c=e.target.closest('.choice');if(c){save(c.dataset.call,{choice:c.dataset.choice})}});
+const nt={};document.addEventListener('input',e=>{const t=e.target.closest('[data-note]');if(!t)return;clearTimeout(nt[t.dataset.note]);nt[t.dataset.note]=setTimeout(()=>save(t.dataset.note,{note:t.value}),900)});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-note]');if(!t)return;clearTimeout(nt[t.dataset.note]);save(t.dataset.note,{note:t.value})});
+window.addEventListener('hashchange',()=>{const i=steps.indexOf(location.hash.slice(1));if(i>=0&&i!==cur)go(i,false)});
+function paint(){
+ for(const {c} of allCalls){const a=answers[c.id]||{};
+  document.querySelectorAll(`.choice[data-call="${CSS.escape(c.id)}"]`).forEach(b=>b.setAttribute('aria-checked',b.dataset.choice===a.choice));
+  const t=document.querySelector(`[data-note="${CSS.escape(c.id)}"]`);if(t&&document.activeElement!==t&&a.note!==undefined)t.value=a.note}
+ O.forEach(o=>{if(!o.calls.length)return;const done=o.calls.every(c=>answers[c.id]?.choice);const a=answers[o.calls[o.calls.length-1].id];
+  document.querySelector(`[data-dot="${CSS.escape(o.id)}"]`).classList.toggle('done',done);
+  const r=document.querySelector(`[data-rst="${CSS.escape(o.id)}"]`);if(r)r.textContent=done?(o.calls.length>1?'Answered':'You: '+a.choice):(o.verdict||'')});
+ document.getElementById('anslist').innerHTML=allCalls.map(({o,c})=>{const a=answers[c.id];return `<div><b>${esc(o.tab)}</b>: ${esc(c.q)}<br>${a?.choice?`<span style="color:var(--okInk);font-weight:700">${esc(a.choice)}</span>`:'<span class="mu">Not answered</span>'}${a?.note?`<br><span class="mu">${esc(a.note)}</span>`:''}</div>`}).join('')}
+function flash(id,msg,err){const s=document.querySelector(`[data-saved="${CSS.escape(id)}"]`);if(s){s.textContent=msg;s.classList.toggle('err',!!err)}}
+const chain={};
+function push(id){chain[id]=(chain[id]||Promise.resolve()).then(async()=>{flash(id,'Saving…');try{await db.doc('answers/'+id).set(Object.assign({},answers[id],{id}));flash(id,'Saved')}catch(e){flash(id,'Not saved: '+(e&&e.message||'error')+'. Kept on this device; copy from the last step.',true)}});return chain[id]}
+function save(id,patch){if(patch.note!==undefined&&!patch.choice&&(answers[id]?.note??'')===patch.note)return;const c=Object.assign({},answers[id]||{},patch,{at:new Date().toISOString(),id});
+ const q=allCalls.find(x=>x.c.id===id);c.option=q?q.o.id:'';c.question=q?q.c.q:'';
+ answers[id]=c;paint();try{localStorage.setItem(LS,JSON.stringify(answers))}catch(e){}
+ if(!db){flash(id,'Kept on this device only. Use Copy my answers on the last step.',true);return}
+ push(id)}
+document.getElementById('copy').addEventListener('click',async()=>{const txt=allCalls.map(({o,c})=>{const a=answers[c.id]||{};return `${o.tab} | ${c.q}\n  -> ${a.choice||'not answered'}${a.note?`\n  note: ${a.note}`:''}`}).join('\n');
+ try{await navigator.clipboard.writeText(txt);document.getElementById('copied').textContent='Copied'}catch(e){document.getElementById('copied').textContent='Copy refused; select the list above instead.'}});
+try{history.scrollRestoration='manual'}catch(e){}
+const fit=()=>document.querySelectorAll('.pf').forEach(f=>{const i=f.querySelector('iframe');i.style.transform='scale('+(f.clientWidth/360)+')'});new ResizeObserver(fit).observe(document.body);
+paint();go(Math.max(0,steps.indexOf(location.hash.slice(1))),false);scrollTo(0,0);
+const ds=document.getElementById('dbstate');ds.innerHTML='<div class="banner warn">Connecting so your answers save…</div>';
+const timer=setTimeout(()=>{if(!db)ds.innerHTML='<div class="banner warn">Answers are kept on this device for now. If they do not save, use Copy my answers on the last step.</div>'},10000);
+(async()=>{try{const c=window.claude&&await window.claude.use('db');if(!c){return}db=c;clearTimeout(timer);
+ ds.innerHTML='<div class="banner">Answers save as you tap. Claude reads them from this page.</div>';
+ let synced=false;
+ db.collection('answers').onSnapshot(snap=>{const remote={};snap.docs.forEach(d=>{if(!d.exists)return;const v=d.data();remote[d.id]=v;const mine=answers[d.id];if(!mine||!mine.at||(v.at&&v.at>=mine.at))answers[d.id]=Object.assign({},v)});paint();
+  if(!synced&&!snap.metadata.fromCache){synced=true;for(const id of Object.keys(answers)){const r=remote[id],a=answers[id];if(!r||(a.at&&(!r.at||a.at>r.at)))push(id)}}},err=>{ds.innerHTML='<div class="banner warn">Could not read saved answers: '+esc(err&&err.message)+'</div>'})}catch(e){}})();
+}
+</script>
+</body>
+</html>
