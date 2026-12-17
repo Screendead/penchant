@@ -219,7 +219,7 @@ typedef CoachCall =
     Future<Object?> Function(Map<String, Object?> data, Duration timeout);
 
 final Provider<CoachCall?> coachCallProvider = Provider<CoachCall?>((ref) {
-  if (useFirebaseEmulators) return null;
+  if (claudeUnreachable) return null;
   if (ref.watch(userProvider).value == null) return null;
   if (!ref.watch(claudeAllowedProvider)) return null;
   return (Map<String, Object?> data, Duration timeout) =>

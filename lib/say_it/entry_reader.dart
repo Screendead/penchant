@@ -328,7 +328,7 @@ final entryReaderProvider = Provider.family<EntryReader?, EntryMode>((
   Ref ref,
   EntryMode mode,
 ) {
-  if (useFirebaseEmulators) return null;
+  if (claudeUnreachable) return null;
   if (!ref.watch(entryReadingEnabledProvider(mode))) return null;
   if (ref.watch(userProvider).value == null) return null;
   if (!ref.watch(claudeAllowedProvider)) return null;
