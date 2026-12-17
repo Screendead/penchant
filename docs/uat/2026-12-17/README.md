@@ -5,7 +5,7 @@
 24 personas covered 8 areas of the app, three per area, at mostly different patience levels (high, medium, low; the persona table is in `tools/uat/uat-personas.js` in the `uat` worktree of the repo).
 Each persona was an AI tester that drove the real app on an iOS simulator, against local Firebase emulators seeded with that persona's history, given a goal and no directions.
 After the first run, the twelve personas who had tried the coach were run again once the coach could be reached; their reports carry the suffix `-2`.
-Eleven re-runs are done; Bev's re-run is still pending.
+All twelve re-ran. Nadia also re-ran once her tester was told the account lives only on the local test server (`nadia-2`).
 
 Patience is not spread evenly in every area: Logging and Today has one medium and two low (Maya, Tom, Kev), and Food and Mood each have two medium and one low.
 
@@ -29,11 +29,11 @@ Goal and patience come from the persona table (`tools/uat/uat-personas.js:28-75`
 | Zoe | Claude features | low | Tell the app her day in her own words instead of tapping | gave up | partly | [zoe](zoe.md), [zoe-2](zoe-2.md) |
 | Dan | Training | high | A plan to run 5k in a few months; start today's session | partly | achieved | [dan](dan.md), [dan-2](dan-2.md) |
 | Alex | Training | medium | Set up training to fit his lifting; do a session; compare with last time | partly | not re-run | [alex](alex.md) |
-| Bev | Training | low | Something easy and gentle today | achieved | pending | [bev](bev.md) |
+| Bev | Training | low | Something easy and gentle today | achieved | achieved | [bev](bev.md), [bev-2](bev-2.md) |
 | Jo | Food | medium | Log today's meals; plan the week's dinners and shopping | partly | partly | [jo](jo.md), [jo-2](jo-2.md) |
 | Kemi | Food | medium | When does she eat: regular window, weekends, later than she thinks | achieved | not re-run | [kemi](kemi.md) |
 | Liam | Food | low | Log a takeaway | achieved | not re-run | [liam](liam.md) |
-| Nadia | Account and privacy | high | Start; lock the journal; learn what leaves the phone; be able to restore | partly | not re-run | [nadia](nadia.md) |
+| Nadia | Account and privacy | high | Start; lock the journal; learn what leaves the phone; be able to restore | partly | partly | [nadia](nadia.md), [nadia-2](nadia-2.md) |
 | Chris | Account and privacy | medium | Not lose the journal when switching phones | partly | not re-run | [chris](chris.md) |
 | Pat | Account and privacy | low | Stop the reminders, keep the whisky log | partly | not re-run | [pat](pat.md) |
 | Ellie | Mood | medium | Record a mood with a note; look back over two weeks | partly | not re-run | [ellie](ellie.md) |
@@ -42,7 +42,7 @@ Goal and patience come from the persona table (`tools/uat/uat-personas.js:28-75`
 
 First run (24): 8 achieved (Kev, Priya, Sue, Rosa, Bev, Kemi, Liam, Ines), 13 partly, 2 gave up (Zoe, Marcus), 1 blocked (Lena).
 
-Re-run (11 of 12 done): 3 achieved (Priya, Rosa, Dan), 5 partly (Maya, Sam, Jo, Ben, Zoe), 2 gave up (Marcus, Raj), 1 blocked (Lena).
+Re-run of the coach twelve: 4 achieved (Priya, Rosa, Dan, Bev), 5 partly (Maya, Sam, Jo, Ben, Zoe), 2 gave up (Marcus, Raj), 1 blocked (Lena).
 
 ## What the re-run shows
 
@@ -61,9 +61,11 @@ The coach now answers, but it cannot see the journal, and outcomes barely moved.
 | Marcus | gave up | gave up | Coach said "nothing is logged" ([marcus-2](marcus-2.md)). |
 | Raj | partly | gave up | Coach said it could not see his habits and pointed him to Train setup ([raj-2](raj-2.md)). |
 | Zoe | gave up | partly | Coach logged one coffee of two and refused cigarettes and screen time as not shared ([zoe-2](zoe-2.md)). |
-| Bev | achieved | pending | Re-run not yet done. |
+| Bev | achieved | achieved | The coach gave her a walk and a 10:00 check-in; the walk did not show on Today, and the cost label nearly made her stop ([bev-2](bev-2.md)). |
 
-Moves: one up to achieved (Dan), one up from gave up to partly (Zoe), one down from partly to gave up (Raj), eight unchanged.
+Moves: one up to achieved (Dan), one up from gave up to partly (Zoe), one down from partly to gave up (Raj), nine unchanged.
+
+Nadia's re-run (account allowed): partly again. She made the account; the app said only that her journal was saved to her address, with nothing on what is uploaded or who can read it. Restore refused to write into an account that already held entries, after she had typed the whole key. App lock asked for the phone's passcode on a simulator without Face ID ([nadia-2](nadia-2.md)).
 
 Why the coach could not see the journal (from code, at `rebuild-groundwork`):
 
@@ -112,7 +114,7 @@ What worked, as reported (for balance; same counting):
 - The re-runs are the same personas with the same goals and seeds, not new people. A second look by the same tester profile is not independent.
 - The test date is Thursday 17 December. "Call it" opens only on Mondays, so Lena was always going to be blocked.
 - The first run's coach could not be reached from the test build ("can't be reached from this build" or "Something went wrong"). First-run coach findings are about the unreachable state, not the coach's answers.
-- Nadia's tester would not create the test account, so restore, account-only features and what an account uploads went untested.
+- Nadia's first-run tester would not create the test account. Her re-run did, but restore into a fresh account (one with no entries) was still not tried.
 - Screenshots are missing for some reports: Chris's and Liam's reports link screenshots that were not saved (the links are broken); Jo's first run, Kemi and Sam's re-run saved none.
 - The DEBUG ribbon is visible in every run.
 - "[cost]" in the reports replaces a per-reply figure of a few US cents shown on coach messages.
@@ -126,5 +128,5 @@ What worked, as reported (for balance; same counting):
 
 - Should the habits share default stay off, and should it be reachable without a training profile?
 - Should the per-reply cost label show in release builds?
-- Is Bev's re-run still needed, and should a Monday run be added so "Call it" can be tested?
-- Should a run with a fresh account cover Nadia's untested restore and account features?
+- Should a Monday run be added so "Call it" can be tested?
+- Should a run restore a backup into a fresh account?

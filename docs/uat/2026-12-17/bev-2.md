@@ -9,7 +9,7 @@
 
 ## Verdict
 
-"It gave me a walk and a reminder without making me feel like a gym bunny, which is more than my GP managed. But what's that 35p-ish price tag doing on every message?"
+"It gave me a walk and a reminder without making me feel like a gym bunny, which is more than my GP managed. But what's that price tag doing on every message?"
 
 Would keep using: Maybe. I'd use the Coach bit again for a nudge, as long as I'm sure I'm not paying per message and the walk shows up next to my wine on Today.
 
