@@ -1,0 +1,444 @@
+# Logging and inputs
+
+**Claude's design, waiting on Jack's approval of the whole plan.** This section owns the one logging pipeline and every
+way something gets into the journal: habit entries, urges, moods, the check-in, notes, weight, hand-logged workouts,
+"type or say it", and logging from outside the app. Food entry details belong to `food-and-household.md`; this page
+defines only how a meal enters the same pipeline.
+
+Citations: `logging N`, `mood N`, `food N`, `training N`, `claude N` are rows of the area maps in
+`../feature-map/`; `README §N` is a section of `../feature-map/README.md`; `rule N` is a rule in
+`../feature-map/debt-lessons.md`; `spine §N` is a section of `README.md` in this folder; `contract §N` is
+`../keep-data-contract.md`. "Inferred" marks Claude's reasoning, not something read in code, a report or a document.
+
+## 1. What the person sees and does
+
+**The Log button**, on every screen, opens the fan. Its wedges are the person's habits (oldest first, as today), then
+**Urge**, **Mood**, **Food**, **Workout**, **Weight**, a **Note** and **Type or say it**. Tap a habit wedge and one is
+logged now; hold it and the amount sheet opens. Every other wedge opens its one sheet. There is no Preview switch and no
+Train gate in front of any wedge: mood is always there (mood 1, Drop of the gate), weight and workout are there for
+everyone (food 18, rule 4). The person can hide wedges they never use in Settings (inferred: a fan with 8 habits and 8
+fixed wedges needs a way to stay short).
+
+**After any log** a bar at the foot names what happened in full, including the day when it is not today:
+"Logged 2 glasses of Wine yesterday at 21:00" (logging 10; Maya's "Activity recorded" and unnamed day, [maya-2]). The
+bar carries **Undo** for 8 seconds, and only the follow-ups that fit the item: "What was going on?" after a habit, never
+"Add food" after a coffee ([maya]). The tile that changed flashes and its number rolls (logging 43).
+
+**Habit tiles on Today** show the day's total and a visible **+1** that logs one (logging 19). A tap anywhere else on
+the tile opens the habit's page: its entries for the day, its history past 30 days, its trends, and the actions that
+today hide behind a long press (Urge, Start a night).
+**Waits on Jack:** whether each habit tile may carry a visible +1 that logs one. If no, tiles log nothing and the +1
+goes; the tap still opens the habit's page.
+
+**The amount sheet** (logging 11) is one sheet for logging and editing an entry: quantity with Less and More, finer
+amounts, a time dial and a day control, strength, the urge 1 to 5, a one-line note, and tags. It **starts on the day
+being viewed**, not today ([maya]). On a past day any time is allowed; on today, any time up to now (a future entry is
+refused with its own words, rule 6). Delete offers Undo. A failed save never makes a duplicate.
+
+**"What was going on?"** (logging 13) becomes one short optional step: search box first, the habit's six usual tags
+as chips, the full tree behind "More". The same picker serves entry tags, day-note tags and a mood's "about" tags, so
+"Work" is one tag everywhere (mood 4, README §3 "One Journal and search"). The stored fields stay as they are; the
+mapping between the mood list and the trigger tree is a table owned by `insights-and-models.md` (inferred: a mapping is
+needed because the lists differ today).
+
+**Type or say it** opens the coach with the composer focused and the microphone one tap away (section 6). The person
+writes "two coffees and a wine last night" and sees a card with three rows to check, each with a stepper, before
+anything is saved.
+
+**Nothing praises or scolds.** No streaks, no red totals, no "well done" (logging 50). The bar and every card state
+facts in neutral words.
+**Waits on Jack:** whether Penchant may show resisted urges back as plain counts, and a plain line such as "a bit above
+your usual". If yes, the urge sheet's receipt and the habit page show "3 urges this week, 2 passed" with no praise
+word; if no, urges stay off every count.
+
+## 2. The pipeline
+
+Every input, from every surface, takes the same five steps. Nothing writes the store another way (spine §4 seam 1;
+rule 1: one source of truth for "what was logged").
+
+1. **Draft.** The surface produces one or more drafts. A tap produces one; a sentence can produce many; a multi-day
+   review up to 40.
+2. **Resolve.** Each draft gets a habit (or none, for a mood or note), a day and time, an amount, and strength if the
+   habit has one. A draft that cannot resolve (an unknown habit, a word with no feeling id) stays a draft and asks.
+3. **Check.** The same checks run whatever the source: bounds from the data contract (`quantity` an integer of at least
+   1 with `amount` for finer values, contract §5; note and tag lengths; strength limits); no future time; no write to a
+   locked habit; and the **far-above-usual warning** when an amount is far above that habit's usual single entry. The
+   "usual" comes from the one function `insights-and-models.md` owns (rule 1), never a second computation here.
+4. **Confirm, only where a person did not just tap.** Taps, widgets, controls, Siri "log one" and the Watch save at
+   once with Undo. Anything parsed from words, anything Claude proposed, anything far above usual and any multi-day
+   batch shows a **review card** first (logging 33-34; Zoe's two coffees saved as one, [zoe-2]). The card is a message
+   kit component owned by `coach-kit-and-actions.md`; the same card appears in the coach, in the Log fan's "type or say
+   it" and on a backfill row.
+5. **Act.** Each confirmed draft becomes one typed action (`log_entry`, `log_urge`, `log_mood`, `answer_check_in`,
+   `write_note`, `log_weight`, `log_workout`, `log_meal`) from the catalogue in `coach-kit-and-actions.md`. The action
+   writes through the store, returns a **receipt** (what was written, the bar's words, an undo token) and fires the
+   side effects below.
+
+```swift
+struct LogDraft {
+    var what: What            // habit entry, urge, mood, check-in answer, note, weight, workout, meal
+    var day: DayKey           // local calendar day, contract §6
+    var at: Date?             // nil: now, or the day's default time
+    var source: Source        // which surface made it
+    var needsReview: Bool     // set by step 4's rule, never by the surface
+}
+enum Source { case fan, sheet, tile, widget, control, siri, watch, liveActivity, notification,
+              need, words(spoken: Bool), backfill, coach, food }
+```
+
+**`loggedVia` stays the stored eight values** (`oneTap`, `sheet`, `widget`, `spoken`, `caughtUp`, `watch`, `coach`,
+`food`; contract §2.2), because the frozen app reads an unknown name as absent (`lib/data/activity_content.dart:24-26`)
+and would drop it on any edit it makes (inferred from that comment; rule 9). So: Log fan tap and tile +1 are `oneTap`;
+the sheet is `sheet`; widget, control, Siri, Night out and the Lock Screen are `widget` (as today's queue writes them);
+the Watch is `watch`; a sentence for today is `spoken`; a sentence or backfill about an earlier day is `caughtUp`; a
+Claude-tier action is `coach`; a habit's usual food is `food`. A new value would need the frozen app retired first
+(`data-sync-and-sealing.md` owns the cutover).
+
+**Side effects after an action**, each in one place: the Needs list recomputes (`today-and-needs.md`); the widget and
+Watch snapshot refreshes; the habit's Health write runs if that habit's switch is on (logging 5); the mood prompt at a
+habit log rolls its odds (mood 8; in-app logs only, never from outside the app); the "Still there?" check is scheduled
+for an urge that asked for it; the follow-up bar shows.
+
+**One undo model** (food "Undo everywhere the coach writes"; rule 3). Every receipt carries an undo token. Undo is the
+action's own inverse: delete a created record, restore an edited one's previous envelope. The bar's Undo lasts 8
+seconds; after that the person edits or deletes the record itself. The coach undoes **any** of its own receipts by
+token, not only the last (fixes `coach-undo-refused-after-it-was-another`). A review card's Save is one receipt for the
+whole batch, so one Undo removes all of it.
+
+**Records that belong together are one event** (logging 7; rule 2). A habit's usual food shares the entry's id, as
+today (contract §2.2); deleting either deletes both, at any age, with a test. Moving an entry to another habit is a
+delete and a create (the rules never change `viceID`), done as one action with one undo.
+
+## 3. Habits and entries
+
+**Defining a habit** (logging 4). Name, unit or own unit word with its singular, category, price per unit with
+currency, a line per day or week, strength (ABV with serving size, grams per standard drink, or caffeine mg), and a
+Health write switch for alcohol and caffeine. Same fields and stored shape as today (contract §2.1). Colour is
+creation order; lists are oldest first. Presets at first run add session-style units ("a vape" beside puffs; [kev]).
+
+The coach creates and edits habits by talk ("add a habit for gum", "wine is 13%") through a confirm card, through the
+same `create_habit` and `edit_habit` actions as the form (rule 3; logging 4). Rules refuse a batch that creates a habit
+and its first entry (contract §1), so "add gum and log one" is two actions in sequence: the entry waits for the habit's
+write to be acknowledged locally, then its own (inferred: the local cache serves the ownership read only after the
+habit write lands; `data-sync-and-sealing.md` confirms).
+
+**Strength and the label reader** (logging 32, Merge). One reader on the phone, for drink labels and food labels,
+used by the habit form, the amount sheet and the coach. It reads with Vision on the device; nothing is kept or sent; it
+never guesses a figure it did not read. The coach is sent a photo only when this reader fails or the photo is a meal
+(README §3 "One label reader"). An entry's own strength wins over the habit's (contract §5).
+
+**Price** is stored per unit of measure; spend is measure times price (contract §5). Nothing in the pipeline changes it.
+
+**Archive** hides, never deletes (logging 8); archive by talk is an action with a confirm card. A habit whose key will
+not open is "Locked habit" and nothing writes to it.
+
+## 4. Urges
+
+A beaten craving is the single blocker Tom hit ([tom]). The rebuild gives it its own wedge (logging 25):
+
+- **Urge** in the Log fan, and on each habit's page, and by talk ("had a craving, didn't smoke"). The sheet asks which
+  habit (one tap if the fan was opened from a habit), strength 1 to 5 in plain words, and an optional outcome now:
+  Passed, Still there, Had one. "Had one" opens the amount sheet on that habit, pre-filled, as today.
+- **"Ask me again in 15 minutes"** is one switch in the sheet. The notification says "Still there?" and never names
+  the habit or strength; its actions are Passed, Still there, Had one (the payload carries only the urge's id).
+- It writes `urges`, never an entry with a count of zero: the amount floor of 1 stays (contract §2.2, §2.4). Urges are
+  never in totals, Ask or the weekly figures; Insights reads them as inputs only (unchanged rule, `urges-and-check-ins`
+  architecture doc).
+- Answering, Undo and Delete cancel that urge's pending check; turning the switch off cancels them all.
+
+## 5. Mood
+
+Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked is what stays optional.
+
+- **The wheel** (mood 2): one touch on seven families saves a feeling and its strength; lift to save; Undo; "+ Mixed"
+  for a second feeling; "Right now" or "Today overall"; "Can't say". Labels in plain words; first view is the wheel
+  alone, extras folded ([ines]).
+- **Vocabulary** (mood 3, Keep): the same 118 words with their ids, pleasantness and energy. **Ids are permanent once
+  sealed** (contract §2.6); a word is only ever added, never renumbered. The coach maps a spoken word to an id on the
+  phone; an unclear word ("off") gets the family's top three chips as a card.
+- **One sheet for logging and editing** (mood 11): today there are two with different word pickers. The edit sheet is
+  the log sheet opened on a record.
+- **About tags** use the shared tag picker (section 1). **Notes** on a mood are notes (section 8).
+- **With a habit entry** (mood 7): the amount sheet's "How did you feel?" links the mood to the entry by id
+  (`activity`). The Feeling area of the trigger tree retires for everyone; old Feeling tags still read, as feeling
+  words (README §5).
+- **At a habit log** (mood 8, Keep): the wheel opens after an in-app log every time, 1 in 3 (default) or never; never
+  for logs from outside the app.
+- **Stored** in `moods` with `via` `wheel`, `entrySheet`, `checkIn` or `coachAsked`, and `promptKind` where a prompt
+  asked. Unknown keys are carried and written back, as today (contract §2.6); the Swift reader must do the same (rule
+  9).
+- **State of Mind** (mood 19, Keep): an off-by-default switch writes each log to Health; reading skips Penchant's own.
+- **Today**: the petal appears and the line under the dial says the mood counted ([ellie]).
+
+## 6. Type or say it
+
+One way in, two tiers, one card (logging 33-34, Coach; claude 12, Merge; decisions 3 and 4).
+
+**What the person does.** "Type or say it" in the Log fan, the coach's composer, a backfill row and Siri's "Tell my
+coach" all open the same composer. Return sends ([maya-2], [zoe]). The microphone transcribes on the device; **the
+words show in the box before anything is sent** (logging 33). The reply is a review card: one row per thing said, each
+with its habit, amount and unit ("2 coffees"), time and day, and a stepper. Save writes them all as one receipt.
+
+**Speech.** iOS 26's `SpeechAnalyzer` with `SpeechTranscriber` on the device; where `SpeechTranscriber.isAvailable` is
+false (older phones), `DictationTranscriber` (Apple, Speech framework documentation; WWDC25 session 277). Nothing
+leaves the phone to transcribe. `SpeechTranscriber` does not run in the Simulator (it needs the Neural Engine; Apple
+developer forums), so its proof is a device run (rule 10; `build-order.md`).
+
+**The phone tier parses first** (decision 4; owned by `coach-brain.md`, which this section feeds). The floor is a
+deterministic parser over the person's own vocabulary: habit names and their unit words, number words, "a", "another",
+"a couple" (asks), units and sizes ("a pint", "500 ml"), times ("at 3", "this morning", "last night"), days
+("yesterday", "on Saturday", up to 14 days back), and "had a craving", "feeling anxious", "weighed 82". It runs
+offline, free, instantly. On phones with Apple Intelligence, the on-device Foundation Models framework may also fill
+the same `LogDraft` type through guided generation (Apple, Foundation Models documentation; WWDC25 session 286); it is
+optional, since not every iOS 26 phone has it, and its output passes the same checks.
+
+**Claude when the phone cannot.** A sentence the phone tier cannot fully resolve ("the usual Friday, minus the second
+bottle") goes to the coach pipeline, under the one consent (decision 2). **What leaves the device:** the sentence and
+what `coach-brain.md`'s endpoint needs to resolve it (at least the habit list with units). Claude returns proposed
+actions; the server and the phone check them against the same schemas (spine §4 seam 1); the person sees the same card.
+Nothing is written until Save. A guest or an unverified email gets the phone tier only.
+**Waits on Jack:** whether guest accounts stay. If they do, a guest's "type or say it" handles only what the phone
+parses and says so in one line when a sentence needs Claude.
+
+**Rules the card keeps** (claude 12 and Say it's checks joining the coach): one row per amount said ("two coffees" is
+one entry of quantity 2, never one of 1); the far-above-usual warning on its row; a habit the person does not have is
+offered as "Add a habit: gum?" rather than refused, never "not shared" ([zoe-2]; decision 2 removes the per-area share
+for logging); entries about earlier days are `caughtUp`; a multi-day card writes in chunks that respect the rules'
+20-access-call limit per batch (contract §1), still as one receipt.
+
+## 7. The check-in
+
+The one prompt the models need on time (README §3 "One check-in"; logging 26, Improve; mood 9, Improve; mood 10, Keep).
+It replaces the separate "random check-ins" and "mood at a check-in" settings with one thing called **check-in**
+everywhere: in Settings, on the notification, on Today and in the coach.
+
+**Why it exists, in the words the person sees:** "A few quick questions at random times. They let Penchant compare how
+you feel when you use a habit with how you feel the rest of the day." One line, shown wherever it is offered.
+
+**Where it is offered.** Never switched on silently. It is offered with that line and a one-tap start: at first run,
+when the person says what they want to track; after their first urge or third mood log (once); on any Insights result
+that is waiting for check-ins ("needs 14 days of check-ins; you have 3"), instead of Marcus's bare "0 of 14" ([marcus],
+[marcus-2]); and by the coach when asked a question that needs them. Each offer can be dismissed for good. The first-run offer rests on new question 2 below; without it, the
+other offers stand alone.
+
+**What it asks.**
+1. "Any urge right now?" 0 to 5, one tap (any habit; the answer names none). Stored in `checkIns` as today: `strength`
+   0 to 5, `promptedAt`, `zone`, `answeredVia` (contract §2.5).
+2. Then, if the person logs moods at all (has logged one in the last 30 days, or said so at first run), the wheel, in
+   one sheet. Stored in `moods` with `via: checkIn`, `promptKind: checkIn`, `promptedAt`.
+Either step can be answered "Not now"; both together take two taps.
+
+**When and how often.** The person sets a waking window (default 09:00 to 21:00, at least 3 hours) and a pace: **once,
+three times (default) or six times a day**. Moments are drawn with a secure random source, one uniform moment in each
+equal block of the window, several days ahead, and **never redrawn on app open**, because a moment tied to app use is
+not a fair sample (`lib/reminder/check_ins.dart`; `lib/insights/links/link_streams.dart:78-81`). A new window or pace
+redraws all. Today's hourly pace goes: it over-reports (`mood-before-moment-hourly-prompts` debt item), and rule 11
+says a pace ships only with its null simulation passing. Six is Claude's proposal; `insights-and-models.md` sets the
+ceiling from that simulation (inferred: six keeps blocks of two hours in the default window).
+
+**The daily budget.** Check-ins and the coach's own check-ins share one budget and one off switch (README §3), and stay
+separate records. Proposed: at most the pace's count of random check-ins plus 2 coach check-ins a day; the coach's
+cannot take a random slot, and never fire within 30 minutes of a drawn moment (inferred, so they do not bias the
+sample). iOS holds at most 64 pending notifications per app (`lib/reminder/check_ins.dart:16-18`), so check-ins keep at
+most 24 pending (days ahead = 24 ÷ pace, at least 2). `today-and-needs.md` owns the whole notification budget and the
+"Turn off all reminders" switch, which withdraws these.
+
+**How it notifies.** A quiet notification (no sound; standard interruption level, so it shows on the Lock Screen and
+the paired Watch): title "Check-in", body "Any urge right now?". It names no habit, amount or feeling. Long-press
+actions 0 to 5 answer step 1; a tap opens the sheet with both steps. Today these actions open the app, because the
+journal key is not available to a background handler (`urges-and-check-ins` architecture doc). The design keeps that
+unless `data-sync-and-sealing.md` makes the key available to the notification handler (see New questions).
+
+**On Today.** While a drawn moment is unanswered and **still counts** (60 minutes after it), it is a Need row: "Check-in,
+14:20, still counts for 38 minutes". After that the row goes (README §3 chose "only while it still counts"). An answer
+after 60 minutes the same day is still saved and shown, and the person is told plainly that it does not count toward
+the comparisons.
+**Waits on Jack:** whether moods a person logs themselves count toward "mood the day after a habit". If yes, Insights
+counts self-logged moods with an adjustment, the "still counts" wording changes to "counts best within the hour", and
+the Need row may stay until the day's end.
+
+**Unanswered and withdrawn.** A moment that passes its 60 minutes unanswered is recorded as an unanswered prompt
+(`moods`, `kind: unanswered`), as today. A prompt withdrawn by turning check-ins off, by "Turn off all reminders" or by
+changing the window is **not** recorded as unanswered (fixes `withdrawn-prompts-recorded-as-unanswered`; rule 6).
+
+**Per device, not synced.** The drawn moments stay on the phone that draws them; the Watch shows the phone's
+notifications. No new collection is needed (coexistence, spine §5). The frozen Flutter app on the Mac keeps its own
+off-by-default switch; the Settings line says "Check-ins on this iPhone" so the two cannot be mistaken for one
+(inferred: someone with both on would get both).
+
+**The next-morning training check** (training 15) stays a separate record and its own 09:00 notification, inside the
+same budget and off switch; it is designed by the training owner. The heavy-day question (logging 29) is a Need row,
+not a notification.
+
+## 8. Notes
+
+One word, "note", and one Journal (README §3 "One Journal and search"; logging 30; mood 5, 13). Storage is unchanged:
+an entry's note (one line, 500 characters) lives on the entry; a **day note** (2,000 characters plus tags) is
+`dayNotes/{uid}_{day}`, one per day (contract §2.3); a mood's note lives on the mood.
+
+- **Write a note** is a Log fan wedge and a row under the day on Today, for any day, not only after a heavy day
+  (logging 30). A second note on the same day appends to that day's note with a blank line (inferred: the document id
+  allows one per day). By talk: "note for Saturday: the wedding".
+- The heavy-day question is a Need row the morning after: "Anything different about Tuesday?" opens that day's note
+  (logging 29). No notification unless the person asks for one.
+- Notes are sealed; whether the coach reads them is the consent's list (decision 2). Tag suggestions from a note are a
+  coach ability shown in the same card (logging 15, Coach); **what leaves the device** is the note text, under the
+  consent, and only when the person taps "Suggest tags" or has that ability on.
+
+## 9. Weight and workouts by hand
+
+**Weight** (food 18, Improve; rule 4). A Weight wedge for everyone, no training profile needed. The sheet takes kg or
+lb by the units setting, with optional waist, neck and hips, and writes `weighIns` (file envelope, contract §2.9).
+Health body mass is read for the Weight page (unchanged read set). The weekly reminder becomes a Need row on the
+person's chosen day; it notifies only if they ask. By talk: "weighed 82 this morning" is a phone-tier parse with Undo.
+
+**A workout by hand.** The Workout wedge opens today's planned session if there is one (Start, or "Log it without the
+player", training 4). Otherwise "Log a workout": type, start, minutes, optional distance and effort. It writes a
+session log of the kind "outside the plan" (training 26), so it counts in Progress and Insights like a Health workout
+no session covers. The session log's shape and the player belong to the training owner (`watch-and-system.md` holds
+the player); this section only routes the draft. A workout Health already holds is offered as a Need row ("Count
+Tuesday's run as Wednesday's session?") rather than typed twice.
+
+## 10. Food enters the same pipeline
+
+The Food wedge opens `food-and-household.md`'s food sheet. Whatever it produces (a typed meal, "as yesterday", a saved
+food, a photo the coach read) reaches this pipeline as a `log_meal` draft with a day and time, and gets the same
+review rule, the same bar naming the day, the same undo token and the same offline behaviour. A meal logged after
+midnight shows the bar's day and a one-tap "Move to yesterday" ([jo-2], [kemi]; inferred remedy). A habit's usual food
+(logging 7) is one event with its entry (section 2).
+
+## 11. Logging from outside the app
+
+Every outside surface is a thin caller of the same actions (spine §4 seam 1); `watch-and-system.md` owns the surfaces
+themselves.
+
+**The queue.** Extensions and the Watch hold no journal key. A widget, control, Siri log, Night out +1 or Watch tap
+makes a request (habit id, time, source; no content) that the app's own process carries out through the store's
+outbox, at once where the intent runs in the app process (`watch-and-system.md` section 2). Only a request made
+outside the app process waits, in the store's App Group handoff file, for the app's next run, as today's queue does
+(`keep-watch-and-widgets.md` §5). The key stays out of every extension, and each request becomes a `LogDraft` with source `widget` or `watch` and runs the
+pipeline's checks before the write. A queued log that fails a check (archived habit) shows as a Need row, never a
+silent drop (rule 6).
+
+- **Widgets** (logging 35-36, Keep): the Log widget logs one with Undo for 5 seconds and "What was going on?" for 5
+  minutes; Last week as is; a "next on your list" widget beside them (README §3 "Widgets").
+- **Controls** (logging 37, Keep): "Log one" for a chosen habit in Control Centre, the Lock Screen and the Action
+  button. On watchOS 26 controls from the iPhone appear in the Watch's Control Centre too, and a Watch app can offer its
+  own through the Control Widget API (Apple, "What's new in watchOS 26"; WWDC25 session 334).
+- **Siri, Shortcuts and Spotlight** (logging 38, Keep): "Log wine in Penchant" logs one with no coach, free and offline.
+  App Intents gain amount and day parameters ("Log two wines yesterday in Penchant") and show the result as an iOS 26
+  interactive snippet with an Undo button (App Intents interactive snippets, WWDC25 session 275). Intents for an urge, a
+  mood and a weight join it, each calling its action. "Tell my coach" goes to the coach and **never closes or replaces a
+  running session** (rule 8; `siri-tell-my-coach-ends-a-running-session`).
+- **Lock Screen**: the control above, Night out's +1 that logs while locked (logging 31), and the check-in and "Still
+  there?" notification actions.
+- **The Watch** (logging 39-40, Keep): top habits with today's totals, tap to log with Undo, complications that open
+  the habit. The Watch gains an Urge action on each habit row (inferred value from [tom]; `watch-and-system.md`
+  decides). Mood and notes stay on the phone in the first build.
+
+**Waits on Jack:** whether the daily "Anything to add to today?" notification stays. On Claude's lean it goes, and a
+morning Need row, "Anything to add to yesterday?", replaces it (section 12). If it stays, it is an opt-in notification
+inside the shared budget whose "Log something" opens the Log fan on today.
+
+## 12. Backfilling, editing, undo and offline
+
+**Backfilling yesterday** (what-the-app-needs §1; logging 34). Three ways, one pipeline:
+- On any past day, the Log fan and the sheet start on that day; the bar names it.
+- A Need row in the morning when a habit the person logs on most days has nothing yesterday: "Nothing logged for
+  Coffee yesterday. Add it?" opens a one-day card with a stepper per missing habit and a "type or say it" line scoped to
+  that day. Proposed gap rule: a habit with use on at least 4 of the last 7 such weekdays, looking back up to 2 days,
+  owned and tuned by `today-and-needs.md` (inferred).
+- By talk, "last weekend I had…", up to 14 days back, as one multi-day review card (`caughtUp`).
+A row is ticked off by adding, or by "Nothing", which answers it (rule 6: every answer can be "nothing").
+**Waits on Jack:** whether "Clean day" (nothing that day) is saved. If yes, "Nothing" writes a new optional record so
+the models can tell a day with none from a day not logged (a rules change and a test, via `data-sync-and-sealing.md`);
+if no, "Nothing" only clears the row and the day still reads as zero.
+
+**Editing.** Every record opens its own one sheet (entry, urge, mood, note, weight); the coach edits by words ("make
+that tired, not anxious", "that was two, not one") with a card showing the change and Undo. Check-ins have no update
+rule (contract §2.5), so editing an answer deletes and re-creates it as one action with one undo. Edits keep every
+stored field the app does not know, so a frozen-app reader loses nothing (rule 9).
+
+**Undo** is section 2's model: 8 seconds on the bar, 5 on a widget, then the record's own Delete with Undo.
+
+**Offline.** Every tap, sheet, phone-tier sentence, urge, mood, check-in answer, note and weight works with no network
+and shows at once (logging 49, Keep). Writes go to the store's durable queue before the action returns, and survive a
+quit (rule 7; `data-sync-and-sealing.md` owns it. Whether the Firestore SDK's own cache is that durable queue or a
+journal of drafts sits in front of it is that owner's call; Claude did not confirm in Firestore's documentation that
+pending writes survive a kill, so it is not assumed here). A sentence that needs Claude waits with "Sends when you're
+online", or the person edits it into something the phone can parse. The sync pill shows Synced or Syncing; a refused
+write shows a banner naming the reason in its own words (rule 6).
+
+## 13. What leaves the device
+
+| Input | What leaves | Where to |
+| --- | --- | --- |
+| Entries, urges, moods, check-ins, notes, weights, workouts, meals | Sealed content, plus the plaintext fields the data contract names (`viceID`, `quantity`, `amount`, `createdAt`, `ownerID`; day key on day notes) | Firestore |
+| Speech | Nothing; transcribed on the device | — |
+| A sentence the phone tier parses | Nothing until saved; then the entries above | Firestore |
+| A sentence that needs Claude | The sentence and what the endpoint needs (at least habit names and units), under the one consent | The coach callables (`coach-brain.md`) |
+| Label photos | Nothing from the on-phone reader; a photo only when it fails or for a meal, under the consent | The coach |
+| Health writes (alcohol, caffeine, State of Mind) | Written to HealthKit on the phone | Apple Health, per its own sync |
+| Notifications | No habit, amount or feeling in any title, body or payload | Apple's notification service carries nothing of the journal: all are scheduled locally |
+
+## 14. Verdicts in scope
+
+Honoured as mapped: logging 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 19 (pending Jack), 25, 26, 28, 29, 30, 31, 32, 33, 34,
+35-40, 43, 49, 50 (pending Jack); mood 1-5, 7-11, 19, 21; food 18; training 4, 15, 26; claude 12. Out of this section:
+logging 1-2, 17-18, 20-24, 44-48 (`today-and-needs.md`), 12, 21, 41-42 (Mac, later), 14 (Calendar tag; below), 15
+(coach ability, `coach-brain.md`), 27 (Waits on Jack above).
+
+Logging 14 follows README §3 (insights' form, an on-device suggestion in the tag step).
+**Waits on Jack:** whether Calendar stays an input. If not, the tag step offers no calendar suggestion.
+
+**One adjustment, not an overrule:** mood 9's "due check-in stays until the end of its day" yields to README §3's
+"only while it still counts", as the feature map already reconciled. **Overruled:** none.
+
+## Seams I assumed
+
+- `coach-kit-and-actions.md`: actions `log_entry`, `log_urge`, `log_mood`, `answer_check_in`, `write_note`,
+  `log_weight`, `log_workout`, `log_meal`, `create_habit`, `edit_habit`, `archive_habit`, each with an inverse for undo
+  and receipts that carry an undo token; the review card and the confirm card as message-kit components; undo of any
+  coach receipt by token.
+- `coach-brain.md`: the phone tier takes this section's parser vocabulary and returns `LogDraft`s; the router sends
+  unparsed sentences to an endpoint that returns proposed actions checked on both server and phone; guests and
+  unverified emails get the phone tier only.
+- `data-sync-and-sealing.md`: a durable write queue that survives a quit; local acknowledgement of a habit write before
+  its first entry; unknown fields kept on rewrite in every collection this section writes; the App Group handoff file keeps no
+  content and no key in extensions; a decision on whether the notification handler may seal (the check-in answer); the
+  Clean-day record if Jack says yes.
+- `today-and-needs.md`: Need rows for a due check-in, yesterday's gaps, the heavy-day question, the weigh-in day and
+  failed queued logs; the whole notification budget and "Turn off all reminders"; which Needs may notify.
+- `insights-and-models.md`: the one "usual amount" function behind the far-above-usual warning; the check-in pace
+  ceiling from its null simulation; the tag mapping between mood "about" tags and the trigger tree; how check-in
+  answers and unanswered prompts are read.
+- `watch-and-system.md`: widgets, controls (iOS and watchOS 26), App Intents and snippets, the Watch list and its Urge
+  action, Night out, the training player and the session log's shape.
+- `food-and-household.md`: the food sheet produces a `log_meal` draft with a day and time; usual foods link by the
+  entry's id.
+
+## New questions for Jack
+
+1. **May a check-in be answered from the Lock Screen or the Watch without opening the app?** Today every answer opens
+   the app, because the key that seals the journal is not available to the part of iOS that handles a notification
+   button. Allowing it means that key can be read by that handler whenever the phone has been unlocked once since it
+   started. Gain: a check-in takes one tap on the Watch, so more of them are answered inside the hour that counts.
+   Cost: the journal key is reachable by one more piece of the app while the phone is locked. If nothing is decided,
+   answers keep opening the app. **Lean: allow it**, since the phone's own first-unlock protection still guards it.
+2. **Should check-ins be offered at first run, with a clear yes or no?** Today they are off and found only in Settings,
+   and no tester learned what one was. Offering them on the first screen gives the models data from day one; it adds one
+   question to set-up. If nothing is decided, they are offered only when an answer is waiting for them. **Lean: offer
+   at first run, off unless the person says yes.**
+
+[ellie]: ../../uat/2026-12-17/ellie.md
+[ines]: ../../uat/2026-12-17/ines.md
+[jo-2]: ../../uat/2026-12-17/jo-2.md
+[kemi]: ../../uat/2026-12-17/kemi.md
+[kev]: ../../uat/2026-12-17/kev.md
+[marcus]: ../../uat/2026-12-17/marcus.md
+[marcus-2]: ../../uat/2026-12-17/marcus-2.md
+[maya]: ../../uat/2026-12-17/maya.md
+[maya-2]: ../../uat/2026-12-17/maya-2.md
+[tom]: ../../uat/2026-12-17/tom.md
+[zoe]: ../../uat/2026-12-17/zoe.md
+[zoe-2]: ../../uat/2026-12-17/zoe-2.md

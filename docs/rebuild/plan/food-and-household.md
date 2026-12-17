@@ -1,0 +1,408 @@
+# Food and household
+
+The rebuild's design for what a person eats, cooks, buys and weighs, alone or with one other person. It follows the
+spine (`README.md`): decisions 1 to 5, the five seams, coexistence with the frozen app. Feature-map rows are cited as
+"Food n" (`../feature-map/food-and-kitchen.md`). Debt rules are cited as "rule n" (`../feature-map/debt-lessons.md`).
+
+## 0. The one change that shapes the rest: food stands on its own
+
+Today food, the kitchen, the plan, the meal guide and weigh-ins hang off Train's profile. The server refuses kitchen
+and plan actions as `no_kitchen` without one (`functions/coach_talk.js:1950-1953`), the app refuses the same
+(`lib/train/coach/actions.dart:2163-2179`), and the Log button shows Weight only once Train exists
+(`lib/homepage.dart:327`). Jo-2 got a good plan in chat, was told it saves only after Train is set up, and stopped
+(`../../uat/2026-12-17/jo-2.md`, step 10).
+
+In the rebuild **no food feature reads the training profile** (rule 4). The few answers the meal guide needs are asked
+in Food or by the coach (section 9). The acceptance test is rule 4's test: with no training profile, a new account logs
+a meal, saves a food, adds a kitchen item, saves a plan, ticks a shopping line, logs a weigh-in and opens the meal guide,
+both from the screens and through the coach. Each must work.
+
+## 1. What the person sees
+
+- **Log button → Food.** A sheet with three parts, top to bottom: a "type or say it" field, a Photo button, and
+  **recent foods**: the last foods and whole meals they had, most recent first, one tap each, offline (Food 1). Tapping
+  a row logs it and keeps the sheet open with an Undo line. The sheet does not close on an early tap. That fixes Jo's
+  sheet that closed under her finger (`../../uat/2026-12-17/jo.md`).
+- **Today.** Meals read as meals, not ink marks on the dial rim. Today shows the day's meals as rows, protein against
+  the aim as one line, and tonight's planned dinner (Food 5, 16). Needs may add rows: "Log lunch?", "Milk passes its
+  use-by tomorrow", "Weigh-in due", "Tonight: salmon traybake (you're cooking)" (section 12). One tap on the protein
+  line opens the full day.
+- **Food** (the place, for people who chose food). Four sections, each one tap from the top: **Day** (any of the last
+  100 days), **Foods** (saved foods and the cookbook's dishes), **Kitchen**, **Week** (the meal plan with the shopping
+  list under it). Spend, Trends and the cookbook are no longer tabs (Food 6, 13, 14). Food Settings sits at the bottom:
+  food setup answers, buying, budget, supermarket, household, children.
+- **Coach.** Every food action works through the coach, with cards: "Logged: porridge, 2 coffees. 31 g protein. Edit",
+  "Saved: Oat milk. Edit", "This week: 7 dinners. Open plan", "Shopping list: 14 items. Open", "Your protein aim:
+  110 to 140 g. Why?". When the coach is opened from Food's "type or say it", the composer's suggestions are food
+  ones, not training ones (Jo-2's request; Food 1).
+
+## 2. Logging a meal
+
+One record, five doors. Every door ends in the **logging pipeline** (owner `logging-and-inputs.md`) through one action,
+`food.logMeal`. A meal is a `meals` document (sealed file envelope), as today. A coffee that is also a habit entry stays
+one event that counts as both, as today (`docs/fitness/one-event.md`).
+
+| Door | What the person does | Who answers | What leaves the device |
+| --- | --- | --- | --- |
+| **Recent and saved foods** | One tap in the Food sheet, or "same as yesterday's breakfast" | The phone | Nothing |
+| **Typed or said** | "Two coffees and a cheese sandwich", "porridge at 8, soup at 1, curry at 7" | The phone tier first; Claude when the phone cannot match every item | Only on the Claude path: the words, plus the food context in section 11 |
+| **Label read** | Photo of a nutrition panel | The phone (Vision) | Nothing, unless the phone cannot read it and the person sends it to the coach |
+| **Meal photo** | Photo of a plate, up to 6 per message | Claude | The photos (re-encoded, metadata stripped) and the turn's context |
+| **Telling the coach** | Anything in the conversation | The coach pipeline | As the coach pipeline says |
+
+**Typed meals split.** Jo-2's three meals were saved as one lump. The rebuild proposes one meal per time named, at
+the time said. Where no time is said, the default is the person's usual time for that meal from "When you eat", else
+08:00, 13:00 and 19:00. The proposal shows as one card with one row per meal. The person can change the times before
+saving (Food 1, "What users wanted").
+
+**The phone tier for food** (decision 4). A typed line is matched on the phone against saved foods and recent meals,
+by id once matched. "Two coffees and a sandwich" logs at once and offline when "coffee" and "sandwich" match saved
+foods without doubt. Any unmatched item sends the whole line to Claude; the phone never guesses figures. Whether
+Apple's on-device model (Foundation Models, iOS 26, Apple Intelligence devices only) parses the line or a plain
+grammar does is `coach-brain.md`'s call. Food supplies the matcher and the saved-food index. With the coach off, a
+typed meal that matches nothing is saved as a meal with its words and no figures ("figures not known"), which Jo asked
+for. The Day view lists it under "Not known", never as zeros.
+
+**Label read on the phone.** Vision's `RecognizeDocumentsRequest` (iOS 26) reads a still photo as a document with
+tables. The phone looks for the nutrition table's per-100 g and per-serving columns, then shows a proposed saved food
+for the person to confirm. It runs the same nutrient checks as the server (`checkNutrients` today), so the figures
+are checked the same way whichever side read them (rule 1, rule 3). If no table parses, the person gets one
+button, "Ask the coach to read it", which sends the photo. This merges the label reader and the coach's label reading
+into one door (Food "One logging door" merge). It is checked against Apple's documentation for the request. How well
+it reads real UK and EU panels is **inferred**, so the build-order milestone includes a device run over a photo set
+(rule 10).
+
+**Photos** keep today's behaviour (Food 2): stored as `coachPhotos`, sealed, deletable, sent only on the person's tap.
+Meal, label, shelf and receipt photos use one attach control. Mac paste and drop waits for the Mac build (settled:
+later).
+
+**Meals and habits.** A food item counts toward a habit by the one-event rules as today: the question asked once, and
+`chooseFor` where two habits of one kind fit. The debt `meals-logged-before-log-once-stay-uncounted` is closed by rule
+2: a meal links to its entries by id, and a one-time pass counts old meals by the same rule when the person first
+answers the question.
+
+**Undo.** Every meal write has an Undo (`food.logMeal`, `food.fixMeal`, `food.deleteMeal`), from the screen and from the
+coach. The coach's undo works by action id, not by "the last thing", which fixes `coach-undo-refused-after-it-was-another`
+(rule 3; owner `coach-kit-and-actions.md`).
+
+## 3. Saved foods
+
+Food 3, Improve. A saved food is a name, a basis (per serving, per 100 g or per 100 ml), the nutrients known and
+whether each was read, estimated or said. Code does every sum, and the model never adds up (as today,
+`lib/train/food/nutrients.dart`).
+
+- **Where they live today**: inside `coachState` (`../inputs-inventory.md:34`), so they are tied to the coach's document
+  and its `rev`. The rebuild keeps reading them there, because the frozen app writes them there (decision 1). Edits go
+  through the store's durable queue like every other write. That closes `offline-saved-food-edit-lost-on-quit`
+  (rule 7: the edit survives a kill).
+- **Add by hand**: name, serving and any figures the person knows. No coach needed.
+- **A cooked batch** (Food 4, Keep): coach-led. "I made chilli: 500 g mince, 2 tins of tomatoes…" becomes a saved food
+  per portion or per gram, and the ingredients come out of the kitchen. It shows as one card with an Edit link. In a
+  household the batch goes on the household's `batches` shelf, as today.
+- **Correcting a food changes no past meal.** Meals hold their own figures, as today.
+- Deleting a food leaves the meals that used it intact. A test checks the rule (rule 2).
+
+**Seam:** the store must queue a `coachState` edit durably and settle it against `rev` (owner
+`data-sync-and-sealing.md`).
+
+## 4. The day's nutrients, protein and when you eat
+
+**The Day** (Food 5, Improve). It keeps today's honest maths: energy and protein against the aim, then each nutrient
+with the share of the day's energy whose food gives it. A nutrient nobody gave is named under "Not known", never shown
+as 0, and a figure with an estimate in it starts with "~". The figures come from one function, `FoodDay.of(meals, day)`.
+Today's protein line, the Day view, the coach's totals and Trends all call it (rule 1, with a test that greps for a
+second sum). The 320 pt overflow vanishes with native Dynamic Type; screens are tested at the largest text size
+(debt-lessons, "items that vanish").
+
+**One day rule.** Today the Day view uses calendar days and "When you eat" puts a meal before 04:00 on the day before,
+so Kemi saw two answers for one night (Food 5, 7). The rebuild uses **one** day function for all food. My lean is the
+app's own day function from `today-and-needs.md`, with a 04:00 rollover for meals, so a 00:30 snack belongs to the
+evening it ends. If Today keeps strict local midnights for habits, food follows that instead. It never keeps both.
+
+**Trends** (Food 6, Merge). Nutrient series join the app-wide Trends beside habit series, with one meaning of
+"average": over days that have a meal giving the figure. An unlogged day is a gap, never a zero. Owner
+`today-and-needs.md` (History); Food supplies the series.
+
+**When you eat** (Food 7, Improve). It comes out of Preview (rule 5: no Preview switch ships). It keeps the method:
+circular statistics, medians over 28 days with two meals or more, a 10-day minimum, the weekend shift only when its 90%
+bootstrap interval allows. It also keeps the stance: no target window, no fasting words. It adds Kemi's line: "You ate
+after 22:00 on 4 of the last 28 nights". Rows are labelled by real date. It is reached from the Day, from food Trends,
+and as a coach card ("When do I eat?"). Nothing is stored or sent. The statistics' calibration is owned by
+`insights-and-models.md` (rule 11).
+
+## 5. The kitchen
+
+Food 8, Improve. Each item is a `kitchenItems` document (personal) or `households/{hid}/kitchenItems` (shared): a name,
+a rough amount and unit, where it is (fridge, freezer, cupboard) and an optional use-by. That shape is unchanged.
+
+- **The coach keeps it true**: from a shelf photo (`kitchen.set` replaces one place, `kitchen.add` adds), and from
+  cooking (`kitchen.use`, the same `takeFrom` arithmetic that "I had this" uses).
+- **The person adds by hand.** An empty kitchen is no longer a dead end (Jo, Jo-2 step 12).
+- **Every kitchen action has an Undo**: the item as it was before, by id. Today none has one
+  (`../today-coach-reach.md:151,239`).
+- **Refusals have words** (rule 6): `no_item` reads "There's no oat milk in the kitchen", and `kitchen_full` reads
+  "The kitchen holds 200 items; remove some first". A test fails on a generic fallback for any known reason.
+- **No more name matching** (rule 2). A recipe ingredient, shopping line and kitchen item link by item id once matched.
+  Name matching is only the first proposal, and a match the person corrects is remembered. This closes
+  `shopping-list-matches-by-name-only`. A two-day breakfast takes its share per day, not all on day one
+  (`multi-day-breakfast-takes-everything-on-day-one`): `takeFrom` is given the servings for that day.
+
+## 6. The meal plan, the cookbook as a picker, "I had this"
+
+**The week** (Food 9, Improve). A `mealPlans` document per Monday, personal or on the household shelf, as today. It is
+planned two ways:
+
+1. **By the coach** (the main route). "Plan dinners Friday to Sunday" gives a plan of only those meals. The checks that
+   hold today stay on both sides: the guide's protein and fat, the stated energy, avoided foods, allergens, buying level
+   and budget (the fixture's train7 to train9 cases). The plan arrives as a card. A long plan streams progress ("Planning
+   Friday…") instead of a silent wait of minutes. Jo-2 asked for this, and `meal-plan-turns-near-their-time-budget` needs
+   it: the new food endpoint plans **one day per step** within the turn and checks each day, so one bad day is retried
+   alone (inferred to fit the budget; the build-order trial measures it). The prefilled "Make me a meal plan for next
+   week." is gone. The composer starts empty with suggestions.
+2. **By hand.** Tap a day's slot and get a picker with three lists: **Dishes you've had** (the cookbook), **Saved
+   foods**, and **Type a name**. This is what Jo asked for. The cookbook stops being a page (Food 13, Merge). It stays
+   derived from the last 52 weeks' plans, so nothing is lost. "What did we have that the kids liked?" is answered from
+   the same list.
+
+**Plan undo**: saving a plan keeps the week as it was, and Undo restores it. Any plan write, coach or hand, has one.
+
+**"I had this"** (Food 10, Improve). One tap on tonight's row on Today or on the plan logs the meal, takes the recipe
+out of the kitchen and marks it cooked. It is offline-safe when alone. In a household it needs a connection because it
+is a transaction; offline, the meal is logged and the kitchen is left, and the line says so, as today. Through the coach
+it is one action, `food.hadPlannedMeal(planWeek, mealID)`, not a name-matching side effect ("I had the fajitas" resolves
+to the meal id on the phone tier). The cooked mark works for a person alone as well, so the cookbook's "Cooked N times"
+counts for everyone (`cooked-mark-household-only`).
+
+**Per-person figures** (rule 1). The plan stores each meal's per-serving figures. Each reader's screen multiplies by
+**their own** servings and compares with **their own** aim, worked out on their phone from their own guide. The plan's
+stored `kcal` is never shown as the reader's target (`household-meals-page-shows-the-planners-target`).
+
+## 7. The shopping list
+
+Food 11, Improve. It is derived as today: what the plan's cooked meals to Sunday need, less what the kitchen holds. A
+spoonful is never to buy. Ticks are the plan's sealed `ticks` field, last write wins, and a tick puts the line in the
+kitchen. New in the rebuild:
+
+- **Lines added by hand** ("bin bags", "more milk"). They need storage the frozen app never reads: a personal
+  `shoppingLists/{uid}` document and a household `settings/shopping` shelf document. Both are sealed, and both are new
+  rules (a new collection, and a fourth allowed `settings` id). The frozen app is unaffected because it reads neither.
+  The list of rules, backup, export and erase changes goes to `data-sync-and-sealing.md`.
+- **Findable**: its own row under the Week in Food, a coach card, and a Need on the day of a big shop (inferred useful;
+  off unless the person sets a shop day).
+- **Coach actions**: `shopping.add`, `shopping.tick`, `shopping.untick`, each with Undo.
+- **Share as text** and **supermarket links** stay (the profile's `supermarket`).
+
+**Mixed household caution** (rule 9). Today, an older build that rewrites ticks drops kitchen changes still pending in
+them (`older-builds-mishandle-newer-household-data`). The Swift app writes `ticks` with a plain update of that field
+alone, never a rewrite of the plan. It never adds keys inside a plan's meals while a member may run the frozen app,
+because meals refuse unknown keys today. Anything new about a meal goes in a sibling document keyed by the meal's id.
+
+## 8. Food spend, buying level and budget
+
+**Buying and budget** (Food 12, Coach). The coach asks once when it first plans: "Use what you have, buy a few things,
+or buy freely? Any weekly budget?", with buttons. It may set either when the person says a figure (`food.setBuying`,
+`food.setBudget`; today it cannot). One row in Food Settings stays as the free path. `over_budget` and `prices` get
+words (rule 6). Prices remain the coach's estimates, shown as "est.".
+
+**Waits on Jack:** whether food spend is worth keeping. My lean, as in the feature map: keep
+it small. One "Log a shop" row in the Food sheet: a total, typed or read from a receipt photo **on the phone**
+(`RecognizeDocumentsRequest`; it proposes a total only when the lines agree, as today). The week's total sits beside
+the budget on the Week, and there is no Spend tab. The coach gets weekly totals only, never a shop, note or day, as
+today. If Jack cuts it, `foodSpend` stays readable in export and backup, the coach loses the weekly totals, and the
+budget check falls back to the coach's estimates alone. Merging food spend with habit spend (Food "merges") is left
+until he answers.
+
+## 9. Weight, the weigh-in and the meal guide
+
+**Weigh-ins** (Food 18, Improve). They are offered to everyone: a Weight entry in the Log fan with no Train gate. The
+editor, the Weight page (weigh-ins plus Health's `bodyMass` as hollow points, the weekly-halving trend), body fat as
+"estimated" and the Navy tape sites all stay. `weighIns` keeps its shape. The weekly notification stops being on by
+default. It becomes a **"Weigh-in due" Need** on the day the person picks, and notifies only if they ask (owner
+`today-and-needs.md`). `food.logWeight` has an Undo. Penchant still writes no weigh-in to Health. Health reading is
+`watch-and-system.md`'s. The trend's false share with spells (`weight-trend-false-share-with-spells`) is
+`insights-and-models.md`'s.
+
+**The weight everyone reads** is one function, `body.currentKg()`: the latest weigh-in, else an older answer, else
+"not known" (rule 1). It is not a silent 65 kg stand-in: the guide says "using 65 kg until you weigh in", as it does
+today in its `why`.
+
+**The meal guide** (Food 19, Improve). Its content and grading stay as written in `docs/architecture/food-and-kitchen.md`
+(meal guide), from `evidence.md` §6. The rebuild changes where its answers come from. It needs goal, weight, age, sex,
+height, pregnancy and breastfeeding, and diet (vegan or vegetarian, dairy-free). Today these come from Train's intake in
+`coachState`. The rebuild reads them through one `FoodAnswers` view:
+
+```swift
+struct FoodAnswers {            // one reader; never the training profile document itself
+    var goal: NutritionGoal?    // lose, loseSlowly, keep, gain
+    var bodyKg: Double?         // body.currentKg()
+    var ageYears: Int?, sex: Sex?, heightCm: Double?
+    var lifeStage: LifeStage?   // pregnant(trimester) | feeding(.full/.partly, babyMonths) | none
+    var diet: Diet              // omnivore, vegetarian, vegan; dairyFree
+    var allergies: [Allergen], avoided: [String]
+}
+```
+
+The answers are stored where the frozen app already reads them: the intake answers in `coachState` (Train's intake ids
+such as `body.feeding`, `diet.*`). A person with no training profile answers six short questions in Food setup or
+when the coach asks, and the same intake ids are written. Training reads the same answers; nothing is asked twice.
+Writing intake answers into `coachState` does not create a training profile (**inferred** from the data contract,
+which keeps the two in separate documents; `data-sync-and-sealing.md` to confirm). `buying`, `foodBudget` and
+`supermarket` stay on `TrainingProfile` today. For a person without one, the Swift app keeps them in a new sealed
+`foodSettings/{uid}` document. It reads `TrainingProfile`'s copy as a fallback and writes both when a profile exists,
+so the frozen Mac app agrees. In a household, the household's `settings/food` shelf is the one source, as today.
+
+The guide shows as a card ("Your protein aim: 110 to 140 g. Why?") and under the Day's protein line. The Why page lists
+every item with its own reasons, as today.
+
+## 10. Households
+
+Food 15, 16, Improve. Two accounts share one kitchen, plan, batches, children and food settings under a household key.
+The cryptography, the rules and the invite scheme stay exactly as built (`docs/design/household.md`;
+`../keep-data-contract.md` §9). The database stays, and both apps must open the same shelves. Households are catalogued
+twice today; the rebuild gives the data and keys to `data-sync-and-sealing.md`, and this section owns what the person
+sees and the food on the shelves.
+
+**Start and invite.** Food Settings → Household → Start, or the coach's card "Start a household", opens the pairing
+page. The pairing page shows a QR and the same code as text: 15 minutes when shown, 23 h 50 min when sent, single use.
+Before the code is shown, the person reads and agrees to "What you share" (the three switches: diet and allergies,
+nutrition targets, cooking; `householdShareWords` versioned as today).
+
+**Join.** The second person scans with VisionKit's `DataScannerViewController` (QR symbology, iOS 16 and later) or types
+the code. One batch adds them, writes their wrap and deletes the invite, as the rules demand. Their phone compares
+`keyID` and leaves if it differs. Joining hands over a key, so join, leave, and "Start again" are **UI-only actions**.
+The coach can open the page but cannot perform them (the security list in `coach-kit-and-actions.md`).
+
+**Bringing in.** On joining, a person's own kitchen, children and food settings are brought in once, by the existing
+`broughtIn` rule (no doubles, used-up items never return).
+
+**Leave.** "Leave household" offers to copy the kitchen and plan to their own account first, then removes them. It
+needs **no household key** (rule 12): deleting your own wrap and summary and removing yourself from `members` is allowed
+by the rules without opening anything. That fixes `locked-member-cannot-leave`. The remaining phone moves the household
+to a fresh key, as today.
+
+**Tonight, for everyone** (Food 16, Merge). The household-only Tonight card becomes a Need for anyone with a plan:
+tonight's dinner, three use-first items, and in a household who cooks (two buttons) and children's portions.
+
+**Each person's figures** come from their own phone (section 6). The partner's summary goes only by the share switches.
+The coach sees the household context under `you` and `partner`, never a uid, as today.
+
+**A mixed old and new household** (rule 9; decision 1 makes this certain, since the second person's phone stays on the
+frozen app for a while). Rules for the Swift client on household shelves:
+
+1. Write every shelf document in the frozen app's current JSON shape, `v` included. Add no keys inside plan meals,
+   kitchen items or children until the Flutter app is retired. New data goes in sibling documents the frozen app never
+   reads.
+2. Keep unknown keys on every rewrite (a round-trip test with an unknown field, rule 9).
+3. `ticks` are a field-only update, never a plan rewrite.
+4. `cooked` stays the one transaction both apps use, with the same `rev` checks, so a meal cooked once is taken once,
+   whichever phone tapped.
+5. Summaries are written in the current summary type so the frozen phone's coach still reads its partner.
+
+A test suite plays the frozen app's recorded documents (fixtures generated from the Dart, spine section 6) against the
+Swift reader and writer, and the reverse. Seam: `data-sync-and-sealing.md`'s schema gate decides when the Swift app may
+write a newer shape (only after both members run it).
+
+## 11. Children and the milk ladder
+
+Food 17, Improve. Each child is a sealed `dependents` document (a household shelf in a household): name, date of birth,
+allergies, clinician-set rules, snacks, dislikes, texture. Every hard rule stays and is checked on **both** sides: no
+allergen words, no under-5 foods, no unchecked products on any meal a child eats, and milk words refused on a dairy-free
+parent's meals. A plausible wrong answer here is unsafe and hard to see, so the server's check is never relaxed to the
+phone's alone.
+
+- Clinical fields (allergies, a ladder step, a dairy cut, who set them) are set **only on the Settings page, by the
+  parent**. They are UI-only actions.
+- The coach may draft non-clinical fields (name, date of birth, snacks, dislikes, texture) for the parent to confirm on
+  a card.
+- `dependents` is in the file-envelope set but not in `bornSealedCollections` (`../inputs-inventory.md:245`). The Swift
+  store treats it as born sealed and never writes it in plaintext. Seam: `data-sync-and-sealing.md`.
+
+**Waits on Jack:** whether a child's milk-ladder step should change what the meal plan allows, or the field should go.
+Today it is stored and never acts (`milk-ladder-never-relaxed`), which rule 5 forbids. My lean: **stop asking** in the
+first build. The field is no longer shown or set, stored values are kept and still sent so the frozen app's coach behaves
+as now, and plans stay strictly milk-free. Making the ladder act needs a clinician-reviewed rule per step, written into
+both checks and the fixture. That is a feature in its own right, not a field change. If Jack says "make it act", this
+paragraph becomes a spec for per-step allowed foods (baked milk at step 1, and so on), checked on both sides.
+
+## 12. Needs from food
+
+Food supplies these to the Needs engine (owner `today-and-needs.md`). It never notifies on its own.
+
+| Need | When | Resolves by |
+| --- | --- | --- |
+| Log lunch? | A usual meal time ("When you eat") passed 90 min ago with nothing logged, for people who log food | The Food sheet inline; "Skipped it" ticks it off (rule 6: an answer can be nothing) |
+| Tonight: dish (who cooks) | A plan holds tonight's dinner | "I had this", "Change", who-cooks buttons |
+| Use first | An item passes its use-by tomorrow | Open the item, use it, or "Gone" |
+| Weigh-in due | The person's chosen day, nothing logged that day | The weigh-in editor inline |
+| Food setup | Only when an action the person started needs an answer (plan, guide) | The six questions, inline |
+
+"Log lunch?" being useful is inferred; no tester asked for it. It ships off for anyone who has never logged a meal.
+
+## 13. What the coach does for food
+
+Under decision 3 food is one specialist of the one coach (`coach-brain.md`). My lean on models, for that owner to
+settle: the routing call on `claude-haiku-5-5`; reading a meal from words or a photo, a label it was sent, a shelf
+photo and a batch on `claude-sonnet-5-5`; planning a week on `claude-opus-5-5` at medium effort, because a wrong plan for
+a child is hard to spot. The code checks remain the safety net, whatever the model. These ids are the ones the spine
+lists.
+
+**Actions** (each one typed action, the same function the screen calls, rule 3; owner of the catalogue
+`coach-kit-and-actions.md`): `food.logMeal`, `food.fixMeal`, `food.deleteMeal`, `food.saveFood`, `food.editFood`,
+`food.saveBatch`, `kitchen.set`, `kitchen.add`, `kitchen.use`, `kitchen.edit`, `kitchen.remove`, `plan.set`,
+`plan.putMeal`, `plan.restore`, `food.hadPlannedMeal`, `shopping.add`, `shopping.tick`, `shopping.untick`,
+`food.setBuying`, `food.setBudget`, `food.logShop` (if kept), `body.logWeight`, `child.draft` (non-clinical only). Each
+has an Undo. Each refusal has words.
+
+**What the coach sees of food** (Food 20). It keeps today's shape: food details only on food turns, code does the sums.
+That means 7 days of meals and totals, up to 80 saved foods, the kitchen, the plans, the guide's items and targets, spend
+totals, children by `c<n>` with age in months, and the household under `you` and `partner`. All of it goes **only** under
+the one consent's Food tick (decision 2), with no training profile needed. Which habits a meal counts toward is visible
+to it under the consent's habits tick, not per-habit switches. Each answer's "what I read" line names food when food was
+read.
+
+**Leaves the device**, while the Food tick is on and only on a coach turn that needs it: the above, in plaintext for the
+length of the call, as every coach turn does today. Logging is counts and reason codes only. Photos leave only when
+sent. The phone tier, label and receipt reading, "When you eat", the guide and the shopping list send nothing.
+
+**Server** (spine section 5, additive). The food specialist is the `talk` ability's `food` variant inside the new
+callables (`coach-brain.md` section 5), serving the Swift app with no `no_kitchen` gate. The existing
+`coachTalk` keeps its gate and caps (`train3` to `train9`) for the frozen app unchanged. The new variant reuses the
+same checks and the fixture, so a plan checked by one is checked by the other.
+
+## 14. Verdicts overruled
+
+None of Food 1 to 20 is overruled. Two are narrowed:
+
+- Food 13 (cookbook): its "Cook it again" draft goes with the page. The picker and the coach cover it.
+- Food 18: the weekly notification becomes a Need rather than staying a default-off notification. This is within the
+  verdict's "notify only if they ask".
+
+## Seams I assumed
+
+- `data-sync-and-sealing.md`: a durable write queue for `coachState` edits with `rev` settlement, the household store
+  (create, join, leave without a key, move, bring-in), the schema gate for mixed households, round-trip of unknown keys,
+  fixtures from the Dart for household shelves, `dependents` treated as born sealed, and the new `shoppingLists/{uid}`,
+  `settings/shopping` and `foodSettings/{uid}` documents added to the rules, owned collections, backup, export and erase.
+  It also confirms that intake answers in `coachState` do not create a training profile.
+- `logging-and-inputs.md`: the logging pipeline that `food.logMeal` sits on, the Log fan with Food and Weight for
+  everyone, and the one-event counting rules.
+- `coach-brain.md`: the food specialist endpoint, the phone-tier matcher hook (whether Foundation Models is used), the
+  consent's Food tick, the "what I read" line, the per-step plan within a time budget, and progress streaming.
+- `coach-kit-and-actions.md`: the action catalogue above, undo by action id, the UI-only list (household join, leave
+  and start-again; children's clinical fields), and the cards named here.
+- `today-and-needs.md`: the day function with a 04:00 rollover (or one rule chosen there), the Needs in section 12,
+  meals as rows on Today, and food series in Trends.
+- `insights-and-models.md`: the "When you eat" statistics' calibration and the weight trend.
+- `watch-and-system.md`: Health `bodyMass` reading, the camera, the QR scanner, and App Intents for "I had this" and
+  "log a meal".
+- `build-order.md`: device runs for the label and receipt reader, the QR join, and a mixed household (Swift and frozen
+  Flutter on two phones).
+
+## New questions for Jack
+
+1. **Should the coach plan a week one day at a time, showing each day as it lands, instead of one long wait?** Today a
+   week can take minutes in silence and sits near the server's time limit. Per day: faster to see, and a bad day is
+   retried alone; the cost is slightly less variety across the week (inferred). Lean: per day.
+2. **Should a person with no training answer six food questions (goal, weight, age, sex, height, pregnancy or
+   breastfeeding) before the meal guide shows an aim, or see a default aim marked "rough" until they do?** Asking
+   blocks nothing else. Lean: show the rough aim at once and ask the questions only when they plan meals or tap "Why?".
