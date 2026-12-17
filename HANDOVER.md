@@ -98,9 +98,13 @@ The items stay as input to the rebuild plan.
 
 ## Waiting on Jack
 
-Rebuild, second page: the feature map's open questions (link and answer ids added when it is published).
+Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
+`answers`): the feature map's open questions, rewritten. Ids: `guests-1`, `themes-1`, `plusone-1`, `notify-1`,
+`callit-1`, `sources-1`, `plain-1`, `counts-1`, `moods-1`, `cleanday-1`, `weekly-1`, `standing-1`, `spend-1`,
+`milk-1`, `letter-1`, `export-1`, `orphans-1` (the orphaned data clean-up below; recommendation: keep it dry, since 30
+nightly runs to 2026-12-17 found nothing).
 
-One older call is not yet pitched (item 9); it goes on the second rebuild page:
+Pitched on the second rebuild page as `orphans-1`:
 
 - **Orphaned data clean-up: start deleting?** Firebase deletes guest accounts after 30 days but leaves their
   Firestore data. A nightly job (04:30 UTC, `functions/cleanup.js`) finds that data. When two runs a day apart agree
