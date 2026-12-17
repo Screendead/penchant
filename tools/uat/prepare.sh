@@ -50,7 +50,7 @@ t1=$SECONDS
 # --no-uninstall: flutter test removes its app afterwards by default, and the
 # app's data container with it (the Preview switches, the Firestore cache).
 if ! flutter test integration_test/uat/seed_test.dart -d "$udid" --no-uninstall \
-  --dart-define=USE_FIREBASE_EMULATORS=true \
+  --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=USE_FUNCTIONS_EMULATOR=true \
   --dart-define=UAT_PERSONA="$persona" >"$log" 2>&1; then
   tail -40 "$log" >&2
   echo "Seed failed; full log: $log" >&2

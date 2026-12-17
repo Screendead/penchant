@@ -13,7 +13,7 @@ mkdir -p "$out"
 # -d names the simulator: Runner embeds the Watch app, so an iOS build never
 # takes -sdk.
 flutter build ios --simulator --debug \
-  --dart-define=USE_FIREBASE_EMULATORS=true -d "$udid" >&2
+  --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=USE_FUNCTIONS_EMULATOR=true -d "$udid" >&2
 rm -rf "$out/Runner.app"
 cp -R build/ios/iphonesimulator/Runner.app "$out/Runner.app"
 echo "$out/Runner.app"
