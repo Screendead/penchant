@@ -121,7 +121,7 @@ When you stop (goal reached, gave up, or out of time), report honestly and frank
 
 function writePrompt(p, lane, prep, r) {
   return `Write the catalogue entry for one user-test session. Use only Bash and file writing.
-1. For each PNG in ${SHOTS} starting with "${p.id}${TAG}-": convert to a JPEG at most 800 px tall with \`sips -s format jpeg -s formatOptions 70 -Z 800 <png> --out ${CAT}/shots/<same name>.jpg\` (sandbox off if refused). Then delete the PNG.
+1. For each PNG in ${SHOTS} starting with "${p.id}${TAG}-": convert to a JPEG at most 800 px tall with \`sips -s format jpeg -s formatOptions 70 -Z 800 <png> --out ${CAT}/shots/<same name>.jpg\` (sandbox off if refused), one file at a time. Only after its JPEG exists, move that one PNG away with \`trash <that png>\`. Never use rm, never trash a folder or a wildcard, and never touch a file that does not start with "${p.id}${TAG}-": other sessions are writing their screenshots to the same folder right now.
 2. Write ${CAT}/${p.id}${TAG}.md, in plain Markdown, with: a title "${p.id[0].toUpperCase() + p.id.slice(1)}: ${p.area}${NOTE ? ' (' + NOTE + ')' : ''}"; a short header block (persona, patience ${p.patience}, goal, outcome, actions taken, simulator ${lane.name}); "Verdict" (the quote, and would keep using); "Journey" (numbered); "What worked" (bullets); "Frustrations and roadblocks" (a table: severity, where, what, screenshot as a relative link shots/<name>.jpg or "none"); "Confusing words"; "Suggestions"; "Possibly the test setup" (environment suspicions); and "Setup" (one line: ${JSON.stringify(prep && prep.detail || '')}). Keep the tester's own words. Do not add analysis.
 Session result JSON: ${JSON.stringify(r)}
 Return the path written.`
