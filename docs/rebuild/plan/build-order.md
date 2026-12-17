@@ -102,7 +102,7 @@ break unnoticed. So the Swift tree has four kinds of proof and nothing else.
    (`insights-and-models.md` section 12); the coach's reply checks from one shared fixture run by server and phone
    (`coach-brain.md` section 7); household shelves and the Watch wire models from Dart-made fixtures; the training
 engine (programme advance and drop-back, start week, `planHeadline`, readiness, closing days into the ledger, owed
-and miss costs, medals and standing; `training.md`, proof); the figure functions, the query registry and the
+and miss costs, medals; `training.md`, proof); the figure functions, the query registry and the
 heavy-day test (`insights-and-models.md` 2a and 11); the body-load maths (`history-and-settings.md` 5a). Goldens are
    pinned to one `master` commit and regenerated only with a named reason.
 3. **One invariant test per debt rule**, each written once and holding for every later feature:
@@ -156,15 +156,15 @@ of eight results, each with a clip, and any design change a "no" forces.
 
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
 typed, "Start a new journal", the second-empty-account warning; first run and habit presets; Today's day (the Day
-Dial, tiles with +1, day navigation, the day line, the tally flash); the Log button's habits, the amount sheet,
+Dial, habit rows with +1, day navigation, the day line, the tally flash); the Log button's habits, the amount flow,
 edit, delete, Undo, "What was going on?"; a habit's definition, line and archive, on each habit's page in a first
 whole form (the day's entries, Edit, Your line, Archive; its trend and whole history join at M5, and no link to
 Trends exists before then); offline with the outbox; sign
 out; Paper in light and dark, reduce motion, largest text. The store, the actions module and the kit exist in
 full shape with the members this needs. *Jack sees:* his own journal in a second app; a coffee logged in a tunnel
-survives a force quit and appears in the Flutter app on the Mac.
-**Waits on Jack:** whether a habit tile may carry a visible +1 that logs one. If no, M1's tiles open the habit's page
-and log nothing.
+survives a force quit and appears in the Flutter app on the Mac. Each tile's +1 logs one (Jack, 2026-12-17); a tap
+elsewhere on the tile opens the habit's page. There is no guest path: sign-in is Apple or email only, plus the
+one-screen link step for a frozen-app guest (`history-and-settings.md` 9.1).
 
 **M2. Today's list and the phone's coach.** The Needs engine, the strip and the bar with History absent until M5
 (Today alone needs no tab bar; the coach bar and Log sit at the foot); urges and "Still there?"; mood (wheel,
@@ -172,8 +172,9 @@ words, about-tags, petals, edit); the one check-in with its notification, window
 a workout by hand; "type or say it" with speech on the phone and the fixed parser; the phone tier in the
 conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the message kit's blocks
 those answers use; Settings, Reminders and "Turn off all reminders"; refused changes, recovery-key and verify-email
-Needs; questions about the app answered on the phone from the generated app guide (`coach-brain.md` 3.4); crash
-reporting. No Claude. The phone tier meets the parser bar in `coach-brain.md` 3.3: at least 80 in 100 of the UAT's
+Needs; yesterday's gaps with "Nothing" saving a clean day (`day.markClean`, `dayStates`); urge counts in plain words on
+the urge receipt; questions about the app answered on the phone from the generated app guide (`coach-brain.md` 3.4);
+crash reporting. No evening "Anything to add to today?" notification (Jack, 2026-12-17: dropped). No Claude. The phone tier meets the parser bar in `coach-brain.md` 3.3: at least 80 in 100 of the UAT's
 and Jack's logging phrasings parsed whole on a device, the rest shown as an editable review card of what was read
 (inferred target; Jack's eye sets the final bar). *Jack sees:* an opening list he can clear in seconds; "two coffees and a 7 for
 mood" typed or said, answered on the phone, offline, with Undo.
@@ -194,32 +195,39 @@ areas.
 the relevant widget); iPhone widgets (Log, Last week, Next on your list), the control, Night out; "Log wine in
 Penchant" with a snippet and Undo; the one coach phrase for Siri; Health reads asked beside their features and the
 behind-a-switch writes (a habit's entries, State of Mind); Terminal and Neon, each judged by Jack on contact sheets
-before it counts. *Jack sees:* a tap on the wrist arriving on the phone once; his phone in Terminal.
+before it counts, which with Paper (M1) are the app's only three themes (Jack, 2026-12-17). *Jack sees:* a tap on the wrist arriving on the phone once; his phone in Terminal.
 
 **M5. History.** The History tab: Trends as a page (chart, ranges, compare, hour ring, weekday grid, spend and
 units, Health under the line, open a day), each habit's page gains its trend and whole history, the Journal and
 search by words, mood history and its calendar, "What's still in you" (`history-and-settings.md` 5a), the one-page
 report. *Jack sees:* every chart on the kept-feature list, as pages with the bar alive.
 
-**M6. Patterns and the long abilities.** The engine equal to Dart on the goldens; Patterns (findings, refusals in
-words, what changed and when with marked dates, experiments), "Last night", the heavy-day question, the Monday
-card, the year; and the three long abilities: the deeper look, the Letter, the weekly read. *Jack sees:* the same
+**M6. Patterns and the long abilities.** The engine equal to Dart on the goldens, then its named changes (clean
+days, self-logged moods behind their null simulation, Reminders, Places and photos absent); Patterns (findings,
+labelled descriptions, refusals in words, what changed and when with marked dates, experiments); Calendar as the one
+extra source, behind its own permission; plain comparison lines and urge counts on the strip, Trends and the weekly
+card; "Last night", the heavy-day question, the weekly card waiting for the next open, Call it (its Monday row, a
+guess any day that week, a first score from past weeks, calls synced), the year; and the three long abilities: the
+deeper look, the Letter (with 12 months and "this year"), the weekly read with its grade on the next open. *Jack sees:* the same
 findings as the Flutter app on the same journal, reachable from Today and from the coach; a letter.
 
 **M7. Food and the household.** Food with no training profile: five ways to log a meal, the label reader, saved
 foods and batches, the day's nutrients, "When you eat", kitchen, meal plan with "I had this", shopping, weight
 trend and the weigh-in Need, the meal guide, Tonight; the household (pair, leave without a key, shared shelves at
 level 1), children; the food coach and week planning. Its device run includes one Swift phone and one Flutter phone
-in a household. *Jack sees:* the Food tab appear when he chooses it; a week of dinners planned in the conversation
+in a household. Food spend kept small: one "Log a shop" row and a weekly total on the meal plan, no Spend tab. The
+milk ladder acts, gated and fixture-proven (`food-and-household.md` 11a); its device run includes lowering a step
+with a plan saved, offline. *Jack sees:* the Food tab appear when he chooses it; a week of dinners planned in the conversation
 and ticked off on the Flutter app on the second person's phone.
 
 **M8. Training.** Setup and intake, the programme and start week, readiness, the plan, the session host and player,
 cues, the Lock Screen player, three Watch routes and heart-rate bounds, breaches, the debrief and next-morning
-check, progress, medals and owed sessions, the coach running the plan. *Jack sees:* a session started on the wrist,
+check, progress (week streaks, medals and owed sessions; no standing number, Jack, 2026-12-17), the coach running the
+plan. *Jack sees:* a session started on the wrist,
 run with the phone locked, surviving a kill and a "Tell my coach" from Siri.
 
 **M9. The build that replaces the Flutter app.** Account settings, delete account with "Export first", backup and
-restore (format 2, restorable in the old app), export streamed to disk, App lock, About and Diagnostics; the
+restore (format 2, restorable in the old app), export streamed to disk with "habit" columns and its note, App lock, About and Diagnostics; the
 handover; the real bundle id. Section 8. *Jack sees:* an update to Penchant on his phone, with nothing typed and
 nothing lost.
 
@@ -240,17 +248,18 @@ before the build that needs it is cut, because the server refuses what a build h
 | S2 | M6 | `coachLong`: `look`, `letter`, `week` (`claude-opus-5-5`) |
 | S3 | M7 | `talk`'s food variant and meal-week planning, with no training gate |
 | S4 | M8 | `talk`'s training variant, breach turns, plan-writing weeks under `coachState` version 6 |
-| S5 | Retirement | The eight old callables deleted by hand; the orphan job's answer applied |
+| S5 | Retirement | The eight old callables deleted by hand. The orphan job stays dry (Jack, 2026-12-17) |
 
 The second app's registration in the Firebase project, its App Check registration and its provisioning profile are
 Jack's own actions before S0, not merges.
-**Waits on Jack:** whether "Clean day" is saved, and whether Call it stays. If not, `dayStates` or `calls` and their
-rules are never added.
+"Clean day" is saved and Call it stays (Jack, 2026-12-17), so `dayStates` (M2) and `calls` (M6) are added with
+their rules.
 **Waits on Jack:** whether the frozen Flutter app may get one small compatibility release. If yes it is built at
 M9, reads the account's level, goes read-only once the account has moved on and sweeps the new collections on
 delete; if no, S5 depends on removing the old app from every device by hand.
-**Waits on Jack:** whether the daily job that finds data left by erased guest accounts starts deleting. Until it
-does, an account deleted from the old app leaves the new collections' sealed documents behind.
+The daily job that finds data left by erased accounts stays dry (Jack, 2026-12-17): `DELETE_ORPHANED_DATA` stays
+false at every step, so an account deleted from the old app leaves the new collections' sealed documents behind, and
+nothing in this plan deletes them.
 **Waits on Jack:** how much Claude one account gets in a day, and whether one server instance is kept warm. Both are
 server constants set at S1 and changeable without a build.
 
@@ -264,24 +273,27 @@ unaccounted for. A milestone closes only when each of its rows has been seen in 
 
 | Area | M1 | M2 | M3 | M4 | M5 | M6 | M7 | M8 | M9 | Mac | Other |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Logging (50) | 1, 2, 4, 6, 8, 9, 10, 11, 13, 18, 19, 23, 43, 44, 49 | 3, 16, 17, 20, 24, 25, 26, 28, 30 | 15, 33, 34 | 5, 31, 35, 36, 37, 38, 39, 40 | 46, 48 | 14, 22, 29 | 7, 32, 47 | 45 | | 12, 21, 41, 42 | Jack: 27 (M2), 50 (M2) |
-| Training (29) | | 26 | 20, 21, 25 | 19, 22 | | | | 1 to 17, 23, 24, 27, 28, 29 | | | Jack: 18 (M8) |
+| Logging (50) | 1, 2, 4, 6, 8, 9, 10, 11, 13, 18, 19, 23, 43, 44, 49 | 3, 16, 17, 24, 25, 26, 28, 30, 50 | 15, 33, 34 | 5, 31, 35, 36, 37, 38, 39, 40 | 46, 48 | 14, 22, 29 | 7, 32, 47 | 45 | | 12, 21, 41, 42 | Drop (Jack): 20 (no guests), 27 (no evening reminder) |
+| Training (29) | | 26 | 20, 21, 25 | 19, 22 | | | | 1 to 18, 23, 24, 27, 28, 29 | | | 18 without its standing number (Jack) |
 | Claude (14) | | | 1, 2, 3, 4, 5, 6, 8, 12 | 10 | | 7, 9, 11 | | | | | 13, 14: server jobs, unchanged |
-| Food (20) | | | | | | | 1 to 13, 15 to 20 | | | | Jack: 14 (M7) |
-| Insights (19) | | | | | | 1 to 9, 11 to 15, 17, 18, 19, and the 7 sub-rows | | | | | Jack: 10, 16 (M6) |
-| Mood (22) | | 2, 3, 4, 6, 7, 8, 9, 10, 11, 21 | 16, 20 | 19 | 5, 12, 13, 14 | 15, 17 | | | | | Drop: 1. Jack: 18 (M6). After M9: 22 |
-| Trends (35) | 32, 34 | 1, 3, 4 | | 30, 33 | 9 to 19, 24, 26 | 21, 22, 23, 25 | | | 27, 29, 35 | 5, 6, 7, 8, 20 | Drop: 2. Jack: 28 (M9), 31 (M4) |
-| Account (22) | 1, 2, 5, 7, 8, 9, 10, 13 | 16, 19 | 22 | 21 | | | 15 | | 4, 6, 11, 12, 14, 18 | | Drop: 17. Jack: 3 (M1), 20 (Mac) |
+| Food (20) | | | | | | | 1 to 20 | | | | 14 kept small (Jack); 17's milk ladder acts (Jack) |
+| Insights (19) | | | | | | 1 to 19, and the 7 sub-rows | | | | | 10 and 18: Calendar only, Reminders, Places and photos dropped (Jack); 16 kept with fixes (Jack) |
+| Mood (22) | | 2, 3, 4, 6, 7, 8, 9, 10, 11, 21 | 16, 20 | 19 | 5, 12, 13, 14 | 15, 17, 18 | | | | | Drop: 1. 18 counts self-logged moods, adjusted (Jack). After M9: 22 |
+| Trends (35) | 32, 34 | 1, 3, 4 | | 30, 31, 33 | 9 to 19, 24, 26 | 21, 22, 23, 25 | | | 27, 28, 29, 35 | 5, 6, 7, 8, 20 | Drop: 2. 28 renamed to "habit" in the export (Jack); 31 three themes (Jack) |
+| Account (22) | 1, 2, 5, 7, 8, 9, 10, 13 | 16, 19 | 22 | 21 | | | 15 | | 4, 6, 11, 12, 14, 18 | 20 | Drop: 17; 3 (no guests, Jack) |
 
 Notes on rows that span builds: logging 33 and 34 work on the phone in M2 and through Claude in M3; training 25
 gains its food actions in M7 and its training actions in M8; training 27's policy is M2 and its session
 notifications M8; food 18's weight log is M2 and its weigh-in Need and trend M7; insights 2's Health source is M4;
 account 9's saving flow is M1 and its Need M2; training 23's food answers are M7.
 
-**Waits on Jack:** each of the feature map's open questions that cuts a row removes it from its cell and changes no
-other: guests (account 3, logging 20), the daily reminder (logging 27), Call it (insights 16), food spend (food
-14), Places, Calendar, Reminders and photos (insights 10 and 18, logging 14), the standing number (training 18),
-the other themes (trends 31), the "vice" export columns (trends 28).
+Jack's answers on the second calls page (2026-12-17) are applied above: guests dropped (account 3, logging 20); the
+evening reminder dropped (logging 27); Call it kept with its fixes (insights 16); food spend kept small (food 14);
+Calendar kept, Reminders, Places and photos dropped (insights 10 and 18, logging 14); the standing number dropped and
+streaks, owed sessions and medals kept (training 18); three themes (trends 31); "habit" export columns (trends 28);
+the +1 (logging 19), plain counts and comparison lines (logging 50), labelled descriptions and self-logged moods
+(insights 6, mood 18), clean days, the weekly windows, the year letter (claude 11) and the acting milk ladder (food
+17) built where shown; the orphan job kept dry (claude 14).
 
 ## 8. Cutover and retiring the Flutter app
 
@@ -352,7 +364,8 @@ the ten section files edited in the consistency pass follow it.
 12. **Running tests on the 32-bit Watch slice.** Settled by the spine, decision 12: CI builds it for a generic
     watchOS device, tests run on the arm64 simulator, the device run proves the slice.
 13. **The spine** (place count, Settings as a place, the Coach's position, the question count). Settled by the
-    spine's own edit: four places, Settings a page from Today, the coach a field above the bar, 17 open calls.
+    spine's own edit: four places, Settings a page from Today, the coach a field above the bar; the 17 calls since
+    answered (spine section 1).
 
 ## Seams I assumed
 
@@ -384,7 +397,8 @@ the ten section files edited in the consistency pass follow it.
 ## Questions for Jack, collected
 
 Every new question from the ten sections, merged where two asked the same thing. The 18 questions in the feature
-map are not repeated here.
+map are answered (the Mac question by the first-build call, the other 17 on the second calls page, 2026-12-17) and
+followed throughout the plan.
 
 **The shape of the app**
 
@@ -484,9 +498,9 @@ map are not repeated here.
     reaches 6 by default. Lower means less interruption; fewer check-ins means patterns take longer to appear (each
     needs 14 days with a check-in). Lean: a ceiling of 4, and check-ins starting at once a day, rising to three only
     when a pattern says it needs more and you agree. If nothing is decided: 6 and three.
-25. **Which kept features make the first build?** Of 211 features mapped, 3 are dropped; every other has a
-    milestone, so the plan still rebuilds almost everything the Flutter app has (food's four sections with spend,
-    household, children and the milk ladder; training's medals, owed sessions and standing; the guessing game, Night
+25. **Which kept features make the first build?** Of 211 features mapped, 6 are dropped (3 by your answers on the second calls page); every other has a
+    milestone, so the plan still rebuilds almost everything the Flutter app has (food's four sections with a small
+    spend row, household, children and the milk ladder; training's medals and owed sessions; the guessing game, Night
     out, the year, chapters, letters, experiments). A one-page cut list would rank each area's features by evidence
     of use from the user test, draw a proposed line, and say what is lost below it; anything cut leaves the build and
     can return later. Lean: make the cut page before approving the plan, cutting what no tester used and no model

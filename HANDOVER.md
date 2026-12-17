@@ -107,6 +107,14 @@ comparison lines; self-logged moods counted, adjusted; Clean day saved; weekly w
 standing number dropped (streaks, owed sessions, medals kept); food spend kept small; a year letter; the export's columns renamed "habit" in the new app; the orphan clean-up kept
 dry.
 
+Rebuild, third page, "the plan": https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3mo (answers in its database,
+collection `answers`), with the clickable prototype at https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr (source
+`docs/rebuild/plan/prototype/index.html`). Ids: `direction-1` (no recommendation), `coach-1` (recommended: open in
+the conversation, against the plan text's field-above-the-bar lean), `cuts-1` (`docs/rebuild/plan/cut-list.md`),
+`allowance-1`, `warm-1`, `ceiling-1`, `pace-1`, `lockscreen-1`, `appid-1`, `switch-1`, `lastrelease-1`, `first-1`,
+`patterns-1`, `leans-1`, `approve-1`. On approval, item 0 moves on to the groundwork (known-answer vectors, the
+`swift/` skeleton, seven device checks: `docs/rebuild/plan/build-order.md`).
+
 **Design direction (Jack, 2026-12-17):** full-screen cards and windows; several steps become a full-window multi-page
 form; each screen quiet, with negative space ("Focused and intentional is the name of the game"). Before building,
 cheap clickable placeholders in the browser show the UI's shape for his feedback (`docs/rebuild/plan/prototype/`).

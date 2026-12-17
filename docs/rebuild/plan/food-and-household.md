@@ -19,17 +19,19 @@ both from the screens and through the coach. Each must work.
 
 ## 1. What the person sees
 
-- **Log button → Food.** A sheet with three parts, top to bottom: a "type or say it" field, a Photo button, and
-  **recent foods**: the last foods and whole meals they had, most recent first, one tap each, offline (Food 1). Tapping
-  a row logs it and keeps the sheet open with an Undo line. The sheet does not close on an early tap. That fixes Jo's
-  sheet that closed under her finger (`../../uat/2026-12-17/jo.md`).
-- **Today.** As `today-and-needs.md` section 4 has it: meals and sessions sit on the dial's rim in ink, and one
-  line gives the day's meals, energy and protein against the aim (Food 5); a tap opens the full day. Needs may add
-  "Tonight: salmon traybake (you're cooking)" with its use-first items inside it, and "Weigh-in due" (section 12).
-- **Food** (the place, for people who chose food). Four sections, each one tap from the top: **Day** (any of the last
-  100 days), **Foods** (saved foods and the cookbook's dishes), **Kitchen**, **Week** (the meal plan with the shopping
-  list under it). Spend, Trends and the cookbook are no longer tabs (Food 6, 13, 14). Food Settings sits at the bottom:
-  food setup answers, buying, budget, supermarket, household, children.
+- **Log › A meal** is a three-page flow (`themes-and-design.md` 4a; prototype `#log-meal/*`). Page 1, **what**: a
+  "type or say it" field, Photo as a quiet secondary, and up to five **recent foods** and whole meals, one tap each,
+  offline (Food 1). Page 2, **how much**: one large stepper in servings, the time as a quiet line. Page 3, **check and
+  save**: the items with energy and protein, **Save** the only write. Nothing is saved on an early tap, which fixes
+  Jo's sheet that closed under her finger (`../../uat/2026-12-17/jo.md`).
+- **Today.** Meals and sessions sit on the dial's rim in ink. The day's meals, energy and protein against the aim
+  (Food 5) are on The day, one tap on the dial (`today-and-needs.md` section 4). "Tonight: salmon traybake" is the
+  "next" line, and a Need card from 16:00 with its use-first items; "Weigh-in" is a Need (section 12).
+- **Food** (the place, for people who chose food) follows the focused-page rule (prototype `#food`): one headline
+  (tonight's dinner), one primary, then rows: **Day** (any of the last 100 days), **Foods** (saved foods and the
+  cookbook's dishes), **Kitchen**, **Week** (the meal plan, shopping list under it), **Log a shop**, the week's shops
+  as one quiet line, and **Food settings** (setup answers, buying, budget, supermarket, household, children). Spend,
+  Trends and the cookbook are no longer tabs (Food 6, 13, 14).
 - **Coach.** Every food action works through the coach, with cards: "Logged: porridge, 2 coffees. 31 g protein. Edit",
   "Saved: Oat milk. Edit", "This week: 7 dinners. Open plan", "Shopping list: 14 items. Open", "Your protein aim:
   110 to 140 g. Why?". When the coach is opened from Food's "type or say it", the composer's suggestions are food
@@ -43,7 +45,7 @@ one event that counts as both, as today (`docs/fitness/one-event.md`).
 
 | Door | What the person does | Who answers | What leaves the device |
 | --- | --- | --- | --- |
-| **Recent and saved foods** | One tap in the Food sheet, or "same as yesterday's breakfast" | The phone | Nothing |
+| **Recent and saved foods** | One tap on the meal flow's first page, or "same as yesterday's breakfast" | The phone | Nothing |
 | **Typed or said** | "Two coffees and a cheese sandwich", "porridge at 8, soup at 1, curry at 7" | The phone tier first; Claude when the phone cannot match every item | Only on the Claude path: the words, plus the food context in section 11 |
 | **Label read** | Photo of a nutrition panel | The phone (Vision) | Nothing, unless the phone cannot read it and the person sends it to the coach |
 | **Meal photo** | Photo of a plate, up to 6 per message | Claude | The photos (re-encoded, metadata stripped) and the turn's context |
@@ -51,7 +53,7 @@ one event that counts as both, as today (`docs/fitness/one-event.md`).
 
 **Typed meals split.** Jo-2's three meals were saved as one lump. The rebuild proposes one meal per time named, at
 the time said. Where no time is said, the default is the person's usual time for that meal from "When you eat", else
-08:00, 13:00 and 19:00. The proposal shows as one card with one row per meal. The person can change the times before
+08:00, 13:00 and 19:00. The proposal shows as the meal flow's check page, one row per meal. The person can change the times before
 saving (Food 1, "What users wanted").
 
 **The phone tier for food** (decision 4). A typed line is matched on the phone against saved foods and recent meals,
@@ -161,6 +163,10 @@ planned two ways:
    it: the new food endpoint plans **one day per step** within the turn and checks each day, so one bad day is retried
    alone (inferred to fit the budget; the build-order trial measures it). The prefilled "Make me a meal plan for next
    week." is gone. The composer starts empty with suggestions.
+   The plan opens as the **dinners flow** (prototype `#dinners/*`; `coach-kit-and-actions.md` 6.3): "Three of you
+   are eating" with each child's ladder step shown as set by a parent on a dietitian's advice (the flow never offers
+   to change it), then one dinner per page stating "Milk-free" or the allowed form, with `Keep` or "Another idea"
+   (which replans that day alone), then "The week" with **Save plan**, saying the phone checks it again first.
 2. **By hand.** Tap a day's slot and get a picker with three lists: **Dishes you've had** (the cookbook), **Saved
    foods**, and **Type a name**. This is what Jo asked for. The cookbook stops being a page (Food 13, Merge). It stays
    derived from the last 52 weeks' plans, so nothing is lost. "What did we have that the kids liked?" is answered from
@@ -207,17 +213,18 @@ or buy freely? Any weekly budget?", with buttons. It may set either when the per
 `food.setBudget`; today it cannot). One row in Food Settings stays as the free path. `over_budget` and `prices` get
 words (rule 6). Prices remain the coach's estimates, shown as "est.".
 
-**Waits on Jack:** whether food spend is worth keeping. My lean, as in the feature map: keep
-it small. One "Log a shop" row in the Food sheet: a total, typed or read from a receipt photo **on the phone**
-(`RecognizeDocumentsRequest`; it proposes a total only when the lines agree, as today). The week's total sits beside
-the budget on the Week, and there is no Spend tab. The coach gets weekly totals only, never a shop, note or day, as
-today. If Jack cuts it, `foodSpend` stays readable in export and backup, the coach loses the weekly totals, and the
-budget check falls back to the coach's estimates alone. Merging food spend with habit spend (Food "merges") is left
-until he answers.
+**Food spend, kept small** (Jack, 2026-12-17: "Keep it small"). One "Log a shop" row on Food and in Log's "Something
+else": a one-page flow for a total, typed or read from a receipt photo **on the phone** (`RecognizeDocumentsRequest`; it proposes
+a total only when the lines agree, as today), saved by `spend.log {total, at, from: typed|receipt}` with an Undo. The
+week's total sits beside the budget on the meal plan's Week, as one line ("Shops this week: N, total so far", against
+the budget when one is set). There is no Spend tab, no spend chart and no per-shop history page: a shop is edited or
+deleted from the week line's list of that week's shops. `foodSpend` keeps its shape. The coach gets weekly totals
+only, never a shop, note or day, as today, and the budget check uses the logged total for the week so far plus the
+coach's estimates for the rest. Food spend stays apart from habit spend (Food "merges" is not built).
 
 ## 9. Weight, the weigh-in and the meal guide
 
-**Weigh-ins** (Food 18, Improve). They are offered to everyone: a Weight entry in the Log fan with no Train gate. The
+**Weigh-ins** (Food 18, Improve). They are offered to everyone: a Weight row in Log with no Train gate. The
 editor, the Weight page (weigh-ins plus Health's `bodyMass` as hollow points, the weekly-halving trend), body fat as
 "estimated" and the Navy tape sites all stay. `weighIns` keeps its shape. The weekly notification stops being on by
 default. It becomes a **"Weigh-in due" Need** on the day the person picks, and notifies only if they ask (owner
@@ -321,12 +328,105 @@ phone's alone.
 - `dependents` is in the file-envelope set but not in `bornSealedCollections` (`../inputs-inventory.md:245`). The Swift
   store treats it as born sealed and never writes it in plaintext. Seam: `data-sync-and-sealing.md`.
 
-**Waits on Jack:** whether a child's milk-ladder step should change what the meal plan allows, or the field should go.
-Today it is stored and never acts (`milk-ladder-never-relaxed`), which rule 5 forbids. My lean: **stop asking** in the
-first build. The field is no longer shown or set, stored values are kept and still sent so the frozen app's coach behaves
-as now, and plans stay strictly milk-free. Making the ladder act needs a clinician-reviewed rule per step, written into
-both checks and the fixture. That is a feature in its own right, not a field change. If Jack says "make it act", this
-paragraph becomes a spec for per-step allowed foods (baked milk at step 1, and so on), checked on both sides.
+### 11a. The milk ladder acts (Jack, 2026-12-17: "Make it act")
+
+A child with a cow's milk allergy may be moved up a milk ladder by their dietitian or doctor: each step allows more
+forms of milk, from well-baked foods at the bottom to fresh milk at the top. Today the step is stored and never acts
+(`milk-ladder-never-relaxed`); the plan stays strictly milk-free at every step. In the rebuild the step changes what the
+meal plan and the coach may offer that child, under the rules below. This is a safety rule for a child: every rule
+here fails towards milk-free, and the server's check is never relaxed to the phone's alone.
+
+**The rules.**
+
+1. **Only a person sets the step, on a clinician's say-so.** The parent sets it on the child's settings page and
+   names who advised it (dietitian or doctor). The app never infers a step, never suggests moving up, never advances
+   one on a date or after "it went fine", and the coach cannot set it with or without a card (UI-only,
+   `coach-kit-and-actions.md` section 4). Asked, the coach explains and links to the child's page.
+2. **Each step names the foods it allows.** A versioned **ladder table** (`ladder-charts.json`, one file shared by the
+   app and `functions/`, a test checking the two copies are identical) holds each chart a clinician may hand out: its
+   id, version, source, and for every step its name, the **milk forms** it allows (for example a well-baked form at
+   step 1) and the named example foods the parent sees. Each step lists its whole allowed set, the lower steps' forms
+   included, so nothing is worked out by inheritance at check time. The table's words and forms are copied from the
+   published chart it names and reviewed before it ships; they are content, not code, and never written by a model.
+3. **Every food carries a milk form from a fixed source, or none.** A saved food, product or dish carries `milkForm`:
+   `free` (milk-free by a free-from name, a label the parent recorded as checked, or a curated table of generic
+   foods), one of the table's forms, or nothing. A dish takes the highest form of its ingredients, and nothing if any
+   ingredient has none. The form is set by those sources and by the parent's own pick on the food's page; the model may
+   draft one only for the parent to confirm, and a drafted form counts as nothing until confirmed.
+4. **Anything uncertain counts as not allowed.** For a child with a milk allergy, a food is offered only if its form
+   is `free`, or the step **acts** and its form is in that step's allowed set. A food with no form (unknown milk
+   content) is never offered to that child, at any step. The step **acts** only when all of these hold; otherwise the
+   child is treated as step 0 (strictly milk-free, today's behaviour):
+   - `ladder.step` is 1 to the chart's top step, and the chart id and version are in this build's table;
+   - `ladder.by` is `dietitian` or `doctor` (a step marked "Me" or with no `by` is shown, and does not act);
+   - the parent confirmed the step in the Swift app (`ladder.confirmedAt` present; below);
+   - `bakedMilk` is not `false` (a clinician's "no baked milk" beside a step is a contradiction, so step 0);
+   - the schema gate has passed, so no household member's phone runs the frozen app (at once for a person with no
+     household; below).
+5. **Other rules keep their force.** A may-contain-milk label stays governed by `mayContain`, with `ask` counting as
+   not allowed in a plan; the step never relaxes it. Unchecked variable products stay refused. Other allergens,
+   under-5 foods and texture are unchanged. A meal two children eat is checked against each, so it holds only forms
+   both steps allow. The dairy-free parent's rule is separate and unchanged.
+6. **Lowering takes effect at once; raising needs a confirm.** Lowering the step, or taking the child off the ladder,
+   saves at once, then re-checks the saved plan on the device, offline: every planned meal or snack that child eats
+   whose form the new step no longer allows is taken off the plan and shown as "Needs a swap", with allowed swaps
+   offered, and shopping lines that served only those meals drop. Raising opens a confirm page that names the child,
+   the new step, the foods it newly allows (from the table) and who advised it; it saves only on "Confirm step N".
+   Undo of a raise lowers at once; undo of a lowering is a raise and opens the same confirm.
+
+**Stored shape (compatible).** `dependents` keeps `ladder {step 0..6, at, by}` and `bakedMilk` exactly as the frozen
+app writes them. Two optional keys join `ladder`: `chart` (the table's chart id and version) and `confirmedAt` (the
+day the parent confirmed it). They live inside the sealed document, so the rules see no new field. The frozen app's
+reader rebuilds `ladder` from the keys it knows and drops these two on any re-save; their absence makes the step act as
+0, so a frozen-app rewrite fails safe and the row asks for a fresh confirm. A step saved in the frozen app has neither
+key, so it never starts acting on upgrade: it shows on the child's page as "Not in use yet: confirm with the chart your
+clinician gave you", and a one-time Need (section 12) asks for that confirm.
+
+**Mixed households.** The frozen app's device check and the existing `coachTalk` path stay strictly milk-free, and the
+frozen app refuses milk words on a child's meal. So the step acts only after the household's schema gate passes
+(`data-sync-and-sealing.md`); until then the child's page says "Takes effect when both phones run the new app", and
+plans stay milk-free. The server relaxes nothing for a request without `caps: ["ladder1"]`.
+
+**Both sides check.** One function, `ladderAllows(child, food)`, runs on the phone and in the `talk` food variant on
+the server, over the same table. It gates every path that offers food to a child: the plan builder and the coach's
+`mealPlan.set` and `mealPlan.editMeal`, "Change" swaps and "Dishes you've had", snacks, the guide's suggestions, the
+coach's food cards and suggestion text (a named food offered for the child goes through the same check as a plan meal),
+and the shopping list built from a plan. A refusal is `ladder_disallowed`, with words: "Not on Sam's step yet: it
+holds baked milk", naming the child only as the parent named them.
+
+**Fixtures** (`ladder_fixture.json`, run by the Swift tests and `npm --prefix functions test`; each case is a child, a
+step record and a proposed food, meal, plan or reply, with the expected verdict):
+
+| Case | Expected |
+| --- | --- |
+| No milk allergy, a dish holding fresh milk | allowed (other rules only) |
+| Milk allergy, no `ladder` | only `free` foods; a well-baked dish refused |
+| Step 2 acting; a food of a step-2 form / a step-3 form | allowed / refused |
+| Step 2 with `by: parent`, or no `by` | refused as step 0 |
+| Step 2 with no `confirmedAt` (a frozen-app record or rewrite) | refused as step 0 |
+| Unknown chart id, or a chart version newer than the build | refused as step 0 |
+| Step 7, a negative step, a step above the chart's top | reader drops it; step 0 |
+| Step 6 acting; a food with no `milkForm` | refused |
+| A dish with one ingredient of unknown form | refused |
+| A model-drafted form not yet confirmed | refused |
+| Step 3 acting with `bakedMilk: false` | refused as step 0 |
+| Step 3 acting, may-contain label, `mayContain: ask` | refused |
+| Two children on steps 1 and 3 sharing a dinner of a step-3 form | refused for that meal |
+| Schema gate not passed, step acting otherwise | refused as step 0 |
+| Request without `caps: ["ladder1"]` | server stays strictly milk-free |
+| Coach tool call setting `ladder` (or `child.draft` carrying it) | refused, `clinical` |
+| Coach plan putting a step-3 food on a step-2 child's day | refused by the server and by the device |
+| Coach reply text suggesting a disallowed snack for the child | refused |
+| Lowering 3 to 1 with a saved plan holding a step-3 meal | after the offline re-check no child meal holds a step-2 or step-3 form |
+| Raise written without the confirm | step unchanged |
+
+A property test beside the fixture generates plans from random foods (unknown forms included), children and step
+records, and checks that no meal a child eats holds a form outside what `ladderAllows` permits.
+
+**What leaves the device.** Nothing new beyond what is sent today, and only under the consent's Food tick on a coach
+turn that needs it: the child's existing `ladder` (step, day, who advised), plus the chart id and version and one
+`acting` flag; never `confirmedAt` and never the name unless the parent chose to send it (`nameToCoach`). Logging is
+reason codes and counts only: `ladder_disallowed` counts, never the food or the child.
 
 ## 12. Needs from food
 
@@ -336,6 +436,7 @@ Food supplies these to the Needs engine (owner `today-and-needs.md`). It never n
 | --- | --- | --- |
 | Tonight: dish (who cooks) | A plan holds tonight's dinner | "I had this", "Change", who-cooks buttons; "Use first: spinach" inside the row when a kitchen item passes its use-by tomorrow |
 | Weigh-in due | The person's chosen day, nothing logged that day | The weigh-in editor inline |
+| Milk ladder: confirm the step | A child's stored step does not act because it has no `confirmedAt` or a known chart (once per child, after upgrade or a frozen-app rewrite) | Opens the child's page at the ladder row; the raise confirm (section 11a) |
 
 Ruled out by the Needs owner (`today-and-needs.md`, review pass): "Log lunch?" (a daily nag nobody asked for;
 Yesterday's gaps already covers missed logging); "Use first" as its own row (it rides in Tonight; with no plan, it
@@ -354,8 +455,8 @@ lists.
 `coach-kit-and-actions.md`, whose ids these are; spine 3a, decision 9): `meal.log`, `meal.fix`, `meal.delete`,
 `meal.countAs`, `food.save`, `food.edit`, `food.delete`, `food.saveBatch`, `kitchen.set`, `kitchen.add`, `kitchen.use`,
 `kitchen.edit`, `kitchen.remove`, `mealPlan.set`, `mealPlan.editMeal`, `mealPlan.had`, `mealPlan.setCook`,
-`shopping.add`, `shopping.tick`, `shopping.untick`, `shopping.remove`, `food.setBuying`, `food.setBudget`, `spend.log`
-(if kept), `weight.log`, `child.draft` (non-clinical only). Each has an Undo; a plan's Undo restores the week as it
+`shopping.add`, `shopping.tick`, `shopping.untick`, `shopping.remove`, `food.setBuying`, `food.setBudget`, `spend.log`,
+`weight.log`, `child.draft` (non-clinical only). Each has an Undo; a plan's Undo restores the week as it
 was. Each refusal has words.
 
 **What the coach sees of food** (Food 20). It keeps today's shape: food details only on food turns, code does the sums.
@@ -390,12 +491,14 @@ None of Food 1 to 20 is overruled. Two are narrowed:
   `settings/shopping` documents added to the rules, owned collections, backup, export and erase, and food settings in
   `accountState`'s profile.
   It also confirms that intake answers in `coachState` do not create a training profile.
-- `logging-and-inputs.md`: the logging pipeline that `meal.log` sits on, the Log fan with Food and Weight for
+- `logging-and-inputs.md`: the logging pipeline that `meal.log` sits on, the Log chooser with Food and Weight for
   everyone, and the one-event counting rules.
 - `coach-brain.md`: the food specialist endpoint, the phone-tier matcher hook (whether Foundation Models is used), the
   consent's Food tick, the "what I read" line, the per-step plan within a time budget, and progress streaming.
 - `coach-kit-and-actions.md`: the action catalogue above, undo by action id, the UI-only list (household join, leave
-  and start-again; children's clinical fields), and the cards named here.
+  and start-again; children's clinical fields, the milk-ladder step included), `ladder_disallowed` in the plan
+  checks, and the cards named here.
+- `coach-brain.md`: the `talk` food variant runs `ladderAllows` with the shared table and `caps: ["ladder1"]`.
 - `today-and-needs.md`: the Needs in section 12,
   meals as rows on Today, and food series in Trends.
 - `insights-and-models.md`: the `DayModel`'s 05:00 late-night rule, the "When you eat" statistics' calibration and

@@ -10,9 +10,10 @@ else is cited from a doc or the code as it is today.
 - **On Today's strip**, at most one pattern line a day, and only when something is new: "New: on wine nights you
   sleep about 25 minutes less" with a tap to the card. Never a task, never ticked (feature-map section 3: the
   checklist holds only things to do). Last night's sleep, heart rate and HRV against the usual is a morning strip line,
-  merged with Training's readiness read of the same nights (Insights 5).
-- **On the checklist (Needs)**, only things that ask something: today's experiment rule on a rule day, the weekly
-  card on its week, Call it on its week if kept, a check-in still inside its window, and "Connect Health" at the first
+  merged with Training's readiness read of the same nights (Insights 5). The weekly card is news, so it is a strip
+  line too (spine 3a, decision 18), waiting until it is opened (section 7).
+- **On the checklist (Needs)**, only things that ask something: today's experiment rule on a rule day, Call it's
+  guess on its week (section 8), a check-in still inside its window, and "Connect Health" at the first
   moment a pattern needs it (Insights 2). Each is one row the Needs engine owns (`today-and-needs.md`); this section
   supplies the facts that make each row due.
 - **In History › Patterns**, a labelled place (Insights 1): findings first, then "what changed and when", then the
@@ -118,15 +119,15 @@ Dart isolates; real-journal speed still needs the device measurement above (debt
 | --- | --- | --- |
 | The journal | Entries (amount, time, guessed-time flag, triggers, urge), day notes' tags, moods, urges, check-ins, unanswered-prompt records, meals, sessions, weigh-ins | Keep. Read through the store seam; sealed content opened on the device only. A locked entry reads as untagged, as today. |
 | Apple Health | The read set in `../inputs-inventory.md` (sleep stages and timing, heart rate, HRV, resting rate, respiratory rate, oxygen, wrist temperature, steps, active energy, workouts, mindful minutes, State of Mind, menstrual flow as days only) | Keep (Insights 3). Own writes never read back as outcomes: Penchant's alcohol and caffeine samples stay out of the read set; State of Mind skips Penchant's own samples. With iOS 26 as the floor, State of Mind (iOS 18+) needs no availability gate (Mood 19). Anchored incremental sync kept. |
-| Calendar | Event start, end and number of people, never titles or names | Waits on the inputs question below. |
-| Reminders | Due and completion times | Waits on the inputs question below. |
-| Places, photo history | Visits, sealed; photo time and place on request | Waits on the inputs question below. If kept, fix `place-visit-lost-without-a-key` by writing each visit to a durable sealed queue before acknowledging it (rule 7). |
-| Daylight | Day length from a rough location, no permission | Keep (Insights 11). Falls back to the time zone's city if Places goes. |
+| Calendar | Event start, end and number of people, never titles or names | Keep (Jack, 2026-12-17: "Calendar only, for now"). An optional input: absent until connected, its comparisons refuse with "not connected". |
+| Daylight | Day length from the time zone's city, no permission | Keep (Insights 11). Places is not read, so the time zone's city is the only location. |
 
-**Waits on Jack:** whether Calendar, Reminders, Places and photo history are rebuilt as inputs (Insights 2 and 10
-sub-rows, 18). Lean: the engine takes each through one optional input interface, so any can be absent and its
-comparisons refuse with "not connected"; build the ones Jack uses. Dropping one removes its comparisons from the page
-family, which loosens every other comparison's line slightly (the family is smaller; inferred).
+Reminders, Places and photo history are not read (Jack, 2026-12-17: "Calendar only, for now"; Insights 2 and 10
+sub-rows, 18). Their comparisons leave the page family, which makes the family smaller and so loosens every other
+comparison's line slightly (inferred); the Dart goldens for parity are generated with those sources absent, so the
+Swift family is compared like for like. The `place-visit-lost-without-a-key` item vanishes with Places. Calendar comes
+in through one optional input interface, so a later source can be added the same way without touching the others;
+"for now" means none is planned in the first build.
 
 Asking for a source happens at the moment a card needs it (Insights 2): the refusal card that lacks sleep says "this
 needs sleep from Apple Health" with Connect beside it, and after permission the card says "Connected" and the engine
@@ -139,7 +140,7 @@ Health), so "Connected" means "asked and answered"; a card that still lacks data
 and the stage-2 contract (`docs/design/mood/stage-2.md`), not from the Dart source:
 
 - **The page family.** Every comparison with a p-value (day-after use, amount, time of last use and their lines;
-  hours after and the hour before; before a use; recovery; pairs; after events; calendar days; places; entry
+  hours after and the hour before; before a use; recovery; pairs; after events; calendar days; entry
   triggers; day tags; check-in urges; level shifts; falls and rises) forms one Benjamini-Hochberg family at q = 0.1.
   A refused fit still counts as a comparison made. Gates, serial-correlation widening and the 7-day block bootstrap
   as documented; floors applied after the family, so they only hide.
@@ -172,20 +173,55 @@ The other three calibration items are carried, not fixed: `day-after-comparisons
 starts the day refuses; the refusal says so), `food-and-habit-share-logging-care` (the food cards say "both are what
 you logged"), and `withdrawn-prompts-recorded-as-unanswered`, which section 10 fixes at the source.
 
-**Plain descriptions (Insights 6 sub-row).**
-**Waits on Jack:** whether Patterns and Today may show plain
-descriptions with no test behind them ("you drink most on Thursdays"; "Stressed comes with 40% of your late wine").
-Lean: yes, labelled "description, not a pattern". If yes, descriptions are computed from the same day model, carry no
-p-value and sit outside both families, so they cannot move a finding's line; they never appear on the strip as "New",
-never feed an experiment and are never called a cause. If no, the descriptions section of the report stays empty and
-the refusals carry the numbers alone.
+### 4a. Plain descriptions, a tier below findings
 
-**Counts and comparisons in words.**
-**Waits on Jack:** whether Penchant may show resisted urges back and say plain
-comparisons such as "a bit above your usual". Lean: both, as counts and comparisons with no praise words. If yes, the
-day model's `usual` supplies the comparison for the strip, the weekly card and Trends' sentence ("up from 1.4"), and
-urge counts ("4 urges passed this week") appear on the weekly card; if no, the weekly card shows totals and the usual
-side by side with no sentence and no urge count.
+Jack, 2026-12-17: "Add the labelled descriptions" (Insights 6 sub-row). Testers asked plain questions the bar refuses
+("which day do I drink most?"). A **description** answers them with what the journal shows, and is labelled so it is
+never read as a finding.
+
+- **What one is.** A fixed catalogue of description kinds, each one named function over the day model (rule 1):
+  busiest weekday and hour for a habit; the share of a habit's entries carrying each trigger or tag ("Stressed comes
+  with 40% of your late wine"); the share of days a habit came with another habit or a meal kind; a habit's average
+  on days with and without a calendar-busy evening, a session, or a mood word logged. No free-form description; a new
+  kind is a catalogue row with its own threshold.
+- **Label.** Every description carries the words "Description, not a finding" in its card and in any coach reply that
+  quotes it, and the card's "Why?" says: "This is what your journal shows. It has not been tested, so it may be
+  chance."
+- **Where it shows.** In Patterns, under the findings, in its own "What your journal shows" list; on a habit's page
+  under its findings; and in a coach reply when asked. On the strip it may take rank 4 only when no tested comparison
+  for that habit exists that day (`today-and-needs.md` section 3), and never with the word "New".
+- **What it never does.** It carries no p-value and sits outside both families, so it cannot move a finding's line or
+  count as a comparison made. It never feeds an experiment idea, never becomes a Need, and is never phrased as a cause
+  ("comes with", "on days with", never "makes", "leads to", "because"). The words are a fixed template per kind;
+  the coach may quote it but the Claude tier is checked against the same banned-word list as refusals.
+- **Floors.** A description shows only with at least 14 days of the habit in the last 90 and at least 10 entries in
+  the slice it names (inferred floors, tuned in the fixture set, never per person), so "100% of 2 entries" never shows.
+  A description that duplicates a shown finding (same habit, measure and slice) is hidden.
+- **Fixtures.** Each kind has goldens over the fixture journals, and a test asserts that adding or removing every
+  description leaves the report's findings and both families byte-identical.
+
+### 4b. Counts and comparison lines in words
+
+Jack, 2026-12-17: "Both". Resisted urges are shown back as counts, and plain comparison lines are allowed, with no
+praise or scolding words anywhere.
+
+- **Urge counts.** "4 urges this week, 3 passed" (an urge's outcome is passed, had one, or unknown). Shown on the
+  weekly card, the habit's page and the urge sheet's receipt. Urges still never count in totals, Ask or the letter.
+- **The comparison line.** One function, `plainComparison(habit, span)`, over the day model's `usual` (the mean of the
+  4 weeks before), returns a band and the two numbers. The words are fixed per band, never chosen by a model:
+
+  | Band | Rule (this span against usual) | Words |
+  | --- | --- | --- |
+  | about usual | within 15% or within 0.5 of a unit a day | "About your usual (1.4 a day)" |
+  | a bit above / below | 15% to 50% away | "A bit above your usual: 1.8 a day, usual 1.4" |
+  | well above / below | more than 50% away | "Well above your usual: 2.4 a day, usual 1.4" |
+
+  The bands are inferred and are set in the fixture set, not per person. With fewer than 14 days of history before
+  the span the line is "Not enough days yet for a usual". The line is a description, not a finding: it claims no
+  change in the person and carries no arrow colour (no red or green), and no word such as "good", "well done",
+  "only", "too much" or "careful" may appear (a test greps the templates).
+- **Where.** The strip's rank 4, the weekly card's habit rows, Trends' sentence ("up from 1.4") and the habit page's
+  top line all call the same function, so the words agree everywhere (rule 1).
 
 **Stage 3.** Jack decided (2026-12-15 and 16, `docs/design/mood/stage-3.md` section 13) that a single model of what
 affects what replaces the day-after cards once it recovers planted links and is replayed on his data, and that the
@@ -206,7 +242,7 @@ habit. What changes is reach:
 - **Proposed where the person is.** The suggestion appears on Patterns and on the finding's card, and the coach can
   propose it ("want to test this for 6 weeks?") with the same card. The coach starts, stops or runs one on only
   through the experiment actions (`coach-kit-and-actions.md`), the same ones the planner calls (rule 3).
-- **Rule days are Needs.** On a rule day, "Today: none from 18:00 (day 9 of 42)" is a checklist row that can be
+- **Rule days are Needs.** On a rule day, "Today: none from 18:00 (day 9 of 42)" is a Need that can be
   answered "kept it" or left; the dial shades from the rule's time, as today. The journal, not the tick, decides
   whether the day was broken (`brokeOn`); the tick only clears the row. "Nothing" is a valid answer (rule 6).
 - **The result arrives** as a strip line and a card, and is read by the coach.
@@ -234,9 +270,13 @@ Priya: "Chapters nailed it" ([priya](../../uat/2026-12-17/priya.md)). No Preview
   the collection; existing device-only chapter names are offered once as markers on first launch (inferred: a
   one-time copy, since they are not in backup).
 
-**Waits on Jack:** whether "Clean day" is saved. If saved, every comparison here and in section 4 can tell a day
-with none from a day not logged: a day marked clean counts as zero, a day unmarked and empty after the person's last
-log counts as unknown and leaves the fit. If not, empty days read as zero, as today. Lean: save it.
+**Clean days** (Jack, 2026-12-17: "Save it"). The day model reads `dayStates` (`data-sync-and-sealing.md`
+section 8): a day marked clean for a habit counts as zero for it; a day with an entry counts as logged; an empty,
+unmarked day counts as zero only while the person was logging that week (an entry or a clean mark within 3 days either
+side, inferred), and otherwise as unknown, which leaves the fit. This is a named parity change from Dart, which reads
+every empty day as zero; the goldens carry it as one regenerated set, and a fixture journal with a fortnight's gap
+shows the gap leaving the fit instead of reading as two clean weeks. A journal with no `dayStates` at all reads as
+today (empty days are zero), so the change only acts once the person has used "Nothing".
 
 ## 7. The weekly card
 
@@ -244,11 +284,13 @@ log counts as unknown and leaves the fit. If not, empty days read as zero, as to
 weekly card".** One card per finished Monday-to-Sunday week replaces the weekly review page, its words, the coach's
 training `coach.weeklyVerdict` and mood's planned month review.
 
-What the person sees, top to bottom: each habit's total against its usual, first, with an arrow (subject to the
-comparisons question above); triggers split by habit ([sam-2](../../uat/2026-12-17/sam-2.md) step 13); patterns new
-this week and no longer clear; mood in a line (top feelings, from the moods kept); training, if chosen: sessions done
-against planned, and the grade with its paragraph while the coach runs the plan; Call it's score, if kept. Under it,
-a paragraph in words from the coach, when consented.
+What the person sees: a five-page flow (`themes-and-design.md` 4a; prototype `#week/*`), opened from the strip or a
+Need. 1, **the week**: one headline habit with its plain comparison line (section 4b) and urge count, the others as one
+quiet line; triggers split by habit ([sam-2](../../uat/2026-12-17/sam-2.md) step 13), patterns new or no longer clear,
+mood in a line and the coach's paragraph (when consented) are rows one step in. 2, **training**, if chosen: "2 of 3
+sessions. 1 owed. 4 weeks in a row.", no number score, the grade one step in. 3, **last week's guess** and how ranges
+have held (Call it's score). 4, **this week's guess**, one habit per page, "Change it any day this week". 5, done.
+Call it's pages can be skipped from the top right.
 
 How it works:
 - **The figures card is computed on the phone** from the report as of the end of the week and the week before
@@ -260,12 +302,21 @@ How it works:
 - **The grade.** While the coach runs the plan, the same call returns the grade, so one week gets one text. The grade
   is stored where today's `weekly_verdict` (the catalogue's `coach.weeklyVerdict`) stores it (`keep-data-contract.md`,
   coach messages), so the frozen app's Progress page still shows it (inferred from that contract).
-- The Monday "review is ready" notification goes (what-the-app-needs group C). The card is a Need, not a notification.
+- The Monday "review is ready" notification goes (what-the-app-needs group C). The card is a strip line, not a
+  notification or a Need (spine 3a, decision 18).
 
-**Waits on Jack:** whether the weekly grade and Call it wait for the next open instead of closing after one day.
-Lean: wait. If yes, the card is a Need from Monday until it is read or the next week's replaces it, and the grade is
-written on the first open after Sunday 17:00, for the week just ended. If no, today's window (Sunday 17:00 to
-Monday's end) holds and an unopened week gets figures only.
+**The weekly windows wait for the next open** (Jack, 2026-12-17: "Wait for the next open"). No week is lost because
+the app was not opened in a window:
+- The card for a week is built on the first open after Sunday 17:00 that week, however late, and waits on the strip
+  until opened or until the next week's card replaces it; a replaced card stays in History.
+- The grade, while the coach runs the plan, is written once per week, on that first open, for the week just ended.
+  An open more than one full week late writes the grade for the most recent finished week only, and the skipped
+  week's card says "no grade: the app was not opened that week". Each grade records the week it is for, so a late
+  write can never land on the wrong week, and a second phone that opens the same week finds the grade written and
+  writes nothing (the `coachState` `rev` check).
+- Call it's week (section 8) follows the same rule: the week is scored on the first open after it ends.
+- A test runs each window with opens on Sunday 18:00, the next Thursday, and 10 days later, and with the phone's
+  clock moved across a time zone.
 
 **What leaves the device:** with the coach consent, the week's figures card (totals, usuals, entry counts, busiest
 hours, top tags by name, pattern lines, mood counts by word, training counts) goes to the weekly-words endpoint.
@@ -273,31 +324,35 @@ Without consent, nothing; the figures card stands alone.
 
 ## 8. Call it
 
-Insights 16.
-**Waits on Jack:** keep "Call it", the weekly guess of each habit's total? Lean: keep, renamed "Guess
-your week". If kept:
+Insights 16. Kept, with the fixes the calls page named (Jack, 2026-12-17: "Keep it, with those fixes"). It keeps the
+name "Call it". Its row on the checklist is the one exception to decision 18's "news goes to the strip", because Jack
+chose a checklist row and a guess asks something of the person.
 
-- A Need from Monday: "Guess your week". A guess can be made or changed any day until the week ends, and the score
-  only counts guesses made before Wednesday (inferred: a guess late in the week is mostly a reading; this keeps the
-  score meaning calibration). Lena was blocked by the Monday-only window, not by the idea
-  ([lena](../../uat/2026-12-17/lena.md), [lena-2](../../uat/2026-12-17/lena-2.md)).
+- **A Monday Need**, "Guess this week", in the catch-up tier, from the first open
+  on or after Monday until the guess is made or the week ends; `Not this week` puts it away. A guess can be made or
+  changed any day of that week, from the row, from History, or by telling the coach ("I'll have about 10 coffees this
+  week"). Each call records the day it was made, and the score counts every guess but shows how many were made after
+  Wednesday (inferred: a late guess is partly a reading, so the person sees it rather than having it dropped). Lena
+  was blocked by the Monday-only window, not by the idea ([lena](../../uat/2026-12-17/lena.md),
+  [lena-2](../../uat/2026-12-17/lena-2.md)).
 - A first score at once, from a practice round over the last 8 finished weeks with those weeks' totals hidden
   (Lena's wish). Scoring keeps today's rule: from 4 scored weeks, a lean when the 95% t interval of the mean error
   excludes zero, and the share of ranges that held.
 - Totals come from the day model, so a guess is scored on the same totals the weekly card shows (rule 1).
-- Calls are in backup: they become a sealed optional synced collection (a seam to `data-sync-and-sealing.md`, same
-  checklist as markers). Lean on the first build: synced, since device-only calls were lost to a new phone.
-
-If cut: the code and the `call-it` file go; the weekly card has no score row.
+- **Calls are in backup**: a sealed optional synced collection, `calls` (`data-sync-and-sealing.md` section 8, same
+  checklist as markers), so a new phone keeps them. On first launch the old `call-it` device file is copied once into
+  `calls` and then left untouched.
+- **The week waits for the next open** (section 7): a week is scored on the first open after it ends, and a week with
+  no guess is skipped, never scored as a miss.
 
 ## 9. The year
 
 **Insights 17 (Merge), Trends 21 (Merge), Claude features 11 (Improve).** One seasonal look-back: from 1 December to
 15 January a strip line "Your 2026 is ready" opens the year cards (computed on the phone, free, no coach). The coach
 offers to tell the year in words and offers the Letter beside it; the Letter keeps its own preview and saved list
-(`coach-brain.md` and `coach-kit-and-actions.md` own the Letter).
-**Waits on Jack:** whether a 12-month or "this year"
-letter is wanted; it changes only the Letter's span, not the cards.
+(`coach-brain.md` and `coach-kit-and-actions.md` own the Letter). The Letter
+offers 12 months or "this year" beside today's spans (Jack, 2026-12-17: "Yes, add a year"); that changes only the
+Letter's span, not the cards.
 
 ## 10. What the models need from the person
 
@@ -329,18 +384,27 @@ model waits for them** (what-the-app-needs open question 3; Mood 9): Marcus's "0
 after needs check-ins: 14 days with one. Start three a day?" with the switch on the card
 ([marcus](../../uat/2026-12-17/marcus.md)). Off by default; never turned on without that tap.
 
-**Self-logged moods.**
-**Waits on Jack:** whether moods a person logs themselves count toward "mood the day after a
-habit". Lean: also count them, adjusted. If yes: the streams family's mood rows take self-logged moods as a second
-source, with the source as a held-fixed term and the time of day taken out (as `drawnMoods` does for drawn moments
-today); the change is a new comparison design, so it must pass its null simulation, including the case where people
-log moods more on bad days, before it ships, and the result card says what counted ("from 31 check-ins and 40 moods
-you logged"). If no: only check-ins count, the card says so and offers check-ins as above. Either way the family's
-size is unchanged (the same eighteen comparisons; only their input rows change).
+**Self-logged moods count, adjusted** (Jack, 2026-12-17: "Also count self-logged moods, adjusted"). Marcus logged
+moods for three weeks and saw "0 of 14"; now those moods count, with the bias of chosen moments corrected:
+- **Inputs.** The streams family's mood rows take two sources: drawn check-in answers within 60 minutes, and
+  self-logged moods (any mood with `via` other than `checkIn`, plus check-in answers after 60 minutes).
+- **Adjustment.** The source is a held-fixed term in each fit, the hour of day is taken out (as `drawnMoods` does for
+  drawn moments today), and each day's self-logged moods are averaged to one value per day, so a person who logs five
+  times on a bad day does not weigh that day five times. Where both sources exist on a day, both enter with the source
+  term. A self-logged mood logged within 30 minutes after an entry of the habit being tested is left out of that
+  habit's comparison, because it was likely logged because of the entry (inferred).
+- **Gate.** This is a new comparison design, so it ships only once its null simulation holds the false-alarm line,
+  including made-up people who log moods more on bad days and more after a heavy evening (rule 11). Until it passes,
+  self-logged moods are shown as a description (section 4a), never as a finding.
+- **What counts is said.** Every mood result names its inputs: "From 9 check-ins and 23 moods you logged. Moods you
+  log yourself are adjusted for when you chose to log." A result built only on self-logged moods says so and offers
+  check-ins as above.
+- The family's size is unchanged (the same eighteen comparisons; only their input rows change), so no other line
+  moves.
 
 **Other inputs the models need**, each owned elsewhere as a Need: Health access at first use (section 3); an
 experiment's rule day (section 5); the next-morning training check, which the plan's model needs (feature map,
-"notifications that stay"); a "Clean day" answer if saved (section 6).
+"notifications that stay"); a "Clean day" answer (section 6).
 
 ## 11. How findings reach Today, Needs and the coach
 
@@ -353,7 +417,7 @@ experiment's rule day (section 5); the next-morning training check, which the pl
   struct ModelOutputs: Sendable {
     let report: InsightsReport                  // new findings (`new` flags), lastNight, experiments
     let heavyDays: [HabitID: JournalDay]        // the heavy-day test, below
-    let plainComparison: [HabitID: Comparison]  // "a bit above your usual", if Jack allows it
+    let plainComparison: [HabitID: Comparison]  // "a bit above your usual" (section 4b)
     let bodyLoadAtBedtime: BodyLoad?            // from the body-load maths (`history-and-settings.md`, What's still in you)
     let waitingFor: [ModelID: Progress]         // each model's threshold and progress (section 10)
     let due: [DueFact]                          // experimentRuleToday, weeklyCardReady(week), callItOpen(week),
@@ -361,8 +425,8 @@ experiment's rule day (section 5); the next-morning training check, which the pl
   }
   ```
 
-  The Needs engine turns them into rows (spine seam 3), except `weeklyCardReady` and `callItOpen`, which become
-  Monday's strip line (`today-and-needs.md` section 3). Nothing here writes a row itself.
+  The Needs engine turns them into rows (spine seam 3), except `weeklyCardReady`, which becomes the strip's weekly
+  line (`today-and-needs.md` section 3); `callItOpen` is Call it's Need (section 8). Nothing here writes a row itself.
 - **The heavy-day test** is owned here, unchanged: a habit's day is heavy when its total is strictly above the
   nearest-rank 90th percentile of its own daily totals, with the minimum history and use days of today's rule
   (`lib/insights/recovery.dart` `heavyCut`, `lib/reminder/heavy_day.dart`; `docs/architecture/urges-and-check-ins.md`).
@@ -374,9 +438,8 @@ experiment's rule day (section 5); the next-morning training check, which the pl
   patterns, refusals and chapters as structured values (kind, habit, measure, effect, interval, basis, held-fixed),
   never the fits. **What leaves the device:** under the one consent, findings, which today go only behind the habits
   switch at words 2, up to 12 (`../today-coach-reach.md` :97). The "findings" consent area can be unticked; then the
-  coach answers pattern questions from the phone tier only and says so. A finding built on Places, photos or Reminders
-  stays on the phone even with consent, because those sources were not on the consent list (decision 2); the coach
-  sees that such a pattern exists, by kind only, and links to it. Calendar-based findings go only while the calendar
+  coach answers pattern questions from the phone tier only and says so. Descriptions (section 4a) go under the same
+  area, with their label. Places, photos and Reminders are not read, so no finding rests on them. Calendar-based findings go only while the calendar
   area of the consent is ticked. Insights 19 (Keep) is honoured with the wording rewritten to this rule; Insights 7
   and 9's "the coach explains" rests on it.
 - The deep look (Analyst) and Ask read the same day model and report, so a total or a trigger share in a Claude
@@ -388,12 +451,12 @@ Spine section 6: known-answer fixtures generated from the current Dart code, che
 
 **Parity first, then change.** The Swift engine is first made equal to Dart at one pinned commit of `master`. Every
 deliberate difference after that (the two hidden comparisons, withdrawn prompts, the Preview gate gone, self-logged
-moods if Jack says yes) is a named change that regenerates the affected goldens in the same commit, with its reason.
+moods, clean days, the dropped sources) is a named change that regenerates the affected goldens in the same commit, with its reason.
 
 **Fixture journals.** Synthetic only; never a real export in the repo (the private engine comparison stays local).
 Built from the existing generators (`test/insights/*_synthetic.dart`, `syntheticPerson`, the truth people in
 `test/insights/truth/`): about 40 journals covering every comparison kind, each refusal reason, a guessed-time entry,
-entries before 05:00, archived habits, a locked entry, cycle phases, daylight, places and photo stays, a running
+entries before 05:00, archived habits, a locked entry, cycle phases, daylight, calendar days, clean days and a logging gap, a running
 experiment and a run-on, Call it weeks, chapters, and the run without Health. Each is written as a plain JSON journal
 plus Health days, so Swift reads it without Dart.
 
@@ -435,19 +498,18 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
   unanswered-prompt records, meals, sessions and weigh-ins, queryable by day range; sealed device files for the kept
   report, the experiment plan and the check-in prompt file (withdrawn prompts stay there, never synced); two new
   optional synced collections (life-event markers, Call it calls), each run through the compatibility checklist so the frozen app
-  survives them; the durable local write queue for place visits (rule 7).
+  survives them; `dayStates` (clean days) read by the day model.
 - **Day rules** (`data-sync-and-sealing.md`): local-midnight days; this section's `DayModel` adds the 05:00 late-day
   rule on top and is the only place that does.
 - **Needs** (`today-and-needs.md`): reads the due facts in section 11 and the strip's one "new pattern" line; owns
   ranking, the check-in notification and its wording.
-- **Actions** (`coach-kit-and-actions.md`): experiment start, stop, run on; dismiss an idea; mark a date; make a
-  guess; connect a source; turn check-ins on at a pace. Screens and the coach call these; parity is tested there.
+- **Actions** (`coach-kit-and-actions.md`): experiment start, stop, run on; dismiss an idea; mark a date; make or
+  change a guess (`callIt.guess`); mark a day clean (`day.markClean`); connect a source; turn check-ins on at a pace. Screens and the coach call these; parity is tested there.
 - **Message kit** (`coach-kit-and-actions.md`, `themes-and-design.md`): pattern, refusal, chapter, experiment, weekly
   and year cards are the same views on Patterns and in replies.
 - **Coach pipeline** (`coach-brain.md`): the phone tier answers pattern questions from the kept report; a weekly-words
   endpoint takes the figures card and returns words and, while the coach runs the plan, the grade, with the
-  digits-only check; the consent has a "findings" area, and the rule that Places, photos and Reminders findings never
-  leave.
+  digits-only check; the consent has a "findings" area (descriptions go under it, labelled) and a Calendar area.
 - **Inputs** (`logging-and-inputs.md`): the check-in records each prompt's moment and odds as section 10 requires; a
   mood log records its source (`checkIn`, `entrySheet`, `wheel`, `coachAsked`).
 - **Health** (`watch-and-system.md`): HealthKit read set, anchored sync, observer queries with background delivery,

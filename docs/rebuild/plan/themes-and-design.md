@@ -11,14 +11,17 @@ font, render or setting is fetched or sent. No model is called here.
 
 ## 1. What the person sees
 
-- **One look per theme, everywhere in the app.** Today, the Log fan, History, Training, Food, Settings and every coach
+- **Focused and intentional** (Jack, 2026-12-17; spine section 1). One purpose per screen, generous negative space,
+  one primary action, and every multi-step task a full-window flow (section 4a). The browser prototype
+  (`prototype/index.html`) is the reference for the shape in all three themes.
+- **One look per theme, everywhere in the app.** Today, the Log chooser, History, Training, Food, Settings and every coach
   reply are drawn from one kit. A chart in a coach reply is the same view as the chart on Trends, in the same theme.
 - **Terminal and Neon, at least as good as today.** Terminal stays a green CRT: square everywhere, bracketed commands
   that tear when pressed, glyph rain, a radar scope on the Day Dial, and the coach as a terminal session. Neon stays a
   synthwave sign: lit tubes, an outrun night with a rolling grid, a comet round the dial, sparks on a press. Both stay
   dark only.
 - **A plain light theme** (Paper today) as the default, and the look of the Watch and widgets unless the person picks
-  otherwise. Which other themes survive is Jack's call (section 11).
+  otherwise. These three are the only themes: Terminal, Neon and Paper (Jack, 2026-12-17; section 11).
 - **The theme can be picked in Settings › Appearance or by asking the coach** ("switch to Neon"), through the same
   action (trends row 30). The switch-over moment plays as today.
 - **It respects the person's settings**: larger text reflows instead of clipping, Reduce Motion stills every ambient
@@ -117,10 +120,11 @@ it defines what a card says and does, this page defines how it looks.
 | Component | What it is | Used by |
 | --- | --- | --- |
 | `Pane` | the card: surface, line rim, `card` radius; with a hue, its wash and no rim; never nested | every card on Today, every coach card |
-| `NeedRow` | one checklist row: a mark, what it is, a line of detail, the one action's word; folds away when answered | Needs on Today, the coach's inbox |
+| `FlowPage`, `FlowCover` | one page of a flow and the walk-through's cover (section 4a) | every flow; the walk-through |
+| `NeedCard` | one Need in place: its sentence, one primary, a quiet "Not this one"; answers inside only with two or fewer | Today's Need slot, the coach's `needs` card |
 | `StripLine` | one plain sentence and an arrow, tappable | the strip on Today, coach "fact" cards |
 | `HabitBead`, `HabitPill`, `CountChips` | a habit's mark from `habitMark`; its name in its ink | dial, tiles, fan, food rows, coach cards |
-| `TallyTile` | a habit's total with a visible +1 (if Jack allows, feature map question 6); flash on log | Today, coach "today so far" card |
+| `HabitRow` | full-width: mark, name, the day's count, a visible +1 (Jack, 2026-12-17); flash on log; no spark or unit | Today, coach "today so far" card |
 | `DayDial` | the 24-hour face: geometry from the shared layout function; skin paints over the face, under the beads | Today, a coach "your day" card (read-only) |
 | `Chart` | line, bar, heatmap and range charts in Swift Charts, styled by the theme's `ChartLook` | Trends, habit pages, Patterns, coach chart cards |
 | `ConfirmCard` | what will change (was → now), Confirm and Cancel, Undo after | every coach action that needs a yes |
@@ -132,7 +136,7 @@ it defines what a card says and does, this page defines how it looks.
 | `WorkingLine` | the coach's working state: status lines, elapsed time, Stop | coach thread (claude row 2: the full-screen growth is dropped) |
 | `UndoBar` | one message, steps, Undo | after every action |
 | `Bar` | the one custom bar in every theme: up to four tabs, the coach field and the Log button, its chrome from the `Skin`; no system tab bar or iOS 26 bottom accessory (spine 3a, decision 10) | every place (`today-and-needs.md`) |
-| `Sheet`, `Route` | the two ways to open something; a dialog only to confirm what cannot be undone | navigation (`today-and-needs.md`) |
+| `Flow`, `Route` | the two ways to open something: a task is a flow, a place is a pushed page; a dialog only to confirm what cannot be undone; a system sheet only for system pickers and Share | navigation (`today-and-needs.md`) |
 
 Every component reads colour, shape, type and motion from `Theme` and asks the `Skin` for chrome. A coach card is
 the same component as the screen's; the card adds only a header line and, where it opens a place, the link.
@@ -162,6 +166,41 @@ style for the first time: the person's lines in a cyan tube outline, the coach's
 working state as a slowly pulsing tube, confirm buttons as lit sign boxes (Claude's design, answering
 `keep-themes.md` open question 3: yes, every theme dresses the coach, since the coach is the front door). Paper uses
 plain bubbles. All three draw the same cards from the kit; only `transcript` differs.
+
+## 4a. Focused and intentional: the rules every screen follows
+
+Jack's design direction (spine section 1), as rules a test or a reviewer can check. The prototype shows each.
+
+- **One purpose per page.** A page answers one question or shows one thing. Detail lives one step away, never
+  beside it. No tile grids, no stacked chips, no long sheets of controls.
+- **One primary action at most**, and at most one quiet text secondary. A UI test walks every route in every theme
+  and fails on a page with two filled buttons.
+- **A flow** is any task of more than one step. It takes the whole window (no bar), one question or decision per
+  page, with a quiet progress mark at the top (one short dash per page), Back at top left and a way to leave at top
+  right. A page whose answer is a choice has no primary: tapping the answer advances. A page that needs a value
+  (mood, amount) has one primary, disabled until the value exists. Leaving part-way writes nothing; the last
+  required page's primary is the only write, and the place it lands on shows one `UndoBar` naming what happened, with
+  Undo for 8 seconds. Three named exceptions: optional pages after that write (the habit flow's "What was going on?")
+  are follow-ups that amend the record with their own Undo; the check-in writes the urge on its first page, because
+  an answer counts only inside its window; and the walk-through is a chain of flows, each Need's page writing when it
+  is answered. A Need that takes two inputs is two pages under one progress dash. Back is the flow's own, not system
+  history.
+- **Space and type.** A flow page sets its question in `displayXL` (34) at the top, an optional lead line in `bodyL`
+  muted under it, its answer slot `space` 40 below, and its primary pinned at the foot above the keyboard; page
+  margins 32, not the gutter. Choice rows are 60 pt tall with 10 between; at most six on a page, else a quiet "More"
+  page. A large figure (a count, a stepper's value) is `monoXL` or larger. Empty space is kept, not filled: a page
+  with one choice stays one choice tall.
+- **Today and places follow the same rule**: one headline, one primary, then rows (`today-and-needs.md` section 1;
+  Training's and Food's landing pages).
+- **Coach cards**: one idea per card, one quiet "who answered · what was read" line, at most one ghost button and one
+  text link (`coach-kit-and-actions.md` 5.2).
+- **In each theme.** Terminal keeps its idioms in flows: zero corners, one mono face, `[ LABEL ]` buttons, `== LABEL ==`
+  eyebrows, a `>` prompt before a question, a tmux-style tab row. Neon keeps the sans face, a pink primary, cyan
+  outlines, a still backdrop and fine scanlines. Paper uses the current Paper light palette from `tokens.json`.
+- **Backdrop art stays behind the action.** On a spacious page Neon's sun sat behind the primary button (prototype,
+  `#dinners/6?theme=neon`). A skin's `backdrop` dims to at most 30% (inferred figure, tuned by eye on the phone) over
+  the foot area where the primary sits, and over any choice row; the contrast test of section 6 runs with the
+  backdrop drawn.
 
 ## 5. Motion and reduce motion
 
@@ -276,7 +315,7 @@ inferred until the device run in section 12 measures them.
 - **One ambient clock.** All moving layers on screen read one `AmbientClock`, which drives a single `TimelineView`
   schedule at the fastest rate on screen (rain, glass and scope 15 fps; Neon backdrop 20 fps; effect layer capped at 60)
   and pauses it. It is paused when: 10 s after the last touch, press, place change or page arrival it drops to 8 fps,
-  and at 30 s it stops, holding `t`; a sheet, menu, dialog or the Log fan covers the place; the scene is not active;
+  and at 30 s it stops, holding `t`; a flow, menu or dialog covers the place; the scene is not active;
   Reduce Motion is on (drawn once at `t` 0). Low Power Mode (`ProcessInfo.isLowPowerModeEnabled`) or thermal state
   `.fair`: at most 10 fps, rest after 3 s, half the particles. Thermal `.serious` or `.critical`: nothing ambient, no
   particles, no overlays; presses still play. These are `keep-themes.md` 3 kept exactly (answers its open question 4:
@@ -319,18 +358,15 @@ also `keep-watch-and-widgets.md` open question 4).
 Terminal and Neon are dark only and hide the light/dark choice; the choice (Match system, Light, Dark) shows only for
 themes that have both (trends row 32, Keep). Paper has both.
 
-## 11. The other themes
+## 11. Three themes
 
 Today there are ten: Paper (default), Midwinter, Terminal, Deep Freeze, Lava, Abyss, Neon, Bloom, Blueprint, Ink
-(`design.md`). Jack's keep list names Terminal and Neon. A plain light theme is needed in any case: it is the default
-for someone who never opens Appearance, and the look of the Watch and widgets.
-
-**Waits on Jack:** which themes besides Terminal and Neon stay (feature map question 15). Claude's lean, and what this
-plan is written on: **Terminal, Neon and Paper** (Paper in light and dark, `NoSkin`). Each further theme is one JSON
-palette, a `Skin` and its row in the proof set; the kit needs no change. If all ten stay, the cost is eight more skins
-(Midwinter's snow, the others' decorations, trends row 33) and eight more proof rows; the build order puts them after
-the first build either way. A theme id the build does not know opens in Paper, as today, so a device that had picked
-a dropped theme keeps working.
+(`design.md`). The rebuild has three (Jack, 2026-12-17: "Terminal, Neon and one light theme"): **Terminal, Neon and
+Paper**, Paper in light and dark with `NoSkin`, the default for someone who never opens Appearance. Midwinter, Deep
+Freeze, Lava, Abyss, Bloom, Blueprint and Ink are not built: no palette, skin or proof row, and trends row 33's
+decorations go with them. A stored theme id the build does not know opens in Paper, as today, so a device that had
+picked a dropped theme keeps working and says nothing. A later theme would be one JSON palette, a `Skin` and its row in
+the proof set; the kit needs no change.
 
 ## 12. Proving a theme equal or better
 
@@ -374,7 +410,7 @@ showing each theme's reply voice (`coach-kit-and-actions.md` 5.3).
 | Trends 32, light or dark | Keep | Section 10 |
 | Trends 33, decorations and switch-overs | Improve | Only Terminal's and Neon's are rebuilt, including the coach's typewriter reveal; the rest go with their themes |
 | Logging 23, the Day Dial | Improve | Kept as a kit component; "colour means habits only", the screen-reader summary and the reduce-motion fade kept. The overlapping time labels are a layout fix owned by `today-and-needs.md` |
-| Logging 43, tile flash | Keep | `TallyTile` flash in the habit's colour; a fade under Reduce Motion |
+| Logging 43, tile flash | Keep | `HabitRow` flash in the habit's colour; a fade under Reduce Motion |
 | Claude 2, the working screen | Merge | `WorkingLine` in the thread; the full-screen growth and its animation are not built |
 | Mood 6, petals on the dial | Improve | Mood hues come from `Palette.mood`, kept apart from habit hues by test |
 

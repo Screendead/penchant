@@ -17,16 +17,22 @@ starting **Waits on Jack:** says which.
 - **A few things the coach never does.** It links to the page instead: the journal key, the recovery key, sign-in and
   sign-out, deleting the account, App lock, pairing or leaving a household, widening what the coach may read, and the
   clinician-set rules for a child (section 4).
-- **Replies are more than words.** A reply can hold charts that are the Trends charts, chips that open any day or
-  page, tables, pickers, a plan to look over, a letter, a finding, a check-in to answer, and quick replies. Every card
-  also reads as one plain sentence, so VoiceOver, the Watch, Siri and the frozen app all get a reply that makes sense.
+- **Replies are calm: one card per reply, one idea per card** (Jack's design direction, spine section 1). A card can
+  be a chart that is the Trends chart, a figure, a link, a plan to look over, a letter, a finding or a check-in. Under
+  it sits one quiet line saying who answered and what was read ("Answered on this phone · nothing sent", "Claude ·
+  read: habits, health"), then at most one ghost button and one text link as replies. No chip rows. Every card also
+  reads as one plain sentence, so VoiceOver, the Watch, Siri and the frozen app all get a reply that makes sense.
+- **Anything with more than one decision opens a flow.** The reply carries a `flow` card: one sentence and one
+  button that opens the whole window as a multi-page form (`themes-and-design.md` 4a): logging a meal in three pages,
+  planning dinners day by day, setting up check-ins. The flow ends back in the conversation as a `receipt` with Undo.
+  The prototype's `#coach*` and `#dinners/*` routes show it.
 - **Cards stay true.** A card points at the records it is about. If an entry is edited, the card shows the new value;
   if it is deleted, the card says so and its buttons go quiet. A chart redraws from the journal and says when it no
   longer matches the words above it.
 
 ## 2. How actions work
 
-An **action** is one typed, named change. Every writer calls one: screens, Needs rows, the coach's phone tier, the
+An **action** is one typed, named change. Every writer calls one: screens, Needs, the coach's phone tier, the
 Claude tier, App Intents and Siri, widgets, Controls, the Watch (through the iPhone), Live Activities. The store's
 write API is visible only to the actions module (Swift access control, `package` level), so a second write path does
 not compile. That is debt-lessons rule 3, enforced by the compiler rather than a grep.
@@ -130,37 +136,32 @@ for every row. Existing coach action names are kept as aliases in the server's t
 | `habit.archive` / `habit.unarchive` | habitId | `already` | inverse | confirm | Habit page; Settings › Habits |
 | `habit.setLine` | habitId, amount?, per day/week (null clears) | `amount` | restore | confirm | Habit page › Your line; finding card "Set a line" (logging row 6) |
 | `habit.setUsualFood` | habitId, foodId? | `no_food` | restore | confirm | Habit page |
-| `entry.log` (alias `log_habit`) | habitId, quantity, at, tags?, note?, urgeLevel?, via | `future`, `unknown_habit`, `archived`, `counted`, `amount`; far above usual becomes `needsConfirm`, not a refusal | delete | now | Log fan tap and hold; tile +1; widget; Control; Siri; Watch; Night out |
-| `entry.logMany` | entries[] ≤40, caughtUp | each as `entry.log` | delete all | confirm (review card) | Needs "Nothing logged Tue and Wed"; Log fan › type or say it |
+| `entry.log` (alias `log_habit`) | habitId, quantity, at, tags?, note?, urgeLevel?, via | `future`, `unknown_habit`, `archived`, `counted`, `amount`; far above usual becomes `needsConfirm`, not a refusal | delete | now | Log chooser; row +1; widget; Control; Siri; Watch; Night out |
+| `entry.logMany` | entries[] ≤40, caughtUp | each as `entry.log` | delete all | confirm (review card) | Needs "Nothing logged Tue and Wed"; Log › type or say it |
 | `entry.edit` | entryId, quantity?, at?, strength? | `gone`, `changed`, `future` | restore | confirm | Entry sheet (logging row 11) |
 | `entry.delete` | entryId | `gone`; deletes its linked meal by rule 2 | restore both | confirm | Entry sheet › Delete |
 | `entry.setContext` | entryId, tags?, note?, urge? | `gone`, `too_many_tags` | restore | now | "What was going on?" step (logging row 13) |
-| `urge.log` | level 1–5, words?, at | `future` | delete | now | Log fan › Urge (logging row 25) |
+| `urge.log` | level 1–5, words?, at | `future` | delete | now | Log › Urge (logging row 25) |
 | `urge.resolve` | urgeId, passed/still/had | `gone` | restore | now | "Still there?" notification; urge row |
-| `checkIn.answer` | promptId, urge 0–5, mood? | `closed` (outside its window), `answered` | none needed: a re-answer replaces it in-window | now | Check-in notification; Needs row; chat check-in block |
+| `checkIn.answer` | promptId, urge 0–5, mood? | `closed` (outside its window), `answered` | none needed: a re-answer replaces it in-window | now | Check-in notification; Need page; chat check-in block |
 | `day.note` | day, text ≤2000 (empty clears) | `future`, `long` | restore | now | Today › day note; Needs heavy-day row |
-| `day.markClean` | day | `has_entries` | delete mark | now | Needs "anything to add to yesterday?" |
+| `day.markClean` | day, habitIds? (all habits when absent) | `has_entries` (one of those habits has an entry that day) | delete mark | now | Needs "anything to add to yesterday?" |
 | `nightOut.start` / `.end` | habitId | `running`, `no_night` | end / restart | now | Tile long press; Live Activity End; Watch. Its +1 is `entry.log` with `via: night` |
 | `marker.add` / `.remove` | date, name | `long` | inverse | now | History › Look back and Patterns |
 
-**Waits on Jack:** whether each habit tile carries a +1 that logs one. If not, the tile entry point leaves
-`entry.log`, and nothing else changes.
-
-**Waits on Jack:** whether "Clean day" is saved, so the models can tell a day with nothing from a day not logged. If
-not, `day.markClean` is not built (rule 5) and the Needs row offers only "Log something".
-
-**Waits on Jack:** whether the daily "Anything to add to today?" notification stays. If it stays, it is one more
-`.need`-less entry point for `entry.log` and `day.markClean`, from its actions.
+Each habit row carries a +1 that runs `entry.log` (Jack, 2026-12-17), so the row is one of its entry points.
+"Clean day" is saved (Jack, 2026-12-17): `day.markClean` writes a `dayStates` mark the models read as a day with
+nothing, not a day unlogged. There is no evening "Anything to add to today?" notification (Jack, 2026-12-17: dropped);
+the morning Need page "anything to add to yesterday?" is the only entry point for `day.markClean`.
 
 ### 3.2 Mood
 
 | id | inputs | checks | undo | policy | UI entry points |
 | --- | --- | --- | --- | --- | --- |
-| `mood.log` | wordId or family + "can't say", strength, now or today overall, tags?, note?, entryId? | `unknown_word`, `future` | delete | now | Log fan › Mood; wheel after a habit log (mood row 8) |
+| `mood.log` | wordId or family + "can't say", strength, now or today overall, tags?, note?, entryId? | `unknown_word`, `future` | delete | now | Log › Mood; wheel after a habit log (mood row 8) |
 | `mood.edit` / `mood.delete` | moodId, fields | `gone` | restore | confirm | Mood sheet (mood row 11, one sheet) |
 
-The coach maps a spoken word to a vocabulary id. When the word is unclear it shows that family's chips as a choice
-block, never a guessed id (mood row 3).
+The coach maps a spoken word to a vocabulary id. When the word is unclear it shows a `question` card with that family's words as one-tap choices, never a guessed id (mood row 3).
 
 ### 3.3 Food, kitchen and weight
 
@@ -168,28 +169,32 @@ No action here reads the training profile (debt rule 4). A test runs each one wi
 
 | id | inputs | checks | undo | policy | UI entry points |
 | --- | --- | --- | --- | --- | --- |
-| `meal.log` (alias `log_meal`) | day, time?, items or foodId, photoIds? | `future`, `no_food`, `unit`, `nutrients`, `energy` | delete with its habit entry | now | Log fan › Food; recent foods |
+| `meal.log` (alias `log_meal`) | day, time?, items or foodId, photoIds? | `future`, `no_food`, `unit`, `nutrients`, `energy` | delete with its habit entry | now | Log › A meal; recent foods |
 | `meal.fix` / `meal.delete` (alias `fix_meal`) | mealId, items? | `gone` | restore | confirm | Food day › meal |
 | `meal.countAs` | mealId, habitId or none | `gone` | restore | now | Meal card "What does it count as?" |
 | `food.save` / `.edit` / `.delete` (alias `save_food`) | food fields | `nutrients`, `energy`, `in_use` (delete) | restore | confirm | Foods page |
 | `food.saveBatch` (alias `save_batch`) | ingredients, portions | `nutrients`, `needs_update` | delete, restore kitchen | confirm | Kitchen › "I cooked" |
 | `photo.caption` / `photo.delete` (alias `note_photo`) | photoId, caption | `no_photo` | restore | now | Photo strip |
 | `kitchen.add` / `.set` / `.edit` / `.use` / `.remove` | item fields, amounts; `.set` replaces one place's items (a shelf photo) | `no_item`, `kitchen_full` | restore rows | now | Kitchen page: add by hand, a new UI entry (food row 8); item › Edit |
-| `mealPlan.set` (alias `set_meal_plan`) | week, meals[], cook? | the current plan checks: `over_budget`, `child_meals`, `child_allergen`, `avoid`, `portions`, `leftover`, `kitchen_only`, `prices` | restore previous plan | confirm | Meal plan › Edit week |
+| `mealPlan.set` (alias `set_meal_plan`) | week, meals[], cook? | the current plan checks: `over_budget`, `child_meals`, `child_allergen`, `ladder_disallowed`, `avoid`, `portions`, `leftover`, `kitchen_only`, `prices` | restore previous plan | confirm | Meal plan › Edit week |
 | `mealPlan.editMeal` | week, slot, dishId or text | as above | restore | confirm | Plan › meal › Change; "Dishes you've had" picker (food row 13) |
 | `mealPlan.had` ("I had this") | plannedMealId | `already_cooked`, `gone` | one undo for the meal, the cooked mark and the kitchen use | now | Needs Tonight row; plan meal (food row 10) |
 | `mealPlan.setCook` | plannedMealId, personRef | `not_household` | restore | now | Tonight row (food row 16) |
 | `shopping.tick` / `.untick` / `.add` / `.remove` | lineId or text; hand lines go to `shoppingLists/{uid}` or the household shelf | `gone` | inverse | now | Shopping list (food row 11) |
 | `food.setBuying` / `food.setBudget` | level / weeklyBudget (null clears) | `amount` | restore | confirm | Settings › Food (food row 12) |
 | `child.draft` | childRef?, non-clinical fields (name, date of birth, snacks, dislikes, texture) | `clinical` (allergies, rules and the ladder step are refused: section 4), `gone` | restore, or delete a new child | confirm | Child's settings page |
-| `weight.log` (alias `log_weight`) | kg or lb as entered, tape?, at | `future`, `shape` | delete | now | Log fan › Weight; Needs weigh-in row |
+| `weight.log` (alias `log_weight`) | kg or lb as entered, tape?, at | `future`, `shape` | delete | now | Log › Weight; Needs weigh-in row |
 | `weight.edit` / `.delete` | weighInId | `gone` | restore | confirm | Weight page |
 
-**Waits on Jack:** whether food spend stays. If it stays, `spend.log {total, at, from: typed|receipt}` joins this
-table with a Log fan row. If not, it is not built and old spend data stays readable.
+| `spend.log` / `.edit` / `.delete` | total, at, from: typed\|receipt | `amount`, `future` | delete / restore | now | Food and Log › "Log a shop"; the Week's shops line (food section 8) |
 
-**Waits on Jack:** the milk ladder. If its step is to change what the plan allows, `mealPlan.set` reads it in its
-checks. Either way the step itself is set only on the child's settings page (section 4).
+Food spend is kept small (Jack, 2026-12-17): `spend.log` and the Week's total line, no Spend tab.
+
+The milk ladder acts (Jack, 2026-12-17; `food-and-household.md` section 11a). `mealPlan.set`, `mealPlan.editMeal`,
+and every card or reply that offers a food to a child run `ladderAllows` in their checks and refuse with
+`ladder_disallowed`. The step itself is set only on the child's settings page by the parent: lowering saves at once,
+raising saves only on the page's own confirm sheet. It is UI-only (section 4): no coach tool, no confirm card, and
+`child.draft` carrying `ladder` is refused `clinical`.
 
 ### 3.4 Training
 
@@ -206,15 +211,15 @@ checks. Either way the step itself is set only on the child's settings page (sec
 | `session.start` | sessionRef or quick session | `running` (one at a time) | none; End is the way back | now | Needs session row › Start; Plan |
 | `session.pause` / `.resume` / `.next` / `.setDone` | none (the running session) | `no_live`, `paused` | inverse for pause and resume; none for next and set done | now | Player; Watch; Live Activity; Siri "Pause my workout", "Next step" |
 | `session.end` (alias `end_session`) | why? | `no_live` | none | confirm | Player › End; Watch; Live Activity |
-| `session.logWithoutPlayer` | sessionRef, or a workout outside the plan (type, start, minutes, distance?, effort?); results? | `logged` | delete log | confirm | Session card; Log fan › Workout |
-| `session.feedback` | logId, answers or "nothing" | `gone` | replace | now | After-session screen; Needs row (training row 15) |
-| `session.morningCheck` | logId, fine/sore/hurt | `closed` | replace | now | Needs row; 09:00 notification |
+| `session.logWithoutPlayer` | sessionRef, or a workout outside the plan (type, start, minutes, distance?, effort?); results? | `logged` | delete log | confirm | Session card; Log › Workout |
+| `session.feedback` | logId, answers or "nothing" | `gone` | replace | now | After-session screen; Need page (training row 15) |
+| `session.morningCheck` | logId, fine/sore/hurt | `closed` | replace | now | Need page; 09:00 notification |
 | `session.decide` (alias `decide`) | verdict, why, restSec | breach-only codes | none | now | Player breach sheet (the app's own default) |
 | `owed.writeOff` / `workout.credit` | as today | `not_owed`, `already_credited`, `too_far`, `kept` | restore | now | Progress › Owed; Needs "Count Tuesday's run?" |
 | `commitment.make` / `.drop` | as `commit` | `too_many_open` | delete | confirm | Plan › You said |
 | `commitment.settle` | commitmentId, kept or didn't | `gone`, `not_due` | restore | now | Needs "Commitment due" row (`Kept`, `Didn't`); Plan › You said |
 | `session.doToday` | sessionRef from another day | `logged`, `running`, `past` | restore (back to its day) | now | Needs owed-session row › Do it today; Plan |
-| `session.add` | day, menu item or quick session, minutes | `per_day`, `past`; works with no profile (rule 4) | delete | now | Plan › Add; Log fan › Workout |
+| `session.add` | day, menu item or quick session, minutes | `per_day`, `past`; works with no profile (rule 4) | delete | now | Plan › Add; Log › Workout |
 | `owed.makeUp` | owed ref | `not_owed`, `running` | restore | now | Progress › Owed; Needs owed row (starts or logs the snapshot with `makesUp`) |
 | `session.fixSet` | logId, set index, reps or load | `fits`, `gone` | restore | now | Session log › Edit set |
 | `session.deleteLog` | logId | `gone` | restore | confirm | Session log › Delete |
@@ -238,11 +243,11 @@ test lists them by name, so the list cannot grow silently.
 The person can still see and delete the memory notes on "What your coach remembers". That page lacks deletion today
 (`chat_page.dart:2705-2830`), so `coach.forget` gets a UI entry point there.
 
-**Waits on Jack:** whether training keeps its 0 to 1000 standing number. If it goes, no action reads or shows it.
-`coach.commend` and `owed.writeOff` stay.
+Training has no standing number (Jack, 2026-12-17: dropped); no action reads or shows one. Week streaks, owed
+sessions and medals stay, so `coach.commend` and `owed.writeOff` stay.
 
-**Waits on Jack:** whether the coach's weekly grade waits for the next open rather than closing after one day. If yes,
-`coach.weeklyVerdict` drops its `late` check.
+The coach's weekly grade waits for the next open (Jack, 2026-12-17): `coach.weeklyVerdict` has no `late` check. It
+grades the last finished week on the first open after Sunday 17:00, however late, and a week is graded once.
 
 ### 3.5 Insights, notes and tags
 
@@ -255,9 +260,11 @@ The person can still see and delete the memory notes on "What your coach remembe
 | `tags.apply` | targets[], tags[] | `gone`, `too_many_tags` | restore | confirm (review) | Entry or mood sheet; Journal |
 | `tags.merge` | from[], to | `same` | split back | confirm | Tag editor › Merge (claude row 6's free path) |
 | `letter.save` / `.delete` | letterId | `gone` | restore | now | Letter page. Letters live in a sealed device file (`letters`), as today; the cutover handover carries the old file (`data-sync-and-sealing.md` section 9) |
-| `callIt.guess` | week, habitId, low, high | `closed`, `range` | replace | now | The weekly card (opened from Monday's strip line or the coach's Monday message) |
+| `callIt.guess` | week, habitId, low, high | `closed` (the week has ended), `range` | replace | now | The weekly card, opened from the Monday "Guess this week" Need page or the coach's Monday message, and from the week's strip line any day until Sunday ends |
 
-**Waits on Jack:** whether Call it is kept. If it is cut, `callIt.guess` and its Needs row are not built.
+Call it stays with its fixes (Jack, 2026-12-17): a Monday Need page, a guess open any day of that week (every guess
+is scored; the score says how many came after Wednesday, `insights-and-models.md` section 8), a first score from past
+weeks at once, and calls kept in backup (`calls`).
 
 ### 3.6 Settings, notifications and sharing out
 
@@ -267,11 +274,11 @@ The person can still see and delete the memory notes on "What your coach remembe
 | `reminders.allOff` / `.restore` | — | — | restore previous set | confirm | Settings › Turn off all reminders (logging row 28) |
 | `checkIns.set` | pace off/once/three a day (spine 3a, decision 1), window | `window` | restore | confirm | Settings; Needs offer (logging row 26, mood row 9) |
 | `moodPrompts.set` | never / 1 in 3 / always | — | restore | confirm | Settings › Mood |
-| `source.connect` | health/calendar/… | the system permission sheet is the check | — (Settings › Coach and privacy) | confirm, tap-only: the card's button is the person's tap, which raises Apple's own sheet; the grant itself stays UI-only (section 4) | Patterns "Connect"; Needs row (insights row 2) |
+| `source.connect` | health/calendar/… | the system permission sheet is the check | — (Settings › Privacy) | confirm, tap-only: the card's button is the person's tap, which raises Apple's own sheet; the grant itself stays UI-only (section 4) | Patterns "Connect"; Need page (insights row 2) |
 | `export.start` | all or range | `busy` | — (writes a file to the share sheet only) | confirm, tap-only | History › Report and export (Settings › Your data links there; trends row 27, account row 12) |
 | `report.make` | range, habits | `empty` | — | confirm, tap-only | History › Report |
 | `diagnostics.bundle` | level state-only | — | — | confirm, tap-only | About › Diagnostics (account row 18) |
-| `consent.narrow` | areas to untick | — | re-tick needs the UI (section 4) | confirm | Settings › Coach and privacy › What the coach reads |
+| `consent.narrow` | areas to untick | — | re-tick needs the UI (section 4) | confirm | Settings › Privacy › What the coach reads |
 | `need.putAway` | needId, until (tomorrow or for good, as the Need's kind allows) | `gone`, `not_put_away_able` (Closing-tier Needs cannot be put away for good) | bring back | now | Every Need row's swipe or ⋯; writes `NeedState` (`today-and-needs.md` section 2) |
 
 `SettingKey` covers every non-security setting: units, theme, bedtime, reduce motion, step cues, reminder times, Night
@@ -279,10 +286,8 @@ out privacy, and each mood and food switch. The registry test checks that each k
 "Tap-only" means the confirm card's button is the person's tap, which then opens the system share sheet: the coach can
 prepare it but never send it.
 
-**Waits on Jack:** which themes stay besides Terminal and Neon. That changes the `theme` key's values, nothing else.
-
-**Waits on Jack:** whether guest accounts stay. If they do, every action works for a guest through the screens and the
-phone tier. The Claude tier refuses a guest, and its cards offer "Make an account".
+The `theme` key takes `terminal`, `neon` or `paper` (Jack, 2026-12-17: three themes); an unknown stored id reads as
+`paper`. There are no guest accounts (Jack, 2026-12-17), so no action has a guest path.
 
 ### 3.7 Opening a place
 
@@ -312,7 +317,7 @@ the change needs the person's own tap on that page.
 | App lock on and off | A security control. **Overrules trends row 35** (coach may turn it on), as the feature map chose account row 14's rule: one rule for every security control |
 | Pair, join or leave a household; per-person household shares | Pairing is in person by QR (account row 15, food row 15); a household key moves |
 | **Widening** what the coach reads (the one consent and each area) | The Claude tier must never widen its own sight. The consent block (section 5) is the real consent component rendered in the chat, so Zoe's "button in the chat" ([zoe-2](../../uat/2026-12-17/zoe-2.md), claude row 1) works, but the change is the person's tap on the component. No model output can produce a consent tap. Narrowing by talk is allowed (`consent.narrow`) |
-| A child's clinician-set allergies, rules and milk-ladder step | A plausible wrong value is unsafe and hard to spot (food row 17: the settings page stays the place to record them) |
+| A child's clinician-set allergies, rules and milk-ladder step | A plausible wrong value is unsafe and hard to spot (food row 17: the settings page stays the place to record them). The ladder step now changes what plans may offer (`food-and-household.md` 11a), so it is set only by the parent on a clinician's say-so: lowering saves at once, raising only through the page's own confirm sheet. The coach never infers, suggests or advances a step |
 | Full diagnostics bundle; the grant of Health and system permissions | Content leaves through the share sheet; Apple's own sheets grant permissions (`source.connect` only raises the sheet on the person's tap) |
 
 ## 5. The message kit
@@ -363,10 +368,11 @@ What the server returns from the Claude tier, what the phone tier builds, and wh
 | `chart` | `spec` (`series: [{habit\|nutrient\|mood\|weight\|category, id, measure}]`, `range` (a span or `"all"`), `view: line \| hours \| weekdays`, `compare?` (any series, mood and weight included), `line?`), or `query` id; `snapshot` (phone-written) | The Trends chart component, same marks, a caption from the engine's figures, tap → Trends at that spec | Swift Charts views take Apple's audio graph (`AXChartDescriptor`); plus a one-line summary from the engine | Always live. If live values differ from `snapshot` → "Updated since this reply" with the old figure |
 | `stat` | `figure` (engine function id, args) | One figure with its comparison (as allowed below) | Label is the sentence | Live, as chart |
 | `table` | `query` id or `spec`, `columns`, `maxRows` ≤20 | Rows from the on-phone query; whole note opens from a row (Rosa) | A table with headers; rows readable one by one | Re-runs on open; deleted rows vanish; "No matches" in plain words |
-| `form` | `fields`: `amount{habitId}` / `time` / `day` / `choice{options}` / `number{unit,min,max}`; `submit` (`tool`, `inputTemplate`) | Native pickers in the card (the amount sheet's stepper, the time dial) | Each control native and labelled; adjustable traits | Submit runs the action, then becomes a `receipt`. Stale record → as confirm |
-| `replies` | `options[]` (`label`, `send` text or `tool` and `input`) | Chips under the last message; a tap sends | Buttons | Gone once the person sends anything |
-| `question` | `questionId`, `kind` | Yes/no and choice as chips; number as a stepper; text as a field (intake today) | Native | Answered elsewhere → "You answered: …" |
-| `checkIn` | `promptId`, `closesAt` | The 0–5 urge scale, then the mood wheel | As the check-in sheet | After `closesAt` → "This check-in has closed", nothing to tap. An answer counts only inside the window (`link_streams.dart:78-81`) |
+| `form` | `fields`: `amount{habitId}` / `time` / `day` / `choice{options}` / `number{unit,min,max}`; `submit` (`tool`, `inputTemplate`) | One field: its native control in the card (the amount flow's stepper, the time page). More than one field: a `flow` card instead | Each control native and labelled; adjustable traits | Submit runs the action, then becomes a `receipt`. Stale record → as confirm |
+| `replies` | `options[]` ≤2 (`label`, `send` text or `tool` and `input`) | One ghost button and one text link under the card; a tap sends | Buttons | Gone once the person sends anything |
+| `flow` | `flow` (a `Route` constant naming the flow), `prefill` (its inputs so far), `label` | One sentence and one primary button that opens the full-window flow at its first unanswered page | Button names the flow ("Plan the week") | The flow's last primary is its only write; it lands back here as a `receipt`. Leaving part-way writes nothing and leaves the card as it was |
+| `question` | `questionId`, `kind` | One question in the card: choices as one-tap answers; number as a stepper; text as a field (intake today) | Native | Answered elsewhere → "You answered: …" |
+| `checkIn` | `promptId`, `closesAt` | A `flow` card that opens the check-in's two pages: the 0–5 urge scale, then the mood wheel | As the check-in flow | After `closesAt` → "This check-in has closed", nothing to tap. An answer counts only inside the window (`link_streams.dart:78-81`) |
 | `sessionPreview` | `sessionRef` or a `draft` | Steps, minutes, loads in the person's units; **Start** (`session.start`) | List of steps | Moved or done → shows the new day or "Done"; Start off |
 | `planPreview` | `week`, `draft` or stored | Seven days, each session or meal, with diffs against the stored plan | Day by day | Stored plan changed → "Plan changed since", diff recomputed |
 | `mealPlanPreview` | `week`, `draft` | Dinners with cook, use-first items, shopping count; **Save plan**, **Open shopping list** | Day by day | As planPreview |
@@ -379,11 +385,18 @@ What the server returns from the Claude tier, what the phone tier builds, and wh
 | `note` | `noteRef` | A quote of the note with its day; **Open note** | Quote trait | Edited → live text; deleted → "Note deleted" |
 | `day` | `day` | A small Day Dial of that day; tap opens it | The dial's existing summary | Live |
 | `moment` | `kind` (medal, year card, week card), `id` | The medal or card as on its own page, with the theme's moment motion (section 5.3; reduce motion: fade) | Label states the medal or week plainly, no praise words | Live; never removed |
-| `needs` | none (always today's list from the Needs engine) | The Needs checklist as on Today, each row answerable in place; "All done" when empty | As Today's list | Live; a row answered anywhere ticks here |
+| `needs` | none (always today's list from the Needs engine) | One card: "3 things today" and **Start**, which runs Today's walk-through; one Need shows as Today's single Need card; "Nothing needed" when empty | As Today's Need slot | Live; a Need answered anywhere clears here |
 | `list` | `kind` (shopping, kitchen), optional filter | Tickable lines bound to the shopping and kitchen actions; **Add** field at the foot | Each line a toggle | Live; ticks write through the actions, with Undo |
 | `photo` | `photoLocalId` or a meal or shelf photo ref | The image, tap to full screen | Label from the record ("Dinner photo, Tuesday") | Photo gone → "Photo removed" |
 | `session` | none (the running session) | The player's controls in small: step, time, **Pause**, **Next**, **Done** | As the player | Ends with the session → becomes its summary |
 | `notice` | `kind` (allowance, failure, gate, clarify-none), `code` | One plain sentence for the reason code, the way forward as a button (Verify, Allow this area, Retry, Try tomorrow); the allowance kind shows the day's meter | Label is the sentence | Never changes |
+
+**When a reply needs a `flow`.** A `form`, `review`, `mealPlanPreview` or `planPreview` with more than one decision
+is never shown inline: the reply carries a `flow` card instead, and the flow's pages render those blocks one decision
+at a time. A `form` with one field, a `confirm` and a `review` of one row stay inline. The server's block check
+enforces it.
+
+**The chart reply** is one card: a label, one large figure, the comparison in words, one chart.
 
 Cards other sections name map onto these: clarify is `replies` (two readings as chips) or `form`; an answer is
 `text` plus `stat`, `chart` or `table`; the consent card is `consent`; allowance, failure and the area gate are
@@ -402,7 +415,7 @@ The goal asks for replies that are "useful and joyful". The kit gets there throu
   ticks in as the store confirms.
 - **Things you can touch.** Every figure is a live block: drag across a chart to read days, tick a shopping line,
   pause the session, all inside the thread.
-- **Each theme's own voice.** Terminal types text out with a cursor and draws charts as phosphor traces that settle;
+- **Each theme's own voice** (three themes: Terminal, Neon, Paper). Terminal types text out with a cursor and draws charts as phosphor traces that settle;
   a receipt prints as a log line. Neon brings a chart's line up with a glow sweep and a medal `moment` with a short
   light bloom. Paper uses ink-like reveals. All fall back to a fade under reduce motion.
 - **Small earned moments.** Ending a week's Needs, a new longest run, a finished experiment: one `moment` block,
@@ -410,15 +423,18 @@ The goal asks for replies that are "useful and joyful". The kit gets there throu
 
 `themes-and-design.md` mocks two replies per theme (a receipt with Undo and a chart answer) for Jack's eye before M3.
 
-**Waits on Jack:** whether Penchant may show resisted urges and a plain comparison line such as "a bit above your
-usual". If not, `stat` shows two figures side by side with no comparison words, and no block shows urge counts.
+**Counts and comparison lines** (Jack, 2026-12-17: both). `stat` carries an optional `compare` line built by code
+from `ComparisonWords` (`insights-and-models.md` section 4): "a bit above your usual", "up from 1.4", "about the same
+as last month". A `stat` may show resisted urges as a plain count ("3 urges this week, 2 let pass"). No block carries
+praise or blame words; a test greps every template against the banned list.
 
-**Waits on Jack:** whether Insights also shows plain descriptions with no test behind them. If yes, a `description`
-block joins the kit, labelled "description, not a finding". If not, the coach answers such questions with `stat` and
-`chart` only.
+**Descriptions** (Jack, 2026-12-17). A `description` block joins the kit: a plain average, split or count, labelled
+"description, not a finding" in its first line and in its `alt`, with no "Try it" and no cause words. It never feeds
+`finding` blocks or the coach's findings context.
 
-**Waits on Jack:** whether moods a person logs themselves count toward mood findings. If yes, the `checkIn` block's
-"closed" state also says "you can still log a mood", and the finding block names what counted.
+**Self-logged moods count, adjusted** (Jack, 2026-12-17). The `checkIn` block's "closed" state also says "you can
+still log a mood", and every mood `finding` block names what counted ("from 9 check-ins and 21 moods you logged,
+adjusted for when you chose to log").
 
 **On the Watch and in Siri.** A receipt with Undo renders as an App Intents interactive snippet. `SnippetIntent` is
 new in iOS 26 and is the only way to put working buttons in a snippet (Apple, App Intents, "SnippetIntent"). Every
@@ -434,8 +450,8 @@ other block falls back to its `alt`. The snippet's design is owned by `watch-and
    entry per amount said" rule (claude row 12). With a volume unit it is 2 × the usual serving. The count must rise
    by 2, which is the fix for Zoe ([zoe-2](../../uat/2026-12-17/zoe-2.md)).
 3. If 2 is far above the person's usual (the monthly summary), the reply shows a `confirm` instead.
-4. The reply: `text` "Logged 2 coffees." Then a `receipt` with Undo and Change, and `replies`: "What was going on?",
-   "Log something else". The mood prompt rides along at its odds (mood row 8). There is no advice nobody asked for
+4. The reply: `text` "Logged 2 coffees." Then a `receipt` with Undo, and `replies`: "What was going on?" (opens
+   that one-page flow) and "Log something else". The mood prompt rides along at its odds (mood row 8). There is no advice nobody asked for
    (Zoe).
 
    `answeredBy: "phone"`, `read: ["habits"]`.
@@ -445,30 +461,30 @@ other block falls back to its `alt`. The snippet's design is owned by `watch-and
 ### 6.2 "am I drinking more than last month?"
 
 1. **Phone tier.** It is a count and a comparison. "Drinking" maps to the habits whose category is alcohol. An unclear
-   mapping becomes a `replies` choice of the person's habits.
+   mapping becomes a `question` card: one-tap choices of the person's habits.
 2. The reply:
-   - a `stat` per alcohol habit, from the engine's one function, on the day model (insights row 3: entries before
-     05:00 count to the evening before);
-   - a `chart` with spec `{series: [wine, beer], range: "this month", compare: "previous month"}`;
-   - a `link` to Trends;
-   - `replies`: "Why?", "Show by weekday".
+   - one chart card: the label, one large figure per the engine's one function on the day model (insights row 3:
+     entries before 05:00 count to the evening before), its comparison in words, and a `chart` with spec
+     `{series: [wine, beer], range: "this month", compare: "previous month"}` whose tap opens Trends;
+   - `replies`: "Why?" and "Show by weekday".
 3. "Why?" goes to the **Claude tier** under the consent. It sends the daily totals and findings the consent allows,
    and the reply carries `finding` blocks. **What leaves the device:** only on "Why?", and only what `read` lists.
 
-**Waits on Jack:** the plain comparison line. The stat says "1.8 a day this month, up from 1.4" (trends row 9) only if
-Jack allows comparison wording.
+The stat says "1.8 a day this month, up from 1.4" (trends row 9), its comparison words from `ComparisonWords`.
 
 ### 6.3 "plan dinners for the week"
 
 1. The **Claude tier**, meal-plan specialist (`coach-brain.md`). There is no training profile gate (debt rule 4; the
    cause of Jo's failure, [jo-2](../../uat/2026-12-17/jo-2.md)).
-2. If the buying level is unset, a `form` comes first: a choice of "Use what I have", "Buy a few things" or "Buy
-   freely", plus an optional budget, submitting `food.setBuying` and `food.setBudget` (food row 12).
-3. A `working` block streams "Read your kitchen (14 items)", "Checked the children's rules". Then a `mealPlanPreview`
-   (draft), a `confirm` "Save plan" with proposal `mealPlan.set`, and a `link` "Open shopping list".
+2. A `working` block streams "Read your kitchen (14 items)", "Checked the children's rules". Then reply text and a
+   `flow` card, "Seven dinners are ready to look over", opening the dinners flow (`food-and-household.md` section 6).
+3. The flow's pages: the buying level, only if unset (one-tap, `food.setBuying`; food row 12); "Three of you are
+   eating", with the child's milk ladder step shown as set by a parent on a dietitian's advice, never offered for
+   change; then one dinner per page, each stating "Milk-free" or naming the allowed form, with `Keep` or "Another
+   idea"; then "The week" with **Save plan** (`mealPlan.set`), saying the plan is checked again on the phone first.
 4. The phone runs the child and allergen checks again before saving; the server ran them too.
-5. Save gives a `receipt` with **Undo**, which restores the previous plan (new). Tonight's Needs row follows from the
-   stored plan.
+5. Save lands back in the thread as a `receipt` with **Undo**, which restores the previous plan (new), and a text
+   link "Open shopping list". Tonight's Need follows from the stored plan.
 6. **What leaves the device:**
    - the kitchen;
    - the meal guide and food answers;
@@ -490,8 +506,9 @@ Jack allows comparison wording.
 4. **What leaves the device:** the notes and entries of the period, after the preview tap. Nothing is kept on the
    server.
 
-**Waits on Jack:** whether a 12-month or "this year" letter is wanted. If not, the confirm offers the last 6 months
-and says that is the limit.
+The confirm offers 1, 3, 6 or 12 months, or "this year" (Jack, 2026-12-17: "Yes, add a year"); "this year" is the
+default in December and January. A period too large for the payload is trimmed from its start, and the confirm says
+so before Send ("Covers 14 March to today").
 
 ### 6.5 "move Friday's session"
 

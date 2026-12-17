@@ -16,13 +16,14 @@ Starting point: `../feature-map/training-and-coach.md` (cited as "training N"). 
 - **Training is a choice, not a fixture.** The Training place is in the bar only for people who chose it (spine §3).
   Nobody is pushed to set it up: Today never shows "Add a training plan" to someone who has not said they want to
   move more ([zoe](../../uat/2026-12-17/zoe.md); training 1). The ways in are a Settings row ("Training"), the coach
-  ("I want to run a 5k", "something easy today?"), and the Log fan's Workout choice.
+  ("I want to run a 5k", "something easy today?"), and the Log chooser's Workout choice.
 - **What the day needs from them is on Today, not in Training.** Today's session, an owed session, the next-morning
-  check, session feedback, a Watch workout to log, a re-test, "Week not written", "Anything changed?" are Needs rows
+  check, session feedback, a Watch workout to log, a re-test, "Week not written", "Anything changed?" are Needs
   owned by `today-and-needs.md` §2. Training never keeps a second inbox (rule 1; training 4, 21's inbox exception).
 - **Training itself is three things:** the **Plan** (this week, next week, the goal it builds to), **Progress** (totals,
   lifts, history, the record) and the **player** (`watch-and-system.md` §8). Setup and settings are pages pushed from
-  them.
+  them. The landing page follows the focused-page rule (`themes-and-design.md` 4a; prototype `#training`): one
+  headline (today's session, or the next one), one primary (Start), then rows: This week, Progress, Training settings.
 - **The coach can do all of it.** Every change on these screens is an action in `coach-kit-and-actions.md` §3.4, and
   the coach shows the same screens as cards (`planPreview`, `sessionPreview`, `progress`, `moment`, `link`). The
   screens stay free and offline; the coach costs allowance.
@@ -45,8 +46,9 @@ The three tester journeys, rebuilt:
 
 **Training 1 (Improve) and 23 (Merge into setup as one profile that grows).**
 
-What the person sees: four short screens, each one question, a progress bar, Continue pinned above the keyboard so it
-never jumps (Alex and Bev both missed it once).
+What the person sees: a four-page flow (`themes-and-design.md` 4a), one question per page. A one-answer page
+advances on the tap; a page where several can be ticked has one primary, Continue, pinned above the keyboard so it
+never jumps (Alex and Bev both missed it once). Kit is its own page after the place, never chips under it.
 
 1. **What for?** "Run a 5k", "Get stronger", "Build muscle", "Just move more", "Something else" (a text line). This
    is the goal the plan header names.
@@ -74,8 +76,9 @@ but stops being a place people are sent. Three paths fill it:
 
 - the coach asks one question when a turn needs it (`coach.askQuestion`, rendered as a `question` block);
 - the "Anything changed?" Need every 8 weeks or when the coach marks answers stale (`intake.markStale`), opening only
-  the stale questions (fixes `intake-sections-open-the-whole-review`, rule 6);
-- "About you" in Settings › Training, the whole bank by section, each section its own route, for people who want it.
+  the stale questions as a flow, one per page (fixes `intake-sections-open-the-whole-review`, rule 6);
+- "About you" in Settings › Training, the whole bank by section, each section its own route and a flow of one
+  question per page, for people who want it.
 
 Health-suggested answers stay as today: read on the phone, shown with their source, saved only when accepted.
 The word "intake" never reaches the person; the coach's brief calls it "what you've told me" (rule 6;
@@ -115,7 +118,7 @@ Thursday never shows Monday as missed (`lib/train/home/plan_place.dart:417` toda
 
 **What it builds to** (one function, rule 1). `planHeadline(profile, intake, coachState, today)` returns the header
 line and is the only producer of "Week n of m", the goal and the test date, for the plan page, the coach's brief, the
-Needs row and the widget. With a coach block: the block's week, its goal and its next re-test. Without: the table's
+Need page and the widget. With a coach block: the block's week, its goal and its next re-test. Without: the table's
 week, the stage in words ("easy walks", "easy base", "building"), and what week 16 reaches in the person's activity.
 Dan's "header still says Week 3 of 16 after the coach set a 12-week block" cannot recur, since both read the same
 function (training 5, 24; `uat-against-the-vision.md` open question 8).
@@ -146,10 +149,11 @@ and it counts for the week" (Dan).
 
 **Training 5 (Improve).** A full page, free and offline.
 
-Top to bottom: the header (`planHeadline`); "Changed today" with Undo per change until midnight; this week, one row a
-day, each session with its time, length and state (to do, done, partial, moved, owed, excused, skipped, blank before
-the start); next week; "You said" (open commitments, §9); the block and its re-test dates when the coach set one; a
-"Change something" row that opens the coach with the plan as context.
+Top to bottom: the header (`planHeadline`); this week, one row a day, each session with its time, length and state
+(to do, done, partial, moved, owed, excused, skipped, blank before the start); then rows one step in: Next week,
+"Changed today" (Undo per change until midnight), "You said" (open commitments, §9), the block and its re-test dates
+when the coach set one, and "Change something", which opens the coach with the plan as context. A session's row opens
+its page; moving, skipping and owing are pages of a short flow from there, never controls on the week.
 
 What the person can do, each an action:
 
@@ -214,9 +218,9 @@ coach can do them on request. Body photos stay where `food-and-household.md` put
 
 The coach links here with `link` blocks to a lift or a session (training 17) and shows a lift trend as a `chart`.
 
-## 8. Owed sessions, streaks, medals and the standing number
+## 8. Owed sessions, streaks and medals, with no standing number
 
-**Training 18 (Jack).** What stays on every answer: owed sessions, week streaks, medals that are never taken away,
+**Training 18 (Jack, 2026-12-17: "Drop the number, keep the rest").** What stays: owed sessions, week streaks, medals that are never taken away,
 and the person's choice of what a miss costs. These are how the plan holds people to their word, and the coach uses
 them. Where it shows: owed sessions as one Need row ("Owed: Strength B") with `Do it today` and `Write it off`;
 streak and medals on Progress and in the record; a new medal as a `moment` card on Today's strip and in the chat
@@ -230,20 +234,22 @@ Closing days runs on every app open and before each coach turn, with or without 
 or without the coach consent.
 
 **The miss cost, asked plainly.** Today it comes from three intake answers. The rebuild asks one question the first
-time a session is missed: "When you miss a session, should you owe it?" `Yes, I'll owe it` / `Light: owe it, smaller
-cost` / `No, let it go`. The answer writes the existing intake ids (`style.skip`, `push.noExcuses`) so the frozen
+time a session is missed: "When you miss a session, should you owe it?" `Yes, I'll owe it` / `No, let it go`. The
+answer writes the existing intake ids (`style.skip`, `push.noExcuses`) so the frozen
 app prices misses the same way, and each ledger entry still stamps `miss` as today.
 
-**Waits on Jack:** whether training keeps its 0 to 1000 standing number and its eight named levels (Unproven to
-Unbreakable). On the lean (drop the number, keep the rest):
-- no standing, no levels, no "100 to Showing up" anywhere (Alex);
+**No standing number.** The 0 to 1000 standing score and its eight named levels (Unproven to Unbreakable) are not
+built:
+- no standing, no levels, no "100 to Showing up" anywhere: not on Progress, the widget, a Need, a medal or a coach
+  reply (Alex found the levels confusing);
 - full and light misses then differ in nothing the person sees (both owed, both break the streak; they differed only
-  in −40 against −10), so the question above offers two answers, `Owe it` and `Let it go`, and "light" is written as
-  full for new entries; the frozen app still shows its own standing from the same ledger;
-- `bestLevel` keeps being written by the frozen app and is not read;
-- the widget shows streak and owed count (`watch-and-system.md` §4).
-If the number stays: Progress shows it with its rule in words from the constants, the three answers stay, and an
-owed row says what the miss cost (`today-and-needs.md` §6 note). Either way `coach.commend` and `owed.writeOff` stay.
+  in −40 against −10), so the question above offers two answers, and "light" is written as full for new entries. The
+  ledger keeps its shape and the miss cost stays stamped on each entry, so the frozen app on the Mac still shows its
+  own standing from the same ledger;
+- `bestLevel` keeps being written by the frozen app and is never read or written by the Swift app;
+- an owed row says only "Owed" and what to do about it, never what the miss cost;
+- the widget shows streak and owed count (`watch-and-system.md` §4);
+- the coach brief carries owed and streak, never a standing figure; `coach.commend` and `owed.writeOff` stay.
 
 **Workouts outside the plan (training 26, Keep).** Health workouts no session covers are recorded on open as today.
 One no-session workout today or yesterday is a Need, "Count Tuesday's run as Wednesday's session?", answered by
@@ -315,16 +321,17 @@ paragraph"). While the coach runs the plan, the `week` ability (`coach-brain.md`
 grade and its paragraph in the same call as the week's words, so one week gets one text. This section owns only where
 it shows and where it is kept:
 
-- shown on the weekly card (its training line: sessions done against planned, the grade, the paragraph), and on
+- shown on the Monday card's training page (one line, "2 of 3 sessions. 1 owed. 4 weeks in a row.", then the grade
+  and the paragraph one step in; `insights-and-models.md` section 7), and on
   Progress under "Weekly grades", newest first, kept for good;
 - stored where `weekly_verdict` stores it today: the grade in `coachState.verdicts` (at most 520), the paragraph in
   `coachMessages`, so the frozen app's record still shows it (inferred from the contract's storage section).
 
-**Waits on Jack:** whether the weekly grade waits for the next open instead of closing after one day (Sunday 17:00 to
-the end of Monday). On the lean (wait): the grade is written on the first open after Sunday 17:00, for the latest
-finished week only, so a month away costs one Opus turn, not four; earlier unopened weeks keep their figures card and
-get no grade. If the frozen app already wrote that week's verdict, no turn runs and the stored one shows.
-`coach.weeklyVerdict` drops its `late` check. If the window stays, an unopened week gets figures only.
+**The grade waits for the next open** (Jack, 2026-12-17: "Wait for the next open"), instead of closing at the end of
+Monday. It is written on the first open after Sunday 17:00, for the latest finished week only, so a month away costs
+one Opus turn, not four; earlier unopened weeks keep their figures card and get no grade, and say so. If the frozen
+app already wrote that week's verdict, no turn runs and the stored one shows. `coach.weeklyVerdict` drops its `late`
+check (`insights-and-models.md` section 7 holds the shared window rule).
 
 ## 11. Training settings
 
@@ -387,7 +394,7 @@ lines.
 | Training 15 After a session | Improve | Screens' parts honoured (§9); player and celebration are `watch-and-system.md`'s |
 | Training 16 Heart rate against target | Keep | Honoured (§7) |
 | Training 17 Progress | Improve | Honoured (§7) |
-| Training 18 Standing | Jack | Written on the lean (§8) |
+| Training 18 Standing | Jack | Number dropped; streaks, owed sessions and medals kept (Jack, 2026-12-17; §8) |
 | Training 19 Standing widget | Merge | Overruled by `watch-and-system.md` §4 ("Next on your list"); not redesigned here |
 | Training 23 Intake | Merge | Honoured (§2) |
 | Training 24 Coach running the plan | Improve | Honoured; proactive turns run on any open, not in the background (§9) |
@@ -415,7 +422,8 @@ Rows 6, 7, 8 (bounds judging), 10-13, 20-22 are `watch-and-system.md`'s and `coa
   branch (`lib/train/programme.dart`, `lib/train/plan.dart`, `lib/train/readiness.dart`,
   `lib/train/coach/ledger_engine.dart`, `lib/train/rewards/`): programme advance and drop-back, start week and
   `weekSetAt`, `planHeadline`, readiness and its eased sessions, closing days into the ledger, owed and miss costs,
-  medals and the standing number, each over synthetic profiles and logs, checked exactly by Swift tests and listed in
+  and medals, each over synthetic profiles and logs (the standing number is not ported; the ledger's miss costs are,
+  so the frozen app's standing still reads right), checked exactly by Swift tests and listed in
   `build-order.md` section 4. It includes a **two-client case**: the Swift and Dart closers each close the same days
   of one `coachState` under the `rev` check, in both orders, and the ledger ends with one entry per day, no owed or
   skipped entry written twice.
@@ -431,7 +439,7 @@ Rows 6, 7, 8 (bounds judging), 10-13, 20-22 are `watch-and-system.md`'s and `coa
 - `data-sync-and-sealing.md`: a durable queue for `coachState` edits with `rev` settlement and replay; that an answer
   under the new `kit.gymKit` id survives the frozen app's rewrite of `coachState`; where a rack's entered unit is kept;
   that writing intake answers or a one-day authored week does not create a training profile.
-- `today-and-needs.md`: the training Needs rows as listed in its §2 plus the miss-cost question as a one-time row on
+- `today-and-needs.md`: the training Needs as listed in its §2 plus the miss-cost question as a one-time row on
   the first missed session; proactive turns starting on any open.
 - `coach-brain.md`: the `talk.train` variant serves people with no profile without saying "Train isn't set up"; the
   `week` ability takes only the latest finished week on catch-up.

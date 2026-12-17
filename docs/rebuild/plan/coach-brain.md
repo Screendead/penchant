@@ -19,7 +19,7 @@ One conversation. The person types, speaks or taps a chip, and one of three thin
 
 1. **The phone answers.** "2 coffees and a cig", "undo that", "open Trends", "how many coffees this week", "move
    Friday's session to Saturday", "too heavy". The reply is there before the keyboard has dropped. It works with no
-   signal, for a guest, and before any consent. Its footer reads **On this phone**.
+   signal, before verification, and before any consent. Its footer reads **On this phone**.
 2. **Claude answers.** "Why are my Thursdays so heavy?", "plan next week around the trip", "write me a letter about
    this year". A working line appears inside the thread ("Reading your question", "Counted 3 things on this phone",
    "Writing"), with elapsed seconds and Stop. The reply's footer reads **Claude · read: habits, mood**: the areas
@@ -113,8 +113,8 @@ matcher would be a second tagging system (rule 1). Tag suggestion stays one Clau
 | Plan and session moves | "move Friday's session to Saturday", "skipping today", "too heavy", "add a set" | Training actions with the same bounds checks the player uses. |
 | Settings by words | "turn off all reminders", "use pounds" | Settings actions, except the UI-only security controls. |
 
-**Waits on Jack:** whether Penchant may show a plain comparison such as "a bit above your usual". If yes, lookup
-replies add that line from the same function Today and Trends use; if no, lookups give counts only.
+Lookup replies add a plain comparison line ("a bit above your usual", Jack, 2026-12-17) from the same
+`ComparisonWords` function Today and Trends use (`insights-and-models.md` section 4), with no praise words.
 
 ### 3.3 How the phone decides a request is routine
 
@@ -152,8 +152,8 @@ three entries, an earlier day, or an unusual amount is involved. Replies are sho
 
 Every phone reply has a quiet **Ask Claude instead** affordance. That is the recovery from a phone-tier misread.
 
-**A partial parse is shown, not lost.** When rule 1 fails but some of the message was read (before consent, for a
-guest, offline, or anywhere in M2 where no Claude exists), the fallback card is a review card of what the phone did
+**A partial parse is shown, not lost.** When rule 1 fails but some of the message was read (before consent, before
+verification, offline, or anywhere in M2 where no Claude exists), the fallback card is a review card of what the phone did
 read, editable, with the unread words named: "I read 2 coffees at 09:10; I didn't follow 'after the gym'". The
 person can save, fix or drop it. Only a message with nothing read gets the plain fallback card.
 
@@ -174,7 +174,7 @@ yet?", "how do units work?". These are about the app, not the journal, and the g
   guide entry.
 - **On the phone, free, before consent.** "Where is / what is / how do I" plus a name the guide knows is a lookup
   template (section 3.3, rule 2): the reply is the guide's sentence and a link block to the place, an `explain`
-  block where it helps. It works for a guest, offline and in M2.
+  block where it helps. It works before consent, offline and in M2.
 - **Through Claude for the rest.** Anything looser goes to `talk.general`, which carries the guide as a cached
   system block (section 15), so "why isn't my mood showing patterns?" is answered from the model's own threshold
   and progress, through the usual gates. Only a question about neither the journal nor the app gets
@@ -188,14 +188,15 @@ In order, each with its own card and words (rule 6: no generic fallback for a kn
 
 | Gate | If it fails | Card |
 | --- | --- | --- |
-| Signed in with a verified email or Apple | guest or unverified | "Claude needs a verified account" with Verify. The phone tier keeps working. |
+| Signed in with a verified email or Apple | unverified email | "Claude needs a verified account" with Verify. The phone tier keeps working. |
 | Consent given | never asked, or declined | The consent card (section 9), in the thread. |
 | Area ticked for what the request needs | e.g. Notes unticked, question is about notes | "That needs your notes." with **Allow notes** (the real consent switch, section 9) and **Not now**. |
 | Online | no connection | The message is kept as "Waiting for a connection" (section 12). |
 | Allowance left | spent | The allowance card (section 8). |
 
-**Waits on Jack:** whether guest accounts exist. If they stay, a guest gets the whole phone tier and the first gate's
-card; if they go, the first gate reduces to "verify your email".
+There are no guest accounts (Jack, 2026-12-17), so the first gate is "verify your email". The server's guest refusal
+stays, because the frozen app and production still hold anonymous accounts; a journal one carries into the Swift app
+is asked to link an account first (`data-sync-and-sealing.md` section 10).
 
 ## 5. The server side: one callable, a router, eight specialists
 
@@ -283,21 +284,25 @@ Reasons for the choices that differ from today:
   `server-side-fallback-2026-07-01`; docs) and checks `stop_reason` before reading content. Haiku has no server
   fallback; a Haiku refusal returns reason `refusal`, and the router's refusal falls through to `talk.general`.
 
-**Waits on Jack:** whether a 12-month or "this year" letter is wanted. If yes, `letter` accepts 12 months and trims
-from the start of the period as today; the payload limit and the allowance weight stay as designed. If no, the
-period options stop at six months.
+A year letter is offered (Jack, 2026-12-17: "Yes, add a year"). `letter` accepts periods of 1, 3, 6 or 12 months
+back from today, or "this year" (1 January to today). The payload limits stay as today's (5,000 entries, 200 day
+notes, the server's character cap); a period that would pass them is trimmed from its start, oldest first, and the
+letter's receipt says from which day it actually starts ("Covers 14 March to today: earlier days did not fit"). The
+allowance weight stays as designed. The frozen `letter` callable is not edited; the new callable's input check
+accepts the new periods.
 
-**Waits on Jack:** whether "Call it" stays. If yes, `week` receives the person's calls and their scores and may
-mention them; if no, the field is never built.
+Call it stays (Jack, 2026-12-17): `week` receives the person's calls and their scores and may mention them, as
+figures, never as praise.
 
-**Waits on Jack:** whether the weekly grade waits for the next open. This section assumes it does: `week` runs on the
-first open after the week ends, whenever that is, and is never lost to a closed window.
+The weekly grade waits for the next open (Jack, 2026-12-17): `week` runs on the first open after the week ends,
+whenever that is, and is never lost to a closed window. A week is graded once; if several weeks passed unopened, only
+the last finished week is graded and the earlier ones are named as "not graded: no opens".
 
-**Waits on Jack:** whether training keeps its standing number. `talk.train`'s tools include `owed.writeOff` and
-`coach.commend` either way; the standing figure is in its brief only if it stays.
+Training has no standing number (Jack, 2026-12-17). `talk.train`'s tools include `owed.writeOff` and
+`coach.commend`; its brief carries week streaks, owed sessions and medals, never a score or level.
 
-**Waits on Jack:** whether Insights shows plain descriptions with no test behind them. `look`'s label ("a reading,
-not a finding") is written to sit beside that tier if it exists; if not, the label stands alone as today.
+Insights shows plain descriptions (Jack, 2026-12-17). `look`'s label ("a reading, not a finding") sits beside that
+tier's "description, not a finding"; neither reaches `talk` as a finding.
 
 ### 5.3 What moves and what does not
 
@@ -427,8 +432,10 @@ count by accident.
 
 ## 9. Consent, and the "what I read" line
 
-**What the person sees.** The first time a request needs Claude, the thread shows the consent card (claude row 1:
-"at the point of use, as a button in the chat"; Zoe and Rosa asked for exactly this). Tapping it opens one sheet:
+**What the person sees.** The consent is first asked as one calm page of first run (`logging-and-inputs.md` 1a;
+**Waits on Jack** there). If it was put off, the first time a request needs Claude the thread shows the consent card
+(claude row 1: "at the point of use, as a button in the chat"; Zoe and Rosa asked for exactly this). Tapping it opens
+the same page, as a flow:
 
 > **Let the coach read your journal?**
 > Some questions are answered by Claude, a model run by Anthropic. To answer, Penchant sends it what the question
@@ -443,7 +450,7 @@ count by accident.
 > ☑ Calendar: busy times only, never titles
 > ☑ Findings: what Patterns has found
 >
-> Never sent: your keys, your places, your photo library, Reminders, raw Health samples.
+> Never sent: your keys, your photo library, raw Health samples.
 > Every answer says what it read. Change this any time in Settings › What leaves the device.
 >
 > **Allow** · **Not now**
@@ -476,9 +483,8 @@ because the store keeps them apart and the person should not have to wonder.
 - Settings › What leaves the device shows the same list with the same switches, and under it the last twenty "what I
   read" lines with their dates, so "what has it actually sent?" has an answer on one page (Nadia).
 
-**Waits on Jack:** whether Calendar, Reminders, Places and photo history are rebuilt as inputs. The Calendar row is
-on the list only if Calendar is rebuilt. Places, photos and Reminders are not on the list under any answer
-(decision 2); if they are rebuilt they stay on the phone.
+Calendar is the only one of the four rebuilt (Jack, 2026-12-17: "Calendar only, for now"), so the Calendar row stays
+on the list. Reminders, Places and photo history are not read at all, so they have no row and no switch.
 
 **The "what I read" line.** Built by the phone, never by the model:
 
@@ -542,7 +548,7 @@ only in a breach turn, as today.
 | The router picked the wrong specialist | The specialist's `hand_off(ability, why)`; the server re-dispatches once in the same turn, no second charge | Nothing, except a slower reply. |
 | A specialist answered the wrong question | "Not what I meant" under every Claude reply | Chips for the other readings; the re-run names the ability, skips the router, and is not charged. |
 | `ask` cannot answer in three cards | `escalate` | The "takes about 30 seconds" card. |
-| Not about the journal, or the model declines | `ability: "none"` with `why_none`, or reason `refusal` | Words per reason, and a way forward (a chip to today's session or the Log fan), not only Try again (training row 21; Bev). |
+| Not about the journal, or the model declines | `ability: "none"` with `why_none`, or reason `refusal` | Words per reason, and a way forward (a chip to today's session or the Log chooser), not only Try again (training row 21; Bev). |
 
 Misroute signals are logged as codes (`hand_off` from and to, "not what I meant" taps by ability), which gives a
 routing error rate without content.

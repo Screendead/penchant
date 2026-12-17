@@ -293,13 +293,13 @@ server and read by id, because the server must count before it can open anything
 | Addition | Source | Stored as | Rules field set | Owned lists | Backup | Export | Erase | The frozen app |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Date markers ("mark a date"), folding in chapter names | trends 22, 23 | `dateMarkers/{autoId}`, field envelope: `v`, `day`, `name`, optional `habit` | new block | added (see below) | under `more` (section 10) | a markers CSV | swept | never sees them; its backup, delete and export miss them |
-| A saved clean day, and "nothing to add" for yesterday | question 17; needs group A | `dayStates/{uid}_{day}`, field envelope: `v`, `clean` (habit ids or all), `via` | new block: the common set plus plaintext `day`; id must equal `{uid}_{day}`, as day notes | added (see below) | under `more` | a clean-days CSV | swept | same. A key in the day-note envelope was ruled out: the frozen app requires note text and drops unknown keys on reseal (`lib/data/day_note.dart`) |
-| Call it guesses in backup | insights 16; question 12 | `calls/{uid}_{week's Monday}`, field envelope | new block: the common set; id must start with the uid | added (see below) | under `more` | in the JSON | swept | keeps its own device-only file; the two do not meet |
+| A saved clean day, and "nothing to add" for yesterday | question 17 (Jack: "Save it"); needs group A | `dayStates/{uid}_{day}`, field envelope: `v`, `clean` (habit ids or all), `via` | new block: the common set plus plaintext `day`; id must equal `{uid}_{day}`, as day notes | added (see below) | under `more` | a clean-days CSV | swept | same. A key in the day-note envelope was ruled out: the frozen app requires note text and drops unknown keys on reseal (`lib/data/day_note.dart`) |
+| Call it guesses in backup | insights 16; question 12 (Jack: keep, with fixes) | `calls/{uid}_{week's Monday}`, field envelope | new block: the common set; id must start with the uid | added (see below) | under `more` | in the JSON | swept | keeps its own device-only file; the two do not meet |
 | The contract level, the one consent and its unticked areas, and profile answers that are not training's, food settings among them (buying level, weekly budget, supermarket; no `foodSettings` collection) | spine decision 2 and 3a decisions 6 and 8; merge "one profile, no Train gate" (rule 4) | `accountState/{uid}`: plaintext `level` (integer, may only rise), plaintext `consentVersion` and `consentAreas` (switches, not journal content, read by the server, which refuses a request needing an unticked area), file envelope for the rest | new block: the common set plus `level`, `consentVersion`, `consentAreas`; id must equal the uid; only the owner writes; update may change `sealed` and the consent fields and raise `level` | added (see below) | under `more`, **without** the consent: a restored account consents again | profile answers in the JSON | swept | ignores it; its coach switches stay in `coachState` |
 | New ways of logging (`loggedVia`) | logging pipeline | no new value at level 1: the frozen app drops an unknown value on reseal. The eight existing names are used | none | none | none | none | none | unaffected |
 | The one check-in's prompt kinds | merge "one check-in"; mood 10 | new `via` and `promptKind` values inside `moods`, which keeps unknown values. A withdrawn prompt writes nothing to the server; the phone's sealed prompt file keeps each prompt's drawn moment, odds and state (spine 3a, decision 3) | none | none | carried | moods CSV | swept | keeps them on reseal |
 | The whole-app conversation: text, cards, undo tokens, "what I read" and which tier answered | decisions 3 and 4; 3a decision 5 | `coachThread/{autoId}`, file envelope up to 16 KiB (budget worked in `coach-kit-and-actions.md` 5.1). Not `coachMessages`: the frozen app sends every text turn there to Claude. Only the weekly verdict's paragraph is still written to `coachMessages`, as today | new block, the common set; no change to the `coachMessages` block | added (see below) | under `more` | in the JSON | swept | never reads it; its inbox shows only its own turns |
-| The coach's daily allowance | `coach-brain.md`; 3a decision 8 | `allowances/{uid}`: plaintext `{day, used}`, written only by the server in a transaction | new block: owner `get` only; every client write refused, delete included (a client delete would reset its own allowance) | added to the server's constant only (see below) | not carried (it resets daily; inferred harmless) | none | a new `eraseAllowance` callable, run by the Swift erase after `keys/{uid}` and before the account is deleted, removes it with the Admin SDK; the server's sweep also id-scans `allowances` beside `summaries` (`functions/index.js` `cleanupIO` today scans `summaries` and `keys` by id), which only deletes once the orphan job does | never touches the path |
+| The coach's daily allowance | `coach-brain.md`; 3a decision 8 | `allowances/{uid}`: plaintext `{day, used}`, written only by the server in a transaction | new block: owner `get` only; every client write refused, delete included (a client delete would reset its own allowance) | added to the server's constant only (see below) | not carried (it resets daily; inferred harmless) | none | a new `eraseAllowance` callable, run by the Swift erase after `keys/{uid}` and before the account is deleted, removes it with the Admin SDK; the server's sweep also id-scans `allowances` beside `summaries` (`functions/index.js` `cleanupIO` today scans `summaries` and `keys` by id), which only counts, since the orphan job stays dry (Jack, 2026-12-17) | never touches the path |
 | Shopping lines added by hand, one person | food 11; 3a decision 8 | `shoppingLists/{uid}`, file envelope | new block: the common set; id must equal the uid | added (see below) | under `more` | in the JSON | swept | never reads it (inferred from `food-and-household.md`) |
 | Shopping lines added by hand, a household | food 11; 3a decision 8 | household shelf `settings/shopping`, sealed under the household key like the other shelves | a fourth allowed `settings` id in the household block, same member checks as `settings/food` | household shelves | carried as household shelves | member's copy in the JSON | removed with the household | never reads it; the frozen app keeps the three ids it knows (inferred from `food-and-household.md`) |
 | The level in a household summary | section 7 | a key inside the member's own summary envelope | none | none | carried as stored | member's own summary | removed on leave | ignores it |
@@ -310,10 +310,11 @@ Consequences that hold for every new collection, stated once:
   `OWNED_COLLECTIONS` in `functions/cleanup.js`, so that constant is left alone. The new collections go in a second
   server constant beside it and the sweep takes the union; the Swift table is checked against the union. The rule in
   `CLAUDE.md` becomes "the server's sweep is a superset of every client's list".
-- **The frozen app's delete account does not sweep them.** The Swift app's does, and the server's orphan job covers
-  an account deleted from the old app, once that job deletes.
-  **Waits on Jack:** whether the daily job that finds data left by erased accounts starts deleting (feature-map
-  question 2); until it does, a delete from the old app leaves these sealed documents behind.
+- **The frozen app's delete account does not sweep them.** The Swift app's does. The server's daily orphan job stays
+  dry (Jack, 2026-12-17: "Keep it dry"; `DELETE_ORPHANED_DATA` stays false; the job only counts), so an
+  account deleted from the old app leaves these sealed documents behind, unreadable without a key that was deleted
+  with it. The job's union of owned lists exists so its counts cover them; it removes nothing. The way to delete an
+  account fully is the Swift app's Delete account, and the account page says nothing more than that.
 - **The frozen app's "Start a new journal"** leaves them sealed under the abandoned key. The Swift app counts them as
   locked and offers to remove what can never open.
 - **Profile answers during coexistence.** Fields the frozen app reads from `trainingProfiles` (food answers, buying
@@ -324,11 +325,9 @@ Consequences that hold for every new collection, stated once:
   decision 8). In a household, the `settings/food` shelf stays their one source, as today. On retirement they fold
   into `accountState` for everyone.
 
-**Waits on Jack:** whether "Clean day" is saved (question 17). If not, `dayStates` is not added.
-**Waits on Jack:** whether Call it stays (question 12). If cut, `calls` is not added and the old device file is left.
-**Waits on Jack:** whether Calendar, Reminders, Places and photo history stay as inputs (question 10). If Places
-stays, visits are appended to a sealed device file as they arrive, which closes the lost-visit debt item (rule 7);
-they stay on the device and out of backup, as today.
+Calendar is the only extra source read (Jack, 2026-12-17: "Calendar only, for now"). It is read on the phone each
+time the engine runs and stores nothing. Reminders, Places and photo history are not read, so the store adds no visits
+file and the lost-visit debt item vanishes; the frozen app's own visits file is never opened by the Swift app.
 
 ## 9. Coexistence and cutover
 
@@ -408,15 +407,17 @@ key; reseal each document under this account's key at its new path; habits first
 digest ids; the renames inside moods, meals and the coach state; household shelves landing in the account's own
 collections; skip reasons counted and shown in words. It runs as an outbox intent and resumes after a quit. New
 collections restore with the same id rule; `dayStates`, `calls` and `shoppingLists` take the new uid in their ids,
-and habit ids inside the three journal collections (markers, day states, calls) are renamed. Guests cannot restore.
+and habit ids inside the three journal collections (markers, day states, calls) are renamed.
 
 **Export.** The same files. Each file and each photo is written to disk as it is produced and the share sheet is
 handed file URLs, so nothing large is held in memory (rule 7; the export-photos debt item). It reads from the server
 and fails offline rather than give a partial copy. It reports progress as events (collection, documents done,
 photos done) that the export page shows as one bar.
 
-**Waits on Jack:** whether the export's "vice" columns are renamed "habit" (question 14). Column names come from one
-table, so either answer is one edit.
+**Column names.** The Swift export names its columns "habit" where the frozen app's say "vice" (Jack, 2026-12-17:
+"Rename in the new app"), from one column table, with a note file and a JSON `note` key giving the old-to-new names
+(`history-and-settings.md` section 6.3). Only the export changes: stored field names, Firestore shapes, backup files
+and the frozen app's export keep "vice".
 
 **Erase.** Delete account keeps today's order and proofs: confirm with export offered, prove identity, leave every
 household (no key needed), delete every owned collection in pages, then `keys/{uid}`, then the account, then the
@@ -424,8 +425,12 @@ cache, outbox, sealed files and keychain item on this phone. Before deleting the
 Apple token (Apple requires it for an account made with Apple), and calls `eraseAllowance` after `keys/{uid}`. Offline it stops before removing anything. It runs as an
 intent, so a quit resumes rather than strands half an account.
 
-**Waits on Jack:** whether guest accounts exist in the rebuild (question 1). If they go, the Swift app builds no
-guest sign-in, expiry Need or guest sweep, but still opens an anonymous account the Flutter app made.
+**No guest accounts** (Jack, 2026-12-17). The Swift app builds no anonymous sign-in, no guest-expiry Need and no
+guest sweep. An anonymous Firebase session inherited from the frozen app at cutover is never used as a journal on its
+own: the first screen links Sign in with Apple or an email to it (same uid, nothing moves;
+`history-and-settings.md` section 9.1), and only then does the store open. "Start fresh instead" signs out; the
+guest's sealed documents stay on the server, which the dry orphan job counts and never deletes. The server's
+existing refusals of anonymous callers stay unchanged, since the frozen app still makes guests.
 
 ## 11. What leaves the device through the store
 
@@ -444,7 +449,7 @@ guest sign-in, expiry Need or guest sweep, but still opens an anonymous account 
 
 - **Honoured:** account 2, 5 (plus a confirm), 6, 8, 9, 10, 11, 12, 13, 15 and food 15 (one household, protocol
   unchanged), 19; trends 3 and 23; insights 16; mood 10 and 21. Logging 42 and account 20 wait for a Mac build
-  (decision 5), where the outbox replaces the quit-time wait. Claude 14 waits on the orphan-job question.
+  (decision 5), where the outbox replaces the quit-time wait. Claude 14: the orphan job stays dry (Jack, 2026-12-17).
 - **Overruled in part, account 7** ("the seal-in-place migration can be cut if no unsealed record remains").
   Production documents may not be read to check, so the step stays, silent, at first launch; only its Settings row
   goes.
@@ -489,7 +494,7 @@ guest sign-in, expiry Need or guest sweep, but still opens an anonymous account 
 - `insights-and-models.md`: owns the content of `calls` and of the device-only experiment file; the on-device query
   database (its section 2a) is a sealed device file built from the store's rows.
 - Sealed device files: the outbox, the check-in prompt file, `NeedState` (`today-and-needs.md` section 2), the
-  experiment file, `letters`, the visits file (section 9), the Insights report cache and the query database, and any
+  experiment file, `letters`, the Insights report cache and the query database, and any
   later one added here. Sign-out and erase
   delete all of them; a test lists the folder.
 - `food-and-household.md`: owns shelf content and the pairing pages; this section owns keys, wraps, invites, `rev`

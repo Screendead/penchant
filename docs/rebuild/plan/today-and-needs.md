@@ -10,20 +10,32 @@ trends, account and claude for the other area maps. "needs §3" is a section of 
 
 ## 1. What the person sees
 
-Opening Penchant lands on **Today**. From the top:
+Penchant follows Jack's design direction (spine section 1): one purpose per screen, generous negative space, detail
+one step away. The prototype (`prototype/index.html`, routes `#open/*` and `#today/*`) shows this section's shape.
 
-1. **Needs.** A short list of what the app needs from the person now. Each row is one sentence, one reason where the
-   reason is not obvious, and its answer in the row itself: chips, a stepper, a number field or one button. Most rows
-   are answered without leaving Today. Every row can be answered "nothing" or put away (rule 6).
-2. **The strip.** At most one line: the most useful fact today. It asks nothing and cannot be ticked. When there is no
-   fact worth a line, there is no strip.
-3. **The day.** The Day Dial, the habit tiles, the day's meals and protein, and the day's session.
+**Opening with two or more Needs** starts the **walk-through**: a full-window cover, "3 things today", with `Start`
+and a quiet "Not now"; then one Need per page, Closing first, each a flow page (`themes-and-design.md` 4a); then it
+lands on a quiet Today in the "Nothing needed" state. A Need that takes two inputs (the check-in: urge, then mood) is
+two pages under one progress step. Put off, the walk-through leaves one card on Today, "3 things today" with `Start`;
+never a list.
 
-When Needs is empty it does not vanish. It becomes one quiet line that says what is scheduled next: "Nothing needed.
-A check-in will come before 21:00. Session at 18:00." That line is the promise in the spine: once the list is empty,
-nothing the person cares about will be missed. It never praises (logging 50).
+**Opening with one Need** shows it in place on Today as one card with one primary and a quiet "Not this one". It is
+answered in the card only if it has two answers or fewer; otherwise the primary opens its page.
 
-Under every place sits the same bar: the places, the **coach bar** ("Ask or tell your coach") and the **Log** button.
+**Today** then shows at most four things, top to bottom:
+
+1. **The Need slot.** The one card, or one quiet line that says what is scheduled next: "Nothing needed. A check-in
+   will come before 21:00. Session at 18:00." That line is the spine's promise: once nothing is needed, nothing the
+   person cares about will be missed. It never praises (logging 50).
+2. **The Day Dial.** A tap opens **The day** (section 4).
+3. **The habit rows.** Full-width: mark, name, the day's count, +1. No tile grid, sparkline or unit text.
+4. **The strip.** At most one line, the most useful fact today, shown only when no Need card is. It asks nothing.
+
+Every row of the Need table (section 2) is a page of the walk-through, and its "Answered inline by" column is that
+page's content. A page whose answer is a choice has no primary: tapping the answer advances.
+
+Settings opens from a small round button at Today's top right. There is no day-switcher on Today; other days are
+reached through The day and History.
 
 ### The most important second of the day: 07:00, three times
 
@@ -33,16 +45,16 @@ These three screens are fixtures for the engine's tests. Each uses only what the
 
 | Part | Shows |
 | --- | --- |
-| Needs | One row: "Log your first one." with `+1 Coffee`, `+1 Wine`, `Something else`. Nothing else: no key, no Health, no check-in offer, no training prompt (logging 3, logging 45; [zoe](../../uat/2026-12-17/zoe.md)). |
+| Need slot | One card in place: "Log your first one." with `+1 Coffee` primary and the Log chooser one tap away. Nothing else: no key, no Health, no check-in offer, no training prompt (logging 3, logging 45; [zoe](../../uat/2026-12-17/zoe.md)). |
 | Strip | Absent: nothing is logged, so there is nothing to count yet. |
-| The day | The dial, empty, its hand at 07:00, with the kept words "A clear day so far" (logging 17). Two tiles at 0, each with a +1. No meals line and no session, because neither was chosen. |
+| The day | The dial, empty, its hand at 07:00, with the kept words "A clear day so far" (logging 17). Two habit rows at 0, each with a +1. |
 | Bar | Today, History, the coach bar, Log. No Training or Food tab. |
 
-After the first log the row is replaced, the same day, by the one consent: "Let your coach read your journal?" with
-`Yes`, `Choose what` and `No` (decision 2). Nothing else is asked on day 1.
+The one consent was asked in first run (`logging-and-inputs.md` section 1a), so nothing else is asked on day 1. A
+person who chose "Not now" there is not asked again by Today (decision 17).
 
 **The first week.** Set-up rows come one at a time, and a new one no sooner than the day after the last was answered
-or put away. The order: the consent (day 1, after the first log); "Verify your email" if the consent was given;
+or put away. The order: "Verify your email" if the consent was given in first run;
 "Start check-ins" on day 3, or the moment the person asks something that needs them; "Connect Health" when a model or
 the plan first waits for it; the recovery key on day 7. Until day 14 the strip counts toward the first patterns
 (section 3, rank 7). Nothing in the first week notifies unless the person said yes to a check-in or a session time.
@@ -52,25 +64,27 @@ past nights. Recovery key not yet saved.
 
 | Part | Shows |
 | --- | --- |
-| Needs | 1. "How do you feel this morning?" with the plan's answers as chips (asked 12 to 48 hours after a session). 2. "Today: run-walk, 25 min, 18:00" with `Start`, `Mark done`, `Not today`. 3. "Save your recovery key. It is the only way back in if you lose this phone." with `Save it` and `Later` (shown from 7 days after the first entry). |
+| Walk-through | Cover "2 things today", then 1. "How do you feel this morning?", the plan's answers as one-tap choices (asked 12 to 48 hours after a session). 2. "Save your recovery key. It is the only way back in if you lose this phone." with `Save it` and `Later` (shown from 7 days after the first entry). Lands on "Nothing needed. Session at 18:00." |
 | Strip | "Last night: sleeping heart rate 4 above your usual." Possible on day 10 only because Health already holds 14 of the last 28 nights. Without that history: "Patterns need 14 days with a check-in. You have 6.", a count against a threshold, never a finding (rule 11). |
-| The day | The dial with the session marked in ink on the rim at 18:00, and the tiles. |
+| Today | The dial with the session marked in ink on the rim at 18:00, and the habit rows. |
 
 Not on this screen, and why: no check-in row, because the window opens at 09:00 and a check-in is a Need only inside
-its 60 minutes; no heavy-day question, because that test needs a habit 30 days old and 10 use days (needs §1).
+its 60 minutes; no heavy-day question, because that test needs a habit 30 days old and 10 use days (needs §1). No
+session page: a session timed later today is the "next" line and its mark on the dial, and becomes a Need (a card with
+`Start`) only from an hour before its time; it replaces the old Start, Mark done, Not today row at 07:00. **Waits on
+Jack:** whether a session later today belongs in the morning walk-through (the lean: no, it is the "next" line). The prototype's clock is 09:12; at 07:00 this fixture holds the two pages above.
 
 **Day 100, a Monday.** Habits, Training, Food. Coach consent given. Sunday was a heavy day.
 
 | Part | Shows |
 | --- | --- |
-| Needs | In the engine's order, three rows. Today tier: 1. "Today: lower body, 40 min, 07:30" with `Start`. 2. "Weigh-in" with last week's figure filled in and `Skip this week`. Catch-up tier: 3. "Anything different about yesterday?" with a text field and `Nothing different`. The monthly backup is due too, but a set-up row shows only when fewer than three rows do; it comes on a lighter day. The strip and the top of the dial stay on screen on the smallest phone iOS 26 supports (a test asserts it). |
-| Strip | Monday morning: "Your week is ready" (with the guessing game inside it, if it stays), which opens the weekly card; the coach's Monday message carries the same card. Otherwise "Wine: 1.8 a day this month, up from 1.4." |
-| The day | Dial, tiles. "Tonight: salmon traybake" joins Needs at 16:00, not at 07:00. |
+| Walk-through | Cover "3 things today", then in the engine's order: 1. "Today: lower body, 40 min, 07:30" with `Start` (within the hour). 2. "Weigh-in", a large stepper on last week's figure, `Skip this week` as the quiet secondary. 3. "Anything different about yesterday?", a text field and `Nothing different`. Call it's guess is due too; it is a page of the Monday card's flow, opened from the strip. The monthly backup waits for a lighter day: set-up Needs join a walk-through only when it holds fewer than three. |
+| Strip | Monday morning: "Your week is ready", which opens the weekly card (with last week's Call it score on it); the coach's Monday message carries the same card. Otherwise "Wine: 1.8 a day this month, up from 1.4." |
+| Today | Dial, habit rows. "Tonight: salmon traybake" is the "next" line, and a Need card from 16:00. |
 
-**Waits on Jack:** whether Penchant may show a plain comparison such as "a bit above your usual" (question 5). If no,
-the day-100 strip falls back to the last-night line or a new finding, and is often absent.
-
-**Waits on Jack:** whether "Call it" stays (question 12). If cut, the guess and its scoring inside "Your week" go.
+Plain comparisons such as "a bit above your usual" are allowed (Jack, 2026-12-17), so the day-100 strip's comparison
+line is the usual fallback once the weekly card is opened. Call it stays (Jack, 2026-12-17): its guess and its score
+are pages of the Monday card's flow (`insights-and-models.md` section 8).
 
 ## 2. The Needs engine (seam 3)
 
@@ -123,27 +137,28 @@ Watch gets its list from the phone, and a device file adds no field or collectio
 day note, a weight, feedback, a kept commitment) go to the store as today and sync. When a Swift Mac build exists,
 `NeedState` moves to an optional synced document; that is `data-sync-and-sealing.md`'s to add then.
 
-**Waits on Jack:** whether "Clean day" is saved (question 17). If yes, "Nothing to add" on yesterday's gaps runs
-`day.markClean`, which writes a `dayStates/{uid}_{day}` document (`data-sync-and-sealing.md` section 8; never a field
-on `dayNotes`), so the models can tell a day with none from a day not logged. If no, it only puts the row
-away in `NeedState` and forgotten days keep reading as zero.
+"Clean day" is saved (Jack, 2026-12-17: "Save it"): "Nothing to add" on yesterday's gaps runs `day.markClean`, which
+writes a `dayStates/{uid}_{day}` document (`data-sync-and-sealing.md` section 8; never a field on `dayNotes`) naming
+the habits the row covered, so the models can tell a day with none from a day not logged. It is data, so it syncs; the
+row itself goes because the day now has an answer, not through `NeedState`.
 
 ### Order, and how much shows
 
 Rows sort by tier, then by soonest `expires`, then by a fixed order of kinds. The tier is "what is lost if this is
 missed, and how soon", taken from the "Lost if missed" column of `what-the-app-needs.md`.
 
-| Tier | Meaning | Shown on Today |
+| Tier | Meaning | In the walk-through |
 | --- | --- | --- |
-| **Closing** | Inside a window that shuts within a day, and the answer is lost for good after it. | All, even past the cap. |
-| **Today** | Belongs to today by plan or by the person's own schedule. | Within the cap, after Closing. |
-| **Catch-up** | About a day already past, or open all week; still fixable. | Within the cap. |
-| **Set-up** | One-off or slow: permissions, the key, the consent, backups. | One at a time, oldest first, only when fewer than three rows show. |
+| **Closing** | Inside a window that shuts within a day, and the answer is lost for good after it. | First, always. |
+| **Today** | Belongs to today by plan or by the person's own schedule. | After Closing. |
+| **Catch-up** | About a day already past, or open all week; still fixable. | After Today. |
+| **Set-up** | One-off or slow: permissions, the key, the consent, backups. | One at a time, oldest first, only when fewer than three pages show. |
 
-**At most three rows show on open**; the rest fold under "N more", one tap. Closing rows come first, then Today,
-then Catch-up. The one exception: every Closing row shows even past three, because its answer is lost within the
-hour (in practice at most two at once, a check-in and "Still there?"; inferred). A new person never opens to a wall
-of rows, and the day stays partly in view. The journal key waiting on a new device is a full-screen gate, not a row.
+**The walk-through holds every Closing Need and up to three in all**; the rest wait for the next open or for "N
+more" on its last page (one tap, the same pages). A Closing Need is never cut, because its answer is lost within the
+hour (in practice at most two at once, a check-in and "Still there?"; inferred). Today itself never lists Needs: it
+shows the walk-through's card, one Need's card, or "Nothing needed". The journal key waiting on a new device is a
+full-screen gate before any of this.
 Only things the app needs in order to work, or the person scheduled, are Needs; news (the weekly card, the year, a
 new finding) is the strip's.
 
@@ -160,7 +175,7 @@ needs Claude), and Settings always holds the switch.
 | Need (kind) | Source | Appears, leaves | Answered inline by | Notifies | Rows honoured |
 | --- | --- | --- | --- | --- | --- |
 | **Closing** | | | | | |
-| Check-in | The check-in schedule (`logging-and-inputs.md`) | At its drawn moment; leaves after 60 minutes | 0 to 5 chips, then the feeling wheel in the row | Yes: the check-in | logging 26, mood 9 (overruled in part, section 8), needs §2 |
+| Check-in | The check-in schedule (`logging-and-inputs.md`) | At its drawn moment; leaves after 60 minutes | Two pages under one step: 0 to 5, then the feeling wheel | Yes: the check-in | logging 26, mood 9 (overruled in part, section 8), needs §2 |
 | Urge follow-up, "Still there?" | An urge logged 15 minutes ago | 15 minutes after the urge; leaves at the day's end | `Passed`, `Still there`, `Had one` | If accepted at the first urge | logging 25 |
 | Next-morning check | A session done 12 to 48 hours ago | From 12 hours after; leaves at 48 | The plan's answers as chips, `Fine` first | Yes, once, 09:00 | training 15, 27; merge table |
 | Session feedback | A session finished, no feedback | From the session's end; leaves at 48 hours | `Nothing to report`, or `Say more` for the short form | No | training 15; rule 6 (feedback can say nothing) |
@@ -169,7 +184,7 @@ needs Claude), and Settings always holds the switch.
 | The coach asked | A coach check-in that came due | From its time until answered or the next one | The coach's quick replies, or `Open` | Yes, at the time the person agreed | training 27 |
 | **Today** | | | | | |
 | Where are you starting from? | A plan with no placement | Until answered | A picker of the starting levels | No | needs §3; UAT theme 10 |
-| Today's session | The plan, or the coach (a walk it set counts) | The session's day; leaves when done, logged or declined | `Start`, `Mark done`, `Not today`; shows the readiness reason ("Eased: short sleep") | At the training time, if wanted | logging 45, training 3, 4; [bev-2](../../uat/2026-12-17/bev-2.md) |
+| Today's session | The plan, or the coach (a walk it set counts) | From an hour before its time (all day for an untimed one); leaves when done, logged or declined. Before that it is the "next" line | `Start` primary, `Not today` quiet; `Mark done` on the session's page; shows the readiness reason ("Eased: short sleep") | At the training time, if wanted | logging 45, training 3, 4; [bev-2](../../uat/2026-12-17/bev-2.md) |
 | Owed session | A missed session still owed | Until made up or written off | `Do it today`, `Write it off` | No | training 4 |
 | Experiment rule | A running experiment, on a rule day | The rule day | `Got it`; the day's entries decide kept or missed, as today | If asked for at the start | insights 12 |
 | Tonight | A meal plan with a dinner today | 16:00 to the day's end (16:00 is my choice, inferred) | `I had this`, `Had something else`; who cooks, for households; "Use first: spinach" | No | food 16, 10, 8 (overrules logging 47) |
@@ -179,21 +194,22 @@ needs Claude), and Settings always holds the switch.
 | **Catch-up** | | | | | |
 | Yesterday's gaps | A habit logged on 5 of the last 7 days has nothing yesterday, or nothing at all was logged (rule is mine, inferred; `insights-and-models.md` may replace it) | The next morning until that day ends; two or more empty days join one row | `+1` chips dated yesterday, `Type or say it`, `Nothing to add` | No | needs group A; logging 34; [maya](../../uat/2026-12-17/maya.md) |
 | Anything different about yesterday? | The heavy-day test, unchanged | The next open after a heavy day, for 2 days | A text field that saves a day note, `Nothing different` | No | logging 29, 30 |
+| Guess this week (Call it) | `callItOpen(week)` from the engine (`insights-and-models.md` section 8) | The first open on or after Monday, until a guess is made or Sunday ends; `Not this week` puts it away | A page of the Monday card's flow, one habit per page, low and high (`callIt.guess`); the first week shows the practice score from past weeks at once | No | insights 16 (Jack: kept with fixes) |
 | Refused changes | Writes the server refused | Until fixed or dismissed | `Fix`, `Dismiss`, per change | No | account 13, logging 49 |
 | **Set-up** | | | | | |
 | Log your first one | No entry yet | Until the first entry | `+1` per chosen habit, `Something else` | No | logging 3 |
-| Let your coach read your journal | Consent never answered, first entry made | Once; after `No` the app never raises it, and the thread shows the consent card only when the person asks something that needs Claude (`coach-brain.md` section 9) | `Yes`, `Choose what`, `No` | No | claude 1; decision 2 |
+| Let your coach read your journal | Asked once, as a page of first run (`logging-and-inputs.md` 1a), never as a Today Need | After `Not now` the app never raises it; the thread shows the consent card only when the person asks something that needs Claude (`coach-brain.md` section 9) | `Yes, read what I keep`, `Choose what`, `Not now` | No | claude 1; decision 2 |
 | Let your coach run your plan? | Training on, consent given, never answered | Once | `Yes`, `No`, with one line on what changes | No | needs §3 |
 | Verify your email | Consent given, email unverified | Until verified | `Send the link again` | No | needs §6 |
 | Start check-ins | A model is waiting for them, or the person asked a question that needs them | Once; `No thanks` ends it | `Start` (then the system's permission sheet), `No thanks`, with the reason in one line | No | logging 26, mood 9; [tom](../../uat/2026-12-17/tom.md), [marcus](../../uat/2026-12-17/marcus.md) |
 | Connect Health | A model or the plan is waiting for sleep or heart data | Once per reason; `Don't ask` ends it | `Connect`, `Not now`, `Don't ask`; shows "Connected" at once | No | insights 2; [sam](../../uat/2026-12-17/sam.md) |
+| Connect your calendar | A pattern or the coach waits for calendar busy times (Calendar is the one extra source, Jack, 2026-12-17) | Once per reason; `Don't ask` ends it | `Connect` (`source.connect`, then the system sheet), `Not now`, `Don't ask` | No | insights 10 |
 | Allow new Health data | The app can read types it could not before | Once per version of the list | `Allow`, `Not now` | No | needs §4 |
 | Save your recovery key | 7 days after the first entry, or before the first backup | Until saved; `Later` puts it away for 7 days | `Save it` | No | account 9 |
 | Save a backup | The key saved a month ago; then monthly | That month | `Save one`, `Not this month` | No, never | needs §6 |
 | Sessions on your Apple Watch? | Training on and a Watch paired | Once | `Allow`, `No` | No | training 12, account 21; [dan](../../uat/2026-12-17/dan.md) |
 | Anything changed? | 8 weeks since the profile's answers, or the coach marked some out of date | Once per cycle | `Nothing's changed`, `Update` | No | training 23 |
 | When you miss a session, should you owe it? | The first missed session, training on, never answered (`training.md`, closing days) | Once | `Owe it`, `Let it go` (`intake.answer`) | No | training 4 |
-| Guest journal expiring | A guest account at day 20 | Until an account is linked; in the last 3 days it moves to Closing and cannot be put away | `Keep this journal` | No | logging 20 |
 | Reminders are off for Penchant | Something the person turned on needs notifications and the phone refuses them | Once | `Open iPhone Settings`, `Leave them off` | No | [pat](../../uat/2026-12-17/pat.md), [bev](../../uat/2026-12-17/bev.md) |
 
 One row of needs group A has no Need: "Share more with your coach?" (the coach's Health wording). Under the one
@@ -204,22 +220,23 @@ A Need kind ships with its inline answer and its source, or it is not in that mi
 Needs exist only for people who chose those areas; no Need outside training reads the training profile, and the
 engine's tests run every other kind with no profile at all (rule 4).
 
-**Waits on Jack:** whether the coach's weekly grade and the weekly guess wait for the next open instead of closing
-after one day (question 18). Written on the lean: "Your week" waits on the strip until opened and the guess inside it
-stays open all week. If the one-day window stays, the strip line and the guess last Monday only; neither becomes a
-Need.
+**Weekly windows wait for the next open** (Jack, 2026-12-17). "Your week" waits on the strip from the first open after
+Sunday 17:00 until opened or replaced by the next week's; the coach's grade is written on that open; the guess row
+stays open all week and a week with no open is skipped, never scored as a miss (`insights-and-models.md` section 7).
 
-**Waits on Jack:** whether moods a person logs themselves count (question 13). If they do, the check-in row no longer
-has to leave after 60 minutes, and "Start check-ins" is offered less urgently.
+**Self-logged moods count, adjusted** (Jack, 2026-12-17). The check-in row still leaves after 60 minutes, because a
+drawn moment counts best within the hour; a later answer is kept and counts as a self-logged mood. "Start check-ins"
+is still offered where a model waits, but a person who logs moods themselves is told what their own moods already give
+("Your 23 moods count; check-ins make the answer firmer").
 
-**Waits on Jack:** whether guest accounts exist (question 1). If dropped, the guest row goes.
+**No guest accounts** (Jack, 2026-12-17): there is no guest-expiry row.
 
-**Waits on Jack:** whether Calendar, Reminders, Places and photo history stay inputs (question 10). Each one kept
-gets a set-up row shaped like "Connect Health", shown only when a model waits for it. Written on the lean: none.
+**Calendar is the only extra source** (Jack, 2026-12-17: "Calendar only, for now"). It gets a set-up row shaped like
+"Connect Health", "Connect your calendar", shown only when a pattern or the coach waits for it, once per reason;
+`Don't ask` ends it. Reminders, Places and photo history are not read and have no row.
 
-**Waits on Jack:** whether the daily "Anything to add to today?" notification stays (question 4). Written on the
-lean: it goes, and "Yesterday's gaps" replaces it. The logging owner leaned the other way (logging 27); if it stays,
-it is one more opt-in row in section 6 and counts toward the daily ceiling.
+**No evening "Anything to add to today?" notification** (Jack, 2026-12-17: "Drop it"). "Yesterday's gaps" replaces it
+the next morning.
 
 ## 3. The strip
 
@@ -231,7 +248,7 @@ computes a figure itself (rule 1), and a tap opens the place that explains it.
 | 1 | "3 entries waiting to send" or "Offline" | Only while writes are waiting or failed | The sync detail | trends 3 (overruled: strip, not the list) |
 | 2 | Last night against the usual, joined with readiness | Mornings until noon, with 14 of the last 28 nights in Health | Patterns | logging 22, insights 5 |
 | 3 | A new finding, or one no longer clear | Once, until seen | That finding | insights 1 |
-| 3b | "Your week is ready" (with Call it's guess inside, if it stays) | Monday until opened | The weekly card | insights 15, 16 (moved from Needs: news, not something the app needs) |
+| 3b | "Your week is ready" | From the first open after Sunday 17:00 until opened or replaced by the next week's | The weekly card | insights 15 (moved from Needs: news, not something the app needs; Call it's guess is a Need row instead) |
 | 4 | The plain comparison ("Wine: 1.8 a day this month, up from 1.4") | When it differs from usual | The habit's page | trends 9 |
 | 5 | What's still in you at bedtime | After noon on a day with caffeine or alcohol logged | The 24-hour view (`history-and-settings.md` 5a) | logging 48 |
 | 6 | "Your 2026 is ready" | 1 December to 15 January | The year | insights 17, trends 21 (overruled: strip, not the list) |
@@ -240,36 +257,31 @@ computes a figure itself (rule 1), and a tap opens the place that explains it.
 Rank 7 is the first-week state of the strip. It gives counts against thresholds the models already use; it claims
 nothing (rule 11). Thresholds are read from the models, never typed into copy (rule 1).
 
-**Waits on Jack:** whether Insights may show plain descriptions with no test behind them (question 11). If yes, a
-labelled description may take rank 4 when no tested comparison exists. If no, rank 4 is tested comparisons only.
+Insights shows plain descriptions with no test behind them, labelled "Description, not a finding" (Jack,
+2026-12-17; `insights-and-models.md` section 4a). The plain comparison at rank 4 is itself one of these; when a habit
+has nothing above its usual band, a labelled description from the catalogue may take rank 4 instead, at most once a
+day and never marked "New".
 
 ## 4. The day
 
-- **Day navigation** (logging 18, Keep). Arrows, a sideways swipe, and a date that looks tappable and opens the
-  calendar. No future days. While another day is shown, Needs and the strip fold to one line ("Back to today. 2
-  things waiting"), because Needs are about now. The Log fan and the amount sheet start on the day being shown, and
-  the confirmation names it (logging 10, 11; [maya](../../uat/2026-12-17/maya.md)).
-- **The Day Dial** (logging 23, Improve; logging 24 and mood 6). The 24-hour face stays Penchant's face. Time labels
-  group when beads are close. Meals and sessions sit on the rim in ink; colour means habits only. Mood petals sit
-  outside the rim, and the centre line says a mood counted. The screen-reader summary and the reduce-motion fade stay.
-  Drawing belongs to `themes-and-design.md`; geometry rules to `logging-and-inputs.md`.
-- **Habit tiles** (logging 19, Improve; logging 43). Each tile shows today's total, the person's line if set, a small
-  7-day spark, and a visible +1. A tap on the tile opens the **habit page**: the day's entries, log and urge
-  buttons, "Start a night out" (logging 31), the habit's trend and its whole history. The tile flashes on a log.
-- **Meals** (logging 44, food 5). One line: the day's meals, energy and protein. A tap opens the full nutrient day in
-  Food. Absent when Food was not chosen or nothing is logged.
-- **The session.** On a training day it is a Need at the top and a mark on the dial; once done it stays in the day as
-  one line with its length, which opens the session's record. There is no separate session card and no "Add a
-  training plan" prompt (logging 45, Merge).
-- **Day note** (logging 30, Improve). "Add a note about this day" is always present under the tiles, on any day.
+**The day** is one page, opened by a tap on the Day Dial. Everything Today no longer carries lives here, one step
+away. It is pushed inside Today, so the bar stays live.
+
+- **Day navigation** (logging 18, Keep). Arrows, a sideways swipe, and a date that opens the calendar. No future
+  days. Log opened from here starts on the day shown, and the confirmation names it (logging 10, 11;
+  [maya](../../uat/2026-12-17/maya.md)).
+- **The Day Dial** (logging 23, Improve; logging 24 and mood 6), large. The 24-hour face stays Penchant's face. Time
+  labels group when beads are close. Meals and sessions sit on the rim in ink; colour means habits only. Mood petals
+  sit outside the rim, and the centre line says a mood counted. The screen-reader summary and the reduce-motion fade
+  stay. Drawing belongs to `themes-and-design.md`; geometry rules to `logging-and-inputs.md`.
+- **The day's entries**, each opening its edit flow, then **meals** with energy and protein (logging 44, food 5;
+  absent when Food was not chosen), then **the session** with its length once done (logging 45, Merge: no separate
+  session card, no "Add a training plan" prompt), then **"Add a note about this day"** (logging 30, Improve).
+- **On Today**, the session and tonight's dinner appear only as the "next" line or as a Need card. Habit rows show
+  the day's count and a +1 (Jack, 2026-12-17: "Yes, a +1 on each tile"); a tap elsewhere on the row opens the
+  habit's page, where "3 urges this week, 2 passed" sits beside the total with no praise word.
 - **The Trends strip at the foot of Today goes** (logging 46 and trends 9, form changed; section 8). Its job is done
-  by each tile's spark, the strip's comparison line and the labelled History place.
-
-**Waits on Jack:** whether a tile may carry a visible +1 that logs one (question 6). If no, the +1 leaves the tile
-and stays on the habit page and in the Log fan; day 1's first-log row still has its own +1 chips.
-
-**Waits on Jack:** whether resisted urges are shown back (question 5). If yes, the habit page shows the count of
-urges passed beside the total. Today's tiles show totals only either way.
+  by the strip's comparison line and the labelled History place.
 
 ## 5. Navigation and places
 
@@ -280,25 +292,27 @@ One bar on every place: up to four tabs, then the coach bar and the Log button a
 - **Today** and **History**: everyone.
 - **Training** and **Food**: only people who chose them.
 - **The coach bar**: a one-line field, "Ask or tell your coach", always above the tabs.
-- **Log**: one round button at the bar's trailing edge; it opens the Log fan.
+- **Log**: one round button at the bar's trailing edge; it opens the full-window Log chooser
+  (`logging-and-inputs.md` section 1).
 
 A person with habits only has two tabs, and never sees a training or food surface they did not ask for (rule 4;
 [zoe](../../uat/2026-12-17/zoe.md)). Areas are added from Settings or by asking the coach, and the tab appears then.
 
-**The Coach is not a tab.** Tapping the coach bar raises the conversation over wherever the person is, keeping that
-place and its scroll underneath. Its composer carries the Log button and "type or say it", so logging stays one tap
-away inside it. A card's link closes the conversation and opens the named route. This makes the Coach the front door
-without making it look like a training tab (UAT theme 2; trends 1).
+**Where the Coach sits waits on Jack** (new question 1 below holds the three options the prototype shows). The
+lean, designed here: the Coach is not a tab. Tapping the coach field raises the conversation over wherever
+the person is, keeping that place underneath, with a close chevron. Its composer carries Log and "type or say it". A
+card's link closes the conversation and opens the named route (UAT theme 2; trends 1).
 
 **How it is built.** One custom bar in every theme, drawn by the design system (`themes-and-design.md`), over a
 plain `TabView` whose own bar is hidden (spine 3a, decision 10). It does not use the iOS 26 tab view bottom accessory,
 which Apple's developer forums report misbehaving across 26.0 and 26.1 (visibility that cannot be controlled, an
 empty gap when hidden). The bar is still seen working on Jack's iPhone before anything is built on it (rule 10).
 
-### Sheets and pages
+### Flows and pages
 
-- **Sheets are for one short task**: the amount sheet, the urge sheet, the mood wheel, a picker, a Need's longer
-  form. A sheet never holds something to browse.
+- **A task is a flow** (`themes-and-design.md` 4a): logging, the check-in, a Need's page, set-up, consent. It takes
+  the whole window, one question per page, and holds nothing to browse. There are no sheets of controls; a sheet is
+  kept only for a system picker and the share sheet.
 - **Everything browsable is a page pushed inside its place**, so the bar stays live above it. Trends becomes a page
   in History, not a sheet over Today; the dead tab bar four testers hit cannot occur (UAT theme 9).
 - **Each place keeps its own stack and scroll** (trends 1). Selecting the tab already shown returns to its root.
@@ -313,11 +327,11 @@ empty gap when hidden). The bar is still seen working on Jack's iPhone before an
 
 | Place | Root | Inside |
 | --- | --- | --- |
-| Today | Needs, strip, the day | Habit page; the day note; a Need's form |
-| History | A search field at the top (trends 24), then Trends, Patterns, Journal, Look back, Report and export | Each habit's page; a finding; an experiment; a day opened from a chart; the year and the Letter |
+| Today | The Need slot, the dial, habit rows, the strip | The day; a habit's page; a Need's flow; the walk-through |
+| History | Trends, one habit at a time, then rows: Patterns, Journal (search at its top, trends 24), Look back, Report and export | Each habit's page; a finding; an experiment; a day opened from a chart; the year and the Letter |
 | Training | This week's plan | The player; progress; a session's record; the profile |
 | Food | Today's nutrient day | Foods; kitchen; the week's meals; shopping; when you eat; weight; household |
-| Settings | Opened from the person button at the top of Today; one page | Account; Habits; Reminders; Coach and privacy (the consent, "What leaves the device"); Training; Food; Appearance; App lock; About |
+| Settings | Opened from the small round button at Today's top right; one page of eight rows | `history-and-settings.md` 7.1 |
 
 The logo menu is gone (trends 2, Drop): every item it held has a labelled home above. Settings is not a tab, because
 it is visited rarely and every non-security setting can also be changed by asking the coach (trends 4, account 16). Wide
@@ -343,8 +357,8 @@ moment. Everything else waits in Needs for the next open.
 | Weigh-in | The person asked to be told | Only if asked (off by default) | Their weekday, 08:00 | 1 a week |
 
 Gone: weekly review ready (now Monday's strip line), and, each replaced by a Need on the next open, the heavy-day prompt, the intake re-ask, the
-coach's 48-hour "gone quiet" notice, the default weigh-in reminder, the guest-expiry sheet, and (on the lean) the
-daily reminder. A backup is never a notification.
+coach's 48-hour "gone quiet" notice and the default weigh-in reminder. Gone outright: the guest-expiry sheet (no
+guests) and the evening "Anything to add to today?" reminder (Jack, 2026-12-17: dropped). A backup is never a notification.
 
 ### Rules that hold for every one
 
@@ -419,16 +433,16 @@ its buttons, and the run is recorded (rule 10; the debt item on notification tap
 falls to 4 and accepting check-ins starts at once a day, rising to three only when a model says it needs them and the
 person agrees.
 
-**Waits on Jack:** whether training keeps its standing score (question 7). It changes only words: an owed-session
-row says what the miss costs in standing if the number stays, and says only "owed" if it goes.
+Training has no standing score (Jack, 2026-12-17), so an owed-session row says only "Owed" and offers its two
+answers, never a cost.
 
 ## 7. How the coach reads the same list
 
 The coach has no list of its own. It reads `NeedsResult`.
 
 - **Phone tier** (decision 4). "What do you need from me?", "what's next?", "anything due?" are answered on the phone
-  with a Needs card: the same row components as Today (seam 5), each answerable in the card through the same actions.
-  Answering there ticks the row on Today, because both read one store.
+  with one calm card, "3 things today" and `Start`, which runs the same walk-through as Today (seam 5). Answering
+  there clears it on Today, because both read one store.
 - **Claude tier.** Each request carries a short summary of open Needs: kind, tier, when it expires, and the action
   ids it offers. The words stay on the phone; the server knows the fixed vocabulary of kinds.
 - **What leaves the device.** Only that summary, only on a request the person sent, and only for areas ticked on the
@@ -470,7 +484,10 @@ with Needs for the first second:
 | training 27: the 48-hour quiet notice stays while the coach runs the plan | Dropped | It serves no model (merge table). |
 | logging 26: an hourly check-in choice | Off, 1 or 3 a day | It cannot fit the daily ceiling or the pending limit, and the register finds it over-reports. |
 | training 21: a slow reply can notify when ready | A ninth kind only if M0 proves a local post works | Every notification here is local; no remote push. Otherwise the reply waits as a strip line (spine 3a, decision 7). |
-| logging 46, trends 9 and 10: the Trends strip at Today's foot, Trends as a sheet | Tile sparks, the strip's comparison line, Trends as a History page | Kept in substance. Found "by chance" by one tester, and the sheet killed the tab bar for four. |
+| logging 18: day navigation on Today | On The day, one tap on the dial | Jack's design direction (spine section 1): Today shows what matters now; other days are one step away. |
+| logging 19: tiles with a spark and the person's line | Full-width habit rows: mark, name, count, +1 | Same direction: no tile grid; the trend and the line are on the habit's page. |
+| logging 44 and 30: the meals line and the day note on Today | On The day | Same direction: detail one step away. |
+| logging 46, trends 9 and 10: the Trends strip at Today's foot, Trends as a sheet | The strip's comparison line, Trends as a History page | Kept in substance. Found "by chance" by one tester, and the sheet killed the tab bar for four. |
 
 ## Seams I assumed
 
@@ -484,28 +501,30 @@ with Needs for the first second:
   plain comparison, body load at bedtime and each model's threshold and progress. It confirms or replaces two rules
   of mine: what counts as a gap yesterday. The late-night window to 05:00 ("last night") is the engine DayModel's rule
   (spine 3a, decision 4).
-- **Logging** (`logging-and-inputs.md`): the check-in's content and schedule (off, 1 or 3 a day), the Log fan, the amount
-  sheet opening on the shown day, the dial's geometry, and first run (logging 1 and 2), which asks what the person
-  wants to keep and so sets the tabs and which Needs can exist.
+- **Logging** (`logging-and-inputs.md`): the check-in's content and schedule (off, 1 or 3 a day), the Log chooser, the logging flows
+  opening on the shown day, the dial's geometry, and first run (logging 1 and 2), which asks what the person wants to
+  keep and so sets the tabs and which Needs can exist, and holds the one consent.
 - **Coach pipeline** (`coach-brain.md`): requests carry the Needs summary filtered by consent area; the phone tier
   recognises the "what's next" family; the consent's areas match `ConsentArea`.
 - **Watch and system** (`watch-and-system.md`): the session's state outside the view tree; the "next on your list"
   widget (training 19) and the Watch show the first Need's discreet words from a file the phone writes; a paired
   Watch is a `DeviceFacts` field.
-- **Design** (`themes-and-design.md`): the Need row, the strip line and the bar are kit components in Terminal and
+- **Design** (`themes-and-design.md`): the walk-through, the Need card, the strip line and the bar are kit components in Terminal and
   Neon, tested at the largest text size.
 - **The spine.** Not broken, with one reading to confirm: the spine counts Settings as a place; here it is a page
   opened from Today, not a tab. A grep of the other section files found no conflicting bar or push design.
 
 ## New questions for Jack
 
-1. **Should the Coach be a field that is always on screen, or a tab?** Today the Coach is one tab of four and reads
-   as a training page; eight testers were unsure it was the place to ask about habits or food. Option A: a one-line
-   "Ask or tell your coach" field sits above the tabs on every screen, and tapping it raises the conversation over
-   where you are. It costs a strip of screen height everywhere and a bar of our own, proven on your phone first.
-   Option B: the Coach is a tab. Simpler and certain to work, but
-   it is one of several equals again and leaving it loses your place. Lean: A, with B as the fallback if the field
-   fails on a device. If you do nothing: A is designed.
+1. **Where should the conversation sit?** Today the Coach is one tab of four and reads as a training page; eight
+   testers were unsure it was the place to ask about habits or food. The prototype shows three ways (its coach
+   switch). Option A: a one-line "Ask or tell your coach" field and Log sit above four tabs; the conversation rises
+   over the place with a close chevron. Costs a strip of height everywhere and a bar of our own, proven on your phone
+   first. Option B: a Coach tab makes five tabs, Log floats above the bar. Simple and certain, but the coach is one of
+   several equals again. Option C: the app opens on Coach, the first of five tabs, with the Needs card first in the
+   thread (Start runs the same walk-through) and Log in the composer. The coach becomes the front door outright, and
+   Today is one tab along. In B and C a person who chose Training and Food sees five tabs. Lean: A, with B as the
+   fallback if the field fails on a device. If you do nothing: A is designed.
 2. **May a check-in break through a Focus?** A check-in's answer counts for 60 minutes. If your phone is in a Focus
    or holds notifications for a summary, an ordinary notification arrives late and that sample is lost. Option A:
    ordinary delivery; some check-ins are missed, and Penchant never overrides your Focus. Option B: mark check-ins

@@ -134,9 +134,9 @@ Watch rows. Buttons inside watch complications were not shown in what I read, so
 - The iPhone's Live Activities appear in the Smart Stack without a watch app; each supplies a `.small` layout
   (`supplementalActivityFamilies`, WWDC24 Live Activities session) so it is not a truncated Lock Screen view.
 - **Theme.** Native surfaces read the design system's tokens through the shared package, not hand-copied palettes
-  (keep §6 "Theme"; rule 1). **Waits on Jack:** which themes stay besides Terminal and Neon. If a plain light theme
-  stays, widgets and the Watch default to it and follow the app's choice; if only Terminal and Neon stay, they follow
-  the chosen one of those.
+  (keep §6 "Theme"; rule 1). The app has three themes, Terminal, Neon and Paper (Jack, 2026-12-17); widgets and the
+  Watch default to Paper and follow the app's choice, as `themes-and-design.md` section 9 designs (its own question
+  on following the theme stays open there).
 
 ## 4. iPhone widgets and controls
 
@@ -157,8 +157,8 @@ quick-logs inside it, because logging 35-36 keep the log widget as is and sectio
 - **Words on the Lock Screen.** Widgets and the Next widget name habits, which they do today. The Next widget never
   shows an amount, a mood or a note; a Need's widget words are a separate, neutral field the Needs engine supplies.
   **Seam: `today-and-needs.md` gives each Need a `lockScreenWords`.**
-- **Waits on Jack:** whether training keeps its 0 to 1000 standing number. If it stays, the Next widget's medium size
-  shows the standing line under the Need; if it goes, it shows the streak and owed count only (training 18).
+- Training has no standing number (Jack, 2026-12-17: "Drop the number, keep the rest"), so the Next widget's medium
+  size shows the week streak and the owed count under the Need, never a score or level (training 18).
 - Reload: on every snapshot write, at midnight, and at the end of the Undo and "What was going on?" windows (keep §6).
 
 ## 5. Live Activities
@@ -211,8 +211,8 @@ watch, widgets and app share them.
   opened, but only once the key is readable there; otherwise it continues in the foreground (`data-sync-and-sealing.md`
   section 4). Otherwise the intent calls `continueInForeground` and the coach opens with the words already sent, as a
   sheet above whatever is showing, including the player. 1000 characters at most, as today (keep §7).
-- **Guests and the unverified** get the phone-tier answer or "The coach needs a verified email", in words (rule 6).
-  **Waits on Jack:** whether guest accounts stay. If they go, the guest branch is deleted from `CoachIntent`.
+- **The unverified** get the phone-tier answer or "The coach needs a verified email", in words (rule 6). There are
+  no guest accounts (Jack, 2026-12-17), so `CoachIntent` has no guest branch.
 - `HabitEntity` reads the snapshot (keep §7), with `@ComputedProperty` for today's total so Shortcuts never sees a
   stale copy. Habits are `IndexedEntity` so Spotlight finds "Log wine".
 - **Confirmations.** Only an amount far above usual asks first, with `requestConfirmation` and a snippet (the Log

@@ -16,8 +16,8 @@ Jack, 2026-12-17, on the first calls page (all five as recommended):
    permanent second client for the whole build.
 2. **The coach sees everything, after one consent.** "Everything" is the list on that consent screen: habits, food,
    training, mood, notes, Health summaries, calendar busy times, findings. Each area can be unticked; one Privacy page
-   changes it later. Every answer says what it read. Places, photos and Reminders were not on the list and are not
-   added by this decision.
+   changes it later. Every answer says what it read. Places, photos and Reminders were not on the list, and the app
+   does not read them at all (second calls page).
 3. **One coach does every Claude feature.** Ask, the deep look (Analyst), the Letter, Say it, the weekly words, the
    note reader, tag tidying and the training coach become abilities of one conversation. Jack's note: "It doesn't need
    to do everything in a single call to the LLM. It could be, for instance, an initial Haiku/Sonnet routing call to
@@ -31,14 +31,35 @@ Jack, 2026-12-17, on the first calls page (all five as recommended):
 
 Standing rules that bind the plan (from `CLAUDE.md` and Jack's earlier calls): production data is untouchable; the data
 shape stays compatible (optional fields fine, a mandatory one only with a migrator); rules and indexes reach production
-only through CI on merge; Claude features are off until consented, refuse guests and unverified emails, and log reason
+only through CI on merge; Claude features are off until consented, refuse unverified emails (and guests, which only the frozen app can make), and log reason
 codes and counts only, never content; nothing read from Health, Calendar or the journal leaves the device except
 through the coach consent; device files holding journal content are sealed.
 
-Still open, on the second calls page (17 calls: the 18 questions in `../feature-map/README.md` section 6, less the
-Mac question, which the first-build call settled). Sections write on
-Claude's lean and mark each place an answer would change with a line starting **Waits on Jack:** naming the question
-in words, so a different answer flips one marked place.
+Jack, 2026-12-17, on the second calls page (all 17; the 18th, the Mac, was settled by the first-build call): no guest
+accounts; three themes (Terminal, Neon and the light theme Paper); a +1 on each habit tile; the evening "Anything to
+add to today?" notification dropped; Call it kept, with a Monday checklist row, a guess any day that week, a first
+score from past weeks and calls in backup; Calendar the only extra source (Reminders, Places and photo history not
+read); Insights adds plain descriptions labelled "description, not a finding"; resisted urges as plain counts and
+plain comparison lines ("a bit above your usual"), with no praise words; self-logged moods counted, adjusted, with
+each result saying what counted; "Clean day" saved; the weekly grade and Call it's week wait for the next open;
+training's standing number dropped, streaks, owed sessions and medals kept; food spend kept small (a "Log a shop" row
+and a weekly total, no tab); the milk ladder step acts on the meal plan (`food-and-household.md` 11a); a 12-month or
+"this year" letter; the export's "vice" columns renamed "habit", in the export only, with a note; the server's orphan
+clean-up job kept dry. Every section follows these. Plan-level questions still open are marked **Waits on Jack:** and
+collected in `build-order.md`.
+
+Jack, 2026-12-17, on the design direction: "When you get to the point of being ready to build the app, can you build
+cheap placeholders showing the planned UI's shape just in the browser so I can see the direction you're going in and
+provide feedback? I'm expecting more full-screen cards/windows on the app, where the user gets walked through multiple
+steps (if there are multiple that need to be done) by effectively having the whole window be a multi-page form. Each
+individual screen should be avoiding being noisy as much as possible, even if it means there's a lot of negative
+space. Focused and intentional is the name of the game." Claude's reading, which every section follows: one purpose
+per screen; a task of more than one step is a **flow** (the whole window, one question per page, a quiet progress
+mark, Back, a way out, at most one primary button); opening with several Needs walks through them as pages; Today
+shows far less, with detail one step away; the coach can hand off to flows; no tile grids, chip rows or long sheets
+of controls. The rules are in `themes-and-design.md` section 4a. The browser prototype in `prototype/index.html`
+shows the shape and is the reference for it; the static `mockups/` show the earlier, denser design and are
+superseded. Where the prototype needed a call it could not make, the section says **Waits on Jack:**.
 
 ## 2. What the app is for, in one paragraph
 
@@ -56,10 +77,11 @@ conversation, and a Settings page opened from Today. Names below are the vocabul
 
 | Name | What it is |
 | --- | --- |
-| **Today** | The opening place. Top to bottom: **Needs** (the checklist), a short **strip** of the most useful fact today, then **the day** (the Day Dial, habit tiles, meals, the session). |
-| **Need** | One row of the checklist. Worked out on the phone by the **Needs engine**. Each Need resolves through one **action** (inline where it can: a tap, a picker; otherwise it opens the place that resolves it). |
-| **Log** | One button on every screen. Opens the **Log fan**: habits, urge, mood, a note and "type or say it", plus food, workout and weight once their area is chosen or first used by talk. Every way of logging, from every surface, goes through one **logging pipeline**. |
-| **Coach** | One conversation, raised over the current place from a coach field that sits above the bar on every screen (a tab instead only if Jack chooses it, or if the field fails on a device). Replies carry **cards** from the **message kit**. It reaches every place and performs every **action**. |
+| **Today** | The opening place, with room to breathe. At most four things: the **Need slot** (one card, or "Nothing needed." with what is next), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
+| **Need** | One thing the app needs from the person, worked out on the phone by the **Needs engine** and resolved through one **action**. Two or more on open start the **walk-through**: one Need per full-window page. One shows in place as a single card. Today never lists Need rows. |
+| **Flow** | Any task of more than one step: the whole window, one question per page, a quiet progress mark, Back, a way out, at most one primary button. Leaving part-way writes nothing; the last required page's primary is the one write (exceptions in `themes-and-design.md` 4a). Logging, check-ins, set-up, consent, the Monday card, Call it, the weigh-in, training intake and first run are flows. |
+| **Log** | One button on every screen. Opens a full-window chooser, "What are you logging?": the person's habits, then a meal and mood where chosen, and "Something else" (urge, note, workout, weight, a shop, type or say it). Every way of logging, from every surface, goes through one **logging pipeline**. |
+| **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. Where it sits waits on Jack (`today-and-needs.md`, new question 1): a field over four tabs, a fifth tab, or the opening place. |
 | **History** | Trends, each habit's page, Patterns (findings, what changed, experiments), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
 | **Food** | For people who chose it: foods, the day's nutrients, kitchen, meal plan, shopping, household. |
@@ -120,13 +142,15 @@ Jack's veto on the second calls page:
     (`food-and-household.md` section 6).
 16. **Size and time confirms are not consents.** Decision 2's one consent is the only consent. The Letter's "sends
     about 140 notes and 2,100 entries" line and the deep look's "takes about 30 seconds" line are one-line confirms
-    with Send or Go, and the "what I read" footer reports what went. The Calendar row on the consent exists only if
-    Calendar is kept as an input (feature-map question on inputs), stated once in `coach-brain.md` section 9.
+    with Send or Go, and the "what I read" footer reports what went. The Calendar row on the consent exists because
+    Calendar is kept as an input (Jack, second calls page), stated once in `coach-brain.md` section 9.
 17. **One owner per set-up offer.** The Needs engine holds each offer's state (check-ins, the coach consent, Health,
     the Watch, the coach running the plan); every surface reads it. A declined offer is never raised again by the
     app; it appears only when the person asks for the thing that needs it (`today-and-needs.md` section 2).
-18. **At most three Needs show on open**, Closing rows excepted; news (the weekly card, Call it) moves to the strip
-    (`today-and-needs.md` section 2).
+18. **Needs on open are a walk-through, not rows** (revised for Jack's design direction, section 1): two or more
+    Needs start a full-window walk-through, one per page, Closing first; news (the weekly card) moves to the strip
+    (`today-and-needs.md` section 2). Call it's guess is a Monday Need, by Jack's answer on the second calls page, and
+    is a page of the Monday card's flow.
 19. **Experiments and letters stay sealed device files** in the first build, carried by the cutover handover; no
     `experiments` collection (`insights-and-models.md` section 5; `data-sync-and-sealing.md` section 9).
 
