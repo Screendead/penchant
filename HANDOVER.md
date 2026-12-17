@@ -99,10 +99,13 @@ The items stay as input to the rebuild plan.
 ## Waiting on Jack
 
 Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
-`answers`): the feature map's open questions, rewritten. Ids: `guests-1`, `themes-1`, `plusone-1`, `notify-1`,
-`callit-1`, `sources-1`, `plain-1`, `counts-1`, `moods-1`, `cleanday-1`, `weekly-1`, `standing-1`, `spend-1`,
-`milk-1`, `letter-1`, `export-1`, `orphans-1` (the orphaned data clean-up below; recommendation: keep it dry, since 30
-nightly runs to 2026-12-17 found nothing).
+`answers`). Jack answered 14 of 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step
+changes what the meal plan allows, designed as a safety rule in `docs/rebuild/plan/food-and-household.md`): no guest
+accounts; Terminal, Neon and one light theme; a +1 on each tile; the evening notification dropped; Call it kept with
+its fixes; Calendar the only extra source; labelled plain descriptions in Insights; resisted-urge counts and plain
+comparison lines; self-logged moods counted, adjusted; Clean day saved; weekly windows wait for the next open; the
+standing number dropped (streaks, owed sessions, medals kept); food spend kept small. Still open: `letter-1`,
+`export-1`, `orphans-1` (recommendation: keep the clean-up dry; 30 nightly runs to 2026-12-17 found nothing).
 
 Pitched on the second rebuild page as `orphans-1`:
 
