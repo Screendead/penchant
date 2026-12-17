@@ -429,6 +429,9 @@ function mealGuideWords(meals) {
 function person(input) {
   const p = input.profile || {};
   return join([
+    input.profile == null && 'Train is not set up: they have no training plan, programme, kit or sessions, and nothing ' +
+      'of their training is shared. Answer what they ask; any call that changes sessions, the block or the ledger, ' +
+      'or plans meals, is refused. If training comes up, you may suggest they set up Train in the app.',
     block('The person', [
       join([
         p.age != null && `${p.age} years old`, p.bodyKg != null && `${p.bodyKg} kg`, p.restingHr != null && `resting heart rate ${p.restingHr}`,
@@ -611,7 +614,7 @@ function state(input) {
   const parts = lookUps(input);
   return join([
     block('Your memory of them', (input.memory || []).map((m) => `${m.id} [${m.topic}${m.at ? `, ${m.at}` : ''}] ${flat(m.note)}`)) ?? 'Your memory of them: nothing yet.',
-    blockWords(input.block),
+    input.profile == null ? null : blockWords(input.block),
     planWords(input),
     calendarWords(input),
     block('Logged, last 14 days, oldest first', recent.map((l) => logWords(l, seen))) ?? 'Logged in the last 14 days: nothing.',
