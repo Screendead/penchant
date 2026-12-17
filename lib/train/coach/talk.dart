@@ -286,7 +286,8 @@ class CoachTalk {
   /// What a turn the person started now, with no words or photos, would
   /// send the coach: built by the turn's own path and stopped before the
   /// call, so nothing is written or sent. [CoachPacket.request] is null when
-  /// no turn could be built (no one signed in, or the logs not loaded). For Diagnostics (docs/architecture/diagnostics.md).
+  /// no turn could be built (no one signed in, or the logs not loaded). For
+  /// Diagnostics (docs/architecture/diagnostics.md).
   Future<CoachPacket> packet({
     Duration wait = const Duration(seconds: 10),
   }) async {
