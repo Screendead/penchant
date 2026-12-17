@@ -131,11 +131,11 @@ abstract class TagTidier {
   Future<List<TidySuggestion>> tidy(List<String> labels);
 }
 
-/// Null unless a verified account is signed in and this is not an emulator
-/// build. Sending needs no switch: the page shows the labels and sends them
+/// Null unless a verified account is signed in and Claude is reachable from
+/// this build. Sending needs no switch: the page shows the labels and sends them
 /// only when the person says so.
 final Provider<TagTidier?> tagTidierProvider = Provider<TagTidier?>((Ref ref) {
-  if (useFirebaseEmulators) return null;
+  if (claudeUnreachable) return null;
   if (ref.watch(userProvider).value == null) return null;
   if (!ref.watch(claudeAllowedProvider)) return null;
   return CallableTagTidier(
