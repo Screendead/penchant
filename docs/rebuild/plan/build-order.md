@@ -1,7 +1,7 @@
 # Build order
 
 Where the Swift code lives, what CI runs, how the work is proven, the milestones to a build that can replace the
-Flutter app on Jack's iPhone and Watch, the server's order against them, the parity checklist and the cutover.
+Flutter app on Jack's iPhone and Watch, the server's order against them, the kept-feature checklist and the cutover.
 Rows are cited by area and number from `../feature-map/`; rules are the twelve in `../feature-map/debt-lessons.md`.
 "Inferred" marks what was not read from code or current documentation. Checked on 2026-12-17: this repository's
 workflow triggers (`.github/workflows/*.yml`) and `CONSTITUTION.md`; GitHub's hosted `macos-26` image (generally
@@ -80,10 +80,10 @@ Hosted runners are free while the repository is public; Jack's Mac is not free, 
   writes a journal and a household, the Swift app reads it, edits it and adds its new collections, and the Flutter
   harness reads it back and rewrites it; nothing is dropped either way (rule 9, spine section 5). It guards what no
   eye can see and what would cost the most to break.
-- **`arm64_32`.** `watch-and-system.md` section 11 asks CI to run the wire and engine tests on both Watch slices.
-  A hosted runner can build the 32-bit slice but cannot run it (see the check at the top; inferred from those
-  sources). So: CI compiles it; the wire package uses only fixed-width integers so width cannot change a value; and
-  the run on a 32-bit Watch is a device proof only if such a Watch is in use.
+- **`arm64_32`** (spine 3a, decision 12). A hosted runner can build the 32-bit slice but cannot run it (see the
+  check at the top; inferred from those sources). So: CI builds it for a generic watchOS device; the wire and engine
+  tests run on the arm64 Watch simulator; the wire package uses only fixed-width integers so width cannot change a
+  value; and the device run proves the 32-bit slice, on a 32-bit Watch if one is in use.
 - **Every heavy job on the Mac** runs under the load level and the project lock, as now. The whole device run for a
   milestone is one `needs-mac` issue, not one per check.
 - **Emulators** stay `demo-tracker`; the Swift app's startup refuses a non-`demo-` project when its emulator flag is
@@ -100,7 +100,10 @@ break unnoticed. So the Swift tree has four kinds of proof and nothing else.
    before any store code.
 2. **Parity goldens.** The statistics at three strengths, exact, within Monte Carlo error, and decisions
    (`insights-and-models.md` section 12); the coach's reply checks from one shared fixture run by server and phone
-   (`coach-brain.md` section 7); household shelves and the Watch wire models from Dart-made fixtures. Goldens are
+   (`coach-brain.md` section 7); household shelves and the Watch wire models from Dart-made fixtures; the training
+engine (programme advance and drop-back, start week, `planHeadline`, readiness, closing days into the ledger, owed
+and miss costs, medals and standing; `training.md`, proof); the figure functions, the query registry and the
+heavy-day test (`insights-and-models.md` 2a and 11); the body-load maths (`history-and-settings.md` 5a). Goldens are
    pinned to one `master` commit and regenerated only with a named reason.
 3. **One invariant test per debt rule**, each written once and holding for every later feature:
 
@@ -140,18 +143,23 @@ order below is the order builds reach Jack. Every build from M1 to M8 runs under
 not, M1 to M8 are proven on the Simulator and a spare install only, and Jack's daily use starts at M9.
 
 **M0. Ground.** No app. The vectors PR; the `swift/` skeleton, the workflows above and the generators; the Dart
-golden generator and the Flutter reference set for Paper, Terminal and Neon; and seven device checks, each a
+golden generator and the Flutter reference set for Paper, Terminal and Neon; and eight device checks, each a
 throwaway probe with a yes or no: the journal key read from the second bundle id; Firestore's queued writes
-surviving a kill; the in-place upgrade rehearsal on a copy of the old build; the iOS 26 bar with a bottom accessory;
-a widget-button intent running in the app's process; whether the key can be read by a background handler after
-first unlock; and the cost at rest of one Terminal and one Neon shader. One server trial: that a conversation
+surviving a kill; the in-place upgrade rehearsal on a copy of the old build; whether the app stays alive in the
+background long enough to post "Your reply is ready" locally (spine 3a, decision 7); that no Swift-written turn
+other than the weekly verdict's paragraph can enter a frozen `coachTalk` request (decision 5); a widget-button intent
+running in the app's process; whether the key can be read by a background handler after first unlock; and the cost
+at rest of one Terminal and one Neon shader. The bar is the design system's own (decision 10), so no system bar API
+needs a probe; the bar itself is seen working on Jack's iPhone at M1, before anything is built on it. One server trial: that a conversation
 rebuilt between turns without thinking blocks is accepted (`coach-brain.md`'s inferred claim). *Jack sees:* one page
-of seven results, each with a clip, and any design change a "no" forces.
+of eight results, each with a clip, and any design change a "no" forces.
 
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
 typed, "Start a new journal", the second-empty-account warning; first run and habit presets; Today's day (the Day
 Dial, tiles with +1, day navigation, the day line, the tally flash); the Log button's habits, the amount sheet,
-edit, delete, Undo, "What was going on?"; a habit's definition, line and archive; offline with the outbox; sign
+edit, delete, Undo, "What was going on?"; a habit's definition, line and archive, on each habit's page in a first
+whole form (the day's entries, Edit, Your line, Archive; its trend and whole history join at M5, and no link to
+Trends exists before then); offline with the outbox; sign
 out; Paper in light and dark, reduce motion, largest text. The store, the actions module and the kit exist in
 full shape with the members this needs. *Jack sees:* his own journal in a second app; a coffee logged in a tunnel
 survives a force quit and appears in the Flutter app on the Mac.
@@ -164,13 +172,20 @@ words, about-tags, petals, edit); the one check-in with its notification, window
 a workout by hand; "type or say it" with speech on the phone and the fixed parser; the phone tier in the
 conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the message kit's blocks
 those answers use; Settings, Reminders and "Turn off all reminders"; refused changes, recovery-key and verify-email
-Needs; crash reporting. No Claude. *Jack sees:* an opening list he can clear in seconds; "two coffees and a 7 for
+Needs; questions about the app answered on the phone from the generated app guide (`coach-brain.md` 3.4); crash
+reporting. No Claude. The phone tier meets the parser bar in `coach-brain.md` 3.3: at least 80 in 100 of the UAT's
+and Jack's logging phrasings parsed whole on a device, the rest shown as an editable review card of what was read
+(inferred target; Jack's eye sets the final bar). *Jack sees:* an opening list he can clear in seconds; "two coffees and a 7 for
 mood" typed or said, answered on the phone, offline, with Undo.
 
 **M3. Claude in the conversation.** The consent card and sheet, "What leaves the device", the allowance, the
 "what I read" footer, working lines and Stop, the waiting-for-a-connection state; the router and the first five
 abilities: the general coach, words-to-entries the parser could not read, quick questions about the journal (the
-query runs on the phone), note tags with the one follow-up question, older notes and tag tidying. *Jack sees:* one
+query runs on the phone), note tags with the one follow-up question, older notes and tag tidying; looser questions
+about the app answered by `talk.general` from the cached app guide (`coach-brain.md` 3.4). The Trends chart
+component and the figure functions it draws on land here, with their Dart-made goldens (`insights-and-models.md`
+2a), so a chart in a reply is drawn from proven figures; until Trends exists (M5) the kit offers no block whose tap
+target is unbuilt (`coach-kit-and-actions.md` 5.2). *Jack sees:* one
 conversation that answers "am I drinking more than last month?" with a chart drawn on the phone and a line saying
 what was read. *Leaves the device:* what each ability's row in `coach-brain.md` section 9 names, only under ticked
 areas.
@@ -182,9 +197,9 @@ behind-a-switch writes (a habit's entries, State of Mind); Terminal and Neon, ea
 before it counts. *Jack sees:* a tap on the wrist arriving on the phone once; his phone in Terminal.
 
 **M5. History.** The History tab: Trends as a page (chart, ranges, compare, hour ring, weekday grid, spend and
-units, Health under the line, open a day), each habit's page, the Journal and search by words, mood history and
-its calendar, "What's still in you", the one-page report. *Jack sees:* every chart the Flutter sheet has, as pages
-with the bar alive.
+units, Health under the line, open a day), each habit's page gains its trend and whole history, the Journal and
+search by words, mood history and its calendar, "What's still in you" (`history-and-settings.md` 5a), the one-page
+report. *Jack sees:* every chart on the kept-feature list, as pages with the bar alive.
 
 **M6. Patterns and the long abilities.** The engine equal to Dart on the goldens; Patterns (findings, refusals in
 words, what changed and when with marked dates, experiments), "Last night", the heavy-day question, the Monday
@@ -220,7 +235,7 @@ before the build that needs it is cut, because the server refuses what a build h
 
 | Step | Before | What merges |
 | --- | --- | --- |
-| S0 | M1 | Rules, rules tests and the server sweep's second constant for `accountState`; the second bundle id registered for App Check. Each later collection's rules merge with its reader: `dayStates` M2, `allowances` M3, `dateMarkers`, `calls`, `experiments` M6, the shopping and food-settings documents M7 if they stand (section 10, item 8) |
+| S0 | M1 | Rules, rules tests and the server sweep's second constant for `accountState`; the second bundle id registered for App Check. Each later collection's rules merge with its reader: `dayStates` M2, `allowances` (with the `eraseAllowance` callable) and `coachThread` (with its `ownerID, createdAt` index) M3, `dateMarkers`, `calls` M6, `shoppingLists` and the household `settings/shopping` shelf M7. Food settings fold into `accountState`'s profile (spine 3a, decision 8) |
 | S1 | M3 | `coachTurn`: gates, the consent check, the allowance, the router (`claude-haiku-5-5`), and `talk` (general), `log`, `ask`, `notes`, `tags`; the CI test of old fixtures against old callables |
 | S2 | M6 | `coachLong`: `look`, `letter`, `week` (`claude-opus-5-5`) |
 | S3 | M7 | `talk`'s food variant and meal-week planning, with no training gate |
@@ -239,9 +254,10 @@ does, an account deleted from the old app leaves the new collections' sealed doc
 **Waits on Jack:** how much Claude one account gets in a day, and whether one server instance is kept warm. Both are
 server constants set at S1 and changeable without a build.
 
-## 7. The parity checklist
+## 7. The kept-feature checklist
 
-Every Keep, Improve, Merge and Coach row has one milestone: the build in which its last part ships. A row whose
+This is a list of what is kept, not a promise of parity with the Flutter app: rows Jack cuts on the cut page
+(collected question 25) leave their cells. Every Keep, Improve, Merge and Coach row has one milestone: the build in which its last part ships. A row whose
 parts ship earlier is named in that milestone's text above. "Mac" is the later Swift Mac build (decision 5), outside
 this plan. Jack rows ship in the milestone shown if his answer keeps them. Dropped rows are listed so nothing is
 unaccounted for. A milestone closes only when each of its rows has been seen in the device run.
@@ -302,67 +318,42 @@ one of eight (`watch-and-system.md` section 2); a new recovery key's effect is t
 (`coach-kit-and-actions.md` section 4); the food coach is a variant of `talk` inside the new callables, not a
 separate endpoint (`food-and-household.md` section 13).
 
-## 10. Contradictions left for the main session
+## 10. Contradictions between the first drafts
 
-Each needs one owner's decision and edits in more than one file. The lean is mine.
+Each needed one owner's decision and edits in more than one file. All are now settled by the spine's section 3a, and
+the ten section files edited in the consistency pass follow it.
 
-1. **Check-in pace.** `today-and-needs.md`: 1 or 3 a day, and its ceiling of 6 notifications and 45 pending
-   requests assume 3. `logging-and-inputs.md`: 1, 3 or 6. `insights-and-models.md` section 10 and the catalogue's
-   `checkIns.set`: off, once, three, or hourly. Lean: 1 or 3; drop hourly from insights (its hidden-at-hourly rule
-   then applies only to old data) and six from logging.
-2. **The coach's check-ins and the budget.** `today-and-needs.md`: one a day, taking a slot by removing a random
-   moment at random. `logging-and-inputs.md`: up to two a day on top of the pace, never taking a random slot and
-   never within 30 minutes of one. Lean: logging's, capped at one, since removing drawn moments needs a proof from
-   the statistics owner that the sample stays fair.
-3. **A withdrawn prompt.** `insights-and-models.md` and `today-and-needs.md`: recorded as "withdrawn", a new value,
-   with each prompt's drawn moment and odds kept. `logging-and-inputs.md` and the store's table: a withdrawn prompt
-   writes nothing, and drawn moments stay on the phone. Lean: writes nothing to the server; the phone's sealed
-   prompt file keeps moment, odds and state for the engine.
-4. **When a day turns.** `insights-and-models.md`: 05:00 (and the catalogue's worked conversation).
-   `food-and-household.md`: 04:00 for meals, taken from a day function it assumes `today-and-needs.md` provides;
-   that section defines none. The store's day keys are local midnight. Lean: one late-day rule, 05:00, owned by the
-   engine's DayModel, used by food; the Flutter app's 04:00 for "When you eat" becomes a named parity difference.
-5. **Where the conversation is stored.** `coach-brain.md`: a new collection the frozen app never reads. The store
-   and the kit: new keys on `coachMessages`, so the frozen inbox shows the words, within its 4000-byte budget.
-   Lean: the store's, unless a whole-app conversation in the frozen app's training inbox reads wrongly, which is a
-   look at the Mac.
-6. **The consent record.** `coach-brain.md`: readable by the server, which refuses an unticked area. The store:
-   sealed inside `accountState`, which the server cannot open. Lean: areas and version in plaintext on
-   `accountState` (they are switches, not journal content), written only by the owner.
-7. **A "reply is ready" notification.** `coach-brain.md` section 12 sends a local one when a long turn finishes in
-   the background. `today-and-needs.md` lists eight kinds, excludes this one and says it would need remote push.
-   Lean: add it as a ninth kind only if M0 shows the app stays alive long enough to post it; otherwise the reply
-   waits as a strip line.
-8. **Collections the store's checklist does not list.** `allowances/{uid}` (coach-brain), `shoppingLists/{uid}`, a
-   household `settings/shopping` shelf and `foodSettings/{uid}` (food). The last also gives non-training profile
-   answers a second home beside `accountState`, against rule 1. Lean: add the first three to the store's table;
-   fold food settings into `accountState`'s profile.
-9. **Action names.** The catalogue's ids are canonical (`entry.log`, `meal.log`, `mealPlan.had`, `weight.log`).
-   `logging-and-inputs.md` uses `log_entry`, `log_meal`; `food-and-household.md` uses `food.logMeal`,
-   `food.hadPlannedMeal`, `plan.set`, `body.logWeight` and names actions the catalogue lacks (`kitchen.edit`,
-   `shopping.untick`, `food.setBudget`, `child.draft`); `watch-and-system.md` uses `log`, `night.plusOne`,
-   `session.op`; `coach-brain.md` keeps today's tool names. "Open a place" is a link block in the catalogue and an
-   action in coach-brain and watch. Lean: one renaming pass to the catalogue's ids, and the catalogue gains the
-   missing food and night-out rows.
-10. **The bar.** `today-and-needs.md` builds on the system tab view with a bottom accessory. `themes-and-design.md`
-    has Terminal and Neon draw their own bar instead of the system's glass. Lean: one custom bar for every theme,
-    which also removes the dependence on an API with open bug reports; M0's check then only decides whether Paper
-    may use the system bar.
-11. **Rows no section designs.** The parity table gives every row a milestone, but a search of the nine files'
-    citations finds no design for: the training screens outside the player (training 2, 9, 14 and 17: the
-    programme, how-tos, race last time and progress are cited nowhere; the plan page, setup and training settings
-    only in passing), which
-    `logging-and-inputs.md` hands to a "training owner" the spine does not have; the Trends views (trends 11 to
-    19) and the report (trends 26), which `today-and-needs.md` places in History without designing; App lock's
-    page (trends 35, account 14), which `themes-and-design.md` leaves to "whichever section takes Settings";
-    sign-in and account pages (account 1, 2, 4); About and Diagnostics (account 18). The search matched row
-    numbers in prose, so a row cited only inside a range may be listed wrongly. Lean: two more section files,
-    one for Training and one for History, Settings and account pages, before the plan goes to Jack.
-12. **Running tests on the 32-bit Watch slice.** `watch-and-system.md` assumes CI runs them; section 3 above says
-    CI can only build that slice.
-13. **The spine.** It says "five places" and lists eight names, counts Settings as a place and leaves the Coach's
-    position open. `today-and-needs.md` makes Settings a page opened from Today and the Coach a bar. It also says
-    17 open questions where the feature map has 18 with one settled. The spine was not edited.
+1. **Check-in pace** (off, 1 or 3; six or hourly elsewhere). Settled by the spine, decision 1: off, once or three
+   times a day.
+2. **The coach's check-ins and the budget** (taking a random slot, or two a day on top). Settled by the spine,
+   decision 2: at most one a day, outside the budget, never within 30 minutes of a random moment.
+3. **A withdrawn prompt** (a new "withdrawn" value, or nothing written). Settled by the spine, decision 3: nothing
+   reaches the server; the phone's sealed prompt file keeps moment, odds and state.
+4. **When a day turns** (05:00, or food's 04:00 from a day function no section defined). Settled by the spine,
+   decision 4: local-midnight day keys; one 05:00 late-night rule in the engine's DayModel; 04:00 a named parity
+   difference.
+5. **Where the conversation is stored** (a new collection, or keys on `coachMessages`). Settled by the spine,
+   decision 5, revised in the review pass: a new collection, `coachThread`, because the frozen app sends every
+   `coachMessages` text turn to Claude.
+6. **The consent record** (server-readable, or sealed in `accountState`). Settled by the spine, decision 6: areas
+   and version in plaintext on `accountState`, owner-written.
+7. **A "reply is ready" notification** (sent, or impossible without remote push). Settled by the spine, decision 7:
+   a ninth local kind only if the M0 probe allows; otherwise a strip line.
+8. **Collections the store's checklist did not list.** Settled by the spine, decision 8: `allowances/{uid}`,
+   `shoppingLists/{uid}` and the household `settings/shopping` shelf are in the store's table; food settings fold
+   into `accountState`'s profile.
+9. **Action names** (four naming schemes; food, night-out and session rows missing). Settled by the spine,
+   decision 9: the catalogue's ids everywhere; the catalogue gained the kitchen, shopping, budget, children, Night
+   out, session and `place.open` rows.
+10. **The bar** (system tab view with a bottom accessory, or a themed bar). Settled by the spine, decision 10: one
+    custom bar in every theme, drawn by the design system.
+11. **Rows no section designed** (Training screens; Trends views, report, App lock, sign-in, account, About and
+    Diagnostics). Settled by the spine, decision 11: `training.md` and `history-and-settings.md`.
+12. **Running tests on the 32-bit Watch slice.** Settled by the spine, decision 12: CI builds it for a generic
+    watchOS device, tests run on the arm64 simulator, the device run proves the slice.
+13. **The spine** (place count, Settings as a place, the Coach's position, the question count). Settled by the
+    spine's own edit: four places, Settings a page from Today, the coach a field above the bar, 17 open calls.
+
 ## Seams I assumed
 
 - `data-sync-and-sealing.md`: the generator for the vectors is a Dart test that writes files and changes no
@@ -397,10 +388,16 @@ map are not repeated here.
 
 **The shape of the app**
 
-1. **Is the Coach a field always on screen, or a tab?** Today it is one tab of four and reads as a training page;
-   eight testers were unsure it was where to ask about habits or food. A field above the tabs on every screen
-   raises the conversation over where you are, at the cost of a strip of height and a custom bar. A tab is simpler
-   and is one of several equals again. Lean: the field. If nothing is decided: the field.
+1. **Where does the conversation sit: a field always on screen, a tab, or the opening screen itself?** Today it is
+   one tab of four and reads as a training page; eight testers were unsure it was where to ask about habits or food.
+   Your goal says the chat should be the main way people use the app. Three options, each mocked as a still of the
+   7:00 open: (a) a field above the tabs on every screen, raising the conversation over where you are, at the cost of
+   a strip of height and a custom bar; the app opens on Today. (b) a tab, simpler, one of several equals again. (c)
+   the app opens in the conversation, its first message of the day being today's checklist as a card you tick in
+   place, with Today one tap away; the most coach-first, but the day's dial and tiles are no longer the first thing
+   seen, and an empty or offline morning opens on a thread. Lean: (a), because it keeps the checklist and the day in
+   one glance while making the coach reachable from everywhere; (c) is the one to choose if you want chat first
+   in fact, not only in reach. If nothing is decided: (a).
 2. **Should Penchant ever put a number on its app icon?** Today the Coach tab carries a count one tester could
    clear only by agreeing to something untrue. Lean: no icon badge; a dot on Today only while something is about
    to expire, always clearable. If nothing is decided: no badge.
@@ -419,8 +416,9 @@ map are not repeated here.
    notification button. Allowing it lets that key be read in the background once the phone has been unlocked since
    starting, and adds one screen to the Watch showing only the check-in's choices. More answers land inside the
    hour that counts. Lean: allow both.
-7. **Should check-ins be offered at first run, off unless the person says yes?** Today they are found only in
-   Settings and no tester learned what one was. Lean: offer them.
+7. **Should check-ins be offered unasked in the first week, off unless the person says yes?** Today they are found
+   only in Settings and no tester learned what one was. The plan offers them once, as a checklist row on day 3 or
+   when a pattern first waits for them, and never again after a no. Lean: offer them that way.
 8. **May a check-in break through a Focus?** An answer counts for 60 minutes; in a Focus it arrives late and the
    sample is lost. Breaking through interrupts a Focus up to three times a day. Lean: no.
 9. **Should workout step alerts on a locked phone with no Watch sound through Silent and a Focus?** A new iOS
@@ -434,14 +432,9 @@ map are not repeated here.
     that ships.
 11. **May the coach's server keep one instance warm?** Without it the first reply after a quiet spell is a few
     seconds slower; with it there is a small standing monthly cost. Lean: yes, for ordinary turns only.
-12. **While both apps are in use, may one person spend both apps' daily limits?** Closing that means editing the
-    frozen app's server functions. Lean: accept it; only two people are in that position.
-13. **Should Apple's on-device model be used in the first build?** Only to read loosely worded logs on phones that
-    have it, free and offline; it is one more thing to prove per iOS release. Lean: ship the fixed parser first
-    and add the Apple model in the next build.
-14. **Should the coach plan a week of meals one day at a time, showing each day as it is done?** Today a week can
-    take minutes in silence. Per day is faster to see and a bad day is retried alone; variety across the week may
-    be slightly less (inferred). Lean: per day.
+12. Decided in the review pass on the lean (spine 3a, decision 13: both apps' limits accepted); not asked.
+13. Decided in the review pass on the lean (spine 3a, decision 14: fixed parser first, Apple model next); not asked.
+14. Decided in the review pass on the lean (spine 3a, decision 15: meals planned a day per step); not asked.
 15. **With no training set up, does the meal guide show a rough protein aim at once, or ask six questions first?**
     Lean: show the rough aim, marked as rough, and ask when the person plans meals or taps "Why?".
 
@@ -482,3 +475,19 @@ map are not repeated here.
     switch both apps sit on your phone. Full parity means every kept feature is seen working first. Switching
     earlier ends the double install sooner but leaves anything unbuilt reachable only on the Mac. Lean: full
     parity. If nothing is decided: full parity.
+
+**Added in the review pass**
+
+24. **How many notifications may Penchant send in a day, and how many check-ins does saying yes start with?** Today's
+    plan allows 6 a day, not counting follow-ups to something you just did, and saying yes to check-ins starts at
+    three a day (the pace choices are fixed at off, once or three). On a training day with a coach check-in that
+    reaches 6 by default. Lower means less interruption; fewer check-ins means patterns take longer to appear (each
+    needs 14 days with a check-in). Lean: a ceiling of 4, and check-ins starting at once a day, rising to three only
+    when a pattern says it needs more and you agree. If nothing is decided: 6 and three.
+25. **Which kept features make the first build?** Of 211 features mapped, 3 are dropped; every other has a
+    milestone, so the plan still rebuilds almost everything the Flutter app has (food's four sections with spend,
+    household, children and the milk ladder; training's medals, owed sessions and standing; the guessing game, Night
+    out, the year, chapters, letters, experiments). A one-page cut list would rank each area's features by evidence
+    of use from the user test, draw a proposed line, and say what is lost below it; anything cut leaves the build and
+    can return later. Lean: make the cut page before approving the plan, cutting what no tester used and no model
+    needs. If nothing is decided: everything mapped is built.

@@ -121,7 +121,7 @@ the iPhone app, the watch app and both widget extensions, so there is one defini
 Today logging from the face is two taps, because accessory widget buttons are iPhone and iPad only (keep §3). watchOS
 26 adds **controls on Apple Watch**: Control Centre, the Smart Stack and the Action button on Ultra; a control from a
 watch app runs its action on the Watch (session 334). So the rebuild adds a **Log control** on the Watch, configured
-per habit with `AppIntentControlConfiguration`, which makes the same `log` request as a row tap. This overrules
+per habit with `AppIntentControlConfiguration`, which makes the same `entry.log` request as a row tap. This overrules
 logging 40 ("as is") by adding to it: the complication stays, and one-tap logging from the wrist was the point of the
 Watch rows. Buttons inside watch complications were not shown in what I read, so complications stay display-and-open.
 
@@ -168,7 +168,8 @@ Both stay local: no push token, `NSSupportsLiveActivities` only (keep §6). Both
 
 **Night out** (logging 31, Keep). Started from a habit's page or by asking the coach ("start a night on beer"). The
 Lock Screen says "Tonight" unless the person chose to show the habit's name. +1 runs locked (`.alwaysAllowed`
-authentication policy, keep §6) and goes through the same log action with `via: night`. The night ends at the first
+authentication policy, keep §6) and goes through the same `entry.log` action with `via: night`; starting and ending are
+`nightOut.start` and `nightOut.end`. The night ends at the first
 06:00 at least an hour away or 8 hours after the start; the 8-hour figure is the current code's (`NightPlan.swift`)
 and ActivityKit's limit as the architecture doc states it, not re-checked against Apple's docs today. One night at a
 time. On the Watch it appears in the Smart Stack; whether its +1 runs there and where is to be proven on a device
@@ -195,19 +196,20 @@ watch, widgets and app share them.
 
 | Intent | Phrases | Mode | Result |
 | --- | --- | --- | --- |
-| `LogHabitIntent(habit, amount = 1)` | "Log {habit} in Penchant", "Log one in Penchant" | Background | Result snippet: "Logged 1 glass of wine" with Undo, as an interactive snippet (`SnippetIntent`); also `UndoableIntent`, so the system undo gesture works |
+| `LogHabitIntent(habit, amount = 1)` | "Log {habit} in Penchant", "Log one in Penchant" | Background | `entry.log`. Result snippet: "Logged 1 glass of wine" with Undo, as an interactive snippet (`SnippetIntent`); also `UndoableIntent`, so the system undo gesture works |
 | `UndoLastLogIntent` | none (widgets, snippet) | Background | Removes the request's entry inside its window |
-| `NightPlusOneIntent` | none (Live Activity) | Background, `.alwaysAllowed` | As Log, `via: night` |
+| `NightPlusOneIntent` | none (Live Activity) | Background, `.alwaysAllowed` | `entry.log`, `via: night` |
 | `CoachIntent(words)` | "Ask Penchant", "Tell my coach in Penchant", and the others both have today | Dynamic foreground | See below |
-| `StartSessionIntent(session?)` | "Start my session in Penchant" | Foreground | Starts the session host (§8); refuses with words if one is running |
-| `SessionControlIntent(op)` | "Pause my workout", "Next step" (Penchant phrases) | Background | Pause, resume, next, done-for-set on the running session |
-| `CheckInIntent(answer)` | none (notification, Watch, Next widget) | Background | Answers the due check-in |
-| `OpenPlaceIntent(place)` | "Open Today in Penchant", and the other places | Foreground (`onAppIntentExecution` navigation) | Opens a place; over a running session it opens above the player, never in place of it |
+| `StartSessionIntent(session?)` | "Start my session in Penchant" | Foreground | `session.start`: starts the session host (§8); refuses with words if one is running |
+| `SessionControlIntent(op)` | "Pause my workout", "Next step" (Penchant phrases) | Background | `session.pause`, `.resume`, `.next`, `.setDone` on the running session |
+| `CheckInIntent(answer)` | none (notification, Watch, Next widget) | Foreground (opens the app on the answer) until Jack allows background answers and the M0 probe passes (`data-sync-and-sealing.md` section 4) | `checkIn.answer` for the due check-in |
+| `OpenPlaceIntent(place)` | "Open Today in Penchant", and the other places | Foreground (`onAppIntentExecution` navigation) | `place.open`; over a running session it opens above the player, never in place of it |
 
 - **One coach phrase** (claude 10 Merge, training 22 Improve, logging 38 Keep, feature map §3 "Siri"). Both phrase
   families run `CoachIntent`, which hands the words to the coach pipeline (`coach-brain.md`). If the phone tier
   answers (a log, a count, an undo), the answer comes back as a snippet in Siri, in the background, with no app
-  opened. Otherwise the intent calls `continueInForeground` and the coach opens with the words already sent, as a
+  opened, but only once the key is readable there; otherwise it continues in the foreground (`data-sync-and-sealing.md`
+  section 4). Otherwise the intent calls `continueInForeground` and the coach opens with the words already sent, as a
   sheet above whatever is showing, including the player. 1000 characters at most, as today (keep §7).
 - **Guests and the unverified** get the phone-tier answer or "The coach needs a verified email", in words (rule 6).
   **Waits on Jack:** whether guest accounts stay. If they go, the guest branch is deleted from `CoachIntent`.
@@ -260,7 +262,7 @@ Health workout by `PenchantSession` first, time second.
 The player is rebuilt as it behaves now (training 6, Keep), with training 6's fixes. A session, once started, belongs
 to the app, not to a screen: the person can leave the player, open the coach, answer Siri, open a notification or a
 widget, lock the phone, and come back to the same moment. Only End (save or discard) ends it, from the player, the
-Watch, the Live Activity, or the coach's `end_session` with its confirm card.
+Watch, the Live Activity, or the coach's `session.end` with its confirm card.
 
 ### How it works (rule 8)
 
@@ -330,9 +332,10 @@ each word sounds once (training.md "Step cues"). The coach may turn a cue on or 
 Only the session's: the step alerts (identifiers kept in one reserved range) and "Still going?". Taps open the player
 on the running session. The check-in and every other notification are `today-and-needs.md`'s; mirrored to the Watch
 by the system. Whether a check-in answered from a notification on the Watch can be written without opening the phone
-depends on the store sealing in the background. **Seam: `data-sync-and-sealing.md`** says whether the key is
-readable after first unlock; if yes, notification actions become background, which today's rule forbids (CLAUDE.md,
-"Urges, check-ins and prompts"); if no, they stay foreground.
+depends on the store sealing in the background. `data-sync-and-sealing.md` section 4 states the rule: a check-in
+answer is foreground, never in the plaintext handoff file, until Jack allows background answers and the M0 probe
+shows the key readable after first unlock. The step alerts are in `today-and-needs.md` section 6's table and its
+pending count (12).
 
 ## 10. What leaves the device
 
@@ -370,9 +373,11 @@ that includes a surface counts only after a recorded run on Jack's iPhone and pa
 10. **Health.** Each permission asked beside its feature; "Connected" without a second tap; each write visible in
     the Health app and removed on Remove.
 
-Also in CI, before the device run: the wire and engine package tests built and run for `arm64` and for `arm64_32`
-watch slices. watchOS 26 moved Series 9 and later and Ultra 2 to arm64 (session 334); older watches still run
-arm64_32 (inferred), and the 32-bit `Int` cue bug passed a 64-bit-only test (`watch-model-tests-not-in-ci`). Each
+Also in CI, before the device run (spine 3a, decision 12): the wire and engine packages are built for a generic
+watchOS device, which compiles the `arm64_32` slice, and their tests run on the arm64 Watch simulator; the device run
+proves the 32-bit slice. watchOS 26 moved Series 9 and later and Ultra 2 to arm64 (session 334); older watches still
+run arm64_32 (inferred), and the 32-bit `Int` cue bug passed a 64-bit-only test (`watch-model-tests-not-in-ci`), so
+the wire package uses fixed-width integers only. Each
 run is recorded in the PR with what was seen; `build-order.md` places them in milestones.
 
 ## 12. Verdicts in scope
@@ -396,8 +401,9 @@ session progress), 8 (`SessionHost` and its test), 9 (`caps`-gated keys, context
 
 ## Seams I assumed
 
-- **Actions** (`coach-kit-and-actions.md`): `log`, `undo`, `checkin.answer`, `night.start/plusOne/end`,
-  `session.start/op/end`, `open(place)` exist as typed actions with input schemas and words, callable from the app
+- **Actions** (`coach-kit-and-actions.md`, whose ids these are; spine 3a, decision 9): `entry.log`, `undo`,
+  `checkIn.answer`, `nightOut.start` and `.end` (+1 is `entry.log` with `via: night`), `session.start`,
+  `session.pause`, `.resume`, `.next`, `.setDone`, `session.end`, `place.open` exist as typed actions with input schemas and words, callable from the app
   process without a view. Action words fit a Siri snippet.
 - **The store** (`data-sync-and-sealing.md`): a durable outbox that accepts an `ActionRequest` with a caller-minted
   20-character id, tap time as `createdAt` and sealed `loggedVia`, idempotent on re-write; an App Group handoff file

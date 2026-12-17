@@ -79,6 +79,36 @@ the foreground and shows a Live Activity the person can cancel, so it does not f
 A report is therefore guaranteed fresh only after an open (inferred from the above); Needs and the strip read the
 kept report and say its date if it is over a day old.
 
+### 2a. Figures, queries and the on-device database
+
+Three things other sections read from this package, besides the report.
+
+**Figure functions** (Trends, each habit's page, the strip, the coach's `stat` and `chart` blocks; `history-and-settings.md`
+section 2.2). One registry, `FigureID`, each a pure function of the day model and a range: range total, daily
+average, peak day, total in the person's units (one conversion, the store's `measureOf`), spend, group (category)
+totals, the hour profile, the weekday grid, trigger shares, "above your usual". A block names a `FigureID` and its
+arguments; the model never writes a number. **Proof:** Dart-made goldens for each function over the fixture journals
+of section 12 (exact strength), since the frozen Mac app shows the same figures (`lib/trends/`, `lib/insights/`).
+
+**The query registry** (the coach's `table` and `chart` blocks with a `query` id; Ask). A closed set of named,
+parameterised read-only queries, each a SQL string checked into the package with its parameter types:
+`journal.search` (notes and entries by words and range), `habit.days`, `mood.days`, `meals.day`, `sessions.range`,
+and the rest as each block needs them. A query id not in the registry fails the server check and the phone check
+alike. Ask's own model-written SQL is not in the registry; it runs under the layers below.
+
+**The on-device query database** (Ask's `run_queries`, the registry above). An in-memory SQLite database built from
+the store's opened rows on first use after each open, kept as a sealed device file between opens
+(`data-sync-and-sealing.md`, sealed device files). Tables as today's `JournalDb` (`lib/ask/journal_db.dart`; the list
+here, habits, entries, urges, moods, meals, sessions, day notes, weigh-ins and Health days, is inferred and is read
+from that file when built) with the same layers: read-only
+connection, one statement, the authorizer's column list, 250 ms, 500 rows, 256 KB. The authorizer's column list is
+derived from the consent areas ticked, for every table: an unticked area's columns cannot be read by a Claude-written
+query (`coach-brain.md` section 10). The registry's own queries run on the full database, since their results stay
+on the phone unless a Claude turn attaches them as a part under the same consent. **Proof:** one test per consent area
+that its columns are refused; for each registry query, Dart-made results where today's Ask or
+Trends computes the same figure, else hand-worked expected rows on a small fixture; speed on a full
+journal measured on Jack's iPhone (rule 10).
+
 **Debt that vanishes.** "Sealed on the UI isolate" (`unverified-on-device/insights-and-ask-performance`) goes with
 Dart isolates; real-journal speed still needs the device measurement above (debt-lessons, "Items that vanish").
 
@@ -134,8 +164,9 @@ these two only, because rule 11 says nothing ships above its line:
 
 - `weight.day.trend` against habits in spells: 8.3% under 0.05 and a card to 12% of people
   (`tech-debt/insights-calibration/weight-trend-false-share-with-spells.md`).
-- `mood.before.moment` at hourly prompts: 8.3% to 9.0% (`mood-before-moment-hourly-prompts.md`). Hidden only while
-  the person's prompts run hourly; at three a day it holds 5%.
+- `mood.before.moment` at hourly prompts: 8.3% to 9.0% (`mood-before-moment-hourly-prompts.md`). The rebuild offers
+  no hourly pace (spine 3a, decision 1), so it is hidden only over days answered at the old hourly pace; at three a
+  day it holds 5%.
 
 The other three calibration items are carried, not fixed: `day-after-comparisons-reach-and-shrink` (a habit that
 starts the day refuses; the refusal says so), `food-and-habit-share-logging-care` (the food cards say "both are what
@@ -179,8 +210,9 @@ habit. What changes is reach:
   answered "kept it" or left; the dial shades from the rule's time, as today. The journal, not the tick, decides
   whether the day was broken (`brokeOn`); the tick only clears the row. "Nothing" is a valid answer (rule 6).
 - **The result arrives** as a strip line and a card, and is read by the coach.
-- **Storage.** The plan stays a sealed device file today; it is lost with the phone. Lean: keep it device-only for the
-  first build (inferred: a plan is weeks long and rebuilding one costs little), and say so on the planner. Random days
+- **Storage.** The plan stays a sealed device file today; it is lost with the phone. Decided (spine 3a, decision 19):
+  device-only for the first build (inferred: a plan is weeks long and rebuilding one costs little), said on the
+  planner; the cutover handover carries a running plan into the Swift app's file. Random days
   stay on mulberry32 from a stored seed, so a plan made in either app gives the same days (`lib/insights/experiment.dart:725`
   explains why `dart:math` was not used); a Swift test checks the first 1,000 values of known seeds against Dart's.
 - **The frozen app.** A plan made in the Swift app is not visible to the Flutter app on the Mac, which has no
@@ -210,7 +242,7 @@ log counts as unknown and leaves the fit. If not, empty days read as zero, as to
 
 **Insights 15 (Improve), its sub-row "In words" (Merge); Claude features 7 (Merge); Mood 17 (Merge); the merge "one
 weekly card".** One card per finished Monday-to-Sunday week replaces the weekly review page, its words, the coach's
-training `weekly_verdict` and mood's planned month review.
+training `coach.weeklyVerdict` and mood's planned month review.
 
 What the person sees, top to bottom: each habit's total against its usual, first, with an arrow (subject to the
 comparisons question above); triggers split by habit ([sam-2](../../uat/2026-12-17/sam-2.md) step 13); patterns new
@@ -226,8 +258,8 @@ How it works:
   in what was sent, else the paragraph is not shown (Claude features 7). Habits are named, not renamed, because the
   coach sees everything after consent (decision 2; Drop list "Renaming habits Habit A").
 - **The grade.** While the coach runs the plan, the same call returns the grade, so one week gets one text. The grade
-  is stored where `weekly_verdict` stores it today (`keep-data-contract.md`, coach messages), so the frozen app's
-  Progress page still shows it (inferred from that contract).
+  is stored where today's `weekly_verdict` (the catalogue's `coach.weeklyVerdict`) stores it (`keep-data-contract.md`,
+  coach messages), so the frozen app's Progress page still shows it (inferred from that contract).
 - The Monday "review is ready" notification goes (what-the-app-needs group C). The card is a Need, not a notification.
 
 **Waits on Jack:** whether the weekly grade and Call it wait for the next open instead of closing after one day.
@@ -276,22 +308,23 @@ regard to what the person was doing (`lib/insights/links/link_streams.dart:78-81
 
 **The requirement.**
 1. Moments drawn at random within the person's window (default 09:00 to 21:00), never tied to app use.
-2. Each prompt records its drawn moment and the odds it was drawn at, and ends as answered (with a mood, and an urge
-   0 to 5) or unanswered. A prompt withdrawn by a switch, by sign-out or by the person turning check-ins off is
-   recorded as **withdrawn**, not unanswered (fixes `withdrawn-prompts-recorded-as-unanswered`). Today the prompt list
-   is on the device only; in the rebuild each prompt is written to the durable local queue when drawn, so sign-out or
-   a quit cannot drop it (rule 7). The record's shape stays (`moods` of kind `unanswered`, `docs/architecture/mood.md`);
-   "withdrawn" is a new optional value, which the frozen app must read as unanswered or ignore
-   (`data-sync-and-sealing.md` checks; rule 9).
+2. Each prompt's drawn moment, the odds it was drawn at and its state are kept in the phone's sealed prompt file,
+   written durably when drawn, so sign-out or a quit cannot drop them (rule 7). A prompt ends as answered (with a mood,
+   and an urge 0 to 5) or unanswered; the unanswered record's shape stays (`moods` of kind `unanswered`,
+   `docs/architecture/mood.md`). A prompt withdrawn by a switch, by sign-out or by the person turning check-ins off is
+   marked **withdrawn** in the prompt file only and writes nothing to the server, so it is never read as unanswered
+   (fixes `withdrawn-prompts-recorded-as-unanswered`; spine 3a, decision 3). No new value reaches the frozen app.
 3. An answer counts for the models only within 60 minutes of its moment. The Need shows only while it still counts
    (feature map, "one check-in": chosen "only while it still counts").
-4. The coach's own check-ins share the daily budget and the off switch but stay separate records, because a moment
-   the coach picks is not random (feature map, "one check-in").
+4. The coach's own check-ins share the off switch but sit outside the random budget and stay separate records,
+   because a moment the coach picks is not random (feature map, "one check-in"). At most one a day, never within 30
+   minutes of a random moment, and they never take or remove one, so the drawn sample stays fair (spine 3a,
+   decision 2).
 
-**How often, and what the person is told.** One setting: off, once, three a day (default when on), or hourly. Beside
+**How often, and what the person is told.** One setting: off, once, or three a day (default when on); no hourly
+(spine 3a, decision 1). Beside
 it, and wherever a pattern is refused for want of check-ins, the engine supplies an estimate: "at three a day, mood
-patterns can start in about N weeks", from the stage-2 least-days rules and the person's answer rate so far. Hourly
-carries a line that the mood-before-a-use pattern is hidden at that pace (section 4). Check-ins are **offered where a
+patterns can start in about N weeks", from the stage-2 least-days rules and the person's answer rate so far. Check-ins are **offered where a
 model waits for them** (what-the-app-needs open question 3; Mood 9): Marcus's "0 of 14 days" becomes "mood the day
 after needs check-ins: 14 days with one. Start three a day?" with the switch on the card
 ([marcus](../../uat/2026-12-17/marcus.md)). Off by default; never turned on without that tap.
@@ -313,9 +346,27 @@ experiment's rule day (section 5); the next-morning training check, which the pl
 
 - **Strip.** The report marks each pattern `new` when it was not shown in the previous kept report. The strip takes
   the top new one, once; `today-and-needs.md` ranks it against the other strip lines.
-- **Needs.** The engine exposes due facts, not rows: `experimentRuleToday`, `weeklyCardReady(week)`,
-  `callItOpen(week)`, `checkInDue(prompt)`, `sourceWanted(source, because: Pattern)`. The Needs engine turns them into
-  rows (spine seam 3). Nothing here writes a row itself.
+- **Needs.** The engine exposes due facts, not rows, as one value, `ModelOutputs`, the Needs engine's input
+  (`today-and-needs.md` section 2):
+
+  ```swift
+  struct ModelOutputs: Sendable {
+    let report: InsightsReport                  // new findings (`new` flags), lastNight, experiments
+    let heavyDays: [HabitID: JournalDay]        // the heavy-day test, below
+    let plainComparison: [HabitID: Comparison]  // "a bit above your usual", if Jack allows it
+    let bodyLoadAtBedtime: BodyLoad?            // from the body-load maths (`history-and-settings.md`, What's still in you)
+    let waitingFor: [ModelID: Progress]         // each model's threshold and progress (section 10)
+    let due: [DueFact]                          // experimentRuleToday, weeklyCardReady(week), callItOpen(week),
+                                                // checkInDue(prompt), sourceWanted(source, because: Pattern)
+  }
+  ```
+
+  The Needs engine turns them into rows (spine seam 3), except `weeklyCardReady` and `callItOpen`, which become
+  Monday's strip line (`today-and-needs.md` section 3). Nothing here writes a row itself.
+- **The heavy-day test** is owned here, unchanged: a habit's day is heavy when its total is strictly above the
+  nearest-rank 90th percentile of its own daily totals, with the minimum history and use days of today's rule
+  (`lib/insights/recovery.dart` `heavyCut`, `lib/reminder/heavy_day.dart`; `docs/architecture/urges-and-check-ins.md`).
+  It runs in the engine package with a Dart-made golden over the fixture journals.
 - **The coach, phone tier.** "What leads to my late wine?", "how did I sleep?", "did anything change?" are answered on
   the phone from the kept report as cards, with no call and nothing sent (decision 4). The reply says the phone
   answered.
@@ -347,7 +398,8 @@ experiment and a run-on, Call it weeks, chapters, and the run without Health. Ea
 plus Health days, so Swift reads it without Dart.
 
 **Goldens.** A Dart tool on a tools branch (no app change, so the freeze is kept) runs each fixture through
-`computeInsights`, the streams family, the experiment functions, `reviewWeek`, `scoreCalls` and the chapters maths, and
+`computeInsights`, the streams family, the experiment functions, `reviewWeek`, `scoreCalls`, the chapters maths, the
+heavy-day test, the figure functions and the query registry (section 2a), and
 writes: the report through the trace (every gate decision and comparison, as `InsightsRecorder` records it), plus the
 user-visible view. Swift tests compare at three strengths:
 
@@ -381,9 +433,9 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
 
 - **Store** (`data-sync-and-sealing.md`): a typed, sealed read of the whole journal and of moods, urges, check-ins,
   unanswered-prompt records, meals, sessions and weigh-ins, queryable by day range; sealed device files for the kept
-  report and the experiment plan; two new optional synced collections (life-event markers, Call it calls) and one new
-  optional value (`withdrawn` on a prompt record), each run through the compatibility checklist so the frozen app
-  survives them; the durable local write queue for drawn prompts and place visits (rule 7).
+  report, the experiment plan and the check-in prompt file (withdrawn prompts stay there, never synced); two new
+  optional synced collections (life-event markers, Call it calls), each run through the compatibility checklist so the frozen app
+  survives them; the durable local write queue for place visits (rule 7).
 - **Day rules** (`data-sync-and-sealing.md`): local-midnight days; this section's `DayModel` adds the 05:00 late-day
   rule on top and is the only place that does.
 - **Needs** (`today-and-needs.md`): reads the due facts in section 11 and the strip's one "new pattern" line; owns
@@ -415,6 +467,7 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
    (inferred). Lean: port first. If you do nothing: port first.
 2. **May the two comparisons that over-report start hidden?** "Weight trend against a habit" shows a pattern to about
    12 in 100 people who have no such link, where the limit is 10; "mood before a use" over-reports when check-ins come
-   hourly. Your current app shows both. **Hide until fixed:** no false weight or hourly mood cards; someone with a real
+   hourly, a pace the new app no longer offers, so that one touches only old hourly days. Your current app shows
+   both. **Hide until fixed:** no false weight or hourly mood cards; someone with a real
    weight link sees nothing until the fix. **Show as today:** matches the current app; a few people see a pattern that
    isn't there. Lean: hide, as was done for the mood-at-entry card. If you do nothing: hidden.

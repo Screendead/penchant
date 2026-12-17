@@ -107,7 +107,7 @@ matcher would be a second tagging system (rule 1). Tag suggestion stays one Clau
 | --- | --- | --- |
 | Log by words | "2 coffees, 3 cigs", "82.4 kg", "a pint at 6", "felt flat, 3 out of 7" | Amounts, habit names and aliases, times; each entry goes to the logging pipeline (`logging-and-inputs.md`). |
 | Undo and correct | "undo", "make that 3", "that was yesterday" | Acts on the last applied action in the thread. |
-| Go somewhere | "open Trends", "show Tuesday", "start my session", "settings" | The `open` action; every destination is a route constant (rule 6). |
+| Go somewhere | "open Trends", "show Tuesday", "start my session", "settings" | The `place.open` action, shown as a link block (`coach-kit-and-actions.md` section 3.7); every destination is a route constant (rule 6). |
 | Fixed lookups | "how many coffees this week", "when did I last smoke", "protein today", "what's left today" | A closed set of lookup templates, each answered by the one named function the screens use (rule 1), shown as the same card. |
 | Needs | "done", "skip the check-in", "nothing to add for Tuesday" | Resolves a Need through its action; the Needs list is read, never copied. |
 | Plan and session moves | "move Friday's session to Saturday", "skipping today", "too heavy", "add a set" | Training actions with the same bounds checks the player uses. |
@@ -131,7 +131,8 @@ A request is routine only when all of these hold; otherwise it is `notRoutine`:
 
 1. **Whole parse.** Every word is consumed by the grammar or is on its filler list. One unread content word fails it.
 2. **No open question.** "why", "should", "how come", "what do you think", "is it bad", or a question that matches no
-   lookup template, is never routine.
+   lookup template, is never routine. The fixed app-help family ("where is", "what is", "how do I" plus a name from
+   the app guide, section 3.4) is a lookup template, so it stays on the phone.
 3. **Resolved names.** Each habit, food, exercise or place name matches exactly one of the person's own, by id.
    Two matches is `clarify`; none is `notRoutine`.
 4. **Anchored amounts.** Every amount and time in the result appears in the words (Say it's rule: one entry per
@@ -151,6 +152,36 @@ three entries, an earlier day, or an unusual amount is involved. Replies are sho
 
 Every phone reply has a quiet **Ask Claude instead** affordance. That is the recovery from a phone-tier misread.
 
+**A partial parse is shown, not lost.** When rule 1 fails but some of the message was read (before consent, for a
+guest, offline, or anywhere in M2 where no Claude exists), the fallback card is a review card of what the phone did
+read, editable, with the unread words named: "I read 2 coffees at 09:10; I didn't follow 'after the gym'". The
+person can save, fix or drop it. Only a message with nothing read gets the plain fallback card.
+
+**M2's bar** (`build-order.md` M2). A fixed set of logging phrasings, taken from the UAT reports
+(`../../uat/2026-12-17/`) and Jack's own past Say it inputs as he types them on his phone (never committed), is
+parsed whole on a device by at least 80 in 100 (inferred target; Jack's eye sets the final bar), and every one of the
+rest gets the review card above with at least one entry read where the words hold one.
+
+### 3.4 Questions about the app itself
+
+"How do I add a habit?", "what is a check-in?", "where do I turn off reminders?", "why don't I see any patterns
+yet?", "how do units work?". These are about the app, not the journal, and the goal asks the coach to answer them.
+
+- **One generated app guide.** Built at compile time from what the app already declares, so it cannot drift: the
+  `Route` constants and their titles (`coach-kit-and-actions.md` 3.7), each `NeedKind`'s words (`today-and-needs.md`
+  section 2), the `SettingKey` registry with each setting's page, the action catalogue's entry points, and each
+  model's threshold and progress words (`insights-and-models.md` section 10). A test fails when any of these has no
+  guide entry.
+- **On the phone, free, before consent.** "Where is / what is / how do I" plus a name the guide knows is a lookup
+  template (section 3.3, rule 2): the reply is the guide's sentence and a link block to the place, an `explain`
+  block where it helps. It works for a guest, offline and in M2.
+- **Through Claude for the rest.** Anything looser goes to `talk.general`, which carries the guide as a cached
+  system block (section 15), so "why isn't my mood showing patterns?" is answered from the model's own threshold
+  and progress, through the usual gates. Only a question about neither the journal nor the app gets
+  `not_about_journal_or_app`.
+- **Proof.** The guide's coverage test above; twenty app questions from the UAT reports added to the router's
+  labelled set (section 16), each routed to the guide lookup or `talk.general`, never refused.
+
 ## 4. Gates before anything is sent
 
 In order, each with its own card and words (rule 6: no generic fallback for a known reason):
@@ -159,7 +190,7 @@ In order, each with its own card and words (rule 6: no generic fallback for a kn
 | --- | --- | --- |
 | Signed in with a verified email or Apple | guest or unverified | "Claude needs a verified account" with Verify. The phone tier keeps working. |
 | Consent given | never asked, or declined | The consent card (section 9), in the thread. |
-| Area ticked for what the request needs | e.g. Notes unticked, question is about notes | "That needs your notes. Send them for this answer, always, or not." |
+| Area ticked for what the request needs | e.g. Notes unticked, question is about notes | "That needs your notes." with **Allow notes** (the real consent switch, section 9) and **Not now**. |
 | Online | no connection | The message is kept as "Waiting for a connection" (section 12). |
 | Allowance left | spent | The allowance card (section 8). |
 
@@ -210,7 +241,7 @@ Output schema:
   parts:    [ "sessions" | "logs" | "meals" | "kitchen" | "health" | "habits" | "mood" | "notes" | "findings" | … ],
   sure:     "yes" | "fairly" | "no",
   clarify:  { question, options: [ability, ability] } | null,        // used when sure is "no"
-  why_none: "not_about_journal" | "unsafe" | "unclear" | null }
+  why_none: "not_about_journal_or_app" | "unsafe" | "unclear" | null }
 ```
 
 `parts` is the router's guess at what the specialist will need. The phone attaches those parts to the first
@@ -221,17 +252,19 @@ a specialist and without drawing on the allowance.
 
 Effort is set explicitly on every call. Thinking is adaptive throughout; on `claude-opus-5-5` and `claude-sonnet-5-5`
 it cannot be disabled and forced `tool_choice` is rejected (docs), so every tool list is offered with
-`tool_choice: auto`, `strict: true` schemas, and structured output where the reply must be JSON.
+`tool_choice: auto`, `strict: true` schemas, and structured output where the reply must be JSON. Action ids below are
+the catalogue's (`coach-kit-and-actions.md` section 3; spine 3a, decision 9); the server's tool map holds today's names
+as aliases.
 
 | Ability (today's feature) | Purpose of its prompt | Model, effort | Tools it may call |
 | --- | --- | --- | --- |
 | `talk` (the training coach, `coachTalk`; now app-wide) | The coach itself: blunt, plain, acts only through actions. Three variants with fixed tool lists, `train`, `food`, `general`, so each caches. Works with no training profile (rule 4). | `claude-sonnet-5-5`, `medium`. Plan-writing turns (`weekStart`, `intakeDone`, a week of meals): `claude-opus-5-5`, `medium`. Breach turns: Sonnet, `low`, 25 s. | Every action in the catalogue that the variant covers; phone reads (`look_up` parts, `see_photos`); server reads (`open_guide`, `read_evidence`); `web_search` only while the buying guide is open, as today; `hand_off`. |
-| `log` (Say it, now and earlier days) | Turn words the phone could not fully parse into entries, one per amount said, notes only as quoted. Never advises. | `claude-haiku-5-5`, `low` | None. Returns `log_habit`, `log_meal`, `log_mood`, `log_weight` proposals for the review card; `hand_off` if the words were a question. |
-| `ask` (Ask your journal) | Write read-only queries and chart specs for a question about the journal; say plainly when it cannot. | `claude-sonnet-5-5`, `low` | `run_queries` (the phone runs them); `escalate` to `look`; `open` cards for days and notes. |
+| `log` (Say it, now and earlier days) | Turn words the phone could not fully parse into entries, one per amount said, notes only as quoted. Never advises. | `claude-haiku-5-5`, `low` | None. Returns `entry.log`, `meal.log`, `mood.log`, `weight.log` proposals for the review card; `hand_off` if the words were a question. |
+| `ask` (Ask your journal) | Write read-only queries and chart specs for a question about the journal; say plainly when it cannot. | `claude-sonnet-5-5`, `low` | `run_queries` (the phone runs them); `escalate` to `look`; link blocks (`place.open`) for days and notes. |
 | `look` (the Analyst, "the deeper look") | Work a question over several rounds of counted results and end with a checked account labelled "a reading, not a finding". Hands "why" to Patterns. | `claude-opus-5-5`, `medium` | `run_queries` with results read back, up to 6 rounds; `finding` (final). No actions that write. |
 | `letter` (the Letter) | A few hundred words about a period of the journal, every claim tied to what was sent. | `claude-opus-5-5`, `medium` | None. Output is sections with their supporting quotes, for the passage checks. |
-| `week` (weekly words, the weekly grade, the Last week review's text) | One weekly read: what happened, in plain words, with a verdict ("heavier than usual"). Feature-map merge A. | `claude-opus-5-5`, `low` | `weekly_verdict`, `commend`, `set_week` when "let the coach run my plan" is on; otherwise none. |
-| `notes` (note reader, the one follow-up question, older notes) | Suggest built-in tags with a quote from the note; optionally one short question. | `claude-haiku-5-5`, `low` | None. Returns tags and at most one `ask_follow_up`. Older notes run as a background batch of the same call. |
+| `week` (weekly words, the weekly grade, the Last week review's text) | One weekly read: what happened, in plain words, with a verdict ("heavier than usual"). Feature-map merge A. | `claude-opus-5-5`, `low` | `coach.weeklyVerdict`, `coach.commend`, `plan.setWeek` when "let the coach run my plan" is on; otherwise none. |
+| `notes` (note reader, the one follow-up question, older notes; mood 16 "Your notes") | Suggest built-in tags with a quote from the note; optionally one short question. Mood 16 (Coach): asked "what do my notes say about anxious days?", group notes by the feeling logged beside them and name each group's distinctive words, each with a quoted note, as a `table` of feelings with `note` blocks. | `claude-haiku-5-5`, `low`; the mood 16 reading `claude-sonnet-5-5`, `low` | None. Returns tags and at most one `ask_follow_up`. Older notes run as a background batch of the same call. Mood 16 needs the Notes and Mood areas ticked. |
 | `tags` (tidy my tags) | Suggest merges of own-words labels and mappings onto built-in tags. | `claude-haiku-5-5`, `low` | None. Returns suggestions for the tidy card. |
 
 Reasons for the choices that differ from today:
@@ -260,8 +293,8 @@ mention them; if no, the field is never built.
 **Waits on Jack:** whether the weekly grade waits for the next open. This section assumes it does: `week` runs on the
 first open after the week ends, whenever that is, and is never lost to a closed window.
 
-**Waits on Jack:** whether training keeps its standing number. `talk.train`'s tools include `write_off_owed` and
-`commend` either way; the standing figure is in its brief only if it stays.
+**Waits on Jack:** whether training keeps its standing number. `talk.train`'s tools include `owed.writeOff` and
+`coach.commend` either way; the standing figure is in its brief only if it stays.
 
 **Waits on Jack:** whether Insights shows plain descriptions with no test behind them. `look`'s label ("a reading,
 not a finding") is written to sit beside that tier if it exists; if not, the label stands alone as today.
@@ -269,12 +302,12 @@ not a finding") is written to sit beside that tier if it exists; if not, the lab
 ### 5.3 What moves and what does not
 
 - Ask and the deeper look become one conversation (claude rows 8 and 9, merge B). `ask` answers; when the question
-  needs more than three cards can show, it calls `escalate`, the phone shows "This takes about 30 seconds and sends
-  counted figures" with Go, and the same thread continues in `look`. The word "Investigate" is gone.
+  needs more than three cards can show, it calls `escalate`, the phone shows one line, "This takes about 30 seconds",
+  with Go (a time confirm, not a consent: spine 3a, decision 16), and the same thread continues in `look`. The word "Investigate" is gone.
 - **One source of figures.** Every number the person sees in an `ask` or `look` reply is a cell from a query the
   phone ran, drawn by the phone. The model's prose passes the same digits check as today (numerals only from cells
   sent). This is the fix for Rosa's two answers that disagreed (rule 1).
-- Say it and the coach's `log_habit` are one words-to-entries path (merge C): phone parser, then `log`, both ending
+- Say it and the coach's `entry.log` are one words-to-entries path (merge C): phone parser, then `log`, both ending
   in the logging pipeline's review rules.
 - The note question reuses the answer card; the stored fields `followUpQuestion`, `followUpQuote`, `followUpAnswer`
   are unchanged, so old answers still read (claude row 4).
@@ -334,7 +367,7 @@ The server proposes; the phone disposes. Both run the same cases from one fixtur
 - Domain checks that need no device state: bounds on loads and durations, the meal-plan and child-food checks, date
   windows, sizes. Today's `coach_talk_fixture.json` cases carry over as cases of the new fixture.
 - The action's consent area is ticked (logging a habit by words needs Habits; `ask_follow_up` needs Notes).
-- Prose checks: no link in the message (links are `open` actions); for `ask`, `look`, `letter` and `week`, numerals
+- Prose checks: no link in the message (links are link blocks running `place.open`); for `ask`, `look`, `letter` and `week`, numerals
   only from what was sent, quotes only of text that was sent, no causal terms where the ability forbids them.
 - UI-only controls (the named security list in `coach-kit-and-actions.md`) can never be proposed.
 
@@ -371,8 +404,8 @@ anything they owe.
   row 20 ("make the daily cap exact") and overrules claude row 1's "keep the daily caps as they are": per-feature
   caps were a property of separate features, and one coach with ten hidden caps would refuse in ways no one could
   explain. Abuse bounds stay as today: `maxInstances`, the workspace's spend and rate limits, and input size limits.
-- **Proactive turns** (the debrief, the weekly read, a check-in) draw on the same allowance, at most six a day as
-  today, and never when under a quarter is left: the person's own questions come first.
+- **Proactive turns** (the debrief, the weekly read, a check-in, at most one a day by spine 3a decision 2) draw on the
+  same allowance, at most six a day as today, and never when under a quarter is left: the person's own questions come first.
 - **The day** is the UTC date, as today. The card says when it returns in local time.
 
 **How it is shown.**
@@ -419,15 +452,25 @@ It is short on purpose: five testers did not read today's long privacy blocks (U
 more sentence and an example of what is sent. The list is the one in decision 2, plus "urges" named beside habits
 because the store keeps them apart and the person should not have to wonder.
 
-- **One consent per account**, not per device (merge E). It is a record in the store that the server can read:
-  `{version, areas, at}`. The server refuses a request whose `parts` hold an area the record does not tick, so a
+- **One consent per account**, not per device (merge E). It is `{version, areas, at}` in plaintext on
+  `accountState`, written only by the owner and read by the server (spine 3a, decision 6): switches, not journal
+  content. The server refuses a request whose `parts` hold an area the record does not tick, so a
   buggy or old client cannot over-send. A new area in a later version is unticked until the person sees it.
 - **A photo the person attaches** to a message is sent because they attached it; that is said on the attach sheet,
   not in the consent.
-- **Area missing for one request.** The gate card offers "for this answer", "always" and "not". "For this answer"
-  sends the area once and changes no setting.
-- **The Letter keeps its preview** (claude row 11's lean): it sends whole notes in bulk, so its confirm card says
-  "about 140 notes and 2,100 entries from June to November" with **See all of it**, then Send.
+- **Area missing for one request.** The gate card offers **Allow this area**, which ticks it on `accountState`
+  through the same switch as the Privacy page, and **Not now**. There is no one-time send: the server checks every
+  request against the stored record, and a per-request exception would be a flag any client could set.
+- **One consent source during coexistence.** The frozen app's coach reads its own switches in `coachState`
+  (`seesHabits`, `seesMood`, `seesCalendar`, with findings under the habits words) and Health's agreed words on the
+  training profile (`coachHealthSeen`, `lib/train/coach/shares.dart`). Unticking Habits, Mood, Calendar or Findings in
+  Swift also turns the matching `coachState` switch off in the same action (`v` 6, `rev + 1`), and unticking Health
+  sets `coachHealthSeen` to 0 (inferred to stop the frozen Health share); Swift never turns one on. Where no switch
+  maps (Notes, Food: inferred from `shares.dart`), the
+  Privacy page says "The older Penchant app on another device still sends under its own settings" until the frozen
+  app is retired.
+- **The Letter's confirm is a size line, not a second consent** (spine 3a, decision 16): one line, "Sends about 140
+  notes and 2,100 entries from June to November", with **Send**; the "what I read" footer reports what went.
 - **Unticking Habits** restores the weekly read's "Habit A, Habit B" renaming; with it ticked, real names go and the
   renaming step is dropped (claude row 7, the Drop list).
 - Settings › What leaves the device shows the same list with the same switches, and under it the last twenty "what I
@@ -439,13 +482,14 @@ on the list only if Calendar is rebuilt. Places, photos and Reminders are not on
 
 **The "what I read" line.** Built by the phone, never by the model:
 
-- It is the union of the areas in every `parts` and `toolResults` the phone sent in the turn, plus "your question".
+- It is the union of the areas in every `parts` and `toolResults` the phone sent in the turn and in the context
+  card's filtered turns and memory (section 10), plus "your question".
   The phone knows this exactly because it is the only sender.
 - Shown as the reply's footer: **Claude · read: habits, mood**. Tapping it lists what went, in counts: "42 days of
   habit totals, 14 days of mood, 3 query results (118 rows). No notes." For `ask` answers where only the question
   and habit names left the phone it reads **Claude wrote the query · counted on this phone**.
 - Phone-tier replies read **On this phone**. That is decision 4's "each reply says which answered".
-- The line is stored with the message (sealed with the thread), so it survives a relaunch and feeds the Settings
+- The line is stored with the message (sealed, on the message's `coachThread` document), so it survives a relaunch and feeds the Settings
   list.
 
 ## 10. What is fetched: a small card, then tools
@@ -464,7 +508,10 @@ The card (target under about 1,500 tokens; inferred size):
 - today's Needs as ids and kinds, from the Needs engine (the coach never keeps its own list);
 - one line each of standing state where set up: training week and next session, today's meals count, a session
   running or not;
-- the last six thread turns as plain text, and `memory` (what the coach was told to remember).
+- the last six thread turns as plain text, and `memory` (what the coach was told to remember), filtered: each stored
+  turn and memory note carries the consent areas it drew on and whether the phone answered it. The card holds only
+  turns and notes whose areas are all ticked now, and never a phone-tier turn (the consent card promises nothing is
+  sent for what the phone answers). The "what I read" line counts the card's areas with the parts'.
 
 Everything else is a **part**, pulled by name: `sessions`, `logs`, `plan`, `intake`, `meals`, `kitchen`,
 `household`, `health`, `habits` (daily totals), `mood`, `notes`, `findings`, `workouts`, `body`, `calendar`. Each
@@ -478,8 +525,9 @@ So most turns are one call with two or three parts, a few take a second round, a
 went. Queries (`run_queries`) run in the on-device database with today's layers unchanged in behaviour (read-only,
 one statement, the authorizer's column list, 250 ms, 500 rows, 256 KB; `docs/architecture/ask-and-analyst.md`),
 off the main thread, with speed on a full journal measured on a device before the ability ships (the debt item
-`unverified-on-device/insights-and-ask-performance`, rule 10). The database's note columns exist only while Notes
-is ticked; results go back to the model only in `look`, cut as today (20 columns, 50 rows, 8,000 characters).
+`unverified-on-device/insights-and-ask-performance`, rule 10). The authorizer's column list is derived from the ticked
+areas for every table (notes, mood, food, Health and habits alike), with one test per area that an unticked area's
+columns cannot be read; results go back to the model only in `look`, cut as today (20 columns, 50 rows, 8,000 characters).
 
 Health stays summaries: the parts are built from daily figures, never samples. Live heart rate in a session goes
 only in a breach turn, as today.
@@ -510,7 +558,9 @@ message:
 - **Stop**, which cancels the call and discards any reply, so nothing is applied (a stopped turn that never reached
   `done` is not charged);
 - leaving the thread lets it carry on. If the app goes to the background while a `coachLong` turn runs, a local
-  notification says the reply is ready (training row 21; Jo). It names no habit and no content.
+  notification says the reply is ready (training row 21; Jo), only if the M0 probe shows the app stays alive long
+  enough to post it; otherwise the reply waits as a strip line on Today. No remote push (spine 3a, decision 7). It
+  names no habit and no content.
 
 No full-screen takeover and no animation over the text. The emulator-only demo gallery is not built (rule 5).
 
@@ -560,8 +610,12 @@ The Flutter app keeps calling `readNote`, `tidyTags`, `writeWeekly`, `coachTalk`
   in one day can spend both; that is accepted for the months of overlap rather than changing the frozen callables.
 - **Shared data the coach writes** stays compatible. `coachState` is written by both apps under its `rev` check and
   `coachStateVersion` gate; the Swift app writes version 6 as it stands and reads higher versions without writing.
-  Thread storage for the new conversation is a new optional collection designed by `data-sync-and-sealing.md`; the
-  frozen app never reads it.
+  The new conversation is stored in the new sealed `coachThread` collection (spine 3a, decision 5), never on
+  `coachMessages`: the frozen app sends every text turn there to Claude in its `coachTalk` requests. M0 checks that
+  nothing written outside `talk.train` lands in any record a frozen `coachTalk` request reads: the thread, and also
+  `coachState`'s `memory`, coach check-ins and commitments (`lib/train/coach/turn.dart` sends all three). The Swift
+  coach writes those to `coachState` only from `talk.train`; its other memory notes (with their area tags, which the
+  frozen `MemoryNote.fromJson` would drop), check-ins and commitments go in `accountState`'s sealed envelope.
 - **One new collection from this section:** `allowances/{uid}`, server-written. It needs a rules entry the frozen
   app survives (it never touches the path), and a line in `OWNED_COLLECTIONS`-style clean-up and account erase.
 - **Retirement.** When the Flutter app is retired, the eight old callables are deleted by hand, as CI will not
@@ -613,7 +667,7 @@ Latency budget (targets, all inferred until measured on a phone against producti
 | Router | about 1 s |
 | `talk`, first words on screen | under 4 s from send |
 | `ask`, cards drawn | under 8 s |
-| `look`, `letter`, a plan week | tens of seconds to minutes, with the working row and a ready notification |
+| `look`, `letter`, a plan week | tens of seconds to minutes, with the working row and a ready notification or strip line |
 
 What buys it: routing and the specialist in one invocation; the router skipped whenever the entry names the ability;
 `parts` attached up front from the router's guess; status lines from the first chunk; low effort where the work is
@@ -640,12 +694,12 @@ a quiet hour. Keeping one instance warm is a small standing cost and is asked be
 ## Seams I assumed
 
 - **`coach-kit-and-actions.md`:** the action catalogue with ids, input schemas and checks, exportable as one JSON
-  file for the server; the named UI-only security list; an `open` action with route constants; cards for change
+  file for the server; the named UI-only security list; `place.open` with route constants, shown as link blocks; cards for change
   rows, confirm, clarify, review (several entries), answer, chart, consent, allowance and failure; Undo addressed by
   action id; refusal words for every code.
-- **`data-sync-and-sealing.md`:** the consent record `{version, areas, at}` in a place the server can read and the
-  owner can write, per account; sealed thread storage in a new optional collection, including each message's "what I
-  read" line; a durable outbound queue that holds a waiting message and a reply's actions; rules, erase and clean-up
+- **`data-sync-and-sealing.md`:** the consent record `{version, areas, at}` in plaintext on `accountState`, owner
+  written, server read; the conversation in the new sealed `coachThread` collection, including each message's
+  "what I read" line; a durable outbound queue that holds a waiting message and a reply's actions; rules, erase and clean-up
   entries for `allowances/{uid}`; `coachState` written under its existing version gate.
 - **`logging-and-inputs.md`:** the logging pipeline accepts typed entries from the parser and from `log`, owns the
   review rules (one entry per amount, far-above-usual warning, quoted notes only), the alias list for habit names,
@@ -672,11 +726,11 @@ a quiet hour. Keeping one instance warm is a small standing cost and is asked be
    after a quiet spell, which adds a few seconds to the first reply. Keeping one warm costs a small fixed amount each
    month whether anyone uses it; not doing so makes the first message of a session the slowest one, which is exactly
    when a new person is judging the coach. My lean: yes for `coachTurn` only. If you do nothing, both start cold.
-3. **During the months both apps are in use, may a person spend both apps' limits in one day?** The frozen app keeps
+3. *(Decided in the review pass on the lean, spine 3a decision 13; no longer asked.)* **During the months both apps are in use, may a person spend both apps' limits in one day?** The frozen app keeps
    its own limits and the new app has its allowance, so someone using both could use roughly double. Closing that
    means editing the frozen app's server functions, which the freeze is meant to avoid. My lean: accept it; only you
    and the second person will be in that position. If you do nothing, it is accepted.
-4. **Should the on-device Apple model be used at all in the first build?** The design uses it for one thing: reading
+4. *(Decided in the review pass on the lean, spine 3a decision 14; no longer asked.)* **Should the on-device Apple model be used at all in the first build?** The design uses it for one thing: reading
    a loosely worded log ("had a couple of flat whites earlier") on phones that have Apple Intelligence, so it stays
    free and offline. Without it those messages go to Claude and use a little allowance, or wait when offline. With
    it there is one more code path to prove on a device for each iOS release. My lean: build the parser first, add

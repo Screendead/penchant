@@ -131,6 +131,7 @@ it defines what a card says and does, this page defines how it looks.
 | `EmptyArt` | the line drawing over its title, body and action | every empty place |
 | `WorkingLine` | the coach's working state: status lines, elapsed time, Stop | coach thread (claude row 2: the full-screen growth is dropped) |
 | `UndoBar` | one message, steps, Undo | after every action |
+| `Bar` | the one custom bar in every theme: up to four tabs, the coach field and the Log button, its chrome from the `Skin`; no system tab bar or iOS 26 bottom accessory (spine 3a, decision 10) | every place (`today-and-needs.md`) |
 | `Sheet`, `Route` | the two ways to open something; a dialog only to confirm what cannot be undone | navigation (`today-and-needs.md`) |
 
 Every component reads colour, shape, type and motion from `Theme` and asks the `Skin` for chrome. A coach card is
@@ -209,8 +210,9 @@ plain bubbles. All three draw the same cards from the kit; only `transcript` dif
   `text`, backdrops drop to half opacity. **Reduce Transparency**: Neon's glass and Terminal's outlined-button glass
   become opaque `bg`. **Differentiate Without Colour**: already met, since habits 6-15 differ by shape and Train's
   session states by shape as well as hue (`design.md`); a habit's name always sits beside its colour on cards.
-- **Liquid Glass (iOS 26).** Paper uses the system's Liquid Glass bars and sheets as they come. Terminal and Neon draw
-  their own bar and sheet chrome over an opaque ground, because glass refracting the glyph rain or the sun would fail
+- **Liquid Glass (iOS 26).** The bar is the design system's own `Bar` in every theme (spine 3a, decision 10); Paper's
+  skin draws it in the system's glass material, and Paper uses the system's sheets as they come. Terminal and Neon draw
+  their bar and sheet chrome over an opaque ground, because glass refracting the glyph rain or the sun would fail
   the contrast floors above (inferred). The app does not set `UIDesignRequiresCompatibility` (iOS 26), which Apple
   presents as a transition aid (inferred: not to be relied on for a new app).
 
@@ -334,6 +336,9 @@ a dropped theme keeps working.
 
 "Equal" is judged by eye, side by side, at the same moment, at the same size; then measured where a number exists.
 
+Before M3, two coach replies per theme (a receipt with Undo, and a chart answer) are mocked in motion for Jack's eye,
+showing each theme's reply voice (`coach-kit-and-actions.md` 5.3).
+
 1. **Reference set, from today's app.** `../themes/` holds two resting stills of Today, in Red Hat Mono (the private
    face was absent). Before Swift work on a theme starts, the Flutter harness generates the full reference set into
    `docs/rebuild/themes/<id>/` (it already can: `test/skin_render_test.dart` with `SKIN=<id>`, `keep-themes.md` 7):
@@ -383,12 +388,12 @@ screen is rendered at the largest size (section 6).
 
 ## Seams I assumed
 
-- **`coach-kit-and-actions.md`**: a `set_theme` action (theme id; checks: id known; undo: previous id) usable from
-  Settings and the coach. The message kit composes cards from this page's components and adds none of its own look.
+- **`coach-kit-and-actions.md`**: `setting.set` with the `theme` key (theme id; checks: id known; undo: previous id)
+  usable from Settings and the coach. The message kit composes cards from this page's components and adds none of its own look.
   Every card type has a fixed-data scene the proof harness can render.
 - **`today-and-needs.md`**: owns navigation, the bar's contents and the Day Dial's layout (including the label
-  overlap fix); asks this page's `Skin` for the bar's and sheets' chrome. Under Terminal and Neon the bar is drawn by
-  the skin, not the system's Liquid Glass tab bar (section 6).
+  overlap fix); asks this page's `Skin` for the bar's and sheets' chrome. In every theme the bar is the design
+  system's `Bar`, not the system's tab bar (section 6; spine 3a, decision 10).
 - **`watch-and-system.md`**: owns the widget, complication, Live Activity and Watch views; reads the generated tokens
   and the theme id from the app group; designs every widget for full-colour, accented and vibrant modes.
 - **`data-sync-and-sealing.md`**: the theme choice is a per-device preference, never synced and never sealed (no

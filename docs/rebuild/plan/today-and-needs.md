@@ -63,14 +63,14 @@ its 60 minutes; no heavy-day question, because that test needs a habit 30 days o
 
 | Part | Shows |
 | --- | --- |
-| Needs | In the engine's order. Today tier: 1. "Today: lower body, 40 min, 07:30" with `Start`. 2. "Weigh-in" with last week's figure filled in and `Skip this week`. Catch-up tier: 3. "Anything different about yesterday?" with a text field and `Nothing different`. 4. "Your week is ready" with `Open`. 5. "Guess this week" with a stepper per habit (only if the game stays). The monthly backup is due too, but a set-up row does not show under four or more rows; it comes on a lighter day. |
-| Strip | "Wine: 1.8 a day this month, up from 1.4." |
+| Needs | In the engine's order, three rows. Today tier: 1. "Today: lower body, 40 min, 07:30" with `Start`. 2. "Weigh-in" with last week's figure filled in and `Skip this week`. Catch-up tier: 3. "Anything different about yesterday?" with a text field and `Nothing different`. The monthly backup is due too, but a set-up row shows only when fewer than three rows do; it comes on a lighter day. The strip and the top of the dial stay on screen on the smallest phone iOS 26 supports (a test asserts it). |
+| Strip | Monday morning: "Your week is ready" (with the guessing game inside it, if it stays), which opens the weekly card; the coach's Monday message carries the same card. Otherwise "Wine: 1.8 a day this month, up from 1.4." |
 | The day | Dial, tiles. "Tonight: salmon traybake" joins Needs at 16:00, not at 07:00. |
 
 **Waits on Jack:** whether Penchant may show a plain comparison such as "a bit above your usual" (question 5). If no,
 the day-100 strip falls back to the last-night line or a new finding, and is often absent.
 
-**Waits on Jack:** whether "Call it" stays (question 12). If cut, row 5 and its scoring inside "Your week" go.
+**Waits on Jack:** whether "Call it" stays (question 12). If cut, the guess and its scoring inside "Your week" go.
 
 ## 2. The Needs engine (seam 3)
 
@@ -123,8 +123,9 @@ Watch gets its list from the phone, and a device file adds no field or collectio
 day note, a weight, feedback, a kept commitment) go to the store as today and sync. When a Swift Mac build exists,
 `NeedState` moves to an optional synced document; that is `data-sync-and-sealing.md`'s to add then.
 
-**Waits on Jack:** whether "Clean day" is saved (question 17). If yes, "Nothing to add" on yesterday's gaps writes
-the new optional field, so the models can tell a day with none from a day not logged. If no, it only puts the row
+**Waits on Jack:** whether "Clean day" is saved (question 17). If yes, "Nothing to add" on yesterday's gaps runs
+`day.markClean`, which writes a `dayStates/{uid}_{day}` document (`data-sync-and-sealing.md` section 8; never a field
+on `dayNotes`), so the models can tell a day with none from a day not logged. If no, it only puts the row
 away in `NeedState` and forgotten days keep reading as zero.
 
 ### Order, and how much shows
@@ -134,13 +135,23 @@ missed, and how soon", taken from the "Lost if missed" column of `what-the-app-n
 
 | Tier | Meaning | Shown on Today |
 | --- | --- | --- |
-| **Closing** | Inside a window that shuts within a day, and the answer is lost for good after it. | All. |
-| **Today** | Belongs to today by plan or by the person's own schedule. | All. |
-| **Catch-up** | About a day already past, or open all week; still fixable. | Up to 3; the rest under "N more". |
-| **Set-up** | One-off or slow: permissions, the key, the consent, backups. | One at a time, oldest first; none under 4 or more rows. |
+| **Closing** | Inside a window that shuts within a day, and the answer is lost for good after it. | All, even past the cap. |
+| **Today** | Belongs to today by plan or by the person's own schedule. | Within the cap, after Closing. |
+| **Catch-up** | About a day already past, or open all week; still fixable. | Within the cap. |
+| **Set-up** | One-off or slow: permissions, the key, the consent, backups. | One at a time, oldest first, only when fewer than three rows show. |
 
-There is no overall cap: Closing and Today rows are few by nature and always show. A new person never opens to a
-wall of set-up rows. The journal key waiting on a new device is a full-screen gate, not a row.
+**At most three rows show on open**; the rest fold under "N more", one tap. Closing rows come first, then Today,
+then Catch-up. The one exception: every Closing row shows even past three, because its answer is lost within the
+hour (in practice at most two at once, a check-in and "Still there?"; inferred). A new person never opens to a wall
+of rows, and the day stays partly in view. The journal key waiting on a new device is a full-screen gate, not a row.
+Only things the app needs in order to work, or the person scheduled, are Needs; news (the weekly card, the year, a
+new finding) is the strip's.
+
+**One owner per offer.** Every set-up offer (check-ins, the coach consent, Health, the Watch, letting the coach run
+the plan) keeps its state in `NeedState`, and every surface that shows the offer (Today, the coach's thread, Patterns,
+Settings) reads that state through the Needs engine. A declined offer is never raised again by the app; it appears
+only when the person asks for the thing that needs it (asks a question that needs check-ins, asks something that
+needs Claude), and Settings always holds the switch.
 
 ### Every Need
 
@@ -154,7 +165,7 @@ wall of set-up rows. The journal key waiting on a new device is a full-screen ga
 | Next-morning check | A session done 12 to 48 hours ago | From 12 hours after; leaves at 48 | The plan's answers as chips, `Fine` first | Yes, once, 09:00 | training 15, 27; merge table |
 | Session feedback | A session finished, no feedback | From the session's end; leaves at 48 hours | `Nothing to report`, or `Say more` for the short form | No | training 15; rule 6 (feedback can say nothing) |
 | Watch workout to log | A Health workout no session covers, today or yesterday | While the Watch still reports it | `Log as today's session`, `Count it for Wednesday`, `Not a session` | No | needs §3; training 26 |
-| Commitment due | A coach commitment due within a day | Until its day closes | `Kept`, `Didn't` | No | needs §3 |
+| Commitment due | A coach commitment due within a day | Until its day closes | `Kept`, `Didn't` (`commitment.settle`) | No | needs §3 |
 | The coach asked | A coach check-in that came due | From its time until answered or the next one | The coach's quick replies, or `Open` | Yes, at the time the person agreed | training 27 |
 | **Today** | | | | | |
 | Where are you starting from? | A plan with no placement | Until answered | A picker of the starting levels | No | needs §3; UAT theme 10 |
@@ -168,12 +179,10 @@ wall of set-up rows. The journal key waiting on a new device is a full-screen ga
 | **Catch-up** | | | | | |
 | Yesterday's gaps | A habit logged on 5 of the last 7 days has nothing yesterday, or nothing at all was logged (rule is mine, inferred; `insights-and-models.md` may replace it) | The next morning until that day ends; two or more empty days join one row | `+1` chips dated yesterday, `Type or say it`, `Nothing to add` | No | needs group A; logging 34; [maya](../../uat/2026-12-17/maya.md) |
 | Anything different about yesterday? | The heavy-day test, unchanged | The next open after a heavy day, for 2 days | A text field that saves a day note, `Nothing different` | No | logging 29, 30 |
-| Your week | Monday; the one weekly card | Monday until opened, or the next Monday | `Open` (figures free; the coach's words with consent) | No | insights 15; merge table |
-| Guess this week | Monday, if the game stays | Monday to Sunday (on the lean; see below) | A stepper per habit, `Skip` | No | insights 16; [lena](../../uat/2026-12-17/lena.md) |
 | Refused changes | Writes the server refused | Until fixed or dismissed | `Fix`, `Dismiss`, per change | No | account 13, logging 49 |
 | **Set-up** | | | | | |
 | Log your first one | No entry yet | Until the first entry | `+1` per chosen habit, `Something else` | No | logging 3 |
-| Let your coach read your journal | Consent never answered, first entry made | Once; `No` ends it for good | `Yes`, `Choose what`, `No` | No | claude 1; decision 2 |
+| Let your coach read your journal | Consent never answered, first entry made | Once; after `No` the app never raises it, and the thread shows the consent card only when the person asks something that needs Claude (`coach-brain.md` section 9) | `Yes`, `Choose what`, `No` | No | claude 1; decision 2 |
 | Let your coach run your plan? | Training on, consent given, never answered | Once | `Yes`, `No`, with one line on what changes | No | needs §3 |
 | Verify your email | Consent given, email unverified | Until verified | `Send the link again` | No | needs §6 |
 | Start check-ins | A model is waiting for them, or the person asked a question that needs them | Once; `No thanks` ends it | `Start` (then the system's permission sheet), `No thanks`, with the reason in one line | No | logging 26, mood 9; [tom](../../uat/2026-12-17/tom.md), [marcus](../../uat/2026-12-17/marcus.md) |
@@ -183,6 +192,7 @@ wall of set-up rows. The journal key waiting on a new device is a full-screen ga
 | Save a backup | The key saved a month ago; then monthly | That month | `Save one`, `Not this month` | No, never | needs §6 |
 | Sessions on your Apple Watch? | Training on and a Watch paired | Once | `Allow`, `No` | No | training 12, account 21; [dan](../../uat/2026-12-17/dan.md) |
 | Anything changed? | 8 weeks since the profile's answers, or the coach marked some out of date | Once per cycle | `Nothing's changed`, `Update` | No | training 23 |
+| When you miss a session, should you owe it? | The first missed session, training on, never answered (`training.md`, closing days) | Once | `Owe it`, `Let it go` (`intake.answer`) | No | training 4 |
 | Guest journal expiring | A guest account at day 20 | Until an account is linked; in the last 3 days it moves to Closing and cannot be put away | `Keep this journal` | No | logging 20 |
 | Reminders are off for Penchant | Something the person turned on needs notifications and the phone refuses them | Once | `Open iPhone Settings`, `Leave them off` | No | [pat](../../uat/2026-12-17/pat.md), [bev](../../uat/2026-12-17/bev.md) |
 
@@ -194,9 +204,10 @@ A Need kind ships with its inline answer and its source, or it is not in that mi
 Needs exist only for people who chose those areas; no Need outside training reads the training profile, and the
 engine's tests run every other kind with no profile at all (rule 4).
 
-**Waits on Jack:** whether the coach's weekly grade and "Guess this week" wait for the next open instead of closing
-after one day (question 18). Written on the lean: "Your week" waits until opened and the guess stays open all week,
-both in Catch-up. If the one-day window stays, the guess is a Closing row on Monday only.
+**Waits on Jack:** whether the coach's weekly grade and the weekly guess wait for the next open instead of closing
+after one day (question 18). Written on the lean: "Your week" waits on the strip until opened and the guess inside it
+stays open all week. If the one-day window stays, the strip line and the guess last Monday only; neither becomes a
+Need.
 
 **Waits on Jack:** whether moods a person logs themselves count (question 13). If they do, the check-in row no longer
 has to leave after 60 minutes, and "Start check-ins" is offered less urgently.
@@ -220,8 +231,9 @@ computes a figure itself (rule 1), and a tap opens the place that explains it.
 | 1 | "3 entries waiting to send" or "Offline" | Only while writes are waiting or failed | The sync detail | trends 3 (overruled: strip, not the list) |
 | 2 | Last night against the usual, joined with readiness | Mornings until noon, with 14 of the last 28 nights in Health | Patterns | logging 22, insights 5 |
 | 3 | A new finding, or one no longer clear | Once, until seen | That finding | insights 1 |
+| 3b | "Your week is ready" (with Call it's guess inside, if it stays) | Monday until opened | The weekly card | insights 15, 16 (moved from Needs: news, not something the app needs) |
 | 4 | The plain comparison ("Wine: 1.8 a day this month, up from 1.4") | When it differs from usual | The habit's page | trends 9 |
-| 5 | What's still in you at bedtime | After noon on a day with caffeine or alcohol logged | The 24-hour view | logging 48 |
+| 5 | What's still in you at bedtime | After noon on a day with caffeine or alcohol logged | The 24-hour view (`history-and-settings.md` 5a) | logging 48 |
 | 6 | "Your 2026 is ready" | 1 December to 15 January | The year | insights 17, trends 21 (overruled: strip, not the list) |
 | 7 | "Patterns need 14 days with a check-in. You have 6." | From the first entry, while a model is short of its threshold and nothing above applies | What the model needs | UAT theme 13 |
 
@@ -278,12 +290,10 @@ place and its scroll underneath. Its composer carries the Log button and "type o
 away inside it. A card's link closes the conversation and opens the named route. This makes the Coach the front door
 without making it look like a training tab (UAT theme 2; trends 1).
 
-**How it is built.** SwiftUI's `TabView` with `Tab` values, the coach bar and Log in the tab view's bottom accessory,
-and the bar set to minimise on scroll, all iOS 26 API. Checked against current sources: the accessory sits above the
-tab bar and moves beside it when the bar minimises. Not proven: Apple's developer forums carry open reports of the
-accessory misbehaving across 26.0 and 26.1 (visibility that cannot be controlled, an empty gap when hidden). So this
-bar is proven on Jack's iPhone before anything is built on it (rule 10), and the fallback is our own bar view over a
-plain `TabView`, with the same layout.
+**How it is built.** One custom bar in every theme, drawn by the design system (`themes-and-design.md`), over a
+plain `TabView` whose own bar is hidden (spine 3a, decision 10). It does not use the iOS 26 tab view bottom accessory,
+which Apple's developer forums report misbehaving across 26.0 and 26.1 (visibility that cannot be controlled, an
+empty gap when hidden). The bar is still seen working on Jack's iPhone before anything is built on it (rule 10).
 
 ### Sheets and pages
 
@@ -322,16 +332,17 @@ moment. Everything else waits in Needs for the next open.
 
 | Notification | Why it cannot wait | On when | Time | Daily limit |
 | --- | --- | --- | --- | --- |
-| The check-in ("Any urge right now?", then a feeling) | A fair sample needs moments the person did not pick; the answer counts for 60 minutes | The person accepted "Start check-ins" | Random moments in their window (default 09:00 to 21:00) | 1 or 3, their choice; default 3 |
-| The coach's check-in | The person and the coach agreed the moment | The person asked the coach, or agreed in a confirm card | The agreed time, outside quiet hours | 1 a day, 3 pending; takes one of the day's check-in slots |
+| The check-in ("Any urge right now?", then a feeling) | A fair sample needs moments the person did not pick; the answer counts for 60 minutes | The person accepted "Start check-ins" | Random moments in their window (default 09:00 to 21:00) | Off, 1 or 3, their choice; default 3 |
+| The coach's check-in | The person and the coach agreed the moment | The person asked the coach, or agreed in a confirm card | The agreed time, outside quiet hours | 1 a day, 3 pending; outside the check-in budget, never within 30 minutes of a random moment |
 | Session time | The session has a time | The person said yes when the first one was due | Their training time | 1 per session |
 | Next-morning check | Unanswered counts as fine, so a bad morning is lost to the plan for good | Training on; off with one switch | 09:00 the morning after a done session | 1 |
 | "Still there?" | The answer is truest at 15 minutes | Accepted at the first urge logged ("Ask me in 15 minutes?") | 15 minutes after an urge | 1 per urge |
 | Experiment rule | The rule has a time of day | Asked for when starting the experiment | The time the person set | 1 |
 | "Still going?" | A session is running now | Always, while a session runs past its end | 30 minutes past the last step's planned end | 1 per session |
+| Step alerts, in-session cues | The next step starts now and the phone is locked with no Watch (`watch-and-system.md` section 5) | Only while a session runs, phone locked, no Watch | Each step change in the next 15 minutes, re-planned as the session moves | At most 12 pending; outside the ceiling, like "Still going?", because the person started the session |
 | Weigh-in | The person asked to be told | Only if asked (off by default) | Their weekday, 08:00 | 1 a week |
 
-Gone, each replaced by a Need on the next open: weekly review ready, the heavy-day prompt, the intake re-ask, the
+Gone: weekly review ready (now Monday's strip line), and, each replaced by a Need on the next open, the heavy-day prompt, the intake re-ask, the
 coach's 48-hour "gone quiet" notice, the default weigh-in reminder, the guest-expiry sheet, and (on the lean) the
 daily reminder. A backup is never a notification.
 
@@ -339,8 +350,9 @@ daily reminder. A backup is never a notification.
 
 - **Local only.** Every notification is scheduled on the phone. The server sends none and holds no device token.
   Checked in `ios/` and `pubspec.yaml`: no push dependency, no push entitlement, and both Live Activities are
-  started with no push type. So "notify when a slow coach reply is
-  ready" (training 21) is not in this policy: it needs remote push, which the plan does not have (section 8).
+  started with no push type. "Your reply is ready" (training 21) becomes a ninth kind only if the M0 probe shows the
+  app stays alive long enough to post it locally; otherwise the reply waits as a strip line. No remote push (spine
+  3a, decision 7).
 - **Nothing off the device.** A notification's text is the kind's discreet words. It never names a habit, an amount,
   a food, a feeling or anything the coach said (logging 28, Keep). The coach's check-in shows "Your coach has a
   question", not the question.
@@ -356,16 +368,15 @@ daily reminder. A backup is never a notification.
 
 ### Caps and quiet hours
 
-- **A ceiling of 6 a day**, everything included except "Still there?" and "Still going?", which answer something the
-  person did minutes ago. If a day's plan would pass 6, the planner drops the farthest-down item in the table's
+- **A ceiling of 6 a day**, everything included except "Still there?", "Still going?" and step alerts, which answer
+  something the person did minutes ago or is doing now. If a day's plan would pass 6, the planner drops the farthest-down item in the table's
   order and its Need still shows on open.
 - **No hourly check-ins.** Today's third choice, hourly, cannot fit the ceiling or the 64-request limit, and the
   debt register already finds it over-reports (`insights-calibration/mood-before-moment-hourly-prompts`). The choice
-  is 1 or 3 a day.
-- **One check-in budget.** Random check-ins and the coach's check-ins share the person's chosen number (merge table,
-  "One check-in"). A coach check-in takes a slot by removing one of that day's random moments, chosen at random and
-  not the nearest one, so the moments left are still a fair sample (inferred; `insights-and-models.md` to confirm).
-  The removed moment is recorded as withdrawn, never as unanswered.
+  is off, 1 or 3 a day (spine 3a, decision 1).
+- **The coach's check-ins sit outside the budget** (spine 3a, decision 2). At most one a day, on top of the person's
+  chosen number of random check-ins, never within 30 minutes of a random moment. They never take or remove a random
+  moment, so the drawn sample stays as drawn.
 - **Quiet hours**, one setting, default 22:00 to 07:00. Nothing the app or the coach chose fires inside them: the
   check-in window is clipped to them, and a coach check-in proposed inside them is refused with the nearest allowed
   time offered (rule 3). Times the person set themselves (training time, an experiment's rule, the weigh-in) fire when
@@ -376,8 +387,9 @@ daily reminder. A backup is never a notification.
 **Settings › Reminders › Turn off all reminders.** One switch at the top of the section. When on:
 
 - every pending notification is removed and none is scheduled;
-- check-in moments already drawn are recorded as withdrawn, so the models do not read them as ignored (rule 6; the
-  debt item on withdrawn prompts);
+- check-in moments already drawn are marked withdrawn in the phone's sealed prompt file, so the models do not read
+  them as ignored; nothing is written to the server (rule 6; the debt item on withdrawn prompts; spine 3a,
+  decision 3);
 - every row under it reads "Off", never a time (logging 28; [pat](../../uat/2026-12-17/pat.md));
 - Needs still appear on open, and the coach still answers;
 - switching it off restores exactly the earlier choices.
@@ -392,8 +404,9 @@ by Need id, so re-planning never duplicates. It re-plans when the app comes to t
 after any answer, and at the day's turn. A person who does not open the app for a week stops getting check-ins, which
 is correct: the moments are drawn on the device.
 
-At most 45 requests are pending at once: 21 check-ins (3 a day for 7 days), 7 session times, 7 experiment rules, 3
-coach check-ins, 3 "Still there?", 2 next-morning checks, and one each for "Still going?" and the weigh-in.
+At most 57 requests are pending at once: 21 check-ins (3 a day for 7 days), 7 session times, 7 experiment rules, 3
+coach check-ins, 3 "Still there?", 2 next-morning checks, one each for "Still going?" and the weigh-in, and 12 step
+alerts while a session runs locked with no Watch.
 
 iOS allows 64 pending requests per app (confirmed by an Apple engineer on the developer forums). Reports disagree on
 which requests survive past 64, so the planner never passes 60: it sorts by fire time and cuts from the far end.
@@ -401,6 +414,10 @@ The current app lets check-ins alone take 32 (`lib/reminder/check_ins.dart:24`);
 
 Before this is called done, each notification is seen arriving on Jack's iPhone and Watch, tapped, and answered from
 its buttons, and the run is recorded (rule 10; the debt item on notification taps and actions).
+
+**Waits on Jack:** the daily ceiling and the default check-in pace (collected question 24). On the lean the ceiling
+falls to 4 and accepting check-ins starts at once a day, rising to three only when a model says it needs them and the
+person agrees.
 
 **Waits on Jack:** whether training keeps its standing score (question 7). It changes only words: an owed-session
 row says what the miss costs in standing if the number stays, and says only "owed" if it goes.
@@ -426,6 +443,20 @@ The coach has no list of its own. It reads `NeedsResult`.
   coach never says "the intake" to someone whose screen says "Anything changed?" (rule 6; UAT, coach replies naming
   things people had never seen).
 
+### Proactive coach turns
+
+Some coach turns start without a message from the person: the after-session debrief, the Monday weekly read, a
+coach check-in that came due, and the coach writing a week while it runs the plan. Owned here, because they compete
+with Needs for the first second:
+
+- **They fire on open, never in the background.** The app makes no Claude call while closed (no background task,
+  no push); a due turn runs when the app comes to the front, after the Needs engine has run.
+- **Needs first.** The opening screen is Needs; a proactive turn's result lands in the thread and, if it carries
+  something to do, as the Need it resolves (a written week clears "Week not written"). It never covers Today.
+- **Order when several are due:** the debrief, then the coach's check-in, then the week, then the weekly read; one
+  per open, the rest on the next open or when the person opens the coach. Each needs consent and counts against the
+  allowance; with either missing, nothing runs and nothing is said.
+
 ## 8. Verdicts overruled
 
 | Verdict | Overruled by | Reason |
@@ -437,22 +468,23 @@ The coach has no list of its own. It reads `NeedsResult`.
 | mood 9: a due check-in stays to the end of its day | Leaves after 60 minutes | A later answer does not count, and a row that cannot count contradicts state (rule 6). Flips with question 13. |
 | needs group A: next-morning check loses its notification | Keeps one, 09:00 | Training 15 and 27: a missed bad morning is lost to the plan for good. |
 | training 27: the 48-hour quiet notice stays while the coach runs the plan | Dropped | It serves no model (merge table). |
-| logging 26: an hourly check-in choice | 1 or 3 a day | It cannot fit the daily ceiling or the pending limit, and the register finds it over-reports. |
-| training 21: a slow reply can notify when ready | Not in this policy | It needs remote push; every notification here is local. `coach-brain.md` may propose it with its cost. |
+| logging 26: an hourly check-in choice | Off, 1 or 3 a day | It cannot fit the daily ceiling or the pending limit, and the register finds it over-reports. |
+| training 21: a slow reply can notify when ready | A ninth kind only if M0 proves a local post works | Every notification here is local; no remote push. Otherwise the reply waits as a strip line (spine 3a, decision 7). |
 | logging 46, trends 9 and 10: the Trends strip at Today's foot, Trends as a sheet | Tile sparks, the strip's comparison line, Trends as a History page | Kept in substance. Found "by chance" by one tester, and the sheet killed the tab bar for four. |
 
 ## Seams I assumed
 
 - **Actions** (`coach-kit-and-actions.md`): every answer in the Need table is an action with undo, the "nothing"
-  answers included, plus a put-away action that writes `NeedState`. The Needs card reuses Today's row component.
+  answers included, plus a put-away action that writes `NeedState` (`need.putAway`, now a catalogue row). The Needs card reuses Today's row component.
 - **The store** (`data-sync-and-sealing.md`): a typed snapshot the engine reads synchronously; a sealed device file
-  for `NeedState`; refused writes listed as records; a drawn prompt can be recorded as withdrawn without a new
-  mandatory field (spine section 5); the journal key is not available to background notification actions, as today.
+  for `NeedState`; refused writes listed as records; a withdrawn prompt writes nothing to the server, and the
+  phone's sealed prompt file keeps each prompt's drawn moment, odds and state (spine 3a, decision 3); the journal key is not available to background notification actions, as today.
   On a phone with both apps, the person switches the frozen app's reminders off; the Swift app cannot remove them.
 - **Models** (`insights-and-models.md`): `ModelOutputs` carries the heavy-day verdict, last night, new findings, the
   plain comparison, body load at bedtime and each model's threshold and progress. It confirms or replaces two rules
-  of mine: what counts as a gap yesterday, and that removing a random check-in moment at random keeps the sample fair.
-- **Logging** (`logging-and-inputs.md`): the check-in's content and schedule (1 or 3 a day), the Log fan, the amount
+  of mine: what counts as a gap yesterday. The late-night window to 05:00 ("last night") is the engine DayModel's rule
+  (spine 3a, decision 4).
+- **Logging** (`logging-and-inputs.md`): the check-in's content and schedule (off, 1 or 3 a day), the Log fan, the amount
   sheet opening on the shown day, the dial's geometry, and first run (logging 1 and 2), which asks what the person
   wants to keep and so sets the tabs and which Needs can exist.
 - **Coach pipeline** (`coach-brain.md`): requests carry the Needs summary filtered by consent area; the phone tier
@@ -470,10 +502,10 @@ The coach has no list of its own. It reads `NeedsResult`.
 1. **Should the Coach be a field that is always on screen, or a tab?** Today the Coach is one tab of four and reads
    as a training page; eight testers were unsure it was the place to ask about habits or food. Option A: a one-line
    "Ask or tell your coach" field sits above the tabs on every screen, and tapping it raises the conversation over
-   where you are. It costs a strip of screen height everywhere and depends on a new iOS 26 bar feature with open bug
-   reports, so it needs proving on your phone first. Option B: the Coach is a tab. Simpler and certain to work, but
-   it is one of several equals again and leaving it loses your place. Lean: A, with B as the fallback if the bar
-   misbehaves on a device. If you do nothing: A is designed.
+   where you are. It costs a strip of screen height everywhere and a bar of our own, proven on your phone first.
+   Option B: the Coach is a tab. Simpler and certain to work, but
+   it is one of several equals again and leaving it loses your place. Lean: A, with B as the fallback if the field
+   fails on a device. If you do nothing: A is designed.
 2. **May a check-in break through a Focus?** A check-in's answer counts for 60 minutes. If your phone is in a Focus
    or holds notifications for a summary, an ordinary notification arrives late and that sample is lost. Option A:
    ordinary delivery; some check-ins are missed, and Penchant never overrides your Focus. Option B: mark check-ins

@@ -58,7 +58,7 @@ conversation, and a Settings page opened from Today. Names below are the vocabul
 | --- | --- |
 | **Today** | The opening place. Top to bottom: **Needs** (the checklist), a short **strip** of the most useful fact today, then **the day** (the Day Dial, habit tiles, meals, the session). |
 | **Need** | One row of the checklist. Worked out on the phone by the **Needs engine**. Each Need resolves through one **action** (inline where it can: a tap, a picker; otherwise it opens the place that resolves it). |
-| **Log** | One button on every screen. Opens the **Log fan**: habits, urge, mood, food, workout, weight, and "type or say it". Every way of logging, from every surface, goes through one **logging pipeline**. |
+| **Log** | One button on every screen. Opens the **Log fan**: habits, urge, mood, a note and "type or say it", plus food, workout and weight once their area is chosen or first used by talk. Every way of logging, from every surface, goes through one **logging pipeline**. |
 | **Coach** | One conversation, raised over the current place from a coach field that sits above the bar on every screen (a tab instead only if Jack chooses it, or if the field fails on a device). Replies carry **cards** from the **message kit**. It reaches every place and performs every **action**. |
 | **History** | Trends, each habit's page, Patterns (findings, what changed, experiments), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
@@ -81,9 +81,16 @@ settle them. Every section follows these; where a section's text still differs, 
 4. **When a day turns:** stored day keys stay local midnight, as the data contract requires. A late-night window to
    05:00 is one engine rule, owned by the engine's DayModel, used for "last night", attribution in analyses and food's
    "When you eat". The Flutter app's 04:00 for "When you eat" becomes a named parity difference.
-5. **Where the conversation is stored:** new optional keys on `coachMessages`, so the frozen app's inbox shows the
-   words within its 4000-byte budget. The rules change ships with its tests. M0 checks on the Mac that a whole-app
-   conversation reads acceptably in the frozen app's training inbox; if not, a new collection instead.
+5. **Where the conversation is stored:** a new sealed collection, `coachThread/{autoId}`, which the frozen app never
+   reads (revised in the review pass: the frozen app puts every `coachMessages` turn that has text into each
+   `coachTalk` request, `lib/train/coach/talk.dart` and `turn.dart`, so Swift turns stored there would leave from the
+   Mac or the second person's phone under the old training switches, phone-tier answers included). Only the weekly
+   verdict's paragraph, a Claude-tier training output the frozen app already stores there, is still written to
+   `coachMessages`. No `coachMessages` rules change. The same holds for `coachState`, whose `memory`, coach
+   check-ins and commitments the frozen request also carries (`turn.dart`): only `talk.train` writes them there; the
+   Swift coach's other memory notes, check-ins and commitments live in `accountState`'s sealed envelope, which the
+   frozen app ignores. M0 checks that nothing written outside `talk.train` lands in any record a frozen `coachTalk`
+   request reads. The frozen app's inbox on the Mac shows only its own turns.
 6. **The consent record:** areas and version in plaintext on `accountState`, written only by the owner, read by the
    server, which refuses a request that needs an unticked area. They are switches, not journal content.
 7. **"Your reply is ready":** a ninth notification kind only if the M0 probe shows the app stays alive long enough to
@@ -99,6 +106,29 @@ settle them. Every section follows these; where a section's text still differs, 
     and account pages, About and Diagnostics).
 12. **The Watch's 32-bit slice:** CI builds it for a generic watchOS device; tests run on the arm64 simulator; the
     device run proves the slice.
+
+Added in the review pass (Claude, 2026-12-17). Decisions 13 to 15 are engineering choices with no money, device or
+visible product effect, taken off the questions list (the section text already followed each lean). Decisions 16 to
+19 settle reviewers' findings of inconsistency between sections; each is visible to the person and stays open to
+Jack's veto on the second calls page:
+
+13. **Both apps' daily Claude limits** may be spent by one person while both apps are in use; the frozen callables
+    are not edited (`coach-brain.md` section 13).
+14. **Apple's on-device model** is not in the first build: the fixed parser ships first, the Apple model in the
+    milestone after, behind the same checks (`coach-brain.md` 3.1).
+15. **A week of meals is planned one day per step** within the turn, each day shown as it lands and retried alone
+    (`food-and-household.md` section 6).
+16. **Size and time confirms are not consents.** Decision 2's one consent is the only consent. The Letter's "sends
+    about 140 notes and 2,100 entries" line and the deep look's "takes about 30 seconds" line are one-line confirms
+    with Send or Go, and the "what I read" footer reports what went. The Calendar row on the consent exists only if
+    Calendar is kept as an input (feature-map question on inputs), stated once in `coach-brain.md` section 9.
+17. **One owner per set-up offer.** The Needs engine holds each offer's state (check-ins, the coach consent, Health,
+    the Watch, the coach running the plan); every surface reads it. A declined offer is never raised again by the
+    app; it appears only when the person asks for the thing that needs it (`today-and-needs.md` section 2).
+18. **At most three Needs show on open**, Closing rows excepted; news (the weekly card, Call it) moves to the strip
+    (`today-and-needs.md` section 2).
+19. **Experiments and letters stay sealed device files** in the first build, carried by the cutover handover; no
+    `experiments` collection (`insights-and-models.md` section 5; `data-sync-and-sealing.md` section 9).
 
 ## 4. The seams
 
@@ -157,7 +187,7 @@ current Dart code** and checked by Swift tests. Sealing comes first: a mismatch 
 | `food-and-household.md` | Foods, nutrients, kitchen, meal plan, shopping, households, children, the meal guide |
 | `training.md` | Training's screens: setup and intake, the programme and start week, the plan, readiness, how-tos, progress, medals and owed sessions, training settings, the coach running the plan |
 | `history-and-settings.md` | History's pages (Trends views, each habit's page, the Journal, search, the year, report, export), Settings, App lock, sign-in and account, About and Diagnostics |
-| `build-order.md` | Repository and CI, test strategy, milestones to the first build on Jack's phone, parity checklist, cutover |
+| `build-order.md` | Repository and CI, test strategy, milestones to the first build on Jack's phone, kept-feature checklist, cutover |
 
 ## 8. Rules every section follows
 

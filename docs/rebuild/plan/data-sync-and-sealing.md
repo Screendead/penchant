@@ -19,7 +19,9 @@ access to keychain items among a collection of apps"). The store calls no model.
   waits; if it does not, type the recovery key; a backup file is the last resort (account 8; Chris and Nadia).
 - **The recovery key** is a Need until saved. Saving ends with a type-back check and an unmissable success state;
   Settings then reads "Recovery key: saved"; a first backup asks for it first (account 9).
-- **Backup, restore, export, delete account** are section 10. The coach explains and links to each; it performs none.
+- **Backup, restore, export, delete account** are section 10. The coach explains and links to each. It performs none
+  except export, which it can offer as a confirm card whose Start is the person's own tap (`export.start`, tap-only,
+  `coach-kit-and-actions.md` 3.6); making a backup, restore and delete account are UI-only (its section 4).
 - **Mixed apps.** With the Swift app on the phone and the Flutter app on the Mac, or one of each in a household, both
   show the same data. What only the Swift app has (a date marker, a saved clean day) is absent in the Flutter app;
   nothing of the person's is dropped.
@@ -93,10 +95,16 @@ reports carry a type, a stack and a store code, never an exception message, whic
 | A day, a week, a chart range of entries, urges, moods, meals, sessions, coach messages, meal plans | `ownerID` and a `createdAt` window | each collection's composite |
 | One habit's history | `viceID`, `ownerID`, `createdAt` window | activities composite |
 | The whole journal for the models, once per open | full read on first use and every 7 days; otherwise the `updatedAt` delta laid over the cache, with a `count()` check, as `readJournal` does today | activities `updatedAt` composite |
-| Sets listened whole, as today: day notes, check-ins, weigh-ins, kitchen, children, food spend, the profile, the new collections of section 8 | `ownerID` only. After the first sync a listener transfers only changes. Check-ins grow fastest (a few thousand small documents a year at the hourly setting), day states by at most one a day | single-field |
-| One document that may be missing | `ownerID` query bounded to the id, never a `get` (a missing `get` is denied); `keys/{uid}`, `coachState/{uid}` and the new `accountState/{uid}` by id, whose rules allow the owner's `get` either way | single-field |
+| Sets listened whole, as today: day notes, check-ins, weigh-ins, kitchen, children, food spend, the profile, the new collections of section 8 | `ownerID` only. After the first sync a listener transfers only changes. Check-ins grow fastest (a few thousand small documents a year at the old hourly setting; at most three a day in the rebuild), day states by at most one a day | single-field |
+| One document that may be missing | `ownerID` query bounded to the id, never a `get` (a missing `get` is denied); `keys/{uid}`, `coachState/{uid}` and the new `accountState/{uid}`, `shoppingLists/{uid}` and `allowances/{uid}` by id, whose rules allow the owner's `get` either way | single-field |
 | Household shelves | `households where members array-contains uid`, then each shelf | single-field |
 
+- **Range completeness.** Every range read reports `complete`, `loading` or `partial(syncedThrough:)`. The store
+  persists a "synced through" mark per query shape (the earliest `createdAt` the cache holds whole for it), so a
+  chart over a range the cache only half holds says "Still loading older entries" instead of drawing a half-empty
+  line (`history-and-settings.md` 2.2, the half-filled chart a tester met).
+- **One habit's history, paged.** The `viceID`, `ownerID`, `createdAt` shape above, read newest first in pages of 200
+  with a cursor, for each habit's page and its edit list.
 - **Never gate on a one-shot read.** Screens render loading, offline and error from the watched stream. A locked
   document shows as locked and is never treated as empty (contract section 3.1).
 - **Per-user isolation.** A `Store` exists per uid and is torn down on sign-out before the next is made, so one
@@ -132,9 +140,21 @@ the saved-food debt item.
   with the id-bounded owner query. A write the server refused becomes a `Refusal` with its own code and words (rule
   6: no generic fallback) and surfaces as the Need above. Dismissing or fixing clears the line.
 - **No key, no content write.** While the key state is not `ready`, the gate holds every route, as today, so no
-  screen can produce content with nothing to seal it. Taps from widgets, Siri and the Watch carry only a habit id and
-  a time; they wait in the App Group handoff file (owned here; `watch-and-system.md` section 2 defines the request
-  shape) and are sealed and written once the key is ready.
+  screen can produce content with nothing to seal it.
+- **The key outside the app's foreground.** The keychain item is first-unlock (`lib/crypto/key_store.dart`), so a
+  background handler can read it only after the phone has been unlocked once since starting; whether an App Intent or
+  widget process can read it then is M0's device probe. The rule until that probe says yes, and for any action
+  before first unlock: only actions on an explicit allow-list (`entry.log` with a habit id and amount, Undo of a queued log,
+  `session.pause`, `.resume`, `.next`, `.setDone`), whose input is ids, an amount (plaintext in the store anyway) and
+  a time, may wait in the plaintext App Group handoff file. `CoachIntent`'s words never wait there: with the key
+  unreadable it continues in the foreground. The
+  file's type has those fields and no free input, so nothing else can be written to it. Check-in answers, mood, urge
+  strength and any text are never in it: their intents are foreground (they open the app), as the frozen app's
+  notification actions are. The outbox itself is file protection `completeUntilFirstUserAuthentication`, matching the
+  key, and a handoff line is moved into it only once the key is ready.
+  **Waits on Jack:** whether a check-in may be answered from the Lock Screen or Watch without opening the app. A yes
+  adds check-in answers to the background path only after the probe passes, sealed at once with the key, never via
+  the handoff file.
 - **Sign-out** confirms first, waits up to 5 seconds for the queue, warns by count if changes would be lost, then
   ends Firestore, clears its cache and deletes the outbox and every sealed device file (account 5).
 
@@ -216,7 +236,7 @@ a drift in either tree fails CI.
 | 9 | Backup files | a whole format 2 file with a household; a format 1 file; each with its recovery key and the opened tree; then truncated, one byte longer, bad checksum, wrong key, version 3, and a header over 4096 bytes |
 | 10 | Stored documents | one document per collection and household shelf as stored, with the parsed model as normalised JSON; legacy forms (plaintext habit and entry, missing `archived`, quantity `0`, `2.0` and `"3"`, an unknown unit); numbers `3`, `3.0`, `1e2` inside an envelope |
 | 11 | Days and measures | day keys across both daylight-saving changes and a year end; `2026-02-30` rejected; `measureOf` for whole, fine and edited amounts; UTF-16 lengths at each bound |
-| 12 | Device files read once at cutover | a sealed `chapter-names`, `call-it` and `experiment` file (section 9) |
+| 12 | Device files read once at cutover | a sealed `chapter-names`, `call-it`, `experiment` and `letters` file (section 9; `lib/letter/letter_store.dart`) |
 
 If the Dart writer cannot be asked for format 1, the generator composes that file from the same public pieces and
 the vector says so. Units, statistics and the coach fixtures have their own vectors in their owners' sections; this
@@ -237,8 +257,8 @@ and is kept by the Swift app.
     weigh-ins, every household shelf and setting;
   - `coachState` stays at `v` 6 and every file JSON at `v` 1;
   - new keys are allowed only where the frozen app keeps or never rewrites them: `moods` (unknown keys are carried in
-    `rest`) and `coachMessages` (never changed after create; its reader takes named keys only, inferred from
-    `lib/train/coach/messages.dart`);
+    `rest`). Not `coachMessages`: the frozen app sends every text turn there to Claude (`lib/train/coach/talk.dart`),
+    so the Swift conversation lives in `coachThread` (spine 3a, decision 5);
   - **everything else new goes in a new collection** (section 8), which the frozen app never reads.
 - **One account, two apps** (Jack's phone and Mac). The level sits in plaintext on the new `accountState/{uid}`
   document; the rules let it only rise. A Swift build that meets a level above what it understands opens the journal
@@ -263,20 +283,25 @@ it nothing can stop an old install writing after retirement; with it the old app
 Every addition the feature map proposes, plus those this section found. Each new collection is owned and sealed
 with one shape: create exactly `sealed`, `ownerID`, `createdAt` and any plaintext field its row names; update
 `sealed` only; owner-only read and delete; a rules block and rules tests in the PR that adds it, citing the
-Firebase rules documentation. Each is read by `ownerID` alone, so the first build adds **no composite index**; if
+Firebase rules documentation. Each is read by `ownerID` alone, except `coachThread`, read in a `createdAt` window like `coachMessages` today, which
+needs one `ownerID, createdAt` composite index added through CI with its rules; otherwise the first build adds **no
+composite index**; if
 check-ins or day states ever need a time window, an `ownerID, createdAt` index is added through CI. Each ships only
-with its reader (rule 5).
+with its reader (rule 5). One named exception to that shape: `allowances/{uid}` is plaintext, written only by the
+server and read by id, because the server must count before it can open anything.
 
 | Addition | Source | Stored as | Rules field set | Owned lists | Backup | Export | Erase | The frozen app |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Date markers ("mark a date"), folding in chapter names | trends 22, 23 | `dateMarkers/{autoId}`, field envelope: `v`, `day`, `name`, optional `habit` | new block | added (see below) | under `more` (section 10) | a markers CSV | swept | never sees them; its backup, delete and export miss them |
 | A saved clean day, and "nothing to add" for yesterday | question 17; needs group A | `dayStates/{uid}_{day}`, field envelope: `v`, `clean` (habit ids or all), `via` | new block: the common set plus plaintext `day`; id must equal `{uid}_{day}`, as day notes | added (see below) | under `more` | a clean-days CSV | swept | same. A key in the day-note envelope was ruled out: the frozen app requires note text and drops unknown keys on reseal (`lib/data/day_note.dart`) |
 | Call it guesses in backup | insights 16; question 12 | `calls/{uid}_{week's Monday}`, field envelope | new block: the common set; id must start with the uid | added (see below) | under `more` | in the JSON | swept | keeps its own device-only file; the two do not meet |
-| A running experiment and its results | found here (insights 12 keeps experiments; today a device file lost with the phone) | `experiments/{autoId}`, file envelope up to 16 KiB | new block | added (see below) | under `more` | in the JSON | swept | same as calls |
-| The contract level, the one consent and its unticked areas, and profile answers that are not training's | spine decision 2; merge "one profile, no Train gate" (rule 4) | `accountState/{uid}`: plaintext `level` (integer, may only rise), file envelope for the rest | new block: the common set plus `level`; id must equal the uid; update may change `sealed` and raise `level` | added (see below) | under `more`, **without** the consent: a restored account consents again | profile answers in the JSON | swept | ignores it; its coach switches stay in `coachState` |
+| The contract level, the one consent and its unticked areas, and profile answers that are not training's, food settings among them (buying level, weekly budget, supermarket; no `foodSettings` collection) | spine decision 2 and 3a decisions 6 and 8; merge "one profile, no Train gate" (rule 4) | `accountState/{uid}`: plaintext `level` (integer, may only rise), plaintext `consentVersion` and `consentAreas` (switches, not journal content, read by the server, which refuses a request needing an unticked area), file envelope for the rest | new block: the common set plus `level`, `consentVersion`, `consentAreas`; id must equal the uid; only the owner writes; update may change `sealed` and the consent fields and raise `level` | added (see below) | under `more`, **without** the consent: a restored account consents again | profile answers in the JSON | swept | ignores it; its coach switches stay in `coachState` |
 | New ways of logging (`loggedVia`) | logging pipeline | no new value at level 1: the frozen app drops an unknown value on reseal. The eight existing names are used | none | none | none | none | none | unaffected |
-| The one check-in's prompt kinds | merge "one check-in"; mood 10 | new `via` and `promptKind` values inside `moods`, which keeps unknown values. A withdrawn prompt writes nothing | none | none | carried | moods CSV | swept | keeps them on reseal |
-| Cards, "what I read" and which tier answered, on coach messages | decisions 3 and 4 | new keys on `coachMessages`, with `role`, `at` and plain `text` always present so the frozen inbox still shows the words | none | none | carried | in the JSON | swept | shows the text only (inferred) |
+| The one check-in's prompt kinds | merge "one check-in"; mood 10 | new `via` and `promptKind` values inside `moods`, which keeps unknown values. A withdrawn prompt writes nothing to the server; the phone's sealed prompt file keeps each prompt's drawn moment, odds and state (spine 3a, decision 3) | none | none | carried | moods CSV | swept | keeps them on reseal |
+| The whole-app conversation: text, cards, undo tokens, "what I read" and which tier answered | decisions 3 and 4; 3a decision 5 | `coachThread/{autoId}`, file envelope up to 16 KiB (budget worked in `coach-kit-and-actions.md` 5.1). Not `coachMessages`: the frozen app sends every text turn there to Claude. Only the weekly verdict's paragraph is still written to `coachMessages`, as today | new block, the common set; no change to the `coachMessages` block | added (see below) | under `more` | in the JSON | swept | never reads it; its inbox shows only its own turns |
+| The coach's daily allowance | `coach-brain.md`; 3a decision 8 | `allowances/{uid}`: plaintext `{day, used}`, written only by the server in a transaction | new block: owner `get` only; every client write refused, delete included (a client delete would reset its own allowance) | added to the server's constant only (see below) | not carried (it resets daily; inferred harmless) | none | a new `eraseAllowance` callable, run by the Swift erase after `keys/{uid}` and before the account is deleted, removes it with the Admin SDK; the server's sweep also id-scans `allowances` beside `summaries` (`functions/index.js` `cleanupIO` today scans `summaries` and `keys` by id), which only deletes once the orphan job does | never touches the path |
+| Shopping lines added by hand, one person | food 11; 3a decision 8 | `shoppingLists/{uid}`, file envelope | new block: the common set; id must equal the uid | added (see below) | under `more` | in the JSON | swept | never reads it (inferred from `food-and-household.md`) |
+| Shopping lines added by hand, a household | food 11; 3a decision 8 | household shelf `settings/shopping`, sealed under the household key like the other shelves | a fourth allowed `settings` id in the household block, same member checks as `settings/food` | household shelves | carried as household shelves | member's copy in the JSON | removed with the household | never reads it; the frozen app keeps the three ids it knows (inferred from `food-and-household.md`) |
 | The level in a household summary | section 7 | a key inside the member's own summary envelope | none | none | carried as stored | member's own summary | removed on leave | ignores it |
 
 Consequences that hold for every new collection, stated once:
@@ -294,7 +319,9 @@ Consequences that hold for every new collection, stated once:
 - **Profile answers during coexistence.** Fields the frozen app reads from `trainingProfiles` (food answers, buying
   level, household name) stay there for any account that has that document, and the Swift store exposes them through
   one `Profile` type whatever their home, so no feature outside training reads the training profile (rule 4) and no
-  fact has two homes (rule 1). A person with no training profile has them in `accountState`. On retirement they fold
+  fact has two homes (rule 1). A person with no training profile has them in `accountState`. Food settings (buying
+  level, weekly budget, supermarket) are among these answers; there is no `foodSettings` collection (spine 3a,
+  decision 8). In a household, the `settings/food` shelf stays their one source, as today. On retirement they fold
   into `accountState` for everyone.
 
 **Waits on Jack:** whether "Clean day" is saved (question 17). If not, `dayStates` is not added.
@@ -334,7 +361,9 @@ and installs over the Flutter app as an update. It inherits, with nothing typed:
 
 A one-time **handover** runs at first launch as an outbox intent, so a quit cannot leave it half done: wait for the
 old cache's unsent writes; open the old sealed device files and move chapter names into `dateMarkers`, calls into
-`calls` and a running experiment into `experiments` (vector set 12 is their format); carry reminder settings and
+`calls`, a running experiment into the Swift app's own sealed experiment file, and saved letters into its sealed
+`letters` file (vector set 12 is their format; both stay device files, `insights-and-models.md` section 5 and
+`coach-kit-and-actions.md` `letter.save`); carry reminder settings and
 backup dates from the old preferences (their key names are read from the Dart code when this is built); cancel the
 old app's pending notifications so Needs can reschedule. It is the only
 code that reads a Dart-defined device format.
@@ -343,7 +372,7 @@ code that reads a Dart-defined device format.
 preferences stay, and the keychain item is never changed. Going back is reinstalling the last Flutter build, which
 finds its key, its files and the same server data; only what lives in the new collections is out of its sight.
 
-**Who moves when.** Jack's phone first, in place, once the Swift app passes the parity checklist in `build-order.md`.
+**Who moves when.** Jack's phone first, in place, once the Swift app passes the kept-feature checklist in `build-order.md`.
 The second person's phone and Watch stay on the Flutter app until the Swift app covers what they use, then update in
 place the same way. The Mac keeps the Flutter app until a Swift Mac build exists (decision 5), so **the frozen app
 outlives the phone cutover**, and any account still opened on the Mac stays at level 1.
@@ -378,19 +407,21 @@ see what it holds, confirm, progress. Underneath it is the contract's restore un
 key; reseal each document under this account's key at its new path; habits first; entries and urges 20 a batch; the
 digest ids; the renames inside moods, meals and the coach state; household shelves landing in the account's own
 collections; skip reasons counted and shown in words. It runs as an outbox intent and resumes after a quit. New
-collections restore with the same id rule; `dayStates` and `calls` take the new uid in their ids, and habit ids
-inside all four are renamed. Guests cannot restore.
+collections restore with the same id rule; `dayStates`, `calls` and `shoppingLists` take the new uid in their ids,
+and habit ids inside the three journal collections (markers, day states, calls) are renamed. Guests cannot restore.
 
 **Export.** The same files. Each file and each photo is written to disk as it is produced and the share sheet is
 handed file URLs, so nothing large is held in memory (rule 7; the export-photos debt item). It reads from the server
-and fails offline rather than give a partial copy.
+and fails offline rather than give a partial copy. It reports progress as events (collection, documents done,
+photos done) that the export page shows as one bar.
 
 **Waits on Jack:** whether the export's "vice" columns are renamed "habit" (question 14). Column names come from one
 table, so either answer is one edit.
 
 **Erase.** Delete account keeps today's order and proofs: confirm with export offered, prove identity, leave every
 household (no key needed), delete every owned collection in pages, then `keys/{uid}`, then the account, then the
-cache, outbox, sealed files and keychain item on this phone. Offline it stops before removing anything. It runs as an
+cache, outbox, sealed files and keychain item on this phone. Before deleting the account it revokes the Sign in with
+Apple token (Apple requires it for an account made with Apple), and calls `eraseAllowance` after `keys/{uid}`. Offline it stops before removing anything. It runs as an
 intent, so a quit resumes rather than strands half an account.
 
 **Waits on Jack:** whether guest accounts exist in the rebuild (question 1). If they go, the Swift app builds no
@@ -401,8 +432,10 @@ guest sign-in, expiry Need or guest sweep, but still opens an anonymous account 
 - **To Firestore, readable by the server:** the owner id, document ids (a day note's and a day state's id name the
   day, so the server can tell a day has a state document, not what it says), timestamps, each entry's habit id,
   `quantity` and `amount`, a habit's `archived`, `rev` counters, the contract level, household membership and each
-  envelope's size bucket. No new plaintext field joins any existing collection.
-- **To Firestore, sealed:** everything else, including the new collections' content and the consent.
+  envelope's size bucket; on `accountState`, the consent's version and ticked areas (switches, not content; spine 3a,
+  decision 6); on `allowances/{uid}`, the day and the count used. No new plaintext field joins any existing
+  collection.
+- **To Firestore, sealed:** everything else, including the new collections' content.
 - **Never in the clear:** the journal key, the recovery key, a household key or an invite code.
 - **By the person's own tap:** a backup file (sealed) through the save panel; an export (plain) through the share
   sheet. The store sends nothing to Claude; what the coach sends is `coach-brain.md`'s.
@@ -445,16 +478,20 @@ guest sign-in, expiry Need or guest sweep, but still opens an anonymous account 
 - `today-and-needs.md`: the recovery-key, backup, refused-changes, "Update Penchant" and verify-email Needs read
   `KeyState`, `SyncState` and `accountState`. It turns off doubled reminders while two apps share a phone and
   reschedules after the handover.
-- `coach-brain.md`: the consent is one synced, sealed record per account in `accountState`, never restored from a
-  backup. Coach memory beyond training fits `coachState` `v` 6 or takes a new collection by section 8's pattern.
+- `coach-brain.md`: the consent is one synced record per account on `accountState`, its version and areas in
+  plaintext so the server can refuse an unticked area, written only by the owner, never restored from a backup. Coach memory beyond training fits `coachState` `v` 6 or takes a new collection by section 8's pattern.
   New callables accept the second bundle id's App Check registration.
 - `logging-and-inputs.md`: only the eight existing `loggedVia` names at level 1; day keys and `measureOf` come from
   the store.
 - `watch-and-system.md`: owns the snapshot and the request shape; this section owns the App Group handoff file. A
   queued tap carries a minted id, a habit id and a
   time only, so it can wait for the key.
-- `insights-and-models.md`: owns the content of `experiments` and `calls`; any derived on-device database is a sealed
-  device file built from the store's rows.
+- `insights-and-models.md`: owns the content of `calls` and of the device-only experiment file; the on-device query
+  database (its section 2a) is a sealed device file built from the store's rows.
+- Sealed device files: the outbox, the check-in prompt file, `NeedState` (`today-and-needs.md` section 2), the
+  experiment file, `letters`, the visits file (section 9), the Insights report cache and the query database, and any
+  later one added here. Sign-out and erase
+  delete all of them; a test lists the folder.
 - `food-and-household.md`: owns shelf content and the pairing pages; this section owns keys, wraps, invites, `rev`
   writes and the level in the summary.
 - `build-order.md`: the vectors PR merges first; the kill test, the keychain read and the in-place upgrade rehearsal
