@@ -39,9 +39,12 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
   mood-at-entry card), installed 2026-12-16.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
-- Rebuild planning has started (The goal, above). Five calls on its shape are open (Waiting on Jack).
-- Open pull request: the rebuild feature map (`docs/rebuild/feature-map/`), Claude's proposed verdict for every
-  feature; it waits on Jack's first rebuild calls, and its own questions go on the next page.
+- Rebuild planning (The goal, above). Jack answered the five first calls on 2026-12-17, all as recommended: the
+  current app is frozen; the coach sees everything after one consent; one coach does every Claude feature (Jack: "an
+  initial Haiku/Sonnet routing call to different endpoints that provide specialised prompts", models and effort per
+  endpoint); the phone answers routine chat, Claude the open-ended; the first build is iPhone and Watch, iOS 26 and
+  later. The feature map (`docs/rebuild/feature-map/`) is merged; its own questions are on the second page (Waiting
+  on Jack). The full plan is item 0.
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
@@ -49,9 +52,13 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 
 ## Next
 
-**Paused (Claude, 2026-12-17) until Jack answers "What the current app gets during the rebuild" (Waiting on
-Jack).** Start no item below except 1, and no `tech-debt/` work. The cloud lead takes none of them. If Jack chooses
-to freeze the current app, these items become input to the rebuild plan; if he keeps building both, the pause ends.
+**The current app is frozen (Jack, 2026-12-17, "Freeze it"): fixes for things that break on the phones, and
+installs, only.** Start no item below except 0 and 1, and no `tech-debt/` work. The cloud lead takes none of them.
+The items stay as input to the rebuild plan.
+
+0. **Write the rebuild plan** [local], under `docs/rebuild/plan/`: the first screen, the coach (router and
+   specialist endpoints, message kit, parity with the UI), logging, notifications, navigation, themes, Watch,
+   data and server, build order; then a mock-up page for Jack. No Swift code until he approves it.
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -92,13 +99,7 @@ to freeze the current app, these items become input to the rebuild plan; if he k
 
 ## Waiting on Jack
 
-Rebuild, first calls, on https://claude.ai/artifact/KaihZw8AjyFK5vSonGpuNa (answers in its database, collection
-`answers`, ids `current-1`, `sees-1`, `onechat-1`, `brain-1`, `devices-1`). Recommendations in brackets:
-- What the current app gets while the rebuild is planned and built (freeze it: fixes and installs only).
-- How much of the journal the coach sees (everything, after one consent; each answer says what it read).
-- Whether the eight separate Claude features become abilities of one coach (yes, with quick doors in the UI).
-- Who answers routine chat requests (the phone first, Claude for open-ended ones).
-- What the first Swift build runs on (iPhone and Watch, iOS 26 and later; the Mac keeps the current app meanwhile).
+Rebuild, second page: the feature map's open questions (link and answer ids added when it is published).
 
 Two older calls are not yet pitched (item 9):
 

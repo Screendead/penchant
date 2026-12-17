@@ -1,7 +1,9 @@
 # Feature map: the whole proposal
 
-**Claude's proposal, not a decision.** Everything here is a recommendation that waits on Jack. Five open calls on the
-rebuild's shape are not assumed. Where a verdict turns on one, it says which, in plain words.
+**Claude's proposal, not a decision.** Everything here is a recommendation that waits on Jack. Jack answered the five
+calls on the rebuild's shape on 2026-12-17, each as recommended (section 7), so the "Moves with the calls" items in
+section 4 now hold. The 18 questions in section 6 are still open; question 3 is settled by the first-build call
+(the Mac comes later).
 
 The area maps hold the evidence. This page cites them, and it cites the original evidence where it settles a
 disagreement between them. "Inferred" marks Claude's reasoning rather than something a report or the code shows.
@@ -184,7 +186,11 @@ maps.
 | 17 | Should "Clean day" be saved, so the models can tell a day with none from a day not logged? | The reminder's "Clean day" button saves nothing. | **Save it:** an optional new field, with a rules change and a test. **Leave it:** forgotten days read as zero. | Save it. | Forgotten days read as zero. | [what-the-app-needs.md](what-the-app-needs.md) section 1; `lib/reminder/daily_nudge.dart:25,146` |
 | 18 | Should the coach's weekly grade and Call it wait for the next open, instead of closing after one day? | No open from Sunday 17:00 to the end of Monday means no grade that week. Call it locks at Monday midnight. | **Wait for the next open:** no week is lost. **Keep the window:** a timelier grade. | Wait for the next open. | Weeks with no open get nothing. | [what-the-app-needs.md](what-the-app-needs.md) section 3; `lib/train/coach/proactive.dart:60-69` |
 
-## 7. If an open call goes against the recommendation
+## 7. The five calls, and what the other answer would have changed
+
+All five were answered as recommended (Jack, 2026-12-17). On one coach Jack added: it need not be one model call; a
+cheap routing call can pass each request to an endpoint with its own prompt, model and effort. On the current app:
+frozen. The rows below stay as the record of what each other answer would have changed.
 
 | Call | Recommended | Proposals that change if it goes the other way |
 | --- | --- | --- |
