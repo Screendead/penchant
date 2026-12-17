@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_options.dart';
 import 'package:tracker/widget_bridge/widget_bridge.dart';
@@ -21,6 +23,16 @@ const String emulatorProjectId = 'demo-tracker';
 const String emulatorHost = 'localhost';
 const int authEmulatorPort = 9099;
 const int firestoreEmulatorPort = 8080;
+const int functionsEmulatorPort = 5001;
+
+// With the emulator define, the Claude features stay off unless this one is
+// set too: a functions emulator then answers them (`tools/uat-functions.sh`).
+const bool useFunctionsEmulator = bool.fromEnvironment(
+  'USE_FUNCTIONS_EMULATOR',
+);
+
+/// True in an emulator build with no functions emulator to answer Claude.
+const bool claudeUnreachable = useFirebaseEmulators && !useFunctionsEmulator;
 
 // The emulators accept any API key, but the native FirebaseInstallations,
 // which firebase_core's Swift package links, aborts the app at configure
@@ -216,4 +228,9 @@ Future<void> _initializeFirebase({required bool diskCache}) async {
     firestoreEmulatorPort,
   );
   await FirebaseAuth.instance.useAuthEmulator(emulatorHost, authEmulatorPort);
+  // Every callable goes through this region's instance; pointed at the
+  // emulator even without the functions define, so none can reach production.
+  FirebaseFunctions.instanceFor(
+    region: functionsRegion,
+  ).useFunctionsEmulator(emulatorHost, functionsEmulatorPort);
 }
