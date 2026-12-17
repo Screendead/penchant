@@ -67,7 +67,7 @@ Would keep using: Yes for logging meals, because the one-tap repeat is really ha
 
 - The Coach says 'can't be reached from this build'. That looks like a test build with the AI coach switched off, which blocks meal planning, kitchen photos and typed logging. It may work in the real app.
 - The clock reads 00:56, so today's earlier meals are all timed 00:15 to 00:42. That's probably test data, not a real problem.
-- Screenshots were not saved to ~/Library/Caches/penchant-uat/shots because I am running in read-only mode, which doesn't allow creating files. So the frustrations have no screenshot file names.
+- Screenshots were not saved to the shots folder because I am running in read-only mode, which doesn't allow creating files. So the frustrations have no screenshot file names.
 - The missed first taps on the Food tab may be the simulator's tap timing rather than the app.
 
 ## Setup
