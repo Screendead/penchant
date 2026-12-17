@@ -99,13 +99,17 @@ The items stay as input to the rebuild plan.
 ## Waiting on Jack
 
 Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
-`answers`). Jack answered 14 of 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step
+`answers`). Jack answered all 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step
 changes what the meal plan allows, designed as a safety rule in `docs/rebuild/plan/food-and-household.md`): no guest
 accounts; Terminal, Neon and one light theme; a +1 on each tile; the evening notification dropped; Call it kept with
 its fixes; Calendar the only extra source; labelled plain descriptions in Insights; resisted-urge counts and plain
 comparison lines; self-logged moods counted, adjusted; Clean day saved; weekly windows wait for the next open; the
-standing number dropped (streaks, owed sessions, medals kept); food spend kept small. Still open: `letter-1`,
-`export-1`, `orphans-1` (recommendation: keep the clean-up dry; 30 nightly runs to 2026-12-17 found nothing).
+standing number dropped (streaks, owed sessions, medals kept); food spend kept small; a year letter; the export's columns renamed "habit" in the new app; the orphan clean-up kept
+dry.
+
+**Design direction (Jack, 2026-12-17):** full-screen cards and windows; several steps become a full-window multi-page
+form; each screen quiet, with negative space ("Focused and intentional is the name of the game"). Before building,
+cheap clickable placeholders in the browser show the UI's shape for his feedback (`docs/rebuild/plan/prototype/`).
 
 Pitched on the second rebuild page as `orphans-1`:
 
