@@ -8,8 +8,9 @@ cited as `path:line`.
 
 - **Two waves.** In the first wave the coach was unreachable (`lib/train/coach/chat_page.dart:2652`, "Your coach
   can't be reached from this build"), or it failed with "Something went wrong" (Bev, Raj, Zoe). Reports named
-  `<name>-2.md` are re-runs with the coach answering. Eleven personas have a re-run: Ben, Dan, Jo, Lena, Marcus,
-  Maya, Priya, Raj, Rosa, Sam and Zoe.
+  `<name>-2.md` are re-runs with the coach answering. Thirteen personas have a re-run: Ben, Bev, Dan, Jo, Lena,
+  Marcus, Maya, Priya, Raj, Rosa, Sam and Zoe, plus Nadia (allowed to make the local test account). Bev's and
+  Nadia's re-runs landed after this file was written; their main points are under (c) and (b).
 - **Simulated testers.** Each tester is a model playing a persona on an iPhone simulator with seeded data. Their
   "Possibly the test setup" sections flag likely rig artefacts: the clock at 00:15–03:46 with today's entries bunched
   after midnight, lost first taps, and a "[cost]" label on coach replies that may be debug-only. These are noted
@@ -26,7 +27,7 @@ cited as `path:line`.
 | low | Tom (logging), Raj (insights), Bev (training), Zoe (Claude), Sue (trends), Ines (mood), Pat (privacy), Liam (food), Kev (logging) |
 
 Outcomes in brief:
-- **Achieved:** Bev, Dan-2, Ines, Kemi, Kev, Liam, Priya, Priya-2, Rosa, Rosa-2, Sue.
+- **Achieved:** Bev, Bev-2, Dan-2, Ines, Kemi, Kev, Liam, Priya, Priya-2, Rosa, Rosa-2, Sue.
 - **Gave up or blocked:** Lena, Lena-2, Marcus, Marcus-2, Raj-2, Zoe.
 - **Partly:** everyone else.
 
@@ -97,6 +98,7 @@ Patterns:
 | Shopping list / saved meal plan | Nowhere | n/a | Jo, Jo-2 | Not found |
 | Recovery key | Backup screen says Settings › Account; it is under Privacy and data | 3 | Chris | Found by memory |
 | Moving to a new phone | Nowhere | n/a | Chris, Nadia | No guide found |
+| What an account uploads | Nowhere: making one says only "Your journal is saved to" the address | n/a | Nadia-2 | Made the account without knowing ([nadia-2](../uat/2026-12-17/nadia-2.md)) |
 | What leaves the phone | Spread over Backup, Diagnostics and Claude pages | many | Nadia | No single page |
 | Bedtime / "what if" for caffeine | Nowhere | n/a | Maya | Not found |
 | Type what I did | Only the Coach tab (training-themed) | 1 | Zoe, Zoe-2, Jo | Found by guessing |
@@ -203,6 +205,8 @@ No tester asked the coach about mood except in the habit-and-mood question above
   - The "[cost]" label made testers nervous ([dan-2](../uat/2026-12-17/dan-2.md), [ben-2](../uat/2026-12-17/ben-2.md),
     [rosa-2](../uat/2026-12-17/rosa-2.md)).
   - Unasked lectures about caffeine and training ([zoe-2](../uat/2026-12-17/zoe-2.md)).
+- **What it set up did not show.** It gave Bev a walk and a 10:00 check-in, but the walk was not on Today to tick off,
+  and the reply opened with "Training isn't set up for you yet" ([bev-2](../uat/2026-12-17/bev-2.md)).
 - **No way forward when it fails.** "Something went wrong. Try again", with no reason and no alternative
   ([bev](../uat/2026-12-17/bev.md), [raj](../uat/2026-12-17/raj.md), [zoe](../uat/2026-12-17/zoe.md)). Bev asked for
   a button to today's gentle session instead.
