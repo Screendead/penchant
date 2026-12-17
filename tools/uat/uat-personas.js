@@ -41,7 +41,7 @@ const P = [
     goal: 'Log what you have eaten today. Then sort out dinners for the rest of the week and know what you need to buy.' },
   { id: 'ben', area: 'Claude features', patience: 'medium', who: 'Ben, 55, accountant, a year of history in the app with a few notes.',
     goal: 'You would like a written summary of how your year has gone, something you could sit and read on a Sunday.' },
-  { id: 'nadia', area: 'Account and privacy', patience: 'high', who: 'Nadia, 31, privacy-conscious, careful with apps. You have never used Penchant. If you need an email, use nadia.uat@example.com and make up a password.',
+  { id: 'nadia', area: 'Account and privacy', patience: 'high', who: 'Nadia, 31, privacy-conscious, careful with apps. You have never used Penchant. If you need an email, use nadia.uat@example.com and make up a password. Making an account is part of this test and the owner has approved it: the account exists only on the local test server (Firebase emulators, project demo-tracker), never a real service. Decide in character whether Nadia would make one, but if she would, do it, and test what an account adds (backup and restore, what it uploads).',
     goal: 'Start using the app. Make sure nobody who picks up your phone can read your journal, find out exactly what of your data leaves your phone, and make sure you could get your journal back if you lost this phone.' },
   { id: 'lena', area: 'Insights', patience: 'medium', who: 'Lena, 37, four months of history across four habits. A friend told you the app has a game where you guess your week.',
     goal: 'Make your guess for this week and find out how good you are at judging yourself.' },
