@@ -1255,6 +1255,7 @@ void main() {
         jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
     final Map<String, Object?> mine = <String, Object?>{
       'types': noPlanTypes,
+      'kitchenTypes': noKitchenTypes,
       'request': noPlan,
     };
     if (Platform.environment['UPDATE_COACH_REQUEST'] == '1') {

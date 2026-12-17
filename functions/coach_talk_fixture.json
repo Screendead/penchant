@@ -29016,6 +29016,13 @@
       "decide",
       "end_session"
     ],
+    "kitchenTypes": [
+      "kitchen_set",
+      "kitchen_add",
+      "kitchen_use",
+      "set_meal_plan",
+      "cooked"
+    ],
     "request": {
       "v": 1,
       "caps": [

@@ -354,9 +354,14 @@ class CoachTalk {
     );
     final CoachCall? call = ref.read(coachCallProvider);
     final User? user = ref.read(userProvider).value;
-    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    // Null only once read: a profile still loading is not one never set up.
+    final AsyncValue<TrainingProfile?> read = ref.read(trainingProfileProvider);
+    final TrainingProfile? profile = read.value;
     final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
-    if ((call == null && capture == null) || user == null || logs == null) {
+    if ((call == null && capture == null) ||
+        user == null ||
+        !read.hasValue ||
+        logs == null) {
       return const TalkResult.failed(TalkFailure.other);
     }
     final CoachStore store = ref.read(coachStoreProvider);
@@ -584,8 +589,8 @@ class CoachTalk {
         ? profile?.foodBudget
         : shared.budget;
     // `kitchen` must carry the guide's targets, and `household` comes only
-    // beside it, so with no guide neither goes: the coach cannot touch the
-    // kitchen or plan meals that turn.
+    // beside it, so with no guide neither goes, and the kitchen's actions are
+    // refused below.
     Map<String, Object?>? kitchenJson;
     Map<String, String> handles = const <String, String>{};
     if (guide != null) {
@@ -766,9 +771,11 @@ class CoachTalk {
     }
     final List<CoachAction> actions = <CoachAction>[
       for (final CoachAction a in turnActions(reply.actions, context))
-        profile == null && noPlanTypes.contains(a.type)
-            ? RefusedAction(a.type, 'no_plan')
-            : a,
+        if ((profile == null ? noProfileRefusal(a.type) : null)
+            case final String why)
+          RefusedAction(a.type, why)
+        else
+          a,
     ];
     final CoachLoads? loads = profile == null ? null : coachLoads(profile.kit);
     final List<String?> refusals = checkReply(

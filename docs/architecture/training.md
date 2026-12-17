@@ -636,7 +636,7 @@ waits 30 s. A person with no training profile (Train never set up) can still tal
 no `profile`, `plan` or `block`, an empty `menu`, no meal guide and so no `kitchen` or `household` (the server needs
 the guide's targets beside them), and no Health; the coach-state switches (habits, calendar, mood) still share what
 they share. The brief says Train is not set up; both sides refuse `noPlanTypes` (`NO_PLAN_TYPES`, every action on
-sessions, the block or the ledger) as `no_plan`, and the server a meal plan without `kitchen` as `no_targets`. The
+sessions, the block or the ledger) as `no_plan` and the kitchen's actions as `no_kitchen` (fixture `noPlan`). The
 model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
 (`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
 the turns that need it or is opened with `open_guide`, and `look_up` and `read_evidence` fetch the rest. These reads
