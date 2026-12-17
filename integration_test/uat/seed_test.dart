@@ -360,10 +360,12 @@ Future<void> _forgetPersona(String email) async {
     final String firestore = 'http://$emulatorHost:$firestoreEmulatorPort/v1';
     for (final Object? user in users) {
       final String uid = (user! as Map<String, Object?>)['localId']! as String;
-      final List<String> names = <String>[
+      // A set: a document keyed on the uid can also carry ownerID, and
+      // batchWrite refuses the same document twice.
+      final Set<String> names = <String>{
         for (final String c in <String>['keys', 'summaries', 'coachState'])
           '$documents/$c/$uid',
-      ];
+      };
       for (final String collection in Account.ownedCollections) {
         final Map<String, Object?> result = await call(
           'POST',
