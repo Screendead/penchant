@@ -34,9 +34,8 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 
 ## Now
 
-- Open pull requests: the product docs (#532) until merged (2026-12-16).
-- Jack's iPhone and Mac: build 3112 (`master` at #528: the five round 34 demos, the mood view placeholders, the hidden
-  mood-at-entry card), installed 2026-12-16.
+- Jack's iPhone and Mac: build 3155 (`master` at #538: the coach without a training profile), installed
+  2026-12-17.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild planning (The goal, above). Jack answered the five first calls on 2026-12-17, all as recommended: the
@@ -53,7 +52,7 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 ## Next
 
 **The current app is frozen (Jack, 2026-12-17, "Freeze it"): fixes for things that break on the phones, and
-installs, only.** Start no item below except 0 and 1, and no `tech-debt/` work. The cloud lead takes none of them.
+installs, only.** Start no item below except 0, 1 and 9, and no `tech-debt/` work. The cloud lead takes none of them.
 The items stay as input to the rebuild plan.
 
 0. **Write the rebuild plan** [local], under `docs/rebuild/plan/`: the first screen, the coach (router and
@@ -101,7 +100,7 @@ The items stay as input to the rebuild plan.
 
 Rebuild, second page: the feature map's open questions (link and answer ids added when it is published).
 
-Two older calls are not yet pitched (item 9):
+One older call is not yet pitched (item 9); it goes on the second rebuild page:
 
 - **Orphaned data clean-up: start deleting?** Firebase deletes guest accounts after 30 days but leaves their
   Firestore data. A nightly job (04:30 UTC, `functions/cleanup.js`) finds that data. When two runs a day apart agree
@@ -110,11 +109,6 @@ Two older calls are not yet pitched (item 9):
   on (a one-line PR, deployed on merge; risk: a fault deletes live data, held back by the two-run rule); B, keep it
   dry. Claude's recommendation waits on reading the recent logs. If
   nothing is done: data of deleted guest accounts stays in Firestore, at little cost.
-- **Drop the "Bring your kitchen in?" page?** Today, when a person starts or joins a household, their own kitchen
-  and child profiles come in by themselves and they keep their own copies, so this page is always skipped. Options:
-  A, delete the page (less code, nothing lost); B, show it and let the person choose. Recommendation: A, since the
-  automatic bring-in already keeps each person's own copy. If nothing is done: dead code stays.
-
 ## For Jack to do
 
 - **Sign in to Xcode's developer account again** (Xcode shows "No Accounts"). Then Claude can install the Ad Hoc
@@ -142,6 +136,8 @@ What to build later, as pitches: `ideas/README.md`.
 
 ## Set aside, with reasons
 
+- **The "Bring your kitchen in?" page** (Claude, 2026-12-17): deleting it is work in the frozen app, and the page is
+  always skipped there. The rebuild's household design brings a person's kitchen in without it.
 - **Rebasing or force-pushing a pushed branch** to tidy its history: force-pushing needs Jack. Merge `master` in
   instead.
 - **Android, the web app, PR previews** (C6, C11): removed 2026-11-03; re-add only on a new call. Cloud Functions
