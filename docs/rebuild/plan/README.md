@@ -35,7 +35,8 @@ only through CI on merge; Claude features are off until consented, refuse guests
 codes and counts only, never content; nothing read from Health, Calendar or the journal leaves the device except
 through the coach consent; device files holding journal content are sealed.
 
-Still open, on the second calls page (17 questions from `../feature-map/README.md` section 6). Sections write on
+Still open, on the second calls page (17 calls: the 18 questions in `../feature-map/README.md` section 6, less the
+Mac question, which the first-build call settled). Sections write on
 Claude's lean and mark each place an answer would change with a line starting **Waits on Jack:** naming the question
 in words, so a different answer flips one marked place.
 
@@ -50,21 +51,54 @@ person scheduled (a session, a coach check-in); never a flood.
 
 ## 3. The shape
 
-Five places, one button, one conversation. Names below are the vocabulary every section uses.
+Four places (Today, History, and Training and Food only for people who chose them), one Log button, one
+conversation, and a Settings page opened from Today. Names below are the vocabulary every section uses.
 
 | Name | What it is |
 | --- | --- |
 | **Today** | The opening place. Top to bottom: **Needs** (the checklist), a short **strip** of the most useful fact today, then **the day** (the Day Dial, habit tiles, meals, the session). |
 | **Need** | One row of the checklist. Worked out on the phone by the **Needs engine**. Each Need resolves through one **action** (inline where it can: a tap, a picker; otherwise it opens the place that resolves it). |
 | **Log** | One button on every screen. Opens the **Log fan**: habits, urge, mood, food, workout, weight, and "type or say it". Every way of logging, from every surface, goes through one **logging pipeline**. |
-| **Coach** | One conversation, one tap from everywhere. Replies carry **cards** from the **message kit**. It reaches every place and performs every **action**. |
+| **Coach** | One conversation, raised over the current place from a coach field that sits above the bar on every screen (a tab instead only if Jack chooses it, or if the field fails on a device). Replies carry **cards** from the **message kit**. It reaches every place and performs every **action**. |
 | **History** | Trends, each habit's page, Patterns (findings, what changed, experiments), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
 | **Food** | For people who chose it: foods, the day's nutrients, kitchen, meal plan, shopping, household. |
-| **Settings** | One page, including the one **consent**, "What leaves the device", and one "Turn off all reminders". |
+| **Settings** | A page opened from Today, not a place in the bar, including the one **consent**, "What leaves the device", and one "Turn off all reminders". |
 
 Navigation (bar, sheets, how places nest) is designed in `today-and-needs.md`; the Coach's place in it is shared with
 `coach-kit-and-actions.md`.
+
+## 3a. Decisions made in the consistency pass (Claude, 2026-12-17)
+
+The first drafts of the sections disagreed in thirteen places (`build-order.md` section 10). The decisions below
+settle them. Every section follows these; where a section's text still differs, this list wins.
+
+1. **Check-in pace:** off, once or three times a day. No hourly, no six.
+2. **The coach's own check-ins:** at most one a day, outside the random check-in budget, never within 30 minutes of a
+   random moment. They never take or remove a random moment.
+3. **A withdrawn check-in prompt** writes nothing to the server. The phone's sealed prompt file keeps each prompt's
+   drawn moment, odds and state for the engine.
+4. **When a day turns:** stored day keys stay local midnight, as the data contract requires. A late-night window to
+   05:00 is one engine rule, owned by the engine's DayModel, used for "last night", attribution in analyses and food's
+   "When you eat". The Flutter app's 04:00 for "When you eat" becomes a named parity difference.
+5. **Where the conversation is stored:** new optional keys on `coachMessages`, so the frozen app's inbox shows the
+   words within its 4000-byte budget. The rules change ships with its tests. M0 checks on the Mac that a whole-app
+   conversation reads acceptably in the frozen app's training inbox; if not, a new collection instead.
+6. **The consent record:** areas and version in plaintext on `accountState`, written only by the owner, read by the
+   server, which refuses a request that needs an unticked area. They are switches, not journal content.
+7. **"Your reply is ready":** a ninth notification kind only if the M0 probe shows the app stays alive long enough to
+   post it locally. Otherwise the reply waits as a strip line. No remote push.
+8. **New collections:** `allowances/{uid}`, `shoppingLists/{uid}` and the household shopping shelf join the store's
+   table and checklist. Food settings fold into `accountState`'s profile; no `foodSettings` collection.
+9. **Action ids:** the catalogue's ids in `coach-kit-and-actions.md` are canonical in every file. The catalogue gains
+   the rows other sections named (kitchen, shopping, budget, children, Night out, sessions, opening a place).
+10. **The bar:** one custom bar in every theme, drawn by the design system. No dependence on the iOS 26 bottom
+    accessory.
+11. **Two more sections:** `training.md` (every Training screen outside the player and the session engine, which stay
+    in `watch-and-system.md`) and `history-and-settings.md` (Trends views, the report, the Journal, App lock, sign-in
+    and account pages, About and Diagnostics).
+12. **The Watch's 32-bit slice:** CI builds it for a generic watchOS device; tests run on the arm64 simulator; the
+    device run proves the slice.
 
 ## 4. The seams
 
@@ -121,6 +155,8 @@ current Dart code** and checked by Swift tests. Sealing comes first: a mismatch 
 | `themes-and-design.md` | The design system, Terminal and Neon in SwiftUI and Metal, accessibility, motion |
 | `watch-and-system.md` | The Watch app, complications, widgets, Live Activities, App Intents and Siri, HealthKit, the training player |
 | `food-and-household.md` | Foods, nutrients, kitchen, meal plan, shopping, households, children, the meal guide |
+| `training.md` | Training's screens: setup and intake, the programme and start week, the plan, readiness, how-tos, progress, medals and owed sessions, training settings, the coach running the plan |
+| `history-and-settings.md` | History's pages (Trends views, each habit's page, the Journal, search, the year, report, export), Settings, App lock, sign-in and account, About and Diagnostics |
 | `build-order.md` | Repository and CI, test strategy, milestones to the first build on Jack's phone, parity checklist, cutover |
 
 ## 8. Rules every section follows
