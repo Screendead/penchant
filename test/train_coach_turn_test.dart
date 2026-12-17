@@ -1220,6 +1220,52 @@ void main() {
     expect(jsonEncode(withFood), isNot(contains('never-sent')));
   });
 
+  test('with no training profile no plan, kit or Health goes, and the '
+      'server takes the request and refuses what the app refuses', () {
+    final Map<String, Object?> noPlan = coachTurnRequest(
+      triggers: const <CoachTrigger>[CoachTrigger.message],
+      text: 'Are eggs good for breakfast?',
+      now: now,
+      profile: null,
+      state: state(),
+      upcoming: const <ScheduledSession>[],
+      readiness: const Readiness.unknown(),
+      logs: const <SessionLog>[],
+      chat: const <CoachMessage>[],
+      outcomes: const <ActionOutcome>[],
+      menu: CoachMenu(const <MenuItem>[]),
+      mealGuide: const <GuideItem>[],
+      health: health,
+      habits: habits,
+      findings: findings,
+    );
+    for (final String key in <String>[
+      'profile',
+      'plan',
+      'block',
+      'health',
+      'workouts',
+      'habits',
+      'findings',
+    ]) {
+      expect(noPlan.containsKey(key), isFalse, reason: key);
+    }
+    final File file = File(_fixturePath);
+    final Map<String, Object?> fixture =
+        jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    final Map<String, Object?> mine = <String, Object?>{
+      'types': noPlanTypes,
+      'request': noPlan,
+    };
+    if (Platform.environment['UPDATE_COACH_REQUEST'] == '1') {
+      fixture['noPlan'] = mine;
+      file.writeAsStringSync(
+        '${const JsonEncoder.withIndent('  ').convert(fixture)}\n',
+      );
+    }
+    expect(jsonDecode(jsonEncode(mine)), fixture['noPlan']);
+  });
+
   group('coachText', () {
     // functions/coach_talk.js refuses the whole request over one of these.
     final RegExp control = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);

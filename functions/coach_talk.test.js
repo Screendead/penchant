@@ -199,6 +199,33 @@ test('validInput takes the device\'s request with every switch on', () => {
   assert.deepEqual(talk.validInput(fixture.request), fixture.request);
 });
 
+test('a turn with no training profile is taken, told Train is not set up, and refused any plan change', async () => {
+  // test/train_coach_turn_test.dart builds noPlan from coachTurnRequest.
+  const input = fixture.noPlan.request;
+  assert.deepEqual(talk.validInput(input), input);
+  assert.deepEqual(talk.NO_PLAN_TYPES, fixture.noPlan.types);
+  const brief = JSON.stringify(talk.messageRequest(input));
+  assert.match(brief, /Train is not set up/);
+  assert.doesNotMatch(brief, /of the programme|The plan, next 14 days|Training block/);
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        use('a', 'set_week', { weekStart: '2026-12-07', sessions: [] }),
+        use('b', 'remember', { note: 'Asks about eggs.', topic: 'food' }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Eggs are fine.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, input);
+  assert.equal(turn.reason, 'ok');
+  assert.deepEqual(turn.types, ['remember']);
+  const results = client.sent[1].messages.at(-1).content;
+  assert.match(results[0].content, /^Refused: no_plan \(they have not set up Train/);
+  assert.equal(results[1].content, 'Accepted.');
+});
+
 test('validInput holds Health and habits to their allowlist', () => {
   const all = () => JSON.parse(JSON.stringify(fixture.request));
   const bad = [

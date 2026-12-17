@@ -632,7 +632,12 @@ rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model ca
 125 s, `coachTalkTimeout`); a message asking for a week of meals runs on Opus within 330 s, 310 s with photos, and the device
 waits 365 s (`coach-kitchen.md`, "Models"); the callable allows 360 s, and each call is streamed and cut to what is left
 of its turn's budget; a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
-waits 30 s. The model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
+waits 30 s. A person with no training profile (Train never set up) can still talk to the coach, and is told less:
+no `profile`, `plan` or `block`, an empty `menu`, no meal guide and so no `kitchen` or `household` (the server needs
+the guide's targets beside them), and no Health; the coach-state switches (habits, calendar, mood) still share what
+they share. The brief says Train is not set up; both sides refuse `noPlanTypes` (`NO_PLAN_TYPES`, every action on
+sessions, the block or the ledger) as `no_plan`, and the server a meal plan without `kitchen` as `no_targets`. The
+model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
 (`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
 the turns that need it or is opened with `open_guide`, and `look_up` and `read_evidence` fetch the rest. These reads
 happen inside the turn and never reach the device (the contract's "The system prompt" says how to add a guide). The server's `web_search` (at most 3 a turn) is in the request only while the buying guide is open, for `suggest_purchase`, whose `url` must

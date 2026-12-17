@@ -342,7 +342,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | --- | --- |
 | `v`, `caps`, `triggers`, `retryOf?`, `text?` (≤1000), `checkInTopic?` | the turn |
 | `now` | `{date: "yyyy-MM-dd", weekday, time: "HH:mm"}` |
-| `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity, `loads` |
+| `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity, `loads`. Absent, with `plan` and `block`, for a person who never set Train up: `menu` is then empty, `kitchen` and `household` absent (no meal guide), and the server refuses `NO_PLAN_TYPES` as `no_plan` and `set_meal_plan` as `no_targets` in the turn, as the app does (fixture `noPlan`). Old apps always send it, so the function may deploy in either order |
 | `intake` | every answered question that still applies as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue`. With `train6` (Jack, 2026-12-11) each answer has `at`, the day it was given, and `stale: true` while marked out of date; the brief writes them beside the answer, a date and not an age, so the cached part changes only when an answer does |
 | `memory` | `[{id, topic, note, at: date}]` |
 | `plan` | the table's week and lighter week; readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes); `runsPlan` |

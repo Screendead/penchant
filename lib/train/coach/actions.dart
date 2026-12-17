@@ -2141,6 +2141,25 @@ const List<String> breachTurnTypes = <String>[
   'remember',
 ];
 
+/// What a turn for a person with no training profile refuses as `no_plan`:
+/// every action on sessions, the block or the ledger, which needs a plan.
+/// functions/coach_talk.js refuses the same (`NO_PLAN_TYPES`) when the
+/// request has no `profile`; the fixture's `noPlan.types` holds both to it.
+const List<String> noPlanTypes = <String>[
+  'set_week',
+  'move_session',
+  'skip_session',
+  'swap_exercise',
+  'adjust_dose',
+  'set_block',
+  'record_retest',
+  'credit_workout',
+  'write_off_owed',
+  'weekly_verdict',
+  'decide',
+  'end_session',
+];
+
 /// Why each of a reply's [actions] cannot apply whatever the stored state,
 /// or null, as functions/coach_talk.js checks them: [checkAction] on each
 /// as [turnActions] reads it, and one `decide` a turn.
