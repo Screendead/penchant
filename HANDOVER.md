@@ -40,6 +40,8 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild planning has started (The goal, above). Five calls on its shape are open (Waiting on Jack).
+- Open pull request: the rebuild feature map (`docs/rebuild/feature-map/`), Claude's proposed verdict for every
+  feature; it waits on Jack's first rebuild calls, and its own questions go on the next page.
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
