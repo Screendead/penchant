@@ -1,0 +1,1159 @@
+{
+  "generator": "test/known_answers_wire_test.dart",
+  "zone": "Europe/London in January (UTC+0), so no case crosses a daylight-saving change; days are yyyy-MM-dd, local times yyyy-MM-ddTHH:mm, instants UTC epoch milliseconds",
+  "pins": "What the app writes to the App Group as text: the widgets' snapshot (widgetSnapshot, key widgets.snapshot, read by ios/PenchantWidgets/Snapshot.swift and turned into the Watch's context by ios/Runner/WatchLink.swift) and the standing widget's (standingSnapshot, key train.standing, read as TrainStanding).",
+  "cases": [
+    {
+      "kind": "widgets.snapshot",
+      "name": "no habits",
+      "input": {
+        "uid": "owner-uid",
+        "today": "2026-01-20T15:00:00",
+        "habits": [],
+        "entries": []
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"uid\":\"owner-uid\",\"days\":[\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\"],\"habits\":[],\"top\":[]}",
+        "utf8Bytes": 152,
+        "value": {
+          "version": 1,
+          "uid": "owner-uid",
+          "days": [
+            "2026-01-14",
+            "2026-01-15",
+            "2026-01-16",
+            "2026-01-17",
+            "2026-01-18",
+            "2026-01-19",
+            "2026-01-20"
+          ],
+          "habits": [],
+          "top": []
+        }
+      }
+    },
+    {
+      "kind": "widgets.snapshot",
+      "name": "one habit, no entries",
+      "input": {
+        "uid": "owner-uid",
+        "today": "2026-01-20T15:00:00",
+        "habits": [
+          {
+            "id": "coffee",
+            "name": "Coffee",
+            "unit": "drink",
+            "createdAt": "2025-06-01T09:00:00",
+            "archived": false,
+            "locked": false
+          }
+        ],
+        "entries": []
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"uid\":\"owner-uid\",\"days\":[\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\"],\"habits\":[{\"id\":\"coffee\",\"name\":\"Coffee\",\"unitOne\":\"drink\",\"unitOther\":\"drinks\",\"slot\":0,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0}],\"top\":[\"coffee\"]}",
+        "utf8Bytes": 323,
+        "value": {
+          "version": 1,
+          "uid": "owner-uid",
+          "days": [
+            "2026-01-14",
+            "2026-01-15",
+            "2026-01-16",
+            "2026-01-17",
+            "2026-01-18",
+            "2026-01-19",
+            "2026-01-20"
+          ],
+          "habits": [
+            {
+              "id": "coffee",
+              "name": "Coffee",
+              "unitOne": "drink",
+              "unitOther": "drinks",
+              "slot": 0,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            }
+          ],
+          "top": [
+            "coffee"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "widgets.snapshot",
+      "name": "window edges",
+      "input": {
+        "uid": "owner-uid",
+        "today": "2026-01-20T15:00:00",
+        "habits": [
+          {
+            "id": "coffee",
+            "name": "Coffee",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:00:00",
+            "archived": false,
+            "locked": false
+          }
+        ],
+        "entries": [
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2025-12-21T23:59:59"
+          },
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2025-12-22T00:00:00"
+          },
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2026-01-13T23:59:59"
+          },
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2026-01-14T00:00:00"
+          },
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2026-01-20T00:00:00"
+          },
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2026-01-20T23:59:59"
+          },
+          {
+            "viceID": "coffee",
+            "quantity": 1,
+            "at": "2026-01-21T00:00:00"
+          }
+        ]
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"uid\":\"owner-uid\",\"days\":[\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\"],\"habits\":[{\"id\":\"coffee\",\"name\":\"Coffee\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":0,\"style\":\"filled\",\"week\":[1,0,0,0,0,0,2],\"weekEntries\":[1,0,0,0,0,0,2],\"entries30\":5}],\"top\":[\"coffee\"]}",
+        "utf8Bytes": 321,
+        "value": {
+          "version": 1,
+          "uid": "owner-uid",
+          "days": [
+            "2026-01-14",
+            "2026-01-15",
+            "2026-01-16",
+            "2026-01-17",
+            "2026-01-18",
+            "2026-01-19",
+            "2026-01-20"
+          ],
+          "habits": [
+            {
+              "id": "coffee",
+              "name": "Coffee",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 0,
+              "style": "filled",
+              "week": [
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                2
+              ],
+              "weekEntries": [
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                2
+              ],
+              "entries30": 5
+            }
+          ],
+          "top": [
+            "coffee"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "widgets.snapshot",
+      "name": "amounts, whole and fractional",
+      "input": {
+        "uid": "owner-uid",
+        "today": "2026-01-20T15:00:00",
+        "habits": [
+          {
+            "id": "wine",
+            "name": "Wine",
+            "unit": "drink",
+            "unitLabel": "glasses",
+            "unitSingular": "glass",
+            "createdAt": "2025-06-01T09:00:00",
+            "archived": false,
+            "locked": false
+          }
+        ],
+        "entries": [
+          {
+            "viceID": "wine",
+            "quantity": 1,
+            "amount": 0.5,
+            "at": "2026-01-20T09:00:00"
+          },
+          {
+            "viceID": "wine",
+            "quantity": 2,
+            "amount": 1.5,
+            "at": "2026-01-20T10:00:00"
+          },
+          {
+            "viceID": "wine",
+            "quantity": 2,
+            "amount": 2.0,
+            "at": "2026-01-19T10:00:00"
+          },
+          {
+            "viceID": "wine",
+            "quantity": 3,
+            "amount": 1.5,
+            "at": "2026-01-18T10:00:00"
+          },
+          {
+            "viceID": "wine",
+            "quantity": 3,
+            "at": "2026-01-17T10:00:00"
+          },
+          {
+            "viceID": "wine",
+            "quantity": 1,
+            "amount": 0.25,
+            "at": "2026-01-16T10:00:00"
+          },
+          {
+            "viceID": "wine",
+            "quantity": 1,
+            "amount": 0.25,
+            "at": "2026-01-16T11:00:00"
+          }
+        ]
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"uid\":\"owner-uid\",\"days\":[\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\"],\"habits\":[{\"id\":\"wine\",\"name\":\"Wine\",\"unitOne\":\"glass\",\"unitOther\":\"glasses\",\"slot\":0,\"style\":\"filled\",\"week\":[0,0,0.5,3,3,2.0,2.0],\"weekEntries\":[0,0,2,1,1,1,2],\"entries30\":7}],\"top\":[\"wine\"]}",
+        "utf8Bytes": 324,
+        "value": {
+          "version": 1,
+          "uid": "owner-uid",
+          "days": [
+            "2026-01-14",
+            "2026-01-15",
+            "2026-01-16",
+            "2026-01-17",
+            "2026-01-18",
+            "2026-01-19",
+            "2026-01-20"
+          ],
+          "habits": [
+            {
+              "id": "wine",
+              "name": "Wine",
+              "unitOne": "glass",
+              "unitOther": "glasses",
+              "slot": 0,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0.5,
+                3,
+                3,
+                2.0,
+                2.0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                2,
+                1,
+                1,
+                1,
+                2
+              ],
+              "entries30": 7
+            }
+          ],
+          "top": [
+            "wine"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "widgets.snapshot",
+      "name": "twelve habits: archived and locked shift slot and style, top keeps 8",
+      "input": {
+        "uid": "owner-uid",
+        "today": "2026-01-20T15:00:00",
+        "habits": [
+          {
+            "id": "h00",
+            "name": "Habit 0",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:00:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h01",
+            "name": "Habit 1",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:01:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h02",
+            "name": "Habit 2",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:02:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h03",
+            "name": "Habit 3",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:03:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h04",
+            "name": "Habit 4",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:04:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h05",
+            "name": "Habit 5",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:05:00",
+            "archived": true,
+            "locked": false
+          },
+          {
+            "id": "h06",
+            "name": "Habit 6",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:06:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h07",
+            "name": "Habit 7",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:07:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h08",
+            "name": "Habit 8",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:08:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h09",
+            "name": "Habit 9",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:09:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "h10",
+            "name": "Habit 10",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:10:00",
+            "archived": false,
+            "locked": true
+          },
+          {
+            "id": "h11",
+            "name": "Habit 11",
+            "unit": "item",
+            "createdAt": "2025-06-01T09:11:00",
+            "archived": false,
+            "locked": false
+          }
+        ],
+        "entries": [
+          {
+            "viceID": "h11",
+            "quantity": 1,
+            "at": "2026-01-10T12:00:00"
+          },
+          {
+            "viceID": "h11",
+            "quantity": 1,
+            "at": "2026-01-11T12:00:00"
+          },
+          {
+            "viceID": "h11",
+            "quantity": 1,
+            "at": "2026-01-12T12:00:00"
+          },
+          {
+            "viceID": "h11",
+            "quantity": 1,
+            "at": "2026-01-13T12:00:00"
+          },
+          {
+            "viceID": "h07",
+            "quantity": 1,
+            "at": "2026-01-03T12:00:00"
+          },
+          {
+            "viceID": "h07",
+            "quantity": 1,
+            "at": "2026-01-04T12:00:00"
+          },
+          {
+            "viceID": "h03",
+            "quantity": 1,
+            "at": "2026-01-05T12:00:00"
+          },
+          {
+            "viceID": "h03",
+            "quantity": 1,
+            "at": "2026-01-06T12:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-12T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-13T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-14T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-15T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-16T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-17T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-18T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-19T08:00:00"
+          },
+          {
+            "viceID": "h05",
+            "quantity": 1,
+            "at": "2026-01-20T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-12T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-13T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-14T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-15T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-16T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-17T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-18T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-19T08:00:00"
+          },
+          {
+            "viceID": "h10",
+            "quantity": 1,
+            "at": "2026-01-20T08:00:00"
+          },
+          {
+            "viceID": "h00",
+            "quantity": 1,
+            "at": "2026-01-20T07:00:00"
+          },
+          {
+            "viceID": "gone",
+            "quantity": 1,
+            "at": "2026-01-20T07:00:00"
+          }
+        ]
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"uid\":\"owner-uid\",\"days\":[\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\"],\"habits\":[{\"id\":\"h00\",\"name\":\"Habit 0\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":0,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,1],\"weekEntries\":[0,0,0,0,0,0,1],\"entries30\":1},{\"id\":\"h01\",\"name\":\"Habit 1\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":1,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"h02\",\"name\":\"Habit 2\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":2,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"h03\",\"name\":\"Habit 3\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":3,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":2},{\"id\":\"h04\",\"name\":\"Habit 4\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":4,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"h06\",\"name\":\"Habit 6\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":1,\"style\":\"ring\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"h07\",\"name\":\"Habit 7\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":2,\"style\":\"ring\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":2},{\"id\":\"h08\",\"name\":\"Habit 8\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":3,\"style\":\"ring\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"h09\",\"name\":\"Habit 9\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":4,\"style\":\"ring\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"h11\",\"name\":\"Habit 11\",\"unitOne\":\"item\",\"unitOther\":\"items\",\"slot\":1,\"style\":\"dotted\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":4}],\"top\":[\"h11\",\"h03\",\"h07\",\"h00\",\"h01\",\"h02\",\"h04\",\"h06\"]}",
+        "utf8Bytes": 1791,
+        "value": {
+          "version": 1,
+          "uid": "owner-uid",
+          "days": [
+            "2026-01-14",
+            "2026-01-15",
+            "2026-01-16",
+            "2026-01-17",
+            "2026-01-18",
+            "2026-01-19",
+            "2026-01-20"
+          ],
+          "habits": [
+            {
+              "id": "h00",
+              "name": "Habit 0",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 0,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1
+              ],
+              "entries30": 1
+            },
+            {
+              "id": "h01",
+              "name": "Habit 1",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 1,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "h02",
+              "name": "Habit 2",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 2,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "h03",
+              "name": "Habit 3",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 3,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 2
+            },
+            {
+              "id": "h04",
+              "name": "Habit 4",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 4,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "h06",
+              "name": "Habit 6",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 1,
+              "style": "ring",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "h07",
+              "name": "Habit 7",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 2,
+              "style": "ring",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 2
+            },
+            {
+              "id": "h08",
+              "name": "Habit 8",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 3,
+              "style": "ring",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "h09",
+              "name": "Habit 9",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 4,
+              "style": "ring",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "h11",
+              "name": "Habit 11",
+              "unitOne": "item",
+              "unitOther": "items",
+              "slot": 1,
+              "style": "dotted",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 4
+            }
+          ],
+          "top": [
+            "h11",
+            "h03",
+            "h07",
+            "h00",
+            "h01",
+            "h02",
+            "h04",
+            "h06"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "widgets.snapshot",
+      "name": "names and units outside ASCII",
+      "input": {
+        "uid": "owner-uid",
+        "today": "2026-01-20T15:00:00",
+        "habits": [
+          {
+            "id": "café",
+            "name": "Café crème ☕",
+            "unit": "item",
+            "unitLabel": "tasses",
+            "unitSingular": "tasse",
+            "createdAt": "2025-06-01T09:00:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "astral",
+            "name": "𝄞 practice 😀",
+            "unit": "minute",
+            "createdAt": "2025-06-01T09:01:00",
+            "archived": false,
+            "locked": false
+          },
+          {
+            "id": "quote",
+            "name": "Say \"no\" \\ back",
+            "unit": "hour",
+            "createdAt": "2025-06-01T09:02:00",
+            "archived": false,
+            "locked": false
+          }
+        ],
+        "entries": [
+          {
+            "viceID": "astral",
+            "quantity": 45,
+            "at": "2026-01-20T08:00:00"
+          },
+          {
+            "viceID": "quote",
+            "quantity": 2,
+            "amount": 1.5,
+            "at": "2026-01-19T08:00:00"
+          }
+        ]
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"uid\":\"owner-uid\",\"days\":[\"2026-01-14\",\"2026-01-15\",\"2026-01-16\",\"2026-01-17\",\"2026-01-18\",\"2026-01-19\",\"2026-01-20\"],\"habits\":[{\"id\":\"café\",\"name\":\"Café crème ☕\",\"unitOne\":\"tasse\",\"unitOther\":\"tasses\",\"slot\":0,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,0],\"weekEntries\":[0,0,0,0,0,0,0],\"entries30\":0},{\"id\":\"astral\",\"name\":\"𝄞 practice 😀\",\"unitOne\":\"minute\",\"unitOther\":\"minutes\",\"slot\":1,\"style\":\"filled\",\"week\":[0,0,0,0,0,0,45],\"weekEntries\":[0,0,0,0,0,0,1],\"entries30\":1},{\"id\":\"quote\",\"name\":\"Say \\\"no\\\" \\\\ back\",\"unitOne\":\"hour\",\"unitOther\":\"hours\",\"slot\":2,\"style\":\"filled\",\"week\":[0,0,0,0,0,1.5,0],\"weekEntries\":[0,0,0,0,0,1,0],\"entries30\":1}],\"top\":[\"astral\",\"quote\",\"café\"]}",
+        "utf8Bytes": 702,
+        "value": {
+          "version": 1,
+          "uid": "owner-uid",
+          "days": [
+            "2026-01-14",
+            "2026-01-15",
+            "2026-01-16",
+            "2026-01-17",
+            "2026-01-18",
+            "2026-01-19",
+            "2026-01-20"
+          ],
+          "habits": [
+            {
+              "id": "café",
+              "name": "Café crème ☕",
+              "unitOne": "tasse",
+              "unitOther": "tasses",
+              "slot": 0,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "entries30": 0
+            },
+            {
+              "id": "astral",
+              "name": "𝄞 practice 😀",
+              "unitOne": "minute",
+              "unitOther": "minutes",
+              "slot": 1,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                45
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1
+              ],
+              "entries30": 1
+            },
+            {
+              "id": "quote",
+              "name": "Say \"no\" \\ back",
+              "unitOne": "hour",
+              "unitOther": "hours",
+              "slot": 2,
+              "style": "filled",
+              "week": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1.5,
+                0
+              ],
+              "weekEntries": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0
+              ],
+              "entries30": 1
+            }
+          ],
+          "top": [
+            "astral",
+            "quote",
+            "café"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "train.standing",
+      "name": "no next session",
+      "input": {
+        "points": 0,
+        "level": 0,
+        "streak": 0,
+        "owed": 0,
+        "next": null
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"level\":\"Unproven\",\"progress\":0.0,\"toNext\":\"100 to Showing up\",\"streak\":0,\"owed\":0,\"next\":null}",
+        "utf8Bytes": 108,
+        "value": {
+          "version": 1,
+          "level": "Unproven",
+          "progress": 0.0,
+          "toNext": "100 to Showing up",
+          "streak": 0,
+          "owed": 0,
+          "next": null
+        }
+      }
+    },
+    {
+      "kind": "train.standing",
+      "name": "mid level with a next session",
+      "input": {
+        "points": 275,
+        "level": 2,
+        "streak": 3,
+        "owed": 1,
+        "next": {
+          "title": "Strength A",
+          "at": "2026-01-21T18:00:00",
+          "atMs": 1769018400000,
+          "minutes": 45
+        }
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"level\":\"Regular\",\"progress\":0.5,\"toNext\":\"75 to Committed\",\"streak\":3,\"owed\":1,\"next\":{\"title\":\"Strength A\",\"at\":1769018400000,\"minutes\":45}}",
+        "utf8Bytes": 155,
+        "value": {
+          "version": 1,
+          "level": "Regular",
+          "progress": 0.5,
+          "toNext": "75 to Committed",
+          "streak": 3,
+          "owed": 1,
+          "next": {
+            "title": "Strength A",
+            "at": 1769018400000,
+            "minutes": 45
+          }
+        }
+      }
+    },
+    {
+      "kind": "train.standing",
+      "name": "points under the level: progress clamps to 0",
+      "input": {
+        "points": 150,
+        "level": 2,
+        "streak": 0,
+        "owed": 0,
+        "next": null
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"level\":\"Regular\",\"progress\":0.0,\"toNext\":\"200 to Committed\",\"streak\":0,\"owed\":0,\"next\":null}",
+        "utf8Bytes": 106,
+        "value": {
+          "version": 1,
+          "level": "Regular",
+          "progress": 0.0,
+          "toNext": "200 to Committed",
+          "streak": 0,
+          "owed": 0,
+          "next": null
+        }
+      }
+    },
+    {
+      "kind": "train.standing",
+      "name": "points over the next level: progress clamps to 1",
+      "input": {
+        "points": 400,
+        "level": 2,
+        "streak": 0,
+        "owed": 0,
+        "next": null
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"level\":\"Regular\",\"progress\":1.0,\"toNext\":\"-50 to Committed\",\"streak\":0,\"owed\":0,\"next\":null}",
+        "utf8Bytes": 106,
+        "value": {
+          "version": 1,
+          "level": "Regular",
+          "progress": 1.0,
+          "toNext": "-50 to Committed",
+          "streak": 0,
+          "owed": 0,
+          "next": null
+        }
+      }
+    },
+    {
+      "kind": "train.standing",
+      "name": "the top level",
+      "input": {
+        "points": 2000,
+        "level": 7,
+        "streak": 52,
+        "owed": 0,
+        "next": {
+          "title": "Intervals 4×4 😀",
+          "at": "2026-01-21T18:00:00",
+          "atMs": 1769018400000,
+          "minutes": 38
+        }
+      },
+      "snapshot": {
+        "text": "{\"version\":1,\"level\":\"Unbreakable\",\"progress\":1.0,\"toNext\":\"The top level\",\"streak\":52,\"owed\":0,\"next\":{\"title\":\"Intervals 4×4 😀\",\"at\":1769018400000,\"minutes\":38}}",
+        "utf8Bytes": 167,
+        "value": {
+          "version": 1,
+          "level": "Unbreakable",
+          "progress": 1.0,
+          "toNext": "The top level",
+          "streak": 52,
+          "owed": 0,
+          "next": {
+            "title": "Intervals 4×4 😀",
+            "at": 1769018400000,
+            "minutes": 38
+          }
+        }
+      }
+    }
+  ]
+}

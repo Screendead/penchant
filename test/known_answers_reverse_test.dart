@@ -25,6 +25,7 @@ import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
 import 'known_answers_test.dart' as generator;
 import 'known_answers_training_test.dart' as training;
+import 'known_answers_wire_test.dart' as wire;
 
 const String _folder = 'fixtures/known-answers';
 
@@ -50,6 +51,9 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
           in training.sets.entries)
         e.key: () async => e.value(),
       ...readers.sets,
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in wire.sets.entries)
+        e.key: () async => e.value(),
       ...parser.sets,
     };
 
