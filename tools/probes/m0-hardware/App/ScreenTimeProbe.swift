@@ -58,9 +58,10 @@ struct ScreenTimeProbeView: View {
     @State private var startedAt: Date?
     @State private var usedAt: Date?
     @State private var asking: Date?
+    @State private var now = Date()
     @State private var before: AuthorizationStatus?
     @State private var authError: String?
-    private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var picked: Int {
         selection.applicationTokens.count + selection.categoryTokens.count + selection.webDomainTokens.count
@@ -89,7 +90,7 @@ struct ScreenTimeProbeView: View {
                     Spacer()
                     Text(describe(status)).foregroundStyle(.secondary).monospaced()
                 }
-                Button(asking == nil ? "Allow" : "Asking… \(Int(Date().timeIntervalSince(asking!))) s") { allow() }
+                Button(asking == nil ? "Allow" : "Asking… \(Int(now.timeIntervalSince(asking!))) s") { allow() }
                     .disabled(asking != nil)
                 row("Status before the last ask", before.map(describe) ?? "—")
                 row("Profile grants Family Controls", Self.profileGrantsFamilyControls)
@@ -131,7 +132,10 @@ struct ScreenTimeProbeView: View {
         .navigationTitle("Screen Time")
         .familyActivityPicker(isPresented: $picking, selection: $selection)
         .onAppear(perform: refresh)
-        .onReceive(tick) { _ in refresh() }
+        .onReceive(tick) { t in
+            now = t
+            refresh()
+        }
         .onReceive(AuthorizationCenter.shared.$authorizationStatus) { status = $0 }
         .onChange(of: phase) { _, p in if p == .active { refresh() } }
     }

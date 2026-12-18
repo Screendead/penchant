@@ -41,10 +41,11 @@ allow notifications when asked.
    as you tap it. Screenshot the list.
 3. **Screen Time Allow (about 1 minute).** Probe › 4. Tap **Allow**. If Face ID asks, approve it. Whatever happens,
    wait 10 seconds and screenshot the screen: it now shows the status before and after, how long the ask took, any
-   error in full, and whether the build's profile grants Family Controls. If it says "approved", carry on with the
+   error in full, and whether the build's profile grants Family Controls. If "Asking… N s" is still there after
+   10 seconds, the call never returned: say so with the screenshot. If it says "approved", carry on with the
    rest of check 4 below (Choose apps, Start, 6 minutes of use, "I used it for 6 minutes", screenshot).
 4. **Reply ready (about 5 minutes).** Probe › 5.
-   - Pick **30 s** and tap **Send**. At once swipe up to the Home Screen and open another app or lock the phone.
+   - Pick **20 s** and tap **Send**. At once swipe up to the Home Screen and open another app or lock the phone.
    - If "Probe: Your reply is ready" arrives, note roughly when.
    - After 2 minutes, open Probe › 5 and screenshot the Record.
    - Repeat with **60 s**.
@@ -86,9 +87,10 @@ How to read it:
 | — with the orange line | No read happened while the data was locked: the app was suspended before. Run it again and lock at once. |
 
 The line under the verdict says whether the WhenUnlocked control was refused (`-25308`, `errSecInteractionNotAllowed`)
-while locked, which proves the phone really was locked. With a passcode set, iOS withdraws protected data about 10 s
-after locking. A background task usually gets about 30 s, so several reads should land in the locked window. Apple
-documents no fixed length, so the Record shows the time actually granted.
+while locked, which proves the phone really was locked. Two timings here are commonly reported, not documented by
+Apple: with a passcode set, iOS withdraws protected data about 10 s after locking, and a background task gets about
+30 s (the Simulator offered 30 s). If both hold, several reads land in the locked window. The Record shows the
+actual times.
 
 If no run ever reads while locked, the answer comes from Apple's documentation instead (below): an AfterFirstUnlock
 item stays readable from the first unlock until the next restart. That rules out only a device lock refusing the
@@ -213,7 +215,7 @@ What it does:
   - **Notification:** a local notification, "Extension ran: <event>", followed by what the extension itself sees
     after writing: whether the container exists, whether the file write threw, and how many entries it reads back
     from the file and defaults. This shows the extension ran even if both App Group writes were dropped.
-- The screen re-reads both channels every 5 s and on returning to the app. It lists every entry with its time and
+- The screen re-reads both channels every second and on returning to the app. It lists every entry with its time and
   any write errors. It shows one verdict per channel:
   - **YES:** at least one threshold crossing arrived in that channel.
   - **NO:** none arrived, the person tapped "I used it for 6 minutes", and more than 5 minutes have passed since
@@ -301,7 +303,7 @@ How to read it:
 | NO | The system ended the time first, or the reply only arrived after the person came back. |
 | — with the orange line | The app was on screen when the reply came. The run does not count. |
 
-"Time granted" is the number the plan needs. If it is about 30 s, replies under about 25 s can be notified, and
+"Time granted" is the number the plan needs. If it is about 30 s (as in the Simulator), replies under about 25 s can be notified, and
 longer ones fall back to the strip line.
 
 iOS 26 also has `BGContinuedProcessingTask` (BackgroundTasks): a task the person starts that keeps running with
@@ -310,7 +312,8 @@ system progress UI. It is not probed here. It would be the next thing to try if 
 ## Simulator results
 
 
-Second round, 2026-12-18, iPhone 18 Pro Max Simulator (iOS 27.2). Every control on checks 1, 2, 4 and 5 was tapped.
+Second round, 2026-12-18, iPhone 18 Pro Max Simulator (iOS 27.2). Every control on checks 1, 2, 4 and 5 was tapped,
+except check 5's 30 s and 45 s segments, and check 4's Choose apps, Start and "I used it", which need approval.
 The Simulator has no passcode and does not withdraw protected data, so it proves the plumbing only.
 
 - **Check 1.** Tapped Start, then locked the Simulator.
@@ -319,13 +322,16 @@ The Simulator has no passcode and does not withdraw protected data, so it proves
   - Protected data stayed available throughout, so the verdict stayed "—" with the orange line, as it should.
   - "Remove test keys" cleared the record.
 - **Check 2.** The round-one bug reproduced on the old build: after the first thumb, rows stopped redrawing while the
-  count still changed. On the new build all 10 rows' up and down thumbs fill and clear, a second tap clears a
-  thumb, and votes survive a relaunch.
+  count still changed. On the new build, a first pass rated rows with up, down and a clearing second tap.
+  After a relaunch, the votes were still there. A second pass tapped Play and then the opposite thumb on all 10 rows.
+  Every row redrew, and the count read 3 good, 7 bad, 0 not rated, as expected.
 - **Check 4.** Allow showed "Asking… 0 s", then the system's "Would Like to Access Screen Time" sheet, then its
   full-screen "Allow with Passcode" page. Don't Allow made the screen show
   `Threw after 16.3 s: authorizationCanceled [FamilyControls.FamilyControlsError 5]`, with the status before and
   after both "not asked".
-  - Allowing needs a passcode, which this run did not enter, so Choose apps and Start stayed disabled here.
+  - Allowing needs a passcode, which this run did not enter, so Choose apps and Start stayed disabled here. "Stop and
+    clear" ran.
+  - The "Asking… N s" counter is driven by a 1 s timer. The system sheet covered it, so it was not seen counting.
   - The Simulator showed the sheet, while Jack's phone showed nothing. So round one's "does nothing" is specific to
     the device, and its next tap will show which case it is.
   - Both signed profiles name `com.apple.developer.family-controls` (checked in the built app and extension).

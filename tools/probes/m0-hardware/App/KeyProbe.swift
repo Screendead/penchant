@@ -10,7 +10,7 @@ import UIKit
 //
 // No Lock Screen tap: Start begins a background task, the person locks the
 // phone, and the app reads both items once a second until the system suspends
-// it. iOS withdraws WhenUnlocked items (and protected data) about 10 s after a
+// it. iOS is reported (not documented) to withdraw WhenUnlocked items and protected data about 10 s after a
 // lock with a passcode, inside the roughly 30 s a background task gets.
 struct KeySample: Codable {
     var at: Date
