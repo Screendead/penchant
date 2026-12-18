@@ -6,6 +6,10 @@ import Foundation
 public enum Equipment: String, CaseIterable, Sendable { case pullUpBar, dumbbells, kettlebell, band, bench, gym }
 public enum CardioActivity: String, CaseIterable, Sendable { case walking, running, cycling, elliptical, rowing, stairs }
 public enum HouseholdShare: String, CaseIterable, Sendable { case diet, targets, cooking }
+/// The shop a meal plan's list links to (lib/train/kitchen/supermarket.dart), by its Dart name.
+public enum Supermarket: String, CaseIterable, Sendable {
+    case tesco, sainsburys, asda, morrisons, ocado, waitrose, aldi, lidl, iceland, marksAndSpencer
+}
 
 /// Local midnight of `day` (`yyyy-MM-dd`) in `zone`, as UTC epoch milliseconds.
 func midnightMs(_ day: String, _ zone: TimeZone) -> Int64 {
@@ -20,12 +24,10 @@ public struct TrainingProfile: Equatable, Sendable {
     /// The programme's length; `startWeek` clamps into 1 to this.
     public static let programmeWeeks: Int64 = 16
     public static let householdNameMax = 40
-    /// The money fields: not read by this build's model and absent from the vectors, kept in `rest` as stored.
-    static let moneyKeys: Set<String> = ["buying", "foodBudget", "supermarket"]
     static let keys: Set<String> = [
         "gate", "screenedAt", "startedOn", "startWeek", "birthYear", "restingHr", "bodyKg", "trainAtMinute", "weekdays",
         "equipment", "cardio", "notify", "coachSeesHealth", "coachHealthSeen", "liftsInPounds", "kit", "householdName",
-        "householdShareOff", "householdShareSeen", "pacingFrom", "pacingSeen",
+        "buying", "foodBudget", "supermarket", "householdShareOff", "householdShareSeen", "pacingFrom", "pacingSeen",
     ]
 
     /// When the start week was last chosen (`screenedAt`), UTC epoch milliseconds.
@@ -47,9 +49,13 @@ public struct TrainingProfile: Equatable, Sendable {
     /// The loads the person owns (`KitLoads`), as stored: its `Rack` reader is not ported and no vector pins it.
     public var kit: JSONObject?
     public var householdName: String?
+    /// An unknown level, a budget out of bounds or an unknown shop reads as absent, and a write leaves it out.
+    public var buying: BuyingLevel?
+    public var foodBudget: FoodBudget?
+    public var supermarket: Supermarket?
     public var householdShares: [HouseholdShare]
     public var householdShareSeen: Int64
-    /// Unknown keys and the money fields, kept on reseal.
+    /// Unknown keys, kept on reseal.
     public var rest: JSONObject
 
     /// nil without a real `startedOn` day and a `birthYear` from 1900 to 2100. `zone` places a missing
@@ -85,11 +91,12 @@ public struct TrainingProfile: Equatable, Sendable {
             cardio: Read.named(c["cardio"]) ?? .walking, notify: c["notify"]?.bool ?? true,
             coachSeesHealth: c["coachSeesHealth"] == .bool(true), coachHealthSeen: CoachRead.int(c["coachHealthSeen"], 0, 100) ?? 0,
             liftsInPounds: c["liftsInPounds"] == .bool(true), kit: kit, householdName: householdName,
+            buying: Read.named(c["buying"]), foodBudget: FoodBudget.read(c["foodBudget"]), supermarket: Read.named(c["supermarket"]),
             householdShares: HouseholdShare.allCases.filter { !off.contains($0) },
             householdShareSeen: CoachRead.int(c["householdShareSeen"], 0, 100) ?? 0, rest: unknownKeys(c, keys))
     }
 
-    /// `trainingProfileContent`'s keys and order, without the money fields (those sit in `rest`).
+    /// `trainingProfileContent`'s keys and order.
     public var json: JSONObject {
         var o = JSONObject([
             "gate": .string("normal"), "screenedAt": .int(weekSetAtMs), "startedOn": .string(startedOn),
@@ -108,6 +115,9 @@ public struct TrainingProfile: Equatable, Sendable {
         if liftsInPounds { o["liftsInPounds"] = .bool(true) }
         if let kit { o["kit"] = .object(kit) }
         if let householdName { o["householdName"] = .string(householdName) }
+        if let buying { o["buying"] = .string(buying.rawValue) }
+        if let foodBudget { o["foodBudget"] = .object(foodBudget.json) }
+        if let supermarket { o["supermarket"] = .string(supermarket.rawValue) }
         let off = HouseholdShare.allCases.filter { !householdShares.contains($0) }
         if !off.isEmpty { o["householdShareOff"] = .array(off.map { .string($0.rawValue) }) }
         if householdShareSeen > 0 { o["householdShareSeen"] = .int(householdShareSeen) }

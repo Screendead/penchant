@@ -7,10 +7,15 @@ public protocol KeyDirectory: Sendable {
     /// Creates `record` unless one exists, in a transaction, and returns whichever is kept, so two racing devices
     /// end with one key.
     func createIfAbsent(uid: String, _ record: KeyRecord) async throws -> KeyRecord
+    /// Puts `record` in place of the record whose key id is `keyID`, in a transaction. Throws
+    /// `KeyDirectoryError.changed` when the server holds another record (or none) by then.
+    func replace(uid: String, _ record: KeyRecord, ifKeyID keyID: String) async throws
 }
 
 public enum KeyDirectoryError: Error, Equatable, Sendable {
     case unavailable
+    /// The record is no longer the one the person was shown.
+    case changed
 }
 
 public enum KeyState: Equatable, Sendable {
@@ -62,6 +67,81 @@ public struct KeyResolver: Sendable {
             // pass finds it in the keychain and publishes it.
             return stored.map(KeyState.ready) ?? .unknown
         }
+    }
+
+    /// Every 5 seconds and on each `resumes` event (iOS suspends timers in the background), for as long as it is
+    /// iterated. A tick that comes while the last recheck runs is dropped, not queued behind it.
+    public static func rechecks(every: Duration = .seconds(5), resumes: AsyncStream<Void>? = nil) -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(0))
+        let timer = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: every)
+                continuation.yield()
+            }
+        }
+        let resumed = Task {
+            guard let resumes else { return }
+            for await _ in resumes { continuation.yield() }
+        }
+        continuation.onTermination = { _ in
+            timer.cancel()
+            resumed.cancel()
+        }
+        return stream
+    }
+
+    /// The key state now and as it changes: the keychain's key first, so sealing never waits on the network, then
+    /// the server's answer. After `unknown` each recheck reads the keychain and asks the server again; after
+    /// `needsRecovery` each recheck reads the keychain alone, until iCloud Keychain delivers the key the record
+    /// names. Ends at `ready` or `secondAccount`; cancelling the iteration stops the rechecks.
+    public func watch(
+        uid: String, newJournalConfirmed: Bool = false,
+        rechecks: @escaping @Sendable () -> AsyncStream<Void> = { KeyResolver.rechecks() }
+    ) -> AsyncStream<KeyState> {
+        let (stream, continuation) = AsyncStream<KeyState>.makeStream()
+        let task = Task {
+            var last: KeyState?
+            func publish(_ s: KeyState) {
+                if s != last { continuation.yield(s) }
+                last = s
+            }
+            if let here = try? store.read(uid: uid) { publish(.ready(here)) }
+            var state = (try? await resolve(uid: uid, newJournalConfirmed: newJournalConfirmed)) ?? .unknown
+            publish(state)
+            if case .unknown = state {
+                for await _ in rechecks() {
+                    guard let next = try? await resolve(uid: uid, newJournalConfirmed: newJournalConfirmed),
+                        next != .unknown
+                    else { continue }
+                    state = next
+                    publish(next)
+                    break
+                }
+            }
+            if case .needsRecovery(let record, _) = state {
+                for await _ in rechecks() {
+                    if let here = try? store.read(uid: uid), here.journalKey.keyID == record.keyID {
+                        publish(.ready(here))
+                        break
+                    }
+                }
+            }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in task.cancel() }
+        return stream
+    }
+
+    /// "Start a new journal", reached only from the unlock page: `locked` is the record `needsRecovery` named. Makes
+    /// a new journal key and recovery key, saved to the keychain before the server, then puts their record in place
+    /// of `locked` only if the server still holds it. It never touches the documents sealed under the old key (they
+    /// stay on the server, unreadable), another sign-in's keychain item, the outbox or any backup file.
+    public func startNewJournal(uid: String, replacing locked: KeyRecord) async throws -> StoredKey {
+        try store.delete(uid: uid)
+        let stored = try store.save(uid: uid, journalKey: .generate(), recoveryKey: .generate())
+        let record = KeyRecord(journalKey: stored.journalKey, recoveryKey: stored.recoveryKey!, uid: uid, now: now())
+        try await directory.replace(uid: uid, record, ifKeyID: locked.keyID)
+        return stored
     }
 
     func against(_ stored: StoredKey?, _ record: KeyRecord) -> KeyState {

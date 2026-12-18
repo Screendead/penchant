@@ -224,8 +224,6 @@ public struct CoachState: Equatable, Sendable {
     }
 }
 
-/// Dart's `String.compareTo`: by UTF-16 code units.
-func dartLess(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }
 
 /// A Dart `RegExp` without the unicode flag, whole-string: its `\d` is ASCII, so patterns here spell `[0-9]`.
 private func matches(_ v: JSONValue?, _ pattern: Regex<Substring>) -> String? {
