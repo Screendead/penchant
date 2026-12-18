@@ -1,6 +1,6 @@
 # Today and the Needs engine
 
-**Claude's proposal, not a decision.** This section follows the spine (`README.md`) and owns seam 3 (Needs). It
+**Approved by Jack with changes on 2026-12-18.** This section follows the spine (`README.md`) and owns seam 3 (Needs). It
 covers Today, every Need, the strip, the day, navigation and places, and the whole notification policy.
 
 Citations: "logging 19" is row 19 of `../feature-map/logging-and-today.md`; likewise training, insights, mood, food,
@@ -29,7 +29,8 @@ with Not now; `#today/*` is Today.
   Closing Need appears, whichever is first. A Need answered elsewhere (the Watch, a notification) leaves it at once.
 - **When nothing is needed**, the app opens in the conversation. Its top line is the **status line** for today so
   far (below). Today is one tap away in the bar.
-- **Until the conversation exists** (M1, `build-order.md`), the app opens on Today, and its walk-through is the same.
+- **At M1**, before the conversation and the Needs engine exist (`build-order.md`), the app opens on Today with no
+  walk-through.
 
 **The status line.** A few words at most, computed on the phone from the store with no Claude call. It never
 praises (logging 50) and never states a finding. It is two parts, the second optional:
@@ -221,7 +222,7 @@ needs Claude), and Settings always holds the switch.
 | Refused changes | Writes the server refused | Until fixed or dismissed | `Fix`, `Dismiss`, per change | No | account 13, logging 49 |
 | **Set-up** | | | | | |
 | Log your first one | No entry yet | Until the first entry | `+1` per chosen habit, `Something else` | No | logging 3 |
-| Let your coach read your journal | Asked once, as a page of first run (`logging-and-inputs.md` 1a), never as a Today Need | After `Not now` the app never raises it; the thread shows the consent card only when the person asks something that needs Claude (`coach-brain.md` section 9) | `Yes, read what I keep`, `Choose what`, `Not now` | No | claude 1; decision 2 |
+| Let your coach read your journal | Asked once, as a page of first run (`logging-and-inputs.md` 1a), never as a Today Need | After `Not now` the app never raises it; the thread shows the consent card only when the person asks something that needs Claude (`coach-brain.md` section 9) | `Enable`, `Choose what`, `Not now` | No | claude 1; decision 2 |
 | Let your coach run your plan? | Training on, consent given, never answered | Once | `Yes`, `No`, with one line on what changes | No | needs §3 |
 | Verify your email | Consent given, email unverified | Until verified | `Send the link again` | No | needs §6 |
 | Start check-ins | A model is waiting for them, or the person asked a question that needs them | Once; `No thanks` ends it | `Start` (then the system's permission sheet), `No thanks`, with the reason in one line | No | logging 26, mood 9; [tom](../../uat/2026-12-17/tom.md), [marcus](../../uat/2026-12-17/marcus.md) |
@@ -375,7 +376,7 @@ moment. Everything else waits in Needs for the next open.
 | Next-morning check | Unanswered counts as fine, so a bad morning is lost to the plan for good | Training on; off with one switch | 09:00 the morning after a done session | 1 |
 | "Still there?" | The answer is truest at 15 minutes | Accepted at the first urge logged ("Ask me in 15 minutes?") | 15 minutes after an urge | 1 per urge |
 | "Still going?" | A session is running now | Always, while a session runs past its end | 30 minutes past the last step's planned end | 1 per session |
-| Step alerts, in-session cues | The next step starts now and the phone is locked with no Watch (`watch-and-system.md` section 5) | Only while a session runs, phone locked, no Watch | Each step change in the next 15 minutes, re-planned as the session moves | At most 12 pending; outside the ceiling, like "Still going?", because the person started the session |
+| Step alerts, in-session cues | The next step starts now and the phone is locked with no Watch (`watch-and-system.md` section 5) | Only while a session runs, phone locked, no Watch | Each step change in the next 15 minutes, re-planned as the session moves | At most 12 pending; see the ceiling below |
 | Weigh-in | The person asked to be told | Only if asked (off by default) | Their weekday, 08:00 | 1 a week |
 
 Gone: weekly review ready (now Monday's strip line); the experiment rule and the heavy-day prompt, cut with their
@@ -407,8 +408,11 @@ guests) and the evening "Anything to add to today?" reminder (Jack, 2026-12-17: 
 
 ### Caps and quiet hours
 
-- **A ceiling of 6 a day**, everything included except "Still there?", "Still going?" and step alerts, which answer
-  something the person did minutes ago or is doing now. If a day's plan would pass 6, the planner drops the farthest-down item in the table's
+- **A ceiling of 6 a day**, everything included, "Still there?" and "Still going?" among them (Jack, 2026-12-18). A
+  workout's step cues are not counted: they are part of a session the person started, and show on the Watch and the
+  Lock Screen player, not as notifications. The one case where they reach a locked phone with no Watch as ordinary
+  notifications (Jack, 2026-12-18) is still not counted: step alerts during a workout the person started are cues of that session (Claude's decision). If a day's plan would
+  pass 6, the planner drops the farthest-down item in the table's
   order and its Need still shows on open.
 - **No hourly check-ins.** Today's third choice, hourly, cannot fit the ceiling or the 64-request limit, and the
   debt register already finds it over-reports (`insights-calibration/mood-before-moment-hourly-prompts`). The choice
@@ -490,8 +494,9 @@ with Needs for the first second:
 
 - **They fire on open, never in the background.** The app makes no Claude call while closed (no background task,
   no push); a due turn runs when the app comes to the front, after the Needs engine has run.
-- **Needs first.** The opening screen is Needs; a proactive turn's result lands in the thread and, if it carries
-  something to do, as the Need it resolves (a written week clears "Week not written"). It never covers Today.
+- **Needs first.** The opening screen is the Needs walk-through when something is needed, otherwise the
+  conversation. A proactive turn's result lands in the thread and, if it carries something to do, as the Need it
+  resolves (a written week clears "Week not written"). It never covers the walk-through.
 - **Order when several are due:** the debrief, then the coach's check-in, then the week, then the weekly read; one
   per open, the rest on the next open or when the person opens the coach. Each needs consent and counts against the
   allowance; with either missing, nothing runs and nothing is said.
@@ -517,7 +522,8 @@ with Needs for the first second:
 ## Seams I assumed
 
 - **Actions** (`coach-kit-and-actions.md`): every answer in the Need table is an action with undo, the "nothing"
-  answers included, plus a put-away action that writes `NeedState` (`need.putAway`, now a catalogue row). The Needs card reuses Today's row component.
+  answers included, plus a put-away action that writes `NeedState` (`need.putAway`, now a catalogue row). Each Need is a page of the
+  walk-through, built from the kit's flow page.
 - **The store** (`data-sync-and-sealing.md`): a typed snapshot the engine reads synchronously; a sealed device file
   for `NeedState`; refused writes listed as records; a withdrawn prompt writes nothing to the server, and the
   phone's sealed prompt file keeps each prompt's drawn moment, odds and state (spine 3a, decision 3); the journal key is readable by a check-in's background action after first unlock, once M0's probe passes.
@@ -527,8 +533,8 @@ with Needs for the first second:
   of mine: what counts as a gap yesterday. The late-night window to 05:00 ("last night") is the engine DayModel's rule
   (spine 3a, decision 4).
 - **Logging** (`logging-and-inputs.md`): the check-in's content and schedule (off, or 1 rising to 3 a day), the Log chooser, the logging flows
-  opening on the shown day, the dial's geometry, and first run (logging 1 and 2), which asks what the person wants to
-  keep and so sets the tabs and which Needs can exist, and holds the one consent.
+  opening on the shown day, the dial's geometry, and first run (logging 1 and 2), which asks "What do you want to
+  track?" and so sets the tabs and which Needs can exist, and holds the one consent.
 - **Coach pipeline** (`coach-brain.md`): requests carry the Needs summary filtered by consent area; the phone tier
   recognises the "what's next" family; the consent's areas match `ConsentArea`.
 - **Watch and system** (`watch-and-system.md`): the session's state outside the view tree; the "next on your list"
@@ -536,8 +542,6 @@ with Needs for the first second:
   Watch is a `DeviceFacts` field.
 - **Design** (`themes-and-design.md`): the walk-through, the Need card, the strip line and the bar are kit components in Terminal and
   Neon, tested at the largest text size.
-- **The spine.** Not broken, with one reading to confirm: the spine counts Settings as a place; here it is a page
-  opened from Today, not a tab. A grep of the other section files found no conflicting bar or push design.
 
 ## Questions for Jack
 

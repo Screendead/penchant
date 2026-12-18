@@ -171,7 +171,7 @@ account 17, rule 5). Before the first mood log the page says how to log one.
 one sheet: the 24 hours around now, one band per habit with a strength (caffeine, alcohol), the slow and fast
 clearers' range shaded and the middle as a line, the person's bedtime marked, and one sentence: "At 23:00 about 60 mg
 of caffeine is still in you (range 40 to 90)". **What if** adds a pretend coffee or drink at a chosen time and redraws
-the band dashed, saving nothing. Bedtime is a `SettingKey` (Settings › Check-ins), no longer a Preview
+the band dashed, saving nothing. Bedtime is a `SettingKey` (Settings › Reminders › Check-ins), no longer a Preview
 switch. The dial's underlay band is not rebuilt, overruling that part of today's Preview (logging 48 asks for the
 view out of Preview, not the band): the band was off by default, took no taps and said nothing to a screen reader,
 and the sheet carries the same curves, so the dial keeps one meaning (colour means habits).
@@ -252,19 +252,20 @@ any header.
 ### 7.1 The page
 
 Opened from the small round button at Today's top right (today-and-needs section 5). One page of eight rows, each
-with a one-line caption; everything else is one step in (prototype `#settings`). Each row and each page inside is a
+a title only, with no caption (`themes-and-design.md` 4a); everything else is one step in (prototype `#settings`).
+Household shows only with Food. Each row and each page inside is a
 `Route` constant, and every `SettingKey` names its row (coach-kit 3.6).
 
-| Row | Caption | One step in | Designed in |
-| --- | --- | --- | --- |
-| You | Name and email | Verified state, Sign in with Apple linked, Units, App lock ("Face ID or passcode"), Sign out, Delete account | here, 8 and 9 |
-| Privacy | What your coach reads | The consent, What leaves the device, Claude today (the allowance band), What your coach remembers | `coach-brain.md` 8 and 9; here, 7.2 |
-| Reminders | Check-ins and what can notify | Turn off all reminders, one line per notification ("Off", never a time when off), check-ins (off, once or three times, window, mood prompts) | `today-and-needs.md` 6; `logging-and-inputs.md` 7 |
-| Appearance | The theme | Terminal, Neon, Paper; reduce motion (trends 34) | `themes-and-design.md` |
-| What you track | Habits, food, training, mood | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
-| Household | Shown with Food | Pairing, members, leave | `food-and-household.md` |
-| Your data | Key, backup, export | Recovery key ("Saved" once saved), Backup and restore, Export my data | `data-sync-and-sealing.md` 5 and 10; here, 6.3 |
-| About | Version and help | Licences, Diagnostics | here, 10 |
+| Row | One step in | Designed in |
+| --- | --- | --- |
+| You | Verified state, Sign in with Apple linked, Units, App lock ("Face ID or passcode"), Sign out, Delete account | here, 8 and 9 |
+| Privacy | The consent, What leaves the device, Claude today (the allowance band), What your coach remembers | `coach-brain.md` 8 and 9; here, 7.2 |
+| Reminders | Turn off all reminders, one line per notification ("Off", never a time when off), check-ins (off, or once a day rising to three when a pattern needs it; window; mood prompts) | `today-and-needs.md` 6; `logging-and-inputs.md` 7 |
+| Appearance | Terminal, Neon, Paper; reduce motion (trends 34) | `themes-and-design.md` |
+| What you track | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
+| Household | Pairing, members, leave | `food-and-household.md` |
+| Your data | Recovery key ("Saved" once saved), Backup and restore, Export my data | `data-sync-and-sealing.md` 5 and 10; here, 6.3 |
+| About | Licences, Diagnostics | here, 10 |
 
 There is no Preview section (account 17, Drop, honoured; rule 5). "Make a report" leaves Privacy for History (account
 16, trends 4; UAT gareth "I'd never have thought to look under privacy"). Every Claude and coach switch is in
@@ -288,7 +289,7 @@ how to stop it:
 - **Claude, through the coach:** only the areas ticked, only for questions the phone cannot answer, each answer saying
   what it read; the last twenty "what I read" lines listed under it (`coach-brain.md` section 9).
 - **The consent record itself:** which areas are ticked, stored in plaintext so the server can refuse what is not
-  allowed (spine 3a.6, which overrules `data-sync-and-sealing.md` section 11's "sealed" for this record; seam).
+  allowed (spine 3a.6; `data-sync-and-sealing.md` section 11).
 - **Your household:** what the second person's phone receives (`food-and-household.md`).
 - **Apple Health:** what is read stays here; what is written back, behind which switch (`watch-and-system.md`
   section 10).
@@ -303,7 +304,7 @@ here (inferred enforceable by listing those call sites in the registry the actio
 
 ## 8. App lock (trends 35, account 14, Improve)
 
-**What the person sees.** Settings › App lock: "Ask for Face ID or your passcode when Penchant opens". Under it one
+**What the person sees.** Settings › You › App lock: "Ask for Face ID or your passcode when Penchant opens". Under it one
 line: "Without Face ID, your iPhone passcode is asked instead. Widgets, your Watch and Siri still show and log your
 tallies." Turning it on runs one check first and turns on only if it passes (as today). On: the app locks at launch
 and after one minute away; the app switcher shows a plain cover; the lock screen asks once by itself, then waits for
@@ -331,15 +332,15 @@ its button.
 
 **What the person sees.** The first page of first run (`logging-and-inputs.md` 1a): **Sign in with Apple** the
 primary, "Use email instead" the quiet secondary, which opens its own page of email and password with the live
-password checklist (praised, UAT nadia-2) and errors that never reveal whether an account exists. Under the question, two quiet lines
-before anything is made: "Your journal is sealed on this phone before it's saved to your account. The server sees when you
-log and how much, never what you wrote." and a link to What leaves the device (UAT nadia-2). Never "private to your
-account" to someone who has none (`lib/onboarding/presets.dart:40`). "Forgot password" sends a reset link and always
+password checklist (praised, UAT nadia-2) and errors that never reveal whether an account exists. Like every first-run page it is a title and its controls, with
+no subtitle (`logging-and-inputs.md` 1a); what is sealed and what the server sees is in Settings › Privacy › What
+leaves the device (UAT nadia-2). Never "private to your account" to someone who has none
+(`lib/onboarding/presets.dart:40`). "Forgot password" sends a reset link and always
 says "If an account uses this email, a link is on its way" (account 2, Keep).
 
 **How it works.** Firebase Auth's Apple and email providers. The second-empty-account check (rule 12) and the journal
 key arriving or the recovery key typed are the store's (`data-sync-and-sealing.md` section 5); this page only shows
-their words. No checklist row exists before sign-in; the coach does not exist before sign-in (account 1).
+their words. No Need exists before sign-in; the coach does not exist before sign-in (account 1).
 
 There are no guest accounts (Jack, 2026-12-17; account 3). There is no "Start without an account" and no anonymous
 sign-in. A frozen-app guest whose journal reaches the Swift app (an in-place upgrade on a phone that was signed in
@@ -426,17 +427,14 @@ device installs can carry that flag; the build-order owner confirms how installs
 - **Store (`data-sync-and-sealing.md`; now in its sections 3, 4 and 10):** a range read that reports `loading`, `complete` or `partial(coveredFrom)`,
   backed by server-confirmed snapshots and a persisted "synced through" mark per query shape; a paged per-habit
   history query; Apple token revocation inside the erase intent; export progress events (file n of m) and the share
-  sheet's answer passed back; the consent record in plaintext on `accountState` per spine 3a.6 (its section 11 says
-  sealed and should follow 3a).
+  sheet's answer passed back; the consent record in plaintext on `accountState` per spine 3a.6.
 - **Actions (`coach-kit-and-actions.md`; done in the review pass):**
   - the `chart` block's spec gains `view: line | hours | weekdays`, `range: "all"`, group series (`category`), and
     mood and weight as compare series;
   - a `table` query id `journal.search`;
-  - `checkIns.set` cadence values become off, once, three (spine 3a.1; the catalogue still lists hourly);
   - route names: the catalogue's "Settings › Privacy and data › Export" becomes History › Report and export (Settings
     › Your data links there); "History › Chapters" for `marker.add` becomes History › Look back and Patterns.
-- **Coach pipeline (`coach-brain.md`):** "Settings › Coach" and "Settings › What leaves the device" become rows of
-  Settings › Privacy; the phone tier answers "what do you send?" from the 7.2 text table.
+- **Coach pipeline (`coach-brain.md`; done):** its Settings paths name the rows of Settings › Privacy; the phone tier answers "what do you send?" from the 7.2 text table.
 - **Insights (`insights-and-models.md`):** named functions for range totals, averages, peaks, units, spend, group
   totals in a shared measure, the hour profile over any range, the weekday grid and trigger shares, all on the
   `DayModel`; the mood two-week summary sentence; "after your habits".

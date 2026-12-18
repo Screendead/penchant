@@ -80,7 +80,8 @@ model, the coach or a safety rule; kept for Jack's calls or as cheap glue. The c
   (Pat), 30 day notes, 50 neutral words with plain counts (Jack's "Both").
 - **Needed by a model, the coach or safety:** 6 your line, 8 archive, 15 the note reader's tags (first call 3), 33
   and 34 Say it, now and for earlier days (first call 3), 24 mood petals, 2 the "before you start" note (now the
-  consent flow), 3 the first log (the last page of onboarding).
+  consent flow), 3 the first log (the day-1 "Log your first one" Need
+  page in the walk-through; first run ends on "You're all set!").
 - **Jack's calls or cheap glue:** 32 read a label (kept by Jack, 2026-12-18), 14 a calendar event offered as a
   tag (Jack kept Calendar), 39 and 40 Watch logging
   and complications (first call 5), 35 the Log widget, 37 the Control and 38 Siri "log one" (all three run the same
@@ -101,10 +102,9 @@ types, a widget.
 
 **Read a label stays, streamlined** (logging 32; kept by Jack, 2026-12-18). It is one full-window flow with three steps:
 the camera, then the read result as one confirm page (name, strength or nutrients per 100 g and per serving, and
-**Save** as the one primary), then done, back where it started. No separate sheet, no stacked buttons. It opens from
-the meal flow's first page, the habit form's strength line and Food › Foods (`logging-and-inputs.md` section 3).
-Jack uses it daily, so it ships at M2 from the Log chooser and the habit form; its meal and Foods doors come with
-meal logging (`build-order.md` section 5).
+**Save** as the one primary), then done, back where it started. No separate sheet, no stacked buttons. Jack uses it several times a day, so it ships at M2 from the Log chooser's
+"Read a label" row, the habit form's strength line and the amount flow's More; the meal flow's first page and
+Food › Foods join with meal logging (`logging-and-inputs.md` section 3; `build-order.md` section 5).
 
 ### Training and coach (27 built, 2 cut)
 

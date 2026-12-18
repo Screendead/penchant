@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penchant rebuild: two calls</title>
+<meta name="claude:search" content="The fourth decision page for rebuilding the Penchant journal app in Swift: two calls, which features the new app needs before a phone switches to it, and where hardware checks run.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F4EF,#151412);--sf:light-dark(#FFFFFF,#1F1D1B);--sf2:light-dark(#EFECE5,#2A2825);
+--ink:light-dark(#1D1C1A,#F3F0EA);--mu:light-dark(#635E56,#ACA79D);--ln:light-dark(#1D1C1A1F,#F3F0EA24);
+--ok:light-dark(#E3EFE4,#15241B);--okInk:light-dark(#276B43,#9ED8B0);--inv:light-dark(#1D1C1A,#F3F0EA);--onInv:light-dark(#F6F4EF,#1D1C1A);
+--acc:light-dark(#B4372A,#F08A7A);--hold:light-dark(#FBEFD9,#2C2412);--holdInk:light-dark(#8A5A00,#F2C46B);--no:light-dark(#F7E4E1,#2B1714)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.05}
+h1{font-weight:900;font-size:clamp(36px,6vw,54px);letter-spacing:-.02em}
+h2{font-weight:900;font-size:clamp(30px,4.6vw,46px);letter-spacing:-.01em;margin-bottom:10px}
+h3{font-weight:700;font-size:19px;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 10px;max-width:70ch}
+a{color:inherit}
+ul{margin:0;padding-left:20px}li{margin-bottom:8px;max-width:70ch}
+.band{padding:clamp(22px,4vw,52px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mu{color:var(--mu)}
+.lede{font-size:19px;max-width:62ch;margin-top:12px}
+header.top{background:var(--inv);color:var(--onInv)}
+header.top .lede{color:color-mix(in srgb,var(--onInv) 82%,transparent)}
+.route{display:grid;gap:8px;margin-top:26px;max-width:900px}
+.route button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;font:inherit;color:var(--onInv);background:color-mix(in srgb,var(--onInv) 8%,transparent);border:1px solid color-mix(in srgb,var(--onInv) 16%,transparent);border-radius:14px;padding:12px 14px;cursor:pointer;min-height:56px}
+.route .n{font:900 20px "Red Hat Display",sans-serif;opacity:.7}
+.route b{display:block;font-size:17px}
+.route .m{font-size:14.5px;opacity:.78}
+.route .st{font-size:13px;font-weight:700;opacity:.85;white-space:nowrap}
+.v{display:inline-block;font:700 13px "Red Hat Text",sans-serif;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.v.yes{background:var(--ok);color:var(--okInk)}.v.part{background:var(--hold);color:var(--holdInk)}.v.hold{background:var(--no);color:var(--acc)}
+.go{font:700 16px "Red Hat Text",sans-serif;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:14px 22px;min-height:48px;cursor:pointer;margin-top:22px}
+.note{margin-top:20px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--onInv) 10%,transparent);max-width:900px;font-size:15.5px}
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:10px;padding:8px max(4vw,16px)}
+nav.steps .dots{display:flex;gap:4px;overflow-x:auto;flex:1}
+nav.steps .dots button{flex:none;min-width:40px;min-height:40px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:700 14px "Red Hat Text",sans-serif;cursor:pointer;position:relative}
+nav.steps .dots button[aria-current=step]{background:var(--inv);color:var(--onInv)}
+nav.steps .dots button.done::after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--okInk);border:2px solid var(--bg)}
+.arrow{min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font-size:18px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kind{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--sf2);color:var(--mu);margin:0 8px 10px 0}
+.call-mine{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;margin:16px 0;max-width:880px}
+.call-mine .v{font-size:15px;padding:6px 12px}
+.call-mine p{margin:0;flex:1 1 260px}.call-mine .v{flex:none}
+.head{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,4vw,48px);align-items:start}
+@media(max-width:860px){.head{grid-template-columns:minmax(0,1fr)}}
+.without{border-left:3px solid var(--acc);padding-left:14px;margin-top:14px}
+.gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.gallery figure{flex:none;margin:0;width:min(62vw,250px);scroll-snap-align:start}
+.gallery figure.wide{width:min(88vw,560px)}
+.gallery img,.gallery video{width:100%;border-radius:18px;display:block;background:var(--sf2);border:1px solid var(--ln)}
+.gallery figure.wide img{border-radius:10px}
+.gallery figcaption{font-size:13.5px;color:var(--mu);margin-top:6px}
+.gnav{display:flex;gap:8px;margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:26px}
+.box{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:18px}
+.box.yes{border-top:4px solid var(--okInk)}.box.no{border-top:4px solid var(--acc)}
+.box p:last-child{margin-bottom:0}
+.prs a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.call{background:var(--sf);border:2px solid var(--ink);border-radius:18px;padding:20px;margin-top:22px;max-width:880px}
+.call .q{font-family:"Red Hat Display",sans-serif;font-weight:700;font-size:22px;line-height:1.2;margin-bottom:8px}
+.choices{display:grid;gap:8px;margin:14px 0 10px}
+.choice{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px}
+.choice .ring{width:20px;height:20px;border-radius:50%;border:2px solid var(--mu);margin-top:2px}
+.choice[aria-checked=true]{border-color:var(--okInk);background:var(--ok)}
+.choice[aria-checked=true] .ring{border:6px solid var(--okInk)}
+.choice b{display:block}
+.choice span.d{font-size:14.5px;color:var(--mu)}
+.rec{font-size:12px;font-weight:700;background:var(--inv);color:var(--onInv);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+textarea{width:100%;font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;min-height:64px;resize:vertical}
+.saved{font-size:14px;font-weight:700;color:var(--okInk);min-height:22px;margin-top:6px}
+.saved.err{color:var(--acc)}
+details{margin-top:10px;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:4px 16px;max-width:880px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details p,details pre{margin-bottom:12px}
+pre{white-space:pre-wrap;font:13.5px/1.5 "Red Hat Text",sans-serif;margin:0}
+.small{font-size:14.5px}
+.next{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:28px;max-width:880px}
+.next button{font:700 16px "Red Hat Text",sans-serif;border-radius:999px;padding:13px 20px;min-height:48px;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--ink)}
+.next button.fwd{background:var(--inv);color:var(--onInv);border:0}
+.status{display:grid;gap:10px;margin-top:14px;max-width:900px}
+.status div{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.copy{font:700 15px "Red Hat Text",sans-serif;background:var(--inv);color:var(--onInv);border:0;border-radius:999px;padding:12px 18px;min-height:44px;cursor:pointer}
+.banner{background:var(--ok);color:var(--okInk);border-radius:12px;padding:10px 14px;font-weight:500;margin-top:16px;font-size:15px;max-width:900px}
+.banner.warn{background:var(--sf2);color:var(--ink)}
+.protos{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 0 10px;margin-top:14px}
+.proto{flex:none;margin:0;width:min(86vw,330px);scroll-snap-align:start}
+.pf{width:100%;aspect-ratio:360/740;border-radius:28px;overflow:hidden;border:1px solid var(--ln);background:var(--sf2);position:relative}
+.pf iframe{position:absolute;top:0;left:0;width:360px;height:740px;border:0;transform-origin:0 0}
+.proto figcaption{font-size:14px;color:var(--mu);margin-top:8px}.proto figcaption b{color:var(--ink)}.proto figcaption a{display:inline-flex;min-height:44px;align-items:center;font-weight:700;color:var(--ink)}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px;background:var(--sf)}th,td{border-bottom:1px solid var(--ln);padding:10px 12px;text-align:left;vertical-align:top}th{font-weight:700}
+section[hidden]{display:none}
+.plinks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.plinks a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--ink);font-weight:700;font-size:15px;text-decoration:none}
+a.big{display:grid;gap:6px;margin:22px 0;padding:26px 24px;border-radius:20px;background:var(--acc);color:var(--onInv);text-decoration:none;max-width:880px}a.big b{font:900 clamp(26px,4vw,38px)/1.05 "Red Hat Display",sans-serif}a.big span{font-size:16px;opacity:.9}
+img.still{display:none!important}
+@media(prefers-reduced-motion:reduce){video{display:none!important}img.still{display:block!important}}
+</style>
+</head>
+<body>
+<header class="top band" id="hdr">
+ <div class="wrap">
+  <h1>The Swift rebuild: the plan</h1>
+  <p class="lede" id="lede"></p>
+  <div class="note" id="themes"></div>
+  <div class="route" id="route"></div>
+  <button class="go" data-go="1">Start the walk</button>
+ </div>
+</header>
+<nav class="steps" id="steps" aria-label="Steps"><button class="arrow" id="prev" aria-label="Previous option">‹</button><div class="dots" id="dots"></div><button class="arrow" id="nxt" aria-label="Next option">›</button></nav>
+<main id="main"></main>
+<script id="data" type="application/json">{"lede": "Two calls. About two minutes.", "intro": ["First, what changed since your answers. Then the two calls. Your answers save as you tap."], "themes": "Plan approved with your changes. Building has started.", "options": [{"id": "standing", "tab": "Done since your answers", "kind": "Read first", "title": "Your answers are in, and building has started", "lead": "Everything you said on the last page is in the plan and the prototype.", "cards": [{"h": "In the prototype", "cls": "yes", "list": ["Your copy changes, word for word. Subtitles are gone unless one carries a needed fact.", "Launch opens the Needs walk-through when something is due, with Not now on every page. Otherwise it opens in the conversation, under a few-word status line (\"2 coffees, on your usual.\").", "Coach replies are short: \"Logged.\", \"Yes, a bit.\" plus a chart.", "Recipes show chips, macros per 100 g, each person's portion and your macros. Prep and eating blocks go to the calendar, each for you or the other person, linked back to the recipe.", "Call it is a range with two handles you drag. Mood is a field you touch (pleasant to unpleasant, calm to energised), then the nearest dozen words from a much fuller list, or type to find one.", "The label reader is a camera page and one confirm page. Protein shows quietly on Food."]}, {"h": "In the plan", "cls": "yes", "list": ["Same repository. A branch named rebuild has deleted the Flutter app and holds the empty Swift app, with its checks passing on hosted machines.", "Recovery keys: nothing is ever locked out. \"New recovery key\" works exactly as today, and old backups open with the key they were saved with.", "Terminal's font goes into every build you make. It never enters the public repository.", "No warm server. No last release of the old app. 6 notifications a day; check-ins once a day.", "The new mood words work in the old app too (it shows an unknown word under its family name), so the fuller list ships from the start.", "The test data that proves the Swift app reads your journal byte for byte is made from today's code."]}, {"h": "Try the changes", "list": ["Open the prototype from any link below."]}], "links": [["Morning, 3 things", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#launch-three"], ["Quiet day", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#launch-none"], ["Mood", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#checkin-1"], ["Call it", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#week-3"], ["A recipe", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#dinners-1"], ["Calendar blocks", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#dinners-9"], ["Read a label", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#label-0"], ["Coach: drinking more?", "https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr#coach-drinking"]], "calls": []}, {"id": "switch", "tab": "When your phone switches", "kind": "Call", "title": "What the new app needs before your phone gets it", "lead": "The new app replaces the old one in place, so your phone gets it only once it covers what you use.", "calls": [{"id": "switch-1", "q": "Which of these do you use on your phone in a normal week?", "today": "Both apps share one bundle id, so installing the new app removes the old one from that phone. You said a phone switches as soon as the new app covers what you use, and never before logging works.", "change": "The build order moves what you use to the front, and your phone gets the first build that covers it. Backup and restore ship in that build, so the phone always has a way back. Until then you see each build as a short clip.", "whynow": "The order of the next builds depends on it.", "waits": "Which build reaches your phone first.", "opts": [{"label": "Habits, the label reader and the coach", "detail": "Your phone could switch at the third build, the one that adds Claude, the Watch and widgets."}, {"label": "Those, plus logging meals and nutrition goals", "detail": "Meal logging, saved foods and the day's nutrients move into that third build. It grows by about a third."}, {"label": "Those, plus training with the Watch", "detail": "Training sessions move forward too. Your phone switches a build or two later."}, {"label": "Everything, the meal plan included", "detail": "Your phone switches near the end of the plan."}], "rec": "Those, plus logging meals and nutrition goals", "why": "You read labels several times a day and kept the nutrition goals, which points to logging meals most days. If you also train with the app most weeks, pick the training option instead.", "ifnothing": "Your phone keeps the old app until it is clear which build covers what you use.", "links": []}]}, {"id": "probe", "tab": "Checks on real hardware", "kind": "Call", "title": "Where three hardware checks run", "lead": "Most early checks run in the Simulator. Three need a real iPhone.", "calls": [{"id": "probe-1", "q": "May a throwaway test app sit on your phone for a few minutes per check?", "today": "The early checks prove risky parts before the app is built. The Simulator answers most of them, including the important one: the new app, installed over the old one, reads your journal key with nothing typed.", "change": "Three need real hardware: whether a check-in answered from the Lock Screen can read the journal key, how the haptics feel, and what Terminal's and Neon's moving backgrounds cost in battery. The test app has its own name, never touches Penchant or its data, and is deleted after each check.", "whynow": "A \"no\" on any of the three changes the design, which is cheapest to learn now.", "waits": "Three of the seven early checks.", "opts": [{"label": "Yes, on my phone", "detail": "A few minutes each, then deleted."}, {"label": "Use a spare iPhone", "detail": "Say which in the note."}, {"label": "No, wait for the switch", "detail": "A \"no\" is found after your phone has the new app."}], "rec": "Yes, on my phone", "why": "It is quick, it touches nothing of yours, and it finds a \"no\" before anything is built on it.", "ifnothing": "The three checks wait for the switch.", "links": []}]}, {"id": "next", "tab": "What happens next", "kind": "Plan", "title": "Next", "cards": [{"h": "Next", "list": ["The early checks run, then one page of results, each with a clip.", "Then the first build: your journal and logging a habit, shown in a clip.", "New calls come on a fresh page."]}], "calls": []}]}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const paras=a=>(Array.isArray(a)?a:[a]).filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('');
+const media=m=>m.type==='video'?`<video src="${esc(m.src)}" poster="${esc(m.poster)}" muted loop playsinline autoplay preload="metadata"></video><img class="still" src="${esc(m.poster)}" alt="">`:`<img src="${esc(m.src)}" alt="${esc(m.cap)}" loading="lazy">`;
+const O=D.options, N=O.length;
+const steps=['start',...O.map(o=>o.id),'answers'];
+const allCalls=[];O.forEach(o=>o.calls.forEach(c=>allCalls.push({o,c})));
+let answers={},db=null;const LS='penchant-rebuild4-answers';
+try{answers=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){answers={}}
+document.getElementById('lede').textContent=D.lede;
+document.getElementById('themes').textContent=D.themes;
+document.getElementById('route').innerHTML=O.map((o,i)=>`<button data-go="${i+1}"><span class="n">${i+1}</span><span><b>${esc(o.title)}</b><span class="m">${esc(o.mine||o.lead||'')}</span></span><span class="st" data-rst="${esc(o.id)}">${esc(o.verdict||'')}</span></button>`).join('');
+document.getElementById('dots').innerHTML=steps.map((s,i)=>`<button data-go="${i}" data-dot="${esc(s)}" aria-label="${i===0?'Overview':i===N+1?'Your answers':esc(O[i-1].tab)}">${i===0?'☰':i===N+1?'✓':i}</button>`).join('');
+const choiceHTML=c=>`<div class="call" id="call-${esc(c.id)}">
+ <div class="q">${esc(c.q)}</div>
+ ${[['Today',c.today],['What would change',c.change],['Why now',c.whynow],['What waits on this',c.waits]].filter(x=>x[1]).map(x=>`<p class="small"><b>${x[0]}:</b> ${esc(x[1])}</p>`).join('')}
+ ${(c.links||[]).length?`<p class="plinks">${c.links.map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])} ↗</a>`).join('')}</p>`:''}
+ <div class="choices" role="radiogroup" aria-label="${esc(c.q)}">${c.opts.map(op=>`<button class="choice" role="radio" aria-checked="false" data-call="${esc(c.id)}" data-choice="${esc(op.label)}"><span class="ring"></span><span><b>${esc(op.label)}${c.rec&&op.label===c.rec?'<span class="rec">Recommended</span>':''}</b><span class="d">${esc(op.detail)}</span></span></button>`).join('')}</div>
+ ${c.why?`<p class="small"><b>${c.rec?'Why the recommendation':'Note'}:</b> ${esc(c.why)}</p>`:''}
+ <p class="small mu"><b>If you do nothing:</b> ${esc(c.ifnothing)}</p>
+ <label class="small mu" for="note-${esc(c.id)}">Anything to add (optional)</label>
+ <textarea id="note-${esc(c.id)}" data-note="${esc(c.id)}" placeholder="A note for this question"></textarea>
+ <div class="saved" data-saved="${esc(c.id)}"></div></div>`;
+let html=`<section id="s-start" class="band"><div class="wrap"><h2>How to read this</h2>${paras(D.intro)}<div id="dbstate"></div>
+ <div class="next"><span></span><button class="fwd" data-go="1">Start: ${esc(O[0].tab)} →</button></div></div></section>`;
+html+=O.map((o,i)=>`<section id="s-${esc(o.id)}" class="band" hidden><div class="wrap">
+ <span class="kind">${i+1} of ${N}</span><span class="kind">${esc(o.kind)}</span>
+ <h2>${esc(o.title)}</h2>
+ ${o.verdict?`<div class="call-mine"><span class="v ${esc(o.vc)}">${esc(o.verdict)}</span><p>${esc(o.mine)}</p></div>`:''}
+ ${paras(o.intro)}
+ ${o.big?`<a class="big" href="${esc(o.big.href)}" target="_blank" rel="noopener"><b>${esc(o.big.label)} ↗</b><span>${esc(o.big.sub)}</span></a>`:''}
+ ${(o.links||[]).length?`<p class="plinks">${o.links.map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])} ↗</a>`).join('')}</p>`:''}
+ ${o.protos&&o.protos.length?`<div class="protos">${o.protos.map(p=>`<figure class="proto"><div class="pf"><iframe src="${esc(p.src)}" title="${esc(p.label)}" loading="lazy"></iframe></div><figcaption><b>${esc(p.label)}</b> ${esc(p.cap||'')} <a href="${esc(p.src)}">Open full screen</a></figcaption></figure>`).join('')}</div>`:''}
+ ${o.shots&&o.shots.length?`<div class="protos">${o.shots.map(p=>`<figure class="shot"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy" style="width:220px;border-radius:14px;border:1px solid var(--ln)"><figcaption class="small mu" style="max-width:220px;margin-top:6px">${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''}
+ ${o.cards&&o.cards.length?`<div class="two">${o.cards.map(c=>`<div class="box ${esc(c.cls||'')}"><h3>${esc(c.h)}</h3>${c.list?`<ul>${c.list.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${paras(c.p)}</div>`).join('')}</div>`:''}
+ ${o.table?`<div class="scroll"><table><thead><tr>${o.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.table.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+ ${o.calls.map(choiceHTML).join('')}
+ ${(o.more||[]).map(d=>`<details><summary>${esc(d.h)}</summary>${paras(d.p)}</details>`).join('')}
+ <div class="next"><button data-go="${i}">← ${i===0?'Overview':esc(O[i-1].tab)}</button><button class="fwd" data-go="${i+2}">${i+1<N?'Next: '+esc(O[i+1].tab):'See your answers'} →</button></div>
+</div></section>`).join('');
+html+=`<section id="s-answers" class="band" hidden><div class="wrap">
+ <h2>Your answers</h2><p>Every answer saves as you tap. If saving isn't working on this device, copy them and paste them into the chat.</p>
+ <div id="anslist" class="status"></div><p style="margin-top:16px"><button class="copy" id="copy">Copy my answers</button> <span class="saved" id="copied"></span></p>
+ <div class="next"><button data-go="${N}">← ${esc(O[N-1].tab)}</button><span></span></div></div></section>`;
+document.getElementById('main').innerHTML=html;
+let cur=0;
+function go(i,push=true){i=Math.max(0,Math.min(steps.length-1,+i||0));cur=i;
+ steps.forEach((s,j)=>{document.getElementById('s-'+s).hidden=j!==i;const d=document.querySelector(`[data-dot="${CSS.escape(s)}"]`);if(j===i)d.setAttribute('aria-current','step');else d.removeAttribute('aria-current')});
+ document.getElementById('hdr').hidden=i!==0;
+ if(location.hash!=='#'+steps[i])history.replaceState(null,'','#'+steps[i]);
+ if(push)(i===0?document.body:document.getElementById('steps')).scrollIntoView({block:'start'});
+ const dd=document.querySelector(`[data-dot="${CSS.escape(steps[i])}"]`),bx=document.getElementById('dots');bx.scrollLeft=dd.offsetLeft-bx.offsetLeft-bx.clientWidth/2+dd.clientWidth/2}
+document.getElementById('prev').addEventListener('click',()=>go(cur-1));
+document.getElementById('nxt').addEventListener('click',()=>go(cur+1));
+document.addEventListener('keydown',e=>{if(e.target.closest('textarea'))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+ const n=e.target.closest('[data-g]');if(n){const el=document.getElementById('g-'+n.dataset.g);el.scrollBy({left:(+n.dataset.d)*el.clientWidth*0.8,behavior:'smooth'});return}
+ const c=e.target.closest('.choice');if(c){save(c.dataset.call,{choice:c.dataset.choice})}});
+const nt={};document.addEventListener('input',e=>{const t=e.target.closest('[data-note]');if(!t)return;clearTimeout(nt[t.dataset.note]);nt[t.dataset.note]=setTimeout(()=>save(t.dataset.note,{note:t.value}),900)});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-note]');if(!t)return;clearTimeout(nt[t.dataset.note]);save(t.dataset.note,{note:t.value})});
+window.addEventListener('hashchange',()=>{const i=steps.indexOf(location.hash.slice(1));if(i>=0&&i!==cur)go(i,false)});
+function paint(){
+ for(const {c} of allCalls){const a=answers[c.id]||{};
+  document.querySelectorAll(`.choice[data-call="${CSS.escape(c.id)}"]`).forEach(b=>b.setAttribute('aria-checked',b.dataset.choice===a.choice));
+  const t=document.querySelector(`[data-note="${CSS.escape(c.id)}"]`);if(t&&document.activeElement!==t&&a.note!==undefined)t.value=a.note}
+ O.forEach(o=>{if(!o.calls.length)return;const done=o.calls.every(c=>answers[c.id]?.choice);const a=answers[o.calls[o.calls.length-1].id];
+  document.querySelector(`[data-dot="${CSS.escape(o.id)}"]`).classList.toggle('done',done);
+  const r=document.querySelector(`[data-rst="${CSS.escape(o.id)}"]`);if(r)r.textContent=done?(o.calls.length>1?'Answered':'You: '+a.choice):(o.verdict||'')});
+ document.getElementById('anslist').innerHTML=allCalls.map(({o,c})=>{const a=answers[c.id];return `<div><b>${esc(o.tab)}</b>: ${esc(c.q)}<br>${a?.choice?`<span style="color:var(--okInk);font-weight:700">${esc(a.choice)}</span>`:'<span class="mu">Not answered</span>'}${a?.note?`<br><span class="mu">${esc(a.note)}</span>`:''}</div>`}).join('')}
+function flash(id,msg,err){const s=document.querySelector(`[data-saved="${CSS.escape(id)}"]`);if(s){s.textContent=msg;s.classList.toggle('err',!!err)}}
+const chain={};
+function push(id){chain[id]=(chain[id]||Promise.resolve()).then(async()=>{flash(id,'Saving…');try{await db.doc('answers/'+id).set(Object.assign({},answers[id],{id}));flash(id,'Saved')}catch(e){flash(id,'Not saved: '+(e&&e.message||'error')+'. Kept on this device; copy from the last step.',true)}});return chain[id]}
+function save(id,patch){if(patch.note!==undefined&&!patch.choice&&(answers[id]?.note??'')===patch.note)return;const c=Object.assign({},answers[id]||{},patch,{at:new Date().toISOString(),id});
+ const q=allCalls.find(x=>x.c.id===id);c.option=q?q.o.id:'';c.question=q?q.c.q:'';
+ answers[id]=c;paint();try{localStorage.setItem(LS,JSON.stringify(answers))}catch(e){}
+ if(!db){flash(id,'Kept on this device only. Use Copy my answers on the last step.',true);return}
+ push(id)}
+document.getElementById('copy').addEventListener('click',async()=>{const txt=allCalls.map(({o,c})=>{const a=answers[c.id]||{};return `${o.tab} | ${c.q}\n  -> ${a.choice||'not answered'}${a.note?`\n  note: ${a.note}`:''}`}).join('\n');
+ try{await navigator.clipboard.writeText(txt);document.getElementById('copied').textContent='Copied'}catch(e){document.getElementById('copied').textContent='Copy refused; select the list above instead.'}});
+try{history.scrollRestoration='manual'}catch(e){}
+const fit=()=>document.querySelectorAll('.pf').forEach(f=>{const i=f.querySelector('iframe');i.style.transform='scale('+(f.clientWidth/360)+')'});new ResizeObserver(fit).observe(document.body);
+paint();go(Math.max(0,steps.indexOf(location.hash.slice(1))),false);scrollTo(0,0);
+const ds=document.getElementById('dbstate');ds.innerHTML='<div class="banner warn">Connecting so your answers save…</div>';
+const timer=setTimeout(()=>{if(!db)ds.innerHTML='<div class="banner warn">Answers are kept on this device for now. If they do not save, use Copy my answers on the last step.</div>'},10000);
+(async()=>{try{const c=window.claude&&await window.claude.use('db');if(!c){return}db=c;clearTimeout(timer);
+ ds.innerHTML='<div class="banner">Answers save as you tap. Claude reads them from this page.</div>';
+ let synced=false;
+ db.collection('answers').onSnapshot(snap=>{const remote={};snap.docs.forEach(d=>{if(!d.exists)return;const v=d.data();remote[d.id]=v;const mine=answers[d.id];if(!mine||!mine.at||(v.at&&v.at>=mine.at))answers[d.id]=Object.assign({},v)});paint();
+  if(!synced&&!snap.metadata.fromCache){synced=true;for(const id of Object.keys(answers)){const r=remote[id],a=answers[id];if(!r||(a.at&&(!r.at||a.at>r.at)))push(id)}}},err=>{ds.innerHTML='<div class="banner warn">Could not read saved answers: '+esc(err&&err.message)+'</div>'})}catch(e){}})();
+}
+</script>
+</body>
+</html>

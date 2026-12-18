@@ -38,7 +38,7 @@ through the coach consent; device files holding journal content are sealed.
 
 Jack, 2026-12-17, on the second calls page (all 17; the 18th, the Mac, was settled by the first-build call): no guest
 accounts; three themes (Terminal, Neon and the light theme Paper); a +1 on each habit tile; the evening "Anything to
-add to today?" notification dropped; Call it kept, with a Monday checklist row, a guess any day that week, a first
+add to today?" notification dropped; Call it kept, with a Monday Need page, a guess any day that week, a first
 score from past weeks and calls in backup; Calendar the only extra source (Reminders, Places and photo history not
 read); Insights adds plain descriptions labelled "description, not a finding"; resisted urges as plain counts and
 plain comparison lines ("a bit above your usual"), with no praise words; self-logged moods counted, adjusted, with
@@ -99,10 +99,10 @@ chose them), one Log button, and a Settings page opened from Today. Names below 
 
 | Name | What it is |
 | --- | --- |
-| **Today** | The opening place, with room to breathe. At most four things: the **Need slot** (the put-off walk-through's card, or the **status line**: a few words on today so far and what is next, worked out on the phone), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
+| **Today** | One tap away in the bar, with room to breathe; the app opens in the conversation (option C). At most four things: the **Need slot** (the put-off walk-through's card, or the **status line**: a few words on today so far and what is next, worked out on the phone), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
 | **Need** | One thing the app needs from the person, worked out on the phone by the **Needs engine** and resolved through one **action**. Any on open start the **walk-through**, already open at launch: one Need per full-window page, each with "Not now". Today never lists Need rows. |
 | **Flow** | Any task of more than one step: the whole window, one question per page, a quiet progress mark, Back, a way out, at most one primary button. Leaving part-way writes nothing; the last required page's primary is the one write (exceptions in `themes-and-design.md` 4a). Logging, check-ins, set-up, consent, the Monday card, Call it, the weigh-in, training intake and first run are flows. |
-| **Log** | One button on every screen. Opens a full-window chooser, "What are you logging?": the person's habits, then a meal and mood where chosen, and "Something else" (urge, note, workout, weight, a shop, type or say it). Every way of logging, from every surface, goes through one **logging pipeline**. |
+| **Log** | One button on every screen. Opens a full-window chooser, "What are you logging?": the person's habits, then "Read a label", then a meal and mood where chosen, and "Something else" (urge, note, workout, weight, a shop, type or say it). Every way of logging, from every surface, goes through one **logging pipeline**. |
 | **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. It is the first tab and the place the app opens on (Jack, 2026-12-18). Replies are as short as the question allows. |
 | **History** | Trends, each habit's page, Patterns (findings, what changed), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
@@ -117,7 +117,8 @@ Navigation (bar, sheets, how places nest) is designed in `today-and-needs.md`; t
 The first drafts of the sections disagreed in thirteen places (`build-order.md` section 10). The decisions below
 settle them. Every section follows these; where a section's text still differs, this list wins.
 
-1. **Check-in pace:** off, once or three times a day. No hourly, no six.
+1. **Check-in pace:** off, or once a day by default, rising to at most three only when a pattern needs it (Jack,
+   2026-12-18). No hourly, no six.
 2. **The coach's own check-ins:** at most one a day, outside the random check-in budget, never within 30 minutes of a
    random moment. They never take or remove a random moment.
 3. **A withdrawn check-in prompt** writes nothing to the server. The phone's sealed prompt file keeps each prompt's

@@ -73,8 +73,8 @@ for. The Day view lists it under "Not known", never as zeros.
    primary. A figure the reader did not get shows as an empty field, never a guess.
 3. **Done.** Back where the flow started, with the bar and Undo, and the food filled in there.
 
-It opens from the meal flow's first page, the habit form's strength line, Food › Foods ("Add from a
-label") and the amount flow's "More". The same flow serves drink strength (`logging-and-inputs.md` section 3).
+It opens from the Log chooser's "Read a label" row, the habit form's strength line and the amount flow's "More" at
+M2, and from the meal flow's first page and Food › Foods ("Add from a label") once meal logging ships. The same flow serves drink strength (`logging-and-inputs.md` section 3).
 Vision's `RecognizeDocumentsRequest` (iOS 26) reads a still frame as a document with
 tables. The phone looks for the nutrition table's per-100 g and per-serving columns, then shows a proposed saved food
 for the person to confirm. It runs the same nutrient checks as the server (`checkNutrients` today), so the figures
@@ -213,7 +213,8 @@ switch; with it off, that person gets one plain serving), and stored as the port
 **Meal times in the calendar** (Jack, 2026-12-18). From "The week" or the plan, **Add to calendar** offers two kinds
 of block per meal: **prep** (start and length from the recipe's time to cook) and **eating** (the person's usual time
 for that meal, from "When you eat"). Each block is marked for this person or the other household member, and the
-person picks which blocks to add on one page before anything is written.
+person picks which blocks to add on two pages before anything is written: "Who preps?" for the prep blocks, then
+"Who is eating?" for the eating blocks, each skippable.
 
 - **Where they are written.** Each phone writes only to its own calendar. The blocks live in the plan's sibling
   document with `for` (a household member, never a uid in the event), so the other member's phone offers the same
@@ -291,11 +292,9 @@ words (rule 6). Prices remain the coach's estimates, shown as "est.".
 **Food spend, kept small** (Jack, 2026-12-17: "Keep it small"). One "Log a shop" row on Food and in Log's "Something
 else": a one-page flow for a total, typed or read from a receipt photo **on the phone** (`RecognizeDocumentsRequest`; it proposes
 a total only when the lines agree, as today), saved by `spend.log {total, at, from: typed|receipt}` with an Undo. The
-week's total sits beside the budget on the meal plan's Week, as one line ("Shops this week: N, total so far", against
-the budget when one is set). There is no Spend tab, no spend chart and no per-shop history page: a shop is edited or
+week's total sits on the meal plan's Week, as one line ("Shops this week: N, total so far"), with no budget comparison. There is no Spend tab, no spend chart and no per-shop history page: a shop is edited or
 deleted from the week line's list of that week's shops. `foodSpend` keeps its shape. The coach gets weekly totals
-only, never a shop, note or day, as today, and the budget check uses the logged total for the week so far plus the
-coach's estimates for the rest. Food spend stays apart from habit spend (Food "merges" is not built).
+only, never a shop, note or day, as today. There is no budget check (buying level and budget are cut). Food spend stays apart from habit spend (Food "merges" is not built).
 
 ## 9. Weight, the weigh-in and nutrition goals
 
@@ -344,7 +343,7 @@ every item with its own reasons, as today.
 
 ## 10. Households
 
-Food 15, 16, Improve. Two accounts share one kitchen, plan, batches, children and food settings under a household key.
+Food 15, 16, Improve. Two accounts share one kitchen, plan, children and food settings under a household key.
 The cryptography, the rules and the invite scheme stay exactly as built (`docs/design/household.md`;
 `../keep-data-contract.md` §9). The database stays, and both apps must open the same shelves. Households are catalogued
 twice today; the rebuild gives the data and keys to `data-sync-and-sealing.md`, and this section owns what the person

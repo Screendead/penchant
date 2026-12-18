@@ -125,13 +125,16 @@ the phone switches as soon as the new app covers what Jack uses, never before lo
 coach and the Watch in one build after logging; patterns wait for the new model; Comic Code in every build he makes;
 no recovery key ever revoked; the other leans as written; the plan approved, built on `rebuild` in this repository.
 
-Rebuild, new calls (not yet pitched; item 9 puts them on a new page):
+Rebuild, two calls, pitched 2026-12-18 on https://claude.ai/artifact/7FrMpBBH4taycWthk9tcGf (slug
+32a9a9c8-500c-41a9-952a-89ee05900450, `db_list` collection `answers`; ids `switch-1`, `probe-1`; builder
+`~/development/tracker-tools/rebuild-4/`). On the page the switch call has four options (habits, label reader and
+coach; plus meals and nutrition goals, recommended; plus training; everything):
 
 - **Which features must the new app have before your phone switches?** There is no second app id, so the new app
   replaces the old one on your phone in place, and only once it covers what you use; logging is the floor. Today
-  the build order reaches you as: logging (M1), Today's list and the phone's coach (M2), Claude plus the Watch and
-  widgets (one build), History, then food, training, patterns and the rest. The label reader is already moved to
-  M2. Options: A, logging, the label reader and the coach: the first candidate is the Claude and Watch build. B, A
+  the build order reaches you as: logging (M1), Needs and the conversation answered on the phone (M2), Claude plus the
+  Watch and widgets (one build), History, then food, training, patterns and the rest. The label reader is already moved to
+  M2. Backup and restore ship in whichever build switches your phone first, so it always has a way back. Options: A, logging, the label reader and the coach: the first candidate is the Claude and Watch build. B, A
   plus meal logging: meal logging, saved foods and the day's nutrients move forward from the food milestone into
   that build, which grows by about a third (inferred). C, everything you use today, including training and the
   meal plan: the phone waits for the training milestone, near the end. Recommendation: B, if you log meals most

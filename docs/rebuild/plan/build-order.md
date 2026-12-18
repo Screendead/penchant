@@ -184,12 +184,12 @@ quit and appears in the Flutter app on the Mac. Each tile's +1 logs one (Jack, 2
 tile opens the habit's page. There is no guest path: sign-in is Apple or email only, plus the one-screen link step
 for a frozen-app guest (`history-and-settings.md` 9.1).
 
-**M2. Today's list and the phone's coach.** The Needs engine and the walk-through; the conversation as the opening
+**M2. Needs and the phone tier.** The Needs engine and the walk-through; the conversation as the opening
 place (Jack, 2026-12-18, option C: the app opens in the conversation, or in the walk-through when something is
 needed; `today-and-needs.md` section 4) and the bar with Coach first, then Today, History absent until M5; urges
 and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
-and budget; day notes; weight and a workout by hand; the label reader as one flow from the Log chooser and the habit form's
-strength line, read on the phone (its meal and Foods doors join with meal logging); "type or say it" with speech on the phone and the fixed parser;
+and budget; day notes; weight and a workout by hand; the label reader as one flow, read on the phone, from the Log chooser's "Read a label" row, the habit form's
+strength line and the amount flow's More (its meal and Foods doors join with meal logging); "type or say it" with speech on the phone and the fixed parser;
 the phone tier in the conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the
 message kit's blocks those answers use; Settings, Reminders and "Turn off all reminders"; refused changes,
 recovery-key and verify-email Needs; yesterday's gaps with "Nothing" saving a clean day (`day.markClean`,
@@ -202,12 +202,15 @@ cleared in seconds; "two coffees and a 7 for mood" typed or said, answered on th
 
 **M3 and M4: Claude in the conversation, the Watch and the system, in one build** (Jack, 2026-12-18).
 
+The conversation itself opens the app from M2, as the phone tier, because option C needs it. "The coach" in Jack's
+answer on order means Claude in the conversation, and that comes in this build with the Watch and widgets.
+
 *M3, Claude.* The consent card and sheet, "What leaves the device", the allowance (about a hundred ordinary messages
 a day, Jack, 2026-12-18), the "what I read" footer, working lines and Stop, the waiting-for-a-connection state; the
 router and the first five abilities: the general coach, words-to-entries the parser could not read, quick questions
 about the journal (the query runs on the phone), note tags with the one follow-up question, older notes and tag
 tidying; looser questions about the app answered by `talk.general` from the cached app guide (`coach-brain.md` 3.4).
-Replies are terse by default (`coach-brain.md` section 4). The Trends chart component and the figure functions it
+Replies are terse by default (`coach-brain.md` 5.2). The Trends chart component and the figure functions it
 draws on land here, with their Dart-made goldens (`insights-and-models.md` 2a), so a chart in a reply is drawn from
 proven figures; until Trends exists (M5) the kit offers no block whose tap target is unbuilt
 (`coach-kit-and-actions.md` 5.2). *Leaves the device:* what each ability's row in `coach-brain.md` section 9 names,
@@ -217,7 +220,9 @@ only under ticked areas.
 relevant widget); iPhone widgets (Log, Next on your list), the control; "Log wine in Penchant" with a snippet and Undo;
 check-in answers from the Lock Screen and the Watch; Health reads asked beside their features; Terminal and
 Neon, each judged by Jack on contact sheets before it counts, which with Paper (M1) are the app's only three themes
-(Jack, 2026-12-17).
+(Jack, 2026-12-17); backup and restore (format 2, restorable in the old app), since a switched phone must always have
+a way back and the switch must not wait for M9. Backup and restore ride in whichever build first switches Jack's
+phone (section 8); if his list makes that build later, they move with it.
 
 *Jack sees:* "am I drinking more than last month?" answered "Yes, a bit." with a chart drawn on the phone and a line
 saying what was read; a tap on the wrist arriving on the phone once; the app in Terminal.
@@ -254,8 +259,7 @@ check, progress (week streaks, medals and owed sessions; no standing number, Jac
 plan. *Jack sees:* a session started on the wrist, run with the phone locked, surviving a kill and every route,
 intent and notification fired during it.
 
-**M9. The rest of the kept list.** Account settings, delete account with "Export first", backup and restore (format
-2, restorable in the old app), export streamed to disk with "habit" columns and its note, App lock, About and
+**M9. The rest of the kept list.** Account settings, delete account with "Export first", export streamed to disk with "habit" columns and its note, App lock, About and
 Diagnostics. A phone may already have switched before M9 (section 8). *Jack sees:* nothing he used is missing.
 
 ## 6. The server against the milestones
@@ -305,10 +309,10 @@ unaccounted for. A milestone closes only when each of its rows has been seen in 
 | Insights (19) | | | | | | 1 to 4, 6 to 9, 14 to 19, and 4 of the 7 sub-rows | | | | | 10 and 18: Calendar only, Reminders, Places and photos dropped (Jack); 16 kept with fixes (Jack). Cut: 5, 11, 12, 13 and the experiment notification sub-row |
 | Mood (22) | | 2, 3, 4, 6, 7, 8, 9, 10, 11, 21 | 16, 20 | | 5, 12, 13, 14 | 15, 18 | | | | | Drop: 1. 18 counts self-logged moods, adjusted (Jack). 22, the new model: M6. Cut: 17, 19 |
 | Trends (35) | 32, 34 | 1, 4 | | 30, 31, 33 | 9 to 19, 24, 26 | 21, 22 | | | 27, 28, 29, 35 | 5, 6, 7, 8, 20 | Drop: 2. 28 renamed to "habit" in the export (Jack); 31 three themes (Jack). Cut: 3, 23, 25 |
-| Account (22) | 1, 2, 5, 7, 8, 9, 10, 13 | 16, 19 | 22 | 21 | | | 15 | | 4, 6, 11, 12, 14, 18 | 20 | Drop: 17; 3 (no guests, Jack) |
+| Account (22) | 1, 2, 5, 7, 8, 9, 10, 13 | 16, 19 | 22 | 11, 21 | | | 15 | | 4, 6, 12, 14, 18 | 20 | Drop: 17; 3 (no guests, Jack) |
 
-Notes on rows that span builds: logging 32, the label reader, ships at M2 from the Log chooser and the habit form,
-and its meal and Foods doors join with meal logging (M7, or earlier if Jack's switch list moves meals); logging 33 and 34 work on the phone in M2 and through Claude in M3; training 25
+Notes on rows that span builds: logging 32, the label reader, ships at M2 from the Log chooser's "Read a label" row, the habit
+form's strength line and the amount flow's More, and its meal and Foods doors join with meal logging (M7, or earlier if Jack's switch list moves meals); logging 33 and 34 work on the phone in M2 and through Claude in M3; training 25
 gains its food actions in M7 and its training actions in M8; training 27's policy is M2 and its session
 notifications M8; food 18's weight log is M2 and its weigh-in Need and trend M7; insights 2's Health source is M4;
 account 9's saving flow is M1 and its Need M2; training 23's food answers are M7.
@@ -331,7 +335,8 @@ The mechanism is `data-sync-and-sealing.md` section 9; this is the order.
 2. **Gate for Jack's phone:** the new app covers what Jack uses, every cell of the milestones so far seen working,
    and logging works (Jack, 2026-12-18: "There should never be a time where I can't log from my phone; if I can't,
    the new app isn't ready to be installed on my phone yet."); the upgrade rehearsal repeated on a copy of the
-   then-current Flutter build; a backup made by the Swift app restored in the Flutter app; and Jack's go-ahead, since
+   then-current Flutter build; a backup made by the Swift app restored in the Flutter app (backup and restore ship in the switch build, M4's
+   text); and Jack's go-ahead, since
    this install carries a key, sign-in and data handover (`CLAUDE.md`, devices rule). Which milestone that is
    depends on the features Jack names as needed before his phone switches (`HANDOVER.md`, Waiting on Jack). Claude's
    lean, not a decision: logging, the label reader, meal logging and the coach. The label reader is already at M2;

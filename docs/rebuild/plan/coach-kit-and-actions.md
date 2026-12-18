@@ -131,12 +131,12 @@ for every row. Existing coach action names are kept as aliases in the server's t
 
 | id | inputs | checks | undo | policy | UI entry points |
 | --- | --- | --- | --- | --- | --- |
-| `habit.create` | name, unit or own word, category?, cost?, strength? | `same_name`, `unit`, `strength` | delete if no entries since | confirm | First run presets; Settings › Habits › Add |
+| `habit.create` | name, unit or own word, category?, cost?, strength? | `same_name`, `unit`, `strength` | delete if no entries since | confirm | First run presets; Settings › What you track › Add a habit |
 | `habit.edit` | habitId, changed fields | as create; `locked` (no key) | restore fields | confirm | Habit page › Edit |
-| `habit.archive` / `habit.unarchive` | habitId | `already` | inverse | confirm | Habit page; Settings › Habits |
+| `habit.archive` / `habit.unarchive` | habitId | `already` | inverse | confirm | Habit page; Settings › What you track |
 | `habit.setLine` | habitId, amount?, per day/week (null clears) | `amount` | restore | confirm | Habit page › Your line; finding card "Set a line" (logging row 6) |
-| `habit.setUsualFood` | habitId, foodId? | `no_food` | restore | confirm | Habit page |
-| `entry.log` (alias `log_habit`) | habitId, quantity, at, tags?, note?, urgeLevel?, via | `future`, `unknown_habit`, `archived`, `counted`, `amount`; far above usual becomes `needsConfirm`, not a refusal | delete | now | Log chooser; row +1; widget; Control; Siri; Watch; Night out |
+| *(cut, logging 7; `cut-list.md`)* `habit.setUsualFood` | habitId, foodId? | `no_food` | restore | confirm | Habit page |
+| `entry.log` (alias `log_habit`) | habitId, quantity, at, tags?, note?, urgeLevel?, via | `future`, `unknown_habit`, `archived`, `counted`, `amount`; far above usual becomes `needsConfirm`, not a refusal | delete | now | Log chooser; row +1; widget; Control; Siri; Watch |
 | `entry.logMany` | entries[] ≤40, caughtUp | each as `entry.log` | delete all | confirm (review card) | Needs "Nothing logged Tue and Wed"; Log › type or say it |
 | `entry.edit` | entryId, quantity?, at?, strength? | `gone`, `changed`, `future` | restore | confirm | Entry sheet (logging row 11) |
 | `entry.delete` | entryId | `gone`; deletes its linked meal by rule 2 | restore both | confirm | Entry sheet › Delete |
@@ -144,7 +144,7 @@ for every row. Existing coach action names are kept as aliases in the server's t
 | `urge.log` | level 1–5, words?, at | `future` | delete | now | Log › Urge (logging row 25) |
 | `urge.resolve` | urgeId, passed/still/had | `gone` | restore | now | "Still there?" notification; urge row |
 | `checkIn.answer` | promptId, urge 0–5, mood? | `closed` (outside its window), `answered` | none needed: a re-answer replaces it in-window | now | Check-in notification; Need page; chat check-in block |
-| `day.note` | day, text ≤2000 (empty clears) | `future`, `long` | restore | now | Today › day note; Needs heavy-day row |
+| `day.note` | day, text ≤2000 (empty clears) | `future`, `long` | restore | now | The day › Add a note about this day; Log › Something else › Note |
 | `day.markClean` | day, habitIds? (all habits when absent) | `has_entries` (one of those habits has an entry that day) | delete mark | now | Needs "anything to add to yesterday?" |
 | *(cut, logging 31; `cut-list.md`)* `nightOut.start` / `.end` | habitId | `running`, `no_night` | end / restart | now | Tile long press; Live Activity End; Watch. Its +1 is `entry.log` with `via: night` |
 | `marker.add` / `.remove` | date, name | `long` | inverse | now | History › Look back and Patterns |
@@ -271,18 +271,18 @@ weeks at once, and calls kept in backup (`calls`).
 | id | inputs | checks | undo | policy | UI entry points |
 | --- | --- | --- | --- | --- | --- |
 | `setting.set` | key from the `SettingKey` registry, value | per key | restore | confirm | Settings rows; each key names its row's route |
-| `reminders.allOff` / `.restore` | — | — | restore previous set | confirm | Settings › Turn off all reminders (logging row 28) |
+| `reminders.allOff` / `.restore` | — | — | restore previous set | confirm | Settings › Reminders › Turn off all reminders (logging row 28) |
 | `checkIns.set` | pace off, once, or up to three a day (starts at once and rises only when a pattern needs it: Jack, 2026-12-18; spine 3a, decision 1), window | `window` | restore | confirm | Settings; Needs offer (logging row 26, mood row 9) |
-| `moodPrompts.set` | never / 1 in 3 / always | — | restore | confirm | Settings › Mood |
+| `moodPrompts.set` | never / 1 in 3 / always | — | restore | confirm | Settings › Reminders |
 | `source.connect` | health/calendar/… | the system permission sheet is the check | — (Settings › Privacy) | confirm, tap-only: the card's button is the person's tap, which raises Apple's own sheet; the grant itself stays UI-only (section 4) | Patterns "Connect"; Need page (insights row 2) |
 | `export.start` | all or range | `busy` | — (writes a file to the share sheet only) | confirm, tap-only | History › Report and export (Settings › Your data links there; trends row 27, account row 12) |
 | `report.make` | range, habits | `empty` | — | confirm, tap-only | History › Report |
 | `diagnostics.bundle` | level state-only | — | — | confirm, tap-only | About › Diagnostics (account row 18) |
-| `consent.narrow` | areas to untick | — | re-tick needs the UI (section 4) | confirm | Settings › Privacy › What the coach reads |
-| `need.putAway` | needId, until (tomorrow or for good, as the Need's kind allows) | `gone`, `not_put_away_able` (Closing-tier Needs cannot be put away for good) | bring back | now | Every Need row's swipe or ⋯; writes `NeedState` (`today-and-needs.md` section 2) |
+| `consent.narrow` | areas to untick | — | re-tick needs the UI (section 4) | confirm | Settings › Privacy › The consent |
+| `need.putAway` | needId, until (tomorrow or for good, as the Need's kind allows) | `gone`, `not_put_away_able` (Closing-tier Needs cannot be put away for good) | bring back | now | Every Need page's "Not now"; writes `NeedState` (`today-and-needs.md` section 2) |
 
-`SettingKey` covers every non-security setting: units, theme, bedtime, reduce motion, step cues, reminder times, Night
-out privacy, and each mood and food switch. The registry test checks that each key names an existing Settings route.
+`SettingKey` covers every non-security setting: units, theme, bedtime, reduce motion, step cues, reminder times, and
+each mood and food switch. The registry test checks that each key names an existing Settings route.
 "Tap-only" means the confirm card's button is the person's tap, which then opens the system share sheet: the coach can
 prepare it but never send it.
 
@@ -377,8 +377,8 @@ What the server returns from the Claude tier, what the phone tier builds, and wh
 | `planPreview` | `week`, `draft` or stored | Seven days, each session or meal, with diffs against the stored plan | Day by day | Stored plan changed → "Plan changed since", diff recomputed |
 | `mealPlanPreview` | `week`, `draft` | Dinners with cook, use-first items, shopping count; **Save plan**, **Open shopping list** | Day by day | As planPreview |
 | `letter` | `letterId` | Title, period, first lines; **Read**, Share, Print, Copy | Button opens the full page | Deleted → "Letter deleted" |
-| `finding` | `findingId` | The Patterns card: plain sentence, strength, **Why?**, **Try it** | As on Patterns | Withdrawn by the engine → "No longer holds", with why |
-| `progress` | `kind` (goal, block, experiment, steps), `id` or `steps[]` | A bar or ring with words | `accessibilityValue` as a percentage and words | Live |
+| `finding` | `findingId` | The Patterns card: plain sentence, strength, **Why?** | As on Patterns | Withdrawn by the engine → "No longer holds", with why |
+| `progress` | `kind` (goal, block, steps), `id` or `steps[]` | A bar or ring with words | `accessibilityValue` as a percentage and words | Live |
 | `working` | `steps[]`, `startedAt` | Status lines ("Ran 3 queries on this phone"), elapsed time, **Stop**, Back keeps it running (claude row 2) | Announced as it changes, at most every 5 s | Replaced by the reply; Stop really drops it |
 | `labelRead` | `photoLocalId`, `fields` (read on the phone), `target` tool | The photo crop, the values read, **Save** | Values read aloud as fields | The photo is local only; gone → values stay, image removed |
 | `consent` | `areas` (preselected none) | The real consent component, the same view as Settings › Privacy | As that page | Ignores any `areas` the model sent; the person ticks |
@@ -418,7 +418,7 @@ The goal asks for replies that are "useful and joyful". The kit gets there throu
 - **Each theme's own voice** (three themes: Terminal, Neon, Paper). Terminal types text out with a cursor and draws charts as phosphor traces that settle;
   a receipt prints as a log line. Neon brings a chart's line up with a glow sweep and a medal `moment` with a short
   light bloom. Paper uses ink-like reveals. All fall back to a fade under reduce motion.
-- **Small earned moments.** Ending a week's Needs, a new longest run, a finished experiment: one `moment` block,
+- **Small earned moments.** Ending a week's Needs, a new longest run: one `moment` block,
   once, never repeated for the same event.
 
 `themes-and-design.md` mocks two replies per theme (a receipt with Undo and a chart answer) for Jack's eye before M3.

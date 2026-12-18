@@ -8,14 +8,14 @@ else is cited from a doc or the code as it is today.
 ## 1. What the person sees
 
 - **On Today's strip**, once the new model ships, at most one pattern line a day, and only when something is new: "New: on wine nights you
-  sleep about 25 minutes less" with a tap to the card. Never a task, never ticked (feature-map section 3: the
-  checklist holds only things to do). The last-night line against the usual (Insights 5) is cut (`cut-list.md`, approved 2026-12-18);
+  sleep about 25 minutes less" with a tap to the card. Never a task, never ticked (feature-map section 3: Needs
+  hold only things to do). The last-night line against the usual (Insights 5) is cut (`cut-list.md`, approved 2026-12-18);
   Training's readiness reads the same nights. The weekly card is news, so it is a strip
   line too (spine 3a, decision 18), waiting until it is opened (section 7).
-- **On the checklist (Needs)**, only things that ask something: Call it's
+- **As Needs**, only things that ask something: Call it's
   guess on its week (section 8), a check-in still inside its window, and "Connect Health" at the first
-  moment a pattern needs it (Insights 2). Each is one row the Needs engine owns (`today-and-needs.md`); this section
-  supplies the facts that make each row due.
+  moment a pattern needs it (Insights 2). Each is one page of the walk-through, owned by the Needs engine
+  (`today-and-needs.md`); this section supplies the facts that make each page due.
 - **The first build waits for the new statistics model** (Jack, 2026-12-18: "wait for the new statistics model").
   Today's pattern cards are not ported. Until the new model passes its tests, no finding is shown anywhere: no
   "New: …" strip line, no finding rows, no pattern lines on the weekly card. What does not rest on a tested
@@ -66,8 +66,6 @@ struct InsightsReport: Sendable {
   let patterns: [Pattern]                             // shown, ranked; each with its card kind, words and numbers
   let notClear: [HabitID: Refusal]                    // one per habit with nothing shown, with the measure and next step
   let changes: [Chapter]                              // what changed and when (section 6)
-  let experimentOffer: ExperimentOffer                // suggestion or the reason there is none
-  let lastNight: LastNight?
   let unavailable: [Unavailable]                      // comparisons left out and why ("needs Apple Health")
 }
 ```
@@ -161,10 +159,10 @@ architecture doc and the stage-2 contract, `docs/design/mood/stage-2.md`):
 - **The streams family.** The eighteen links of mood, food, training, weight, urges and check-ins against each habit,
   with their own Benjamini-Hochberg step that never reads the page family's p-values (stage-2 section 9). Mood 22
   merges this into one engine; the separation of families stays, out of sight (Insights 14).
-- **No preview gate.** Today the streams family runs only while Settings › Preview › Mood is on. The gate goes
-  (Mood 1, rule 5): the family runs for everyone, and its comparisons refuse quietly when there is no mood data.
-  Because the families never meet, this adds no comparison to the page family and moves no existing finding's line
-  (the property `test/insights/links/streams_off_test.dart` holds today; the Swift suite keeps an equivalent test).
+- **No preview gate, as a bar.** Today the streams family runs only while Settings › Preview › Mood is on. The new
+  model has no such gate (Mood 1, rule 5): its mood comparisons must run for everyone and refuse quietly when there
+  is no mood data, and adding them must add no comparison to the habit family and move no other finding's line (the
+  property `test/insights/links/streams_off_test.dart` holds today; the new model's suite needs an equivalent test).
 - **Hidden but judged.** A comparison can be registered and judged but not shown, so removing it from view moves no
   other line. `mood.at.entry` stays hidden this way (Jack, 2026-12-16, stage-2 section 9).
 
@@ -180,8 +178,9 @@ above its line (rule 11):
 - `weight.day.trend` against habits in spells: 8.3% under 0.05 and a card to 12% of people
   (`tech-debt/insights-calibration/weight-trend-false-share-with-spells.md`).
 - `mood.before.moment` at hourly prompts: 8.3% to 9.0% (`mood-before-moment-hourly-prompts.md`). The rebuild offers
-  no hourly pace (spine 3a, decision 1), so it is hidden only over days answered at the old hourly pace; at three a
-  day it holds 5%.
+  no hourly pace (spine 3a, decision 1). Today's version holds 5% at three a day. The bar for the new model: any
+  mood-before-a-moment comparison stays out of view over days answered at the old hourly pace, and holds 5% at the
+  new paces.
 
 The other three calibration items are carried, not fixed: `day-after-comparisons-reach-and-shrink` (a habit that
 starts the day refuses; the refusal says so), `food-and-habit-share-logging-care` (the food cards say "both are what
@@ -349,8 +348,8 @@ Without consent, nothing; the figures card stands alone.
 ## 8. Call it
 
 Insights 16. Kept, with the fixes the calls page named (Jack, 2026-12-17: "Keep it, with those fixes"). It keeps the
-name "Call it". Its row on the checklist is the one exception to decision 18's "news goes to the strip", because Jack
-chose a checklist row and a guess asks something of the person.
+name "Call it". Its Need page in the walk-through is the one exception to decision 18's "news goes to the strip", because Jack
+chose a Monday item and a guess asks something of the person.
 
 - **A Monday Need**, "Guess this week", in the catch-up tier, from the first open
   on or after Monday until the guess is made or the week ends; `Not this week` puts it away. A guess can be made or
@@ -495,11 +494,13 @@ moods, clean days, the dropped sources) is a named change that regenerates the a
 **Fixture journals.** Synthetic only; never a real export in the repo (the private engine comparison stays local).
 Built from the existing generators (`test/insights/*_synthetic.dart`, `syntheticPerson`, the truth people in
 `test/insights/truth/`): about 40 journals covering every comparison kind, each refusal reason, a guessed-time entry,
-entries before 05:00, archived habits, a locked entry, cycle phases, daylight, calendar days, clean days and a logging gap, a running
-experiment and a run-on, Call it weeks, chapters, and the run without Health. Each is written as a plain JSON journal
+entries before 05:00, archived habits, a locked entry, cycle phases, calendar days, clean days and a logging gap, Call it weeks,
+chapters, and the run without Health. Later build only, not in the first build's gating set: 'daylight' and 'a running
+experiment and a run-on' (both cut, insights 12). Each is written as a plain JSON journal
 plus Health days, so Swift reads it without Dart.
 
-**Goldens.** A Dart tool on a tools branch (no app change, so the freeze is kept) runs each fixture through
+**Goldens.** A Dart tool on `master`, in `tools/rebuild/` (no app change, so the freeze is kept), commits its output
+under `fixtures/`, and `rebuild` gets it by merging `master` (`build-order.md` section 3). It runs each fixture through
 `scoreCalls`, the chapters maths, the heavy-day test, the plain comparison function, the figure
 functions and the query registry (section 2a), and writes their outputs plus the user-visible view. Swift tests
 compare at three strengths:
@@ -533,16 +534,16 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
 
 - **Store** (`data-sync-and-sealing.md`): a typed, sealed read of the whole journal and of moods, urges, check-ins,
   unanswered-prompt records, meals, sessions and weigh-ins, queryable by day range; sealed device files for the kept
-  report, the experiment plan and the check-in prompt file (withdrawn prompts stay there, never synced); two new
+  report and the check-in prompt file (withdrawn prompts stay there, never synced); two new
   optional synced collections (life-event markers, Call it calls), each run through the compatibility checklist so the frozen app
   survives them; `dayStates` (clean days) read by the day model.
 - **Day rules** (`data-sync-and-sealing.md`): local-midnight days; this section's `DayModel` adds the 05:00 late-day
   rule on top and is the only place that does.
 - **Needs** (`today-and-needs.md`): reads the due facts in section 11 and the strip's one "new pattern" line; owns
   ranking, the check-in notification and its wording.
-- **Actions** (`coach-kit-and-actions.md`): experiment start, stop, run on; dismiss an idea; mark a date; make or
+- **Actions** (`coach-kit-and-actions.md`): dismiss an idea; mark a date; make or
   change a guess (`callIt.guess`); mark a day clean (`day.markClean`); connect a source; turn check-ins on at a pace. Screens and the coach call these; parity is tested there.
-- **Message kit** (`coach-kit-and-actions.md`, `themes-and-design.md`): pattern, refusal, chapter, experiment, weekly
+- **Message kit** (`coach-kit-and-actions.md`, `themes-and-design.md`): pattern, refusal, chapter, weekly
   and year cards are the same views on Patterns and in replies.
 - **Coach pipeline** (`coach-brain.md`): the phone tier answers pattern questions from the kept report; a weekly-words
   endpoint takes the figures card and returns words and, while the coach runs the plan, the grade, with the
@@ -551,7 +552,7 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
   mood log records its source (`checkIn`, `entrySheet`, `wheel`, `coachAsked`).
 - **Health** (`watch-and-system.md`): HealthKit read set, anchored sync, observer queries with background delivery,
   and own-write exclusion, delivered as daily values and samples to the engine.
-- **Build order** (`build-order.md`): the scheduled null-simulation job, the Dart golden tool on a tools branch, the
+- **Build order** (`build-order.md`): the scheduled null-simulation job, the Dart golden tool in `master`'s `tools/rebuild/`, the
   device timing run, and the local replay on Jack's journal.
 
 ## New questions for Jack

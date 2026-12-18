@@ -88,8 +88,8 @@ What the phone tier must be (decision 4): instant, free, offline, the same on ev
 | Same answer every time, testable by fixture | yes | no; changes with OS releases |
 | Paraphrase ("had a couple of flat whites earlier") | only what the grammar and aliases cover | good at exactly this extraction |
 
-**Decision.** The deterministic parser is the phone tier. Foundation Models is an optional second reader inside it,
-used for one job: turning a short message the parser could not fully read into the same typed intent, by guided
+**Decision.** The deterministic parser is the phone tier. Foundation Models is an optional second reader inside it.
+It is not in the first build; it arrives in the build after (spine 3a, decision 14). It is used for one job: turning a short message the parser could not fully read into the same typed intent, by guided
 generation. It never answers a question, never counts, never writes prose the person sees, and never holds journal
 content beyond the habit names and aliases it needs to match (they do not leave the phone). Every intent it produces
 passes the parser's own validation before anything happens. With it absent, the same message goes to Claude's router
@@ -439,7 +439,7 @@ anything they owe.
 - Spent: the message is kept, and the card reads "That's today's Claude time. It's back at 01:00. Everything on this
   phone still works." with **Keep it for tomorrow** and **Discard**. Never "Enough for today." alone, and never the
   generic failure (rule 6; `lib/ask/ask_page.dart:115` shows the generic one today).
-- Settings › Coach: a plain bar, "Today: about two thirds left", and one sentence on what uses it.
+- Settings › Privacy › Claude today: a plain bar, "Today: about two thirds left", and one sentence on what uses it.
 
 The server returns a band (`plenty`, `low`, `spent`, and the return time), not a number, so no screen can grow a
 count by accident.
@@ -448,12 +448,17 @@ count by accident.
 
 **What the person sees.** The consent is first asked as one calm page of first run (`logging-and-inputs.md` 1a). If it was put off, the first time a request needs Claude the thread shows the consent card
 (claude row 1: "at the point of use, as a button in the chat"; Zoe and Rosa asked for exactly this). Tapping it opens
-the same page, as a flow:
+the same page, as a flow. Page 1 is a title and one line, Jack's sentence:
 
 > **Let your coach read your journal?**
 > Enabling lets your coach get to know you better. Your data is retained for 30 days by Anthropic before deletion,
 > subject to their terms.
 >
+> **Enable** · Choose what · Not now
+
+**Enable** (the primary) ticks every area. **Choose what** (the secondary) opens page 2, the areas, each ticked and
+each untickable, with Save:
+
 > ☑ Habits and urges: names, amounts, times
 > ☑ Food: meals, kitchen, plan
 > ☑ Training: plan, sessions, weights
@@ -462,15 +467,13 @@ the same page, as a flow:
 > ☑ Health: daily summaries (sleep, steps, heart rate, workouts)
 > ☑ Calendar: Reads busy times only, never titles. Adds the meal blocks you choose.
 > ☑ Findings: what Patterns has found
->
-> Never sent: your keys, your photo library, raw Health samples.
-> Every answer says what it read. Change this any time in Settings › What leaves the device.
->
-> **Allow** · **Not now**
 
-The lead sentence is Jack's, word for word (2026-12-18); it is the page's one allowed lead line under the
-no-subtitle rule (`themes-and-design.md` 4a). It is short on purpose: five testers did not read today's long privacy blocks (UAT theme 7). Each row expands to one
-more sentence and an example of what is sent. The list is the one in decision 2, plus "urges" named beside habits
+This matches first run (`logging-and-inputs.md` 1a) and the Need table (`today-and-needs.md`). The lead sentence is
+Jack's, word for word (2026-12-18); it is the page's one allowed lead line under the no-subtitle rule
+(`themes-and-design.md` 4a). It is short on purpose: five testers did not read today's long privacy blocks (UAT theme
+7). On page 2 each area expands to one more sentence and an example of what is sent. What is never sent (keys, the
+photo library, raw Health samples) and that every answer says what it read are on Settings › Privacy › What leaves
+the device. The list is the one in decision 2, plus "urges" named beside habits
 because the store keeps them apart and the person should not have to wonder.
 
 - **One consent per account**, not per device (merge E). It is `{version, areas, at}` in plaintext on
@@ -495,7 +498,7 @@ because the store keeps them apart and the person should not have to wonder.
   notes and 2,100 entries from June to November", with **Send**; the "what I read" footer reports what went.
 - **Unticking Habits** restores the weekly read's "Habit A, Habit B" renaming; with it ticked, real names go and the
   renaming step is dropped (claude row 7, the Drop list).
-- Settings › What leaves the device shows the same list with the same switches, and under it the last twenty "what I
+- Settings › Privacy › What leaves the device shows the same list with the same switches, and under it the last twenty "what I
   read" lines with their dates, so "what has it actually sent?" has an answer on one page (Nadia).
 
 Calendar is the only one of the four rebuilt (Jack, 2026-12-17: "Calendar only, for now"), so the Calendar row stays

@@ -50,7 +50,7 @@ the iPhone writes. Both hold this way:
   signal loses nothing.
 - **No second queue.** Today's App Group `log-queue.json` exists because only Dart could seal (keep §5). In the
   rebuild the outbox is the store's (`data-sync-and-sealing.md`); this section builds no queue of its own. What stays
-  in the App Group is what processes without the store need to read: the snapshot (below) and Night out's record.
+  in the App Group is what processes without the store need to read: the snapshot (below).
   If an intent ever has to run outside the app process (a widget extension launched alone), it appends to the store's
   App Group handoff file in the same `ActionRequest` shape and the app drains it on its next run, exactly as the
   queue works now. **Seam: the store owns that file.**
@@ -61,7 +61,7 @@ the iPhone writes. Both hold this way:
   computed by one function over the store (rule 1), written to the App Group on every store change that alters it,
   holding names, units, totals and the top Need's words. It is not sealed: widgets render on the Lock Screen without
   the key, so it stays plaintext in the App Group as today (keep §2), and holds only what the Lock Screen may show.
-  Night out's "Tonight" default and the Need's neutral words keep it private (§6).
+  The Need's neutral words keep it private (§6).
 
 This answers keep open question 1: outside surfaces still never write Firestore themselves, but the app process acts
 on their requests at once instead of waiting for a Dart flush.
@@ -200,11 +200,9 @@ watch, widgets and app share them.
 | --- | --- | --- | --- |
 | `LogHabitIntent(habit, amount = 1)` | "Log {habit} in Penchant", "Log one in Penchant" | Background | `entry.log`. Result snippet: "Logged 1 glass of wine" with Undo, as an interactive snippet (`SnippetIntent`); also `UndoableIntent`, so the system undo gesture works |
 | `UndoLastLogIntent` | none (widgets, snippet) | Background | Removes the request's entry inside its window |
-| `NightPlusOneIntent` | none (Live Activity) | Background, `.alwaysAllowed` | `entry.log`, `via: night` |
-| `CoachIntent(words)` | "Ask Penchant", "Tell my coach in Penchant", and the others both have today | Dynamic foreground | See below |
 | `StartSessionIntent(session?)` | "Start my session in Penchant" | Foreground | `session.start`: starts the session host (§8); refuses with words if one is running |
 | `SessionControlIntent(op)` | "Pause my workout", "Next step" (Penchant phrases) | Background | `session.pause`, `.resume`, `.next`, `.setDone` on the running session |
-| `CheckInIntent(answer)` | none (notification, Watch, Next widget) | Foreground (opens the app on the answer) until Jack allows background answers and the M0 probe passes (`data-sync-and-sealing.md` section 4) | `checkIn.answer` for the due check-in |
+| `CheckInIntent(answer)` | none (notification, Watch, Next widget) | Foreground (opens the app on the answer) until the M0 background-key probe passes; Jack allowed Lock Screen and Watch answers on 2026-12-18 (`data-sync-and-sealing.md` section 4) | `checkIn.answer` for the due check-in |
 | `OpenPlaceIntent(place)` | "Open Today in Penchant", and the other places | Foreground (`onAppIntentExecution` navigation) | `place.open`; over a running session it opens above the player, never in place of it |
 
 - **One coach phrase** is cut (claude 10 and training 22's Siri half; `cut-list.md`, approved 2026-12-18). "Log wine in Penchant"
@@ -214,7 +212,7 @@ watch, widgets and app share them.
   opened, but only once the key is readable there; otherwise it continues in the foreground (`data-sync-and-sealing.md`
   section 4). Otherwise the intent calls `continueInForeground` and the coach opens with the words already sent, as a
   sheet above whatever is showing, including the player. 1000 characters at most, as today (keep §7).
-- **The unverified** get the phone-tier answer or "The coach needs a verified email", in words (rule 6). There are
+- **In that later design, the unverified** get the phone-tier answer or "The coach needs a verified email", in words (rule 6). There are
   no guest accounts (Jack, 2026-12-17), so `CoachIntent` has no guest branch.
 - `HabitEntity` reads the snapshot (keep §7), with `@ComputedProperty` for today's total so Shortcuts never sees a
   stale copy. Habits are `IndexedEntity` so Spotlight finds "Log wine".
@@ -247,8 +245,6 @@ that runs the same action; the sheet itself is the system's.
 
 | What | When | Verdict |
 | --- | --- | --- |
-| `numberOfAlcoholicBeverages`, `dietaryCaffeine` per entry | Per habit switch; on switching off, Keep or Remove | Logging 5, Keep |
-| State of Mind per mood log; own writes skipped on read | Per device switch | Mood 19, Keep (iOS 18 floor moot on 26) |
 | Workouts from the Watch, with `PenchantSession` metadata | First workout | Training 13, Keep |
 | Workouts from the iPhone when no Watch runs the session | First session started with Health on | New, below |
 
@@ -280,7 +276,7 @@ Watch, the Live Activity, or the coach's `session.end` with its confirm card.
 ```
 
 - `SessionHost` lives outside the view tree; the player view only observes it. Dismissing, replacing or popping the
-  player does nothing to the run. Every navigation entry point (deep link, `OpenPlaceIntent`, `CoachIntent`,
+  player does nothing to the run. Every navigation entry point (deep link, `OpenPlaceIntent`,
   notification tap, the coach's open-a-page card) presents above the player when a run exists.
 - **Test:** with a run going, fire every deep link, every intent in §6 and every notification category; assert the
   run's step, sets and timeline are unchanged and no end was recorded. This is the Siri bug's test
@@ -337,19 +333,17 @@ Only the session's: the step alerts (identifiers kept in one reserved range) and
 on the running session. The check-in and every other notification are `today-and-needs.md`'s; mirrored to the Watch
 by the system. Whether a check-in answered from a notification on the Watch can be written without opening the phone
 depends on the store sealing in the background. `data-sync-and-sealing.md` section 4 states the rule: a check-in
-answer is foreground, never in the plaintext handoff file, until Jack allows background answers and the M0 probe
-shows the key readable after first unlock. The step alerts are in `today-and-needs.md` section 6's table and its
+answer is foreground, never in the plaintext handoff file, until the M0 background-key probe shows the key readable
+after first unlock (Jack allowed Lock Screen and Watch answers on 2026-12-18). The step alerts are in `today-and-needs.md` section 6's table and its
 pending count (12).
 
 ## 10. What leaves the device
 
 | Surface | What leaves, to where |
 | --- | --- |
-| Watch, widgets, controls, Night out, Siri logging | Nothing directly. The iPhone app writes the sealed entry to Firestore as any log |
-| `CoachIntent` | The words, to the coach pipeline, as a coach turn under the one consent (`coach-brain.md`) |
+| Watch, widgets, controls, Siri logging | Nothing directly. The iPhone app writes the sealed entry to Firestore as any log |
 | HealthKit reads | Nothing raw. Summaries under the consent's Health area, as `coach-brain.md` lists; live heart rate on in-session turns |
-| HealthKit writes | To the person's Health store only (alcohol, caffeine, State of Mind, workouts) |
-| WorkoutKit | Plans to the person's Workout app |
+| HealthKit writes | To the person's Health store only: workouts |
 | Live Activities | Nothing: local updates, no push token |
 | Watch link | iPhone to Watch over WatchConnectivity and HealthKit's mirror only |
 

@@ -55,7 +55,7 @@ never jumps (Alex and Bev both missed it once). Kit is its own page after the pl
 2. **Where and with what?** Home, A gym, Outside (several may be ticked). Kit chips follow the place: home kit
    (dumbbells, kettlebells, band, bench, pull-up bar); gym kit (barbell, squat rack, cables, machines, dumbbells,
    pull-up bar); outside (nothing, or a pool or a rope). Loads are not asked here; the player learns them (§6) and
-   Settings › Loads edits them.
+   Settings › What you track › Training › Loads edits them.
 3. **When?** Days and a time. Length defaults to 20 minutes for "Just move more" and 30 otherwise (Bev nearly quit at
    45). No notifications question: the session reminder is offered when the first session is due
    (`today-and-needs.md` §6; training 1, 27).
@@ -77,7 +77,7 @@ but stops being a place people are sent. Three paths fill it:
 - the coach asks one question when a turn needs it (`coach.askQuestion`, rendered as a `question` block);
 - the "Anything changed?" Need every 8 weeks or when the coach marks answers stale (`intake.markStale`), opening only
   the stale questions as a flow, one per page (fixes `intake-sections-open-the-whole-review`, rule 6);
-- "About you" in Settings › Training, the whole bank by section, each section its own route and a flow of one
+- "About you" in Settings › What you track › Training, the whole bank by section, each section its own route and a flow of one
   question per page, for people who want it.
 
 Health-suggested answers stay as today: read on the phone, shown with their source, saved only when accepted.
@@ -222,7 +222,7 @@ The coach links here with `link` blocks to a lift or a session (training 17) and
 
 **Training 18 (Jack, 2026-12-17: "Drop the number, keep the rest").** What stays: owed sessions, week streaks, medals that are never taken away,
 and the person's choice of what a miss costs. These are how the plan holds people to their word, and the coach uses
-them. Where it shows: owed sessions as one Need row ("Owed: Strength B") with `Do it today` and `Write it off`;
+them. Where it shows: owed sessions as one Need page ("Owed: Strength B") with `Do it today` and `Write it off`;
 streak and medals on Progress and in the record; a new medal as a `moment` card on Today's strip and in the chat
 (one restrained motion, no praise words).
 
@@ -259,7 +259,7 @@ One no-session workout today or yesterday is a Need, "Count Tuesday's run as Wed
 
 **Training 24 (Improve), 25 (Improve), 8 (Keep, bounds side).** What the person sees: a Need, once, after training is
 set up and the coach consent given: "Let your coach run your plan?" with one line, "It writes your weeks and can
-change them without asking; you can undo any change until midnight." `Yes` / `No`. The same switch is in Settings ›
+change them without asking; you can undo any change until midnight." `Yes` / `No`. The same switch is in Settings › What you track ›
 Training › Coach. That is the whole consent for unasked turns; what the coach reads is the one consent (spine
 decision 2). The switch is `coach.setRunsPlan` (new, seam), writing `coachState.runsPlan` as today.
 
@@ -281,9 +281,9 @@ decision 2). The switch is `coach.setRunsPlan` (new, seam), writing `coachState.
   rule 6).
 - **Proactive turns.** Triggers as today (`afterSession`, `weekStart`, the weekly grade, a coach check-in whose time
   came, a finished profile round), at most 6 a day from the one allowance, never when under a quarter is left
-  (`coach-brain.md`). They start on an open of the app, any place, not only Training (the Flutter app's `TrainHost`
-  rule that launching into Today never counts is dropped: in the rebuild Today is where the person is, and the work is
-  invisible until its result arrives as a strip line or a Need). Running them with the app closed is not designed
+  (`coach-brain.md`). They start on any open of the app, because the app opens in the conversation (or the Needs walk-through), not on Today
+  (the Flutter app's `TrainHost` rule that launching into Today never counts is dropped; the work is invisible until its
+  result arrives as a strip line or a Need). Running them with the app closed is not designed
   here: the journal key is not available in the background (`today-and-needs.md` §6), so a background turn could
   not seal its reply (inferred from that seam). The 48-hour "gone quiet" notice is gone, replaced by nothing; this
   overrules training 27's "quiet notice while the coach runs the plan", following `today-and-needs.md` §6's list.
@@ -335,7 +335,7 @@ check (`insights-and-models.md` section 7 holds the shared window rule).
 
 ## 11. Training settings
 
-**Training 28 (Improve), 10 (Keep).** Settings › Training, each row a page, each change an action so the coach can
+**Training 28 (Improve), 10 (Keep).** Settings › What you track › Training, each row a page, each change an action so the coach can
 make it too:
 
 | Row | Holds | Action |
@@ -348,7 +348,7 @@ make it too:
 | During a session | step cues per device (taps, sounds, spoken) | `cue.set`; behaviour is `watch-and-system.md` §8 |
 | Coach | "Let the coach run my plan" | `coach.setRunsPlan` (seam) |
 | About you | the profile bank by section | `intake.answer` |
-| Units | lives in Settings › Units, app-wide (`SettingKey`) | `setting.set` |
+| Units | lives in Settings › You › Units, app-wide (`SettingKey`) | `setting.set` |
 
 **Pound racks stay pounds** (`pound-racks-show-converted-plates`, rule 1). Loads are stored in kg to 0.01 as today
 (the frozen app reads them), but each rack also keeps the unit it was entered in; the editor and the player show a
