@@ -18,7 +18,8 @@ and the test stops if the zone is wrong.
 Every key comes from a seeded `Random`. No real key is in these files. `Sealer` draws its nonce from
 `Random.secure`, which cannot be seeded. So the generator hands `Sealer` an AES-GCM that swaps in a nonce from a
 seeded generator. The envelope layout is still `Sealer`'s own. As a result every byte is the same on every run: two
-runs gave identical files. A diff after regenerating means the Dart code changed.
+runs gave identical files. A diff after regenerating means the Dart code changed, or Dart's seeded `Random` did
+with a Flutter pin bump.
 
 AES-GCM here is Dart's (`package:cryptography`), not CryptoKit, because `flutter test` has no CryptoKit. Both
 implement the same standard.
@@ -47,7 +48,7 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `04-contexts.json` | One envelope for each associated-data row: personal field and file, personal ticks, household shelf document, household ticks, household summary, journal key wrap, household key wrap, invite's sealed key, and device files `chapter-names`, `call-it`, `experiment` and `letters`. The backup body row is in `09`. |
 | `05-key-ids.json` | Journal key id, household key id, invite id, moved-household id, copied-document id and brought-in id, each from fixed counting bytes. |
 | `06-wraps.json` | Journal key under the recovery key (61 bytes), household key under the journal key, and the invite's sealed key. Each also shows the failure for another uid or household. A 31-byte key is refused. |
-| `07-recovery-key-text.json` | Ten keys as text. Parsing lower case, no hyphens, spaces, and I, L and O. A changed checksum character, one wrong character (located), two wrong (not located), a bad character, a short text. The household QR prefix. |
+| `07-recovery-key-text.json` | Ten keys as text. Parsing lower case, no hyphens, spaces, I, L (lower case) and O. A changed checksum character, one wrong character (located), two wrong (not located), a bad character, a short text. The household QR prefix. |
 | `08-restore-ids.json` | `restoredID` for each owned collection and each `households/{shelf}`, and a tap's meal taking its entry's id. Day note, training profile and coach state ids are fixed by the rules. |
 | `09-backup-files.json` | A whole format 2 file with one household, and a format 1 file. Each has its recovery key, header and opened tree. Then: truncated, one byte longer, bad checksum, body changed with a new checksum, wrong key, version 3, and a header over 4096 bytes. |
 | `10-envelope-numbers.json` | `3`, `3.0` and `1e2` inside a field envelope, and the Dart type each opens as. |
@@ -70,7 +71,9 @@ For each refusal, check the Swift failure matches the recorded one. Dart has a f
 envelope opens, but the padded plaintext inside is not well formed. Swift must refuse those cases too and treat them
 as locked.
 
-Open each backup file with its recovery key and compare the opened tree. Then check each id, text and day case
+Open each backup file with its recovery key and compare the opened tree. Each also records the body's plaintext
+(`bodyPayloadB64`, padded in `bodyPaddedB64`) and the length of the prefix that is its associated data
+(`bodyAadLength`), so the body can be compared and sealed again like any envelope. Then check each id, text and day case
 against the recorded output.
 
 ## Not here yet

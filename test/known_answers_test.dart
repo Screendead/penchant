@@ -791,9 +791,19 @@ Map<String, Object?> recoveryText() {
       parse('no-hyphens', 'hyphens are optional', plain),
       parse('spaces', 'spaces in place of hyphens', text.replaceAll('-', ' ')),
       parse(
-        'i-l-o',
-        'I and L read as 1, O as 0; one key below has each',
-        _withLookalikes(keys),
+        'letter-i',
+        'I reads as 1',
+        _withOneAndZero(keys).replaceAll('1', 'I'),
+      ),
+      parse(
+        'letter-l',
+        'L, in lower case, reads as 1',
+        _withOneAndZero(keys).replaceAll('1', 'l'),
+      ),
+      parse(
+        'letter-o',
+        'O reads as 0',
+        _withOneAndZero(keys).replaceAll('0', 'O'),
       ),
       parse(
         'bad-checksum',
@@ -830,19 +840,11 @@ Map<String, Object?> recoveryText() {
   );
 }
 
-// The first formatted key holding a 1 and a 0, with them written as I/L and O.
-String _withLookalikes(List<Uint8List> keys) {
+// The first formatted key holding a 1 and a 0.
+String _withOneAndZero(List<Uint8List> keys) {
   for (final Uint8List k in keys) {
     final String t = RecoveryKey.format(k);
-    if (t.contains('1') && t.contains('0')) {
-      int ones = 0;
-      return t
-          .replaceAll('0', 'o')
-          .replaceAllMapped(
-            RegExp('1'),
-            (Match m) => (ones++).isEven ? 'I' : 'l',
-          );
-    }
+    if (t.contains('1') && t.contains('0')) return t;
   }
   throw StateError('No seeded key holds both a 1 and a 0');
 }
@@ -1049,11 +1051,21 @@ Future<Map<String, Object?>> backupFiles() async {
       aes128: aes.a128,
       aes256: aes.a256,
     );
+    final int bodyStart = 13 + ByteData.sublistView(f, 9, 13).getUint32(0);
+    final Uint8List payload = await journal
+        .sealer(aes.a256)
+        .openFile(
+          f.sublist(bodyStart, bodyStart + o.header.bodyLength),
+          aad: f.sublist(0, bodyStart),
+        );
     return <String, Object?>{
       'name': name,
       'pins': pins,
       'recoveryKeyB64': _b64(recovery),
       'recoveryKeyText': RecoveryKey.format(recovery),
+      'bodyAadLength': bodyStart,
+      'bodyPayloadB64': _b64(payload),
+      'bodyPaddedB64': _b64(Sealer.padFile(payload)),
       'journalKeyB64': _b64(journal.bytes),
       'fileB64': _b64(f),
       'header': <String, Object?>{

@@ -85,9 +85,23 @@
       "keyB64": "vJjlrXFGe4oDvGJ4qg094g=="
     },
     {
-      "name": "i-l-o",
-      "pins": "I and L read as 1, O as 0; one key below has each",
-      "input": "QDV6-9NoM-F72S-RBSH-NHA4-BN26-6IF7-F7Z6",
+      "name": "letter-i",
+      "pins": "I reads as 1",
+      "input": "QDV6-9N0M-F72S-RBSH-NHA4-BN26-6IF7-F7Z6",
+      "result": "ok",
+      "keyB64": "u3Zk1BR5xZwvMaxURdRGMA=="
+    },
+    {
+      "name": "letter-l",
+      "pins": "L, in lower case, reads as 1",
+      "input": "QDV6-9N0M-F72S-RBSH-NHA4-BN26-6lF7-F7Z6",
+      "result": "ok",
+      "keyB64": "u3Zk1BR5xZwvMaxURdRGMA=="
+    },
+    {
+      "name": "letter-o",
+      "pins": "O reads as 0",
+      "input": "QDV6-9NOM-F72S-RBSH-NHA4-BN26-61F7-F7Z6",
       "result": "ok",
       "keyB64": "u3Zk1BR5xZwvMaxURdRGMA=="
     },
