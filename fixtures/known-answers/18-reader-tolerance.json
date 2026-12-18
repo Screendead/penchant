@@ -4403,6 +4403,111 @@
       }
     },
     {
+      "name": "coachState: the whole document null",
+      "reader": "coachState",
+      "inputJson": "null",
+      "parsed": {
+        "v": 6,
+        "rev": 0,
+        "runsPlan": false,
+        "seesHabits": false,
+        "weeks": [],
+        "memory": [],
+        "nextMemory": 1,
+        "intake": {
+          "answers": {},
+          "coachQuestions": [],
+          "nextCoachQuestion": 1
+        },
+        "ledger": [],
+        "medals": [],
+        "verdicts": [],
+        "commendations": [],
+        "longestStreak": 0,
+        "bestLevel": 0,
+        "meals": [],
+        "purchases": [],
+        "nextPurchase": 1,
+        "checkIns": [],
+        "moves": [],
+        "nextUndo": 1,
+        "workouts": [],
+        "nextWorkout": 1,
+        "commitments": [],
+        "nextCommitment": 1
+      }
+    },
+    {
+      "name": "coachState: the whole document an array",
+      "reader": "coachState",
+      "inputJson": "[{\"v\":6,\"rev\":4,\"runsPlan\":true,\"seesHabits\":true,\"habitsWords\":2,\"seesMood\":true,\"moodWords\":1,\"weeks\":[],\"memory\":[],\"nextMemory\":3,\"intake\":{\"answers\":{\"goals.main\":{\"at\":1793655600000,\"text\":\"Run a 5k\"},\"kit.more\":{\"at\":1793655600000,\"choices\":[\"Pool\"]}},\"coachQuestions\":[],\"nextCoachQuestion\":1,\"finishedAt\":1793655600000},\"ledger\":[],\"closedThrough\":\"2026-11-01\",\"medals\":[],\"verdicts\":[],\"commendations\":[],\"longestStreak\":5,\"bestLevel\":1,\"meals\":[],\"purchases\":[],\"nextPurchase\":1,\"checkIns\":[],\"moves\":[],\"lastContactAt\":1793655600000,\"quietNotice\":\"Back on Monday.\",\"nextUndo\":1,\"workouts\":[],\"nextWorkout\":1,\"commitments\":[],\"nextCommitment\":1,\"unshared\":[\"vice-2\"]}]",
+      "parsed": {
+        "v": 6,
+        "rev": 0,
+        "runsPlan": false,
+        "seesHabits": false,
+        "weeks": [],
+        "memory": [],
+        "nextMemory": 1,
+        "intake": {
+          "answers": {},
+          "coachQuestions": [],
+          "nextCoachQuestion": 1
+        },
+        "ledger": [],
+        "medals": [],
+        "verdicts": [],
+        "commendations": [],
+        "longestStreak": 0,
+        "bestLevel": 0,
+        "meals": [],
+        "purchases": [],
+        "nextPurchase": 1,
+        "checkIns": [],
+        "moves": [],
+        "nextUndo": 1,
+        "workouts": [],
+        "nextWorkout": 1,
+        "commitments": [],
+        "nextCommitment": 1
+      }
+    },
+    {
+      "name": "coachState: the whole document text",
+      "reader": "coachState",
+      "inputJson": "\"x\"",
+      "parsed": {
+        "v": 6,
+        "rev": 0,
+        "runsPlan": false,
+        "seesHabits": false,
+        "weeks": [],
+        "memory": [],
+        "nextMemory": 1,
+        "intake": {
+          "answers": {},
+          "coachQuestions": [],
+          "nextCoachQuestion": 1
+        },
+        "ledger": [],
+        "medals": [],
+        "verdicts": [],
+        "commendations": [],
+        "longestStreak": 0,
+        "bestLevel": 0,
+        "meals": [],
+        "purchases": [],
+        "nextPurchase": 1,
+        "checkIns": [],
+        "moves": [],
+        "nextUndo": 1,
+        "workouts": [],
+        "nextWorkout": 1,
+        "commitments": [],
+        "nextCommitment": 1
+      }
+    },
+    {
       "name": "coachState: unknown keys beside the known",
       "reader": "coachState",
       "inputJson": "{\"v\":6,\"rev\":4,\"runsPlan\":true,\"seesHabits\":true,\"habitsWords\":2,\"seesMood\":true,\"moodWords\":1,\"weeks\":[],\"memory\":[],\"nextMemory\":3,\"intake\":{\"answers\":{\"goals.main\":{\"at\":1793655600000,\"text\":\"Run a 5k\"},\"kit.more\":{\"at\":1793655600000,\"choices\":[\"Pool\"]}},\"coachQuestions\":[],\"nextCoachQuestion\":1,\"finishedAt\":1793655600000},\"ledger\":[],\"closedThrough\":\"2026-11-01\",\"medals\":[],\"verdicts\":[],\"commendations\":[],\"longestStreak\":5,\"bestLevel\":1,\"meals\":[],\"purchases\":[],\"nextPurchase\":1,\"checkIns\":[],\"moves\":[],\"lastContactAt\":1793655600000,\"quietNotice\":\"Back on Monday.\",\"nextUndo\":1,\"workouts\":[],\"nextWorkout\":1,\"commitments\":[],\"nextCommitment\":1,\"unshared\":[\"vice-2\"],\"zzUnknown\":1,\"zzNested\":{\"a\":[1,\"b\"]}}",
@@ -15028,6 +15133,24 @@
       }
     },
     {
+      "name": "coachMessage: the whole document null",
+      "reader": "coachMessage",
+      "inputJson": "null",
+      "parsed": null
+    },
+    {
+      "name": "coachMessage: the whole document an array",
+      "reader": "coachMessage",
+      "inputJson": "[{\"v\":1,\"role\":\"person\",\"at\":1793655600000,\"text\":\"How did this week go?\",\"trigger\":\"afterSession\",\"commendation\":\"Steady week\",\"undid\":\"u1\"}]",
+      "parsed": null
+    },
+    {
+      "name": "coachMessage: the whole document text",
+      "reader": "coachMessage",
+      "inputJson": "\"x\"",
+      "parsed": null
+    },
+    {
       "name": "coachMessage: unknown keys beside the known",
       "reader": "coachMessage",
       "inputJson": "{\"v\":1,\"role\":\"person\",\"at\":1793655600000,\"text\":\"How did this week go?\",\"trigger\":\"afterSession\",\"commendation\":\"Steady week\",\"undid\":\"u1\",\"zzUnknown\":1,\"zzNested\":{\"a\":[1,\"b\"]}}",
@@ -15810,6 +15933,24 @@
         "at": 1793655600000,
         "via": "tap"
       }
+    },
+    {
+      "name": "meal: the whole document null",
+      "reader": "meal",
+      "inputJson": "null",
+      "parsed": null
+    },
+    {
+      "name": "meal: the whole document an array",
+      "reader": "meal",
+      "inputJson": "[{\"v\":1,\"day\":\"2026-11-02\",\"time\":\"19:30\",\"text\":\"Pasta and salad\",\"items\":[{\"name\":\"Pasta\",\"amount\":180,\"unit\":\"g\",\"est\":true,\"nutrients\":{\"kcal\":280,\"proteinG\":10.5}}],\"at\":1793655600000,\"via\":\"tap\"}]",
+      "parsed": null
+    },
+    {
+      "name": "meal: the whole document text",
+      "reader": "meal",
+      "inputJson": "\"x\"",
+      "parsed": null
     },
     {
       "name": "meal: unknown keys beside the known",
@@ -17338,6 +17479,24 @@
       }
     },
     {
+      "name": "dependent: the whole document null",
+      "reader": "dependent",
+      "inputJson": "null",
+      "parsed": null
+    },
+    {
+      "name": "dependent: the whole document an array",
+      "reader": "dependent",
+      "inputJson": "[{\"v\":1,\"name\":\"Child A\",\"born\":\"2024-05-01\",\"supplements\":[\"vitamin D\"],\"checked\":[\"oats\"],\"dislikes\":\"Peas\",\"notes\":\"Eats slowly.\",\"soya\":true,\"bakedMilk\":false,\"snacks\":2,\"eats\":true,\"nameToCoach\":false,\"at\":1793655600000}]",
+      "parsed": null
+    },
+    {
+      "name": "dependent: the whole document text",
+      "reader": "dependent",
+      "inputJson": "\"x\"",
+      "parsed": null
+    },
+    {
       "name": "dependent: unknown keys beside the known",
       "reader": "dependent",
       "inputJson": "{\"v\":1,\"name\":\"Child A\",\"born\":\"2024-05-01\",\"supplements\":[\"vitamin D\"],\"checked\":[\"oats\"],\"dislikes\":\"Peas\",\"notes\":\"Eats slowly.\",\"soya\":true,\"bakedMilk\":false,\"snacks\":2,\"eats\":true,\"nameToCoach\":false,\"at\":1793655600000,\"zzUnknown\":1,\"zzNested\":{\"a\":[1,\"b\"]}}",
@@ -18648,7 +18807,25 @@
       "parsed": null
     },
     {
-      "name": "dependent: mayContain, ladder, mainMilk and texture unreadable",
+      "name": "dependent: mayContain unreadable",
+      "reader": "dependent",
+      "inputJson": "{\"v\":1,\"name\":\"Child A\",\"born\":\"2024-05-01\",\"supplements\":[\"vitamin D\"],\"checked\":[\"oats\"],\"dislikes\":\"Peas\",\"notes\":\"Eats slowly.\",\"soya\":true,\"bakedMilk\":false,\"snacks\":2,\"eats\":true,\"nameToCoach\":false,\"at\":1793655600000,\"mayContain\":\"gravel\"}",
+      "parsed": null
+    },
+    {
+      "name": "dependent: ladder unreadable",
+      "reader": "dependent",
+      "inputJson": "{\"v\":1,\"name\":\"Child A\",\"born\":\"2024-05-01\",\"supplements\":[\"vitamin D\"],\"checked\":[\"oats\"],\"dislikes\":\"Peas\",\"notes\":\"Eats slowly.\",\"soya\":true,\"bakedMilk\":false,\"snacks\":2,\"eats\":true,\"nameToCoach\":false,\"at\":1793655600000,\"ladder\":\"gravel\"}",
+      "parsed": null
+    },
+    {
+      "name": "dependent: mainMilk unreadable",
+      "reader": "dependent",
+      "inputJson": "{\"v\":1,\"name\":\"Child A\",\"born\":\"2024-05-01\",\"supplements\":[\"vitamin D\"],\"checked\":[\"oats\"],\"dislikes\":\"Peas\",\"notes\":\"Eats slowly.\",\"soya\":true,\"bakedMilk\":false,\"snacks\":2,\"eats\":true,\"nameToCoach\":false,\"at\":1793655600000,\"mainMilk\":\"gravel\"}",
+      "parsed": null
+    },
+    {
+      "name": "dependent: texture unreadable",
       "reader": "dependent",
       "inputJson": "{\"v\":1,\"name\":\"Child A\",\"born\":\"2024-05-01\",\"supplements\":[\"vitamin D\"],\"checked\":[\"oats\"],\"dislikes\":\"Peas\",\"notes\":\"Eats slowly.\",\"soya\":true,\"bakedMilk\":false,\"snacks\":2,\"eats\":true,\"nameToCoach\":false,\"at\":1793655600000,\"texture\":\"gravel\"}",
       "parsed": null
@@ -18705,6 +18882,24 @@
         ],
         "at": 1793655600000
       }
+    },
+    {
+      "name": "mealPlan: the whole document null",
+      "reader": "mealPlan",
+      "inputJson": "null",
+      "parsed": null
+    },
+    {
+      "name": "mealPlan: the whole document an array",
+      "reader": "mealPlan",
+      "inputJson": "[{\"v\":1,\"weekStart\":\"2026-11-02\",\"kcal\":2200,\"why\":\"Quick dinners on work days.\",\"avoid\":[\"mushrooms\"],\"days\":[{\"day\":\"2026-11-02\",\"meals\":[{\"slot\":\"dinner\",\"name\":\"Lentil soup\",\"servings\":2,\"per\":{\"kcal\":420.0,\"proteinG\":22.0,\"carbG\":60.0,\"fatG\":8.0,\"fibreG\":12.0},\"minutes\":30,\"ingredients\":[{\"name\":\"red lentils\",\"amount\":150.0,\"unit\":\"g\"}],\"steps\":[\"Rinse the lentils.\",\"Simmer them in the stock for 25 minutes.\",\"Blend half and stir it back in.\"]}]}],\"at\":1793655600000}]",
+      "parsed": null
+    },
+    {
+      "name": "mealPlan: the whole document text",
+      "reader": "mealPlan",
+      "inputJson": "\"x\"",
+      "parsed": null
     },
     {
       "name": "mealPlan: unknown keys beside the known",
@@ -20309,6 +20504,24 @@
       }
     },
     {
+      "name": "shoppingTicks: the whole document null",
+      "reader": "shoppingTicks",
+      "inputJson": "null",
+      "parsed": null
+    },
+    {
+      "name": "shoppingTicks: the whole document an array",
+      "reader": "shoppingTicks",
+      "inputJson": "[{\"v\":1,\"planAt\":1793612400000,\"lines\":{\"oats\":{\"item\":\"oats\",\"added\":500.0,\"unit\":\"g\"}}}]",
+      "parsed": null
+    },
+    {
+      "name": "shoppingTicks: the whole document text",
+      "reader": "shoppingTicks",
+      "inputJson": "\"x\"",
+      "parsed": null
+    },
+    {
       "name": "shoppingTicks: unknown keys beside the known",
       "reader": "shoppingTicks",
       "inputJson": "{\"v\":1,\"planAt\":1793612400000,\"lines\":{\"oats\":{\"item\":\"oats\",\"added\":500.0,\"unit\":\"g\"}},\"zzUnknown\":1,\"zzNested\":{\"a\":[1,\"b\"]}}",
@@ -20690,6 +20903,24 @@
         "words": 2,
         "at": "2026-11-02"
       }
+    },
+    {
+      "name": "householdSummary: the whole document null",
+      "reader": "householdSummary",
+      "inputJson": "null",
+      "parsed": null
+    },
+    {
+      "name": "householdSummary: the whole document an array",
+      "reader": "householdSummary",
+      "inputJson": "[{\"v\":1,\"name\":\"Member A\",\"uses\":[{\"item\":\"kitchen-1\",\"name\":\"Oats\",\"amount\":80.0,\"unit\":\"g\",\"dish\":\"Porridge\",\"at\":1793655600000}],\"words\":2,\"at\":\"2026-11-02\"}]",
+      "parsed": null
+    },
+    {
+      "name": "householdSummary: the whole document text",
+      "reader": "householdSummary",
+      "inputJson": "\"x\"",
+      "parsed": null
     },
     {
       "name": "householdSummary: unknown keys beside the known",

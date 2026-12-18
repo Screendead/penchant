@@ -75,6 +75,7 @@ class _Reader {
     this.base, {
     this.bounds = const <String, int>{},
     this.extra = const <(String, String)>[],
+    this.anyJson = true,
   });
 
   final String name;
@@ -89,6 +90,10 @@ class _Reader {
 
   // Hand-written cases: a name and the exact input text.
   final List<(String, String)> extra;
+
+  // Whether the reader takes any JSON; the training readers take only a
+  // map, since the opener refuses anything else.
+  final bool anyJson;
 }
 
 Object? _copy(Object? json) => jsonDecode(jsonEncode(json));
@@ -166,6 +171,11 @@ List<Map<String, Object?>> _readerCases(_Reader r) {
   void addJson(String name, Object? json) => add(name, jsonEncode(json));
 
   addJson('as written', r.base);
+  if (r.anyJson) {
+    addJson('the whole document null', null);
+    addJson('the whole document an array', <Object?>[r.base]);
+    addJson('the whole document text', 'x');
+  }
   addJson('unknown keys beside the known', <String, Object?>{
     ...r.base,
     'zzUnknown': 1,
@@ -397,6 +407,7 @@ List<_Reader> _readers() {
         null => null,
       },
       profile,
+      anyJson: false,
       bounds: <String, int>{'householdName': householdNameMax},
       extra: <(String, String)>[
         (
@@ -474,6 +485,7 @@ List<_Reader> _readers() {
       'SessionLogContent.read with id session-1; parsed is its toMap',
       (String t) => SessionLogContent.read('session-1', _map(t)!)?.toMap(),
       session,
+      anyJson: false,
       extra: <(String, String)>[
         for (final int e in <int>[5, 6, 20, 21])
           ('effort $e', _with(session, <String, Object?>{'effort': e})),
@@ -514,8 +526,7 @@ List<_Reader> _readers() {
     ),
     _Reader(
       'coachState',
-      'decodeState on the opened bytes (the UTF-8 of inputJson, or '
-          'inputB64); parsed is its toJson',
+      'decodeState on the UTF-8 of inputJson; parsed is its toJson',
       (String t) => decodeState(utf8.encode(t)).toJson(),
       coachState,
       bounds: <String, int>{'quietNotice': maxNotice},
@@ -708,10 +719,13 @@ List<_Reader> _readers() {
             'allergies': <Object?>[42],
           }),
         ),
-        (
-          'mayContain, ladder, mainMilk and texture unreadable',
-          _with(dependent, <String, Object?>{'texture': 'gravel'}),
-        ),
+        for (final String k in <String>[
+          'mayContain',
+          'ladder',
+          'mainMilk',
+          'texture',
+        ])
+          ('$k unreadable', _with(dependent, <String, Object?>{k: 'gravel'})),
         (
           'born not a real day',
           _with(dependent, <String, Object?>{'born': '2024-02-30'}),
@@ -1259,13 +1273,17 @@ List<_Journal> _journals() {
       name: 'created mid-window and archived',
       pins:
           'a habit created during the four weeks before the reviewed week, '
-          'an archived habit with entries in that week and one without',
+          'an archived habit with entries in that week and one without, a '
+          'habit created in the reviewed week (no usual), and one created '
+          'then with an entry before it (that week counts)',
       today: _today,
       habits: <_Habit>[
         _h('vice-a', longAgo),
         _h('vice-new', _d(18, 12)),
         _h('vice-old', longAgo, archived: true),
         _h('vice-gone', longAgo, archived: true),
+        _h('vice-fresh', _d(9, 12)),
+        _h('vice-backdated', _d(9, 12)),
       ],
       entries: <_Entry>[
         for (int back = 0; back < 40; back += 2) _e('vice-a', _d(back, 19)),
@@ -1273,6 +1291,9 @@ List<_Journal> _journals() {
           _e('vice-new', _d(back, 8), quantity: 1 + back % 3),
         _e('vice-old', _d(8, 22)),
         _e('vice-gone', _d(30, 22)),
+        _e('vice-fresh', _d(8, 20)),
+        _e('vice-backdated', _d(8, 20)),
+        _e('vice-backdated', _d(20, 20), quantity: 2),
       ],
     ),
   ];
@@ -1311,7 +1332,9 @@ Map<String, Object?> _figures(_Journal j) {
     (7, 1),
     (30, 1),
     (30, 7),
+    (90, 1),
     (90, 7),
+    (365, 7),
   ]) {
     final UsageRange range = usageRange(j.today, days, step);
     ranges.add(<String, Object?>{
@@ -1400,6 +1423,9 @@ Map<String, Object?> _figures(_Journal j) {
     'measures': <Object?>[for (final ViceActivity a in all) a.measure],
     'lateDays': <Object?>[
       for (final ViceActivity a in all) dayKey(lateDayOf(a.createdAt.toDate())),
+    ],
+    'countedDays': <Object?>[
+      for (final HabitUse u in habitUsesFrom(all)) dayKey(u.day),
     ],
     'ranges': ranges,
     'weeklyReview': <String, Object?>{
@@ -1498,29 +1524,42 @@ Map<String, Object?> coachStateRoundTrip() {
     'zzFromALaterBuild': <String, Object?>{'kept': false},
   };
 
+  // As FirestoreCoachStore.update: a state this build may not write is
+  // refused; otherwise rev + 1 and this build's version.
   Map<String, Object?> trip(
     String name,
     String pins,
-    Map<String, Object?> input,
-    CoachState Function(CoachState) edit,
+    Map<String, Object?> in_,
   ) {
-    final Uint8List bytes = _utf8(jsonEncode(input));
-    final CoachState read = decodeState(bytes);
-    final Uint8List once = encodeState(edit(read));
-    final Uint8List twice = encodeState(edit(decodeState(once)));
+    Uint8List? rewrite(List<int> bytes) {
+      final CoachState read = decodeState(bytes);
+      if (!read.writable) return null;
+      return encodeState(
+        read.copyWith(rev: read.rev + 1, version: coachStateVersion),
+      );
+    }
+
+    final Uint8List bytes = _utf8(jsonEncode(in_));
+    final Uint8List? once = rewrite(bytes);
+    final Uint8List? twice = once == null ? null : rewrite(once);
     return <String, Object?>{
       'name': name,
       'pins': pins,
       'inputJson': utf8.decode(bytes),
-      'writable': read.writable,
-      'rewrittenJson': utf8.decode(once),
-      'rewrittenAgainJson': utf8.decode(twice),
+      'writable': decodeState(bytes).writable,
+      if (once == null)
+        'refused': 'read_only'
+      else ...<String, Object?>{
+        'rewrittenJson': utf8.decode(once),
+        'rewrittenAgainJson': utf8.decode(twice!),
+      },
     };
   }
 
   return _set(
-    'the coach state as a frozen build rewrites it: decodeState, one edit '
-    '(rev + 1, as FirestoreCoachStore.update stamps it), encodeState; then '
+    'the coach state as a frozen build rewrites it, as '
+    'FirestoreCoachStore.update does: decodeState, refused when not '
+    'writable, else rev + 1 and v set to this build\'s, encodeState; then '
     'the same again on its own output, which changes only rev',
     <Map<String, Object?>>[
       trip(
@@ -1530,14 +1569,16 @@ Map<String, Object?> coachStateRoundTrip() {
             'answer cut to 8; an id outside intakeIdPattern and an unknown '
             'top-level key dropped',
         stored,
-        (CoachState s) => s.copyWith(rev: s.rev + 1),
+      ),
+      trip(
+        'a state from an earlier version',
+        'v 5 is rewritten as v 6',
+        <String, Object?>{...stored, 'v': 5},
       ),
       trip(
         'a state from a later version',
-        'v 7 reads, is not writable, and is written back as read when a '
-            'caller ignores writable',
+        'v 7 reads but is not writable: the rewrite is refused (read_only)',
         <String, Object?>{...stored, 'v': 7},
-        (CoachState s) => s.copyWith(rev: s.rev + 1),
       ),
     ],
   );

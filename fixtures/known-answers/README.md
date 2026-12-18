@@ -167,26 +167,32 @@ name suggests (a meal plan's `why` with a zero-width joiner reads, for one). The
 prices and the currency are left out: money is on the cut list.
 
 **Figures (`20`).** Journals are habits and entries at local wall-clock times in November to February, today
-`2026-02-20`, so no range crosses a daylight-saving change. Each records `measures` (`measureOf` per entry) and
-`lateDays` (`lateDayOf`), then for ranges of 7 and 30 days by day and 30 and 90 days by week: `usageRange`,
-`bucketTotals`, `movingAverage` at `effectiveWindow(defaultWindow(step))`, `usageStats`, `lastSevenDaysTotal`,
-`hourProfile`, `weekdayHours` and `triggerShares`. Then `buildWeeklyReview` for `reviewWeek(today)`: each habit's
-week totals, oldest first, and `usual`, the mean of the four weeks before over the weeks it existed for; the hours,
-busiest three, triggers, tags and own words. Then `DailyHabitSeries`: first and last use, and the day and late-day
-totals of the last 14 days. Doubles are Dart's: sum in the same order (entries as listed, buckets oldest first) and
-the values match exactly; compare within 1e-12 if the order differs.
+`2026-02-20`. Only the 365-day range reaches back past a daylight-saving change, and no entry does. Each records
+`measures` (`measureOf` per entry), `lateDays` (`lateDayOf` of its time) and `countedDays` (`HabitUse.day`, the
+calendar day for a caught-up entry). Then, for ranges of 7, 30 and 90 days by day and 30, 90 and 365 days by week:
+`usageRange` (a 90-day weekly range is 84 days), `hourProfileStart` (at most 90 days back), `bucketTotals`,
+`movingAverage` at `effectiveWindow(defaultWindow(step))`, `usageStats`, `lastSevenDaysTotal`, `hourProfile`,
+`weekdayHours` and `triggerShares`. Then `buildWeeklyReview` for `reviewWeek(today)`: each habit's week totals, oldest
+first, and `usual`, the mean of the four weeks before over the weeks it existed for or has entries in (`null` for a
+habit new that week); the hours, busiest three, triggers, tags and own words. Then `DailyHabitSeries`: first and last
+use, and the day and late-day totals of the last 14 days. Doubles are Dart's: sum in the same order (entries as
+listed, buckets oldest first) and the values match exactly; compare within 1e-12 if the order differs.
 
-Figures the plan names that have no Dart function, so the plan specifies them and these files do not:
-`usualByNow`, `plainComparison` and its bands and words, the labelled descriptions (busiest weekday and hour exist as
+Figures the plan names that have no Dart function, so the plan specifies them and these files do not: `usualByNow`,
+`plainComparison` and its bands and words, the labelled descriptions (busiest weekday and hour exist as
 `weekdayHours.busiestDay` and `hourProfile.busiestStart`, and trigger shares as `triggerShares`, but not the
-description's floors, slices or words), and the urge counts. A search of `lib/` for `byNow`, `by now` and `Usually`
-finds only the weekly review page's "Usually … a week" label, which formats `usual`.
+description's floors, slices or words), group (category) totals, and urge counts by outcome ("4 urges this week, 3
+passed"; `urgeCounts` in `lib/data/urge.dart` counts urges per bucket with no outcome, and is not pinned here). A
+search of `lib/` for `byNow`, `by now` and `Usually` finds only the weekly review page's label, which rounds `usual`
+to one decimal ("Usually 3.5 items a week") and says "New in the last four weeks" when it is `null`. No function in
+`lib/data/`, `lib/trends/` or `lib/insights/` totals habits by category.
 
-**The coach state's round trip (`21`).** `decodeState`, one edit (`rev` + 1, as `FirestoreCoachStore.update`
-stamps it), `encodeState`; then again on its own output, which changes only `rev`. An 8-choice answer under `kit.more`
-and a 3-choice answer under `kit.gymKit` (an id no frozen bank asks) both survive. A 9-choice answer is cut to its
-first 8, an id outside `intakeIdPattern` and an unknown top-level key are dropped. A `v` 7 state reads, is not
-`writable`, and keeps `v` 7 if written anyway.
+**The coach state's round trip (`21`).** As `FirestoreCoachStore.update` rewrites it: `decodeState`; refused
+(`read_only`) when not `writable`; else `rev` + 1 and `v` set to this build's 6, then `encodeState`. Then again on
+its own output, which changes only `rev`. An 8-choice answer under `kit.more` and a 3-choice answer under `kit.gymKit`
+(an id no frozen bank asks) both survive. A 9-choice answer is cut to its first 8; an id outside `intakeIdPattern`
+and an unknown top-level key are dropped. A `v` 5 state is written as `v` 6; a `v` 7 state reads but the rewrite is
+refused.
 
 ## Device files
 
