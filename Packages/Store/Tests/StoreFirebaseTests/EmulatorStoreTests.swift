@@ -105,6 +105,7 @@ private func collect<T: Sendable>(
 
 @Suite(.enabled(if: Emulators.enabled), .serialized, .timeLimit(.minutes(1))) struct EmulatorStore {
     @Test func theRulesAcceptEveryWriteTheStoreMakes() async throws {
+        try await Emulators.warmUp()
         let h = try Emulators.app("accept")
         let uid = try await Emulators.signUp(h)
         let key = JournalKey.generate()
@@ -112,7 +113,7 @@ private func collect<T: Sendable>(
         for w in try everyWrite(uid: uid, sealer: key.sealer, habit: "h-\(uid)") {
             try await store.apply(w, action: "\(w.op) \(w.collection)")
             let s = try await settled(store)
-            #expect(s == .idle, "\(w.op) \(w.collection.rawValue) was refused")
+            #expect(s == .idle, "\(w.op) \(w.collection.rawValue) did not land")
         }
         #expect(store.ledger().isEmpty)
         // The key record, as the key directory writes it, in a transaction.
@@ -125,6 +126,7 @@ private func collect<T: Sendable>(
     }
 
     @Test func theRulesRefuseEachWriteWithOneFieldMore() async throws {
+        try await Emulators.warmUp()
         let h = try Emulators.app("extra")
         let uid = try await Emulators.signUp(h)
         let sealer = JournalKey.generate().sealer
@@ -142,6 +144,7 @@ private func collect<T: Sendable>(
     }
 
     @Test func aWriteTheServerRefusesIsReportedNotDropped() async throws {
+        try await Emulators.warmUp()
         let h = try Emulators.app("refused")
         let uid = try await Emulators.signUp(h)
         let sealer = JournalKey.generate().sealer
@@ -165,6 +168,7 @@ private func collect<T: Sendable>(
     }
 
     @Test func streamsShowPendingThenAcknowledgedAndOpenTheContent() async throws {
+        try await Emulators.warmUp()
         let h = try Emulators.app("streams")
         let uid = try await Emulators.signUp(h)
         let sealer = JournalKey.generate().sealer
@@ -188,6 +192,7 @@ private func collect<T: Sendable>(
     }
 
     @Test func oneUsersRowsNeverReachTheNextUsersStore() async throws {
+        try await Emulators.warmUp()
         let h = try Emulators.app("isolation")
         let first = try await Emulators.signUp(h)
         let sealer = JournalKey.generate().sealer
@@ -273,6 +278,7 @@ private func collect<T: Sendable>(
     }
 
     @Test func keysResolveAgainstTheServerRecord() async throws {
+        try await Emulators.warmUp()
         let h = try Emulators.app("keys")
         let uid = try await Emulators.signUp(h)
         let directory = FirestoreKeyDirectory(h.firestore)
