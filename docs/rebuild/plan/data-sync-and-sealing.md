@@ -186,6 +186,15 @@ collection table, never built at a call site.
   this-device one. Write: synchronizable with "after first unlock"; if the keychain refuses, this-device-only.
   Saving a different key over an existing one is refused. The Swift app never changes this layout while the Flutter
   app lives, since both read the same item through iCloud Keychain.
+- **What M0 found (2026-12-18, Simulator).** The Swift app, with the same bundle id and entitlements (app group
+  `group.com.screendead.penchant`, no `keychain-access-groups`), installed over the Flutter app read the item with
+  nothing typed. As `flutter_secure_storage_darwin` 0.3.2 writes it: generic password, access group
+  `<team>.com.screendead.penchant` (the app identifier), synchronizable, accessible after first unlock; where sync is
+  refused, a this-device-only fallback item. The reader queries with `kSecAttrSynchronizableAny`, so one query finds
+  either item. A widget or other extension cannot read it, since it is not in the extension's group. If an extension
+  needs the key, the app copies it into a shared access group on first launch. The Simulator does not enforce access
+  groups or iCloud Keychain as a device does, so the switch still gets one device check. Reading in the background
+  after first unlock is allowed by the item's class; the device probe is still to run.
 - **Resolution order** is the contract's section 3.5 unchanged: keychain first; then `keys/{uid}` from the server,
   never the cache; a matching id is ready; a different one, or none here, is `needsRecovery` with rechecks every 5
   seconds and on resume; no record means make keys, **save to the keychain before the server**, then create the

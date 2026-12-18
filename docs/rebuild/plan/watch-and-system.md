@@ -44,8 +44,10 @@ the iPhone writes. Both hold this way:
   maps (keep §3).
 - **Where it runs.** Every intent a widget, control, Live Activity or Siri can fire is compiled into the app target
   and runs in the app's process: today by adopting `LiveActivityIntent` (keep §5); on iOS 26 also by declaring
-  `supportedModes` as background (App Intents, WWDC25 session 275). Which of the two is needed for a widget-button
-  intent to run in the app process on iOS 26 is to be proven on the device (inferred, not documented in what I read).
+  `supportedModes` as background (App Intents, WWDC25 session 275). M0 proved (2026-12-18, Simulator) that a widget
+  button needs `LiveActivityIntent` (Apple, "Adding interactivity to widgets and Live Activities"): the system launches
+  the app process in the background and runs it there. A plain `AppIntent` runs in the extension. The intent source
+  compiles into both targets.
   In the app process the action goes through the store's durable outbox before it returns (rule 7), so a quit or no
   signal loses nothing.
 - **No second queue.** Today's App Group `log-queue.json` exists because only Dart could seal (keep §5). In the
