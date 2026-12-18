@@ -94,16 +94,16 @@ public struct LedgerEntry: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
+        let m = CoachRead.object(json)
         guard let ref = SessionRef(parsing: m["ref"]?.string), let closedAt = instant(m["closedAt"]) else {
             return nil
         }
         let off = instant(m["writtenOffAt"])
         self.init(
             ref: ref, snapshot: SessionSnapshot(json: m["snapshot"]), closedAt: closedAt,
-            skip: Read.name(SkipKind.allCases, m["skip"]), skipWhy: Read.text(m["skipWhy"], 200), writtenOffAt: off,
-            writeOffWhy: off == nil ? nil : Read.text(m["writeOffWhy"], 200),
-            miss: Read.name(MissCost.allCases, m["miss"]) ?? .full)
+            skip: CoachRead.name(SkipKind.allCases, m["skip"]), skipWhy: CoachRead.text(m["skipWhy"], 200), writtenOffAt: off,
+            writeOffWhy: off == nil ? nil : CoachRead.text(m["writeOffWhy"], 200),
+            miss: CoachRead.name(MissCost.allCases, m["miss"]) ?? .full)
     }
 }
 
@@ -129,7 +129,7 @@ public struct PlannedSession: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
+        let m = CoachRead.object(json)
         guard let ref = SessionRef(parsing: m["ref"]?.string), let s = SessionSnapshot(json: m["snapshot"]) else {
             return nil
         }

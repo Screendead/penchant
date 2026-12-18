@@ -38,10 +38,10 @@ public struct Zone: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
-        guard let t = Read.name(ZoneType.allCases, m["type"]),
-            let low = Read.int(m["low"], t.bounds.lowerBound, t.bounds.upperBound),
-            let high = Read.int(m["high"], t.bounds.lowerBound, t.bounds.upperBound), low <= high
+        let m = CoachRead.object(json)
+        guard let t = CoachRead.name(ZoneType.allCases, m["type"]),
+            let low = CoachRead.int(m["low"], t.bounds.lowerBound, t.bounds.upperBound),
+            let high = CoachRead.int(m["high"], t.bounds.lowerBound, t.bounds.upperBound), low <= high
         else { return nil }
         self.init(t, low, high)
     }
@@ -88,8 +88,8 @@ public struct MoveSpec: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
-        guard let id = m["id"]?.string, let seconds = Read.int(m["seconds"], 10, 600) else { return nil }
+        let m = CoachRead.object(json)
+        guard let id = m["id"]?.string, let seconds = CoachRead.int(m["seconds"], 10, 600) else { return nil }
         self.init(id: id, seconds: seconds)
     }
 
@@ -154,7 +154,7 @@ public struct StepSpec: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
+        let m = CoachRead.object(json)
         guard let v = m["variant"]?.string, v.utf16.count <= variantIdMax, isVariantID(v) else { return nil }
         let kg = stepKg(m["kg"])
         let moves = MoveSpec.list(json: m["moves"])
@@ -162,13 +162,13 @@ public struct StepSpec: Equatable, Sendable {
         let present: (String) -> Bool = { m[$0].map { !$0.isNull } ?? false }
         self.init(
             variant: v,
-            name: Read.text(m["name"], 60),
-            sets: Read.int(m["sets"], 1, 6),
+            name: CoachRead.text(m["name"], 60),
+            sets: CoachRead.int(m["sets"], 1, 6),
             reps: reps,
-            restSec: Read.int(m["restSec"], 0, 600),
-            seconds: Read.int(m["seconds"], 10, maxStepSeconds),
+            restSec: CoachRead.int(m["restSec"], 0, 600),
+            seconds: CoachRead.int(m["seconds"], 10, maxStepSeconds),
             zone: Zone(json: m["zone"]),
-            cue: Read.text(m["cue"], 120),
+            cue: CoachRead.text(m["cue"], 120),
             kg: kg,
             moves: moves ?? [],
             unread: present("kg") && kg == nil
@@ -204,8 +204,8 @@ public struct GroupSpec: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
-        guard let rounds = Read.int(m["rounds"].flatMap { $0.isNull ? nil : $0 } ?? .int(1), 1, 12), let raw = m["steps"]?.array else { return nil }
+        let m = CoachRead.object(json)
+        guard let rounds = CoachRead.int(m["rounds"].flatMap { $0.isNull ? nil : $0 } ?? .int(1), 1, 12), let raw = m["steps"]?.array else { return nil }
         var steps: [StepSpec] = []
         for s in raw {
             guard let step = StepSpec(json: s) else { return nil }
@@ -259,8 +259,8 @@ public struct SessionSpec: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
-        guard let kind = Read.name(authoredKinds, m["kind"]), let title = Read.text(m["title"], 40) else {
+        let m = CoachRead.object(json)
+        guard let kind = CoachRead.name(authoredKinds, m["kind"]), let title = CoachRead.text(m["title"], 40) else {
             return nil
         }
         func steps(_ raw: JSONValue?, _ max: Int) -> [StepSpec]? {
@@ -281,8 +281,8 @@ public struct SessionSpec: Equatable, Sendable {
             guard let group = GroupSpec(json: g) else { return nil }
             groups.append(group)
         }
-        let why: String? = m["why"].flatMap { $0.isNull ? nil : Read.text($0, 300) }
-        let hrStop = Read.int(m["hrStop"], minHrStopPct, maxHrStopPct)
+        let why: String? = m["why"].flatMap { $0.isNull ? nil : CoachRead.text($0, 300) }
+        let hrStop = CoachRead.int(m["hrStop"], minHrStopPct, maxHrStopPct)
         let hrStopPresent = m["hrStop"].map { !$0.isNull } ?? false
         self.init(
             kind: kind, title: title, groups: groups, warmup: warmup, cooldown: cooldown, why: why, hrStop: hrStop,
@@ -333,8 +333,8 @@ public struct SessionSnapshot: Equatable, Sendable {
     }
 
     public init?(json: JSONValue?) {
-        let m = Read.object(json)
-        guard let key = Read.text(m["key"], 60), let minutes = Read.int(m["minutes"], 0, 600),
+        let m = CoachRead.object(json)
+        guard let key = CoachRead.text(m["key"], 60), let minutes = CoachRead.int(m["minutes"], 0, 600),
             let spec = SessionSpec(json: m["spec"])
         else { return nil }
         self.init(key: key, spec: spec, minutes: minutes)

@@ -4,7 +4,7 @@ import Store
 // Readers for the coach's JSON, as the frozen app's `lib/train/coach/read.dart`: each returns nil for a value it
 // will not read and never throws. Dart's `int` is only a whole-number literal, so `.double(3)` is not an int here.
 
-enum Read {
+enum CoachRead {
     static func object(_ value: JSONValue?) -> JSONObject { value?.object ?? JSONObject() }
 
     static func int(_ value: JSONValue?, _ min: Int, _ max: Int) -> Int? {
