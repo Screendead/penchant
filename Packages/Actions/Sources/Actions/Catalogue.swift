@@ -1,0 +1,72 @@
+import Foundation
+import Store
+
+/// Every action this build has. The registry test walks this list; the schema file is generated from it.
+public enum Catalogue {
+    public static var all: [any Action.Type] {
+        [
+            HabitCreate.self, HabitEdit.self, HabitArchive.self, HabitUnarchive.self, HabitSetLine.self,
+            EntryLog.self, EntryEdit.self, EntryDelete.self, EntrySetContext.self,
+            DayNoteSet.self,
+            UndoAction.self,
+        ]
+    }
+
+    public static func action(_ id: ActionID) -> (any Action.Type)? { all.first { $0.id == id } }
+
+    static let missingWords = "That couldn't be done."
+
+    // MARK: actions.schema.json
+
+    /// What the server reads: each coach tool's input schema, policy and refusal codes. The UI-only actions are
+    /// left out, so the server can never offer them as tools.
+    public static var schemaFile: JSONValue {
+        var actions = JSONObject()
+        for a in all.sorted(by: { $0.id < $1.id }) where a.entryPoints.contains(.coach) {
+            actions[a.id.rawValue] = .object(
+                JSONObject([
+                    "policy": .string(a.policy.name),
+                    "refusals": .array(a.codes.sorted().map { .string($0.rawValue) }),
+                    "input": a.schema.json,
+                ]))
+        }
+        return .object(
+            JSONObject([
+                "v": .int(1),
+                "about": .string(
+                    "Generated from the Swift action types (Packages/Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape."
+                ),
+                "actions": .object(actions),
+            ]))
+    }
+
+    // MARK: Refused writes
+
+    /// What each action's write was, for the line that says a write the server refused.
+    static let what: [ActionID: String] = [
+        HabitCreate.id: "A new habit",
+        HabitEdit.id: "A change to a habit",
+        HabitArchive.id: "Archiving a habit",
+        HabitUnarchive.id: "Bringing back a habit",
+        HabitSetLine.id: "A habit's line",
+        EntryLog.id: "An entry",
+        EntryEdit.id: "A change to an entry",
+        EntryDelete.id: "Deleting an entry",
+        EntrySetContext.id: "What was going on for an entry",
+        DayNoteSet.id: "A day's note",
+        UndoAction.id: "An undo",
+    ]
+
+    /// The words for a write the store reports refused after it left this phone: each action names its own
+    /// write, and each store code its own reason.
+    public static func refusedWords(action: String, code: Store.RefusalCode) -> String? {
+        guard let what = what[ActionID(action)] else { return nil }
+        switch code {
+        case .refusedByServer: return "\(what) wasn't saved: the server refused it. Try it again."
+        case .missing: return "\(what) wasn't saved: what it changed was already gone from the server."
+        case .notLanded: return "\(what) didn't reach the server while Penchant was closed. Try it again."
+        }
+    }
+
+    public static func refusedWords(_ r: Store.Refusal) -> String? { refusedWords(action: r.line.action, code: r.code) }
+}
