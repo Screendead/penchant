@@ -265,14 +265,19 @@ public enum EntryChecks {
         return (hour, minute)
     }
 
-    /// Dart's `DateTime(y, m, d, h, min)` in the model's zone: a time skipped by a clock change moves forward by the
-    /// gap; a time that happens twice is its first.
+    /// Dart's `DateTime(y, m, d, h, min)` in the calendar's zone: a time that happens twice is its first; a time a
+    /// clock change skips is read with the offset before the change, so 01:30 on the spring night is 02:30.
     static func local(_ day: DayKey, _ hour: Int, _ minute: Int, calendar: Calendar) -> Date? {
-        guard let start = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        guard let wall = utc.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour, minute: minute))
         else { return nil }
-        return calendar.date(
-            bySettingHour: hour, minute: minute, second: 0, of: start, matchingPolicy: .nextTimePreservingSmallerComponents,
-            repeatedTimePolicy: .first, direction: .forward)
+        let zone = calendar.timeZone
+        let before = zone.secondsFromGMT(for: wall.addingTimeInterval(-86_400))
+        let after = zone.secondsFromGMT(for: wall.addingTimeInterval(86_400))
+        let real = [before, after].map { wall.addingTimeInterval(TimeInterval(-$0)) }
+            .filter { zone.secondsFromGMT(for: $0) == Int(wall.timeIntervalSince($0)) }
+        return real.min() ?? wall.addingTimeInterval(TimeInterval(-before))
     }
 
     static func calendar(_ model: DayModel) -> Calendar {
