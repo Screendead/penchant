@@ -204,7 +204,7 @@ public enum LettersFile {
         guard let payload, let o = (try? JSON.decode(payload))?.object, o["v"]?.number == 1, let letters = o["letters"]?.array
         else { return [] }
         let read = letters.compactMap(SavedLetter.read)
-        let inRange = read.allSatisfy { [$0.writtenAtMs, $0.fromMs, $0.toMs].allSatisfy { abs($0) <= maxMs } }
+        let inRange = read.allSatisfy { [$0.writtenAtMs, $0.fromMs, $0.toMs].allSatisfy { (-maxMs...maxMs).contains($0) } }
         return inRange ? read : []
     }
 }
