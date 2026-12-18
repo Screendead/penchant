@@ -55,8 +55,8 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `10-envelope-numbers.json` | `3`, `3.0` and `1e2` inside a field envelope, and the Dart type each opens as. |
 | `10-stored-documents.json` | One stored document each for `vices`, `activities`, `dayNotes`, `urges`, `checkIns` and `moods`, written by the real `TrackerWrites` and sealed with a seeded key, with the model the Dart parser makes from it. Then legacy forms: a plaintext habit with no `archived` and an unknown unit, a plaintext entry, and quantity `0`, `2.0` and `"3"`. |
 | `11-days-and-measures.json` | Day keys across both daylight-saving changes and a year end, in `Europe/London`. `2026-02-30` rejected. `measureOf` and `storedMeasure`. UTF-16 bounds for names, unit labels, notes and triggers. |
-
 | `12-device-files.json` | The `chapter-names`, `call-it` and `letters` device files, written by their real stores to a temporary folder and read back from disk. Each records the payload and what the store's own load gives back. |
+| `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
 byte 1, no `households` key. The vector says so. `BackupFile.open` accepts it.
@@ -74,6 +74,29 @@ cases have no envelope: no build writes them now, so they are written by hand in
 
 What the Dart parser does with the legacy forms: no `archived` reads as `false`. The unknown unit `spoonful` reads as
 `item`. Quantity `2.0` reads as `2` and `"3"` as `3`. Quantity `0` stays `0`.
+
+### More stored documents (`13`)
+
+The same stand-in runs these stores: `TrackerWrites`, `FirestoreCoachStore`, the meal, weigh-in, kitchen, child and
+meal plan stores, the household kitchen, child and meal plan stores over the real `FirestoreHouseholdRemote`, and
+`HouseholdSummaryWrites`. The stand-in runs a transaction once, at once. A household is opened from a seeded key; it
+is not created or joined. `parsed` is the model the reader makes, written back with its own `toJson`
+(`trainingProfileContent` for a profile, `SessionLogContent.toMap` for a session).
+
+Which envelope each uses:
+
+- Field envelope, under the journal key: `trainingProfiles`, `trainingSessions`, `coachMessages`.
+- File envelope, under the journal key: `coachState`, `meals`, `weighIns`, `kitchenItems`, `dependents`,
+  `mealPlans`, and a plan's `ticks` field.
+- File envelope, under the household key: every household shelf, the household `ticks` field and the summary.
+
+Each case records `envelope` (`field` or `file`) and `field` (`sealed` or `ticks`). A file case records
+`payloadB64`, a field case `jsonB64`. The context is the document's path, except a plan's ticks
+(`mealPlans/{id}/ticks`, or the household path plus `/ticks`) and a summary (`households/{hid}/summaries/{uid}`).
+
+The `settings/broughtIn` case is written through the real `HouseholdRemote.change` and household sealing, with the
+same body the end of `bringInOwnShelves` seals. That function stamps a new document's `createdAt` with
+`DateTime.now()`, not the clock, so running it whole would change the file on every run.
 
 ## Device files
 
@@ -99,9 +122,10 @@ against the recorded output.
 
 ## Not here yet
 
-- Stored documents for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`,
-  `coachPhotos`, `weighIns`, `kitchenItems`, `mealPlans` and their ticks, `foodSpend` and `dependents`.
-- Stored documents for the household shelves (`kitchenItems`, `mealPlans`, `dependents`, `batches`, `settings`),
-  the household ticks and summaries.
+- `foodSpend`. It is kept ("Log a shop" and the weekly total); only the buying level and the budget are cut. A shop
+  holds an amount of money, so it is left for a call on what goes in a tracked file.
+- `batches`, personal and household. Cooked batches are on the approved cut list.
+- `coachPhotos`. Meal and fridge photos are cut. A label photo the phone cannot read still goes to the coach, and
+  today every photo sent with a message is stored here, so this may still be needed.
 - The reverse direction: Swift-written envelopes for a Dart test to open, and a Dart test in `checks.yml` that opens
   these files.

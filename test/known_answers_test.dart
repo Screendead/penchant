@@ -39,18 +39,39 @@ import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/limits.dart';
 import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/data/training.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/household/household_bring_in.dart';
 import 'package:tracker/household/household_key.dart';
 import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/household_summary.dart';
+import 'package:tracker/household/household_summary_providers.dart';
 import 'package:tracker/letter/letter_checks.dart';
 import 'package:tracker/letter/letter_payload.dart';
 import 'package:tracker/letter/letter_store.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
+import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
+import 'package:tracker/train/model.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 const String _dir = String.fromEnvironment('KNOWN_ANSWERS_DIR');
@@ -1405,7 +1426,7 @@ Map<String, Object?> daysAndMeasures() {
 }
 
 // A Firestore that only records what each document's set or update was
-// handed, so the real TrackerWrites can run without a backend. Ids are fixed:
+// handed, so the real write paths can run without a backend. Ids are fixed:
 // a generated id is [_generatedID].
 const String _generatedID = 'generated-1';
 final Timestamp _serverTime = Timestamp.fromMillisecondsSinceEpoch(
@@ -1416,18 +1437,84 @@ class _Db extends Fake implements FirebaseFirestore {
   final Map<String, Map<String, dynamic>> written =
       <String, Map<String, dynamic>>{};
 
+  void merge(String path, Map<Object, Object?> data) => written[path] =
+      <String, dynamic>{...written[path]!, ...data.cast<String, dynamic>()};
+
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
       _Col(this, path);
+
+  // One attempt, run at once against what was written so far.
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) => transactionHandler(_Tx(this));
 }
 
-class _Col extends Fake implements CollectionReference<Map<String, dynamic>> {
-  _Col(this._db, this.id);
+class _Tx extends Fake implements Transaction {
+  _Tx(this._db);
 
   final _Db _db;
 
   @override
-  final String id;
+  Future<DocumentSnapshot<T>> get<T extends Object?>(
+    DocumentReference<T> documentReference,
+  ) async =>
+      _Snap(
+            documentReference as DocumentReference<Map<String, dynamic>>,
+            _db.written[documentReference.path],
+          )
+          as DocumentSnapshot<T>;
+
+  @override
+  Transaction set<T>(
+    DocumentReference<T> documentReference,
+    T data, [
+    SetOptions? options,
+  ]) {
+    _db.written[documentReference.path] = data as Map<String, dynamic>;
+    return this;
+  }
+
+  @override
+  Transaction update(
+    DocumentReference documentReference,
+    Map<Object, Object?> data,
+  ) {
+    _db.merge(documentReference.path, data);
+    return this;
+  }
+}
+
+class _Snap extends Fake implements DocumentSnapshot<Map<String, dynamic>> {
+  _Snap(this.reference, this._data);
+
+  @override
+  final DocumentReference<Map<String, dynamic>> reference;
+  final Map<String, dynamic>? _data;
+
+  @override
+  String get id => reference.id;
+
+  @override
+  bool get exists => _data != null;
+
+  @override
+  Map<String, dynamic>? data() => _data;
+}
+
+class _Col extends Fake implements CollectionReference<Map<String, dynamic>> {
+  _Col(this._db, this.path);
+
+  final _Db _db;
+
+  @override
+  final String path;
+
+  @override
+  String get id => path.split('/').last;
 
   @override
   DocumentReference<Map<String, dynamic>> doc([String? path]) =>
@@ -1474,9 +1561,19 @@ class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
   final String id;
 
   @override
+  String get path => '${parent.path}/$id';
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String name) =>
+      _Col(_db, '$path/$name');
+
+  @override
   Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async {
-    _db.written['${parent.id}/$id'] = data;
+    _db.written[path] = data;
   }
+
+  @override
+  Future<void> update(Map<Object, Object?> data) async => _db.merge(path, data);
 }
 
 // What the server keeps: a server timestamp as [_serverTime], a DateTime as
@@ -1824,6 +1921,524 @@ Future<Map<String, Object?>> storedDocuments() async {
   );
 }
 
+// Records the stored document at [path] and the envelope in its [field]:
+// a file envelope when [file], else a field envelope. [opener] is a plain
+// sealer under [key], used to take out the payload.
+Future<Map<String, Object?>> _storedCase(
+  _Db db, {
+  required String path,
+  required String pins,
+  required List<int> key,
+  required Sealer opener,
+  required bool file,
+  required Future<Object?> Function(Map<String, dynamic> json, List<int> body)
+  parse,
+  String field = sealedField,
+  String? context,
+}) async {
+  final Map<String, dynamic> json = _asStored(db.written[path]!);
+  final Uint8List envelope = (json[field] as Blob).bytes;
+  final String aadText = context ?? path;
+  final List<int> aad = utf8.encode(aadText);
+  final SecretBox box = SecretBox(
+    envelope.sublist(1 + Sealer.nonceLength, envelope.length - 16),
+    nonce: envelope.sublist(1, 1 + Sealer.nonceLength),
+    mac: Mac(envelope.sublist(envelope.length - 16)),
+  );
+  final List<int> padded = await AesGcm.with256bits().decrypt(
+    box,
+    secretKey: SecretKey(key),
+    aad: aad,
+  );
+  final List<int> body;
+  if (file) {
+    body = await opener.openFile(envelope, aad: aad);
+    expect(Sealer.padFile(body), padded, reason: path);
+  } else {
+    final int length = (padded[0] << 8) | padded[1];
+    body = padded.sublist(2, 2 + length);
+  }
+  final int slash = path.lastIndexOf('/');
+  return <String, Object?>{
+    ...await _envelope(
+      name: '${path.substring(0, slash)}-$field',
+      pins: pins,
+      key: key,
+      padded: padded,
+      aad: aad,
+      envelope: envelope,
+      context: aadText,
+      extra: <String, Object?>{
+        'envelope': file ? 'file' : 'field',
+        'field': field,
+        file ? 'payloadB64' : 'jsonB64': _b64(body),
+      },
+    ),
+    'path': path,
+    'stored': BackupFile.encodeFields(json, path),
+    'parsed': await parse(json, body),
+  };
+}
+
+// 13. Stored documents for training, the coach, food and the household,
+// each written by its real store into the stand-in above and parsed by the
+// real reader. `parsed` is the model the reader makes, written back with its
+// own toJson. Batches, coach photos and the food budget are on the approved
+// cut list and are left out.
+Future<Map<String, Object?>> moreStoredDocuments() async {
+  final _Aes aes = _Aes(113);
+  final JournalKey journal = JournalKey.generate(Random(41));
+  final HouseholdKey hkey = HouseholdKey.generate(Random(42));
+  final JournalFieldSealer sealer = JournalFieldSealer(
+    journal.sealer(aes.a256),
+  );
+  final Sealer journalPlain = journal.sealer(AesGcm.with256bits());
+  final Sealer householdPlain = hkey.sealer(AesGcm.with256bits());
+  final SealedOpener opener = SealedOpener(JournalFieldSealer(journalPlain));
+  final _Db db = _Db();
+  final TrackerWrites writes = TrackerWrites(
+    db,
+    sealer: sealer,
+    zone: () => _zone,
+    uid: () => _source,
+  );
+  final HouseholdOpen household = HouseholdOpen(
+    HouseholdRecord(
+      hid: _hid,
+      members: const <String>[_source],
+      createdBy: _source,
+      keyID: hkey.keyID,
+    ),
+    hkey,
+    aes256: aes.a256,
+  );
+  final FirestoreHouseholdRemote remote = FirestoreHouseholdRemote(db);
+  final DateTime at = DateTime(2026, 11, 2, 21, 40);
+  final DateTime day = DateTime(2026, 11, 2);
+  final String week = dayKey(day);
+  final MealPlan plan = MealPlan(
+    weekStart: day,
+    kcal: 2200,
+    at: at,
+    why: 'Quick dinners on work days.',
+    avoid: const <String>['mushrooms'],
+    days: <PlanDay>[
+      PlanDay(
+        day: day,
+        meals: const <PlannedMeal>[
+          PlannedMeal(
+            slot: MealSlot.dinner,
+            name: 'Lentil soup',
+            servings: 2,
+            minutes: 30,
+            per: MealFigures(
+              kcal: 420,
+              proteinG: 22,
+              carbG: 60,
+              fatG: 8,
+              fibreG: 12,
+            ),
+            ingredients: <Ingredient>[
+              Ingredient(
+                name: 'red lentils',
+                amount: 150,
+                unit: IngredientUnit.g,
+              ),
+              Ingredient(name: 'stock', amount: 800, unit: IngredientUnit.ml),
+            ],
+            steps: <String>[
+              'Rinse the lentils.',
+              'Simmer them in the stock for 25 minutes.',
+              'Blend half and stir it back in.',
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  const ShoppingTicks ticks = ShoppingTicks(
+    planAt: 1793612400000,
+    lines: <String, ShopTick>{
+      'oats': ShopTick(item: 'oats', added: 500, unit: KitchenUnit.g),
+    },
+  );
+  final KitchenItem oats = KitchenItem(
+    name: 'Oats',
+    place: KitchenPlace.cupboard,
+    at: at,
+    amount: 500,
+    unit: KitchenUnit.g,
+    useBy: DateTime(2026, 12, 1),
+    via: KitchenVia.person,
+  );
+  final Dependent child = Dependent(
+    name: 'Child A',
+    born: DateTime(2024, 5, 1),
+    at: at,
+    supplements: const <String>['vitamin D'],
+  );
+
+  await withClock(Clock.fixed(at), () async {
+    await (await writes.saveTrainingProfile(
+      TrainingProfile(
+        weekSetAt: at,
+        startedOn: day,
+        birthYear: 1990,
+        startWeek: 3,
+        bodyKg: 72.5,
+        equipment: const <Equipment>{},
+      ),
+    )).done;
+    await (await writes.recordSessionLog(
+      SessionLog(
+        id: 'session-1',
+        sessionKey: 'w3-d1',
+        plannedFor: day,
+        outcome: SessionOutcome.done,
+        loggedAt: at,
+        effort: 6,
+        feltAfter: Felt.good,
+        note: 'Felt strong. 💪',
+      ),
+    )).done;
+    final FirestoreCoachStore coach = FirestoreCoachStore(db, sealer);
+    await coach.update(
+      _source,
+      (CoachState c) => c.copyWith(runsPlan: true, seesHabits: true),
+    );
+    await coach.addMessage(
+      _source,
+      CoachMessage(
+        role: MessageRole.person,
+        at: at,
+        text: 'How did this week go?',
+      ),
+      id: 'message-1',
+    );
+    await (await FirestoreMealStore(db, sealer).write(
+      _source,
+      MealWrite(
+        'meal-1',
+        createdAt: at,
+        creates: true,
+        entry: MealEntry(
+          day: day,
+          time: '19:30',
+          text: 'Pasta and salad',
+          at: at,
+          items: const <MealItem>[
+            MealItem(
+              name: 'Pasta',
+              amount: 180,
+              unit: AmountUnit.g,
+              est: true,
+              nutrients: Nutrients(<Nutrient, double>{
+                Nutrient.kcal: 280,
+                Nutrient.proteinG: 10.5,
+              }),
+            ),
+          ],
+        ),
+      ),
+    )).done;
+    await (await FirestoreWeighInStore(db, sealer).write(
+      _source,
+      WeighInWrite(
+        'weigh-in-1',
+        createdAt: at,
+        creates: true,
+        entry: WeighIn(at: at, kg: 72.5, waistCm: 81),
+      ),
+    )).done;
+    await (await FirestoreKitchenStore(db, sealer).write(
+      _source,
+      KitchenWrite('kitchen-1', createdAt: at, creates: true, entry: oats),
+    )).done;
+    await (await FirestoreDependentStore(db, sealer).write(
+      _source,
+      DependentWrite('child-1', createdAt: at, creates: true, entry: child),
+    )).done;
+    final FirestoreMealPlanStore plans = FirestoreMealPlanStore(db, sealer);
+    await (await plans.write(
+      _source,
+      MealPlanWrite('plan-1', creates: true, plan: plan),
+    )).done;
+    await (await plans.writeTicks('plan-1', ticks)).done;
+
+    await (await HouseholdKitchenStore(remote, household).write(
+      _source,
+      KitchenWrite('kitchen-1', createdAt: at, creates: true, entry: oats),
+    )).done;
+    await (await HouseholdDependentStore(remote, household).write(
+      _source,
+      DependentWrite('child-1', createdAt: at, creates: true, entry: child),
+    )).done;
+    final HouseholdMealPlanStore shared = HouseholdMealPlanStore(
+      remote,
+      household,
+    );
+    await (await shared.write(
+      _source,
+      MealPlanWrite(week, creates: true, plan: plan),
+    )).done;
+    await (await shared.writeTicks(week, ticks)).done;
+    // The tail of bringInOwnShelves, which stamps createdAt with
+    // DateTime.now(), not the clock: the same remote change and sealing.
+    await remote.change(
+      _hid,
+      HouseholdShelf.settings,
+      householdBroughtInDoc,
+      (SealedRecord? current) async => SealedPut(
+        await sealHouseholdJson(
+          household,
+          HouseholdShelf.settings,
+          householdBroughtInDoc,
+          const HouseholdBroughtIn(<String>{}).adding(_source).toJson(),
+        ),
+        createdAt: at,
+      ),
+    );
+    await HouseholdSummaryWrites(remote).write(
+      household,
+      _source,
+      HouseholdSummary(at: day, name: 'Member A', words: 2),
+      exists: false,
+    );
+  });
+
+  Future<Map<String, Object?>?> personal(
+    String collection,
+    String id,
+    Map<String, dynamic> json,
+  ) => opener.open(collection, id, json);
+  Future<Object?> shared(
+    HouseholdShelf shelf,
+    String id,
+    Map<String, dynamic> json,
+  ) => openHouseholdJson(
+    household,
+    shelf,
+    SealedRecord(
+      id: id,
+      rev: json['rev'] as int,
+      sealed: (json['sealed'] as Blob).bytes,
+      createdAt: null,
+    ),
+  );
+  Object? ticksOf(List<int> body) =>
+      ShoppingTicks.fromJson(jsonDecode(utf8.decode(body)))!.toJson();
+  final String shelves = 'households/$_hid';
+
+  return _set(
+    'stored documents for training, the coach, food and the household, as '
+    'their real stores write them, and the parsed model the Dart reader '
+    'makes, written back with its own toJson; times the server stamps are a '
+    'fixed time here',
+    <Map<String, Object?>>[
+      await _storedCase(
+        db,
+        path: 'trainingProfiles/$_source',
+        pins:
+            'TrackerWrites.saveTrainingProfile (a create); parsed by '
+            'readTrainingProfile, shown as trainingProfileContent',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: false,
+        parse: (Map<String, dynamic> json, _) async => trainingProfileContent(
+          readTrainingProfile(
+            (await personal('trainingProfiles', _source, json))!,
+          )!,
+        ),
+      ),
+      await _storedCase(
+        db,
+        path: 'trainingSessions/session-1',
+        pins:
+            'TrackerWrites.recordSessionLog; parsed by SessionLogContent.read',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: false,
+        parse: (Map<String, dynamic> json, _) async => SessionLogContent.read(
+          'session-1',
+          (await personal('trainingSessions', 'session-1', json))!,
+        )!.toMap(),
+      ),
+      await _storedCase(
+        db,
+        path: 'coachState/$_source',
+        pins:
+            'FirestoreCoachStore.update, the first write (rev 1); parsed '
+            'by decodeState',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        parse: (_, List<int> body) async => decodeState(body).toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'coachMessages/message-1',
+        pins: 'FirestoreCoachStore.addMessage; parsed by CoachMessage.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: false,
+        parse: (Map<String, dynamic> json, _) async => CoachMessage.fromJson(
+          await personal('coachMessages', 'message-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'meals/meal-1',
+        pins: 'FirestoreMealStore.write; parsed by MealEntry.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => MealEntry.fromJson(
+          await personal('meals', 'meal-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'weighIns/weigh-in-1',
+        pins: 'FirestoreWeighInStore.write; parsed by WeighIn.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => WeighIn.fromJson(
+          await personal('weighIns', 'weigh-in-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'kitchenItems/kitchen-1',
+        pins: 'FirestoreKitchenStore.write; parsed by KitchenItem.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => KitchenItem.fromJson(
+          await personal('kitchenItems', 'kitchen-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'dependents/child-1',
+        pins: 'FirestoreDependentStore.write; parsed by Dependent.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => Dependent.fromJson(
+          await personal('dependents', 'child-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'mealPlans/plan-1',
+        pins: 'FirestoreMealPlanStore.write; parsed by MealPlan.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => MealPlan.fromJson(
+          await personal('mealPlans', 'plan-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: 'mealPlans/plan-1',
+        pins:
+            'FirestoreMealPlanStore.writeTicks: the plan\'s ticks, beside '
+            'its own envelope; parsed by ShoppingTicks.fromJson',
+        key: journal.bytes,
+        opener: journalPlain,
+        file: true,
+        field: ticksField,
+        context: ticksContext('plan-1'),
+        parse: (_, List<int> body) async => ticksOf(body),
+      ),
+      await _storedCase(
+        db,
+        path: '$shelves/kitchenItems/kitchen-1',
+        pins:
+            'HouseholdKitchenStore.write, a transaction (rev 1); parsed by '
+            'KitchenItem.fromJson after openHouseholdJson',
+        key: hkey.bytes,
+        opener: householdPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => KitchenItem.fromJson(
+          await shared(HouseholdShelf.kitchenItems, 'kitchen-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: '$shelves/dependents/child-1',
+        pins: 'HouseholdDependentStore.write; parsed by Dependent.fromJson',
+        key: hkey.bytes,
+        opener: householdPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => Dependent.fromJson(
+          await shared(HouseholdShelf.dependents, 'child-1', json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: '$shelves/mealPlans/$week',
+        pins:
+            'HouseholdMealPlanStore.write, id the Monday\'s day key; parsed '
+            'by MealPlan.fromJson',
+        key: hkey.bytes,
+        opener: householdPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async => MealPlan.fromJson(
+          await shared(HouseholdShelf.mealPlans, week, json),
+        )!.toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: '$shelves/mealPlans/$week',
+        pins:
+            'HouseholdMealPlanStore.writeTicks; parsed by '
+            'ShoppingTicks.fromJson',
+        key: hkey.bytes,
+        opener: householdPlain,
+        file: true,
+        field: ticksField,
+        context: householdTicksContext(_hid, week),
+        parse: (_, List<int> body) async => ticksOf(body),
+      ),
+      await _storedCase(
+        db,
+        path: '$shelves/settings/$householdBroughtInDoc',
+        pins:
+            'HouseholdRemote.change with the sealed HouseholdBroughtIn, as '
+            'the end of bringInOwnShelves writes it; parsed by '
+            'HouseholdBroughtIn.fromJson',
+        key: hkey.bytes,
+        opener: householdPlain,
+        file: true,
+        parse: (Map<String, dynamic> json, _) async =>
+            HouseholdBroughtIn.fromJson(
+              await shared(
+                HouseholdShelf.settings,
+                householdBroughtInDoc,
+                json,
+              ),
+            ).toJson(),
+      ),
+      await _storedCase(
+        db,
+        path: '$shelves/summaries/$_source',
+        pins:
+            'HouseholdSummaryWrites.write (a create); parsed by '
+            'HouseholdSummary.fromJson',
+        key: hkey.bytes,
+        opener: householdPlain,
+        file: true,
+        context: householdSummaryContext(_hid, _source),
+        parse: (_, List<int> body) async =>
+            HouseholdSummary.fromJson(jsonDecode(utf8.decode(body)))!.toJson(),
+      ),
+    ],
+  );
+}
+
 // 12. The device files the handover reads once at cutover, written by their
 // real stores into a temporary folder and read back from disk. The
 // experiment file is left out: experiments are on the approved cut list.
@@ -1989,5 +2604,6 @@ void main() {
     await _write('11-days-and-measures', daysAndMeasures());
     await _write('10-stored-documents', await storedDocuments());
     await _write('12-device-files', await deviceFiles());
+    await _write('13-more-stored-documents', await moreStoredDocuments());
   }, skip: _dir.isEmpty ? 'Set --dart-define=KNOWN_ANSWERS_DIR' : false);
 }
