@@ -15,6 +15,8 @@ TZ=Europe/London flutter test test/known_answers_training_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_readers_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_parser_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
 Without the define all three are skipped, so the normal suite writes nothing. The day vectors need the zone above,
@@ -69,6 +71,7 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `20-figures.json` | The figure functions over five synthetic journals: ranges, bucket totals, moving average, total, average and peak, last 7 days, hour profile, weekday grid, trigger shares, measures, late days, the weekly review's usual and the daily series. |
 | `21-coach-state-round-trip.json` | The coach state through a frozen build's rewrite: an 8-choice answer and an answer under an id the frozen bank does not know. |
 | `22-money-fields.json` | The money-bearing fields, every amount invented: `foodSpend` (a shop), the weekly food budget, a meal plan's prices and currency, and the buying level and budget as the training profile carries them; then the spend figures: weekly totals, shops in another currency and what the coach is told. |
+| `23-words-to-entries.json` | The deterministic half of words to entries: which habits may be named and by which number, the days a reading may use, the request sent, the device's check of a reply, and the coach's `log_habit` name check. See "Words to entries" below. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
@@ -229,7 +232,69 @@ Open each backup file with its recovery key and compare the opened tree. Each al
 (`bodyAadLength`), so the body can be compared and sealed again like any envelope. Then check each id, text and day case
 against the recorded output.
 
+## Words to entries (`23`)
+
+Made by `test/known_answers_parser_test.dart`. No key, no `Random`, no clock: every input is recorded beside its
+output.
+
+**No Dart words parser exists.** Say it sends the sentence to Claude (`functions/entry_reader.js`), and the device
+only checks the reply (`lib/say_it/entry_reader.dart`). The coach's `log_habit` is also Claude's reading. So the
+plan's deterministic phone-tier parser (`coach-brain.md` 3.1 to 3.3, `logging-and-inputs.md` section 6) is new in
+Swift, and no file here gives a sentence's parsed result. What `23` pins is the part every reading must pass,
+whichever reader made it:
+
+- `habits`: `entryHabits`. Unarchived, opened, named habits are numbered from 1 by creation time, then by id. There
+  are at most 50.
+- `days`: `entryDays`. Now mode gives yesterday and today. Days mode gives the picked days as midnights, sorted, with
+  duplicates and future days removed. Cases cross both clock changes.
+- `requests`: `entryRequest`. Names are cut to 60 UTF-16 units and unit words to 40. A custom unit with no singular
+  uses the plural as its singular (`"unit_one": "pieces"`).
+- `cases`: `checkEntries` over replies written by hand to stand in for Claude's. Each reply is recorded as the
+  exact JSON text, since `2` and `2.0` read differently. The first ten cases are `functions/entry_reader_fixture.json`,
+  which the server and device tests already share. Each kept entry gives:
+  - its habit number;
+  - its amount, with `amountIsInt` (an integral double becomes an int);
+  - its local time and UTC instant;
+  - its note and its tags.
+  `dropped` adds the server's count, when it is a positive int, to the entries refused here.
+
+  A refused entry is dropped whole. A bad tag is dropped alone. A missing `note` or `tags` drops the entry. Notes
+  and quotes must be exact substrings, case included, and note length counts UTF-16 units. A time in the current
+  minute is kept; the next minute is refused. 01:30 on 29 March 2026 does not exist, and Dart reads it as 02:30
+  BST. On 25 October, 01:30 happens twice; `atMs` records which one Dart took.
+- `habitRefusals`: `habitRefusal`. It compares names with Dart's `toLowerCase`, with no trimming and no plural
+  folding: `Straße` does not match `STRASSE`.
+
+**The reading rules today are a prompt, not code.** Today's reading rules for amounts are in the `COMMON_RULES`
+and `MODE_RULES` of `functions/entry_reader.js`:
+
+- A container that is not the habit's unit gives no entry ("a bottle of wine" for a habit in glasses).
+- A number, "a" or "one" gives that many.
+- "A couple" is 2 and "a few" is 3.
+- A range gives its lower number.
+- A vague word ("some", "loads of") gives no entry.
+- The name alone gives 1.
+
+These are the closest thing to a grammar the app has, but no test pins them: Claude follows them.
+
+**Where the plan differs from the Dart, for the Swift port to apply on purpose.** Each was checked against the code
+named.
+
+| Today (Dart or server) | Plan | Where |
+| --- | --- | --- |
+| No device parser: Claude reads every sentence. | The deterministic parser is the phone tier, and Claude is asked only when it cannot read the words. | `coach-brain.md` 3.1 |
+| "A couple" is read as 2 (prompt). | "A couple" asks. | `logging-and-inputs.md` 6 |
+| Now mode allows yesterday and today. Catch up allows up to 7 picked days within 14. | Day words reach up to 14 days back in one sentence. | `entryDays`, `EntryLimits`; `logging-and-inputs.md` 6 |
+| An unknown habit is dropped and counted. The coach refuses `unknown_habit`. | The card offers "Add a habit: gum?". The router sends unresolved names on as `notRoutine`. | `checkEntries`, `habitRefusal`; `logging-and-inputs.md` 6, `coach-brain.md` 3.3 rule 3 |
+| Two habits with one name: Say it numbers them apart. The coach refuses `same_name`. | Two matches are `clarify`, with chips. | `habitRefusal`; `coach-brain.md` 3.3 rule 3 |
+| Amounts and times are not checked against the words. Only notes and tag quotes must appear in the text. | Every amount and time in the result must appear in the words. | `_checked`; `coach-brain.md` 3.3 rule 4 |
+| A hard cap: 10 entries in now mode and 40 in days mode. The rest are dropped. | More than three entries, an earlier day or an unusual amount takes the confirm card. A multi-day card writes in chunks of 20 access calls. | `EntryLimits.maxEntries`; `coach-brain.md` 3.3, `logging-and-inputs.md` 6 |
+| An amount over 1000 is refused, and there is no far-above-usual check on this path. | Far above usual becomes `needsConfirm`, not a refusal. | `EntryLimits.maxAmount`; `coach-kit-and-actions.md` (`entry.log`) |
+| Undo, "make that 3", lookups, navigation and plan moves are not read from words on the device. | All of these are phone-tier kinds. | `coach-brain.md` 3.2 |
+
 ## Not here yet
+
+- Sentence-to-parse vectors for the phone-tier parser: no Dart produces them (see "Words to entries").
 
 - Spend statistics beyond the weekly totals (the plan's section 12 spend families).
 - `batches`, personal and household. Cooked batches are on the approved cut list.
