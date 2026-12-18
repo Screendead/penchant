@@ -176,3 +176,17 @@ enum Words {
     }
     #expect(chips.map(\.label) == ["06:00", "18:00"])
 }
+
+@Test func aPluralNameIsReadSinglyAndCurlyApostrophesAreFillers() throws {
+    let (lines, _) = try #require(Words.handled("I\u{2019}ve had a cigarette"))
+    #expect(lines.map(\.input) == [EntryLog.Input(habitId: "cigs", quantity: 1)])
+}
+
+@Test func aPeriodWhoseHourHasNotComeIsNow() throws {
+    let morning = Words.at("2026-11-16T08:00:00")
+    guard case .handled(let lines, _) = Words.parser().parse("a coffee this morning", now: morning) else {
+        Issue.record("not read")
+        return
+    }
+    #expect(lines.first?.input.at == morning)
+}

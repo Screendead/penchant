@@ -127,7 +127,7 @@ public struct WordsParser: Sendable {
     static func tokens(_ text: String) -> [Token] {
         var out: [Token] = []
         for raw in text.split(whereSeparator: { $0.isWhitespace }) {
-            var s = String(raw)
+            var s = String(raw).replacingOccurrences(of: "\u{2019}", with: "'")
             var brk = false
             while let last = s.last, ",.;!?:".contains(last) {
                 s.removeLast()
@@ -267,7 +267,10 @@ public struct WordsParser: Sendable {
         switch time.kind {
         case .now: return day == today ? .at(now) : nil
         case .ago(let m): return day == today ? checked(now.addingTimeInterval(TimeInterval(-m * 60))) : nil
-        case .fixed(let h): return checked(on(h, 0))
+        case .fixed(let h):
+            // "this evening" said before seven is now.
+            guard let d = on(h, 0) else { return nil }
+            return day == today && d > minute ? .at(now) : .at(d)
         case .clock(let h, let m, let meridiem):
             if meridiem != nil || h > 12 || h == 0 { return checked(on(h, m)) }
             let readings = [h == 12 ? 0 : h, h == 12 ? 12 : h + 12].compactMap { on($0, m) }
@@ -289,6 +292,10 @@ public struct WordsParser: Sendable {
         if w.hasSuffix("s") || w.hasSuffix("x") || w.hasSuffix("ch") || w.hasSuffix("sh") { out.append(w + "es") } else {
             out.append(w + "s")
         }
+        // A name already plural ("Cigarettes") is said singly too ("a cigarette").
+        if w.hasSuffix("ies") { out.append(w.dropLast(3) + "y") }
+        if w.hasSuffix("es") { out.append(String(w.dropLast(2))) }
+        if w.hasSuffix("s") && !w.hasSuffix("ss") { out.append(String(w.dropLast())) }
         return out
     }
 
