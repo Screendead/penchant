@@ -1,0 +1,273 @@
+import Foundation
+import Store
+
+enum EntryRules {
+    static let tags = Schema.array(
+        items: .string(minUTF16: 1, maxUTF16: TextBound.trigger.limit, refusal: .long), maxItems: 10, refusal: .tooManyTags)
+    /// One line, as the Flutter app's `noteError`.
+    static let note = Schema.string(maxUTF16: TextBound.note.limit, pattern: "^[^\\r\\n]*$", refusal: .long)
+    static let urge = Schema.integer(minimum: Limits.minUrge, maximum: Limits.maxUrge)
+    /// The largest whole number a stored measure can carry exactly.
+    static let quantity = Schema.number(exclusiveMinimum: 0, maximum: 9_007_199_254_740_991, refusal: .amount)
+    static let at = Schema.string(format: "date-time")
+
+    /// A whole number is stored as `quantity` alone, the shape every build reads; anything finer as `amount` too.
+    static func measure(_ x: Double) -> Measure {
+        x.rounded() == x && x < 9_007_199_254_740_992 ? .whole(Int(x)) : .fine(x)
+    }
+
+    static func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded(.down)) }
+
+    static let sharedWords: [RefusalCode: String] = [
+        .shape: "That entry didn't come through whole. Try it again.",
+        .unknownHabit: "There's no habit like that to log. Add it first.",
+        .archived: "That habit is archived. Bring it back to log it.",
+        .locked: "That can't be opened on this phone yet, so it can't be changed here. Enter your recovery key first.",
+        .future: "That time hasn't happened yet. Pick a time up to now.",
+        .amount: "Log an amount above 0.",
+        .changed: "That entry changed since. Look at it again.",
+        .tooManyTags: "Pick 10 tags or fewer.",
+        .long: "Keep the note to one line of 500 characters or fewer, and each tag to 60.",
+        .gone: "That entry isn't there any more.",
+    ]
+}
+
+// MARK: entry.log
+
+public enum EntryLog: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var habitId: String
+        public var quantity: Double
+        /// Nil: now.
+        public var at: Date?
+        public var tags: [String]?
+        public var note: String?
+        public var urge: Int64?
+
+        public init(
+            habitId: String, quantity: Double, at: Date? = nil, tags: [String]? = nil, note: String? = nil,
+            urge: Int64? = nil
+        ) {
+            self.habitId = habitId
+            self.quantity = quantity
+            self.at = at
+            self.tags = tags
+            self.note = note
+            self.urge = urge
+        }
+    }
+
+    public static let id = ActionID("entry.log")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [
+        .route("log.chooser"), .route("today.habitRow"), .widget, .intent, .watch, .coach,
+    ]
+    public static let schema = Schema.object(
+        properties: [
+            ("habitId", HabitRules.idSchema), ("quantity", EntryRules.quantity), ("at", EntryRules.at),
+            ("tags", EntryRules.tags), ("note", EntryRules.note), ("urge", EntryRules.urge),
+        ], required: ["habitId", "quantity"])
+    public static let codes: [RefusalCode] = [.shape, .unknownHabit, .archived, .locked, .future, .amount, .tooManyTags, .long]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard ctx.via != .food else { return [.shape] }
+        guard let h = try await journal.habit(id: i.habitId) else { return [.unknownHabit] }
+        var codes: [RefusalCode] = []
+        if h.archived { codes.append(.archived) }
+        if h.locked { codes.append(.locked) }
+        if let at = i.at, at > ctx.now { codes.append(.future) }
+        return codes
+    }
+
+    public static func needsConfirm(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> Bool {
+        ctx.farAboveUsual(i.habitId, i.quantity)
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        var content = EntryContent(JSONObject(), keepRest: false)
+        content.triggers = i.tags ?? []
+        content.note = i.note.flatMap { $0.isEmpty ? nil : $0 }
+        content.urge = i.urge
+        content.writtenAtMs = EntryRules.ms(ctx.now)
+        content.loggedVia = ctx.via
+        content.zone = ctx.timeZone.identifier
+        let id = ctx.newID()
+        let write = try Writes.createEntry(
+            id: id, ownerID: ctx.person, viceID: i.habitId, measure: EntryRules.measure(i.quantity).stored(),
+            createdAt: i.at ?? ctx.now, content: content, sealer: sealer)
+        return Change(writes: [write], refs: [RecordRef(.activities, id)], undo: [.deleteEntry(id: id)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        let h = try await journal.habit(id: i.habitId)
+        return "Logged \(Wording.amount(i.quantity, of: h, ctx: ctx)) of \(Wording.name(h))"
+            + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { EntryRules.sharedWords[code] }
+}
+
+// MARK: entry.edit
+
+public enum EntryEdit: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var entryId: String
+        public var quantity: Double?
+        public var at: Date?
+
+        public init(entryId: String, quantity: Double? = nil, at: Date? = nil) {
+            self.entryId = entryId
+            self.quantity = quantity
+            self.at = at
+        }
+    }
+
+    public static let id = ActionID("entry.edit")
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("entry"), .coach]
+    public static let schema = Schema.object(
+        properties: [("entryId", HabitRules.idSchema), ("quantity", EntryRules.quantity), ("at", EntryRules.at)],
+        required: ["entryId"])
+    public static let codes: [RefusalCode] = [.shape, .gone, .future, .amount]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard try await journal.entry(id: i.entryId) != nil else { return [.gone] }
+        if let at = i.at, at > ctx.now { return [.future] }
+        return []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let old = try await journal.entry(id: i.entryId) else { throw UndoGone() }
+        // The quantity and time are plaintext, so a locked entry can still be edited; its envelope is untouched.
+        let measure = i.quantity.map { EntryRules.measure($0).stored(keepAmount: old.amount != nil) }
+        let write = try Writes.updateEntry(id: old.id, measure: measure, createdAt: i.at, sealer: sealer)
+        return Change(
+            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, measure: i.quantity != nil, time: i.at != nil, content: false)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        guard let e = try await journal.entry(id: i.entryId) else { return "Changed the entry." }
+        let h = try await journal.habit(id: e.viceID)
+        let now = i.quantity ?? Measure(quantity: Int(e.quantity), amount: e.amount).value
+        return "Changed \(Wording.name(h)) to \(Wording.amount(now, of: h, ctx: ctx))"
+            + Wording.when(i.at ?? e.createdAt.date, ctx: ctx) + "."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { EntryRules.sharedWords[code] }
+}
+
+// MARK: entry.delete
+
+public enum EntryDelete: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var entryId: String
+        public init(entryId: String) { self.entryId = entryId }
+    }
+
+    public static let id = ActionID("entry.delete")
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("entry.delete"), .coach]
+    public static let schema = Schema.object(properties: [("entryId", HabitRules.idSchema)], required: ["entryId"])
+    public static let codes: [RefusalCode] = [.shape, .gone]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await journal.entry(id: i.entryId) == nil ? [.gone] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let old = try await journal.entry(id: i.entryId) else { throw UndoGone() }
+        // A locked entry's content is unknown here, so it cannot be made again: no undo.
+        return Change(
+            writes: [Writes.delete(.activities, id: old.id)], refs: [RecordRef(.activities, old.id)],
+            undo: old.locked ? nil : [.recreateEntry(old)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        guard let e = try await journal.entry(id: i.entryId) else { return "Deleted the entry." }
+        let h = try await journal.habit(id: e.viceID)
+        let amount = Measure(quantity: Int(e.quantity), amount: e.amount).value
+        return "Deleted \(Wording.amount(amount, of: h, ctx: ctx)) of \(Wording.name(h))"
+            + Wording.when(e.createdAt.date, ctx: ctx) + "."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { EntryRules.sharedWords[code] }
+}
+
+// MARK: entry.setContext ("What was going on?")
+
+public enum EntrySetContext: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var entryId: String
+        /// Replaces the entry's tags when present; `[]` is "Nothing to add".
+        public var tags: [String]?
+        public var note: String?
+        public var urge: Patch<Int64> = .keep
+
+        public init(entryId: String, tags: [String]? = nil, note: String? = nil, urge: Patch<Int64> = .keep) {
+            self.entryId = entryId
+            self.tags = tags
+            self.note = note
+            self.urge = urge
+        }
+
+        enum CodingKeys: String, CodingKey { case entryId, tags, note, urge }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            entryId = try c.decode(String.self, forKey: .entryId)
+            tags = try c.decodeIfPresent([String].self, forKey: .tags)
+            note = try c.decodeIfPresent(String.self, forKey: .note)
+            urge = try c.patch(.urge)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(entryId, forKey: .entryId)
+            try c.encodeIfPresent(tags, forKey: .tags)
+            try c.encodeIfPresent(note, forKey: .note)
+            try c.patch(urge, .urge)
+        }
+    }
+
+    public static let id = ActionID("entry.setContext")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("log.whatWasGoingOn"), .widget, .coach]
+    public static let schema = Schema.object(
+        properties: [
+            ("entryId", HabitRules.idSchema), ("tags", EntryRules.tags), ("note", EntryRules.note),
+            ("urge", .nullable(EntryRules.urge)),
+        ], required: ["entryId"])
+    public static let codes: [RefusalCode] = [.shape, .gone, .locked, .tooManyTags, .long]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard let e = try await journal.entry(id: i.entryId) else { return [.gone] }
+        return e.locked ? [.locked] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let old = try await journal.entry(id: i.entryId) else { throw UndoGone() }
+        // The whole envelope is rewritten, so start from what it holds: keys this build does not know survive.
+        var content = old.content
+        if let tags = i.tags { content.triggers = tags }
+        if let note = i.note { content.note = note.isEmpty ? nil : note }
+        content.urge = i.urge.applied(to: content.urge)
+        let write = try Writes.updateEntry(id: old.id, content: content, sealer: sealer)
+        return Change(
+            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, measure: false, time: false, content: true)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        guard let tags = i.tags else { return "Saved what was going on." }
+        return tags.isEmpty ? "Saved: nothing to add." : "Saved: \(tags.joined(separator: ", "))."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { EntryRules.sharedWords[code] }
+}

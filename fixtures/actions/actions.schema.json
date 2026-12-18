@@ -1,0 +1,449 @@
+{
+  "v": 1,
+  "about": "Generated from the Swift action types (Packages/Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape.",
+  "actions": {
+    "day.note": {
+      "policy": "now",
+      "refusals": ["future","gone","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "text": {
+            "type": "string",
+            "x-maxUtf16": 2000,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["day","text"],
+        "additionalProperties": false
+      }
+    },
+    "entry.delete": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["entryId"],
+        "additionalProperties": false
+      }
+    },
+    "entry.edit": {
+      "policy": "confirm",
+      "refusals": ["amount","future","gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "x-refusal": "amount"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["entryId"],
+        "additionalProperties": false
+      }
+    },
+    "entry.log": {
+      "policy": "now",
+      "refusals": ["amount","archived","future","locked","long","shape","too_many_tags","unknown_habit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "x-refusal": "amount"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60,
+              "x-refusal": "long"
+            },
+            "maxItems": 10,
+            "x-refusal": "too_many_tags"
+          },
+          "note": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*$",
+            "x-maxUtf16": 500,
+            "x-refusal": "long"
+          },
+          "urge": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        },
+        "required": ["habitId","quantity"],
+        "additionalProperties": false
+      }
+    },
+    "entry.setContext": {
+      "policy": "now",
+      "refusals": ["gone","locked","long","shape","too_many_tags"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60,
+              "x-refusal": "long"
+            },
+            "maxItems": 10,
+            "x-refusal": "too_many_tags"
+          },
+          "note": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*$",
+            "x-maxUtf16": 500,
+            "x-refusal": "long"
+          },
+          "urge": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["entryId"],
+        "additionalProperties": false
+      }
+    },
+    "habit.archive": {
+      "policy": "confirm",
+      "refusals": ["already","gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["habitId"],
+        "additionalProperties": false
+      }
+    },
+    "habit.create": {
+      "policy": "confirm",
+      "refusals": ["cost","name","same_name","shape","strength","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["item","time","puff","drink","minute","hour"],
+            "x-refusal": "unit"
+          },
+          "unitLabel": {
+            "type": "string",
+            "x-maxUtf16": 20,
+            "x-refusal": "unit"
+          },
+          "unitSingular": {
+            "type": "string",
+            "x-maxUtf16": 20,
+            "x-refusal": "unit"
+          },
+          "category": {
+            "type": "string",
+            "enum": ["alcohol","caffeine","nicotine","cannabis","food","gambling","other"]
+          },
+          "costPerUnit": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "x-refusal": "cost"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "x-refusal": "cost"
+          },
+          "strength": {
+            "type": "object",
+            "properties": {
+              "unit": {
+                "type": "string",
+                "enum": ["ukUnit","grams","standardDrink","mg"],
+                "x-refusal": "strength"
+              },
+              "servingMl": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 5000.0,
+                "x-refusal": "strength"
+              },
+              "abv": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "x-refusal": "strength"
+              },
+              "drinkGrams": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "x-refusal": "strength"
+              },
+              "caffeineMg": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 2000.0,
+                "x-refusal": "strength"
+              }
+            },
+            "required": ["unit"],
+            "additionalProperties": false,
+            "x-refusal": "strength"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    "habit.edit": {
+      "policy": "confirm",
+      "refusals": ["cost","gone","locked","name","same_name","shape","strength","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["item","time","puff","drink","minute","hour"],
+            "x-refusal": "unit"
+          },
+          "unitLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-maxUtf16": 20,
+                "x-refusal": "unit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitSingular": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-maxUtf16": 20,
+                "x-refusal": "unit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": ["alcohol","caffeine","nicotine","cannabis","food","gambling","other"]
+          },
+          "costPerUnit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000.0,
+                "x-refusal": "cost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "x-refusal": "cost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": ["ukUnit","grams","standardDrink","mg"],
+                    "x-refusal": "strength"
+                  },
+                  "servingMl": {
+                    "type": "number",
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 5000.0,
+                    "x-refusal": "strength"
+                  },
+                  "abv": {
+                    "type": "number",
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 100.0,
+                    "x-refusal": "strength"
+                  },
+                  "drinkGrams": {
+                    "type": "number",
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 100.0,
+                    "x-refusal": "strength"
+                  },
+                  "caffeineMg": {
+                    "type": "number",
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 2000.0,
+                    "x-refusal": "strength"
+                  }
+                },
+                "required": ["unit"],
+                "additionalProperties": false,
+                "x-refusal": "strength"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["habitId"],
+        "additionalProperties": false
+      }
+    },
+    "habit.setLine": {
+      "policy": "confirm",
+      "refusals": ["amount","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000.0,
+                "x-refusal": "amount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period": {
+            "type": "string",
+            "enum": ["day","week"]
+          }
+        },
+        "required": ["habitId","amount"],
+        "additionalProperties": false
+      }
+    },
+    "habit.unarchive": {
+      "policy": "confirm",
+      "refusals": ["already","gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["habitId"],
+        "additionalProperties": false
+      }
+    },
+    "undo": {
+      "policy": "now",
+      "refusals": ["changed","expired","gone","has_entries","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "x-minUtf16": 1
+          }
+        },
+        "required": ["token"],
+        "additionalProperties": false
+      }
+    }
+  }
+}
