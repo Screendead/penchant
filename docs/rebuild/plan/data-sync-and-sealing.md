@@ -186,6 +186,15 @@ collection table, never built at a call site.
   this-device one. Write: synchronizable with "after first unlock"; if the keychain refuses, this-device-only.
   Saving a different key over an existing one is refused. The Swift app never changes this layout while the Flutter
   app lives, since both read the same item through iCloud Keychain.
+- **What M0 found (2026-12-18, Simulator).** The Swift app, with the same bundle id and entitlements (app group
+  `group.com.screendead.penchant`, no `keychain-access-groups`), installed over the Flutter app read the item with
+  nothing typed. As `flutter_secure_storage_darwin` 0.3.2 writes it: generic password, access group
+  `<team>.com.screendead.penchant` (the app identifier), synchronizable, accessible after first unlock; where sync is
+  refused, a this-device-only fallback item. The reader queries with `kSecAttrSynchronizableAny`, so one query finds
+  either item. A widget or other extension cannot read it, since it is not in the extension's group. If an extension
+  needs the key, the app copies it into a shared access group on first launch. The Simulator does not enforce access
+  groups or iCloud Keychain as a device does, so the switch still gets one device check. Reading in the background
+  after first unlock is allowed by the item's class; the device probe is still to run.
 - **Resolution order** is the contract's section 3.5 unchanged: keychain first; then `keys/{uid}` from the server,
   never the cache; a matching id is ready; a different one, or none here, is `needsRecovery` with rechecks every 5
   seconds and on resume; no record means make keys, **save to the keychain before the server**, then create the
@@ -305,6 +314,9 @@ server and read by id, because the server must count before it can open anything
 | The coach's daily allowance | `coach-brain.md`; 3a decision 8 | `allowances/{uid}`: plaintext `{day, used}`, written only by the server in a transaction | new block: owner `get` only; every client write refused, delete included (a client delete would reset its own allowance) | added to the server's constant only (see below) | not carried (it resets daily; inferred harmless) | none | a new `eraseAllowance` callable, run by the Swift erase after `keys/{uid}` and before the account is deleted, removes it with the Admin SDK; the server's sweep also id-scans `allowances` beside `summaries` (`functions/index.js` `cleanupIO` today scans `summaries` and `keys` by id), which only counts, since the orphan job stays dry (Jack, 2026-12-17) | never touches the path |
 | Shopping lines added by hand, one person | food 11; 3a decision 8 | `shoppingLists/{uid}`, file envelope | new block: the common set; id must equal the uid | added (see below) | under `more` | in the JSON | swept | never reads it (inferred from `food-and-household.md`) |
 | Shopping lines added by hand, a household | food 11; 3a decision 8 | household shelf `settings/shopping`, sealed under the household key like the other shelves | a fourth allowed `settings` id in the household block, same member checks as `settings/food` | household shelves | carried as household shelves | member's copy in the JSON | removed with the household | never reads it; the frozen app keeps the three ids it knows (inferred from `food-and-household.md`) |
+| The household dinner time | `food-and-household.md` section 6, dinner scheduling | household shelf `settings/dinner`, sealed under the household key; a person alone keeps it in `accountState`'s profile | a fifth allowed `settings` id in the household block, same member checks as `settings/food` | household shelves | carried as household shelves | member's copy in the JSON | removed with the household | never reads it (inferred: it reads only the ids it knows) |
+| Each member's shared evening busy spans (start and end only, 14:00 to midnight, the next 14 days), behind the household calendar switch | `food-and-household.md` section 6, dinner scheduling | household `eveningSpans/{uid}`, one document per member, sealed under the household key, rewritten whole | new household block: members read; only the member whose uid is the id writes or deletes | household shelves | not carried (rebuilt from the calendar) | none | removed on leave and with the household; deleted when the switch goes off | never reads it |
+| The household calendar switch | `food-and-household.md` section 10 | a key in the member's own summary envelope, beside the level | none | none | carried as stored | member's own summary | removed on leave | ignores it |
 | The level in a household summary | section 7 | a key inside the member's own summary envelope | none | none | carried as stored | member's own summary | removed on leave | ignores it |
 
 Consequences that hold for every new collection, stated once:

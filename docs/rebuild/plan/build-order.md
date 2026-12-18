@@ -18,7 +18,9 @@ There is no second app id (Jack, 2026-12-18): the new app is the same app, with 
 on a phone replaces the old one in place. So until a phone switches, Jack sees each milestone as a short Simulator
 clip (iPhone, and the Watch from M3) and in the browser prototype, not as an app on his phone. His phone switches as
 soon as the new app covers what he uses, and never before logging works: there is never a time a phone with the new
-app cannot log (Jack, 2026-12-18). Between builds nothing is asked of him except new calls. His Mac is used only for
+app cannot log (Jack, 2026-12-18). What he uses (Jack, 2026-12-18): habits, the label reader, the coach, logging
+meals and nutrition goals, and training with the Watch. The build that holds all of those is the switch build
+(section 5). Between builds nothing is asked of him except new calls. His Mac is used only for
 what needs a device, the GPU or signing; everything else compiles and tests on hosted runners.
 
 ## 2. Where the Swift code lives
@@ -131,8 +133,9 @@ heavy-day test (`insights-and-models.md` 2a and 11); the body-load maths (`histo
 4. **Proof on a device** (rule 10). A milestone is done only after a recorded run on the iPhone and Watch
    Simulators, against a made-up journal on the emulators or a test account, never Jack's own. The recording goes to
    him with the build. What only hardware shows (the 32-bit Watch slice, haptics, the background key read, shader
-   cost, a live workout) is run on a device. Which device waits on Jack: a throwaway probe app on his phone, or a
-   spare device (`HANDOVER.md`, Waiting on Jack). Until a phone switches, every milestone's run is on the Simulator;
+   cost, a live workout) is run on a device. Before the switch that device is Jack's phone, through a throwaway probe
+   app with its own name and bundle id, on it for a few minutes per check (Jack, 2026-12-18; M0). Until a phone
+   switches, every milestone's run is on the Simulator;
    after the switch it is on Jack's iPhone and Watch. Each section's device list
    (`watch-and-system.md` section 11, `themes-and-design.md` section 12, `today-and-needs.md` section 6,
    `coach-brain.md` section 16) is run in the milestone that ships the surface.
@@ -147,11 +150,18 @@ and keys are never deleted on an audit's judgement. Workers run their package's 
 Each is a whole app with no placeholder (rule 5): a place, a tab or a Need exists only once its feature does, so the
 bar shows only the places whose features exist, and the Needs list holds only kinds whose inputs exist. Work for
 later milestones runs in parallel from the start (the engine and the theme reference sets begin at M0). The numbers
-stay as other sections cite them; the order builds reach Jack is M0, M1, M2, then M3 and M4 as one build, M5, M7, M8,
-M6, M9 (Jack, 2026-12-18: the coach in the conversation and the Watch and widgets "can both come at the same time in
-the same build"; patterns wait for the new statistics model). What Jack uses daily is pulled forward so that no late
-milestone holds his phone's switch: the label reader ships at M2 (section 7). Rows cut by `cut-list.md` appear in no
-milestone. Every build uses the real bundle id, and every build
+stay as other sections cite them. M7 is in two parts: M7a, food logging, and M7b, the meal plan and the household.
+
+The order builds reach Jack:
+
+1. M0, M1, M2.
+2. M3 and M4 as one build (Jack, 2026-12-18: the coach in the conversation and the Watch and widgets "can both come
+   at the same time in the same build").
+3. **The switch build: M7a and M8 together.** With it the new app covers everything Jack named (section 1), so it is
+   the first build that can replace the old app on his phone. Backup and restore ship in it (M4's text).
+4. After the switch: M5, M7b, M6, M9. Patterns wait for the new statistics model.
+
+The label reader ships at M2 (section 7). Rows cut by `cut-list.md` appear in no milestone. Every build uses the real bundle id, and every build
 from M1 carries the one-time handover from the old app, so whichever build first reaches a phone replaces the old
 app in place (section 8).
 
@@ -164,12 +174,30 @@ locally (spine 3a, decision 7); that no Swift-written turn other than the weekly
 frozen `coachTalk` request (decision 5); a widget-button intent running in the app's process; that the key, in the
 keychain item the upgrade left, can be read by a background handler after first unlock (Lock Screen and Watch
 answers are allowed, Jack, 2026-12-18); and the cost at rest of one Terminal and one Neon shader. The Simulator
-answers what it can; the background key read and the shader cost need hardware. Whether that is a throwaway probe app on Jack's phone or a spare device waits on Jack
-(`HANDOVER.md`, Waiting on Jack); until he answers they wait. The in-place keychain read does not: the Simulator
-answers it, with the old Flutter build installed in a Simulator and the Swift build installed over it.
+answers what it can. Three checks need hardware: the background key read, how haptics feel, and the shader cost.
+They run on Jack's iPhone through a throwaway probe app (Jack, 2026-12-18: "Yes, on my phone"). It has its own name
+and bundle id, so it does not replace Penchant; it is on the phone for a few minutes per check and deleted after.
+Jack's note: "Just make sure to reinstall the old one after every time you need to put the test one on, if putting
+the test app on my phone replaces the old one." It does not replace it, but after each probe session the run checks
+that Penchant is still installed and opens, and reinstalls it if not. The in-place keychain read needs no hardware:
+the Simulator answers it, with the old Flutter build installed in a Simulator and the Swift build installed over it.
 The bar is the design system's own (decision 10), so no system bar API needs a probe. One server trial: that a
 conversation rebuilt between turns without thinking blocks is accepted (`coach-brain.md`'s inferred claim). *Jack
 sees:* one page of seven results, each with a clip, and any design change a "no" forces.
+
+*M0 results so far (2026-12-18; Simulator iPhone, iOS 26, emulators only; probe code is on the `rebuild` branch under
+`tools/probes/`).* Five of the seven are answered, all yes:
+
+1. In-place upgrade keychain read: yes. The Swift app, installed over the Flutter app with the same bundle id and
+   entitlements, read the journal key with nothing typed (`data-sync-and-sealing.md` section 5, "Keys").
+2. Firestore queued write survives a kill: yes (Firebase iOS SDK 12.19.3, persistent cache). Set the host, the
+   plaintext flag and the cache in one `FirestoreSettings`; setting them after `useEmulator` dropped the plaintext flag.
+3. A widget-button intent in the app's process: yes, with `LiveActivityIntent` (`watch-and-system.md` section 2).
+4. Frozen `coachTalk` guard: the plan holds with three changes (`coach-brain.md` section 13).
+5. Conversation rebuilt between turns without thinking blocks: yes (`coach-brain.md` section 6).
+
+Waiting on Jack's probe-device call: the background key read after first unlock, haptics, and the shader cost of one
+Terminal and one Neon shader. Also not yet run: the "Your reply is ready" background-time probe (spine 3a, decision 7).
 
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
 typed, "Start a new journal", the second-empty-account warning; the handover from the old app's keychain item; first
@@ -221,8 +249,8 @@ relevant widget); iPhone widgets (Log, Next on your list), the control; "Log win
 check-in answers from the Lock Screen and the Watch; Health reads asked beside their features; Terminal and
 Neon, each judged by Jack on contact sheets before it counts, which with Paper (M1) are the app's only three themes
 (Jack, 2026-12-17); backup and restore (format 2, restorable in the old app), since a switched phone must always have
-a way back and the switch must not wait for M9. Backup and restore ride in whichever build first switches Jack's
-phone (section 8); if his list makes that build later, they move with it.
+a way back and the switch must not wait for M9. They are built here and ship to Jack's phone in the switch build
+(M7a and M8, section 8).
 
 *Jack sees:* "am I drinking more than last month?" answered "Yes, a bit." with a chart drawn on the phone and a line
 saying what was read; a tap on the wrist arriving on the phone once; the app in Terminal.
@@ -232,7 +260,7 @@ units, Health under the line, open a day), each habit's page gains its trend and
 search by words, mood history and its calendar, "What's still in you" (`history-and-settings.md` 5a), the one-page
 report. *Jack sees:* every chart on the kept-feature list, as pages with the bar alive.
 
-**M6. Patterns and the long abilities** (reaches Jack after M8). Patterns wait for the new statistics model (Jack,
+**M6. Patterns and the long abilities** (reaches Jack after the switch, after M7b). Patterns wait for the new statistics model (Jack,
 2026-12-18); there is no port of today's engine first. M6 holds the new model (mood stage 3, `insights-and-models.md`
 owns its design) and its named changes (clean days, self-logged moods behind their null simulation, Reminders,
 Places and photos absent); Patterns (findings, labelled descriptions, refusals in words, what changed and when with
@@ -243,24 +271,35 @@ the year; and the three long abilities: the deeper look, the Letter (with 12 mon
 read with its grade on the next open. *Jack sees:* findings from the new model on his journal in the local-only
 replay, reachable from Today and from the coach; a letter.
 
-**M7. Food and the household.** Food with no training profile: four ways to log a meal, the label reader's meal and
-Foods doors, saved foods, the day's nutrients, "When you eat", kitchen, meal plan with "I had this", shopping, weight
-trend and the weigh-in Need, the meal guide, Tonight; the household (pair, leave without a key, shared shelves at
-level 1), children; the food coach and week planning. `food-and-household.md` and `cut-list.md` own what of this
-stays and how it looks. Its run includes one Swift phone and one Flutter phone in a household. Food spend kept small:
-one "Log a shop" row and a weekly total on the meal plan, no Spend tab. The milk ladder acts, gated and
-fixture-proven (`food-and-household.md` 11a); its run includes lowering a step with a plan saved, offline. *Jack
-sees:* the Food tab appear when he chooses it; a week of dinners planned in the conversation and ticked off on the
-Flutter app on the second person's phone.
+**M7. Food and the household,** in two parts. `food-and-household.md` and `cut-list.md` own what of this stays and
+how it looks. Neither part reads the training profile (rule 4).
 
-**M8. Training.** Setup and intake, the programme and start week, readiness, the plan, the session host and player,
+*M7a, food logging* (in the switch build, with M8). Food with no training profile: four ways to log a meal, the label
+reader's meal and Foods doors, saved foods, the day's nutrients, and nutrition goals (the meal guide's protein aim
+and items, on the Day and Today's protein line); the food coach for logging and questions. Jack is in a household
+whose other phone keeps the frozen app, and nutrition goals read the household's `settings/food` shelf, so M7a
+reads and keeps every household shelf the frozen app writes, changes none it does not yet show, and keeps writing
+Jack's summary and shared targets in the current shapes (`food-and-household.md` section 10). Its run includes one
+Swift phone and one Flutter phone in a household: the Flutter phone's plan, kitchen and portions are unchanged after
+the Swift phone has logged meals and changed its goal. *Jack sees:* a meal logged from a label and from words, and
+the day's protein against his aim.
+
+*M7b, the meal plan and the household* (after the switch). "When you eat", kitchen, meal plan with "I had this",
+dinner scheduling and its calendar blocks, shopping, weight trend and the weigh-in Need, Tonight; the household
+screens (pair, leave without a key, shared shelves at level 1), children; week planning. Food spend kept small: one
+"Log a shop" row and a weekly total on the meal plan, no Spend tab. The milk ladder acts, gated and fixture-proven
+(`food-and-household.md` 11a); its run includes lowering a step with a plan saved, offline. Its run repeats the
+mixed household with a plan. *Jack sees:* the Food tab appear when he chooses it; a week of dinners planned in the
+conversation and ticked off on the Flutter app on the second person's phone.
+
+**M8. Training** (in the switch build, with M7a). Setup and intake, the programme and start week, readiness, the plan, the session host and player,
 cues, the Lock Screen player, two Watch routes and heart-rate bounds, breaches, the debrief and next-morning
 check, progress (week streaks, medals and owed sessions; no standing number, Jack, 2026-12-17), the coach running the
 plan. *Jack sees:* a session started on the wrist, run with the phone locked, surviving a kill and every route,
 intent and notification fired during it.
 
 **M9. The rest of the kept list.** Account settings, delete account with "Export first", export streamed to disk with "habit" columns and its note, App lock, About and
-Diagnostics. A phone may already have switched before M9 (section 8). *Jack sees:* nothing he used is missing.
+Diagnostics. Jack's phone has switched before M9 (section 8). *Jack sees:* nothing he used is missing.
 
 ## 6. The server against the milestones
 
@@ -271,11 +310,12 @@ the reverse. `rebuild` merges `master` in after each step.
 
 | Step | Before | What merges |
 | --- | --- | --- |
-| S0 | M1 | Rules, rules tests and the server sweep's second constant for `accountState`. Each later collection's rules merge with its reader: `dayStates` M2, `allowances` (with the `eraseAllowance` callable) and `coachThread` (with its `ownerID, createdAt` index) M3, `dateMarkers`, `calls` M6, `shoppingLists` and the household `settings/shopping` shelf M7. Food settings fold into `accountState`'s profile (spine 3a, decision 8) |
+| S0 | M1 | Rules, rules tests and the server sweep's second constant for `accountState`. Each later collection's rules merge with its reader: `dayStates` M2, `allowances` (with the `eraseAllowance` callable) and `coachThread` (with its `ownerID, createdAt` index) M3, `dateMarkers`, `calls` M6, `shoppingLists` and the household `settings/shopping` shelf M7b. Food settings fold into `accountState`'s profile (spine 3a, decision 8) |
 | S1 | M3 | `coachTurn`: gates, the consent check, the allowance, the router (`claude-haiku-5-5`), and `talk` (general), `log`, `ask`, `notes`, `tags`; the CI test of old fixtures against old callables |
 | S2 | M6 | `coachLong`: `look`, `letter`, `week` (`claude-opus-5-5`) |
-| S3 | M7 | `talk`'s food variant and meal-week planning, with no training gate |
-| S4 | M8 | `talk`'s training variant, breach turns, plan-writing weeks under `coachState` version 6 |
+| S3 | M7a and M8 (the switch build) | `talk`'s food variant for logging and food questions, with no training gate |
+| S4 | M7a and M8 (the switch build) | `talk`'s training variant, breach turns, plan-writing weeks under `coachState` version 6 |
+| S3b | M7b | Meal-week planning in `talk`'s food variant; the rules for the household's dinner documents (dinner time and shared evening spans, `food-and-household.md` section 6) |
 | S5 | Retirement | The eight old callables deleted by hand. The orphan job stays dry (Jack, 2026-12-17) |
 
 The new app uses the old app's bundle id, Firebase registration, App Check registration and provisioning profiles;
@@ -295,27 +335,30 @@ and changeable without a build. No instance is kept warm: Jack, "fast enough as-
 ## 7. The kept-feature checklist
 
 This is a list of what is kept, not a promise of parity with the Flutter app: rows Jack cuts on the cut page
-(`cut-list.md`, approved with changes on 2026-12-18) leave their cells and are listed as "Cut" in Other. M3 and M4 ship as one build. Every Keep, Improve, Merge and Coach row has one milestone: the build in which its last part ships. A row whose
+(`cut-list.md`, approved with changes on 2026-12-18) leave their cells and are listed as "Cut" in Other. M3 and M4 ship as one build; M7a and M8 ship as the switch build, and M7a's rows are named in the Other column. Every Keep, Improve, Merge and Coach row has one milestone: the build in which its last part ships. A row whose
 parts ship earlier is named in that milestone's text above. "Mac" is the later Swift Mac build (decision 5), outside
 this plan. Jack rows ship in the milestone shown if his answer keeps them. Dropped rows are listed so nothing is
 unaccounted for. A milestone closes only when each of its rows has been seen in the device run.
 
 | Area | M1 | M2 | M3 | M4 | M5 | M6 | M7 | M8 | M9 | Mac | Other |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Logging (50) | 1, 2, 4, 6, 8, 9, 10, 11, 13, 18, 19, 23, 43, 44, 49 | 3, 16, 17, 24, 25, 26, 28, 30, 32, 50 | 15, 33, 34 | 35, 37, 38, 39, 40 | 46, 48 | 14 | 47 | 45 | | 12, 21, 41, 42 | Drop (Jack): 20 (no guests), 27 (no evening reminder). Cut: 5, 7, 22, 29, 31, 36 |
+| Logging (50) | 1, 2, 4, 6, 8, 9, 10, 11, 13, 18, 19, 23, 43, 44, 49 | 3, 16, 17, 24, 25, 26, 28, 30, 50 | 15, 33, 34 | 35, 37, 38, 39, 40 | 46, 48 | 14 | 47 | 32, 45 | | 12, 21, 41, 42 | Drop (Jack): 20 (no guests), 27 (no evening reminder). Cut: 5, 7, 22, 29, 31, 36 |
 | Training (29) | | 26 | 20, 21, 22, 25 | | | | | 1 to 11, 13 to 18, 23, 24, 27, 28, 29 | | | 18 without its standing number (Jack). Cut: 12, 19; 22 without its Siri half |
 | Claude (14) | | | 1, 2, 3, 4, 5, 6, 8, 12 | | | 7, 9, 11 | | | | | 13, 14: server jobs, unchanged. Cut: 10 |
-| Food (20) | | | | | | | 1, 3, 5 to 11, 14 to 20 | | | | 14 kept small (Jack); 17's milk ladder acts (Jack); 19 kept (Jack). Cut: 2, 4, 12, 13 |
+| Food (20) | | | | | | | 1, 3, 5 to 11, 14 to 20 | | | | M7a: 1, 3, 5, 19; M7b: the rest. 14 kept small (Jack); 17's milk ladder acts (Jack); 19 kept (Jack). Cut: 2, 4, 12, 13 |
 | Insights (19) | | | | | | 1 to 4, 6 to 9, 14 to 19, and 4 of the 7 sub-rows | | | | | 10 and 18: Calendar only, Reminders, Places and photos dropped (Jack); 16 kept with fixes (Jack). Cut: 5, 11, 12, 13 and the experiment notification sub-row |
 | Mood (22) | | 2, 3, 4, 6, 7, 8, 9, 10, 11, 21 | 16, 20 | | 5, 12, 13, 14 | 15, 18 | | | | | Drop: 1. 18 counts self-logged moods, adjusted (Jack). 22, the new model: M6. Cut: 17, 19 |
 | Trends (35) | 32, 34 | 1, 4 | | 30, 31, 33 | 9 to 19, 24, 26 | 21, 22 | | | 27, 28, 29, 35 | 5, 6, 7, 8, 20 | Drop: 2. 28 renamed to "habit" in the export (Jack); 31 three themes (Jack). Cut: 3, 23, 25 |
 | Account (22) | 1, 2, 5, 7, 8, 9, 10, 13 | 16, 19 | 22 | 11, 21 | | | 15 | | 4, 6, 12, 14, 18 | 20 | Drop: 17; 3 (no guests, Jack) |
 
 Notes on rows that span builds: logging 32, the label reader, ships at M2 from the Log chooser's "Read a label" row, the habit
-form's strength line and the amount flow's More, and its meal and Foods doors join with meal logging (M7, or earlier if Jack's switch list moves meals); logging 33 and 34 work on the phone in M2 and through Claude in M3; training 25
-gains its food actions in M7 and its training actions in M8; training 27's policy is M2 and its session
-notifications M8; food 18's weight log is M2 and its weigh-in Need and trend M7; insights 2's Health source is M4;
-account 9's saving flow is M1 and its Need M2; training 23's food answers are M7.
+form's strength line and the amount flow's More, and its meal and Foods doors join with meal logging (M7a, in the
+switch build); logging 33 and 34 work on the phone in M2 and through Claude in M3; training 25 gains its food logging
+actions in M7a, its training actions in M8 and its plan, kitchen and shopping actions in M7b; training 27's policy is
+M2 and its session notifications M8; food 18's weight log is M2 and its weigh-in Need and trend M7b; food 20's
+logging context is M7a and its plan and kitchen context M7b; insights 2's Health source is M4; account 9's saving
+flow is M1 and its Need M2; account 11, backup and restore, is built in M4 and first reaches Jack's phone in the
+switch build; training 23's food answers are M7a.
 
 Jack's answers on the second calls page (2026-12-17) are applied above: guests dropped (account 3, logging 20); the
 evening reminder dropped (logging 27); Call it kept with its fixes (insights 16); food spend kept small (food 14);
@@ -336,16 +379,18 @@ The mechanism is `data-sync-and-sealing.md` section 9; this is the order.
    and logging works (Jack, 2026-12-18: "There should never be a time where I can't log from my phone; if I can't,
    the new app isn't ready to be installed on my phone yet."); the upgrade rehearsal repeated on a copy of the
    then-current Flutter build; a backup made by the Swift app restored in the Flutter app (backup and restore ship in the switch build, M4's
-   text); and Jack's go-ahead, since
-   this install carries a key, sign-in and data handover (`CLAUDE.md`, devices rule). Which milestone that is
-   depends on the features Jack names as needed before his phone switches (`HANDOVER.md`, Waiting on Jack). Claude's
-   lean, not a decision: logging, the label reader, meal logging and the coach. The label reader is already at M2;
-   if meal logging is on the list, logging a meal, saved foods and the day's nutrients move from M7 into the M3 and
-   M4 build, which then becomes the first build that can switch his phone.
+   text); the mixed-household run (M7a: the second person's frozen phone reads its plan, kitchen, portions and
+   Jack's summary unchanged); and Jack's go-ahead, since this install carries a key, sign-in and data handover
+   (`CLAUDE.md`, devices rule). The switch build is M7a and M8 together, on top of M1 to M4 (Jack, 2026-12-18: habits,
+   the label reader, the coach, logging meals and nutrition goals, and training with the Watch).
+   On switch day his phone lacks: History (Trends as a page, the Journal, mood history, the report; M5), the meal
+   plan, kitchen, shopping, dinner scheduling and the household screens (M7b), Patterns, the Letter and the weekly
+   read (M6), and the account page, export, App lock and About (M9). None of these is on his list. The Flutter app
+   on the Mac still has them until each ships.
 3. **Jack's phone and Watch, in place.** The Swift app installs over the old one, same bundle id, higher build
    number; the one-time handover runs as a durable intent. For 30 days the handover has deleted nothing and the last
    Flutter build can be reinstalled.
-4. **The second person's phone and Watch** move the same way once M7's mixed-household run has passed and the
+4. **The second person's phone and Watch** move the same way once M7b's mixed-household run has passed and the
    Swift app covers what they use.
 5. **`rebuild` merges into `master`** once Jack's phone has switched. Before the merge the last Flutter commit is
    tagged `flutter-final`; the Flutter tree, `checks.yml` and `e2e.yml` leave `master` with the merge. The local
@@ -419,20 +464,20 @@ the ten section files edited in the consistency pass follow it.
 - `today-and-needs.md`: the Needs engine accepts kinds arriving milestone by milestone; a bar with one or two tabs
   is a designed state, not a gap.
 - `watch-and-system.md`: Watch logging does not depend on Training; the session engine arrives whole at M8.
-- `food-and-household.md`: nothing in M1 to M6 needs a food record unless meal logging moves forward (section 8,
-  step 2). A habit's usual food (logging 7) is cut.
+- `food-and-household.md`: nothing in M1 to M4 needs a food record; meal logging and nutrition goals arrive whole in
+  M7a, and nothing in M7a needs the meal plan. A habit's usual food (logging 7) is cut.
 
 ## Questions for Jack
 
-Two are open, each written out in `HANDOVER.md` (Waiting on Jack):
+None open. Every question this plan asked is answered; the answers below are applied throughout.
 
-1. **Which features must the new app have before your phone switches?** Logging is the floor. Claude's lean: logging,
-   the label reader, meal logging and the coach. The answer sets which build first reaches his phone (section 8).
-2. **May a throwaway probe app sit on your phone for a few minutes per probe, or is there a spare device?** It would
-   have another name and bundle id and would not replace Penchant. The background key read, haptics and shader cost
-   wait on this; the in-place keychain read runs on the Simulator meanwhile.
+## Decided, 2026-12-18 (Jack, two calls after the plan page)
 
-Every other question this plan asked is answered; the answers below are applied throughout.
+- **What his phone needs before it switches:** "Those, plus training with the Watch": habits, the label reader, the
+  coach, logging meals and nutrition goals, and training with the Watch. The switch build is M7a and M8 together
+  (section 5); backup and restore ship in it.
+- **Hardware checks:** "Yes, on my phone": a throwaway probe app on his iPhone for a few minutes per check, with his
+  note to reinstall the old app if the test app ever replaces it (M0).
 
 ## Decided, 2026-12-18 (Jack, on the plan page)
 

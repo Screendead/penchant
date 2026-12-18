@@ -67,8 +67,9 @@ writes "two coffees and a wine last night" and sees a card with three rows to ch
 anything is saved.
 
 **Nothing praises or scolds.** No streaks, no red totals, no "well done" (logging 50). The bar and every card state
-facts in neutral words. Resisted urges are shown back as plain counts, and a plain comparison line such as "a bit
-above your usual" is allowed (Jack, 2026-12-17: "Both"): the urge flow's receipt and the habit page show "3 urges this
+facts in neutral words. Resisted urges are shown back as plain counts, and a plain comparison line with its numbers,
+such as "1.8 a day. Usually 1.4.", is allowed (Jack, 2026-12-17: "Both"; never without numbers, his copy rules of
+2026-12-18): the urge flow's receipt and the habit page show "3 urges this
 week, 2 passed", never "well done" or "great". Urges still never count in totals, Ask or the letter. The comparison
 line's words and bands come from `insights-and-models.md` section 3c.
 
@@ -178,6 +179,12 @@ A beaten craving is the single blocker Tom hit ([tom]). The rebuild gives it its
 
 Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked is what stays optional.
 
+- **Two pickers, Jack picks** (2026-12-18). Jack: the field earns its keep only if it shows words close to the
+  chosen point while the point moves; if that is not compelling, go back to a wheel with a much fuller set of major
+  and minor feelings, drawn from published emotion wheels rather than the one he sent. The prototype shows both, on
+  the same vocabulary: **A**, the live field below; **B**, a wheel of major feelings, each opening its minor ones,
+  with the same type-to-find search. Jack picks one from the prototype; the other is dropped. Until he does, the
+  design below is A.
 - **Finding the word** (mood 2, 3; Jack, 2026-12-18: he often cannot find the category or the word he wants in the
   rings). The seven-family rings go. In their place, a calm two-step page:
   1. **Place yourself.** One square field, pleasant to unpleasant across, low to high energy up and down, with four
@@ -193,7 +200,9 @@ Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked 
   a new word gets a new id. Each of the 118 already carries pleasantness and energy, so each has its place in the
   field with no mapping table; their old family stays stored for the frozen app and old findings. New words fill the
   field's thin areas (inferred: the low-energy pleasant and high-energy unpleasant corners, to be checked against the
-  118's spread when built) and grow the total by up to about 40. Each word, old or new, carries a synonym list for
+  118's spread when built) and grow the total to about 130 to 180 words. Under picker B the new words also fill each
+  major feeling's minor ones, and each word, old or new, names its major feeling (a new field; the old family stays
+  stored as it is). Each word, old or new, carries a synonym list for
   the search; synonyms are never stored, only the word's id. A mood logged in Swift with a new id is safe in the frozen
   app, on a phone or the Mac (checked on `master`): its reader keeps any word id and any extra keys on a feeling and
   writes them back unchanged (`lib/data/mood.dart:172-192`, `:214-220`); an unknown word shows as its family's name,

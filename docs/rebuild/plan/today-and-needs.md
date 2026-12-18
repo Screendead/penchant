@@ -36,14 +36,16 @@ with Not now; `#today/*` is Today.
 praises (logging 50) and never states a finding. It is two parts, the second optional:
 
 1. *The day so far*, the first that holds: a session done today, "Session done."; nothing logged today, "Nothing
-   logged yet."; any habit whose count today is above its usual by this hour (the median, at this hour, of the same
-   weekday over the last eight weeks; the plain comparison Jack allowed on 2026-12-17), "<Habit> above usual.";
-   otherwise "On your usual."
+   logged yet."; otherwise one habit's count in plain numbers: the habit furthest from its usual by now, else the one
+   logged last. "3 vapes." with "Usually 4 by now." after it when the usual by now differs from the count.
+   "Usually N by now" is the engine's `usualByNow` (`insights-and-models.md`, beside `usual`), never computed here.
+   Never "on your usual", "above usual" or any comparison without its numbers (Jack's copy rules,
+   `themes-and-design.md` 4a).
 2. *What is next today*, the soonest scheduled moment still ahead (a session, a check-in window, a planned meal),
    as "Session at 18:00." or "Check-in before 21:00."; absent when nothing is scheduled.
 
-Examples: "Nothing logged yet. Session at 18:00." "On your usual." "Wine above usual. Check-in before 21:00."
-"Session done." The same line shows in Today's Need slot when nothing is needed, on the Watch's Today glance and in
+Examples: "Nothing logged yet. Session at 18:00." "3 vapes. Usually 4 by now." "2 glasses of wine. Usually 1 by
+now. Check-in before 21:00." "Session done." The same line shows in Today's Need slot when nothing is needed, on the Watch's Today glance and in
 the "Next on your list" widget.
 
 **Today** shows at most four things, top to bottom:
@@ -105,7 +107,7 @@ later today stays out of the morning walk-through (the plan's lean, approved wit
 | Strip | Monday morning: "Your week is ready", which opens the weekly card (with last week's Call it score on it); the coach's Monday message carries the same card. Otherwise "Wine: 1.8 a day this month, up from 1.4." |
 | Today | Dial, habit rows. "Tonight: salmon traybake" is the "next" line, and a Need card from 16:00. |
 
-Plain comparisons such as "a bit above your usual" are allowed (Jack, 2026-12-17), so the day-100 strip's comparison
+Plain comparisons with their numbers, such as "1.8 a day. Usually 1.4.", are allowed (Jack, 2026-12-17), so the day-100 strip's comparison
 line is the usual fallback once the weekly card is opened. Call it stays (Jack, 2026-12-17): its guess and its score
 are pages of the Monday card's flow (`insights-and-models.md` section 8).
 
