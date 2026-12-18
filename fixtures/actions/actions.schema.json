@@ -52,6 +52,7 @@
           "quantity": {
             "type": "number",
             "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
             "x-refusal": "amount"
           },
           "at": {
@@ -77,6 +78,7 @@
           "quantity": {
             "type": "number",
             "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
             "x-refusal": "amount"
           },
           "at": {

@@ -9,8 +9,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreHabit(Habit)
     case setArchived(id: String, archived: Bool)
     case deleteEntry(id: String)
-    /// Back to `previous`'s measure and time, and its content when the action changed it.
-    case restoreEntry(previous: Entry, content: Bool)
+    /// Back to `previous` in the parts the action changed: a legacy value it left alone is never rewritten.
+    case restoreEntry(previous: Entry, measure: Bool, time: Bool, content: Bool)
     case recreateEntry(Entry)
     case deleteDayNote(id: String)
     /// `exists`: the note is there now, so this replaces its envelope; else it is made again.
@@ -74,7 +74,7 @@ public enum UndoAction: Action {
     public static func apply(_ input: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        guard let t = ctx.shelf?.take(input.token) else { throw UndoGone() }
+        guard let t = ctx.shelf?.token(input.token) else { throw UndoGone() }
         var writes: [DocumentWrite] = []
         for step in t.steps {
             switch step {
@@ -86,14 +86,14 @@ public enum UndoAction: Action {
                 writes.append(Writes.archiveHabit(id: id, archived: archived))
             case .deleteEntry(let id):
                 writes.append(Writes.delete(.activities, id: id))
-            case .restoreEntry(let e, let content):
+            case .restoreEntry(let e, let measure, let time, let content):
                 // An amount is never removed once written, so a whole number that replaces one keeps it.
                 let current = try await journal.entry(id: e.id)
-                let measure = Measure(quantity: Int(e.quantity), amount: e.amount)
+                let stored = Measure(quantity: Int(e.quantity), amount: e.amount)
                     .stored(keepAmount: current?.amount != nil)
                 writes.append(
                     try Writes.updateEntry(
-                        id: e.id, measure: measure, createdAt: e.createdAt.date,
+                        id: e.id, measure: measure ? stored : nil, createdAt: time ? e.createdAt.date : nil,
                         content: content ? e.content : nil, sealer: sealer))
             case .recreateEntry(let e):
                 writes.append(
@@ -110,6 +110,7 @@ public enum UndoAction: Action {
                         ownerID: n.ownerID, day: day, content: n.content, replacing: exists, sealer: sealer))
             }
         }
+        _ = ctx.shelf?.take(input.token)
         return Change(writes: writes, refs: Array(t.expect.keys), undo: nil)
     }
 
@@ -124,6 +125,9 @@ public enum UndoAction: Action {
         case .changed: "That record has changed since, so Undo would lose the newer change. Edit it instead."
         case .expired: "Undo has run out for that change. Edit or delete the record itself."
         case .hasEntries: "That habit has entries now, so it stays. Archive it instead."
+        case .long: "What that change replaced is too long to save again. Edit the record itself."
+        case .locked: "That record can't be opened on this phone yet, so it can't be put back here."
+        case .amount: "That entry's old amount can't be saved again. Edit the entry itself."
         default: nil
         }
     }

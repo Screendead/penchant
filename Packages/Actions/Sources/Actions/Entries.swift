@@ -7,7 +7,8 @@ enum EntryRules {
     /// One line, as the Flutter app's `noteError`.
     static let note = Schema.string(maxUTF16: TextBound.note.limit, pattern: "^[^\\r\\n]*$", refusal: .long)
     static let urge = Schema.integer(minimum: Limits.minUrge, maximum: Limits.maxUrge)
-    static let quantity = Schema.number(exclusiveMinimum: 0, refusal: .amount)
+    /// The largest whole number a stored measure can carry exactly.
+    static let quantity = Schema.number(exclusiveMinimum: 0, maximum: 9_007_199_254_740_991, refusal: .amount)
     static let at = Schema.string(format: "date-time")
 
     /// A whole number is stored as `quantity` alone, the shape every build reads; anything finer as `amount` too.
@@ -24,6 +25,7 @@ enum EntryRules {
         .locked: "That can't be opened on this phone yet, so it can't be changed here. Enter your recovery key first.",
         .future: "That time hasn't happened yet. Pick a time up to now.",
         .amount: "Log an amount above 0.",
+        .changed: "That entry changed since. Look at it again.",
         .tooManyTags: "Pick 10 tags or fewer.",
         .long: "Keep the note to one line of 500 characters or fewer, and each tag to 60.",
         .gone: "That entry isn't there any more.",
@@ -90,6 +92,7 @@ public enum EntryLog: Action {
         content.urge = i.urge
         content.writtenAtMs = EntryRules.ms(ctx.now)
         content.loggedVia = ctx.via
+        content.zone = ctx.timeZone.identifier
         let id = ctx.newID()
         let write = try Writes.createEntry(
             id: id, ownerID: ctx.person, viceID: i.habitId, measure: EntryRules.measure(i.quantity).stored(),
@@ -143,7 +146,7 @@ public enum EntryEdit: Action {
         let measure = i.quantity.map { EntryRules.measure($0).stored(keepAmount: old.amount != nil) }
         let write = try Writes.updateEntry(id: old.id, measure: measure, createdAt: i.at, sealer: sealer)
         return Change(
-            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, content: false)])
+            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, measure: i.quantity != nil, time: i.at != nil, content: false)])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -258,7 +261,7 @@ public enum EntrySetContext: Action {
         content.urge = i.urge.applied(to: content.urge)
         let write = try Writes.updateEntry(id: old.id, content: content, sealer: sealer)
         return Change(
-            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, content: true)])
+            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, measure: false, time: false, content: true)])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {

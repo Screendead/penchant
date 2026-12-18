@@ -160,6 +160,7 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let e = try #require(try await j.entry(id: eid))
     #expect(e.quantity == 2 && e.amount == nil && e.viceID == "h-wine" && e.ownerID == World.person)
     #expect(e.content.loggedVia == .oneTap && e.content.triggers == ["friends"])
+    #expect(e.content.zone == "Europe/London" && e.content.writtenAtMs != nil, "as TrackerWrites.recordActivity (vector 10)")
     #expect(e.createdAt.date == at)
     #expect(try await j.written.last?.1 == "entry.log", "the ledger names the action")
 

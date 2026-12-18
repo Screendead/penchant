@@ -407,6 +407,16 @@
       "expect": "amount"
     },
     {
+      "name": "log more than a measure can hold",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1e+300
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
       "name": "quantity as text",
       "tool": "entry.log",
       "input": {

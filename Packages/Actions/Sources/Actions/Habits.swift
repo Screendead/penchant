@@ -77,6 +77,8 @@ enum HabitRules {
         .cost: "Give the price as an amount above 0, up to 100,000, with a three-letter currency.",
         .locked: "That habit can't be opened on this phone yet, so it can't be changed here. Enter your recovery key first.",
         .gone: "That habit isn't there any more.",
+        .long: "That habit's details are too long to save. Shorten the name or unit words.",
+        .amount: "Give an amount above 0.",
     ]
 }
 

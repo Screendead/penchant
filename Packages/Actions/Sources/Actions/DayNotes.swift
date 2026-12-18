@@ -65,6 +65,7 @@ public enum DayNoteSet: Action {
         case .long: "Keep a day's note to 2,000 characters or fewer."
         case .locked: "That day's note can't be opened on this phone yet, so it can't be changed here. Enter your recovery key first."
         case .gone: "There's no note on that day to clear."
+        case .amount: "That note didn't come through whole."
         default: nil
         }
     }

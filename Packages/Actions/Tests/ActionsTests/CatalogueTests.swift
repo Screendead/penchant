@@ -40,6 +40,9 @@ extension Store.RefusalCode {
             #expect(w != nil && w != Catalogue.missingWords, "\(a.id) has no words for \(code.rawValue)")
         }
         #expect(a.codes.contains(.shape), "\(a.id): the schema can always refuse a shape")
+        for code: Actions.RefusalCode in [.long, .locked, .amount, .shape] {
+            #expect(a.words(code) != nil, "\(a.id) has no words for \(code.rawValue), which a store refusal maps to")
+        }
         for code in codes(in: a.schema) {
             #expect(a.codes.contains(code), "\(a.id)'s schema refuses \(code.rawValue), which it does not list")
         }
