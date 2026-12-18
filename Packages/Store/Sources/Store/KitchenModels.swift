@@ -69,14 +69,7 @@ public struct KitchenItem: Equatable, Sendable {
     public var via: KitchenVia
 
     /// Trimmed, runs of whitespace made one space, 1 to 60 UTF-16 units, no control characters.
-    static func name(_ v: JSONValue?) -> String? {
-        guard let s = v?.string else { return nil }
-        let n = s.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s+/, with: " ")
-        guard !n.isEmpty, n.utf16.count <= 60,
-            !n.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
-        else { return nil }
-        return n
-    }
+    static func name(_ v: JSONValue?) -> String? { kitchenName(v) }
 
     public static func read(_ o: JSONObject) -> KitchenItem? {
         guard let name = name(o["name"]), let place: KitchenPlace = Read.named(o["place"]), case .int(let at)? = o["at"]
