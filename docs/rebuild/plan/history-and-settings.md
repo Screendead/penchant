@@ -2,7 +2,7 @@
 
 History's pages (Trends, each habit's page, the Journal and search, mood history, the year's place, the report and
 export), Settings as one page, App lock, sign-in and account pages, About and Diagnostics. Follows the spine
-(`README.md`, section 3a included). Claude's design, not a decision. Rows are cited as "trends 10", "account 14",
+(`README.md`, section 3a included). Approved by Jack with the plan on 2026-12-18, his changes applied. Rows are cited as "trends 10", "account 14",
 "mood 12" from `../feature-map/`; "rule N" is `../feature-map/debt-lessons.md`; "UAT x" is `../../uat/2026-12-17/x.md`.
 Patterns, findings, chapters and the year's cards are `insights-and-models.md`'s; Today and navigation are
 `today-and-needs.md`'s; this file places and links them and does not redesign them.
@@ -76,7 +76,7 @@ UAT gareth major).
   counted to this evening". **Named parity difference:** the Flutter app's Trends and report count by calendar day
   (`bucketTotals` in `lib/data/usage_series.dart` uses no late-day rule; `lateDayOf` is used only under
   `lib/insights/` and `lib/mood/`), so during coexistence the Mac's daily figures can differ by late entries. Today's
-  habit rows count the dial's calendar day, so a late drink also reads on different days on Today and Trends. New question 1
+  habit rows count the dial's calendar day, so a late drink also reads on different days on Today and Trends. Question 1
   asks Jack whether he wants this.
 - **Complete or loading.** Trends asks the store for a range read and draws only when the store reports the range
   `complete`. The store owns the signal (seam): a range is complete once a snapshot of its query arrives with
@@ -261,7 +261,7 @@ with a one-line caption; everything else is one step in (prototype `#settings`).
 | Privacy | What your coach reads | The consent, What leaves the device, Claude today (the allowance band), What your coach remembers | `coach-brain.md` 8 and 9; here, 7.2 |
 | Reminders | Check-ins and what can notify | Turn off all reminders, one line per notification ("Off", never a time when off), check-ins (off, once or three times, window, mood prompts) | `today-and-needs.md` 6; `logging-and-inputs.md` 7 |
 | Appearance | The theme | Terminal, Neon, Paper; reduce motion (trends 34) | `themes-and-design.md` |
-| What you keep | Habits, training, food | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
+| What you track | Habits, training, food | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
 | Household | Shown with Food | Pairing, members, leave | `food-and-household.md` |
 | Your data | Key, backup, export | Recovery key ("Saved" once saved), Backup and restore, Export my data | `data-sync-and-sealing.md` 5 and 10; here, 6.3 |
 | About | Version and help | Licences, Diagnostics | here, 10 |
@@ -453,7 +453,10 @@ device installs can carry that flag; the build-order owner confirms how installs
   Trends, habit pages, Journal, mood history and the report in M5; account page, export, App lock and About in M9, as
   `build-order.md` already lists. A compile-time developer flag for Jack's installs.
 
-## New questions for Jack
+## Questions for Jack
+
+None open. These two were not put to Jack on their own and stand on the lean with the plan's approval (2026-12-18);
+he can change either:
 
 1. **Should a drink at 01:00 count to the evening before on Trends and the report?** Today Trends and the report count
    by calendar day, while Patterns counts anything before 05:00 to the evening before, so the same night can read

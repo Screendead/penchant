@@ -7,7 +7,7 @@ else is cited from a doc or the code as it is today.
 
 ## 1. What the person sees
 
-- **On Today's strip**, at most one pattern line a day, and only when something is new: "New: on wine nights you
+- **On Today's strip**, once the new model ships, at most one pattern line a day, and only when something is new: "New: on wine nights you
   sleep about 25 minutes less" with a tap to the card. Never a task, never ticked (feature-map section 3: the
   checklist holds only things to do). Last night's sleep, heart rate and HRV against the usual is a morning strip line,
   merged with Training's readiness read of the same nights (Insights 5). The weekly card is news, so it is a strip
@@ -16,11 +16,20 @@ else is cited from a doc or the code as it is today.
   guess on its week (section 8), a check-in still inside its window, and "Connect Health" at the first
   moment a pattern needs it (Insights 2). Each is one row the Needs engine owns (`today-and-needs.md`); this section
   supplies the facts that make each row due.
-- **In History › Patterns**, a labelled place (Insights 1): findings first, then "what changed and when", then the
-  experiment (running, or the suggestion), then one plain refusal per habit that names the measure and the numbers
+- **The first build waits for the new statistics model** (Jack, 2026-12-18: "wait for the new statistics model").
+  Today's pattern cards are not ported. Until the new model passes its tests, no finding is shown anywhere: no
+  "New: …" strip line, no finding rows, no pattern lines on the weekly card. What does not rest on a tested
+  comparison ships from the first build: figures, plain comparison lines (4b), labelled descriptions (4a), chapters
+  and marked dates (6; the tested falls and shifts wait), Call it and the year. No "coming soon" row stands in for the missing findings (rule 5).
+- **In History › Patterns**, a labelled place (Insights 1): findings first (once the new model ships), then "what changed and when", then the
+  experiment (running, or the suggestion), then (also with the new model) one plain refusal per habit that names the measure and the numbers
   ("sleep after wine nights: 6 min less, inside your normal swing", Insights 7) and says what would help ("9 more
   tagged nights", from the "Wanted by testers" list). Sleep reads in hours and minutes. Every refusal row can be
   tapped. No "Coming in a later build" anywhere (rule 5).
+- **The coach's answers are as long as the question.** "Am I drinking more than last month?" gets "Yes, a bit." and
+  a small chart of the two months, with the numbers one tap away; nothing more unless asked. A plain question gets
+  two or three words plus an optional chart or link; a "why" gets a paragraph. The short answer is the plain
+  comparison line's band in words (section 4b), so it needs no Claude call.
 - **In the coach**, any finding, refusal, the weekly card, a chapter or the year shows as the same card as on the
   screen (spine seam 5), and the coach can say why in words. "What leads to my late wine?", "did anything change
   since July?", "do I feel worse after drinking?" are answered from the engine's report, never from a second
@@ -136,8 +145,13 @@ Health), so "Connected" means "asked and answered"; a card that still lacks data
 
 ## 4. Findings and their false-discovery families
 
-**Insights 6 (Keep): the statistical bar stays as it is.** The Swift engine re-implements, from the architecture doc
-and the stage-2 contract (`docs/design/mood/stage-2.md`), not from the Dart source:
+**Decided (Jack, 2026-12-18): the Swift build does not port these families.** Findings wait for the new model
+(stage 3, below). What follows is today's bar, kept here as the standard the new model must meet: its false-alarm
+line, its families kept apart, hidden-but-judged comparisons and the calibration gate all carry over. The two
+comparisons that fail today (below) are therefore never shown by a Swift build.
+
+**Insights 6 (Keep): the statistical bar stays as it is.** Today's Dart engine works as follows (from the
+architecture doc and the stage-2 contract, `docs/design/mood/stage-2.md`):
 
 - **The page family.** Every comparison with a p-value (day-after use, amount, time of last use and their lines;
   hours after and the hour before; before a use; recovery; pairs; after events; calendar days; entry
@@ -160,8 +174,8 @@ shows any card to at most one person in ten made-up people with no link. The sim
 and on any change under the engine package, never in the per-PR unit suite (`build-order.md` owns the job;
 `ci-and-quality-gates/mood-family-simulations-slow-the-suite` is why). A comparison that fails its gate is hidden but
 judged, as above, until its design is fixed; the bound and the line are never tuned (stage-2 section 9's rule).
-Two comparisons fail today and so start hidden in the Swift build, which overrules Insights 6's "keep as it is" for
-these two only, because rule 11 says nothing ships above its line:
+Two comparisons fail today. With no port they never reach a Swift build, and the new model must not bring them back
+above its line (rule 11):
 
 - `weight.day.trend` against habits in spells: 8.3% under 0.05 and a card to 12% of people
   (`tech-debt/insights-calibration/weight-trend-false-share-with-spells.md`).
@@ -216,6 +230,9 @@ praise or scolding words anywhere.
   | a bit above / below | 15% to 50% away | "A bit above your usual: 1.8 a day, usual 1.4" |
   | well above / below | more than 50% away | "Well above your usual: 2.4 a day, usual 1.4" |
 
+  The short answer, for a yes-or-no question ("am I drinking more than last month?"), is fixed per band too: about
+  usual "About the same.", a bit above or below "Yes, a bit." or "No, a bit less.", well above or below "Yes, quite
+  a lot more." or "No, a lot less.", each with the two-span chart (section 1).
   The bands are inferred and are set in the fixture set, not per person. With fewer than 14 days of history before
   the span the line is "Not enough days yet for a usual". The line is a description, not a finding: it claims no
   change in the person and carries no arrow colour (no red or green), and no word such as "good", "well done",
@@ -226,7 +243,9 @@ praise or scolding words anywhere.
 **Stage 3.** Jack decided (2026-12-15 and 16, `docs/design/mood/stage-3.md` section 13) that a single model of what
 affects what replaces the day-after cards once it recovers planted links and is replayed on his data, and that the
 coach's findings, the weekly review and experiments move with it in the same stage. No stage 3 engine exists, and the
-frozen app takes fixes only, so stage 3 is built once, in Swift, after the port (section 11). Every reader takes
+frozen app takes fixes only, so stage 3 is built once, in Swift. Jack chose (2026-12-18) to build it first, with no
+port of today's cards before it: findings appear in the Swift app only when stage 3 passes its harness and the replay
+on his data. Every reader takes
 `Pattern` values through the one report, so when stage 3 replaces cards, Patterns, the strip, Needs, the weekly card,
 experiments and the coach switch together, as Jack required. The truth harness (`test/insights/truth/`) is
 engine-agnostic; its made-up people are exported as fixture files so the Swift stage 3 is gated by the same harness
@@ -262,8 +281,8 @@ habits, sessions and weigh-ins, from PELT with a bootstrap of the boundaries). T
 with the falls and shifts placed on it, and can **mark a date** ("new job, 20 July") to compare before with after.
 Priya: "Chapters nailed it" ([priya](../../uat/2026-12-17/priya.md)). No Preview switch (rule 5).
 
-- The comparisons in this view keep their places in the page family (falls, rises, shifts), so merging the views
-  changes no line. Chapters claims no cause and has no p-value; it stays outside the family.
+- The comparisons in this view (falls, rises, shifts) are page-family findings, so they wait for the new model
+  (section 1); the first build's view is chapters and marked dates. Merging the views changes no line. Chapters claims no cause and has no p-value; it stays outside the family.
 - **Markers** replace device-only chapter names (Feature map, Drop list): a new optional synced collection of sealed
   life-event markers (a day and a name). It needs a rules change the frozen app survives, a rules test, and entries in
   owned collections, backup, export and erase; `data-sync-and-sealing.md` owns that checklist. The frozen app ignores
@@ -286,7 +305,8 @@ training `coach.weeklyVerdict` and mood's planned month review.
 
 What the person sees: a five-page flow (`themes-and-design.md` 4a; prototype `#week/*`), opened from the strip or a
 Need. 1, **the week**: one headline habit with its plain comparison line (section 4b) and urge count, the others as one
-quiet line; triggers split by habit ([sam-2](../../uat/2026-12-17/sam-2.md) step 13), patterns new or no longer clear,
+quiet line; triggers split by habit ([sam-2](../../uat/2026-12-17/sam-2.md) step 13), patterns new or no longer clear
+(once the new model ships),
 mood in a line and the coach's paragraph (when consented) are rows one step in. 2, **training**, if chosen: "2 of 3
 sessions. 1 owed. 4 weeks in a row.", no number score, the grade one step in. 3, **last week's guess** and how ranges
 have held (Call it's score). 4, **this week's guess**, one habit per page, "Change it any day this week". 5, done.
@@ -335,6 +355,12 @@ chose a checklist row and a guess asks something of the person.
   Wednesday (inferred: a late guess is partly a reading, so the person sees it rather than having it dropped). Lena
   was blocked by the Monday-only window, not by the idea ([lena](../../uat/2026-12-17/lena.md),
   [lena-2](../../uat/2026-12-17/lena-2.md)).
+- **The guess is a range dragged on a line** (Jack, 2026-12-18: "draggable handles on a line, not plus/minus
+  buttons"). "How many glasses of wine?" shows one number line for the habit, its scale from zero to well past the
+  person's busiest week, with last week's total marked as a quiet tick. Two handles set the low and high ends of the
+  range; dragging the band between them moves both. The numbers sit above the handles as they move, whole units
+  only, with a light tick at each unit. No plus or minus buttons, no stepper. VoiceOver adjusts each handle as an
+  adjustable element, one unit per swipe.
 - A first score at once, from a practice round over the last 8 finished weeks with those weeks' totals hidden
   (Lena's wish). Scoring keeps today's rule: from 4 scored weeks, a lean when the 95% t interval of the mean error
   excludes zero, and the share of ranges that held.
@@ -384,7 +410,9 @@ model waits for them** (what-the-app-needs open question 3; Mood 9): Marcus's "0
 after needs check-ins: 14 days with one. Start three a day?" with the switch on the card
 ([marcus](../../uat/2026-12-17/marcus.md)). Off by default; never turned on without that tap.
 
-**Self-logged moods count, adjusted** (Jack, 2026-12-17: "Also count self-logged moods, adjusted"). Marcus logged
+**Self-logged moods count, adjusted** (Jack, 2026-12-17: "Also count self-logged moods, adjusted"). With findings
+waiting for the new model (section 1), this is a requirement on that model's mood inputs; until it ships,
+self-logged moods show only as descriptions. Marcus logged
 moods for three weeks and saw "0 of 14"; now those moods count, with the bias of chosen moments corrected:
 - **Inputs.** The streams family's mood rows take two sources: drawn check-in answers within 60 minutes, and
   self-logged moods (any mood with `via` other than `checkIn`, plus check-in answers after 60 minutes).
@@ -433,7 +461,9 @@ experiment's rule day (section 5); the next-morning training check, which the pl
   It runs in the engine package with a Dart-made golden over the fixture journals.
 - **The coach, phone tier.** "What leads to my late wine?", "how did I sleep?", "did anything change?" are answered on
   the phone from the kept report as cards, with no call and nothing sent (decision 4). The reply says the phone
-  answered.
+  answered. Until the new model ships, the report holds no findings: the phone tier answers from figures,
+  descriptions (labelled) and chapters; a "what leads to" question gets the trigger shares as a description, with
+  its label.
 - **The coach, Claude tier.** When a question needs words beyond a card, the coach pipeline sends the relevant
   patterns, refusals and chapters as structured values (kind, habit, measure, effect, interval, basis, held-fixed),
   never the fits. **What leaves the device:** under the one consent, findings, which today go only behind the habits
@@ -449,7 +479,13 @@ experiment's rule day (section 5); the next-morning training check, which the pl
 
 Spine section 6: known-answer fixtures generated from the current Dart code, checked by Swift tests; no code copied.
 
-**Parity first, then change.** The Swift engine is first made equal to Dart at one pinned commit of `master`. Every
+**What parity covers.** Only what is ported: the day model, the figure functions and query registry, plain
+comparison lines, descriptions, chapters (PELT and its boundary bootstrap), the heavy-day test and Call it scores. The page
+and streams families are not ported (section 4), so they have no goldens; the new model is gated by the truth harness
+and its null simulations instead. Items below that name the families stand as the standard the new model is judged
+against, not as parity targets.
+
+**Parity first, then change.** The ported parts are first made equal to Dart at one pinned commit of `master`. Every
 deliberate difference after that (the two hidden comparisons, withdrawn prompts, the Preview gate gone, self-logged
 moods, clean days, the dropped sources) is a named change that regenerates the affected goldens in the same commit, with its reason.
 
@@ -461,16 +497,14 @@ experiment and a run-on, Call it weeks, chapters, and the run without Health. Ea
 plus Health days, so Swift reads it without Dart.
 
 **Goldens.** A Dart tool on a tools branch (no app change, so the freeze is kept) runs each fixture through
-`computeInsights`, the streams family, the experiment functions, `reviewWeek`, `scoreCalls`, the chapters maths, the
-heavy-day test, the figure functions and the query registry (section 2a), and
-writes: the report through the trace (every gate decision and comparison, as `InsightsRecorder` records it), plus the
-user-visible view. Swift tests compare at three strengths:
+`scoreCalls`, the chapters maths, the heavy-day test, the plain comparison function, the figure
+functions and the query registry (section 2a), and writes their outputs plus the user-visible view. Swift tests
+compare at three strengths:
 
-1. **Exact:** day assignment, spans, totals and usuals; which comparisons were made and in which family; every gate
-   decision, refusal reason and its rank; regression coefficients and standard errors to 1e-9 relative; the
-   Benjamini-Hochberg order; floors; experiment days from stored seeds; Call it scores.
+1. **Exact:** day assignment, spans, totals and usuals; comparison bands; heavy days;
+   Call it scores.
 2. **Within Monte Carlo error:** anything resting on random draws. Dart's block bootstrap, the fall search's shuffles
-   and Chapters' boundary bootstrap use `dart:math`'s `Random` (`lib/insights/stats.dart:435`,
+   and Chapters' boundary bootstrap (the one ported) use `dart:math`'s `Random` (`lib/insights/stats.dart:435`,
    `lib/insights/payoff.dart:290`, `lib/chapters/chapters_math.dart:264`), whose sequence Swift cannot reproduce. A
    bootstrap p-value must match within 4 standard errors of its 2,000 replicates (at p = 0.05 that is about ±0.02).
    Swift uses one named portable generator (mulberry32 or SplitMix64) for every draw, so its own results repeat
@@ -519,7 +553,7 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
 
 ## New questions for Jack
 
-1. **Does the first Swift build show today's patterns, or wait for the new model?** Today Patterns shows the cards
+1. *(Decided, Jack, 2026-12-18: wait for the new statistics model. Applied in sections 1, 4 and 12.)* **Does the first Swift build show today's patterns, or wait for the new model?** Today Patterns shows the cards
    the current app shows. You decided on 16 December that a single new model of "what affects what" replaces the
    day-after cards once it passes its tests and a replay on your data. That model is not built, and the current app
    is frozen, so it can only be built in Swift. **Port first:** the Swift app ships today's cards, proven equal to the
@@ -527,7 +561,8 @@ model here (`today-and-needs.md` for the strip; History's charts per the design 
    works from the first build, and the two apps agree while both are in use. **New model first:** the statistics are
    built once, but Patterns, the weekly card and the coach's pattern answers wait for it, by weeks at least
    (inferred). Lean: port first. If you do nothing: port first.
-2. **May the two comparisons that over-report start hidden?** "Weight trend against a habit" shows a pattern to about
+2. *(Closed by question 1's answer: no Swift build ports today's comparisons, so neither is shown; the new model must
+   hold its own line.)* **May the two comparisons that over-report start hidden?** "Weight trend against a habit" shows a pattern to about
    12 in 100 people who have no such link, where the limit is 10; "mood before a use" over-reports when check-ins come
    hourly, a pace the new app no longer offers, so that one touches only old hourly days. Your current app shows
    both. **Hide until fixed:** no false weight or hourly mood cards; someone with a real

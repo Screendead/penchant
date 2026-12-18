@@ -88,7 +88,7 @@ if every shape reads the theme"). A test renders every kit component under Termi
 | Red Hat Display (variable) | titles, numerals that are a screen's subject | SIL OFL 1.1, reserved name "Red Hat" (`assets/fonts/OFL.txt`; RedHatOfficial/RedHatFont) | bundled in the app, never fetched |
 | Red Hat Text (variable) | everything else | same | same |
 | Red Hat Mono (variable) | changing numbers, clocks, Terminal's fallback face | same | same |
-| Comic Code Ligatures | Terminal only, where present | commercial (Toshi Omagari, Tabular Type Foundry); no published app-embedding terms were found | today: loaded from a git-ignored folder on device builds only |
+| Comic Code Ligatures | Terminal, in every build Jack makes | commercial (Toshi Omagari, Tabular Type Foundry); Jack's own licence | copied from the Mac's font folder into each target at build time; never in the repository |
 
 - The OFL lets the fonts ship inside the app if the licence travels with them; Settings › About lists it, as today
   (`lib/design/font_licence.dart`). Bundled through `UIAppFonts` in each target that draws text (app, widgets, Watch).
@@ -106,10 +106,11 @@ if every shape reads the theme"). A test renders every kit component under Termi
   size so a line holds the same characters in either face, weights capped at 700 (`keep-themes.md` 4.2). Literal ASCII
   (`== TITLE ==`, `->`) is set with ligatures off.
 
-**Waits on Jack:** whether Terminal keeps the licensed private face (new question 1). Until answered the plan designs
-for Red Hat Mono, which is what every render in `../themes/` shows, and loads the private face only from a file
-present on the device (inferred: the same "where present" loading works in Swift through
-`CTFontManagerRegisterFontsForURL` at launch).
+**Terminal's face is Comic Code in every build Jack makes, all targets** (app, widgets, Watch; Jack, 2026-12-18:
+"Terminal's font goes out to all builds. This is noncommercial, undistributed personal software and well within the
+licence I paid for."). It stays out of the public repository: a build phase copies it from the Mac's font folder
+into each target's bundle and registers it through `UIAppFonts`. CI builds and every committed render have no copy,
+so they use Red Hat Mono, at the size ratio above, which is also what the renders in `../themes/` show.
 
 ## 4. The kit: components shared by the screens and the coach's cards
 
@@ -185,8 +186,12 @@ Jack's design direction (spine section 1), as rules a test or a reviewer can che
   an answer counts only inside its window; and the walk-through is a chain of flows, each Need's page writing when it
   is answered. A Need that takes two inputs is two pages under one progress dash. Back is the flow's own, not system
   history.
-- **Space and type.** A flow page sets its question in `displayXL` (34) at the top, an optional lead line in `bodyL`
-  muted under it, its answer slot `space` 40 below, and its primary pinned at the foot above the keyboard; page
+- **No subtitles unless one is truly needed.** A screen's or a page's title stands alone (Jack, 2026-12-18: "Stop
+  adding subtitles unless they're really needed! It's not cute! It's annoying!"). A lead line under a title is kept
+  only when the page cannot be answered without it, such as the coach consent's one sentence on what Anthropic keeps.
+  First run's pages are "What do you want to track?", "Add your habits" and "You're all set!", each alone.
+- **Space and type.** A flow page sets its question in `displayXL` (34) at the top, a lead line in `bodyL` muted
+  under it only under the rule above, its answer slot `space` 40 below, and its primary pinned at the foot above the keyboard; page
   margins 32, not the gutter. Choice rows are 60 pt tall with 10 between; at most six on a page, else a quiet "More"
   page. A large figure (a count, a stepper's value) is `monoXL` or larger. Empty space is kept, not filled: a page
   with one choice stays one choice tall.
@@ -350,8 +355,8 @@ The first build includes the Watch (decision 5). `watch-and-system.md` owns thos
   Claude's design: they follow the theme chosen on the phone, sent to the extension and the Watch as the theme id
   through the app group and the Watch connection (an id, no journal content).
 
-**Waits on Jack:** whether the Watch, widgets and Lock Screen follow Terminal and Neon or stay plain (new question 2;
-also `keep-watch-and-widgets.md` open question 4).
+Decided on the lean (Jack, 2026-12-18): the Watch, widgets and Lock Screen follow the theme in colour, type and
+shape, with no animation.
 
 ## 10. Light or dark
 
@@ -381,7 +386,7 @@ showing each theme's reply voice (`coach-kit-and-actions.md` 5.3).
    every place and dressed control at rest; press sequences, the pushed-page and place-switch transitions and the three
    moments as frame sequences at fixed times; the coach thread in Terminal; each at 390×844 and pixel ratio 2, with
    the fixed scene of Wednesday 15:30 and five habits. One run with the private face present, kept out of the public
-   repo (renders of a licensed face are fine to view locally; whether to commit them is part of new question 1).
+   repo (renders of the licensed face are viewed locally and never committed).
 2. **Same scene in Swift.** The Swift app gets a render scene with the same habits, entries and clock, and a fixed
    `t` and seed for every skin hook (section 4), so frame N in Swift is comparable with frame N in Flutter.
 3. **How Swift frames are captured.** `ImageRenderer` does not draw views backed by UIKit (Apple's documentation), and
@@ -442,17 +447,7 @@ screen is rendered at the largest size (section 6).
 - **App lock** (`docs/architecture/design.md` holds it today) is owned by whichever section takes Settings and
   security controls; its cover screen uses this kit.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **Should Terminal keep the licensed Comic Code face?** Today device builds load it from the Mac's font folder; the
-   public repo never holds it, and CI renders and every image in the plan use the free Red Hat Mono instead. The face
-   is commercial (Toshi Omagari, Tabular Type Foundry), and no published terms for bundling it inside a shipped app
-   were found, so keeping it means either the same "only on Jack's own builds" loading, or asking the foundry for an
-   app licence. Options: (a) keep it on Jack's own builds only, as today: other people see Red Hat Mono; (b) license it
-   for the app: everyone sees it, cost and terms unknown; (c) drop it: one face for everyone, nothing to manage.
-   **Lean: (a)** for the first build; it costs nothing and changes nothing from today. If Jack does nothing, (a).
-2. **Should the Watch, widgets and the Lock Screen follow the chosen theme?** Today they are always the plain Paper
-   look, even when the phone is in Terminal or Neon. Options: (a) follow the phone's theme in colour, type and shape
-   (no animation there; on the Lock Screen and tinted Home Screens the system strips colour anyway); (b) stay plain.
-   **Lean: (a)**: a Terminal phone with a Paper Watch reads as two apps, and the cost is one palette lookup per
-   surface. If Jack does nothing, (a) is built.
+None open. Decided on 2026-12-18 (Jack): Comic Code in every build he makes; the Watch, widgets and Lock Screen
+follow the theme.

@@ -12,9 +12,9 @@ and plan actions as `no_kitchen` without one (`functions/coach_talk.js:1950-1953
 (`lib/homepage.dart:327`). Jo-2 got a good plan in chat, was told it saves only after Train is set up, and stopped
 (`../../uat/2026-12-17/jo-2.md`, step 10).
 
-In the rebuild **no food feature reads the training profile** (rule 4). The few answers the meal guide needs are asked
+In the rebuild **no food feature reads the training profile** (rule 4). The few answers the nutrition goals need are asked
 in Food or by the coach (section 9). The acceptance test is rule 4's test: with no training profile, a new account logs
-a meal, saves a food, adds a kitchen item, saves a plan, ticks a shopping line, logs a weigh-in and opens the meal guide,
+a meal, saves a food, adds a kitchen item, saves a plan, ticks a shopping line, logs a weigh-in and opens the nutrition goals,
 both from the screens and through the coach. Each must work.
 
 ## 1. What the person sees
@@ -64,11 +64,21 @@ grammar does is `coach-brain.md`'s call. Food supplies the matcher and the saved
 typed meal that matches nothing is saved as a meal with its words and no figures ("figures not known"), which Jo asked
 for. The Day view lists it under "Not known", never as zeros.
 
-**Label read on the phone.** Vision's `RecognizeDocumentsRequest` (iOS 26) reads a still photo as a document with
+**Label read on the phone** (Food 1's label door; logging 32, kept by Jack, 2026-12-18). It is one full-window flow of three steps, with no sheet and no stacked buttons:
+
+1. **Camera.** The whole window is the viewfinder. It reads as soon as a panel is steady; a shutter is there for a
+   panel it does not catch. A quiet "Type it instead" is the only other control.
+2. **Confirm.** One page: the name, the figures per 100 g and per serving, each marked read, and **Save** as the one
+   primary. A figure the reader did not get shows as an empty field, never a guess.
+3. **Done.** Back where the flow started, with the bar and Undo, and the food filled in there.
+
+It opens from the meal flow's first page (beside Photo), the habit form's strength line, Food › Foods ("Add from a
+label") and the amount flow's "More". The same flow serves drink strength (`logging-and-inputs.md` section 3).
+Vision's `RecognizeDocumentsRequest` (iOS 26) reads a still frame as a document with
 tables. The phone looks for the nutrition table's per-100 g and per-serving columns, then shows a proposed saved food
 for the person to confirm. It runs the same nutrient checks as the server (`checkNutrients` today), so the figures
 are checked the same way whichever side read them (rule 1, rule 3). If no table parses, the person gets one
-button, "Ask the coach to read it", which sends the photo. This merges the label reader and the coach's label reading
+button on the confirm page, "Ask the coach to read it", which sends the photo. This merges the label reader and the coach's label reading
 into one door (Food "One logging door" merge). It is checked against Apple's documentation for the request. How well
 it reads real UK and EU panels is **inferred**, so the build-order milestone includes a device run over a photo set
 (rule 10).
@@ -165,12 +175,67 @@ planned two ways:
    week." is gone. The composer starts empty with suggestions.
    The plan opens as the **dinners flow** (prototype `#dinners/*`; `coach-kit-and-actions.md` 6.3): "Three of you
    are eating" with each child's ladder step shown as set by a parent on a dietitian's advice (the flow never offers
-   to change it), then one dinner per page stating "Milk-free" or the allowed form, with `Keep` or "Another idea"
-   (which replans that day alone), then "The week" with **Save plan**, saying the phone checks it again first.
+   to change it), then one dinner per page with its tags as chips under the name ("Milk-free" or the allowed form,
+   "Vegetarian", "30 min"), never as a sentence, with `Keep` or "Another idea" (which replans that day alone), then
+   "The week" with **Save plan**, saying the phone checks it again first.
 2. **By hand.** Tap a day's slot and get a picker with three lists: **Dishes you've had** (the cookbook), **Saved
    foods**, and **Type a name**. This is what Jo asked for. The cookbook stops being a page (Food 13, Merge). It stays
    derived from the last 52 weeks' plans, so nothing is lost. "What did we have that the kids liked?" is answered from
    the same list.
+
+**What each dinner shows** (Jack, 2026-12-18). On its page in the flow and on the plan:
+
+- **Tags as chips**: diet and allergen words ("Milk-free", "Nut-free"), time to cook, "Uses spinach". A chip comes from
+  the same checks that pass the meal, so a chip can never claim what the checks did not test.
+- **Macros per 100 g**: energy, protein, carbohydrate and fat, marked **calculated** when every ingredient has known
+  figures (saved foods, labels, the curated table), else **est.** with the estimated ingredients listed one step in.
+  Code does the sums from the ingredients; the coach only supplies figures for an ingredient with none, marked est.
+- **Each person's portion**: one row per eater, in grams ("You 450 g · Partner 380 g · Child 200 g", with the names the household uses), from each adult's own
+  aim and each child's age.
+- **Your macros for your portion**: the reader's own portion times the per-100 g figures, shown beside their day's
+  aim. Each phone works this out for its own reader (rule 1, per-person figures below).
+- **The workout it goes with**, where that day has a planned session: a small card (session name, time, length; tap
+  opens it). Nothing else. No sentence about training on the meal page ("Run-walk day: ready when you are back" is
+  the kind of line that goes).
+
+Storage: the frozen app refuses unknown keys inside a plan's meals, so per-100 g figures, their basis, the tags and
+each eater's portion go in a sibling document keyed by the meal id (section 7's rule), sealed like the plan, on the
+household shelf in a household. The per-100 g figures and the dish's total weight are the source; the meal's stored
+per-serving figures are derived from them on save, for the frozen app, and never edited apart (rule 1). Each eater's
+grams are worked out by the phone that plans, from the targets each member shares on the household's `settings/food` shelf (the nutrition-targets
+switch; with it off, that person gets one plain serving), and stored as the portions; another phone reads them, it does not recompute another person's aim.
+
+**Meal times in the calendar** (Jack, 2026-12-18). From "The week" or the plan, **Add to calendar** offers two kinds
+of block per meal: **prep** (start and length from the recipe's time to cook) and **eating** (the person's usual time
+for that meal, from "When you eat"). Each block is marked for this person or the other household member, and the
+person picks which blocks to add on one page before anything is written.
+
+- **Where they are written.** Each phone writes only to its own calendar. The blocks live in the plan's sibling
+  document with `for` (a household member, never a uid in the event), so the other member's phone offers the same
+  blocks when they tap Add to calendar, theirs ticked by default. A block for the other person, added on your phone,
+  has their name in its title ("Prep: salmon traybake" followed by the name in brackets).
+- **The link back.** Each event's URL field holds a universal link on the app's associated domain, carrying only
+  ids: `/r/<planId>/<mealId>` (household plans add the household id). It opens the recipe page in Penchant. It works
+  on either member's phone because the plan and its sibling document live under the household key, which both
+  members hold: each phone opens the same shelf with its own wrapped copy of the key. A phone without that key (not
+  a member, or locked out) opens a plain "This recipe is not shared with you" page. The URL holds no dish name, so
+  nothing of the plan is in the link itself. The associated domain is a new `applinks:` entitlement and an
+  `apple-app-site-association` file on the app's site (owner `watch-and-system.md`); until it exists, the
+  `penchant://` scheme does the same job on a phone with the app installed.
+- **Re-planning never duplicates.** Each event carries the meal id and block kind in its URL. On re-plan, Undo or a
+  changed time the phone finds its own events by that URL in the plan's week, then moves, updates or deletes them;
+  it never adds a second copy. A block whose meal was removed is deleted.
+- **Access** (EventKit names from Apple's documentation as recalled; to check against it when built). Finding its own
+  events again needs reading, so this is **full access** to events
+  (`requestFullAccessToEvents`, with an `NSCalendarsFullAccessUsageDescription` that names both uses), not write-only
+  access: write-only access cannot read events back, so a re-plan could not find what it added. The same access
+  serves the busy-time reads Insights and the coach already use. It is asked the first time the person taps Add to
+  calendar, or connects the calendar for busy times, whichever comes first.
+- **What the consent says.** The calendar row changes from "busy times only" to "Reads busy times only, never titles.
+  Adds the meal blocks you choose." The event titles (dish names, who it is for) sit in the person's calendar
+  outside Penchant's sealing, and whatever syncs that calendar carries them; the Add to calendar page says so in one
+  line. Nothing read from the calendar is sent anywhere except busy spans under the consent's Calendar tick, as
+  today.
 
 **Plan undo**: saving a plan keeps the week as it was, and Undo restores it. Any plan write, coach or hand, has one.
 
@@ -183,7 +248,9 @@ counts for everyone (`cooked-mark-household-only`).
 
 **Per-person figures** (rule 1). The plan stores each meal's per-serving figures. Each reader's screen multiplies by
 **their own** servings and compares with **their own** aim, worked out on their phone from their own guide. The plan's
-stored `kcal` is never shown as the reader's target (`household-meals-page-shows-the-planners-target`).
+stored `kcal` is never shown as the reader's target (`household-meals-page-shows-the-planners-target`). The portion
+rows above follow the same rule: each eater's grams come from their own aim, and only the reader's own macros are
+shown as theirs.
 
 ## 7. The shopping list
 
@@ -222,7 +289,7 @@ deleted from the week line's list of that week's shops. `foodSpend` keeps its sh
 only, never a shop, note or day, as today, and the budget check uses the logged total for the week so far plus the
 coach's estimates for the rest. Food spend stays apart from habit spend (Food "merges" is not built).
 
-## 9. Weight, the weigh-in and the meal guide
+## 9. Weight, the weigh-in and nutrition goals
 
 **Weigh-ins** (Food 18, Improve). They are offered to everyone: a Weight row in Log with no Train gate. The
 editor, the Weight page (weigh-ins plus Health's `bodyMass` as hollow points, the weekly-halving trend), body fat as
@@ -236,7 +303,9 @@ default. It becomes a **"Weigh-in due" Need** on the day the person picks, and n
 "not known" (rule 1). It is not a silent 65 kg stand-in: the guide says "using 65 kg until you weigh in", as it does
 today in its `why`.
 
-**The meal guide** (Food 19, Improve). Its content and grading stay as written in `docs/architecture/food-and-kitchen.md`
+**Nutrition goals: the meal guide** (Food 19, Improve; kept by Jack, 2026-12-18: protein and other nutrition goals
+stay). The protein aim and the guide's other items for the person's goal show on the Day, on Today's protein line and
+in the planner's checks. Its content and evidence grading stay as written in `docs/architecture/food-and-kitchen.md`
 (meal guide), from `evidence.md` §6. The rebuild changes where its answers come from. It needs goal, weight, age, sex,
 height, pregnancy and breastfeeding, and diet (vegan or vegetarian, dairy-free). Today these come from Train's intake in
 `coachState`. The rebuild reads them through one `FoodAnswers` view:
@@ -262,7 +331,7 @@ profile, with the other answers that are not training's; there is no `foodSettin
 `data-sync-and-sealing.md` section 8). Where a training profile exists they stay there, read through the one
 `Profile` type, so the frozen Mac app agrees and no fact has two homes (rule 1). In a household, the household's `settings/food` shelf is the one source, as today.
 
-The guide shows as a card ("Your protein aim: 110 to 140 g. Why?") and under the Day's protein line. The Why page lists
+The goals show as a card ("Your protein aim: 110 to 140 g. Why?") and under the Day's protein line. The Why page lists
 every item with its own reasons, as today.
 
 ## 10. Households
@@ -505,7 +574,13 @@ None of Food 1 to 20 is overruled. Two are narrowed:
   the weight trend.
 - `watch-and-system.md`: Health `bodyMass` reading, the camera, the QR scanner, and App Intents for "I had this" and
   "log a meal".
-- `build-order.md`: device runs for the label and receipt reader, the QR join, and a mixed household (Swift and frozen
+- `watch-and-system.md`: EventKit full access to events (asked at first Add to calendar or calendar connect), the
+  `applinks:` associated domain and its `apple-app-site-association` file, and the `penchant://` recipe route.
+- `data-sync-and-sealing.md`: the plan meal's sibling document (per-100 g figures, tags, portions, calendar blocks),
+  sealed, on the household shelf in a household, through the new-field checklist.
+- `coach-brain.md`: the consent's Calendar row reads "Reads busy times only, never titles. Adds the meal blocks you
+  choose."
+- `build-order.md`: device runs for the label and receipt reader, the calendar link opened on both members' phones, the QR join, and a mixed household (Swift and frozen
   Flutter on two phones).
 
 ## New questions for Jack

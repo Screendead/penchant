@@ -1,6 +1,6 @@
 # The cut list
 
-**Claude's proposal, waiting on Jack.** This page answers `build-order.md`'s collected question 25: which kept features
+**Approved by Jack with two changes (2026-12-18):** the label reader and nutrition goals stay. This page answers `build-order.md`'s collected question 25: which kept features
 make the first Swift build. It ranks every kept row of the feature map by evidence, draws a line, and says what each
 cut loses and what still does the job. A cut feature is left out of the build. Its data is not touched, and it can
 return in a later build.
@@ -38,25 +38,27 @@ change.
 ## 2. Totals
 
 Five buckets, so each area sums to its row count. "Removed by Jack" means rows his second-page answers took out.
-"Later" means rows already outside the first build: the Mac rows (first call 5) and the next insights model, which
-the plan already places after M9.
+"Later" means rows already outside the first build: the Mac rows (first call 5) and the next insights model. Jack chose (2026-12-18) no
+port of today's patterns: findings arrive with the new model, whose milestone `build-order.md` places.
 
 | Area | Rows | Built | Cut here | Removed by Jack | Dropped in the map | Later |
 | --- | --- | --- | --- | --- | --- | --- |
-| Logging and Today | 50 | 37 | 7 | 2 | 0 | 4 |
+| Logging and Today | 50 | 38 | 6 | 2 | 0 | 4 |
 | Training and coach | 29 | 27 | 2 | 0 | 0 | 0 |
 | Claude features | 14 | 13 | 1 | 0 | 0 | 0 |
-| Food and kitchen | 20 | 15 | 5 | 0 | 0 | 0 |
+| Food and kitchen | 20 | 16 | 4 | 0 | 0 | 0 |
 | Insights | 19 | 14 | 4 | 1 | 0 | 0 |
 | Mood | 22 | 18 | 2 | 0 | 1 | 1 |
 | Trends, history, reports | 35 | 26 | 3 | 0 | 1 | 5 |
 | Account, privacy, platform | 22 | 19 | 0 | 1 | 1 | 1 |
-| **Total** | **211** | **169** | **24** | **4** | **3** | **11** |
+| **Total** | **211** | **171** | **22** | **4** | **3** | **11** |
 
 Insights also has 7 sub-rows outside the 211. Of those, 4 are built (the Calendar source, plain descriptions, urge at
 entries against check-ins, the weekly card in words), 1 is cut (the experiment notification, with experiments), and
 2 are removed by Jack (photo history, and "Show on map", which goes with Places). Reminders and Places, which shared
 the Calendar sub-row, are removed by Jack too.
+
+Kept by Jack against this list's first draft (2026-12-18): the label reader (logging 32) and the meal guide's protein and other nutrition goals (food 19). Both are built, in the forms below.
 
 Removed by Jack: guests (account 3) and with them the guest expiry warning (logging 20); the evening "Anything to add
 to today?" notification (logging 27); Places (insights 10). Two Jack rows are built in a changed form: the other eight
@@ -68,18 +70,19 @@ and medals stay.
 Within each area the kept rows are listed in three tiers, highest first: used or asked for by testers; needed by a
 model, the coach or a safety rule; kept for Jack's calls or as cheap glue. The cuts follow.
 
-### Logging and Today (37 built, 7 cut)
+### Logging and Today (38 built, 6 cut)
 
 - **Used or wanted:** 9 Log fan and one-tap log (seven testers praised it), 17 Today, 19 habit tiles with +1, 10
   Undo bar, 11 amount sheet, 25 urges and "Still there?" (Tom's reason to open the app), 26 the check-in, 13 "What
-  was going on?", 46 Trends strip, 48 "What's still in you" (Maya), 16 feelings from the wheel, 23 the Day Dial, 18
+  was going on?", 46 Trends strip, 48 "What's still in you" (Maya), 16 feelings (the wheel becomes a field and word list, `logging-and-inputs.md` section 5), 23 the Day Dial, 18
   day navigation, 43 the tally flash, 49 offline and refused writes (Tom), 1 first run, 4 habit definition, 45
   session card, 47 Tonight and 44 the day's food line (Jo and Kemi wanted food on Today), 28 one reminders switch
   (Pat), 30 day notes, 50 neutral words with plain counts (Jack's "Both").
 - **Needed by a model, the coach or safety:** 6 your line, 8 archive, 15 the note reader's tags (first call 3), 33
   and 34 Say it, now and for earlier days (first call 3), 24 mood petals, 2 the "before you start" note (now the
   consent flow), 3 the first log (the last page of onboarding).
-- **Jack's calls or cheap glue:** 14 a calendar event offered as a tag (Jack kept Calendar), 39 and 40 Watch logging
+- **Jack's calls or cheap glue:** 32 read a label (kept by Jack, 2026-12-18), 14 a calendar event offered as a
+  tag (Jack kept Calendar), 39 and 40 Watch logging
   and complications (first call 5), 35 the Log widget, 37 the Control and 38 Siri "log one" (all three run the same
   log action as the Watch; cheap once it exists).
 
@@ -90,12 +93,16 @@ model, the coach or a safety rule; kept for Jack's calls or as cheap glue. The c
 | 22 "Last night" line | Today's line comparing last night's heart rate with the usual | Training's readiness reads the same Health data for anyone who trains; the coach can answer it |
 | 29 Heavy-day question | The evening prompt after an above-usual day asking what went on | Day notes, "What was going on?" on each entry, and the check-in; the heavy-day test stays in the engine |
 | 31 Night out | A Lock Screen Live Activity counting a night's drinks | One tap from the Watch, the Log widget or the Control |
-| 32 Read a label | Pointing the camera at a can or packet to fill in strength or nutrients | Saved foods, "type or say it", and the habit's own definition |
 | 36 Last week widget | A Home Screen widget of last week's totals | The Monday card and the Trends strip |
 
-Two testers (Pat and Tom) found "Ask about heavy days" confusing; no tester used Night out, the label reader, the
-Health writes or the widgets, though the rig could not run the last three. Each costs a system surface: a Live
-Activity, a camera flow with its own permission, HealthKit write types, a widget.
+Two testers (Pat and Tom) found "Ask about heavy days" confusing; no tester used Night out, the Health writes or the
+widgets, though the rig could not run the last two. Each costs a system surface: a Live Activity, HealthKit write
+types, a widget.
+
+**Read a label stays, streamlined** (logging 32; kept by Jack, 2026-12-18). It is one full-window flow with three steps:
+the camera, then the read result as one confirm page (name, strength or nutrients per 100 g and per serving, and
+**Save** as the one primary), then done, back where it started. No separate sheet, no stacked buttons. It opens from
+the meal flow's first page, the habit form's strength line and Food › Foods (`logging-and-inputs.md` section 3).
 
 ### Training and coach (27 built, 2 cut)
 
@@ -133,7 +140,7 @@ Untestable on the rig, so cut on cost: a Siri phrase that reaches Claude needs t
 (an M0 probe) and has a high-severity debt item today (a Siri "Tell my coach" ends a running session). The abilities
 stay; only the Siri door goes.
 
-### Food and kitchen (15 built, 5 cut)
+### Food and kitchen (16 built, 4 cut)
 
 - **Used or wanted:** 1 logging a meal (Jo, Liam), 5 the day view (Jo), 7 "When you eat" (Kemi), 6 food trends
   (Kemi), 9 the week's meals and 11 shopping (Jo and Jo-2 wanted both), 8 the kitchen (Jo hit it as a dead end; the
@@ -141,7 +148,9 @@ stay; only the Siri door goes.
 - **Needed by safety or another kept feature:** 17 children, because the milk ladder now changes what the meal plan
   allows (Jack's "Make it act"); 15 households, which the second person uses and which carries the children and the
   shared plan; 16 Tonight; 3 saved foods; 10 "I had this" (the plan's link to the log); 18 weight and the weigh-in.
-- **Jack's calls:** 14 food spend, kept small: one "Log a shop" row and a weekly total on the meal plan, no tab.
+- **Jack's calls:** 14 food spend, kept small: one "Log a shop" row and a weekly total on the meal plan, no tab; 19
+  nutrition goals, the meal guide (Jack kept them "in some capacity"): the protein aim and the guide's other items for
+  the person's goal, shown on the Day and used by the planner, built whole as mapped.
 
 | Cut | What is lost | What still does the job |
 | --- | --- | --- |
@@ -149,11 +158,11 @@ stay; only the Siri door goes.
 | 4 A cooked batch | Saving a dish cooked once and eaten over days, by portion | A saved food with a portion count |
 | 12 Buying level and food budget | A setting that tells the planner to plan cheaper or dearer | Say it while planning ("cheap this week"); spend's weekly total shows the result |
 | 13 Cookbook | A list of saved recipes | The meal plan, where dinners can now be added by hand, and saved foods |
-| 19 The meal guide | A guide grading meals against the training goal | The day's nutrients, and the coach answering "what should I eat before a run?" |
 
 Jo saw the photo option and the empty Cookbook and used neither; her blocker was that she could not plan dinners
-herself, which the meal plan now fixes. No tester reached batches, the buying level or the meal guide. These five cuts
-also take out the image path and three action families from the food coach's server step.
+herself, which the meal plan now fixes. No tester reached batches or the buying level. These four cuts also take out
+the meal-photo path and three action families from the food coach's server step; label photos the phone cannot read
+still go to the coach on the person's tap.
 
 ### Insights (14 built, 4 cut)
 
@@ -178,7 +187,8 @@ cutover handover (spine 3a, decision 19), a Need and a notification, and three a
 
 ### Mood (18 built, 2 cut)
 
-- **Used or wanted:** 2 the wheel (Ellie: "the nicest mood logger I've tried"; Ines), 12 the mood history (Ellie), 13
+- **Used or wanted:** 2 the wheel (Ellie: "the nicest mood logger I've tried"; Ines), built changed: Jack could not find his words in
+  the rings, so a field and word list replaces them, 12 the mood history (Ellie), 13
   the Journal (Ellie), 14 its calendar (Ellie hit the placeholder), 15 before and after, merged into findings
   (Marcus, both runs), 18 mood findings (Marcus), 6 mood on the dial (Ellie), 9 prompts at check-ins (Marcus).
 - **Needed by a model:** 3 feeling words (ids are permanent), 4 tags merged with triggers, 5 notes in the Journal, 7
@@ -190,7 +200,8 @@ cutover handover (spine 3a, decision 19), a Need and a notification, and three a
 | 17 Month in review | A coach-written month card for mood | The Monday card and the year letter |
 | 19 State of Mind | Moods copied into Apple Health | Moods stay in Penchant and its export |
 
-Later, as the plan already has it: 22, the next insights model, the first work after M9.
+Later: 22, the next insights model. No port of today's patterns comes first (Jack, 2026-12-18); findings arrive
+with it.
 
 ### Trends, history and reports (26 built, 3 cut)
 
@@ -227,6 +238,8 @@ These rows show no tester use and no model need. Each is built because Jack kept
 - Call it (insights 16): Lena was blocked on a Thursday, so it was never played. Kept with Jack's fixes.
 - Food spend (food 14), kept small.
 - Children and the milk ladder (food 17), made to act.
+- Read a label (logging 32): no tester used it; kept by Jack. Built streamlined.
+- Nutrition goals (food 19, the meal guide): the protein aim and the guide's other items, built whole.
 - Calendar: as a tag suggestion (logging 14, insights 18) and as an Insights source.
 - One light theme (trends 31), beside Terminal and Neon.
 - Medals, owed sessions and streaks (training 18).
@@ -249,17 +262,18 @@ measured estimate.
 | M4 | Health writes for habits and State of Mind, Night out, the Last week widget, the Siri coach phrase | 30% |
 | M5 | Nothing | 0 |
 | M6 | Experiments and their Need and notification, daylight, the last-night finding and line, the heavy-day question, copy as text, chapter names, search by meaning, the month card | 25% |
-| M7 | The label reader, meal photos, the usual food link, batches, the buying level, the Cookbook, the meal guide | 25% |
+| M7 | Meal photos, the usual food link, batches, the buying level, the Cookbook | 15% |
 | M8 | The scheduled-workout route, the standing widget, "Tell my coach" from Siri | 10% |
 | M9 | The handover no longer carries experiments; erase and backup coverage stays whole | under 5% |
 
-On the server, the food step (S3) loses its image handling and the batch, cookbook and budget actions. No collection
+On the server, the food step (S3) loses meal-photo reading and the batch, cookbook and budget actions; it keeps
+reading a label photo the phone could not. No collection
 falls away: chapters keep `dateMarkers` for their dates, and the cut features' old data stays readable in backup and
-export. M0 loses its probe of the journal key in a background handler if no other kept feature needs it (inferred; the
-widget-button probe stays).
+export. M0 keeps its probe of the journal key in a background handler: Jack allowed check-in answers from the Lock
+Screen and the Watch (2026-12-18), which need it. The widget-button probe stays.
 
-## 6. What Jack decides
+## 6. What Jack decided
 
-One call: accept this line, or move named rows across it. If nothing is decided, the plan builds everything mapped,
-as `build-order.md` question 25 says. The checklist in `build-order.md` section 7 loses each cut row from its cell
-once the line is accepted.
+Decided (Jack, 2026-12-18): the line is accepted, with the label reader and nutrition goals moved above it. The
+checklist in `build-order.md` section 7 loses each cut row from its cell
+now that the line is accepted.

@@ -82,8 +82,8 @@ packages with the iPhone app, not copied.
 2. **The check-in, when due.** The one check-in (`logging-and-inputs.md` designs its questions) appears first while
    it still counts, answerable on the wrist with the same choices as the phone. The models need answers near the
    random moment (feature map §3, "One check-in"); the wrist is where that moment is often met (inferred). Shown only
-   when the iPhone says it can take the answer (`caps`, below). Written on Claude's lean; the new question 2 at the
-   end asks Jack, and a no removes this page and the `checkin` key.
+   when the iPhone says it can take the answer (`caps`, below). Allowed (Jack, 2026-12-18: Lock Screen and Watch
+   answers, both).
 3. **Today's sessions.** Up to 6, with Start (training 13). With no profile or no sessions the page is absent, not
    empty.
 
@@ -186,7 +186,7 @@ itself runs that session's workout (the watch shows its own face).
 in the next 15 minutes, plus one "Still going?" 30 minutes past a run-on last step (training.md). AlarmKit was
 considered (it breaks through Silent and Focus and gives a countdown Live Activity, session 230) and not chosen: it
 needs its own permission, would sound through a Focus for a rest ending, and one developer report says alarms fire
-late on locked iOS 26 devices. See "New questions for Jack".
+late on locked iOS 26 devices. Decided on the lean (Jack, 2026-12-18): ordinary notifications.
 
 ## 6. App Intents and Siri
 
@@ -408,9 +408,9 @@ session progress), 8 (`SessionHost` and its test), 9 (`caps`-gated keys, context
 - **The store** (`data-sync-and-sealing.md`): a durable outbox that accepts an `ActionRequest` with a caller-minted
   20-character id, tap time as `createdAt` and sealed `loggedVia`, idempotent on re-write; an App Group handoff file
   for requests made outside the app process; whether the journal key is readable in the background after first
-  unlock; and the cutover answer on bundle id and App Group. If the Swift app and the frozen Flutter app share a phone
-  under one bundle id or App Group, the snapshot, the queue and the Watch companion collide; I assume the store's
-  owner chooses one owner per App Group.
+  unlock; and the cutover answer on bundle id and App Group. There is no second app id (Jack, 2026-12-18): the Swift app
+  replaces the frozen app in place, so the two never share a phone and the App Group, snapshot, queue and Watch
+  companion pass from one to the other at the handover.
 - **Needs** (`today-and-needs.md`): the top Need with neutral `lockScreenWords` and the action that resolves it by a
   tap, for the Next widget and the Watch's relevant widget; the check-in's window.
 - **The check-in** (`logging-and-inputs.md`): its questions fit a Watch screen (a few choices), and an answer with the
@@ -421,14 +421,7 @@ session progress), 8 (`SessionHost` and its test), 9 (`caps`-gated keys, context
   link without UIKit.
 - **Build order** (`build-order.md`): milestones carry §11's runs; CI builds watch slices for both architectures.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **Should step alerts on a locked iPhone with no Watch break through Silent and Focus?** Today a step change with
-   the phone locked and no Watch is a normal notification: it is silent under Silent mode or a Focus. iOS 26's alarm
-   framework can make each step change an alarm that always sounds, with its own countdown on the Lock Screen, at the
-   cost of a separate permission and alarms during a Focus. Lean: no; keep normal notifications, and use the iPhone
-   workout session (if it keeps the app awake) to speak cues instead. If nothing is decided, normal notifications stay.
-2. **May the Watch answer the check-in?** Today the Watch only logs habits and runs workouts. Answering the one
-   check-in on the wrist would catch more answers inside their window, which the models count; it adds one screen to
-   the Watch and puts the check-in's choices (no amounts or notes) on the wrist. Lean: yes. If nothing is decided, the
-   Watch shows only the notification the system mirrors, and answering opens the phone.
+None open. Decided on 2026-12-18 (Jack): the Watch may answer the check-in; step alerts on a locked phone with no
+Watch stay ordinary notifications.

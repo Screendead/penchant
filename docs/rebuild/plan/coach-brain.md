@@ -114,7 +114,8 @@ matcher would be a second tagging system (rule 1). Tag suggestion stays one Clau
 | Settings by words | "turn off all reminders", "use pounds" | Settings actions, except the UI-only security controls. |
 
 Lookup replies add a plain comparison line ("a bit above your usual", Jack, 2026-12-17) from the same
-`ComparisonWords` function Today and Trends use (`insights-and-models.md` section 4), with no praise words.
+`ComparisonWords` function Today and Trends use (`insights-and-models.md` section 4), with no praise words. Phone
+answers follow the terse rule of section 5.2: the line, the card, nothing more.
 
 ### 3.3 How the phone decides a request is routine
 
@@ -241,6 +242,7 @@ Output schema:
   domain:   "train" | "food" | "habits" | "mood" | "general",      // which talk variant and guide to open
   parts:    [ "sessions" | "logs" | "meals" | "kitchen" | "health" | "habits" | "mood" | "notes" | "findings" | … ],
   sure:     "yes" | "fairly" | "no",
+  short:    true | false,                                           // a question with a short answer (section 7, length)
   clarify:  { question, options: [ability, ability] } | null,        // used when sure is "no"
   why_none: "not_about_journal_or_app" | "unsafe" | "unclear" | null }
 ```
@@ -267,6 +269,14 @@ as aliases.
 | `week` (weekly words, the weekly grade, the Last week review's text) | One weekly read: what happened, in plain words, with a verdict ("heavier than usual"). Feature-map merge A. | `claude-opus-5-5`, `low` | `coach.weeklyVerdict`, `coach.commend`, `plan.setWeek` when "let the coach run my plan" is on; otherwise none. |
 | `notes` (note reader, the one follow-up question, older notes; mood 16 "Your notes") | Suggest built-in tags with a quote from the note; optionally one short question. Mood 16 (Coach): asked "what do my notes say about anxious days?", group notes by the feeling logged beside them and name each group's distinctive words, each with a quoted note, as a `table` of feelings with `note` blocks. | `claude-haiku-5-5`, `low`; the mood 16 reading `claude-sonnet-5-5`, `low` | None. Returns tags and at most one `ask_follow_up`. Older notes run as a background batch of the same call. Mood 16 needs the Notes and Mood areas ticked. |
 | `tags` (tidy my tags) | Suggest merges of own-words labels and mappings onto built-in tags. | `claude-haiku-5-5`, `low` | None. Returns suggestions for the tidy card. |
+
+**Terse by default: every specialist prompt carries this rule** (Jack, 2026-12-18: "The coach doesn't always need
+to be long-winded; sometimes two or three words (plus an optional graphic or link) is plenty!"). A reply's length
+matches its question. A yes-or-no or how-much question gets the answer in a few words, with a chart block or a link
+when that helps, and nothing else: "am I drinking more than last month?" is answered "Yes, a bit." above a chart of
+the two months. No preamble, no restating the question, no offer to say more, no sign-off. Longer prose only when
+the person asked for it or the question cannot be answered shorter. `letter`, `look` and `week` produce long-form
+output by design and are exempt from the length check in section 7, not from the rest of the rule.
 
 Reasons for the choices that differ from today:
 
@@ -375,6 +385,9 @@ The server proposes; the phone disposes. Both run the same cases from one fixtur
 - Prose checks: no link in the message (links are link blocks running `place.open`); for `ask`, `look`, `letter` and `week`, numerals
   only from what was sent, quotes only of text that was sent, no causal terms where the ability forbids them.
 - UI-only controls (the named security list in `coach-kit-and-actions.md`) can never be proposed.
+- **Length** (section 5.2's terse rule), for `talk`, `ask`, `log`, `notes` and `tags`: a reply to a question the
+  router tags `short` (yes or no, how much, when, which) whose prose passes 25 words is sent back once with
+  "shorter"; a second miss is trimmed to its first sentence and the cards. The 25 is inferred, set by trials.
 
 **On the phone, before anything changes:**
 
@@ -403,7 +416,7 @@ anything they owe.
 - **Weights** (lean; server-only values): `notes` 1; `talk`, `ask`, `log`, `tags` 2; `week` 4; `look` and a
   plan-writing `talk` turn 10; `letter` 20. The router is free. A turn is charged once, on round 0, whatever its
   rounds; a retry with the same `turnId`, a clarify card, a refusal and a server failure are not charged.
-- **Size** (lean): 200 points a day, about a hundred ordinary messages. One number in server config.
+- **Size** (Jack, 2026-12-18): 200 points a day, about a hundred ordinary messages. One number in server config.
 - **Exact.** The count lives in `allowances/{uid}`: `{day, used}`, written only by the server in a transaction,
   readable by its owner, closed to client writes (the same rule shape as `summaries/{uid}`). This satisfies training
   row 20 ("make the daily cap exact") and overrules claude row 1's "keep the daily caps as they are": per-feature
@@ -432,14 +445,13 @@ count by accident.
 
 ## 9. Consent, and the "what I read" line
 
-**What the person sees.** The consent is first asked as one calm page of first run (`logging-and-inputs.md` 1a;
-**Waits on Jack** there). If it was put off, the first time a request needs Claude the thread shows the consent card
+**What the person sees.** The consent is first asked as one calm page of first run (`logging-and-inputs.md` 1a). If it was put off, the first time a request needs Claude the thread shows the consent card
 (claude row 1: "at the point of use, as a button in the chat"; Zoe and Rosa asked for exactly this). Tapping it opens
 the same page, as a flow:
 
 > **Let the coach read your journal?**
-> Some questions are answered by Claude, a model run by Anthropic. To answer, Penchant sends it what the question
-> needs from the areas you leave ticked. Nothing is sent for anything the phone can answer itself.
+> Enabling lets your coach get to know you better. Your data is retained for 30 days by Anthropic before deletion,
+> subject to their terms.
 >
 > ☑ Habits and urges: names, amounts, times
 > ☑ Food: meals, kitchen, plan
@@ -455,7 +467,8 @@ the same page, as a flow:
 >
 > **Allow** · **Not now**
 
-It is short on purpose: five testers did not read today's long privacy blocks (UAT theme 7). Each row expands to one
+The lead sentence is Jack's, word for word (2026-12-18); it is the page's one allowed lead line under the
+no-subtitle rule (`themes-and-design.md` 4a). It is short on purpose: five testers did not read today's long privacy blocks (UAT theme 7). Each row expands to one
 more sentence and an example of what is sent. The list is the one in decision 2, plus "urges" named beside habits
 because the store keeps them apart and the person should not have to wonder.
 
@@ -677,8 +690,9 @@ Latency budget (targets, all inferred until measured on a phone against producti
 
 What buys it: routing and the specialist in one invocation; the router skipped whenever the entry names the ability;
 `parts` attached up front from the router's guess; status lines from the first chunk; low effort where the work is
-light. One open cost: with `maxInstances: 2` and no warm instance, a cold start adds seconds to the first message of
-a quiet hour. Keeping one instance warm is a small standing cost and is asked below.
+light. With `maxInstances: 2` and no warm instance, a cold start adds seconds to the first message of a quiet hour.
+That is accepted: no instance is kept warm and both coach functions start cold (Jack, 2026-12-18: "fast enough
+as-is").
 
 ## 16. What this section proves, and how
 
@@ -721,23 +735,9 @@ a quiet hour. Keeping one instance warm is a small standing cost and is asked be
 - **`build-order.md`:** CI runs old fixtures against old callables on every functions change; the functions deploy
   switch; a milestone in which the phone tier ships before any Claude ability.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **How much Claude does one account get in a day?** Today there are ten separate limits (60 coach turns, 60
-   questions, 3 letters and so on), each approximate. The rebuild has one exact allowance for everything. The
-   options: about a hundred ordinary messages a day with a letter worth ten of them (my lean: it is above any
-   tester's use and bounds a runaway client); half that, which a heavy day of coaching could hit; or no limit beyond
-   the workspace's own spend limit, which lets one account's bug spend the month. If you do nothing, the lean ships.
-2. **May the two server functions for the coach keep one instance warm?** Today every Claude function starts cold
-   after a quiet spell, which adds a few seconds to the first reply. Keeping one warm costs a small fixed amount each
-   month whether anyone uses it; not doing so makes the first message of a session the slowest one, which is exactly
-   when a new person is judging the coach. My lean: yes for `coachTurn` only. If you do nothing, both start cold.
-3. *(Decided in the review pass on the lean, spine 3a decision 13; no longer asked.)* **During the months both apps are in use, may a person spend both apps' limits in one day?** The frozen app keeps
-   its own limits and the new app has its allowance, so someone using both could use roughly double. Closing that
-   means editing the frozen app's server functions, which the freeze is meant to avoid. My lean: accept it; only you
-   and the second person will be in that position. If you do nothing, it is accepted.
-4. *(Decided in the review pass on the lean, spine 3a decision 14; no longer asked.)* **Should the on-device Apple model be used at all in the first build?** The design uses it for one thing: reading
-   a loosely worded log ("had a couple of flat whites earlier") on phones that have Apple Intelligence, so it stays
-   free and offline. Without it those messages go to Claude and use a little allowance, or wait when offline. With
-   it there is one more code path to prove on a device for each iOS release. My lean: build the parser first, add
-   the Apple model in the milestone after, behind the same checks. If you do nothing, that is the order.
+None open. Decided on 2026-12-18 (Jack): about a hundred ordinary messages a day, a letter worth ten; no warm
+instance, both coach functions start cold; replies terse by default. Decided earlier in the review pass on the lean
+and confirmed on 2026-12-18: both apps' limits usable in one day while both exist (spine 3a, decision 13); the fixed
+parser first, Apple's on-device model in the build after (decision 14).

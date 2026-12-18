@@ -1,7 +1,7 @@
 # The rebuild plan
 
-The plan for Penchant's ground-up rebuild in Swift. No Swift goes into the new app until Jack has approved the whole
-plan. Evidence and inventory are one level up (`../README.md`, `../feature-map/`); this folder is the design.
+The plan for Penchant's ground-up rebuild in Swift. Jack approved it with changes on 2026-12-18; the changes are
+applied throughout, and the groundwork has started (`build-order.md` section 5, M0). Evidence and inventory are one level up (`../README.md`, `../feature-map/`); this folder is the design.
 
 This page is the spine: the decisions in force, the shape, the shared vocabulary and the seams between sections. Every
 section file follows it. Where a section needs to break it, the section says so and why, and this page is updated in
@@ -45,8 +45,29 @@ each result saying what counted; "Clean day" saved; the weekly grade and Call it
 training's standing number dropped, streaks, owed sessions and medals kept; food spend kept small (a "Log a shop" row
 and a weekly total, no tab); the milk ladder step acts on the meal plan (`food-and-household.md` 11a); a 12-month or
 "this year" letter; the export's "vice" columns renamed "habit", in the export only, with a note; the server's orphan
-clean-up job kept dry. Every section follows these. Plan-level questions still open are marked **Waits on Jack:** and
-collected in `build-order.md`.
+clean-up job kept dry. Every section follows these.
+
+Jack, 2026-12-18, on the plan page (every call answered; `build-order.md` lists them):
+
+- **The direction is right, with changes.** Copy: "What you keep" is "What you track" everywhere; first run asks
+  "What do you want to track?" and "Add your habits", each with no subtitle, and ends on "You're all set!" with no
+  subtitle; the coach consent reads exactly "Enabling lets your coach get to know you better. Your data is retained
+  for 30 days by Anthropic before deletion, subject to their terms." Jack: "Stop adding subtitles unless they're
+  really needed!" (`themes-and-design.md` 4a). The coach is terse when a short answer will do (`coach-brain.md`).
+- **The app opens in the conversation** (option C). When something is needed it opens with the Needs walk-through
+  already open, each page with "Not now"; otherwise in the conversation, under a short status line for today so far,
+  worked out on the phone (`today-and-needs.md` section 1).
+- **The cut list is approved with changes** (`cut-list.md`).
+- **About a hundred ordinary messages a day; no warm server** ("fast enough as-is"). At most 6 notifications a day;
+  check-ins start once a day; check-ins may be answered from the Lock Screen and the Watch.
+- **No second app id; no last release of the frozen app.** The new app replaces the old in place on a phone, as soon
+  as it covers what Jack uses and never before logging works. Two phones use the old app, Jack's and the second
+  person's; both switch when the new app is ready enough.
+- **The coach in the conversation and the Watch and widgets come in one build**, after logging. Patterns wait for the
+  new statistics model.
+- **Terminal's licensed face goes into every build Jack makes.** No recovery key is ever revoked.
+- **Same project, no new codebase:** the new app is built on the `rebuild` branch of this repository
+  (`build-order.md` section 2).
 
 Jack, 2026-12-17, on the design direction: "When you get to the point of being ready to build the app, can you build
 cheap placeholders showing the planned UI's shape just in the browser so I can see the direction you're going in and
@@ -59,7 +80,7 @@ mark, Back, a way out, at most one primary button); opening with several Needs w
 shows far less, with detail one step away; the coach can hand off to flows; no tile grids, chip rows or long sheets
 of controls. The rules are in `themes-and-design.md` section 4a. The browser prototype in `prototype/index.html`
 shows the shape and is the reference for it; the static `mockups/` show the earlier, denser design and are
-superseded. Where the prototype needed a call it could not make, the section says **Waits on Jack:**.
+superseded.
 
 ## 2. What the app is for, in one paragraph
 
@@ -72,16 +93,16 @@ person scheduled (a session, a coach check-in); never a flood.
 
 ## 3. The shape
 
-Four places (Today, History, and Training and Food only for people who chose them), one Log button, one
-conversation, and a Settings page opened from Today. Names below are the vocabulary every section uses.
+The conversation, where the app opens, then four places (Today, History, and Training and Food only for people who
+chose them), one Log button, and a Settings page opened from Today. Names below are the vocabulary every section uses.
 
 | Name | What it is |
 | --- | --- |
-| **Today** | The opening place, with room to breathe. At most four things: the **Need slot** (one card, or "Nothing needed." with what is next), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
-| **Need** | One thing the app needs from the person, worked out on the phone by the **Needs engine** and resolved through one **action**. Two or more on open start the **walk-through**: one Need per full-window page. One shows in place as a single card. Today never lists Need rows. |
+| **Today** | The opening place, with room to breathe. At most four things: the **Need slot** (the put-off walk-through's card, or the **status line**: a few words on today so far and what is next, worked out on the phone), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
+| **Need** | One thing the app needs from the person, worked out on the phone by the **Needs engine** and resolved through one **action**. Any on open start the **walk-through**, already open at launch: one Need per full-window page, each with "Not now". Today never lists Need rows. |
 | **Flow** | Any task of more than one step: the whole window, one question per page, a quiet progress mark, Back, a way out, at most one primary button. Leaving part-way writes nothing; the last required page's primary is the one write (exceptions in `themes-and-design.md` 4a). Logging, check-ins, set-up, consent, the Monday card, Call it, the weigh-in, training intake and first run are flows. |
 | **Log** | One button on every screen. Opens a full-window chooser, "What are you logging?": the person's habits, then a meal and mood where chosen, and "Something else" (urge, note, workout, weight, a shop, type or say it). Every way of logging, from every surface, goes through one **logging pipeline**. |
-| **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. Where it sits waits on Jack (`today-and-needs.md`, new question 1): a field over four tabs, a fifth tab, or the opening place. |
+| **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. It is the first tab and the place the app opens on (Jack, 2026-12-18). Replies are as short as the question allows. |
 | **History** | Trends, each habit's page, Patterns (findings, what changed, experiments), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
 | **Food** | For people who chose it: foods, the day's nutrients, kitchen, meal plan, shopping, household. |
@@ -147,8 +168,8 @@ Jack's veto on the second calls page:
 17. **One owner per set-up offer.** The Needs engine holds each offer's state (check-ins, the coach consent, Health,
     the Watch, the coach running the plan); every surface reads it. A declined offer is never raised again by the
     app; it appears only when the person asks for the thing that needs it (`today-and-needs.md` section 2).
-18. **Needs on open are a walk-through, not rows** (revised for Jack's design direction, section 1): two or more
-    Needs start a full-window walk-through, one per page, Closing first; news (the weekly card) moves to the strip
+18. **Needs on open are a walk-through, not rows** (revised for Jack's design direction, section 1, and his
+    2026-12-18 answer): any Need opens the app in a full-window walk-through, one per page, Closing first; news (the weekly card) moves to the strip
     (`today-and-needs.md` section 2). Call it's guess is a Monday Need, by Jack's answer on the second calls page, and
     is a page of the Monday card's flow.
 19. **Experiments and letters stay sealed device files** in the first build, carried by the cutover handover; no
@@ -186,8 +207,8 @@ Both apps run against one database and one server for months. Every section resp
 - **The server is additive.** Functions deploy to production on merge. The router and specialist endpoints are new
   callables; the existing callables keep serving the frozen build unchanged until it is retired.
 - **Mixed households.** One person on the Swift app and the other on the Flutter app must not drop each other's data.
-- **Cutover.** Bundle id, the keychain item, both apps on one phone, and the day the Flutter app is retired are designed
-  in `data-sync-and-sealing.md`; the order in `build-order.md`.
+- **Cutover.** One bundle id: the new app replaces the old in place on a phone, reading its keychain item. That, and
+  the day the Flutter app is retired, are designed in `data-sync-and-sealing.md`; the order in `build-order.md`.
 
 ## 6. Proving the Swift engines equal without copying code
 
@@ -211,7 +232,7 @@ current Dart code** and checked by Swift tests. Sealing comes first: a mismatch 
 | `food-and-household.md` | Foods, nutrients, kitchen, meal plan, shopping, households, children, the meal guide |
 | `training.md` | Training's screens: setup and intake, the programme and start week, the plan, readiness, how-tos, progress, medals and owed sessions, training settings, the coach running the plan |
 | `history-and-settings.md` | History's pages (Trends views, each habit's page, the Journal, search, the year, report, export), Settings, App lock, sign-in and account, About and Diagnostics |
-| `build-order.md` | Repository and CI, test strategy, milestones to the first build on Jack's phone, kept-feature checklist, cutover |
+| `build-order.md` | The `rebuild` branch and CI, test strategy, milestones, the switch on Jack's phone, kept-feature checklist, cutover |
 
 ## 8. Rules every section follows
 

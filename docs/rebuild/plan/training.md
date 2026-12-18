@@ -130,8 +130,8 @@ longer runs; this progression is **judgement** (`evidence.md` §10.6 marks run-w
 §10.3 says no weekly progression rate was sourced). The header says so: "walking now, running from week 5".
 Whether today's table already plays Z2 in the chosen activity from week 5 is inferred from training.md's "cardio
 warm-ups stay one step of the activity"; Dan only saw weeks 3 and 4.
-**Waits on Jack:** whether the free plan gets a dated running path (a race on a date, without the coach). On the lean
-it does not: a date needs written weeks, which is the coach's job (§9); without consent the date shows on the header
+The free plan gets no dated running path (the plan's lean, approved with it on 2026-12-18; not put to Jack as its
+own call): a date needs written weeks, which is the coach's job (§9); without consent the date shows on the header
 and the table runs on.
 
 **Gym kit in the table.** Strength A/B/C keep their patterns (squat or lunge, hinge, push, pull, core; §4.4) and gain
@@ -449,13 +449,8 @@ Rows 6, 7, 8 (bounds judging), 10-13, 20-22 are `watch-and-system.md`'s and `coa
 - `themes-and-design.md`: figures, the `progress` and `moment` components, the plan's day rows.
 - `server`: the fixture loses `no_plan` for `session.add` and quick sessions; `NO_PLAN_TYPES` shrinks accordingly.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **Should the free training plan (no coach) include a dated running path, such as "a 5k on 12 March"?** Today the
-   fixed 16-week plan is walking for its first four weeks and has no race date; Dan only got a 5k plan by asking the
-   coach. Options: **(a)** the free plan names its activity and what it builds to ("running from week 5, building to
-   30 minutes of easy running"), and a race date is the coach's job; no new training content, but a person without
-   the coach consent gets no dated plan. **(b)** Write a fixed run-walk-to-5k path into the free plan, chosen when
-   the goal is "Run a 5k": more content, and the progression is judgement, since the evidence file sources no
-   beginner running rate. **Lean: (a)**, because the coach already writes dated blocks well ("it sorted me out
-   properly", Dan) and a fixed race path would be the first unsourced plan in the app. If you do nothing, (a) stands.
+None open. One question was not put to Jack on its own and stands on the lean with the plan's approval
+(2026-12-18): the free plan names its activity and what it builds to, and a race date is the coach's job. He can
+change it.

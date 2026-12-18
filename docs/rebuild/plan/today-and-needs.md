@@ -13,20 +13,38 @@ trends, account and claude for the other area maps. "needs §3" is a section of 
 Penchant follows Jack's design direction (spine section 1): one purpose per screen, generous negative space, detail
 one step away. The prototype (`prototype/index.html`, routes `#open/*` and `#today/*`) shows this section's shape.
 
-**Opening with two or more Needs** starts the **walk-through**: a full-window cover, "3 things today", with `Start`
-and a quiet "Not now"; then one Need per page, Closing first, each a flow page (`themes-and-design.md` 4a); then it
-lands on a quiet Today in the "Nothing needed" state. A Need that takes two inputs (the check-in: urge, then mood) is
-two pages under one progress step. Put off, the walk-through leaves one card on Today, "3 things today" with `Start`;
-never a list.
+**Where the app opens** (Jack, 2026-12-18, option C: the app opens in the conversation).
 
-**Opening with one Need** shows it in place on Today as one card with one primary and a quiet "Not this one". It is
-answered in the card only if it has two answers or fewer; otherwise the primary opens its page.
+- **When something is needed**, the app opens with the **walk-through** already open, so nothing is put off by
+  default: a full-window flow, one Need per page, Closing first, each a flow page (`themes-and-design.md` 4a). With
+  two or more Needs a cover says "3 things today" with `Start`; with one, its page opens directly. A Need that takes
+  two inputs (the check-in: urge, then mood) is two pages under one progress step. The last page lands in the
+  conversation.
+- **"Not now"** is on every page. It closes the walk-through and lands in the conversation, whose first card is
+  "2 things left" with `Start`, so the person can return from there. The rule for opening it again unasked: the
+  walk-through opens at launch again at the next open at least two hours later, or at the next open after a new
+  Closing Need appears, whichever is first. A Need answered elsewhere (the Watch, a notification) leaves it at once.
+- **When nothing is needed**, the app opens in the conversation. Its top line is the **status line** for today so
+  far (below). Today is one tap away in the bar.
+- **Until the conversation exists** (M1, `build-order.md`), the app opens on Today, and its walk-through is the same.
 
-**Today** then shows at most four things, top to bottom:
+**The status line.** A few words at most, computed on the phone from the store with no Claude call. It never
+praises (logging 50) and never states a finding. It is two parts, the second optional:
 
-1. **The Need slot.** The one card, or one quiet line that says what is scheduled next: "Nothing needed. A check-in
-   will come before 21:00. Session at 18:00." That line is the spine's promise: once nothing is needed, nothing the
-   person cares about will be missed. It never praises (logging 50).
+1. *The day so far*, the first that holds: a session done today, "Session done."; nothing logged today, "Nothing
+   logged yet."; any habit whose count today is above its usual by this hour (the median, at this hour, of the same
+   weekday over the last eight weeks; the plain comparison Jack allowed on 2026-12-17), "<Habit> above usual.";
+   otherwise "On your usual."
+2. *What is next today*, the soonest scheduled moment still ahead (a session, a check-in window, a planned meal),
+   as "Session at 18:00." or "Check-in before 21:00."; absent when nothing is scheduled.
+
+Examples: "Nothing logged yet. Session at 18:00." "On your usual." "Wine above usual. Check-in before 21:00."
+"Session done." The same line shows in Today's Need slot when nothing is needed, on the Watch's Today glance and in
+the "Next on your list" widget.
+
+**Today** shows at most four things, top to bottom:
+
+1. **The Need slot.** "2 things left" with `Start` while a walk-through is put off, or the status line. Never a list.
 2. **The Day Dial.** A tap opens **The day** (section 4).
 3. **The habit rows.** Full-width: mark, name, the day's count, +1. No tile grid, sparkline or unit text.
 4. **The strip.** At most one line, the most useful fact today, shown only when no Need card is. It asks nothing.
@@ -45,10 +63,11 @@ These three screens are fixtures for the engine's tests. Each uses only what the
 
 | Part | Shows |
 | --- | --- |
-| Need slot | One card in place: "Log your first one." with `+1 Coffee` primary and the Log chooser one tap away. Nothing else: no key, no Health, no check-in offer, no training prompt (logging 3, logging 45; [zoe](../../uat/2026-12-17/zoe.md)). |
+| Walk-through | One page, open at launch: "Log your first one." with `+1 Coffee` primary and the Log chooser one tap away. Nothing else: no key, no Health, no check-in offer, no training prompt (logging 3, logging 45; [zoe](../../uat/2026-12-17/zoe.md)). |
 | Strip | Absent: nothing is logged, so there is nothing to count yet. |
-| The day | The dial, empty, its hand at 07:00, with the kept words "A clear day so far" (logging 17). Two habit rows at 0, each with a +1. |
-| Bar | Today, History, the coach bar, Log. No Training or Food tab. |
+| The conversation | Where the page lands: the status line "Nothing logged yet." |
+| The day | On Today: the dial, empty, its hand at 07:00, with the kept words "A clear day so far" (logging 17). Two habit rows at 0, each with a +1. |
+| Bar | Coach, Today, History, and the Log button. No Training or Food tab. |
 
 The one consent was asked in first run (`logging-and-inputs.md` section 1a), so nothing else is asked on day 1. A
 person who chose "Not now" there is not asked again by Today (decision 17).
@@ -64,15 +83,15 @@ past nights. Recovery key not yet saved.
 
 | Part | Shows |
 | --- | --- |
-| Walk-through | Cover "2 things today", then 1. "How do you feel this morning?", the plan's answers as one-tap choices (asked 12 to 48 hours after a session). 2. "Save your recovery key. It is the only way back in if you lose this phone." with `Save it` and `Later` (shown from 7 days after the first entry). Lands on "Nothing needed. Session at 18:00." |
+| Walk-through | Cover "2 things today", then 1. "How do you feel this morning?", the plan's answers as one-tap choices (asked 12 to 48 hours after a session). 2. "Save your recovery key. It is the only way back in if you lose this phone." with `Save it` and `Later` (shown from 7 days after the first entry). Lands in the conversation on "Nothing logged yet. Session at 18:00." |
 | Strip | "Last night: sleeping heart rate 4 above your usual." Possible on day 10 only because Health already holds 14 of the last 28 nights. Without that history: "Patterns need 14 days with a check-in. You have 6.", a count against a threshold, never a finding (rule 11). |
 | Today | The dial with the session marked in ink on the rim at 18:00, and the habit rows. |
 
 Not on this screen, and why: no check-in row, because the window opens at 09:00 and a check-in is a Need only inside
 its 60 minutes; no heavy-day question, because that test needs a habit 30 days old and 10 use days (needs §1). No
 session page: a session timed later today is the "next" line and its mark on the dial, and becomes a Need (a card with
-`Start`) only from an hour before its time; it replaces the old Start, Mark done, Not today row at 07:00. **Waits on
-Jack:** whether a session later today belongs in the morning walk-through (the lean: no, it is the "next" line). The prototype's clock is 09:12; at 07:00 this fixture holds the two pages above.
+`Start`) only from an hour before its time; it replaces the old Start, Mark done, Not today row at 07:00. A session
+later today stays out of the morning walk-through (the plan's lean, approved with it on 2026-12-18). The prototype's clock is 09:12; at 07:00 this fixture holds the two pages above.
 
 **Day 100, a Monday.** Habits, Training, Food. Coach consent given. Sunday was a heavy day.
 
@@ -99,7 +118,8 @@ func needs(store: StoreSnapshot, models: ModelOutputs, state: NeedState,
 struct NeedsResult {
     var needs: [Need]                    // ordered, complete; surfaces cut it, never reorder it
     var strip: StripLine?                // at most one
-    var nextUp: [ScheduledMoment]        // for the "Nothing needed" line
+    var nextUp: [ScheduledMoment]        // the status line's second part
+    var statusLine: String               // section 1; phone-only, no Claude
     var notifications: [PlannedNotice]   // the whole plan for the next 7 days
 }
 
@@ -157,7 +177,7 @@ missed, and how soon", taken from the "Lost if missed" column of `what-the-app-n
 **The walk-through holds every Closing Need and up to three in all**; the rest wait for the next open or for "N
 more" on its last page (one tap, the same pages). A Closing Need is never cut, because its answer is lost within the
 hour (in practice at most two at once, a check-in and "Still there?"; inferred). Today itself never lists Needs: it
-shows the walk-through's card, one Need's card, or "Nothing needed". The journal key waiting on a new device is a
+shows the put-off walk-through's card or the status line. The journal key waiting on a new device is a
 full-screen gate before any of this.
 Only things the app needs in order to work, or the person scheduled, are Needs; news (the weekly card, the year, a
 new finding) is the strip's.
@@ -287,26 +307,25 @@ away. It is pushed inside Today, so the bar stays live.
 
 ### The bar
 
-One bar on every place: up to four tabs, then the coach bar and the Log button above them.
+One bar on every place: up to five tabs, and the Log button above them.
 
+- **Coach**: everyone, first in the bar. It is the conversation, and the place the app opens on (section 1).
 - **Today** and **History**: everyone.
 - **Training** and **Food**: only people who chose them.
-- **The coach bar**: a one-line field, "Ask or tell your coach", always above the tabs.
-- **Log**: one round button at the bar's trailing edge; it opens the full-window Log chooser
-  (`logging-and-inputs.md` section 1).
+- **Log**: one round button at the bar's trailing edge on every place but Coach, where the composer carries it; it
+  opens the full-window Log chooser (`logging-and-inputs.md` section 1).
 
-A person with habits only has two tabs, and never sees a training or food surface they did not ask for (rule 4;
+A person with habits only has three tabs, and never sees a training or food surface they did not ask for (rule 4;
 [zoe](../../uat/2026-12-17/zoe.md)). Areas are added from Settings or by asking the coach, and the tab appears then.
 
-**Where the Coach sits waits on Jack** (new question 1 below holds the three options the prototype shows). The
-lean, designed here: the Coach is not a tab. Tapping the coach field raises the conversation over wherever
-the person is, keeping that place underneath, with a close chevron. Its composer carries Log and "type or say it". A
-card's link closes the conversation and opens the named route (UAT theme 2; trends 1).
+**The coach sits first and opens the app** (Jack, 2026-12-18, option C). The conversation's composer carries Log and
+"type or say it". A card's link opens the named route in its place, and the Coach tab returns to the thread where it
+was (UAT theme 2; trends 1).
 
 **How it is built.** One custom bar in every theme, drawn by the design system (`themes-and-design.md`), over a
 plain `TabView` whose own bar is hidden (spine 3a, decision 10). It does not use the iOS 26 tab view bottom accessory,
 which Apple's developer forums report misbehaving across 26.0 and 26.1 (visibility that cannot be controlled, an
-empty gap when hidden). The bar is still seen working on Jack's iPhone before anything is built on it (rule 10).
+empty gap when hidden). The bar is still seen working on a device before anything is built on it (rule 10).
 
 ### Flows and pages
 
@@ -319,14 +338,15 @@ empty gap when hidden). The bar is still seen working on Jack's iPhone before an
 - **Every destination is a route constant**: each place, a day, a habit page, a finding, a session, a Need, a
   Settings row. Screens, coach cards, notifications, widgets and Siri all open routes; copy that names a place uses
   the same constant (rule 6).
-- **A running session is not in the view tree** (rule 8). While one runs, the coach bar shows its step and clock at
-  the leading edge; a tap opens the player. No route, notification tap or intent can end it; a test opens every route
+- **A running session is not in the view tree** (rule 8). While one runs, the bar shows its step and clock above
+  the tabs; a tap opens the player. No route, notification tap or intent can end it; a test opens every route
   during a session and checks the session is intact. The session's state is `watch-and-system.md`'s.
 
 ### How the places nest
 
 | Place | Root | Inside |
 | --- | --- | --- |
+| Coach | The conversation, the status line or the put-off walk-through's card at its top | The walk-through; a card's flow |
 | Today | The Need slot, the dial, habit rows, the strip | The day; a habit's page; a Need's flow; the walk-through |
 | History | Trends, one habit at a time, then rows: Patterns, Journal (search at its top, trends 24), Look back, Report and export | Each habit's page; a finding; an experiment; a day opened from a chart; the year and the Letter |
 | Training | This week's plan | The player; progress; a session's record; the profile |
@@ -346,7 +366,7 @@ moment. Everything else waits in Needs for the next open.
 
 | Notification | Why it cannot wait | On when | Time | Daily limit |
 | --- | --- | --- | --- | --- |
-| The check-in ("Any urge right now?", then a feeling) | A fair sample needs moments the person did not pick; the answer counts for 60 minutes | The person accepted "Start check-ins" | Random moments in their window (default 09:00 to 21:00) | Off, 1 or 3, their choice; default 3 |
+| The check-in ("Any urge right now?", then a feeling) | A fair sample needs moments the person did not pick; the answer counts for 60 minutes | The person accepted "Start check-ins" | Random moments in their window (default 09:00 to 21:00) | Off, 1 or 3; starts at 1, rising to 3 only when a pattern needs it and the person agrees |
 | The coach's check-in | The person and the coach agreed the moment | The person asked the coach, or agreed in a confirm card | The agreed time, outside quiet hours | 1 a day, 3 pending; outside the check-in budget, never within 30 minutes of a random moment |
 | Session time | The session has a time | The person said yes when the first one was due | Their training time | 1 per session |
 | Next-morning check | Unanswered counts as fine, so a bad morning is lost to the plan for good | Training on; off with one switch | 09:00 the morning after a done session | 1 |
@@ -372,8 +392,10 @@ guests) and the evening "Anything to add to today?" reminder (Jack, 2026-12-17: 
   question", not the question.
 - **No sound, ever, and none marked Time Sensitive.** All are delivered at the ordinary (`active`) level, as the
   session alerts are today, so a Focus or a scheduled summary may hold them. No capability is added.
-- **Actions open the app.** A notification's buttons bring Penchant to the front on that Need with its answer ready;
-  nothing is written in the background, because the journal key is not available there today (seam assumed).
+- **Check-ins are answered where they arrive** (Jack, 2026-12-18: Lock Screen and Watch answers allowed, both). A
+  check-in's buttons answer it from the Lock Screen or the Watch without opening the app, sealed at once with the
+  key, once M0's background key probe passes (`data-sync-and-sealing.md` section 4). Every other notification's
+  buttons bring Penchant to the front on that Need with its answer ready.
 - **Permission is asked once, at the first yes.** Never at launch or in set-up (training 1). If refused, nothing is
   scheduled, nothing is recorded as unanswered, the Needs still appear on open, and one row says reminders are off
   with a link to iPhone Settings.
@@ -429,9 +451,8 @@ The current app lets check-ins alone take 32 (`lib/reminder/check_ins.dart:24`);
 Before this is called done, each notification is seen arriving on Jack's iPhone and Watch, tapped, and answered from
 its buttons, and the run is recorded (rule 10; the debt item on notification taps and actions).
 
-**Waits on Jack:** the daily ceiling and the default check-in pace (collected question 24). On the lean the ceiling
-falls to 4 and accepting check-ins starts at once a day, rising to three only when a model says it needs them and the
-person agrees.
+**Decided (Jack, 2026-12-18):** a ceiling of 6 a day; check-ins start once a day, rising to three only when a pattern
+needs them and the person agrees.
 
 Training has no standing score (Jack, 2026-12-17), so an owed-session row says only "Owed" and offers its two
 answers, never a cost.
@@ -495,8 +516,8 @@ with Needs for the first second:
   answers included, plus a put-away action that writes `NeedState` (`need.putAway`, now a catalogue row). The Needs card reuses Today's row component.
 - **The store** (`data-sync-and-sealing.md`): a typed snapshot the engine reads synchronously; a sealed device file
   for `NeedState`; refused writes listed as records; a withdrawn prompt writes nothing to the server, and the
-  phone's sealed prompt file keeps each prompt's drawn moment, odds and state (spine 3a, decision 3); the journal key is not available to background notification actions, as today.
-  On a phone with both apps, the person switches the frozen app's reminders off; the Swift app cannot remove them.
+  phone's sealed prompt file keeps each prompt's drawn moment, odds and state (spine 3a, decision 3); the journal key is readable by a check-in's background action after first unlock, once M0's probe passes.
+  No phone holds both apps; the handover cancels the old app's pending notifications.
 - **Models** (`insights-and-models.md`): `ModelOutputs` carries the heavy-day verdict, last night, new findings, the
   plain comparison, body load at bedtime and each model's threshold and progress. It confirms or replaces two rules
   of mine: what counts as a gap yesterday. The late-night window to 05:00 ("last night") is the engine DayModel's rule
@@ -514,23 +535,8 @@ with Needs for the first second:
 - **The spine.** Not broken, with one reading to confirm: the spine counts Settings as a place; here it is a page
   opened from Today, not a tab. A grep of the other section files found no conflicting bar or push design.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **Where should the conversation sit?** Today the Coach is one tab of four and reads as a training page; eight
-   testers were unsure it was the place to ask about habits or food. The prototype shows three ways (its coach
-   switch). Option A: a one-line "Ask or tell your coach" field and Log sit above four tabs; the conversation rises
-   over the place with a close chevron. Costs a strip of height everywhere and a bar of our own, proven on your phone
-   first. Option B: a Coach tab makes five tabs, Log floats above the bar. Simple and certain, but the coach is one of
-   several equals again. Option C: the app opens on Coach, the first of five tabs, with the Needs card first in the
-   thread (Start runs the same walk-through) and Log in the composer. The coach becomes the front door outright, and
-   Today is one tab along. In B and C a person who chose Training and Food sees five tabs. Lean: A, with B as the
-   fallback if the field fails on a device. If you do nothing: A is designed.
-2. **May a check-in break through a Focus?** A check-in's answer counts for 60 minutes. If your phone is in a Focus
-   or holds notifications for a summary, an ordinary notification arrives late and that sample is lost. Option A:
-   ordinary delivery; some check-ins are missed, and Penchant never overrides your Focus. Option B: mark check-ins
-   Time Sensitive; more are answered in time, but Penchant interrupts a Focus up to three times a day, and iOS will
-   periodically ask whether you still want that. Lean: A. Nothing else in the app would use B. If you do nothing: A.
-3. **Should Penchant ever put a number on its app icon?** Today the Coach tab carries a count that one tester could
-   clear only by saying yes to something he did not have. Option A: no badge on the icon at all; a dot on the Today
-   tab only while something is about to expire. Option B: the icon shows the number of expiring items; more pull to
-   open, and a red number on a habit journal. Lean: A. If you do nothing: A.
+None open. Decided on 2026-12-18 (Jack): the app opens in the conversation (option C), with the walk-through open at
+launch when something is needed; check-ins never break through a Focus; no number on the app icon, a dot on Today
+only while something is about to expire.

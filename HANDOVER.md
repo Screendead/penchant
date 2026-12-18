@@ -1,6 +1,6 @@
 # Handover — Penchant
 
-*Updated 2026-12-17. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
+*Updated 2026-12-18. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
 Everything this file held before 2026-12-16 (every round's calls, Claude's as-built defaults, measurements, device
 notes) is in `docs/history/handover-to-2026-12-16.md`, unchanged.*
 
@@ -17,7 +17,10 @@ their best and most accessible form, not a port. The app comes to the user: open
 today, to tick off; notifications only for what matters (such as check-ins the models need). The coach broadens into
 the main way to use the whole app, with rich UI in its messages; the ordinary UI stays as the free, fast alternative.
 What stays: the database, the Watch connection, the useful data inputs, the Terminal and Neon themes. **Nothing goes
-into the new app until the whole plan is written and Jack has approved it.** Groundwork: `docs/rebuild/README.md`.
+into the new app until the whole plan is written and Jack has approved it.** He approved it with changes on
+2026-12-18: `docs/rebuild/plan/` (start at `README.md`; the order is `build-order.md`). The new app is built in this
+repository on the long-lived `rebuild` branch, Flutter code deleted there, the app at the root; PRs go into `rebuild`,
+server changes (rules, indexes, functions) to `master` first, and `rebuild` merges into `master` at the switch.
 
 ## How to use this file
 
@@ -38,12 +41,10 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
   2026-12-17.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
-- Rebuild planning (The goal, above). Jack answered the five first calls on 2026-12-17, all as recommended: the
-  current app is frozen; the coach sees everything after one consent; one coach does every Claude feature (Jack: "an
-  initial Haiku/Sonnet routing call to different endpoints that provide specialised prompts", models and effort per
-  endpoint); the phone answers routine chat, Claude the open-ended; the first build is iPhone and Watch, iOS 26 and
-  later. The feature map (`docs/rebuild/feature-map/`) is merged; its own questions are on the second page (Waiting
-  on Jack). The full plan is item 0.
+- Rebuild: the plan is approved (2026-12-18) and the groundwork has started (Next, items 0a to 0c). Jack's answers
+  on all three pages are applied in `docs/rebuild/plan/`. The two phones (Jack's and the second person's) keep the
+  frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
+  place, and never before logging works. Until then Jack sees Simulator clips and the browser prototype.
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
@@ -51,13 +52,17 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 
 ## Next
 
-**The current app is frozen (Jack, 2026-12-17, "Freeze it"): fixes for things that break on the phones, and
-installs, only.** Start no item below except 0, 1 and 9, and no `tech-debt/` work. The cloud lead takes none of them.
-The items stay as input to the rebuild plan.
+**The current app is frozen (Jack, 2026-12-17, "Freeze it"; 2026-12-18: no last release either): fixes for things
+that break on the phones, and installs, only.** Start no item below except 0a to 0c, 1 and 9, and no `tech-debt/`
+work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
-0. **Write the rebuild plan** [local], under `docs/rebuild/plan/`: the first screen, the coach (router and
-   specialist endpoints, message kit, parity with the UI), logging, notifications, navigation, themes, Watch,
-   data and server, build order; then a mock-up page for Jack. No Swift code until he approves it.
+0a. **Known-answer vectors** [local], a PR to `master`: the Dart generators in `tools/rebuild/` and the twelve sets
+    under `fixtures/` (`docs/rebuild/plan/data-sync-and-sealing.md` section 6). The first PR of the rebuild.
+0b. **The `rebuild` branch skeleton and CI** [local]: Flutter code deleted, the Swift packages and the three thin
+    targets at the root, `swift-checks.yml`, `swift-after-merge.yml` and `swift-calibration.yml`, a `CLAUDE.md` for
+    the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
+0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade (the Swift app reads the old app's
+    keychain item for the journal key), then the rest of `build-order.md` M0; a result page with a clip each.
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -107,17 +112,21 @@ comparison lines; self-logged moods counted, adjusted; Clean day saved; weekly w
 standing number dropped (streaks, owed sessions, medals kept); food spend kept small; a year letter; the export's columns renamed "habit" in the new app; the orphan clean-up kept
 dry.
 
-Rebuild, third page, "the plan": https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3mo (answers in its database,
-collection `answers`), with the clickable prototype at https://claude.ai/artifact/FTvipkYWu9TMo7niG7QRKr (source
-`docs/rebuild/plan/prototype/index.html`). Ids: `direction-1` (no recommendation), `coach-1` (recommended: open in
-the conversation, against the plan text's field-above-the-bar lean), `cuts-1` (`docs/rebuild/plan/cut-list.md`),
-`allowance-1`, `warm-1`, `ceiling-1`, `pace-1`, `lockscreen-1`, `appid-1`, `switch-1`, `lastrelease-1`, `first-1`,
-`patterns-1`, `leans-1`, `approve-1`. On approval, item 0 moves on to the groundwork (known-answer vectors, the
-`swift/` skeleton, seven device checks: `docs/rebuild/plan/build-order.md`).
+Rebuild, third page, "the plan" (https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3mo): Jack answered every call on
+2026-12-18; nothing from it waits. Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
+no-subtitle rule, terse coach replies, Plan your week's chips, macros and calendar blocks, a "How many glasses of
+wine?" line with draggable handles, fuller mood words, the Needs walk-through open at launch with "Not now", a status
+line in place of "Nothing needed."); the app opens in the conversation (C); the cut list with changes (the label
+reader stays, streamlined; nutrition goals stay); about a hundred messages a day; no warm server; 6 notifications a
+day; check-ins once a day, rising when a pattern needs it; Lock Screen and Watch answers allowed; no second app id;
+the phone switches as soon as the new app covers what Jack uses, never before logging works; no last release; the
+coach and the Watch in one build after logging; patterns wait for the new model; Comic Code in every build he makes;
+no recovery key ever revoked; the other leans as written; the plan approved, built on `rebuild` in this repository.
 
 **Design direction (Jack, 2026-12-17):** full-screen cards and windows; several steps become a full-window multi-page
 form; each screen quiet, with negative space ("Focused and intentional is the name of the game"). Before building,
 cheap clickable placeholders in the browser show the UI's shape for his feedback (`docs/rebuild/plan/prototype/`).
+2026-12-18: no subtitles unless truly needed.
 
 Pitched on the second rebuild page as `orphans-1`:
 

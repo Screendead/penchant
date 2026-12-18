@@ -1,8 +1,8 @@
 # Actions and the message kit
 
 Owner of seam 1 (actions) and of the message kit: every change the app can make, and every card a coach reply can
-show. Follows `README.md` (the spine). Claude's design, not a decision; where an open question would change it, a line
-starting **Waits on Jack:** says which.
+show. Follows `README.md` (the spine). Approved by Jack with the plan on 2026-12-18, his changes
+applied.
 
 ## 1. What the person sees
 
@@ -115,7 +115,7 @@ page.
 4. **Server equality.** The server runs `actions.fixture.json` against the stateless checks; the phone runs it
    against both kinds of check. This is the current fixture mechanism, extended.
 5. **Plan check, before any Swift.** A script over `docs/rebuild/plan/*.md` finds every backticked id of the form
-   `area.verb` and fails on one that is not a catalogue row (conditional rows under a **Waits on Jack** included), an
+   `area.verb` and fails on one that is not a catalogue row (conditional rows included), an
    alias, a coach-only record, a part name, an intake id, a query id, an ability variant (`talk.train`) or a stored
    field path (`coachState.verdicts`); once Swift exists the registry test takes over. Run once in the review pass:
    every action id in the twelve files resolves.
@@ -385,7 +385,7 @@ What the server returns from the Claude tier, what the phone tier builds, and wh
 | `note` | `noteRef` | A quote of the note with its day; **Open note** | Quote trait | Edited → live text; deleted → "Note deleted" |
 | `day` | `day` | A small Day Dial of that day; tap opens it | The dial's existing summary | Live |
 | `moment` | `kind` (medal, year card, week card), `id` | The medal or card as on its own page, with the theme's moment motion (section 5.3; reduce motion: fade) | Label states the medal or week plainly, no praise words | Live; never removed |
-| `needs` | none (always today's list from the Needs engine) | One card: "3 things today" and **Start**, which runs Today's walk-through; one Need shows as Today's single Need card; "Nothing needed" when empty | As Today's Need slot | Live; a Need answered anywhere clears here |
+| `needs` | none (always today's list from the Needs engine) | One card: "3 things today" and **Start**, which runs the walk-through; at the top of the thread it is "2 things left" after "Not now"; when empty, the status line (`today-and-needs.md` section 1) | As Today's Need slot | Live; a Need answered anywhere clears here |
 | `list` | `kind` (shopping, kitchen), optional filter | Tickable lines bound to the shopping and kitchen actions; **Add** field at the foot | Each line a toggle | Live; ticks write through the actions, with Undo |
 | `photo` | `photoLocalId` or a meal or shelf photo ref | The image, tap to full screen | Label from the record ("Dinner photo, Tuesday") | Photo gone → "Photo removed" |
 | `session` | none (the running session) | The player's controls in small: step, time, **Pause**, **Next**, **Done** | As the player | Ends with the session → becomes its summary |
@@ -559,10 +559,7 @@ so before Send ("Covers 14 March to today").
   dispatcher.
 - `food-and-household.md`: the meal-plan checks and children's rules behind `mealPlan.set`.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **When the coach (Claude, not the phone) proposes a change to your plan or your entries, should it apply at once
-   with Undo, or wait for your tap?** Today it applies at once with Undo, and Zoe liked seeing the card. Waiting for a
-   tap is safer, but adds a tap to every change. **Lean:** single, reversible changes (a log, a move, a tick) apply at
-   once with Undo. Anything that edits or deletes what you made, changes a setting, or touches many records waits for
-   your tap. That is the design above, so if you do nothing it stands.
+None open. Decided on the lean (Jack, 2026-12-18): a single reversible change Claude proposes applies at once with
+Undo; anything that edits or deletes what the person made, changes a setting or touches many records waits for a tap.

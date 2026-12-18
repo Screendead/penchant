@@ -152,8 +152,8 @@ the saved-food debt item.
   strength and any text are never in it: their intents are foreground (they open the app), as the frozen app's
   notification actions are. The outbox itself is file protection `completeUntilFirstUserAuthentication`, matching the
   key, and a handoff line is moved into it only once the key is ready.
-  **Waits on Jack:** whether a check-in may be answered from the Lock Screen or Watch without opening the app. A yes
-  adds check-in answers to the background path only after the probe passes, sealed at once with the key, never via
+  **Decided (Jack, 2026-12-18):** a check-in may be answered from the Lock Screen or the Watch without opening the
+  app. Check-in answers join the background path once the M0 probe passes, sealed at once with the key, never via
   the handoff file.
 - **Sign-out** confirms first, waits up to 5 seconds for the queue, warns by count if changes would be lost, then
   ends Firestore, clears its cache and deletes the outbox and every sealed device file (account 5).
@@ -199,25 +199,26 @@ collection table, never built at a call site.
   looks for journal-key items of other uids in the keychain. If one exists, the sign-in page says "This sign-in opens
   a new, empty journal. Your journal on this phone belongs to another sign-in." and offers to go back, before
   anything is created (account 1).
-- **Revoking a recovery key** (rule 12) is overruled for the first build. Real revocation means a new journal key and
-  resealing every document, and a Flutter client that wrote offline under the old key during that would leave
-  documents nobody can open. Until the Flutter app is retired, "New recovery key" re-wraps as today and says so
-  plainly: the old key no longer opens the account from the server, but still opens any backup file saved with it.
+- **No recovery key is ever revoked** (Jack, 2026-12-18: "I am EXTREMELY WARY about the idea of locking out old
+  recovery keys!"). This departs from rule 12's revocation idea, here and after retirement. "New recovery key" does
+  exactly what it does today: it re-wraps the same journal key under the new recovery key and replaces the server's
+  key record, so the old recovery key no longer opens the account from the server, but still opens any backup file
+  saved with it, and nothing on the server is resealed. The app says so plainly.
 
 ## 6. Known-answer vectors
 
 Contract open question 1: yes, and before any store code. No Dart is copied; the Dart code is run.
 
-**How they are made.** One Dart test file in the Flutter tree (a test, so the frozen app's shipped code does not
+**How they are made.** One Dart test file in the Flutter tree on `master` (a test, so the frozen app's shipped code does not
 change) calls the real `Sealer`, `JournalKey`, `RecoveryKey`, `keyIDOf`, the household key functions, `BackupFile`
 and restore's id function with keys from seeded generators, and writes JSON files to a directory named by a
-`--dart-define`, as the render test does. The files are committed with the Swift package's tests. The Dart sealer
+`--dart-define`, as the render test does. The files are committed under `fixtures/` on `master`, and the `rebuild` branch gets them by merging `master`. The Dart sealer
 draws its nonce from a secure generator that cannot be seeded, so each vector records the envelope it produced; the
 nonce is bytes 1 to 12.
 
 **How Swift proves equality.** For each vector the Swift test (a) opens the envelope and compares the plaintext
 bytes, and (b) seals the same plaintext with the recorded nonce and compares every byte. (b) pins layout, padding
-and associated data exactly. In the other direction the Swift tests write envelopes that are committed as fixtures,
+and associated data exactly. In the other direction the Swift tests write envelopes that a small PR commits to `master`'s `fixtures/swift/`,
 and a Dart test in `checks.yml` opens them with the Flutter code. A second Dart test opens the committed vectors, so
 a drift in either tree fails CI.
 
@@ -275,8 +276,10 @@ and is kept by the Swift app.
   that their own copy of the kitchen could not be made.
 - **Raising the level** happens once, on retirement day (section 9).
 
-**Waits on Jack:** whether the frozen Flutter app may get one small compatibility release (new question 1). Without
-it nothing can stop an old install writing after retirement; with it the old app reads the level and goes read-only.
+**No last release of the frozen app** (Jack, 2026-12-18: the freeze holds). Nothing can stop an old install writing
+level 1 shapes, on the Mac or on a phone not yet switched, until it is replaced; the Swift app tolerates them (unknown
+keys kept, the two-client test). Its "Delete account" leaves the Swift app's new sealed records behind, and the
+orphan job stays dry, so deleting an account is done from the Swift app.
 
 ## 8. New fields and collections: the checklist
 
@@ -331,23 +334,14 @@ file and the lost-visit debt item vanishes; the frozen app's own visits file is 
 
 ## 9. Coexistence and cutover
 
-**During the build: both apps on one phone.** Two apps cannot share a bundle id on one device, so the Swift app is
-developed under a second id beside `com.screendead.penchant`, on the same team, with:
-
-- its own registration as an iOS app in the same Firebase project (the client identifiers are public by design);
-- its own App Group, URL scheme and Watch app id, so the two apps' log queues and widgets never mix;
-- its own sign-in. Sign in with Apple gives the same account, since the Apple identifier is per team (inferred);
-- **the same journal key.** The frozen iOS app declares no keychain groups (`ios/Runner/Runner.entitlements`), so
-  by Apple's rules its key item sits in its app-id group. The development app lists that group in its Keychain
-  Sharing entitlement and reads the item, never writing it. Whether an app may name another app's app-id group this
-  way is inferred from Apple's rule that groups are team-prefixed strings; it is the first device check of the first
-  milestone (rule 10). If it is refused, the recovery key is typed once and kept in a this-device item of the
-  development app's own.
-- Both apps then talk to one account at once. That is the mixed-client case of section 7 and is safe at level 1.
-  Reminders and Health writes would double; on that phone the old app's are switched off (`today-and-needs.md`).
-
-**Waits on Jack:** whether the Swift app may run under a second bundle id during the build (new question 2). If not,
-the phone holds one app at a time and each try of the new one replaces the old.
+**During the build: one app per phone.** There is no second app id (Jack, 2026-12-18). The Swift app is the same
+app, `com.screendead.penchant` on the same team, and installing it on a phone replaces the frozen app in place. So
+until a phone switches, the Swift app runs only on the Simulator and on test installs, against the emulators or a
+test account. The first M0 probe is the in-place upgrade rehearsal on a copy of the old build: the Swift app reads
+the old app's keychain item for the journal key with nothing typed. The frozen iOS app declares no keychain groups
+(`ios/Runner/Runner.entitlements`), so by Apple's rules its key item sits in its app-id group, which the Swift app
+shares by having the same app id. Until a phone switches, the old app on it and on the Mac still talk to the same
+account as any test install signed into it: the mixed-client case of section 7, safe at level 1.
 
 **Cutover on a phone.** The Swift app ships under `com.screendead.penchant`, same team, with a higher build number,
 and installs over the Flutter app as an update. It inherits, with nothing typed:
@@ -371,7 +365,8 @@ code that reads a Dart-defined device format.
 preferences stay, and the keychain item is never changed. Going back is reinstalling the last Flutter build, which
 finds its key, its files and the same server data; only what lives in the new collections is out of its sight.
 
-**Who moves when.** Jack's phone first, in place, once the Swift app passes the kept-feature checklist in `build-order.md`.
+**Who moves when.** Jack's phone first, in place, as soon as the Swift app covers what he uses, and never before
+logging works (Jack, 2026-12-18; `build-order.md` section 8).
 The second person's phone and Watch stay on the Flutter app until the Swift app covers what they use, then update in
 place the same way. The Mac keeps the Flutter app until a Swift Mac build exists (decision 5), so **the frozen app
 outlives the phone cutover**, and any account still opened on the Mac stays at level 1.
@@ -381,8 +376,9 @@ outlives the phone cutover**, and any account still opened on the Mac stays at l
 answers into `accountState`, and from then on allow new keys in old envelopes, new `loggedVia` values and a
 `coachState` above `v` 6. In a household both members must be there before shared shelves change shape.
 
-**Waits on Jack:** how long the Mac keeps the Flutter app (new question 3). The design costs little at level 1
-because new data lives in new collections; a longer wait only delays the three things in the paragraph above.
+**Decided (on the lean, Jack, 2026-12-18):** the Mac keeps the Flutter app until a Swift Mac build exists. The design
+costs little at level 1 because new data lives in new collections; the wait delays only sealing the last legacy
+plaintext and any change to the coach's stored plan format.
 
 ## 10. Backup, restore, export and erase
 
@@ -459,14 +455,14 @@ existing refusals of anonymous callers stay unchanged, since the frozen app stil
 - **Rules satisfied:** 1 (collection table, one store), 2 (ids, declared deletes), 3 (actions are the only writers),
   4 (profile outside training), 5 (no collection without its reader), 6 (a code and words per refusal), 7 (outbox,
   kill test, streamed export), 9 (unknown keys kept, contract level), 10 (device checks in sections 4 and 9), 12
-  (second-account warning, leave without a key; revocation overruled until retirement, section 5).
+  (second-account warning, leave without a key; revocation departed from for good, section 5).
 
 ## 13. Answers to the contract's open questions
 
 1. **Vectors first?** Yes: section 6, before any store code, kept in CI in both directions.
 2. **Keep unknown keys on every reseal?** Yes, in every collection, enum values included (section 2).
-3. **Same bundle id, team and keychain item?** Yes at cutover, so phones find their key with nothing typed. During
-   the build a second id reads the same item through its access group (section 9; inferred until the device check).
+3. **Same bundle id, team and keychain item?** Yes, in every build, so a phone finds its key with nothing typed.
+   There is no second id (section 9; inferred until the in-place rehearsal, M0's first probe).
 4. **Legacy plaintext.** Readable for as long as the frozen app runs. The Swift app runs the same paged seal-in-place
    step and seals any legacy document it edits, in that write. Content too long to seal stays plaintext until edited
    to fit. What remains is sealed on retirement day.
@@ -481,11 +477,9 @@ existing refusals of anonymous callers stay unchanged, since the frozen app stil
 - `coach-kit-and-actions.md`: every write arrives as an action declaring its undo, its refusal words and whether it
   can be re-applied after a `rev` conflict. Keys, sign-out, erase and restore are on the UI-only list.
 - `today-and-needs.md`: the recovery-key, backup, refused-changes, "Update Penchant" and verify-email Needs read
-  `KeyState`, `SyncState` and `accountState`. It turns off doubled reminders while two apps share a phone and
-  reschedules after the handover.
+  `KeyState`, `SyncState` and `accountState`. It reschedules after the handover.
 - `coach-brain.md`: the consent is one synced record per account on `accountState`, its version and areas in
   plaintext so the server can refuse an unticked area, written only by the owner, never restored from a backup. Coach memory beyond training fits `coachState` `v` 6 or takes a new collection by section 8's pattern.
-  New callables accept the second bundle id's App Check registration.
 - `logging-and-inputs.md`: only the eight existing `loggedVia` names at level 1; day keys and `measureOf` come from
   the store.
 - `watch-and-system.md`: owns the snapshot and the request shape; this section owns the App Group handoff file. A
@@ -499,33 +493,11 @@ existing refusals of anonymous callers stay unchanged, since the frozen app stil
   delete all of them; a test lists the folder.
 - `food-and-household.md`: owns shelf content and the pairing pages; this section owns keys, wraps, invites, `rev`
   writes and the level in the summary.
-- `build-order.md`: the vectors PR merges first; the kill test, the keychain read and the in-place upgrade rehearsal
-  are first-milestone device checks; section 8's rules reach production only through CI on merge.
+- `build-order.md`: the vectors PR merges first, to `master`; the in-place upgrade rehearsal (the keychain read) and
+  the kill test are M0 probes; section 8's rules reach production only through CI on merge.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **May the frozen Flutter app get one small compatibility release?** Today nothing can make an old install stop
-   writing in the old shapes, and its "Delete account" would leave the Swift app's new sealed records (date markers,
-   clean days) on the server. One release with no visible change would read a level number on the account and go
-   read-only with "Update Penchant" once the account has moved on, and would include the new collections when it
-   deletes an account. Cost: one change against the freeze, a few dozen lines, installed on the Mac and the second
-   person's phone. Without it, retirement depends on removing the old app from every device by hand, and deleting
-   an account must be done from the Swift app. **Lean: yes**, as the last change the old app gets. If nothing is
-   decided, the design proceeds without it.
-2. **May the Swift app run under a second bundle id beside the old app while it is built?** One phone cannot hold
-   two apps with the same id. A second id lets both sit on Jack's phone against the same account for months, so the
-   new app gets daily use before it replaces anything. It needs a second iOS app registered in the Firebase project
-   and a second provisioning profile, both made by Jack. At cutover the Swift app takes the real id and updates the
-   old app in place. Without it, each try of the new app replaces the old one. **Lean: yes.** If nothing is decided,
-   device testing waits.
-3. **How long does the Mac keep the Flutter app once the phones have moved?** While any device opens the old app on
-   an account, the Swift app writes only shapes the old app understands for that account. New features are designed
-   around that, but three things wait: sealing the last old plaintext records, a true "revoke my recovery key", and
-   any change to the coach's stored plan format. Either keep the Mac app until a Swift Mac build exists, or stop
-   using it once the phone app is at parity and lose menu bar and keyboard logging until then. **Lean: keep it**,
-   and revisit only if one of the three becomes urgent.
-4. **Should "New recovery key" truly lock out the old one?** Today a new recovery key re-wraps the same journal key:
-   the old one stops opening the account but still opens any backup saved under it, and someone holding an old copy
-   of the server's key record could still use it. True revocation re-encrypts the whole journal under a new key,
-   which is unsafe while an old app can still write offline with the old key. Build it after the old app is
-   retired, or never and keep saying plainly what a new key does. **Lean: after retirement.**
+None open. Decided on 2026-12-18 (Jack): no last release of the frozen app; no second bundle id, the new app
+replaces the old in place; the Mac keeps the Flutter app until a Swift Mac build exists; no recovery key is ever
+revoked; check-ins may be answered from the Lock Screen and the Watch.

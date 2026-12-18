@@ -46,10 +46,11 @@ elsewhere opens the habit's page: its entries, history, trends, Urge and Start a
 ### 1a. First run
 
 Seven pages, no guest path (Jack, 2026-12-17): sign in (Sign in with Apple primary, "Use email instead" the quiet
-secondary), email (only on that path), what to keep (habits, training, food), first habits, the consent, choose areas
+secondary), email (only on that path), what to track (habits, training, food), add your habits, the consent, choose areas
 (only from "Choose what"), done. **The consent** is one calm page: "Yes, read what I keep" primary, "Choose what"
 secondary, "Not now" at top right. "Choose what" is its own page with every area ticked and each untickable;
-Calendar reads "busy times only". This moves the consent from "day 1, after the first log" into first run. **Waits on Jack:**
+Calendar reads "Reads busy times only, never titles. Adds the meal blocks you choose." (`food-and-household.md`
+section 6). This moves the consent from "day 1, after the first log" into first run. **Waits on Jack:**
 whether the consent is asked in first run (the lean, as the prototype shows) or after the first log. A model-sent `consent` card still starts with nothing ticked
 (`coach-kit-and-actions.md` 5.2). Nothing else is asked in first run: no check-ins, Health or key (logging 3, 45).
 
@@ -134,8 +135,12 @@ and its first entry (contract §1), so "add gum and log one" is two actions in s
 write to be acknowledged locally, then its own (inferred: the local cache serves the ownership read only after the
 habit write lands; `data-sync-and-sealing.md` confirms).
 
-**Strength and the label reader** (logging 32, Merge). One reader on the phone, for drink labels and food labels,
-used by the habit form, the amount flow and the coach. It reads with Vision on the device; nothing is kept or sent; it
+**Strength and the label reader** (logging 32, Merge; kept by Jack, 2026-12-18). One
+reader on the phone, for drink labels and food labels, used by the habit form, the amount flow, the meal flow and the
+coach. It is one full-window flow, streamlined to three steps: the camera (reads on its own once the label is steady,
+with a shutter as backup), the read result as one confirm page (strength or nutrients, Save as the one primary), and
+done, back on the page it came from with the figure filled in and an Undo. No sheet, no extra buttons on the pages it
+opens from: one "Read a label" line on each (`food-and-household.md` section 2 has the food side). It reads with Vision on the device; nothing is kept or sent; it
 never guesses a figure it did not read. When the reader fails it offers **Ask the coach to read it**; the photo is
 sent only on that tap, with the attach sheet's words ("This photo is sent to Claude to read"), never automatically. A
 meal photo goes only when the person attaches it (`coach-brain.md` section 9). An entry's own strength wins over the habit's (contract §5).
@@ -163,21 +168,37 @@ A beaten craving is the single blocker Tom hit ([tom]). The rebuild gives it its
 
 Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked is what stays optional.
 
-- **The wheel** (mood 2): one touch on seven families saves a feeling and its strength; lift to save; Undo; "+ Mixed"
-  for a second feeling; "Right now" or "Today overall"; "Can't say". Labels in plain words; first view is the wheel
-  alone, extras folded ([ines]).
-- **Vocabulary** (mood 3, Keep): the same 118 words with their ids, pleasantness and energy. **Ids are permanent once
-  sealed** (contract §2.6); a word is only ever added, never renumbered. The coach maps a spoken word to an id on the
-  phone; an unclear word ("off") gets a `question` card with the family's top three words as one-tap answers.
+- **Finding the word** (mood 2, 3; Jack, 2026-12-18: he often cannot find the category or the word he wants in the
+  rings). The seven-family rings go. In their place, a calm two-step page:
+  1. **Place yourself.** One square field, pleasant to unpleasant across, low to high energy up and down, with four
+     plain corner words (calm, content, tense, low) and nothing else. Touch where you are. "Can't say" sits under it.
+  2. **Pick the word.** The twelve words nearest the touch appear as a short list, nearest first, each one tap to
+     save. Drag the finger and the list follows. Above it, a **type to find** field searches every word and its
+     synonyms ("knackered" finds Exhausted, "meh" finds Flat), so a word is never lost behind a wrong first touch.
+  Then, as today: strength (one touch, lift to save), Undo, "+ Mixed" for a second word, "Right now" or "Today
+  overall". The touch point is not stored; only the word, as today. Twelve words at a time keeps the page quiet while
+  the whole vocabulary stays one search away.
+- **Vocabulary** (mood 3, Keep, grown). The 118 words keep their ids, pleasantness and energy. **Ids are permanent
+  once sealed** (contract §2.6): an old id keeps its meaning forever, a word is only ever added, never renumbered, and
+  a new word gets a new id. Each of the 118 already carries pleasantness and energy, so each has its place in the
+  field with no mapping table; their old family stays stored for the frozen app and old findings. New words fill the
+  field's thin areas (inferred: the low-energy pleasant and high-energy unpleasant corners, to be checked against the
+  118's spread when built) and grow the total by up to about 40. Each word, old or new, carries a synonym list for
+  the search; synonyms are never stored, only the word's id. A mood logged in Swift with a new id reads in the frozen
+  app as an unknown word (it carries unknown keys and must not drop the record; `data-sync-and-sealing.md` checks
+  that reader), so new ids are offered only once the schema gate says no phone in use runs the frozen app (inferred
+  need; to be checked against the frozen app's mood reader). The coach maps a spoken word to an id on the phone
+  through the same synonym list; an unclear word ("off") gets a `question` card with its three nearest words as
+  one-tap answers.
 - **One flow for logging and editing** (mood 11): today there are two with different word pickers. Editing opens
   the same pages on the record.
 - **About tags** use the shared tag picker (section 1). **Notes** on a mood are notes (section 8).
 - **With a habit entry** (mood 7): the amount flow's optional "How did you feel?" page links the mood to the entry by id
   (`activity`). The Feeling area of the trigger tree retires for everyone; old Feeling tags still read, as feeling
   words (README §5).
-- **At a habit log** (mood 8, Keep): the wheel opens after an in-app log every time, 1 in 3 (default) or never; never
+- **At a habit log** (mood 8, Keep): the mood page opens after an in-app log every time, 1 in 3 (default) or never; never
   for logs from outside the app.
-- **Stored** in `moods` with `via` `wheel`, `entrySheet`, `checkIn` or `coachAsked`, and `promptKind` where a prompt
+- **Stored** in `moods` with `via` `wheel` (kept as the stored value for the new page), `entrySheet`, `checkIn` or `coachAsked`, and `promptKind` where a prompt
   asked. Unknown keys are carried and written back, as today (contract §2.6); the Swift reader must do the same (rule
   9).
 - **State of Mind** (mood 19, Keep): an off-by-default switch writes each log to Health; reading skips Penchant's own.
@@ -238,7 +259,7 @@ first log (`today-and-needs.md` day-1 fixture).
 **What it asks.**
 1. "Any urge right now?" 0 to 5, one tap (any habit; the answer names none). Stored in `checkIns` as today: `strength`
    0 to 5, `promptedAt`, `zone`, `answeredVia` (contract §2.5).
-2. Then, if the person logs moods at all (has logged one in the last 30 days, or said so at first run), the wheel, on
+2. Then, if the person logs moods at all (has logged one in the last 30 days, or said so at first run), the mood page, on
    a second page under the same progress step. Stored in `moods` with `via: checkIn`, `promptKind: checkIn`, `promptedAt`.
 Either step can be answered "Not now"; both together take two taps. The urge answer is written on the first page,
 so leaving on the mood page keeps it (`themes-and-design.md` 4a).
@@ -402,7 +423,7 @@ write shows a banner naming the reason in its own words (rule 6).
 ## 14. Verdicts in scope
 
 Honoured as mapped: logging 3, 4, 5, 6, 7, 8, 10, 13, 19 (Jack: +1 on each tile), 25, 26, 28, 29, 30, 31,
-32, 33, 34, 35-40, 43, 49, 50 (Jack: plain counts, no praise); mood 1-5, 7-11, 19, 21; food 18; training 4, 15, 26; claude 12. Out of this section:
+32, 33, 34, 35-40, 43, 49, 50 (Jack: plain counts, no praise); mood 1, 4, 5, 7-11, 19, 21; food 18; training 4, 15, 26; claude 12. Out of this section:
 logging 1-2, 17-18, 20-24, 44-48 (`today-and-needs.md`), 12, 21, 41-42 (Mac, later), 14 (Calendar tag; below), 15
 (coach ability, `coach-brain.md`), 27 (dropped by Jack, section 11).
 
@@ -413,7 +434,8 @@ history are not read and suggest nothing.
 **One adjustment, not an overrule:** mood 9's "due check-in stays until the end of its day" yields to README §3's
 "only while it still counts", as the feature map already reconciled. **Overruled by Jack's design direction** (spine
 section 1): logging 9, the Log fan (seven testers praised it, `cut-list.md`), becomes the full-window chooser, keeping
-its one-tap habit log as each row's +1 on Today; logging 11, the single amount sheet, becomes the amount flow with
+its one-tap habit log as each row's +1 on Today; mood 2 and 3, the wheel and its rings, become the field and word
+list of section 5 with the vocabulary grown (Jack, 2026-12-18), old ids unchanged; logging 11, the single amount sheet, becomes the amount flow with
 the same fields on optional pages.
 
 ## Seams I assumed
@@ -441,7 +463,7 @@ the same fields on optional pages.
 
 ## New questions for Jack
 
-1. **May a check-in be answered from the Lock Screen or the Watch without opening the app?** Today every answer opens
+1. *(Decided, Jack, 2026-12-18: allow both, Lock Screen and Watch.)* **May a check-in be answered from the Lock Screen or the Watch without opening the app?** Today every answer opens
    the app, because the key that seals the journal is not available to the part of iOS that handles a notification
    button. Allowing it means that key can be read by that handler whenever the phone has been unlocked once since it
    started. Gain: a check-in takes one tap on the Watch, so more of them are answered inside the hour that counts.

@@ -13,53 +13,58 @@ made-up journals (section 3).
 
 ## 1. What Jack sees
 
-Nine builds, each installed on his iPhone beside the Flutter app and each usable for real from the first: the first
-logs a coffee against his real journal in a tunnel; the last replaces the Flutter app in place. Before each he gets a
-short recording of it running on the phone (and the Watch from the fourth), not a test report. Between builds
-nothing is asked of him except the calls in the last section. His Mac is used only for what needs a device, the GPU
-or signing; everything else compiles and tests on hosted runners.
+Nine milestones, each a whole app, built on the `rebuild` branch and proven on the Simulator against the emulators.
+There is no second app id (Jack, 2026-12-18): the new app is the same app, with the same bundle id, and installing it
+on a phone replaces the old one in place. So until a phone switches, Jack sees each milestone as a short Simulator
+clip (iPhone, and the Watch from M3) and in the browser prototype, not as an app on his phone. His phone switches as
+soon as the new app covers what he uses, and never before logging works: there is never a time a phone with the new
+app cannot log (Jack, 2026-12-18). Between builds nothing is asked of him except new calls. His Mac is used only for
+what needs a device, the GPU or signing; everything else compiles and tests on hosted runners.
 
 ## 2. Where the Swift code lives
 
-**Decision: the same repository, in a new top-level folder `swift/`, with shared fixtures in a new top-level
-`fixtures/`.** Not a new repository. Reasons, each a thing the other sections already rely on:
+**Decision (Jack, 2026-12-18): the same repository, no new codebase.** "The new version should be done in the same
+project." The Swift app is built on a long-lived branch, `rebuild` (it exists, cut from `master`), on which the
+Flutter app's code is deleted and the new app is built from the ground up at the repository root. There is no
+`swift/` subfolder.
 
-- **Vectors run both ways in one CI.** `data-sync-and-sealing.md` section 6 has a Dart test (in `checks.yml`) open
-  Swift-written envelopes, and Swift tests open Dart-written ones. In two repositories one side would test against a
-  copy, which is rule 1's two sources of truth, in the place where a mismatch makes the journal unreadable.
-- **The server reads a file the Swift build generates.** `actions.schema.json` and `actions.fixture.json`
-  (`coach-kit-and-actions.md` section 2) are generated from Swift types and read by `functions/`. One PR changes the
-  action, the schema and the server check together, and CI fails on a stale copy.
-- **Rules, indexes and functions deploy from one `master`.** Rules reach production only through CI on merge, and
-  each new collection ships rules, rules tests and its reader in one PR (rule 5). A second repository could not carry
-  that PR.
-- **The frozen app stays buildable and untouched.** Flutter owns `ios/`, `macos/`, `lib/` and `test/`; the Swift app
-  never edits them. A fix-forward for the frozen app is still one PR here, with the same checks as today.
+- **Work lands on `rebuild` through PRs into it.** `rebuild` merges into `master` at the switch (section 8).
+- **Server changes land on `master`.** Rules, indexes and functions deploy only from `master`, and the frozen app
+  must survive each of them, so they merge there first, with their rules tests, and `rebuild` merges `master` in. The
+  server always goes first, because it refuses what a build has not declared, never the reverse (section 6).
+- **Known-answer vectors are made on `master`.** The Dart generators run there and commit under `fixtures/`; `rebuild`
+  gets them by merging `master`. Envelopes the Swift app writes reach `master`'s `fixtures/swift/` by a small PR, and
+  a Dart test there opens them, so the check runs both ways against one copy (rule 1, in the place where a mismatch
+  makes the journal unreadable).
+- **The action schema.** `actions.schema.json` and `actions.fixture.json` (`coach-kit-and-actions.md` section 2) are
+  generated from the Swift types on `rebuild`. A change to an action is two PRs: the schema file and the server check
+  to `master` first (deployed), then the Swift change on `rebuild`, whose diff check fails if its types and the
+  committed schema differ.
+- **The frozen app stays buildable and untouched on `master`.** A fix-forward for it is one PR to `master`, with the
+  same checks as today.
 - **One lead, one handover, one privacy check, one debt register.** The repository is public and already carries the
   cloud lead and the privacy hook.
+- **The local folder keeps its name** for now. Renaming it to `penchant` is left to the switch.
 
-Costs, and how each is met: Swift-only merges would start `checks.yml` and `e2e.yml` (both ignore only prose), so
-`swift/**` joins their ignored paths while `fixtures/**` stays a trigger; `CLAUDE.md` is 24 bytes under its 28,000-byte cap
-(`test/claude_md_size_test.dart`), so the Swift
-app's rules live in `swift/README.md` and `CLAUDE.md` gains one line pointing at it (the cap rises only on Jack's
-say-so).
+On `rebuild`, `CLAUDE.md` is rewritten for the Swift app and its rules; on `master` it is unchanged until the merge.
 
-Layout (inferred; a seam for every section, changeable until the first PR):
+Layout on `rebuild` (inferred; a seam for every section, changeable until the first PR):
 
 | Path | Holds |
 | --- | --- |
-| `swift/Packages/Wire` | Watch and App Group wire models, fixed-width integers only (watch section 3) |
-| `swift/Packages/Store` | The collection table, sealing, keys, outbox, backup (seam 2) |
-| `swift/Packages/Actions` | The catalogue; the only importer of the store's write API (seam 1) |
-| `swift/Packages/Engine` | DayModel, statistics, the report, Needs (seams 3 and insights) |
-| `swift/Packages/CoachPhone` | Parser, lookups, gates, the callable client (seam 4) |
-| `swift/Packages/Kit` | Generated tokens, components, skins (seam 5) |
-| `swift/App`, `swift/Widgets`, `swift/Watch` | Thin targets in one Xcode project: views, intents, entitlements |
-| `fixtures/` | Dart-made vectors and goldens, Swift-made envelopes, `actions.*.json`, the coach fixtures |
-| `tools/rebuild/` | The Dart generators (tests and tools only; no shipped Flutter code changes) |
+| `Packages/Wire` | Watch and App Group wire models, fixed-width integers only (watch section 3) |
+| `Packages/Store` | The collection table, sealing, keys, outbox, backup (seam 2) |
+| `Packages/Actions` | The catalogue; the only importer of the store's write API (seam 1) |
+| `Packages/Engine` | DayModel, statistics, the report, Needs (seams 3 and insights) |
+| `Packages/CoachPhone` | Parser, lookups, gates, the callable client (seam 4) |
+| `Packages/Kit` | Generated tokens, components, skins (seam 5) |
+| `App`, `Widgets`, `Watch` | Thin targets in one Xcode project: views, intents, entitlements |
+| `fixtures/` | Dart-made vectors and goldens (from `master`), Swift-made envelopes, `actions.*.json`, the coach fixtures |
+| `functions/`, `firestore.rules`, `firestore.indexes.json`, `tests/firestore-rules/` | As on `master`, arriving only by merging it |
 
-Native dependencies come from Swift Package Manager only, with `firebase-ios-sdk` at the frozen app's pin or
-higher (12.19.3, never lower), checked by the same kind of `Package.resolved` test as today.
+The Dart generators live on `master` in `tools/rebuild/` (tests and tools only; no shipped Flutter code changes).
+Native dependencies come from Swift Package Manager only, with `firebase-ios-sdk` at the frozen app's pin or higher
+(12.19.3, never lower), checked by the same kind of `Package.resolved` test as today.
 
 ## 3. CI and the Mac
 
@@ -67,24 +72,25 @@ Hosted runners are free while the repository is public; Jack's Mac is not free, 
 
 | Where | When | What runs |
 | --- | --- | --- |
-| `swift-checks.yml`, `macos-26` | PR touching `swift/**` or `fixtures/**` | `swift test` for each package on the macOS host, no Simulator (inferred: needs every package to build for macOS); a diff check that regenerates `Tokens.swift`, `actions.schema.json` and the rules field sets from the collection table and fails on a difference; an unsigned build of the app, widgets and Watch app for the iOS Simulator and for a generic watchOS device (the `arm64_32` slice) |
-| `checks.yml`, Linux (exists) | PR touching Dart or `fixtures/**` | As today, plus: the Dart tests that open Swift-made envelopes and re-open the committed vectors |
-| `rules-tests.yml` (exists) | PR touching rules | As today; each new collection's block arrives with its tests |
-| `functions.yml` (exists) | PR touching `functions/**` or `fixtures/actions/**` | As today, plus: the old fixtures against the old callables on every change (coach-brain section 13), and the new callables' checks against `actions.fixture.json` |
-| `swift-after-merge.yml`, `macos-26` | Push to `master` touching `swift/**`, debounced like `e2e.yml` | One Simulator run against the emulators (`demo-tracker`): the two-client test below, and UI-test screenshots of the fixed render scenes in Paper, uploaded as stills for the eye |
-| `swift-calibration.yml`, `macos-26` | Weekly and by hand | The null simulations at each comparison's false-alarm line (rule 11); never on a PR |
-| `e2e.yml` (exists) | Push to `master` touching Flutter paths | The frozen app's suite, unchanged, so a fix-forward is still proven |
-| The Mac renderbox | A `needs-mac` issue | Signed installs on Jack's iPhone and Watch; the recorded device runs; theme frames that need Metal (a hosted runner's virtual GPU is not trusted for shader stills, inferred); the Flutter theme reference set with the licensed face present, kept out of the repository; the local-only replay of Jack's journal through both engines |
+| `swift-checks.yml`, `macos-26`, on `rebuild` | PR into `rebuild` | `swift test` for each package on the macOS host, no Simulator (inferred: needs every package to build for macOS); a diff check that regenerates `Tokens.swift`, `actions.schema.json` and the rules field sets from the collection table and fails on a difference; an unsigned build of the app, widgets and Watch app for the iOS Simulator and for a generic watchOS device (the `arm64_32` slice) |
+| `checks.yml`, Linux, on `master` (exists) | PR to `master` touching Dart or `fixtures/**` | As today, plus: the Dart tests that open Swift-made envelopes and re-open the committed vectors |
+| `rules-tests.yml`, on `master` (exists) | PR touching rules | As today; each new collection's block arrives with its tests |
+| `functions.yml`, on `master` (exists) | PR touching `functions/**` or `fixtures/actions/**` | As today, plus: the old fixtures against the old callables on every change (coach-brain section 13), and the new callables' checks against `actions.fixture.json` |
+| `swift-after-merge.yml`, `macos-26`, on `rebuild` | Push to `rebuild`, debounced like `e2e.yml` | One Simulator run against the emulators (`demo-tracker`): the two-client test below, the in-place upgrade on the Simulator, and UI-test screenshots of the fixed render scenes in Paper, uploaded as stills for the eye |
+| `swift-calibration.yml`, `macos-26`, on `rebuild` | Weekly and by hand | The null simulations at each comparison's false-alarm line (rule 11); never on a PR |
+| `e2e.yml`, on `master` (exists) | Push to `master` touching Flutter paths | The frozen app's suite, unchanged, so a fix-forward is still proven |
+| The Mac renderbox | A `needs-mac` issue | The recorded Simulator runs and clips; the device probes; theme frames that need Metal (a hosted runner's virtual GPU is not trusted for shader stills, inferred); the Flutter theme reference set; the local-only replay of Jack's journal through both engines; after the switch, signed installs on Jack's iPhone and Watch |
 
 - **The two-client test** is the one end-to-end test the rebuild adds: against one emulator, the Flutter harness
   writes a journal and a household, the Swift app reads it, edits it and adds its new collections, and the Flutter
-  harness reads it back and rewrites it; nothing is dropped either way (rule 9, spine section 5). It guards what no
-  eye can see and what would cost the most to break.
+  harness reads it back and rewrites it; nothing is dropped either way (rule 9, spine section 5). The Flutter half
+  is gone from `rebuild`, so the workflow checks out `master` at a pinned commit beside it and runs that half from
+  there. It guards what no eye can see and what would cost the most to break.
 - **`arm64_32`** (spine 3a, decision 12). A hosted runner can build the 32-bit slice but cannot run it (see the
   check at the top; inferred from those sources). So: CI builds it for a generic watchOS device; the wire and engine
   tests run on the arm64 Watch simulator; the wire package uses only fixed-width integers so width cannot change a
-  value; and the device run proves the 32-bit slice, on a 32-bit Watch if one is in use.
-- **Every heavy job on the Mac** runs under the load level and the project lock, as now. The whole device run for a
+  value; and the device run at the switch proves the 32-bit slice, on a 32-bit Watch if one is in use.
+- **Every heavy job on the Mac** runs under the load level and the project lock, as now. The whole run for a
   milestone is one `needs-mac` issue, not one per check.
 - **Emulators** stay `demo-tracker`; the Swift app's startup refuses a non-`demo-` project when its emulator flag is
   set, as the Flutter app's does.
@@ -122,10 +128,13 @@ heavy-day test (`insights-and-models.md` 2a and 11); the body-load maths (`histo
    | 11 | The scheduled null simulations |
    | 12 | A sign-in that would open a second empty account says so; leaving a household with no household key |
 
-4. **Proof on a device** (rule 10). A milestone is done only after a recorded run on Jack's iPhone, and on his Watch
-   from M4, against a made-up journal on the emulators or a test account, never his own. The recording goes to him
-   with the build. Each section's device list (`watch-and-system.md` section 11, `themes-and-design.md` section 12,
-   `today-and-needs.md` section 6, `coach-brain.md` section 16) is run in the milestone that ships the surface.
+4. **Proof on a device** (rule 10). A milestone is done only after a recorded run on the iPhone and Watch
+   Simulators, against a made-up journal on the emulators or a test account, never Jack's own. The recording goes to
+   him with the build. What only hardware shows (the 32-bit Watch slice, haptics, the background key read, shader
+   cost, a live workout) is run on a device: a spare one if it is to hand, otherwise at the switch, before the phone
+   is used. After the switch every milestone's run is on Jack's iPhone and Watch. Each section's device list
+   (`watch-and-system.md` section 11, `themes-and-design.md` section 12, `today-and-needs.md` section 6,
+   `coach-brain.md` section 16) is run in the milestone that ships the surface.
 
 **Not written:** tests that pin a layout, a copy string, a colour or today's numbers; snapshot tests of screens; a
 test "to prove a piece is done". The render scenes produce stills for the owner and Jack to look at; nothing asserts
@@ -135,138 +144,150 @@ and keys are never deleted on an audit's judgement. Workers run their package's 
 ## 5. Milestones
 
 Each is a whole app with no placeholder (rule 5): a place, a tab or a Need exists only once its feature does, so the
-bar shows two tabs until Food and Training land, and the Needs list holds only kinds whose inputs exist. Work for
-later milestones runs in parallel from the start (the engine port and the theme reference sets begin at M0); the
-order below is the order builds reach Jack. Every build from M1 to M8 runs under the second bundle id.
+bar shows only the places whose features exist, and the Needs list holds only kinds whose inputs exist. Work for
+later milestones runs in parallel from the start (the engine and the theme reference sets begin at M0). The numbers
+stay as other sections cite them; the order builds reach Jack is M0, M1, M2, then M3 and M4 as one build, M5, M7, M8,
+M6, M9 (Jack, 2026-12-18: the coach in the conversation and the Watch and widgets "can both come at the same time in
+the same build"; patterns wait for the new statistics model). Every build uses the real bundle id, and every build
+from M1 carries the one-time handover from the old app, so whichever build first reaches a phone replaces the old
+app in place (section 8).
 
-**Waits on Jack:** whether the Swift app may run under a second bundle id beside the old app while it is built. If
-not, M1 to M8 are proven on the Simulator and a spare install only, and Jack's daily use starts at M9.
-
-**M0. Ground.** No app. The vectors PR; the `swift/` skeleton, the workflows above and the generators; the Dart
-golden generator and the Flutter reference set for Paper, Terminal and Neon; and eight device checks, each a
-throwaway probe with a yes or no: the journal key read from the second bundle id; Firestore's queued writes
-surviving a kill; the in-place upgrade rehearsal on a copy of the old build; whether the app stays alive in the
-background long enough to post "Your reply is ready" locally (spine 3a, decision 7); that no Swift-written turn
-other than the weekly verdict's paragraph can enter a frozen `coachTalk` request (decision 5); a widget-button intent
-running in the app's process; whether the key can be read by a background handler after first unlock; and the cost
-at rest of one Terminal and one Neon shader. The bar is the design system's own (decision 10), so no system bar API
-needs a probe; the bar itself is seen working on Jack's iPhone at M1, before anything is built on it. One server trial: that a conversation
-rebuilt between turns without thinking blocks is accepted (`coach-brain.md`'s inferred claim). *Jack sees:* one page
-of eight results, each with a clip, and any design change a "no" forces.
+**M0. Ground.** No app. The vectors PR to `master`; the skeleton on `rebuild`, the workflows above and the
+generators; the Dart golden generator and the Flutter reference set for Paper, Terminal and Neon; and seven checks,
+each a throwaway probe with a yes or no. First, the in-place upgrade rehearsal: the Swift app, installed over a copy
+of the old build, reads the old app's keychain item for the journal key with nothing typed. Then: Firestore's queued
+writes surviving a kill; whether the app stays alive in the background long enough to post "Your reply is ready"
+locally (spine 3a, decision 7); that no Swift-written turn other than the weekly verdict's paragraph can enter a
+frozen `coachTalk` request (decision 5); a widget-button intent running in the app's process; that the key, in the
+keychain item the upgrade left, can be read by a background handler after first unlock (Lock Screen and Watch
+answers are allowed, Jack, 2026-12-18); and the cost at rest of one Terminal and one Neon shader. The Simulator
+answers what it can; the background key read and the shader cost need hardware that does not hold the old app, so
+they run on a spare iPhone if one is to hand, and otherwise on the first install that switches a phone, before it is
+used. The bar is the design system's own (decision 10), so no system bar API needs a probe. One server trial: that a
+conversation rebuilt between turns without thinking blocks is accepted (`coach-brain.md`'s inferred claim). *Jack
+sees:* one page of seven results, each with a clip, and any design change a "no" forces.
 
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
-typed, "Start a new journal", the second-empty-account warning; first run and habit presets; Today's day (the Day
-Dial, habit rows with +1, day navigation, the day line, the tally flash); the Log button's habits, the amount flow,
-edit, delete, Undo, "What was going on?"; a habit's definition, line and archive, on each habit's page in a first
-whole form (the day's entries, Edit, Your line, Archive; its trend and whole history join at M5, and no link to
-Trends exists before then); offline with the outbox; sign
-out; Paper in light and dark, reduce motion, largest text. The store, the actions module and the kit exist in
-full shape with the members this needs. *Jack sees:* his own journal in a second app; a coffee logged in a tunnel
-survives a force quit and appears in the Flutter app on the Mac. Each tile's +1 logs one (Jack, 2026-12-17); a tap
-elsewhere on the tile opens the habit's page. There is no guest path: sign-in is Apple or email only, plus the
-one-screen link step for a frozen-app guest (`history-and-settings.md` 9.1).
+typed, "Start a new journal", the second-empty-account warning; the handover from the old app's keychain item; first
+run and habit presets; Today's day (the Day Dial, habit rows with +1, day navigation, the day line, the tally flash);
+the Log button's habits, the amount flow, edit, delete, Undo, "What was going on?"; a habit's definition, line and
+archive, on each habit's page in a first whole form (the day's entries, Edit, Your line, Archive; its trend and whole
+history join at M5, and no link to Trends exists before then); offline with the outbox; sign out; Paper in light and
+dark, reduce motion, largest text. The store, the actions module and the kit exist in full shape with the members
+this needs. With no conversation yet, M1 opens on Today, and its bar holds only Today. *Jack sees:* a Simulator clip
+against the emulators, or against his own journal on a test install: a coffee logged in a tunnel survives a force
+quit and appears in the Flutter app on the Mac. Each tile's +1 logs one (Jack, 2026-12-17); a tap elsewhere on the
+tile opens the habit's page. There is no guest path: sign-in is Apple or email only, plus the one-screen link step
+for a frozen-app guest (`history-and-settings.md` 9.1).
 
-**M2. Today's list and the phone's coach.** The Needs engine, the strip and the bar with History absent until M5
-(Today alone needs no tab bar; the coach bar and Log sit at the foot); urges and "Still there?"; mood (wheel,
-words, about-tags, petals, edit); the one check-in with its notification, window and budget; day notes; weight and
-a workout by hand; "type or say it" with speech on the phone and the fixed parser; the phone tier in the
-conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the message kit's blocks
-those answers use; Settings, Reminders and "Turn off all reminders"; refused changes, recovery-key and verify-email
-Needs; yesterday's gaps with "Nothing" saving a clean day (`day.markClean`, `dayStates`); urge counts in plain words on
-the urge receipt; questions about the app answered on the phone from the generated app guide (`coach-brain.md` 3.4);
-crash reporting. No evening "Anything to add to today?" notification (Jack, 2026-12-17: dropped). No Claude. The phone tier meets the parser bar in `coach-brain.md` 3.3: at least 80 in 100 of the UAT's
-and Jack's logging phrasings parsed whole on a device, the rest shown as an editable review card of what was read
-(inferred target; Jack's eye sets the final bar). *Jack sees:* an opening list he can clear in seconds; "two coffees and a 7 for
-mood" typed or said, answered on the phone, offline, with Undo.
+**M2. Today's list and the phone's coach.** The Needs engine and the walk-through; the conversation as the opening
+place (Jack, 2026-12-18, option C: the app opens in the conversation, or in the walk-through when something is
+needed; `today-and-needs.md` section 4) and the bar with Coach first, then Today, History absent until M5; urges
+and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
+and budget; day notes; weight and a workout by hand; "type or say it" with speech on the phone and the fixed parser;
+the phone tier in the conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the
+message kit's blocks those answers use; Settings, Reminders and "Turn off all reminders"; refused changes,
+recovery-key and verify-email Needs; yesterday's gaps with "Nothing" saving a clean day (`day.markClean`,
+`dayStates`); urge counts in plain words on the urge receipt; questions about the app answered on the phone from the
+generated app guide (`coach-brain.md` 3.4); crash reporting. No evening "Anything to add to today?" notification
+(Jack, 2026-12-17: dropped). No Claude. The phone tier meets the parser bar in `coach-brain.md` 3.3: at least 80 in
+100 of the UAT's and Jack's logging phrasings parsed whole on a device, the rest shown as an editable review card of
+what was read (inferred target; Jack's eye sets the final bar). *Jack sees:* the Needs walk-through open at launch,
+cleared in seconds; "two coffees and a 7 for mood" typed or said, answered on the phone, offline, with Undo.
 
-**M3. Claude in the conversation.** The consent card and sheet, "What leaves the device", the allowance, the
-"what I read" footer, working lines and Stop, the waiting-for-a-connection state; the router and the first five
-abilities: the general coach, words-to-entries the parser could not read, quick questions about the journal (the
-query runs on the phone), note tags with the one follow-up question, older notes and tag tidying; looser questions
-about the app answered by `talk.general` from the cached app guide (`coach-brain.md` 3.4). The Trends chart
-component and the figure functions it draws on land here, with their Dart-made goldens (`insights-and-models.md`
-2a), so a chart in a reply is drawn from proven figures; until Trends exists (M5) the kit offers no block whose tap
-target is unbuilt (`coach-kit-and-actions.md` 5.2). *Jack sees:* one
-conversation that answers "am I drinking more than last month?" with a chart drawn on the phone and a line saying
-what was read. *Leaves the device:* what each ability's row in `coach-brain.md` section 9 names, only under ticked
-areas.
+**M3 and M4: Claude in the conversation, the Watch and the system, in one build** (Jack, 2026-12-18).
 
-**M4. The Watch and the system.** The Watch app (habit list, one-tap log, Undo, complications, the Log control,
-the relevant widget); iPhone widgets (Log, Last week, Next on your list), the control, Night out; "Log wine in
-Penchant" with a snippet and Undo; the one coach phrase for Siri; Health reads asked beside their features and the
-behind-a-switch writes (a habit's entries, State of Mind); Terminal and Neon, each judged by Jack on contact sheets
-before it counts, which with Paper (M1) are the app's only three themes (Jack, 2026-12-17). *Jack sees:* a tap on the wrist arriving on the phone once; his phone in Terminal.
+*M3, Claude.* The consent card and sheet, "What leaves the device", the allowance (about a hundred ordinary messages
+a day, Jack, 2026-12-18), the "what I read" footer, working lines and Stop, the waiting-for-a-connection state; the
+router and the first five abilities: the general coach, words-to-entries the parser could not read, quick questions
+about the journal (the query runs on the phone), note tags with the one follow-up question, older notes and tag
+tidying; looser questions about the app answered by `talk.general` from the cached app guide (`coach-brain.md` 3.4).
+Replies are terse by default (`coach-brain.md` section 4). The Trends chart component and the figure functions it
+draws on land here, with their Dart-made goldens (`insights-and-models.md` 2a), so a chart in a reply is drawn from
+proven figures; until Trends exists (M5) the kit offers no block whose tap target is unbuilt
+(`coach-kit-and-actions.md` 5.2). *Leaves the device:* what each ability's row in `coach-brain.md` section 9 names,
+only under ticked areas.
+
+*M4, the Watch and the system.* The Watch app (habit list, one-tap log, Undo, complications, the Log control, the
+relevant widget); iPhone widgets (Log, Last week, Next on your list), the control, Night out; "Log wine in Penchant"
+with a snippet and Undo; the one coach phrase for Siri; check-in answers from the Lock Screen and the Watch; Health
+reads asked beside their features and the behind-a-switch writes (a habit's entries, State of Mind); Terminal and
+Neon, each judged by Jack on contact sheets before it counts, which with Paper (M1) are the app's only three themes
+(Jack, 2026-12-17).
+
+*Jack sees:* "am I drinking more than last month?" answered "Yes, a bit." with a chart drawn on the phone and a line
+saying what was read; a tap on the wrist arriving on the phone once; the app in Terminal.
 
 **M5. History.** The History tab: Trends as a page (chart, ranges, compare, hour ring, weekday grid, spend and
 units, Health under the line, open a day), each habit's page gains its trend and whole history, the Journal and
 search by words, mood history and its calendar, "What's still in you" (`history-and-settings.md` 5a), the one-page
 report. *Jack sees:* every chart on the kept-feature list, as pages with the bar alive.
 
-**M6. Patterns and the long abilities.** The engine equal to Dart on the goldens, then its named changes (clean
-days, self-logged moods behind their null simulation, Reminders, Places and photos absent); Patterns (findings,
-labelled descriptions, refusals in words, what changed and when with marked dates, experiments); Calendar as the one
-extra source, behind its own permission; plain comparison lines and urge counts on the strip, Trends and the weekly
-card; "Last night", the heavy-day question, the weekly card waiting for the next open, Call it (its Monday row, a
-guess any day that week, a first score from past weeks, calls synced), the year; and the three long abilities: the
-deeper look, the Letter (with 12 months and "this year"), the weekly read with its grade on the next open. *Jack sees:* the same
-findings as the Flutter app on the same journal, reachable from Today and from the coach; a letter.
+**M6. Patterns and the long abilities** (reaches Jack after M8). Patterns wait for the new statistics model (Jack,
+2026-12-18); there is no port of today's engine first. M6 holds the new model (mood stage 3, `insights-and-models.md`
+owns its design) and its named changes (clean days, self-logged moods behind their null simulation, Reminders,
+Places and photos absent); Patterns (findings, labelled descriptions, refusals in words, what changed and when with
+marked dates, experiments); Calendar as the one extra source, behind its own permission; plain comparison lines and
+urge counts on the strip, Trends and the weekly card; "Last night", the heavy-day question, the weekly card waiting
+for the next open, Call it (its Monday row, a guess any day that week, a first score from past weeks, calls synced),
+the year; and the three long abilities: the deeper look, the Letter (with 12 months and "this year"), the weekly
+read with its grade on the next open. *Jack sees:* findings from the new model on his journal in the local-only
+replay, reachable from Today and from the coach; a letter.
 
 **M7. Food and the household.** Food with no training profile: five ways to log a meal, the label reader, saved
 foods and batches, the day's nutrients, "When you eat", kitchen, meal plan with "I had this", shopping, weight
 trend and the weigh-in Need, the meal guide, Tonight; the household (pair, leave without a key, shared shelves at
-level 1), children; the food coach and week planning. Its device run includes one Swift phone and one Flutter phone
-in a household. Food spend kept small: one "Log a shop" row and a weekly total on the meal plan, no Spend tab. The
-milk ladder acts, gated and fixture-proven (`food-and-household.md` 11a); its device run includes lowering a step
-with a plan saved, offline. *Jack sees:* the Food tab appear when he chooses it; a week of dinners planned in the conversation
-and ticked off on the Flutter app on the second person's phone.
+level 1), children; the food coach and week planning. `food-and-household.md` and `cut-list.md` own what of this
+stays and how it looks. Its run includes one Swift phone and one Flutter phone in a household. Food spend kept small:
+one "Log a shop" row and a weekly total on the meal plan, no Spend tab. The milk ladder acts, gated and
+fixture-proven (`food-and-household.md` 11a); its run includes lowering a step with a plan saved, offline. *Jack
+sees:* the Food tab appear when he chooses it; a week of dinners planned in the conversation and ticked off on the
+Flutter app on the second person's phone.
 
 **M8. Training.** Setup and intake, the programme and start week, readiness, the plan, the session host and player,
 cues, the Lock Screen player, three Watch routes and heart-rate bounds, breaches, the debrief and next-morning
 check, progress (week streaks, medals and owed sessions; no standing number, Jack, 2026-12-17), the coach running the
-plan. *Jack sees:* a session started on the wrist,
-run with the phone locked, surviving a kill and a "Tell my coach" from Siri.
+plan. *Jack sees:* a session started on the wrist, run with the phone locked, surviving a kill and a "Tell my coach"
+from Siri.
 
-**M9. The build that replaces the Flutter app.** Account settings, delete account with "Export first", backup and
-restore (format 2, restorable in the old app), export streamed to disk with "habit" columns and its note, App lock, About and Diagnostics; the
-handover; the real bundle id. Section 8. *Jack sees:* an update to Penchant on his phone, with nothing typed and
-nothing lost.
-
-**Waits on Jack:** whether the first Swift build shows today's patterns or waits for the new "what affects what"
-model. On the lean (port first), stage 3 (mood 22) is the first work after M9; on the other answer M6 holds the
-new model and moves after M8.
+**M9. The rest of the kept list.** Account settings, delete account with "Export first", backup and restore (format
+2, restorable in the old app), export streamed to disk with "habit" columns and its note, App lock, About and
+Diagnostics. A phone may already have switched before M9 (section 8). *Jack sees:* nothing he used is missing.
 
 ## 6. The server against the milestones
 
-The server is additive and deploys on merge while the repository variable `DEPLOY_FUNCTIONS` is `true` (its current
-value is read before S1; not checked here). Every server step merges, deploys and is called by a trial script
-before the build that needs it is cut, because the server refuses what a build has not declared, never the reverse.
+The server is additive, lands on `master` and deploys on merge while the repository variable `DEPLOY_FUNCTIONS` is
+`true` (its current value is read before S1; not checked here). Every server step merges, deploys and is called by a
+trial script before the build that needs it is cut, because the server refuses what a build has not declared, never
+the reverse. `rebuild` merges `master` in after each step.
 
 | Step | Before | What merges |
 | --- | --- | --- |
-| S0 | M1 | Rules, rules tests and the server sweep's second constant for `accountState`; the second bundle id registered for App Check. Each later collection's rules merge with its reader: `dayStates` M2, `allowances` (with the `eraseAllowance` callable) and `coachThread` (with its `ownerID, createdAt` index) M3, `dateMarkers`, `calls` M6, `shoppingLists` and the household `settings/shopping` shelf M7. Food settings fold into `accountState`'s profile (spine 3a, decision 8) |
+| S0 | M1 | Rules, rules tests and the server sweep's second constant for `accountState`. Each later collection's rules merge with its reader: `dayStates` M2, `allowances` (with the `eraseAllowance` callable) and `coachThread` (with its `ownerID, createdAt` index) M3, `dateMarkers`, `calls` M6, `shoppingLists` and the household `settings/shopping` shelf M7. Food settings fold into `accountState`'s profile (spine 3a, decision 8) |
 | S1 | M3 | `coachTurn`: gates, the consent check, the allowance, the router (`claude-haiku-5-5`), and `talk` (general), `log`, `ask`, `notes`, `tags`; the CI test of old fixtures against old callables |
 | S2 | M6 | `coachLong`: `look`, `letter`, `week` (`claude-opus-5-5`) |
 | S3 | M7 | `talk`'s food variant and meal-week planning, with no training gate |
 | S4 | M8 | `talk`'s training variant, breach turns, plan-writing weeks under `coachState` version 6 |
 | S5 | Retirement | The eight old callables deleted by hand. The orphan job stays dry (Jack, 2026-12-17) |
 
-The second app's registration in the Firebase project, its App Check registration and its provisioning profile are
-Jack's own actions before S0, not merges.
+The new app uses the old app's bundle id, Firebase registration, App Check registration and provisioning profiles;
+nothing new is registered.
 "Clean day" is saved and Call it stays (Jack, 2026-12-17), so `dayStates` (M2) and `calls` (M6) are added with
 their rules.
-**Waits on Jack:** whether the frozen Flutter app may get one small compatibility release. If yes it is built at
-M9, reads the account's level, goes read-only once the account has moved on and sweeps the new collections on
-delete; if no, S5 depends on removing the old app from every device by hand.
+**No last release of the frozen app** (Jack, 2026-12-18: the freeze holds). Two phones use it, Jack's and the second
+person's; both switch when the new app is ready enough. What that leaves: nothing makes an old install stop writing
+old shapes, so the old app on the Mac (and on a phone not yet switched) can write them until it is replaced, and the
+new app tolerates them (rule 9, the two-client test); and an account deleted from the old app leaves the new
+collections' sealed documents behind. S5 waits until no device runs the old app, which is removed by hand.
 The daily job that finds data left by erased accounts stays dry (Jack, 2026-12-17): `DELETE_ORPHANED_DATA` stays
-false at every step, so an account deleted from the old app leaves the new collections' sealed documents behind, and
-nothing in this plan deletes them.
-**Waits on Jack:** how much Claude one account gets in a day, and whether one server instance is kept warm. Both are
-server constants set at S1 and changeable without a build.
+false at every step, so nothing in this plan deletes those documents.
+**Decided (Jack, 2026-12-18):** about a hundred ordinary messages a day for one account, a server constant set at S1
+and changeable without a build. No instance is kept warm: Jack, "fast enough as-is"; both coach functions start cold.
 
 ## 7. The kept-feature checklist
 
 This is a list of what is kept, not a promise of parity with the Flutter app: rows Jack cuts on the cut page
-(collected question 25) leave their cells. Every Keep, Improve, Merge and Coach row has one milestone: the build in which its last part ships. A row whose
+(`cut-list.md`, approved with changes on 2026-12-18) leave their cells. M3 and M4 ship as one build. Every Keep, Improve, Merge and Coach row has one milestone: the build in which its last part ships. A row whose
 parts ship earlier is named in that milestone's text above. "Mac" is the later Swift Mac build (decision 5), outside
 this plan. Jack rows ship in the milestone shown if his answer keeps them. Dropped rows are listed so nothing is
 unaccounted for. A milestone closes only when each of its rows has been seen in the device run.
@@ -278,7 +299,7 @@ unaccounted for. A milestone closes only when each of its rows has been seen in 
 | Claude (14) | | | 1, 2, 3, 4, 5, 6, 8, 12 | 10 | | 7, 9, 11 | | | | | 13, 14: server jobs, unchanged |
 | Food (20) | | | | | | | 1 to 20 | | | | 14 kept small (Jack); 17's milk ladder acts (Jack) |
 | Insights (19) | | | | | | 1 to 19, and the 7 sub-rows | | | | | 10 and 18: Calendar only, Reminders, Places and photos dropped (Jack); 16 kept with fixes (Jack) |
-| Mood (22) | | 2, 3, 4, 6, 7, 8, 9, 10, 11, 21 | 16, 20 | 19 | 5, 12, 13, 14 | 15, 17, 18 | | | | | Drop: 1. 18 counts self-logged moods, adjusted (Jack). After M9: 22 |
+| Mood (22) | | 2, 3, 4, 6, 7, 8, 9, 10, 11, 21 | 16, 20 | 19 | 5, 12, 13, 14 | 15, 17, 18 | | | | | Drop: 1. 18 counts self-logged moods, adjusted (Jack). 22, the new model: M6 |
 | Trends (35) | 32, 34 | 1, 3, 4 | | 30, 31, 33 | 9 to 19, 24, 26 | 21, 22, 23, 25 | | | 27, 28, 29, 35 | 5, 6, 7, 8, 20 | Drop: 2. 28 renamed to "habit" in the export (Jack); 31 three themes (Jack) |
 | Account (22) | 1, 2, 5, 7, 8, 9, 10, 13 | 16, 19 | 22 | 21 | | | 15 | | 4, 6, 11, 12, 14, 18 | 20 | Drop: 17; 3 (no guests, Jack) |
 
@@ -299,27 +320,32 @@ the +1 (logging 19), plain counts and comparison lines (logging 50), labelled de
 
 The mechanism is `data-sync-and-sealing.md` section 9; this is the order.
 
-1. **M1 to M8:** both apps on Jack's phone, one account, the Swift app writing only shapes the frozen app
-   understands and new data in new collections. The old app's reminders and Health writes are off on that phone.
-2. **Gate for Jack's phone:** every M1 to M9 cell above seen on the device; the upgrade rehearsal repeated on a
-   copy of the then-current Flutter build; a backup made by the Swift app restored in the Flutter app;
-   and Jack's go-ahead, since this install carries a key, sign-in and data handover (`CLAUDE.md`, devices rule).
-3. **Jack's phone and Watch, in place.** The Swift app ships under the real bundle id with a higher build number;
-   the one-time handover runs as a durable intent; the development app is deleted. For 30 days the handover has
-   deleted nothing and the last Flutter build can be reinstalled.
+1. **Until a phone switches:** the old app stays on both phones; the new app runs on the Simulator and on test
+   installs only, against the emulators or a test account, writing only shapes the frozen app understands and new
+   data in new collections.
+2. **Gate for Jack's phone:** the new app covers what Jack uses, every cell of the milestones so far seen working,
+   and logging works (Jack, 2026-12-18: "There should never be a time where I can't log from my phone; if I can't,
+   the new app isn't ready to be installed on my phone yet."); the upgrade rehearsal repeated on a copy of the
+   then-current Flutter build; a backup made by the Swift app restored in the Flutter app; and Jack's go-ahead, since
+   this install carries a key, sign-in and data handover (`CLAUDE.md`, devices rule). Which milestone that is
+   depends on what he uses daily: the label reader is M7.
+3. **Jack's phone and Watch, in place.** The Swift app installs over the old one, same bundle id, higher build
+   number; the one-time handover runs as a durable intent. For 30 days the handover has deleted nothing and the last
+   Flutter build can be reinstalled.
 4. **The second person's phone and Watch** move the same way once M7's mixed-household run has passed and the
    Swift app covers what they use.
-5. **The Mac keeps the Flutter app** until a Swift Mac build exists. So the frozen app outlives the phone cutover,
-   `checks.yml`, `e2e.yml` and the Flutter tree stay, and any account opened on the Mac stays at level 1.
-6. **Retirement, per account,** the day no device opens the Flutter app on it: the level rises, the last plaintext
-   is sealed, profile answers fold into one home, and new keys in old envelopes become allowed. For a household
-   both members must be there.
-7. **After the last account retires:** S5; one PR removes `lib/`, `test/`, `integration_test/`, the Flutter `ios/`
-   and `macos/` trees and their workflows; the Dart generators go with them, and the committed vectors stay as the
-   record the Swift tests keep passing.
+5. **`rebuild` merges into `master`** once Jack's phone has switched. Before the merge the last Flutter commit is
+   tagged `flutter-final`; the Flutter tree, `checks.yml` and `e2e.yml` leave `master` with the merge. The local
+   folder may be renamed `penchant` then.
+6. **The Mac keeps the Flutter app** until a Swift Mac build exists, as installed. A fix it needs is built from a
+   branch cut at `flutter-final`; nothing on that branch deploys. Any account opened on the Mac stays at level 1.
+7. **Retirement, per account,** the day no device opens the Flutter app on it: the level rises, the last plaintext
+   is sealed, and profile answers fold into one home. For a household both members must be there.
+8. **After the last account retires:** S5, and the `flutter-final` branch is deleted. The committed vectors stay as
+   the record the Swift tests keep passing.
 
-**Waits on Jack:** how long the Mac keeps the Flutter app once the phones have moved. On the lean (keep it), steps
-6 and 7 wait for a Swift Mac build; on the other answer they follow step 4.
+The Mac keeps the Flutter app until a Swift Mac build exists (decided on the lean, Jack, 2026-12-18), so steps 7 and
+8 wait for that build.
 
 ## 9. Small fixes made in the section files
 
@@ -364,8 +390,8 @@ the ten section files edited in the consistency pass follow it.
 12. **Running tests on the 32-bit Watch slice.** Settled by the spine, decision 12: CI builds it for a generic
     watchOS device, tests run on the arm64 simulator, the device run proves the slice.
 13. **The spine** (place count, Settings as a place, the Coach's position, the question count). Settled by the
-    spine's own edit: four places, Settings a page from Today, the coach a field above the bar; the 17 calls since
-    answered (spine section 1).
+    spine's own edit, then by Jack (2026-12-18): four places, Settings a page from Today, and the app opening in the
+    conversation (option C), with Coach first in the bar; every call since answered (spine section 1).
 
 ## Seams I assumed
 
@@ -383,125 +409,40 @@ the ten section files edited in the consistency pass follow it.
 - `food-and-household.md`: nothing in M1 to M6 needs a food record except a habit's usual food (logging 7), which
   waits for M7.
 
-## New questions for Jack
+## Questions for Jack
 
-1. **After logging works, which comes first: Claude in the conversation, or the Watch and widgets?** Neither
-   blocks the other, and both are built in parallel; the question is which build reaches you first. Claude first gives a coach-first app to
-   judge early, on the phone only. Watch first gives wrist logging early and leaves the conversation answering
-   only what the phone can. Lean: Claude first.
-2. **Does your phone switch to the new app only at full parity, or as soon as it covers what you use?** Until the
-   switch, both apps sit on your phone. Full parity means every kept feature is seen working first, at the
-   ninth build. Switching earlier ends the double install sooner but leaves anything unbuilt reachable only on the Mac.
-   Lean: full parity, since the second app costs you nothing while it waits.
+None open. Every question this plan asked is answered; the answers below are applied throughout.
 
-## Questions for Jack, collected
+## Decided, 2026-12-18 (Jack, on the plan page)
 
-Every new question from the ten sections, merged where two asked the same thing. The 18 questions in the feature
-map are answered (the Mac question by the first-build call, the other 17 on the second calls page, 2026-12-17) and
-followed throughout the plan.
+The 18 feature-map questions were answered on 2026-12-17. The plan's own questions, by subject:
 
-**The shape of the app**
-
-1. **Where does the conversation sit: a field always on screen, a tab, or the opening screen itself?** Today it is
-   one tab of four and reads as a training page; eight testers were unsure it was where to ask about habits or food.
-   Your goal says the chat should be the main way people use the app. Three options, each mocked as a still of the
-   7:00 open: (a) a field above the tabs on every screen, raising the conversation over where you are, at the cost of
-   a strip of height and a custom bar; the app opens on Today. (b) a tab, simpler, one of several equals again. (c)
-   the app opens in the conversation, its first message of the day being today's checklist as a card you tick in
-   place, with Today one tap away; the most coach-first, but the day's dial and tiles are no longer the first thing
-   seen, and an empty or offline morning opens on a thread. Lean: (a), because it keeps the checklist and the day in
-   one glance while making the coach reachable from everywhere; (c) is the one to choose if you want chat first
-   in fact, not only in reach. If nothing is decided: (a).
-2. **Should Penchant ever put a number on its app icon?** Today the Coach tab carries a count one tester could
-   clear only by agreeing to something untrue. Lean: no icon badge; a dot on Today only while something is about
-   to expire, always clearable. If nothing is decided: no badge.
-3. **When Claude, not the phone, proposes a change, does it apply at once with Undo or wait for a tap?** Today it
-   applies at once. Lean: one reversible change (a log, a move, a tick) applies at once with Undo; anything that
-   edits or deletes what you made, changes a setting or touches many records waits for your tap.
-4. **Should the Watch, widgets and Lock Screen follow the chosen theme?** Today they are always the plain look.
-   Lean: follow it in colour, type and shape, with no animation there.
-5. **Should Terminal keep its licensed typeface?** Today it loads only on your own builds; everyone else sees a
-   free face. Licensing it for the app has unknown terms. Lean: keep it on your own builds only, as today.
-
-**Check-ins and notifications**
-
-6. **May a check-in be answered from the Lock Screen or the Watch without opening the app?** Today every answer
-   opens the app, because the key that seals the journal cannot be read by the part of iOS that handles a
-   notification button. Allowing it lets that key be read in the background once the phone has been unlocked since
-   starting, and adds one screen to the Watch showing only the check-in's choices. More answers land inside the
-   hour that counts. Lean: allow both.
-7. **Should check-ins be offered unasked in the first week, off unless the person says yes?** Today they are found
-   only in Settings and no tester learned what one was. The plan offers them once, as a checklist row on day 3 or
-   when a pattern first waits for them, and never again after a no. Lean: offer them that way.
-8. **May a check-in break through a Focus?** An answer counts for 60 minutes; in a Focus it arrives late and the
-   sample is lost. Breaking through interrupts a Focus up to three times a day. Lean: no.
-9. **Should workout step alerts on a locked phone with no Watch sound through Silent and a Focus?** A new iOS
-   alarm feature allows it, with its own permission. Lean: no; ordinary notifications, and spoken cues if the
-   phone's own workout session keeps the app awake.
-
-**The coach**
-
-10. **How much Claude does one account get in a day?** Today ten separate, approximate limits; the rebuild has one
-    exact allowance. Lean: about a hundred ordinary messages, a letter counting as ten. If nothing is decided,
-    that ships.
-11. **May the coach's server keep one instance warm?** Without it the first reply after a quiet spell is a few
-    seconds slower; with it there is a small standing monthly cost. Lean: yes, for ordinary turns only.
-12. Decided in the review pass on the lean (spine 3a, decision 13: both apps' limits accepted); not asked.
-13. Decided in the review pass on the lean (spine 3a, decision 14: fixed parser first, Apple model next); not asked.
-14. Decided in the review pass on the lean (spine 3a, decision 15: meals planned a day per step); not asked.
-15. **With no training set up, does the meal guide show a rough protein aim at once, or ask six questions first?**
-    Lean: show the rough aim, marked as rough, and ask when the person plans meals or taps "Why?".
-
-**Statistics**
-
-16. **Does the first Swift build show today's patterns, or wait for the new "what affects what" model you approved
-    on 16 December?** That model can now only be built in Swift. Port first: the new app's patterns equal the old
-    app's from the start, and the new model swaps in later. New model first: patterns, the weekly card and the
-    coach's pattern answers wait for it. Lean: port first. If nothing is decided: port first.
-17. **May the two comparisons that over-report start hidden?** Weight trend against a habit shows a false pattern
-    to about 12 in 100 people where the limit is 10; mood before a use over-reports at hourly check-ins. Hidden, a
-    real weight link shows nothing until the fix. Lean: hide them. If nothing is decided: hidden.
-
-**Two apps at once, and the old app's end**
-
-18. **May the new app run under a second bundle id beside the old app while it is built?** One phone cannot hold
-    two apps with one id. It needs a second iOS app registered in the Firebase project and a second provisioning
-    profile, both made by you. Without it each try of the new app replaces the old. Lean: yes.
-19. **May the frozen app get one small compatibility release?** Today nothing can make an old install stop writing
-    old shapes, and its Delete account would leave the new app's sealed records on the server. One invisible
-    release would make it read-only with "Update Penchant" once the account has moved on, and sweep the new
-    records on delete. Lean: yes, as the last change it gets.
-20. **How long does the Mac keep the old app once the phones have moved?** While any device opens it, the new app
-    writes only shapes it understands. Three things wait: sealing the last old plaintext records, a true "revoke
-    my recovery key", and any change to the coach's stored plan format. Lean: keep it until a Swift Mac build
-    exists.
-21. **Should "New recovery key" truly lock out the old one?** Today the old key still opens any backup saved under
-    it. True revocation re-encrypts the whole journal, which is unsafe while an old app can still write offline.
-    Lean: build it after the old app is retired, and say plainly until then what a new key does.
-
-**Order**
-
-22. **After logging works, which reaches you first: Claude in the conversation, or the Watch and widgets?** Both
-    are built in parallel and neither blocks the other. Claude first gives a coach-first app to judge early, on the
-    phone only. Watch first gives wrist logging early and leaves the conversation answering only what the phone
-    can. Lean: Claude first. If nothing is decided: Claude first.
-23. **Does your phone switch to the new app only at full parity, or as soon as it covers what you use?** Until the
-    switch both apps sit on your phone. Full parity means every kept feature is seen working first. Switching
-    earlier ends the double install sooner but leaves anything unbuilt reachable only on the Mac. Lean: full
-    parity. If nothing is decided: full parity.
-
-**Added in the review pass**
-
-24. **How many notifications may Penchant send in a day, and how many check-ins does saying yes start with?** Today's
-    plan allows 6 a day, not counting follow-ups to something you just did, and saying yes to check-ins starts at
-    three a day (the pace choices are fixed at off, once or three). On a training day with a coach check-in that
-    reaches 6 by default. Lower means less interruption; fewer check-ins means patterns take longer to appear (each
-    needs 14 days with a check-in). Lean: a ceiling of 4, and check-ins starting at once a day, rising to three only
-    when a pattern says it needs more and you agree. If nothing is decided: 6 and three.
-25. **Which kept features make the first build?** Of 211 features mapped, 6 are dropped (3 by your answers on the second calls page); every other has a
-    milestone, so the plan still rebuilds almost everything the Flutter app has (food's four sections with a small
-    spend row, household, children and the milk ladder; training's medals and owed sessions; the guessing game, Night
-    out, the year, chapters, letters, experiments). A one-page cut list would rank each area's features by evidence
-    of use from the user test, draw a proposed line, and say what is lost below it; anything cut leaves the build and
-    can return later. Lean: make the cut page before approving the plan, cutting what no tester used and no model
-    needs. If nothing is decided: everything mapped is built.
+- **Where the conversation sits:** option C, the app opens in the conversation; when something is needed it opens in
+  the Needs walk-through (`today-and-needs.md`).
+- **No number on the app icon;** a dot on Today only while something is about to expire, always clearable.
+- **Claude's proposed changes:** one reversible change applies at once with Undo; anything that edits or deletes
+  what you made, changes a setting or touches many records waits for a tap.
+- **The Watch, widgets and Lock Screen follow the theme** in colour, type and shape, with no animation.
+- **Terminal's licensed typeface (Comic Code) goes into every build Jack makes**, all targets. Jack: "This is
+  noncommercial, undistributed personal software and well within the licence I paid for." It stays out of the public
+  repository: builds copy it from the Mac's font folder; CI and renders keep Red Hat Mono (`themes-and-design.md`).
+- **Check-ins and notifications:** at most 6 notifications a day; check-ins start once a day, rising only when a
+  pattern needs it; offered once, on day 3 or when a pattern first needs them, never again after a no; never through
+  a Focus; answers from the Lock Screen and the Watch allowed, both. Workout step alerts are ordinary notifications.
+- **The coach:** about a hundred ordinary messages a day; no warm instance (Jack: "fast enough as-is"); replies terse
+  by default (`coach-brain.md`); both apps' limits usable in one day while both exist; the fixed parser first, the
+  Apple model in the build after; meals planned a day per step; a rough protein aim shown at once with no training,
+  marked rough; a size line is a one-tap confirm.
+- **Statistics:** patterns wait for the new statistics model, with no port first; the two over-reporting comparisons
+  start hidden until fixed.
+- **No second app id:** the new app is the same app and replaces the old one in place. The phone switches as soon as
+  the new app covers what Jack uses, never before logging works.
+- **No last release of the frozen app:** the freeze holds; both phones switch when the new app is ready enough.
+- **Order:** the coach in the conversation and the Watch and widgets in one build, after logging.
+- **The Mac keeps the old app** until a Swift Mac build exists.
+- **Recovery keys are never revoked** in this plan. Jack: "I am EXTREMELY WARY about the idea of locking out old
+  recovery keys!" A new recovery key behaves as today (`data-sync-and-sealing.md` section 5).
+- **The cut list** is approved with changes (`cut-list.md`): the label reader stays, more streamlined; protein and
+  other nutrition goals stay in some form.
+- **Same project:** the new app is built on the `rebuild` branch of this repository (section 2).
+- **The plan is approved** with these changes. Groundwork has started.
