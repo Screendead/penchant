@@ -171,6 +171,20 @@ The bar is the design system's own (decision 10), so no system bar API needs a p
 conversation rebuilt between turns without thinking blocks is accepted (`coach-brain.md`'s inferred claim). *Jack
 sees:* one page of seven results, each with a clip, and any design change a "no" forces.
 
+*M0 results so far (2026-12-18; Simulator iPhone, iOS 26, emulators only; probe code is on the `rebuild` branch under
+`tools/probes/`).* Five of the seven are answered, all yes:
+
+1. In-place upgrade keychain read: yes. The Swift app, installed over the Flutter app with the same bundle id and
+   entitlements, read the journal key with nothing typed (`data-sync-and-sealing.md` section 5, "Keys").
+2. Firestore queued write survives a kill: yes (Firebase iOS SDK 12.19.3, persistent cache). Set the host, the
+   plaintext flag and the cache in one `FirestoreSettings`; setting them after `useEmulator` dropped the plaintext flag.
+3. A widget-button intent in the app's process: yes, with `LiveActivityIntent` (`watch-and-system.md` section 2).
+4. Frozen `coachTalk` guard: the plan holds with three changes (`coach-brain.md` section 13).
+5. Conversation rebuilt between turns without thinking blocks: yes (`coach-brain.md` section 6).
+
+Waiting on Jack's probe-device call: the background key read after first unlock, haptics, and the shader cost of one
+Terminal and one Neon shader. Also not yet run: the "Your reply is ready" background-time probe (spine 3a, decision 7).
+
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
 typed, "Start a new journal", the second-empty-account warning; the handover from the old app's keychain item; first
 run and habit presets; Today's day (the Day Dial, habit rows with +1, day navigation, the day line, the tally flash);

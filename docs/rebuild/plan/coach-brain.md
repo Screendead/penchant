@@ -366,8 +366,11 @@ enum TurnEvent {                // coachTurn → phone, streamed
 `carry` is the model's own content blocks for this turn, opaque to the phone. It exists because the server is
 stateless and the newer models require their thinking blocks back unchanged within a conversation (docs). It is held
 in memory for the length of the turn and never stored. Between turns the conversation is rebuilt from the thread as
-plain text, with no thinking blocks. That a fresh conversation built this way is accepted by the history check is
-inferred from the documentation and must be proven by a trial before the design is fixed. The server trusts nothing
+plain text, with no thinking blocks. M0 trial (2026-12-18): a conversation
+rebuilt this way is accepted. Five requests to `claude-sonnet-5-5` and `claude-haiku-5-5`, with adaptive thinking and
+a tool, all returned HTTP 200, also with the prefix check forced on (docs: preserved thinking, prefix checks). The
+constraint, inferred from those docs: within one turn's tool rounds, thinking is sent back unchanged and system and
+tools stay identical; between turns they may change. The server trusts nothing
 in `carry` or `toolResults`: every action is checked whatever the transcript says, as the Analyst does today.
 
 ## 7. Checks on every proposed action
@@ -635,11 +638,20 @@ The Flutter app keeps calling `readNote`, `tidyTags`, `writeWeekly`, `coachTalk`
 - **Shared data the coach writes** stays compatible. `coachState` is written by both apps under its `rev` check and
   `coachStateVersion` gate; the Swift app writes version 6 as it stands and reads higher versions without writing.
   The new conversation is stored in the new sealed `coachThread` collection (spine 3a, decision 5), never on
-  `coachMessages`: the frozen app sends every text turn there to Claude in its `coachTalk` requests. M0 checks that
-  nothing written outside `talk.train` lands in any record a frozen `coachTalk` request reads: the thread, and also
-  `coachState`'s `memory`, coach check-ins and commitments (`lib/train/coach/turn.dart` sends all three). The Swift
-  coach writes those to `coachState` only from `talk.train`; its other memory notes (with their area tags, which the
-  frozen `MemoryNote.fromJson` would drop), check-ins and commitments go in `accountState`'s sealed envelope.
+  `coachMessages`: the frozen app sends every text turn there to Claude in its `coachTalk` requests. M0 checked
+  (2026-12-18, reading `lib/train/coach/store.dart:256-281`, `messages.dart:260-278`, `talk.dart:443-455` and
+  `turn.dart:766-797`) that the frozen coach reads every `coachMessages` document whose `ownerID` is the uid, so
+  decision 5's separate `coachThread` is needed and enough for the conversation. Three changes follow:
+  - The only `coachMessages` write, the weekly verdict paragraph, carries no outcomes. If it were the newest, its
+    outcomes would replace the frozen app's own in the request.
+  - The Swift app never writes the `coachState` fields that only the frozen `talk.train` writes: `memory` and
+    commitments, and also the intake answers and the coach's questions (`turn.dart:578-606`), the ledger's `skipWhy`
+    (`:713`), commendation titles (`:722-723`) and purchase items (`:725-732`). The Swift coach keeps its own copy of
+    these in `accountState`'s sealed envelope, with its other memory notes (with their area tags, which the frozen
+    `MemoryNote.fromJson` would drop) and check-ins. Check-in text is not sent, only its topic and time.
+  - Shared journal data also leaves through the frozen app's coach: logged meals (text and item names), kitchen, meal
+    plans, household summaries, food spend and weigh-ins (`food_request.dart:125-140`; `talk.dart:520-700`). The
+    Privacy page says so (`history-and-settings.md` section 7.2).
 - **One new collection from this section:** `allowances/{uid}`, server-written. It needs a rules entry the frozen
   app survives (it never touches the path), and a line in `OWNED_COLLECTIONS`-style clean-up and account erase.
 - **Retirement.** When the Flutter app is retired, the eight old callables are deleted by hand, as CI will not

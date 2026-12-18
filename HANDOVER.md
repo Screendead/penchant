@@ -65,6 +65,10 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. The probes that need
     hardware (the background key read, haptics, shader cost) wait for Jack's call on a probe device (Waiting on Jack).
+    Results, 2026-12-18: five of the seven probes are done, all yes (in-place keychain read, Firestore queued write
+    across a kill, widget-button intent in the app's process, the frozen `coachTalk` guard with changes, a
+    conversation rebuilt without thinking blocks). Recorded in `docs/rebuild/plan/build-order.md` (M0). The three
+    hardware probes wait on the probe-device call.
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
