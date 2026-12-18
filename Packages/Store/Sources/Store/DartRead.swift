@@ -110,3 +110,6 @@ func kitchenAmount(_ v: JSONValue?, max: Double = 100_000) -> Double? {
     guard let n = v?.number, n.isFinite, n > 0, n <= max else { return nil }
     return n
 }
+
+/// Dart's `String.compareTo`: by UTF-16 code units.
+func dartLess(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }

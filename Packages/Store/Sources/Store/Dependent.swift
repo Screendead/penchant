@@ -14,9 +14,6 @@ func hasC0C1(_ s: String) -> Bool {
     s.unicodeScalars.contains { $0.value < 0x20 || (0x7F...0x9F).contains($0.value) }
 }
 
-/// Dart's `String.compareTo`: by UTF-16 code units.
-func dartLess(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }
-
 public enum AllergyKind: String, Sendable { case ige, nonIge = "non_ige", unknown }
 public enum MayContain: String, Sendable { case avoid, allow, ask }
 public enum LadderBy: String, Sendable { case dietitian, doctor, parent }
