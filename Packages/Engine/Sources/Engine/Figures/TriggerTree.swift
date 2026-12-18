@@ -1,0 +1,230 @@
+/// The starter trigger tree, generated from the frozen app's `lib/data/trigger_tree.dart`. An entry stores a node as
+/// its path, the ids from the root down joined by `/`; a stored id never changes once shipped, only its label.
+public enum TriggerTree {
+    public struct Node: Sendable {
+        public let id: String
+        public let label: String
+        public let children: [Node]
+    }
+
+    public static let separator: Character = "/"
+
+    /// The labels from the root down to `path`, or nil when it names no node (a free-text trigger). Empty pieces
+    /// are kept, as Dart's `split` keeps them, so `social/` is free text.
+    public static func labels(_ path: String) -> [String]? {
+        var labels: [String] = []
+        var level = roots
+        for id in path.split(separator: separator, omittingEmptySubsequences: false) {
+            guard let node = level.first(where: { $0.id == id }) else { return nil }
+            labels.append(node.label)
+            level = node.children
+        }
+        return labels
+    }
+
+    public static func isFreeText(_ trigger: String) -> Bool { labels(trigger) == nil }
+
+    /// The trigger as a person reads it: its labels joined by " › ", or the free text itself.
+    public static func display(_ trigger: String) -> String {
+        labels(trigger)?.joined(separator: " \u{203A} ") ?? trigger
+    }
+
+    public static let roots: [Node] = [
+        Node(id: "social", label: "Who was there", children: [
+            Node(id: "friends", label: "With friends", children: []),
+            Node(id: "party", label: "Party or event", children: []),
+            Node(id: "date", label: "Date", children: []),
+            Node(id: "family", label: "Family", children: []),
+            Node(id: "offered", label: "Offered one", children: []),
+            Node(id: "alone", label: "On my own", children: []),
+            Node(id: "partner", label: "Partner", children: []),
+            Node(id: "colleagues", label: "Colleagues", children: []),
+            Node(id: "housemates", label: "Housemates", children: []),
+            Node(id: "kids", label: "Kids around", children: []),
+            Node(id: "new-people", label: "New people", children: []),
+            Node(id: "everyone", label: "Everyone else was", children: []),
+            Node(id: "hosting", label: "Hosting", children: []),
+            Node(id: "pressured", label: "Felt pressured", children: []),
+            Node(id: "left-out", label: "Felt left out", children: []),
+            Node(id: "online", label: "Online with others", children: []),
+        ]),
+        Node(id: "people", label: "Between people", children: [
+            Node(id: "argument", label: "Argument", children: []),
+            Node(id: "hard-talk", label: "Hard conversation", children: []),
+            Node(id: "tension", label: "Tension at home", children: []),
+            Node(id: "criticised", label: "Felt criticised", children: []),
+            Node(id: "let-down", label: "Let someone down", children: []),
+            Node(id: "rejected", label: "Break-up or rejection", children: []),
+            Node(id: "missing", label: "Missing someone", children: []),
+            Node(id: "caring", label: "Looking after someone", children: []),
+            Node(id: "made-up", label: "Made up after a row", children: []),
+            Node(id: "good-time", label: "Good time together", children: []),
+        ]),
+        Node(id: "feeling", label: "Feeling", children: [
+            Node(id: "stressed", label: "Stressed", children: []),
+            Node(id: "bored", label: "Bored", children: []),
+            Node(id: "low", label: "Low", children: []),
+            Node(id: "anxious", label: "Anxious", children: []),
+            Node(id: "lonely", label: "Lonely", children: []),
+            Node(id: "happy", label: "Happy", children: []),
+            Node(id: "restless", label: "Restless", children: []),
+            Node(id: "angry", label: "Angry", children: []),
+            Node(id: "frustrated", label: "Frustrated", children: []),
+            Node(id: "overwhelmed", label: "Overwhelmed", children: []),
+            Node(id: "sad", label: "Sad", children: []),
+            Node(id: "grieving", label: "Grieving", children: []),
+            Node(id: "guilty", label: "Guilty or ashamed", children: []),
+            Node(id: "embarrassed", label: "Embarrassed", children: []),
+            Node(id: "jealous", label: "Jealous", children: []),
+            Node(id: "numb", label: "Numb", children: []),
+            Node(id: "irritable", label: "Irritable", children: []),
+            Node(id: "hopeless", label: "Hopeless", children: []),
+            Node(id: "excited", label: "Excited", children: []),
+            Node(id: "relieved", label: "Relieved", children: []),
+            Node(id: "proud", label: "Proud", children: []),
+            Node(id: "content", label: "Content", children: []),
+            Node(id: "nostalgic", label: "Nostalgic", children: []),
+        ]),
+        Node(id: "for", label: "What it was for", children: [
+            Node(id: "relax", label: "To relax", children: []),
+            Node(id: "reward", label: "To reward myself", children: []),
+            Node(id: "celebrate", label: "To celebrate", children: []),
+            Node(id: "cope", label: "To cope", children: []),
+            Node(id: "sleep", label: "To sleep", children: []),
+            Node(id: "wake-up", label: "To wake up", children: []),
+            Node(id: "focus", label: "To focus", children: []),
+            Node(id: "fit-in", label: "To fit in", children: []),
+            Node(id: "feel", label: "To feel something", children: []),
+            Node(id: "stop-thinking", label: "To stop thinking", children: []),
+            Node(id: "put-off", label: "To put something off", children: []),
+            Node(id: "pass-time", label: "To pass the time", children: []),
+            Node(id: "stop-craving", label: "To stop the craving", children: []),
+            Node(id: "taste", label: "For the taste", children: []),
+        ]),
+        Node(id: "event", label: "Something happened", children: [
+            Node(id: "bad-news", label: "Bad news", children: []),
+            Node(id: "good-news", label: "Good news", children: []),
+            Node(id: "money-worry", label: "Money worry", children: []),
+            Node(id: "payday", label: "Payday", children: []),
+            Node(id: "health-worry", label: "Health worry", children: []),
+            Node(id: "loss", label: "Loss or funeral", children: []),
+            Node(id: "birthday", label: "Birthday", children: []),
+            Node(id: "anniversary", label: "Anniversary", children: []),
+            Node(id: "festival", label: "Holiday or festival", children: []),
+            Node(id: "match", label: "Match or game on", children: []),
+            Node(id: "big-change", label: "Big change", children: []),
+            Node(id: "plans-off", label: "Plans fell through", children: []),
+            Node(id: "dreading", label: "Dreading tomorrow", children: []),
+        ]),
+        Node(id: "work", label: "Work or study", children: [
+            Node(id: "meeting", label: "Meeting", children: []),
+            Node(id: "deadline", label: "Deadline", children: []),
+            Node(id: "break", label: "On a break", children: []),
+            Node(id: "done", label: "Finished for the day", children: []),
+            Node(id: "hard-talk", label: "Hard conversation", children: []),
+            Node(id: "long-day", label: "Long day", children: []),
+            Node(id: "bad-day", label: "Bad day", children: []),
+            Node(id: "good-result", label: "Good result", children: []),
+            Node(id: "swamped", label: "Too much to do", children: []),
+            Node(id: "idle", label: "Nothing to do", children: []),
+            Node(id: "working-late", label: "Working late", children: []),
+            Node(id: "presenting", label: "Presentation or interview", children: []),
+            Node(id: "job-worry", label: "Job worry", children: []),
+            Node(id: "exams", label: "Exams or studying", children: []),
+            Node(id: "day-off", label: "Day off", children: []),
+            Node(id: "work-drinks", label: "Work drinks", children: []),
+        ]),
+        Node(id: "body", label: "Body", children: [
+            Node(id: "tired", label: "Tired", children: []),
+            Node(id: "hungry", label: "Hungry", children: []),
+            Node(id: "pain", label: "In pain", children: []),
+            Node(id: "no-sleep", label: "Couldn't sleep", children: []),
+            Node(id: "exercise", label: "After exercise", children: []),
+            Node(id: "unwell", label: "Unwell", children: []),
+            Node(id: "hungover", label: "Hungover", children: []),
+            Node(id: "thirsty", label: "Thirsty", children: []),
+            Node(id: "just-ate", label: "Just eaten", children: []),
+            Node(id: "headache", label: "Headache", children: []),
+            Node(id: "period", label: "Period or cycle", children: []),
+            Node(id: "withdrawal", label: "Withdrawal", children: []),
+            Node(id: "caffeine", label: "Too much caffeine", children: []),
+            Node(id: "jet-lag", label: "Jet-lagged", children: []),
+            Node(id: "injured", label: "Injured", children: []),
+            Node(id: "medication", label: "On medication", children: []),
+            Node(id: "felt-good", label: "Felt good", children: []),
+        ]),
+        Node(id: "doing", label: "What I was doing", children: [
+            Node(id: "tv", label: "Watching TV", children: []),
+            Node(id: "scrolling", label: "Scrolling", children: []),
+            Node(id: "gaming", label: "Gaming", children: []),
+            Node(id: "working", label: "Working", children: []),
+            Node(id: "driving", label: "Driving", children: []),
+            Node(id: "cooking", label: "Cooking", children: []),
+            Node(id: "eating-out", label: "Eating out", children: []),
+            Node(id: "call", label: "On a call", children: []),
+            Node(id: "housework", label: "Housework", children: []),
+            Node(id: "reading", label: "Reading", children: []),
+            Node(id: "music", label: "Listening to music", children: []),
+            Node(id: "sport", label: "Watching sport", children: []),
+            Node(id: "waiting", label: "Waiting around", children: []),
+            Node(id: "walking", label: "Out walking", children: []),
+            Node(id: "nothing", label: "Nothing much", children: []),
+        ]),
+        Node(id: "routine", label: "Time and routine", children: [
+            Node(id: "morning", label: "Morning", children: []),
+            Node(id: "meal", label: "With a meal", children: []),
+            Node(id: "wind-down", label: "Winding down", children: []),
+            Node(id: "weekend", label: "Weekend", children: []),
+            Node(id: "habit", label: "Out of habit", children: []),
+            Node(id: "first-thing", label: "First thing", children: []),
+            Node(id: "after-lunch", label: "After lunch", children: []),
+            Node(id: "slump", label: "Afternoon slump", children: []),
+            Node(id: "after-work", label: "After work", children: []),
+            Node(id: "evening", label: "Evening", children: []),
+            Node(id: "late-night", label: "Late night", children: []),
+            Node(id: "before-bed", label: "Before bed", children: []),
+            Node(id: "mid-night", label: "Middle of the night", children: []),
+            Node(id: "coffee", label: "With coffee", children: []),
+            Node(id: "drink", label: "With a drink", children: []),
+            Node(id: "friday", label: "Friday", children: []),
+            Node(id: "sunday", label: "Sunday", children: []),
+            Node(id: "broken", label: "Routine broken", children: []),
+        ]),
+        Node(id: "place", label: "Place", children: [
+            Node(id: "home", label: "Home", children: []),
+            Node(id: "bar", label: "Bar or restaurant", children: []),
+            Node(id: "commute", label: "Commute", children: []),
+            Node(id: "travelling", label: "Travelling", children: []),
+            Node(id: "outdoors", label: "Outdoors", children: []),
+            Node(id: "at-work", label: "At work", children: []),
+            Node(id: "their-place", label: "Someone else's home", children: []),
+            Node(id: "car", label: "In the car", children: []),
+            Node(id: "shop", label: "Shop", children: []),
+            Node(id: "cafe", label: "Café", children: []),
+            Node(id: "gig", label: "Gig, club or festival", children: []),
+            Node(id: "gym", label: "Gym or sports ground", children: []),
+            Node(id: "hotel", label: "Hotel", children: []),
+            Node(id: "station", label: "Airport or station", children: []),
+            Node(id: "on-holiday", label: "On holiday", children: []),
+            Node(id: "in-bed", label: "In bed", children: []),
+            Node(id: "garden", label: "Garden or balcony", children: []),
+        ]),
+        Node(id: "craving", label: "Cue", children: [
+            Node(id: "saw", label: "Saw it", children: []),
+            Node(id: "smelled", label: "Smelled it", children: []),
+            Node(id: "others", label: "Someone else had one", children: []),
+            Node(id: "feed", label: "Ad or feed", children: []),
+            Node(id: "wanted", label: "Just wanted it", children: []),
+            Node(id: "in-house", label: "It was in the house", children: []),
+            Node(id: "walked-past", label: "Walked past the place", children: []),
+            Node(id: "on-offer", label: "On offer or free", children: []),
+            Node(id: "on-screen", label: "In a film or show", children: []),
+            Node(id: "memory", label: "A song or memory", children: []),
+            Node(id: "first-one", label: "After the first one", children: []),
+            Node(id: "other-habit", label: "Another habit set it off", children: []),
+            Node(id: "all-day", label: "Thought about it all day", children: []),
+            Node(id: "out-of-nowhere", label: "Out of nowhere", children: []),
+            Node(id: "holding-off", label: "Had been holding off", children: []),
+        ]),
+    ]
+}

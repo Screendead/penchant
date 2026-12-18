@@ -32,6 +32,13 @@ public struct DayModel: Sendable {
         return hour < Self.lateNightCutoffHour ? today.adding(days: -1) : today
     }
 
+    /// Local clock minutes since midnight of `instant`: hour × 60 + minute, so a day with a clock change still
+    /// reads 01:30 as 90.
+    public func clockMinutes(of instant: Date) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: instant)
+        return c.hour! * 60 + c.minute!
+    }
+
     /// The first instant of `day` in this zone: local midnight, or the zone's first instant that day where
     /// midnight does not exist.
     public func start(of day: DayKey) -> Date {
