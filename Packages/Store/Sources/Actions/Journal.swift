@@ -1,8 +1,8 @@
 import Foundation
 import Store
 
-/// The store as actions see it: point reads for the checks, and the one write call. The Firestore store conforms
-/// in the app, which holds both packages; tests use an in-memory one.
+/// The store as actions see it: point reads for the checks, and the one write call. The Firestore store's
+/// conformance must live in the Store package, since `FirestoreStore.apply` is `package`; tests use an in-memory one.
 public protocol Journal: Sendable {
     /// Every habit, archived included, oldest first.
     func habits() async throws -> [Habit]
