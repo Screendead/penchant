@@ -15,9 +15,11 @@ TZ=Europe/London flutter test test/known_answers_training_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_readers_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_wire_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
-Without the define all three are skipped, so the normal suite writes nothing. The day vectors need the zone above,
+Without the define all four are skipped, so the normal suite writes nothing. The day vectors need the zone above,
 and the test stops if the zone is wrong.
 
 Every key comes from a seeded `Random`. No real key is in these files. `Sealer` draws its nonce from
@@ -69,6 +71,10 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `20-figures.json` | The figure functions over five synthetic journals: ranges, bucket totals, moving average, total, average and peak, last 7 days, hour profile, weekday grid, trigger shares, measures, late days, the weekly review's usual and the daily series. |
 | `21-coach-state-round-trip.json` | The coach state through a frozen build's rewrite: an 8-choice answer and an answer under an id the frozen bank does not know. |
 | `22-money-fields.json` | The money-bearing fields, every amount invented: `foodSpend` (a shop), the weekly food budget, a meal plan's prices and currency, and the buying level and budget as the training profile carries them; then the spend figures: weekly totals, shops in another currency and what the coach is told. |
+| `23-app-group-snapshots.json` | The widgets' snapshot (`widgetSnapshot`) and the standing widget's (`standingSnapshot`) as the exact text the app stores in the App Group: no habits, window edges, whole and fractional amounts, twelve habits with one archived and one locked, names outside ASCII; the standing level's progress clamped at both ends and the top level. |
+| `24-log-queue.json` | The widgets' and the Watch's log queue as the app reads it (`decodeQueuedLogs`), each refused entry, the `removeLogs` argument the app hands back, and `readyLogs` at a moment. |
+| `25-live-to-watch.json` | Today's sessions (`liveTodayWire`), a start (`liveBeginWire`) and cues (`liveCueWire`) as the exact text the app hands the native side for the Watch. |
+| `26-live-from-watch.json` | `liveEventFrom` over every kind the live channel forwards from the Watch, at and past each bound. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
@@ -206,6 +212,64 @@ cases record the shops (id, instant, total, currency), `today` and the results: 
 last holding today, across the October clock change), `otherCurrencyShops`, `coachSpendJson` with and without a budget
 and `spendNewestFirst`. A shop is in the week of its local Monday: one at 23:59 on a Sunday and one at midnight on the
 Monday fall in different weeks. Totals are summed in pence.
+
+## Phone, Watch and widgets (`23` to `26`)
+
+Made by `test/known_answers_wire_test.dart` from the Dart that writes or reads each shape today. No key, no `Random`,
+no clock. Inputs are recorded beside the outputs; times are in January (no daylight-saving change), local wall-clock
+`yyyy-MM-ddTHH:mm:ss`, instants UTC epoch milliseconds. Each written shape records `text`, the exact string Dart hands
+the native side (stored in the App Group as is, or decoded there at once), its `utf8Bytes`, and `value`, the text
+decoded. Read `text`, not `value`, where the number's form matters: Dart writes a double that is whole as `2.0` and
+an int as `2`, and a snapshot's `week` mixes both (`[0,0,0.5,3,3,2.0,2.0]`). The Swift readers decode either as
+`Double`.
+
+Where each shape crosses (all keys in the App Group `group.com.screendead.penchant`, `8N575942RT.com.screendead.penchant`
+on the Mac):
+
+| Shape | Written by | Read by | Pinned in |
+| --- | --- | --- | --- |
+| Widgets' snapshot, key `widgets.snapshot`, `version` 1 | Dart `widgetSnapshot`, stored by `WidgetBridge.swift` `save` | `Snapshot.swift` (widgets, controls, intents); `WatchLink.swift` builds the Watch's context from it | `23` |
+| Standing, key `train.standing`, `version` 1 | Dart `standingSnapshot`, stored by `WorkoutChannel.swift` `standing` | `TrainCues.swift` `TrainStanding` | `23` |
+| Log queue | Swift `LogQueue` (`JSONEncoder` of `[QueuedLog]`) | Dart `decodeQueuedLogs`; Dart hands back `removeLogs` | `24` |
+| Today's sessions, key `watch.train`, context key `train` | Dart `liveTodayWire` | `TrainModel.swift` `TrainToday(data:)` | `25` |
+| `LiveMessage` `begin`, `cue` | Dart `liveBeginWire`, `liveCueWire` | `TrainModel.swift` `LiveMessage(data:)` | `25` |
+| Events `s`, `v`, `c`, `stop`, `e`, `fail` | `LiveWorkoutChannel.swift`: `v`, `c`, `stop` and `e` as the Watch sent them, `s` and `fail` its own | Dart `liveEventFrom` | `26` |
+| `WatchContext`, context key `context` | Swift `WatchContext.build` in `WatchLink.swift` | `WatchModel.swift` on the Watch | not pinned (below) |
+| `WatchMessage` (`transferUserInfo`) | Watch, `WatchModel.swift` | `WatchMessage(dictionary:)` in `WatchLink.swift` | not pinned (below) |
+
+**Swift-only shapes.** `WatchContext` and `WatchMessage` never pass through Dart, so these files do not pin them.
+As `ios/PenchantWatch/WatchModel.swift` reads today:
+
+- `WatchContext` is `JSONEncoder` output carried as `Data` under the application-context key `context`: `version`
+  (1), `uid` (absent or null when signed out), `day` (`yyyy-MM-dd`), `habits` (each `id`, `name`, `unitOne`,
+  `unitOther`, `slot` as `Int`, `style` as text, `today` as `Double`) and `received` (up to 60 Watch log ids). The
+  Watch drops a context whose `version` is not 1 or that fails to decode. `WatchContext.build` takes the snapshot's
+  `top` (else its first 8 habits), today's column, the queue's logs not yet counted and the ledger of written ones,
+  and never shows a total under 0.
+- `WatchMessage` is a dictionary, not JSON: `op` (`log` or `undo`), `id` (20 ASCII letters or digits), `uid` and
+  `viceID` (1 to 128 characters; `viceID` without `/`), `at` (a `Double` of epoch milliseconds, over 0). Anything
+  else is refused whole. A log becomes a `QueuedLog` with `via` `watch`.
+
+`tools/watch-model.test.sh` checks those Swift paths on the Mac against `test/train_live_fixture.json` (one of each
+Train shape, which the Dart test reads too). No workflow runs it.
+
+**Fixed widths.** Swift's `Int` is 32 bits on an `arm64_32` Watch. What could pass 2^31: a cue's `n` (epoch
+milliseconds, `Int64` in `TrainCue`; one case is 2^53 − 1), and every epoch-millisecond time, which the Swift side
+holds as `Double` (`QueuedLog.createdAt`, `TrainStanding.next.at`, `WatchMessage.at`). The rest are small `Int`s:
+`slot`, `entries30`, `weekEntries`, `minutes`, `at` (0 to 1439), `stop`, `max`, bpm, seconds.
+
+**Half a surrogate pair (a finding).** `liveTodayWire` and `liveBeginWire` cut a title over 80 UTF-16 units to 79 and
+an ellipsis with `substring`, which can keep the high half of an astral character. Dart writes it as the escape
+`\ud83d`; Foundation's `JSONDecoder` refuses the whole document ("Missing low code point in surrogate pair", checked
+with `swiftc` on this case). So today a session whose title has an emoji at units 78 and 79 empties the Watch's list
+(`LiveWorkoutChannel.publish` stores nothing) and makes a start from the phone fail. The case `split` in `25` records
+it with `loneSurrogate: true` and no `value`, since a decoded value holding it would make the file unreadable to
+Swift. The rebuild's cut should fall on a character boundary; the vector stays as the frozen app's behaviour.
+
+`26` records what the app makes of each event: `null` where `liveEventFrom` refuses it, else the event's fields
+(`startedAtMs`, a sample's `atMs`, bpm and kcal, a command's kind and bpm, a summary's whole seconds). A bpm counts
+from 30 to 240, rounded; an id from 1 to 128 UTF-16 units; a time must be over 0. The Watch's `m` (mark) is sounded by
+the channel and never reaches Dart.
 
 ## Device files
 
