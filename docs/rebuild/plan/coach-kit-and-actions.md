@@ -136,7 +136,7 @@ for every row. Existing coach action names are kept as aliases in the server's t
 | `habit.archive` / `habit.unarchive` | habitId | `already` | inverse | confirm | Habit page; Settings › What you track |
 | `habit.setLine` | habitId, amount?, per day/week (null clears) | `amount` | restore | confirm | Habit page › Your line; finding card "Set a line" (logging row 6) |
 | *(cut, logging 7; `cut-list.md`)* `habit.setUsualFood` | habitId, foodId? | `no_food` | restore | confirm | Habit page |
-| `entry.log` (alias `log_habit`) | habitId, quantity, at, tags?, note?, urgeLevel?, via | `future`, `unknown_habit`, `archived`, `counted`, `amount`; far above usual becomes `needsConfirm`, not a refusal | delete | now | Log chooser; row +1; widget; Control; Siri; Watch |
+| `entry.log` (alias `log_habit`) | habitId, quantity, at, tags?, note?, urgeLevel?, via | `future`, `unknown_habit`, `archived`, `amount`; far above usual becomes `needsConfirm`, not a refusal | delete | now | Log chooser; row +1; widget; Control; Siri; Watch |
 | `entry.logMany` | entries[] ≤40, caughtUp | each as `entry.log` | delete all | confirm (review card) | Needs "Nothing logged Tue and Wed"; Log › type or say it |
 | `entry.edit` | entryId, quantity?, at?, strength? | `gone`, `changed`, `future` | restore | confirm | Entry sheet (logging row 11) |
 | `entry.delete` | entryId | `gone`; deletes its linked meal by rule 2 | restore both | confirm | Entry sheet › Delete |
