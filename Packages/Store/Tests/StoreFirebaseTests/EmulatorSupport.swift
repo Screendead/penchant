@@ -3,6 +3,7 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
 import Testing
+import Store
 import StoreFirebase
 
 // The emulator tests run only when STORE_EMULATORS is set (tools/store-emulator-tests.sh sets it), so plain
@@ -36,5 +37,20 @@ enum Emulators {
         let email = "u\(UUID().uuidString.prefix(12).lowercased())@example.test"
         let result = try await h.auth.createUser(withEmail: email, password: "emulator-only-password")
         return result.user.uid
+    }
+
+    /// One accepted write and its read back, once per run, before any test's timed writes: on a cold CI runner the
+    /// emulator's first write took over 10 s, which the tests' per-write bound would report as a failure.
+    static func warmUp() async throws { try await warm.value }
+
+    private static let warm = Task {
+        let h = try app("warm-up")
+        let uid = try await signUp(h)
+        let write = try Writes.createHabit(
+            Habit(id: "warm-\(uid)", ownerID: uid, name: "Warm-up", unit: .item, category: .other),
+            sealer: JournalKey.generate().sealer)
+        let doc = h.firestore.collection(write.collection.rawValue).document(write.id)
+        try await doc.setData(FirestoreCoding.data(write))
+        _ = try await doc.getDocument(source: .server)
     }
 }
