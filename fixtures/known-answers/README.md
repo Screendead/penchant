@@ -2,7 +2,8 @@
 
 These files pin the bytes the Flutter app writes and reads. The Swift rebuild must match them exactly. The real
 Dart code makes them: `test/known_answers_test.dart` calls `Sealer`, `JournalKey`, `RecoveryKey`, `keyIDOf`, the
-household key functions, `BackupFile`, `restoredID`, the day functions, `measureOf` and the limit checks. Nothing in
+household key functions, `BackupFile`, `restoredID`, the day functions, `measureOf`, the limit checks,
+`TrackerWrites` and the model parsers, and the chapter-names, call-it and letters stores. Nothing in
 `lib/` was changed to make them.
 
 ## Regenerate
@@ -52,13 +53,33 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `08-restore-ids.json` | `restoredID` for each owned collection and each `households/{shelf}`, and a tap's meal taking its entry's id. Day note, training profile and coach state ids are fixed by the rules. |
 | `09-backup-files.json` | A whole format 2 file with one household, and a format 1 file. Each has its recovery key, header and opened tree. Then: truncated, one byte longer, bad checksum, body changed with a new checksum, wrong key, version 3, and a header over 4096 bytes. |
 | `10-envelope-numbers.json` | `3`, `3.0` and `1e2` inside a field envelope, and the Dart type each opens as. |
+| `10-stored-documents.json` | One stored document each for `vices`, `activities`, `dayNotes`, `urges`, `checkIns` and `moods`, written by the real `TrackerWrites` and sealed with a seeded key, with the model the Dart parser makes from it. Then legacy forms: a plaintext habit with no `archived` and an unknown unit, a plaintext entry, and quantity `0`, `2.0` and `"3"`. |
 | `11-days-and-measures.json` | Day keys across both daylight-saving changes and a year end, in `Europe/London`. `2026-02-30` rejected. `measureOf` and `storedMeasure`. UTF-16 bounds for names, unit labels, notes and triggers. |
+
+| `12-device-files.json` | The `chapter-names`, `call-it` and `letters` device files, written by their real stores to a temporary folder and read back from disk. Each records the payload and what the store's own load gives back. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
 byte 1, no `households` key. The vector says so. `BackupFile.open` accepts it.
 
 The opened tree uses `BackupFile.encodeFields`' tags: `$timestamp` `[seconds, nanoseconds]`, `$bytes` base64, and
 `$map`.
+
+## Stored documents
+
+`TrackerWrites` runs against a stand-in Firestore that only records what each `set` was handed. The server's
+timestamp is a fixed time in these files, and a `DateTime` is stored as a timestamp, as Firestore does. A generated
+id is `generated-1`. `stored` uses the backup tags above. `parsed` lists the model's own fields; a timestamp is
+`[seconds, nanoseconds]`. Each sealed case is an envelope case too, so it can be opened and sealed again. The legacy
+cases have no envelope: no build writes them now, so they are written by hand in the old shape.
+
+What the Dart parser does with the legacy forms: no `archived` reads as `false`. The unknown unit `spoonful` reads as
+`item`. Quantity `2.0` reads as `2` and `"3"` as `3`. Quantity `0` stays `0`.
+
+## Device files
+
+Chapter names are kept. The approved cut list removes naming a chapter, but the cutover moves saved names into
+`dateMarkers`, so the handover still reads the file. The experiment file is not here: experiments are cut, and the
+handover no longer carries them. `04-contexts.json` keeps its stand-in payloads, because it pins the context strings.
 
 ## What the Swift tests must do
 
@@ -78,9 +99,9 @@ against the recorded output.
 
 ## Not here yet
 
-- Set 10 in full: one stored document per collection and shelf with its parsed model, and the legacy forms. Only the
-  numbers inside an envelope are here.
-- Set 12 with the real codecs: the device-file envelopes in `04` use a stand-in payload, not what the `chapter-names`,
-  `call-it`, `experiment` and `letters` stores write.
+- Stored documents for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`,
+  `coachPhotos`, `weighIns`, `kitchenItems`, `mealPlans` and their ticks, `foodSpend` and `dependents`.
+- Stored documents for the household shelves (`kitchenItems`, `mealPlans`, `dependents`, `batches`, `settings`),
+  the household ticks and summaries.
 - The reverse direction: Swift-written envelopes for a Dart test to open, and a Dart test in `checks.yml` that opens
   these files.

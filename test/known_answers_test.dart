@@ -1,3 +1,5 @@
+// ignore_for_file: subtype_of_sealed_class
+
 // Writes the known-answer vectors the Swift rebuild checks itself against,
 // from the real Dart code. Skipped unless a directory is given:
 //
@@ -11,6 +13,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
@@ -27,10 +30,18 @@ import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/recovery_key.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/crypto/sealer.dart';
+import 'package:tracker/data/activity_content.dart';
+import 'package:tracker/data/category.dart';
+import 'package:tracker/data/check_in.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart';
+import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/limits.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/data/unit.dart';
+import 'package:tracker/data/urge.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/household/household_key.dart';
 import 'package:tracker/household/household_kitchen.dart';
@@ -40,6 +51,7 @@ import 'package:tracker/letter/letter_checks.dart';
 import 'package:tracker/letter/letter_payload.dart';
 import 'package:tracker/letter/letter_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 const String _dir = String.fromEnvironment('KNOWN_ANSWERS_DIR');
 const String _zone = 'Europe/London';
@@ -1392,6 +1404,426 @@ Map<String, Object?> daysAndMeasures() {
   };
 }
 
+// A Firestore that only records what each document's set or update was
+// handed, so the real TrackerWrites can run without a backend. Ids are fixed:
+// a generated id is [_generatedID].
+const String _generatedID = 'generated-1';
+final Timestamp _serverTime = Timestamp.fromMillisecondsSinceEpoch(
+  1793611800000,
+);
+
+class _Db extends Fake implements FirebaseFirestore {
+  final Map<String, Map<String, dynamic>> written =
+      <String, Map<String, dynamic>>{};
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _Col(this, path);
+}
+
+class _Col extends Fake implements CollectionReference<Map<String, dynamic>> {
+  _Col(this._db, this.id);
+
+  final _Db _db;
+
+  @override
+  final String id;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _Doc(_db, this, path ?? _generatedID);
+
+  // A profile's lookup: no answer, so the write is a create.
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) => _NoAnswer();
+}
+
+class _NoAnswer extends Fake implements Query<Map<String, dynamic>> {
+  @override
+  Query<Map<String, dynamic>> limit(int limit) => this;
+
+  @override
+  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
+      Future<QuerySnapshot<Map<String, dynamic>>>.error(
+        FirebaseException(plugin: 'known-answers', code: 'unavailable'),
+      );
+}
+
+class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
+  _Doc(this._db, this.parent, this.id);
+
+  final _Db _db;
+
+  @override
+  final CollectionReference<Map<String, dynamic>> parent;
+
+  @override
+  final String id;
+
+  @override
+  Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async {
+    _db.written['${parent.id}/$id'] = data;
+  }
+}
+
+// What the server keeps: a server timestamp as [_serverTime], a DateTime as
+// a Timestamp.
+Map<String, dynamic> _asStored(Map<String, dynamic> data) => <String, dynamic>{
+  for (final MapEntry<String, dynamic>(:key, :value) in data.entries)
+    key: switch (value) {
+      FieldValue() => _serverTime,
+      final DateTime d => Timestamp.fromDate(d),
+      _ => value,
+    },
+};
+
+Object? _time(Timestamp t) => <int>[t.seconds, t.nanoseconds];
+
+Map<String, Object?> _viceModel(Vice v) => <String, Object?>{
+  'id': v.id,
+  'name': v.name,
+  'unit': v.unit.name,
+  'ownerID': v.ownerID,
+  'createdAt': _time(v.createdAt),
+  'archived': v.archived,
+  'locked': v.locked,
+  'category': v.category.name,
+  'categoryStored': v.categoryStored,
+  'unitLabel': v.unitLabel,
+  'unitSingular': v.unitSingular,
+  'costPerUnit': v.costPerUnit,
+  'currency': v.currency,
+  'line': v.line?.content,
+  'strength': v.strength?.content,
+};
+
+Map<String, Object?> _activityModel(ViceActivity a) => <String, Object?>{
+  'id': a.id,
+  'viceID': a.viceID,
+  'quantity': a.quantity,
+  'amount': a.amount,
+  'ownerID': a.ownerID,
+  'createdAt': _time(a.createdAt),
+  'locked': a.locked,
+  'content': a.content.toMap(),
+};
+
+// 10. Stored documents: each written by the real TrackerWrites, sealed with
+// a seeded key, then parsed by the real reader. Then legacy shapes, which no
+// current build writes, parsed the same way.
+Future<Map<String, Object?>> storedDocuments() async {
+  final _Aes aes = _Aes(111);
+  final JournalKey journal = JournalKey.generate(Random(31));
+  final JournalFieldSealer sealer = JournalFieldSealer(
+    journal.sealer(aes.a256),
+  );
+  final _Db db = _Db();
+  final TrackerWrites writes = TrackerWrites(
+    db,
+    sealer: sealer,
+    zone: () => _zone,
+    uid: () => _source,
+  );
+  final SealedOpener opener = SealedOpener(
+    JournalFieldSealer(journal.sealer(AesGcm.with256bits())),
+  );
+  final DateTime at = DateTime(2026, 11, 2, 21, 40);
+
+  await withClock(Clock.fixed(at), () async {
+    await writes
+        .addVice(
+          ownerID: _source,
+          name: 'Tea',
+          unit: Unit.values.first,
+          category: ViceCategory.caffeine,
+          unitAndPrice: (
+            unitLabel: 'cups',
+            unitSingular: 'cup',
+            costPerUnit: null,
+            currency: null,
+          ),
+          line: const HabitLine(3, LinePeriod.day),
+        )
+        .done;
+    await writes
+        .recordActivity(
+          'entry-1',
+          ownerID: _source,
+          viceID: _generatedID,
+          quantity: 2,
+          amount: 1.5,
+          createdAt: at,
+          triggers: const <String>['work', 'tired'],
+          urge: 3,
+          note: 'After the late meeting. 🌙',
+          loggedVia: LoggedVia.sheet,
+        )
+        .done;
+    await writes
+        .setDayNote(
+          ownerID: _source,
+          day: '2026-11-02',
+          text: 'A long day.',
+          triggers: const <String>['work'],
+        )
+        .done;
+    await writes
+        .recordUrge(
+          'urge-1',
+          ownerID: _source,
+          viceID: _generatedID,
+          createdAt: at,
+          strength: 4,
+        )
+        .done;
+    await writes
+        .recordCheckIn(
+          'check-in-1',
+          ownerID: _source,
+          createdAt: at,
+          strength: 2,
+          promptedAt: DateTime(2026, 11, 2, 21, 30),
+          via: CheckInVia.notification,
+        )
+        .done;
+    await writes
+        .recordMood(
+          'mood-1',
+          ownerID: _source,
+          createdAt: at,
+          log: const MoodLog(
+            feelings: <MoodFeeling>[MoodFeeling(family: 'calm', strength: 2)],
+            about: <String>['work'],
+          ),
+        )
+        .done;
+  });
+
+  Future<Map<String, Object?>> stored(
+    String collection,
+    String id,
+    String pins,
+    Future<Object?> Function(Map<String, dynamic> json) parse,
+  ) async {
+    final Map<String, dynamic> json = _asStored(db.written['$collection/$id']!);
+    final Uint8List envelope = (json[sealedField] as Blob).bytes;
+    final String context = sealContext(collection, id);
+    final List<int> aad = utf8.encode(context);
+    final SecretBox box = SecretBox(
+      envelope.sublist(1 + Sealer.nonceLength, envelope.length - 16),
+      nonce: envelope.sublist(1, 1 + Sealer.nonceLength),
+      mac: Mac(envelope.sublist(envelope.length - 16)),
+    );
+    final List<int> padded = await AesGcm.with256bits().decrypt(
+      box,
+      secretKey: SecretKey(journal.bytes),
+      aad: aad,
+    );
+    final int length = (padded[0] << 8) | padded[1];
+    return <String, Object?>{
+      ...await _envelope(
+        name: '$collection-stored',
+        pins: pins,
+        key: journal.bytes,
+        padded: padded,
+        aad: aad,
+        envelope: envelope,
+        context: context,
+        extra: <String, Object?>{
+          'jsonB64': _b64(padded.sublist(2, 2 + length)),
+        },
+      ),
+      'collection': collection,
+      'id': id,
+      'stored': BackupFile.encodeFields(json, '$collection/$id'),
+      'parsed': await parse(json),
+    };
+  }
+
+  Future<Map<String, Object?>> legacy(
+    String name,
+    String pins,
+    String collection,
+    String id,
+    Map<String, dynamic> json,
+    Object? Function(Map<String, dynamic> json) parse,
+  ) async => <String, Object?>{
+    'name': name,
+    'pins': pins,
+    'collection': collection,
+    'id': id,
+    'stored': BackupFile.encodeFields(json, '$collection/$id'),
+    'parsed': parse(json),
+  };
+
+  Map<String, Object?> legacyVice(Map<String, dynamic> json) =>
+      _viceModel(Vice.fromJson(id: 'vice-old', json: json));
+  Map<String, Object?> legacyEntry(Map<String, dynamic> json) =>
+      _activityModel(ViceActivity.fromJson(id: 'entry-old', json: json));
+  final Timestamp made = Timestamp.fromMillisecondsSinceEpoch(1700000000000);
+  Map<String, dynamic> entry(Object? quantity) => <String, dynamic>{
+    'ownerID': _source,
+    'viceID': 'vice-old',
+    'createdAt': made,
+    'quantity': quantity,
+    'triggers': <String>['work'],
+  };
+
+  return _set(
+    'stored documents as TrackerWrites writes them and the parsed model '
+    'the Dart reader makes; createdAt and updatedAt that the server stamps '
+    'are a fixed time here',
+    <Map<String, Object?>>[
+      await stored(
+        'vices',
+        _generatedID,
+        'TrackerWrites.addVice; parsed by Vice.fromJson after SealedOpener',
+        (Map<String, dynamic> json) async => _viceModel(
+          Vice.fromJson(
+            id: _generatedID,
+            json: json,
+            opened: await opener.open('vices', _generatedID, json),
+          ),
+        ),
+      ),
+      await stored(
+        'activities',
+        'entry-1',
+        'TrackerWrites.recordActivity; parsed by ViceActivity.fromJson',
+        (Map<String, dynamic> json) async => _activityModel(
+          ViceActivity.fromJson(
+            id: 'entry-1',
+            json: json,
+            opened: await opener.open('activities', 'entry-1', json),
+          ),
+        ),
+      ),
+      await stored(
+        'dayNotes',
+        dayNoteID(_source, '2026-11-02'),
+        'TrackerWrites.setDayNote; parsed by DayNote.fromJson',
+        (Map<String, dynamic> json) async {
+          final String id = dayNoteID(_source, '2026-11-02');
+          final DayNote n = DayNote.fromJson(
+            id: id,
+            json: json,
+            opened: await opener.open('dayNotes', id, json),
+          );
+          return <String, Object?>{
+            'id': n.id,
+            'ownerID': n.ownerID,
+            'day': n.day,
+            'createdAt': _time(n.createdAt),
+            'text': n.text,
+            'triggers': n.triggers,
+            'followUp': n.followUp == null ? null : 'present',
+            'locked': n.locked,
+          };
+        },
+      ),
+      await stored(
+        'urges',
+        'urge-1',
+        'TrackerWrites.recordUrge; parsed by Urge.fromJson',
+        (Map<String, dynamic> json) async {
+          final Urge u = Urge.fromJson(
+            id: 'urge-1',
+            json: json,
+            opened: await opener.open('urges', 'urge-1', json),
+          );
+          return <String, Object?>{
+            'id': u.id,
+            'ownerID': u.ownerID,
+            'viceID': u.viceID,
+            'createdAt': _time(u.createdAt),
+            'content': u.content.toMap(),
+            'locked': u.locked,
+          };
+        },
+      ),
+      await stored(
+        'checkIns',
+        'check-in-1',
+        'TrackerWrites.recordCheckIn; parsed by CheckInContent.read',
+        (Map<String, dynamic> json) async => <String, Object?>{
+          'ownerID': json['ownerID'],
+          'content': CheckInContent.read(
+            (await opener.open('checkIns', 'check-in-1', json))!,
+          ).toMap(),
+        },
+      ),
+      await stored(
+        'moods',
+        'mood-1',
+        'TrackerWrites.recordMood; parsed by Mood.fromJson',
+        (Map<String, dynamic> json) async {
+          final Mood m = Mood.fromJson(
+            id: 'mood-1',
+            json: json,
+            opened: await opener.open('moods', 'mood-1', json),
+          );
+          return <String, Object?>{
+            'id': m.id,
+            'ownerID': m.ownerID,
+            'createdAt': _time(m.createdAt),
+            'content': m.content?.toMap(),
+          };
+        },
+      ),
+      await legacy(
+        'legacy-plaintext-habit',
+        'a habit written before sealing, with no archived field and a unit '
+            'this build does not know',
+        'vices',
+        'vice-old',
+        <String, dynamic>{
+          'ownerID': _source,
+          'createdAt': made,
+          'name': 'Coffee',
+          'unit': 'spoonful',
+          'category': 'caffeine',
+        },
+        legacyVice,
+      ),
+      await legacy(
+        'legacy-plaintext-entry',
+        'an entry written before sealing, triggers in plaintext',
+        'activities',
+        'entry-old',
+        entry(1),
+        legacyEntry,
+      ),
+      for (final (String name, Object? quantity) in <(String, Object?)>[
+        ('quantity-0', 0),
+        ('quantity-2.0', 2.0),
+        ('quantity-text-3', '3'),
+      ])
+        await legacy(
+          'legacy-$name',
+          'a plaintext entry whose quantity is stored as $quantity '
+              '(${quantity.runtimeType})',
+          'activities',
+          'entry-old',
+          entry(quantity),
+          legacyEntry,
+        ),
+    ],
+  );
+}
+
 // 12. The device files the handover reads once at cutover, written by their
 // real stores into a temporary folder and read back from disk. The
 // experiment file is left out: experiments are on the approved cut list.
@@ -1555,6 +1987,7 @@ void main() {
     await _write('09-backup-files', await backupFiles());
     await _write('10-envelope-numbers', await envelopeNumbers());
     await _write('11-days-and-measures', daysAndMeasures());
+    await _write('10-stored-documents', await storedDocuments());
     await _write('12-device-files', await deviceFiles());
   }, skip: _dir.isEmpty ? 'Set --dart-define=KNOWN_ANSWERS_DIR' : false);
 }
