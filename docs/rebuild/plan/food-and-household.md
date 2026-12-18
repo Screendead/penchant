@@ -180,8 +180,10 @@ planned two ways:
    are eating" with each child's ladder step shown as set by a parent on a dietitian's advice (the flow never offers
    to change it), then one dinner per page with its tags as chips under the name ("Milk-free" or the allowed form,
    "Vegetarian", "30 min"), never as a sentence, with `Keep` or "Another idea" (which replans that day alone), then
-   "The week" with **Continue**, saying the phone checks it again first, then two calendar pages, "Who preps?" and
-   "Who is eating?", each adding its blocks or skipped (prototype `#dinners/0` to `/10`; below).
+   "The week": one page with the week already scheduled (who cooks, when, who eats when), only the days with a
+   conflict highlighted, and **Add to calendar** (dinner scheduling, below). The first plan asks the dinner time
+   once, on its own page before "The week". The phone runs the checks again before saving and says nothing about it
+   unless one fails. The old "Who preps?" and "Who is eating?" pages are gone (prototype `#dinners/*`).
 2. **By hand.** Tap a day's slot and get a picker with three lists: **Dishes you've had** (the cookbook), **Saved
    foods**, and **Type a name**. This is what Jo asked for. The Cookbook page is cut (Food 13, `cut-list.md`, approved 2026-12-18); whether "Dishes you've had" stays in this
    picker as its one remnant is not settled by the cut list. It stays
@@ -210,22 +212,49 @@ per-serving figures are derived from them on save, for the frozen app, and never
 grams are worked out by the phone that plans, from the targets each member shares on the household's `settings/food` shelf (the nutrition-targets
 switch; with it off, that person gets one plain serving), and stored as the portions; another phone reads them, it does not recompute another person's aim.
 
-**Meal times in the calendar** (Jack, 2026-12-18). From "The week" or the plan, **Add to calendar** offers two kinds
-of block per meal: **prep** (start and length from the recipe's time to cook) and **eating** (the person's usual time
-for that meal, from "When you eat"). Each block is marked for this person or the other household member, and the
-person picks which blocks to add on two pages before anything is written: "Who preps?" for the prep blocks, then
-"Who is eating?" for the eating blocks, each skippable.
+**Dinner scheduling** (Claude's design, 2026-12-18, answering Jack's questions on the old "Who preps?" and "Who is
+eating?" pages: how prep times are chosen, whether they bend around calendar events, and when the other person eats
+when only one is picked). The flow schedules the week itself and asks only about conflicts.
+
+- **One dinner time.** The household has one dinner time, for example 19:00. It is asked once, on its own page the
+  first time a plan is made, and changed in Settings › Household › Dinner time (a person alone: Food settings). No
+  block's time is picked by hand.
+- **Prep from the recipe.** Each recipe has its own active prep minutes (its "30 min" chip). The cook's prep block
+  ends at dinner time and starts that many minutes before.
+- **Busy spans.** Each phone reads its own calendar's busy spans (start and end, never titles). With the household
+  calendar switch on, each phone also shares its evening busy spans (14:00 to midnight, the next 14 days; inferred
+  window) with the household, so the planning phone sees both people's evenings. Storage and rules: below and
+  `data-sync-and-sealing.md`'s additions table.
+- **Each day.** Everyone home at dinner time eats together at dinner time, children included, and one person cooks:
+  alternating by default, or whoever is free. If the cook is busy over the prep block, the other free person cooks.
+  If both are busy, prep moves earlier that day into a free gap of the right length; if there is none, the day is
+  highlighted.
+- **Someone out.** A person busy over dinner time is not an eater that day. Their portion is cooked only if they
+  choose **Save me a portion** (on the day's row, either phone). Their eating block is then the first free time after
+  their busy span, to reheat. A day with someone out is highlighted until it is answered or left.
+- **One page.** "The week" shows each day as one row: the dish, who cooks and when, who eats and when. Only
+  highlighted days stand out, each with one tap to change (another cook, another prep time, save a portion). Then
+  **Add to calendar**. No other page asks who cooks or who eats.
+- **A partner on the frozen app** shares no spans. Their evenings are unknown, treated as free, and never
+  highlighted. Same with the household calendar switch off on either phone.
+- **Stored.** The cook goes in the plan meal's existing who-cooks field, so the frozen app's Tonight shows it. Prep
+  start, prep minutes, eaters, saved portions and each block go in the meal's sibling document. The dinner time is a
+  new household shelf document, `settings/dinner`; each member's shared spans are one document per member,
+  `eveningSpans/{uid}`, written only by that member. Both are sealed under the household key and the frozen app never
+  reads either. A person alone keeps the dinner time in `accountState`'s profile and shares no spans.
+
+**Add to calendar** writes two kinds of block per dinner: **prep** for the cook and **eating** for each eater, at the
+times above. On a phone each person adds only their own blocks.
 
 - **Where they are written.** Each phone writes only to its own calendar. The blocks live in the plan's sibling
-  document with `for` (a household member, never a uid in the event), so the other member's phone offers the same
-  blocks when they tap Add to calendar, theirs ticked by default. A block for the other person, added on your phone,
-  has their name in its title ("Prep: salmon traybake" followed by the name in brackets).
+  document with `for` (a household member, never a uid in the event), so the other member's phone offers their own
+  blocks when they tap Add to calendar.
 - **The link back.** Each event's URL field holds a `penchant://` link carrying only ids, never content:
   `penchant://recipe/<householdId>/<planId>/<mealId>/<kind>` for a household plan and
   `penchant://recipe/me/<planId>/<mealId>/<kind>` for a personal one, where `<kind>` is `prep` or `eat`. It opens the
   recipe page in Penchant. There is no universal link and no hosted domain: an association file would need a
   production Firebase Hosting deploy. Whether Calendar opens a custom-scheme URL from an event's URL field is
-  inferred, to be checked on the Simulator. It works
+  inferred, to be checked on the Simulator. The pages show no copy about the link. It works
   on either member's phone because the plan and its sibling document live under the household key, which both
   members hold: each phone opens the same shelf with its own wrapped copy of the key. A phone without that key (not
   a member, or locked out) opens a plain "This recipe is not shared with you" page. The URL holds no dish name, so
@@ -239,11 +268,15 @@ person picks which blocks to add on two pages before anything is written: "Who p
   access: write-only access cannot read events back, so a re-plan could not find what it added. The same access
   serves the busy-time reads Insights and the coach already use. It is asked the first time the person taps Add to
   calendar, or connects the calendar for busy times, whichever comes first.
-- **What the consent says.** The calendar row changes from "busy times only" to "Reads busy times only, never titles.
-  Adds the meal blocks you choose." The event titles (dish names, who it is for) sit in the person's calendar
-  outside Penchant's sealing, and whatever syncs that calendar carries them; the Add to calendar page says so in one
-  line. Nothing read from the calendar is sent anywhere except busy spans under the consent's Calendar tick, as
-  today.
+- **What the consent says.** The coach consent's calendar row changes from "busy times only" to "Reads busy times
+  only, never titles. Adds the meal blocks you choose." The household's "What you share" gains a fourth switch,
+  **Calendar: evening busy times** (off by default), asked when the household first plans with a calendar connected.
+  The Add to calendar page carries no line about any of this.
+- **What leaves the device.** Busy spans to Claude under the coach consent's Calendar tick, as today. With the
+  household calendar switch on, this phone's evening busy spans (start and end only) go to the household, sealed
+  under the household key, readable by the other member's phone and not by the server. The event titles Penchant
+  writes (dish names) sit in the person's calendar outside Penchant's sealing, carried by whatever syncs that
+  calendar. Both lines are on "What leaves the device" (`history-and-settings.md` 7.2), not on the flow's pages.
 
 **Plan undo**: saving a plan keeps the week as it was, and Undo restores it. Any plan write, coach or hand, has one.
 
@@ -352,7 +385,10 @@ sees and the food on the shelves.
 **Start and invite.** Food Settings → Household → Start, or the coach's card "Start a household", opens the pairing
 page. The pairing page shows a QR and the same code as text: 15 minutes when shown, 23 h 50 min when sent, single use.
 Before the code is shown, the person reads and agrees to "What you share" (the three switches: diet and allergies,
-nutrition targets, cooking; `householdShareWords` versioned as today).
+nutrition targets, cooking; `householdShareWords` versioned as today). The Swift app adds a fourth, calendar evening
+busy times, off by default (section 6, dinner scheduling). Its state is a key in the member's own summary envelope,
+beside the level, which the frozen app ignores (`data-sync-and-sealing.md` section 7); the frozen app never shows it
+(inferred from the summary's `fromJson`).
 
 **Join.** The second person scans with VisionKit's `DataScannerViewController` (QR symbology, iOS 16 and later) or types
 the code. One batch adds them, writes their wrap and deletes the invite, as the rules demand. Their phone compares
@@ -368,7 +404,8 @@ by the rules without opening anything. That fixes `locked-member-cannot-leave`. 
 to a fresh key, as today.
 
 **Tonight, for everyone** (Food 16, Merge). The household-only Tonight card becomes a Need for anyone with a plan:
-tonight's dinner, three use-first items, and in a household who cooks (two buttons) and children's portions.
+tonight's dinner, three use-first items, and in a household who cooks and when (from dinner scheduling, one tap to
+swap) and children's portions.
 
 **Each person's figures** come from their own phone (section 6). The partner's summary goes only by the share switches.
 The coach sees the household context under `you` and `partner`, never a uid, as today.
@@ -510,7 +547,7 @@ Food supplies these to the Needs engine (owner `today-and-needs.md`). It never n
 
 | Need | When | Resolves by |
 | --- | --- | --- |
-| Tonight: dish (who cooks) | A plan holds tonight's dinner | "I had this", "Change", who-cooks buttons; "Use first: spinach" inside the row when a kitchen item passes its use-by tomorrow |
+| Tonight: dish (who cooks, when) | A plan holds tonight's dinner | "I had this", "Change", one tap to swap the cook; "Use first: spinach" inside the row when a kitchen item passes its use-by tomorrow |
 | Weigh-in due | The person's chosen day, nothing logged that day | The weigh-in editor inline |
 | Milk ladder: confirm the step | A child's stored step does not act because it has no `confirmedAt` or a known chart (once per child, after upgrade or a frozen-app rewrite) | Opens the child's page at the ladder row; the raise confirm (section 11a) |
 
@@ -584,8 +621,10 @@ None of Food 1 to 20 is overruled. Two are narrowed:
   "log a meal".
 - `watch-and-system.md`: EventKit full access to events (asked at first Add to calendar or calendar connect) and the
   `penchant://recipe/...` route; no associated domain.
-- `data-sync-and-sealing.md`: the plan meal's sibling document (per-100 g figures, tags, portions, calendar blocks),
-  sealed, on the household shelf in a household, through the new-field checklist.
+- `data-sync-and-sealing.md`: the plan meal's sibling document (per-100 g figures, tags, portions, prep start and
+  minutes, eaters, saved portions, calendar blocks), sealed, on the household shelf in a household, through the
+  new-field checklist; the household's `settings/dinner` and `eveningSpans/{uid}` documents, with their rules
+  (server step S3b).
 - `coach-brain.md`: the consent's Calendar row reads "Reads busy times only, never titles. Adds the meal blocks you
   choose."
 - `build-order.md`: device runs for the label and receipt reader, the calendar link opened on both members' phones, the QR join, and a mixed household (Swift and frozen
