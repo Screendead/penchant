@@ -64,3 +64,25 @@ jobs:
           export PATH="$PWD/tests/firestore-rules/node_modules/.bin:$PATH"
           firebase --version
           tools/store-emulator-tests.sh
+      # xcodebuild runs -quiet, so the log names a failing test but not what it saw.
+      - name: Failure details
+        if: failure()
+        run: |
+          [ -d build/store-tests.xcresult ] || exit 0
+          xcrun xcresulttool get test-results tests --path build/store-tests.xcresult | python3 -c '
+          import json, sys
+          def walk(n, path):
+              name = n.get("name", "")
+              if n.get("nodeType") == "Failure Message":
+                  print(" / ".join(path) + ": " + name)
+              for c in n.get("children", []):
+                  walk(c, path + [name] if n.get("nodeType") in ("Test Suite", "Test Case") else path)
+          for t in json.load(sys.stdin)["testNodes"]:
+              walk(t, [])
+          '
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-tests-xcresult
+          path: build/store-tests.xcresult
+          retention-days: 7
