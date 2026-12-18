@@ -22,7 +22,7 @@ public enum Catalogue {
     /// left out, so the server can never offer them as tools.
     public static var schemaFile: JSONValue {
         var actions = JSONObject()
-        for a in all.sorted(by: { $0.id < $1.id }) where a.entryPoints.contains(.coach) {
+        for a in infos.sorted(by: { $0.id < $1.id }) where a.entryPoints.contains(.coach) {
             actions[a.id.rawValue] = .object(
                 JSONObject([
                     "policy": .string(a.policy.name),
@@ -69,4 +69,31 @@ public enum Catalogue {
     }
 
     public static func refusedWords(_ r: Store.Refusal) -> String? { refusedWords(action: r.line.action, code: r.code) }
+}
+
+/// One action's description as plain values, so lists of actions need no existential.
+public struct ActionInfo: Sendable {
+    public let id: ActionID
+    public let policy: ApplyPolicy
+    public let entryPoints: [EntryPoint]
+    public let schema: Schema
+    public let codes: [RefusalCode]
+    public let words: @Sendable (RefusalCode) -> String?
+    /// The schema's refusal for an encoded input, or nil when it fits.
+    public let stateless: @Sendable (Data) -> RefusalCode?
+
+    public init<A: Action>(_ a: A.Type) {
+        id = A.id
+        policy = A.policy
+        entryPoints = A.entryPoints
+        schema = A.schema
+        codes = A.codes
+        words = { A.words($0) }
+        stateless = { A.stateless($0) }
+    }
+}
+
+extension Catalogue {
+    public static var infos: [ActionInfo] { all.map { ActionInfo($0) } }
+    public static func info(_ id: ActionID) -> ActionInfo? { infos.first { $0.id == id } }
 }

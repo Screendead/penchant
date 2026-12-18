@@ -1,0 +1,324 @@
+import Foundation
+import Store
+import Testing
+
+@testable import Actions
+
+func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
+    #expect(r.outcome == .applied, note ?? "\(r.action): \(r.words)")
+}
+
+// MARK: Habits
+
+@Test func habitCreateWaitsForConfirmThenAppliesAndUndoes() async throws {
+    let (j, run) = try await World.journal()
+    let input = HabitCreate.Input(
+        name: "  Tea ", unit: "item", unitLabel: "cups", unitSingular: "cup", category: "caffeine",
+        strength: StrengthInput(unit: "mg", caffeineMg: 40))
+    let wait = try await run.run(HabitCreate.self, input, ctx: World.ctx())
+    #expect(wait.outcome == .needsConfirm)
+    #expect(try await j.habits().count == 3)
+
+    let r = try await run.run(HabitCreate.self, input, ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "Added a habit: Tea.")
+    let tea = try #require(try await j.habits().first { $0.name == "Tea" })
+    #expect(tea.unitLabel == "cups" && tea.unitSingular == "cup" && tea.category == .caffeine)
+    #expect(tea.strength == HabitStrength(unit: .mg, caffeineMg: 40))
+    #expect(try await j.habits().last?.id == tea.id, "a new habit takes the next colour")
+
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    #expect(try await j.habit(id: tea.id) == nil)
+}
+
+@Test func habitCreateUndoRefusedOnceItHasEntries() async throws {
+    let (_, run) = try await World.journal()
+    let r = try await run.run(HabitCreate.self, .init(name: "Tea"), ctx: World.ctx(), confirmed: true)
+    let id = try #require(r.refs.first?.id)
+    applied(try await run.run(EntryLog.self, .init(habitId: id, quantity: 1), ctx: World.ctx()))
+    let u = try await run.undo(try #require(r.undo), ctx: World.ctx())
+    #expect(u.outcome == .refused([.hasEntries]))
+    #expect(u.words == UndoAction.words(.hasEntries))
+}
+
+@Test func habitCreateRefusals() async throws {
+    let (j, run) = try await World.journal()
+    func code(_ i: HabitCreate.Input) async throws -> Outcome {
+        try await run.run(HabitCreate.self, i, ctx: World.ctx(), confirmed: true).outcome
+    }
+    #expect(try await code(.init(name: " gum ")) == .refused([.sameName]), "an archived habit's name is taken")
+    #expect(try await code(.init(name: "WINE")) == .refused([.sameName]))
+    #expect(try await code(.init(name: "   ")) == .refused([.name]))
+    #expect(try await code(.init(name: String(repeating: "a", count: 61))) == .refused([.name]))
+    #expect(try await code(.init(name: String(repeating: "😀", count: 31))) == .refused([.name]), "UTF-16 units")
+    #expect(try await code(.init(name: "Beer", strength: StrengthInput(unit: "ukUnit"))) == .refused([.strength]))
+    #expect(try await code(.init(name: "Beer", costPerUnit: 3)) == .refused([.cost]))
+    #expect(try await code(.init(name: "Beer", currency: "gbp")) == .refused([.cost]))
+    #expect(try await code(.init(name: "Beer", unit: "spoonful")) == .refused([.unit]))
+    #expect(try await j.habits().count == 3)
+}
+
+@Test func habitEditRestoresAndRefusesAChangedRecord() async throws {
+    let (j, run) = try await World.journal()
+    var rename = HabitEdit.Input(habitId: "h-wine")
+    rename.name = "Red wine"
+    rename.costPerUnit = .set(6)
+    rename.currency = .set("GBP")
+    let r = try await run.run(HabitEdit.self, rename, ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "Renamed Wine to Red wine.")
+    let h = try #require(try await j.habit(id: "h-wine"))
+    #expect(h.name == "Red wine" && h.costPerUnit == 6 && h.currency == "GBP" && h.unit == .drink)
+
+    var again = HabitEdit.Input(habitId: "h-wine")
+    again.costPerUnit = .clear
+    again.currency = .clear
+    applied(try await run.run(HabitEdit.self, again, ctx: World.ctx(), confirmed: true))
+    #expect(try await run.undo(try #require(r.undo), ctx: World.ctx()).outcome == .refused([.changed]))
+
+    var taken = HabitEdit.Input(habitId: "h-wine")
+    taken.name = "gum"
+    #expect(try await run.run(HabitEdit.self, taken, ctx: World.ctx(), confirmed: true).outcome == .refused([.sameName]))
+    #expect(
+        try await run.run(HabitEdit.self, .init(habitId: "h-locked"), ctx: World.ctx(), confirmed: true).outcome
+            == .refused([.locked]))
+    #expect(
+        try await run.run(HabitEdit.self, .init(habitId: "nope"), ctx: World.ctx(), confirmed: true).outcome
+            == .refused([.gone]))
+}
+
+@Test func habitEditUndoRestoresTheWholeDefinition() async throws {
+    let (j, run) = try await World.journal()
+    let before = try #require(try await j.habit(id: "h-wine"))
+    var e = HabitEdit.Input(habitId: "h-wine")
+    e.unitLabel = .set("glasses")
+    e.strength = .set(StrengthInput(unit: "ukUnit", servingMl: 175, abv: 13))
+    let r = try await run.run(HabitEdit.self, e, ctx: World.ctx(), confirmed: true)
+    applied(r)
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    let after = try #require(try await j.habit(id: "h-wine"))
+    #expect(after.content == before.content && after.createdAt == before.createdAt)
+}
+
+@Test func archiveAndUnarchiveKeepColourOrder() async throws {
+    let (j, run) = try await World.journal()
+    let order = try await j.habits().map(\.id)
+    let r = try await run.run(HabitArchive.self, .init(habitId: "h-wine"), ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "Archived Wine. Its entries stay.")
+    #expect(try await j.habit(id: "h-wine")?.archived == true)
+    #expect(try await j.habits().map(\.id) == order)
+    #expect(
+        try await run.run(HabitArchive.self, .init(habitId: "h-wine"), ctx: World.ctx(), confirmed: true).outcome
+            == .refused([.already]))
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    #expect(try await j.habit(id: "h-wine")?.archived == false)
+
+    let u = try await run.run(HabitUnarchive.self, .init(habitId: "h-gum"), ctx: World.ctx(), confirmed: true)
+    applied(u)
+    #expect(try await j.habits().map(\.id) == order)
+    #expect(
+        try await run.run(HabitUnarchive.self, .init(habitId: "h-gum"), ctx: World.ctx(), confirmed: true).outcome
+            == .refused([.already]))
+    applied(try await run.undo(try #require(u.undo), ctx: World.ctx()))
+    #expect(try await j.habit(id: "h-gum")?.archived == true)
+    #expect(
+        try await run.run(HabitArchive.self, .init(habitId: "nope"), ctx: World.ctx(), confirmed: true).outcome
+            == .refused([.gone]))
+}
+
+@Test func setLineSetsClearsAndUndoes() async throws {
+    let (j, run) = try await World.journal()
+    let r = try await run.run(
+        HabitSetLine.self, .init(habitId: "h-wine", amount: 14, period: "week"), ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "Set the line for Wine: 14 drinks a week.")
+    #expect(try await j.habit(id: "h-wine")?.line == HabitLine(amount: 14, period: .week))
+    let c = try await run.run(HabitSetLine.self, .init(habitId: "h-wine", amount: nil), ctx: World.ctx(), confirmed: true)
+    applied(c)
+    #expect(try await j.habit(id: "h-wine")?.line == nil)
+    applied(try await run.undo(try #require(c.undo), ctx: World.ctx()))
+    #expect(try await j.habit(id: "h-wine")?.line == HabitLine(amount: 14, period: .week))
+    #expect(
+        try await run.run(HabitSetLine.self, .init(habitId: "h-wine", amount: 0, period: "day"), ctx: World.ctx())
+            .outcome == .refused([.amount]))
+    #expect(
+        try await run.run(HabitSetLine.self, .init(habitId: "h-wine", amount: 3), ctx: World.ctx()).outcome
+            == .refused([.amount]))
+}
+
+// MARK: Entries
+
+@Test func entryLogAppliesAtOnceWithItsWordsAndUndo() async throws {
+    let (j, run) = try await World.journal()
+    let at = Schema.date("2026-12-17T21:40:00Z")!
+    let r = try await run.run(
+        EntryLog.self, .init(habitId: "h-wine", quantity: 2, at: at, tags: ["friends"]), ctx: World.ctx(via: .oneTap))
+    applied(r)
+    #expect(r.words == "Logged 2 drinks of Wine yesterday at 21:40.")
+    let eid = try #require(r.refs.first?.id)
+    let e = try #require(try await j.entry(id: eid))
+    #expect(e.quantity == 2 && e.amount == nil && e.viceID == "h-wine" && e.ownerID == World.person)
+    #expect(e.content.loggedVia == .oneTap && e.content.triggers == ["friends"])
+    #expect(e.createdAt.date == at)
+    #expect(try await j.written.last?.1 == "entry.log", "the ledger names the action")
+
+    let fine = try await run.run(EntryLog.self, .init(habitId: "h-wine", quantity: 1.5), ctx: World.ctx())
+    let fid = try #require(fine.refs.first?.id)
+    let f = try #require(try await j.entry(id: fid))
+    #expect(f.quantity == 2 && f.amount == 1.5)
+    #expect(fine.words == "Logged 1.5 drinks of Wine at 12:00.")
+
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    #expect(try await j.entry(id: e.id) == nil)
+    #expect(try await run.undo(try #require(r.undo), ctx: World.ctx()).outcome == .refused([.gone]))
+}
+
+@Test func entryLogFarAboveUsualWaitsForATap() async throws {
+    let (j, run) = try await World.journal()
+    let ctx = World.ctx(far: { _, amount in amount >= 10 })
+    let r = try await run.run(EntryLog.self, .init(habitId: "h-wine", quantity: 12), ctx: ctx)
+    #expect(r.outcome == .needsConfirm && r.undo == nil)
+    #expect(try await j.entries().count == 1)
+    applied(try await run.run(EntryLog.self, .init(habitId: "h-wine", quantity: 12), ctx: ctx, confirmed: true))
+    #expect(try await j.entries().count == 2)
+}
+
+@Test func entryLogRefusals() async throws {
+    let (j, run) = try await World.journal()
+    func code(_ i: EntryLog.Input, via: LoggedVia = .sheet) async throws -> Outcome {
+        try await run.run(EntryLog.self, i, ctx: World.ctx(via: via)).outcome
+    }
+    #expect(try await code(.init(habitId: "nope", quantity: 1)) == .refused([.unknownHabit]))
+    #expect(try await code(.init(habitId: "h-gum", quantity: 1)) == .refused([.archived]))
+    #expect(try await code(.init(habitId: "h-locked", quantity: 1)) == .refused([.locked]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 0)) == .refused([.amount]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: -2)) == .refused([.amount]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 1, at: World.now.addingTimeInterval(60))) == .refused([.future]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 1, tags: (0...10).map { "t\($0)" })) == .refused([.tooManyTags]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 1, note: "two\nlines")) == .refused([.long]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 1, note: String(repeating: "x", count: 501))) == .refused([.long]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 1, urge: 6)) == .refused([.shape]))
+    #expect(try await code(.init(habitId: "h-wine", quantity: 1), via: .food) == .refused([.shape]), "food is never written")
+    #expect(try await j.entries().count == 1)
+}
+
+@Test func entryEditUndoKeepsTheAmountRule() async throws {
+    let (j, run) = try await World.journal()
+    let r = try await run.run(EntryEdit.self, .init(entryId: "e-1", quantity: 1.5), ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "Changed Wine to 1.5 drinks at 09:00.")
+    var e = try #require(try await j.entry(id: "e-1"))
+    #expect(e.quantity == 2 && e.amount == 1.5)
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    e = try #require(try await j.entry(id: "e-1"))
+    // The amount is never removed once written, so the whole 2 comes back as quantity 2 with amount 2.
+    #expect(Measure(quantity: Int(e.quantity), amount: e.amount) == .fine(2))
+    #expect(Measure(quantity: Int(e.quantity), amount: e.amount).value == 2)
+    #expect(e.content.note == "After the meeting", "an edit of the amount leaves the envelope")
+
+    let t = Schema.date("2026-12-18T08:00:00Z")!
+    let moved = try await run.run(EntryEdit.self, .init(entryId: "e-1", at: t), ctx: World.ctx(), confirmed: true)
+    applied(moved)
+    #expect(try await j.entry(id: "e-1")?.createdAt.date == t)
+    applied(try await run.undo(try #require(moved.undo), ctx: World.ctx()))
+    #expect(try await j.entry(id: "e-1")?.createdAt.date == Schema.date("2026-12-18T09:00:00Z")!)
+    #expect(
+        try await run.run(EntryEdit.self, .init(entryId: "e-1", at: World.now.addingTimeInterval(1)), ctx: World.ctx())
+            .outcome == .refused([.future]))
+    #expect(try await run.run(EntryEdit.self, .init(entryId: "nope", quantity: 1), ctx: World.ctx()).outcome == .refused([.gone]))
+}
+
+@Test func entryDeleteUndoMakesItAgainWhole() async throws {
+    let (j, run) = try await World.journal()
+    let before = try #require(try await j.entry(id: "e-1"))
+    let r = try await run.run(EntryDelete.self, .init(entryId: "e-1"), ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "Deleted 2 drinks of Wine at 09:00.")
+    #expect(try await j.entry(id: "e-1") == nil)
+    #expect(
+        try await run.run(EntryDelete.self, .init(entryId: "e-1"), ctx: World.ctx(), confirmed: true).outcome
+            == .refused([.gone]))
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    let after = try #require(try await j.entry(id: "e-1"))
+    #expect(after.content == before.content && after.quantity == 2 && after.createdAt == before.createdAt)
+}
+
+@Test func whatWasGoingOnReplacesTagsAndKeepsTheRest() async throws {
+    let (j, run) = try await World.journal()
+    let r = try await run.run(
+        EntrySetContext.self, .init(entryId: "e-1", tags: ["friends", "home"], urge: .set(3)), ctx: World.ctx())
+    applied(r)
+    #expect(r.words == "Saved: friends, home.")
+    var e = try #require(try await j.entry(id: "e-1"))
+    #expect(e.content.triggers == ["friends", "home"] && e.content.urge == 3 && e.content.note == "After the meeting")
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    e = try #require(try await j.entry(id: "e-1"))
+    #expect(e.content.triggers == ["work"] && e.content.urge == nil)
+
+    let none = try await run.run(EntrySetContext.self, .init(entryId: "e-1", tags: []), ctx: World.ctx())
+    #expect(none.words == "Saved: nothing to add.")
+    #expect(
+        try await run.run(EntrySetContext.self, .init(entryId: "e-1", tags: (0...10).map { "t\($0)" }), ctx: World.ctx())
+            .outcome == .refused([.tooManyTags]))
+    #expect(try await run.run(EntrySetContext.self, .init(entryId: "nope"), ctx: World.ctx()).outcome == .refused([.gone]))
+}
+
+@Test func undoExpiresAfterAWeek() async throws {
+    let (_, run) = try await World.journal()
+    let r = try await run.run(EntryLog.self, .init(habitId: "h-wine", quantity: 1), ctx: World.ctx())
+    let late = World.ctx(World.now.addingTimeInterval(ApplyPolicy.week + 1))
+    #expect(try await run.undo(try #require(r.undo), ctx: late).outcome == .refused([.expired]))
+}
+
+// MARK: Day notes
+
+@Test func dayNoteSetReplaceClearAndUndo() async throws {
+    let (j, run) = try await World.journal()
+    let id = DayNote.id(ownerID: World.person, day: DayKey(parsing: "2026-12-17")!)
+
+    let r = try await run.run(DayNoteSet.self, .init(day: "2026-12-17", text: "Better by evening."), ctx: World.ctx())
+    applied(r)
+    #expect(r.words == "Saved the note for yesterday.")
+    var n = try #require(try await j.dayNote(id: id))
+    #expect(n.text == "Better by evening." && n.triggers == ["work"], "a replacement keeps the tags")
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    #expect(try await j.dayNote(id: id)?.text == "A long day.")
+
+    let c = try await run.run(DayNoteSet.self, .init(day: "2026-12-17", text: ""), ctx: World.ctx())
+    applied(c)
+    #expect(try await j.dayNote(id: id) == nil)
+    applied(try await run.undo(try #require(c.undo), ctx: World.ctx()))
+    n = try #require(try await j.dayNote(id: id))
+    #expect(n.text == "A long day." && n.triggers == ["work"])
+
+    let today = try await run.run(DayNoteSet.self, .init(day: "2026-12-18", text: "New."), ctx: World.ctx())
+    applied(today)
+    #expect(today.words == "Saved the note for today.")
+    applied(try await run.undo(try #require(today.undo), ctx: World.ctx()))
+    #expect(try await j.dayNote(id: DayNote.id(ownerID: World.person, day: DayKey(parsing: "2026-12-18")!)) == nil)
+
+    func code(_ i: DayNoteSet.Input) async throws -> Outcome { try await run.run(DayNoteSet.self, i, ctx: World.ctx()).outcome }
+    #expect(try await code(.init(day: "2026-12-19", text: "x")) == .refused([.future]))
+    #expect(try await code(.init(day: "2026-12-10", text: "")) == .refused([.gone]))
+    #expect(try await code(.init(day: "2026-12-10", text: String(repeating: "x", count: 2001))) == .refused([.long]))
+    #expect(try await code(.init(day: "18/12/2026", text: "x")) == .refused([.shape]))
+}
+
+// MARK: The coach's path
+
+@Test func aToolCallAndATapMakeTheSameChange() async throws {
+    let (tapJournal, tap) = try await World.journal()
+    let (toolJournal, tool) = try await World.journal()
+    let at = Schema.date("2026-12-18T10:15:00Z")!
+    let typed = try await tap.run(EntryLog.self, .init(habitId: "h-wine", quantity: 2, at: at), ctx: World.ctx(ids: Counter()))
+    let json = Data(#"{"habitId":"h-wine","quantity":2,"at":"2026-12-18T10:15:00Z"}"#.utf8)
+    let called = try await tool.run(tool: "entry.log", input: json, ctx: World.ctx(ids: Counter()))
+    #expect(typed.words == called.words && typed.outcome == called.outcome)
+    #expect(try await tapJournal.entries() == toolJournal.entries())
+
+    let bad = try await tool.run(tool: "entry.log", input: Data(#"{"habitId":"h-wine","quantity":"2"}"#.utf8), ctx: World.ctx())
+    #expect(bad.outcome == .refused([.shape]))
+    let unknown = try await tool.run(tool: "entry.explode", input: Data("{}".utf8), ctx: World.ctx())
+    #expect(unknown.outcome == .refused([.shape]))
+}
