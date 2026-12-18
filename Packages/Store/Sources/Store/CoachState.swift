@@ -91,8 +91,10 @@ public struct CoachState: Equatable, Sendable {
 
     // MARK: Bytes
 
-    /// `decodeState`: never throws; bytes that are not UTF-8 or not JSON read as a blank state.
+    /// `decodeState`: never throws; bytes that are not UTF-8 or not JSON read as a blank state. Dart's UTF-8
+    /// decoder discards a leading byte order mark.
     public static func decode(_ bytes: Data) -> CoachState {
+        let bytes = bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? Data(bytes.dropFirst(3)) : bytes
         guard String(validating: bytes, as: UTF8.self) != nil, let value = try? JSON.decode(bytes) else {
             return CoachState()
         }

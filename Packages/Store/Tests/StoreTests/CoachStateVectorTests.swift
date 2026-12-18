@@ -44,7 +44,7 @@ import Testing
 
     @Test func notUTF8ReadsBlank() {
         #expect(CoachState.decode(Data([0x7B, 0xFF, 0x7D])) == CoachState())
-        #expect(CoachState.decode(Data([0xEF, 0xBB, 0xBF] + Array("{\"rev\":3}".utf8))) == CoachState())
+        #expect(CoachState.decode(Data([0xEF, 0xBB, 0xBF] + Array("{\"rev\":3}".utf8))).rev == 3, "a leading BOM is dropped")
     }
 
     /// Every ported record type, written as Dart's `toJson` writes it, reads and writes back byte for byte.
