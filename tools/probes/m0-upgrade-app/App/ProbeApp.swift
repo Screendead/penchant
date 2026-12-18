@@ -79,8 +79,11 @@ final class QueueProbe: ObservableObject {
         options.apiKey = "demo-key"
         FirebaseApp.configure(options: options)
         let db = Firestore.firestore()
-        db.useEmulator(withHost: "127.0.0.1", port: 8080)
-        let settings = db.settings
+        // Assigning settings after useEmulator drops its plaintext flag (TLS
+        // handshake errors against the emulator), so set everything in one go.
+        let settings = FirestoreSettings()
+        settings.host = "127.0.0.1:8080"
+        settings.isSSLEnabled = false
         settings.cacheSettings = PersistentCacheSettings()
         db.settings = settings
 
