@@ -142,6 +142,11 @@ public struct HabitLine: Equatable, Sendable {
     public var amount: Double
     public var period: LinePeriod
 
+    public init(amount: Double, period: LinePeriod) {
+        self.amount = amount
+        self.period = period
+    }
+
     /// A missing, mistyped or out-of-range half reads as no line.
     public static func read(_ amount: JSONValue?, _ period: JSONValue?) -> HabitLine? {
         guard let per: LinePeriod = Read.named(period), let a = Read.within(amount, Limits.maxLineAmount) else {
@@ -164,6 +169,16 @@ public struct HabitStrength: Equatable, Sendable {
     public var abv: Double?
     public var drinkGrams: Double?
     public var caffeineMg: Double?
+
+    public init(
+        unit: StrengthUnit, servingMl: Double? = nil, abv: Double? = nil, drinkGrams: Double? = nil, caffeineMg: Double? = nil
+    ) {
+        self.unit = unit
+        self.servingMl = servingMl
+        self.abv = abv
+        self.drinkGrams = drinkGrams
+        self.caffeineMg = caffeineMg
+    }
 
     /// An alcohol definition without its serving size, or a standard drink without its size, reads as none.
     public static func read(_ c: JSONObject) -> HabitStrength? {

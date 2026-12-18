@@ -1,0 +1,260 @@
+@preconcurrency import FirebaseAuth
+@preconcurrency import FirebaseFirestore
+import Foundation
+import Store
+import Testing
+
+@testable import StoreFirebase
+
+// Against the Auth and Firestore emulators under master's firestore.rules (tools/store-emulator-tests.sh). Each
+// test signs up its own account on its own Firebase app.
+
+private let day = DayKey(year: 2026, month: 12, day: 18)!
+
+private func outboxDir() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("store-outbox-\(UUID().uuidString)")
+}
+
+/// Every write kind, in an order the rules can take one at a time (the habit lands before its entries).
+private func everyWrite(uid: String, sealer: Sealer, habit: String) throws -> [DocumentWrite] {
+    var h = Habit(id: habit, ownerID: uid, name: "Coffee", unit: .drink, category: .caffeine)
+    h.line = HabitLine(amount: 3, period: .day)
+    var content = EntryContent(JSONObject(), keepRest: true)
+    content.note = "after lunch"
+    content.loggedVia = .oneTap
+    let at = Date()
+    let e1 = "e1-\(habit)"
+    let e2 = "e2-\(habit)"
+    return [
+        try Writes.createHabit(h, sealer: sealer),
+        try Writes.updateHabit(h, sealer: sealer),
+        Writes.archiveHabit(id: habit, archived: true),
+        Writes.archiveHabit(id: habit, archived: false),
+        try Writes.createEntry(
+            id: e1, ownerID: uid, viceID: habit, measure: Measure.whole(2).stored(), createdAt: at, content: content,
+            sealer: sealer),
+        try Writes.createEntry(
+            id: e2, ownerID: uid, viceID: habit, measure: Measure.fine(0.5).stored(), createdAt: at, content: content,
+            sealer: sealer),
+        try Writes.updateEntry(id: e1, measure: Measure.fine(1.5).stored(), createdAt: at, content: content, sealer: sealer),
+        try Writes.setDayNote(ownerID: uid, day: day, content: DayNote.content(text: "Long day"), replacing: false, sealer: sealer),
+        try Writes.setDayNote(ownerID: uid, day: day, content: DayNote.content(text: "Longer"), replacing: true, sealer: sealer),
+        Writes.delete(.activities, id: e2),
+    ]
+}
+
+/// Waits until the store has no write in flight; fails after `seconds`.
+private func settled(_ store: FirestoreStore, seconds: Double = 10) async throws -> SyncState {
+    let deadline = Date().addingTimeInterval(seconds)
+    while Date() < deadline {
+        let s = await store.state
+        if case .waiting = s {
+            try await Task.sleep(for: .milliseconds(50))
+            continue
+        }
+        return s
+    }
+    Issue.record("writes still waiting after \(seconds) s")
+    return await store.state
+}
+
+private func raw(_ db: Firestore, _ w: DocumentWrite, extra: Bool) async -> Int? {
+    var data = FirestoreCoding.data(w)
+    if extra { data["extra"] = true }
+    let doc = db.collection(w.collection.rawValue).document(w.id)
+    do {
+        switch w.op {
+        case .create: try await doc.setData(data)
+        case .update: try await doc.updateData(data)
+        case .delete: try await doc.delete()
+        }
+        return nil
+    } catch {
+        return (error as NSError).code
+    }
+}
+
+@Suite(.enabled(if: Emulators.enabled), .serialized) struct EmulatorStore {
+    @Test func theRulesAcceptEveryWriteTheStoreMakes() async throws {
+        let h = try Emulators.app("accept")
+        let uid = try await Emulators.signUp(h)
+        let key = JournalKey.generate()
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: key.sealer, outboxDirectory: outboxDir())
+        for w in try everyWrite(uid: uid, sealer: key.sealer, habit: "h-\(uid)") {
+            try await store.apply(w, action: "\(w.op) \(w.collection)")
+            let s = try await settled(store)
+            #expect(s == .idle, "\(w.op) \(w.collection.rawValue) was refused")
+        }
+        #expect(store.outbox.lines().isEmpty)
+        // The key record, as the key directory writes it, in a transaction.
+        let record = KeyRecord(journalKey: key, recoveryKey: .generate(), uid: uid, now: Date())
+        let kept = try await FirestoreKeyDirectory(h.firestore).createIfAbsent(uid: uid, record)
+        #expect(kept == record)
+        #expect(try await FirestoreKeyDirectory(h.firestore).fetch(uid: uid)?.keyID == key.keyID)
+        try await store.apply(Writes.delete(.vices, id: "h-\(uid)"), action: "habit.delete")
+        #expect(try await settled(store) == .idle)
+    }
+
+    @Test func theRulesRefuseEachWriteWithOneFieldMore() async throws {
+        let h = try Emulators.app("extra")
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let denied = FirestoreErrorCode.permissionDenied.rawValue
+        for w in try everyWrite(uid: uid, sealer: sealer, habit: "x-\(uid)") {
+            if w.op != .delete {
+                #expect(await raw(h.firestore, w, extra: true) == denied, "\(w.op) \(w.collection.rawValue) + extra")
+            }
+            // The same write as the store makes it lands, so the next one has what it needs.
+            #expect(await raw(h.firestore, w, extra: false) == nil, "\(w.op) \(w.collection.rawValue)")
+        }
+        let record = Writes.keyRecord(uid: uid, KeyRecord(journalKey: .generate(), recoveryKey: .generate(), uid: uid, now: Date()))
+        #expect(await raw(h.firestore, record, extra: true) == denied)
+        #expect(await raw(h.firestore, record, extra: false) == nil)
+    }
+
+    @Test func aWriteTheServerRefusesIsReportedNotDropped() async throws {
+        let h = try Emulators.app("refused")
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
+        // An entry for a habit that does not exist: the rules' ownsVice() refuses it.
+        let orphan = try Writes.createEntry(
+            id: "orphan", ownerID: uid, viceID: "no-such-habit", measure: Measure.whole(1).stored(), createdAt: Date(),
+            content: EntryContent(JSONObject(), keepRest: true), sealer: sealer)
+        try await store.apply(orphan, action: "entry.log")
+        guard case .refused(let refusals) = try await settled(store) else {
+            Issue.record("the refused write was not reported")
+            return
+        }
+        #expect(refusals.map(\.code) == [.refusedByServer])
+        #expect(refusals.first?.line.action == "entry.log")
+        await store.dismiss(refusals[0])
+        #expect(await store.state == .idle)
+        // A create for someone else never leaves the device.
+        let foreign = try Writes.createHabit(Habit(id: "f", ownerID: "someone-else", name: "x", unit: .item, category: .other), sealer: sealer)
+        await #expect(throws: WriteRefusal.badShape) { try await store.apply(foreign, action: "habit.add") }
+    }
+
+    @Test func streamsShowPendingThenAcknowledgedAndOpenTheContent() async throws {
+        let h = try Emulators.app("streams")
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
+        var habits = store.habits().makeAsyncIterator()
+        _ = await habits.next()
+        try await store.apply(
+            Writes.createHabit(Habit(id: "s-\(uid)", ownerID: uid, name: "Tea", unit: .item, category: .caffeine), sealer: sealer),
+            action: "habit.add")
+        var sawPending = false
+        var sawAcknowledged = false
+        while !sawAcknowledged, let next = await habits.next() {
+            guard case .rows(let rows, _) = next, let row = rows.first else { continue }
+            #expect(row.value.name == "Tea" && !row.value.locked)
+            if row.pending { sawPending = true } else { sawAcknowledged = true }
+        }
+        #expect(sawPending && sawAcknowledged)
+    }
+
+    @Test func oneUsersRowsNeverReachTheNextUsersStore() async throws {
+        let h = try Emulators.app("isolation")
+        let first = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let a = try FirestoreStore(handles: h, uid: first, sealer: sealer, outboxDirectory: outboxDir())
+        try await a.apply(
+            Writes.createHabit(Habit(id: "a-\(first)", ownerID: first, name: "Mine", unit: .item, category: .other), sealer: sealer),
+            action: "habit.add")
+        #expect(try await settled(a) == .idle)
+        let aStream = a.habits()
+        try AccountAuth(h).signOut()
+        var ended = true
+        for await state in aStream {
+            if case .rows(let rows, _) = state, !rows.isEmpty { ended = false }
+        }
+        #expect(ended, "the first user's listener kept yielding their rows after sign-out")
+
+        let second = try await Emulators.signUp(h)
+        let b = try FirestoreStore(handles: h, uid: second, sealer: JournalKey.generate().sealer, outboxDirectory: outboxDir())
+        var it = b.habits().makeAsyncIterator()
+        for _ in 0..<2 {
+            guard case .rows(let rows, _)? = await it.next() else { break }
+            #expect(rows.allSatisfy { $0.value.ownerID == second }, "the second user saw the first user's habits")
+            #expect(rows.isEmpty)
+        }
+    }
+
+    @Test func aWriteQueuedOfflineLandsAfterFirestoreIsTornDownAndReopened() async throws {
+        // The kill itself is M0's probe on a Simulator; here the same app's Firestore is terminated with the write
+        // queued and a new instance is opened on the same disk cache.
+        let name = "kill-\(UUID().uuidString.prefix(8))"
+        let h = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let dir = outboxDir()
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: dir)
+        try await h.firestore.disableNetwork()
+        let id = "k-\(uid)"
+        try await store.apply(
+            Writes.createHabit(Habit(id: id, ownerID: uid, name: "Queued", unit: .item, category: .other), sealer: sealer),
+            action: "habit.add")
+        #expect(await store.state == .waiting(1))
+        try await h.firestore.terminate()
+
+        let reopened = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
+        let again = try FirestoreStore(handles: reopened, uid: uid, sealer: sealer, outboxDirectory: dir)
+        #expect(again.outbox.lines().map(\.id) == [id])
+        await again.reconcile()
+        #expect(await again.state == .idle)
+        #expect(again.outbox.lines().isEmpty)
+        let found = try await reopened.firestore.collection("vices").whereField("ownerID", isEqualTo: uid)
+            .getDocuments(source: .server)
+        #expect(found.documents.map(\.documentID) == [id])
+    }
+
+    @Test func keysResolveAgainstTheServerRecord() async throws {
+        let h = try Emulators.app("keys")
+        let uid = try await Emulators.signUp(h)
+        let directory = FirestoreKeyDirectory(h.firestore)
+        let phone = MemoryJournalKeyStore()
+        guard case .ready(let made) = try await KeyResolver(store: phone, directory: directory).resolve(uid: uid) else {
+            Issue.record("no key made")
+            return
+        }
+        let mac = MemoryJournalKeyStore()
+        let resolver = KeyResolver(store: mac, directory: directory)
+        guard case .needsRecovery(let record, _) = try await resolver.resolve(uid: uid) else {
+            Issue.record("the second device did not ask for the recovery key")
+            return
+        }
+        let unlocked = try resolver.unlock(uid: uid, record: record, recoveryKey: made.recoveryKey!)
+        #expect(unlocked?.journalKey == made.journalKey)
+        // A second device racing to publish keeps the first key.
+        let racing = KeyRecord(journalKey: .generate(), recoveryKey: .generate(), uid: uid, now: Date())
+        #expect(try await directory.createIfAbsent(uid: uid, racing).keyID == made.journalKey.keyID)
+    }
+
+    #if os(iOS)
+        @Test func theKeychainItemIsTheFlutterAppsLayout() throws {
+            let store = KeychainJournalKeyStore()
+            let uid = "keychain-test-\(UUID().uuidString.prefix(8))"
+            defer { try? store.delete(uid: uid) }
+            let k = JournalKey.generate()
+            let r = RecoveryKey.generate()
+            // Written raw as flutter_secure_storage writes it, then read through the store.
+            let add: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: KeyItem.service,
+                kSecAttrAccount as String: KeyItem.account(uid: uid), kSecAttrSynchronizable as String: true,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+                kSecValueData as String: KeyItem.encode(journalKey: k, recoveryKey: r),
+            ]
+            #expect(SecItemAdd(add as CFDictionary, nil) == errSecSuccess)
+            let read = try #require(try store.read(uid: uid))
+            #expect(read.journalKey == k && read.recoveryKey == r)
+            #expect(throws: KeyStoreError.conflict) { try store.save(uid: uid, journalKey: .generate(), recoveryKey: nil) }
+            #expect(try store.uidsWithKeys().contains(uid))
+            try store.delete(uid: uid)
+            #expect(try store.read(uid: uid) == nil)
+            #expect(try store.save(uid: uid, journalKey: k, recoveryKey: r).journalKey == k)
+            #expect(try store.read(uid: uid)?.journalKey == k)
+        }
+    #endif
+}
