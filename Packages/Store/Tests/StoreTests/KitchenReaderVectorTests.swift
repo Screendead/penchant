@@ -167,7 +167,7 @@ import Testing
         let full = try #require(
             try plan(
                 "{" + cooked
-                    + #","cook":["uid-b","uid-a","uid-b"],"portions":{"uid-b":1.5,"uid-a":0.25},"made":{"at":9,"by":"uid-a"},"children":{"kid-1":0.5}}"#,
+                    + #","cook":["uid-b","uid-a"],"portions":{"uid-b":1.5,"uid-a":0.25},"made":{"at":9,"by":"uid-a"},"children":{"kid-1":0.5}}"#,
                 top: #","kcals":{"uid-b":2000,"uid-a":2500}"#))
         let meal = try #require(full["days"]?.array?.first?.object?["meals"]?.array?.first?.object)
         #expect(meal.keys == ["slot", "name", "servings", "per", "minutes", "ingredients", "steps", "cook", "portions", "made", "children"])
@@ -193,6 +193,8 @@ import Testing
         #expect(try plan("{" + cooked + #","children":{"kid-1":1},"childOnly":false}"#) == nil)
         #expect(try plan("{" + cooked + #","made":{"at":9,"by":"uid-a","x":1}}"#) == nil)
         #expect(try plan("{" + cooked + #","cook":["a","b","c"]}"#) == nil)
+        let twice = try plan("{" + cooked + #","cook":["uid-a","uid-a"]}"#)
+        #expect(twice?["days"]?.array?.first?.object?["meals"]?.array?.first?.object?["cook"] == .array([.string("uid-a")]))
         #expect(try plan("{" + cooked + "}", top: #","kcals":{"a":2000,"b":2000,"c":2000}"#) == nil)
         #expect(try plan("{" + cooked + "}", top: #","currency":"GBP""#)?["currency"] == nil, "no prices, no currency")
         #expect(try plan("{" + cooked + "}", top: #","currency":"gbp""#) == nil, "a bad currency refuses even without prices")
