@@ -1,12 +1,8 @@
 import Foundation
 
 // `coachState/{uid}`, ported from lib/train/coach/coach_state.dart, intake.dart, rewards.dart, album.dart, block.dart
-// and store.dart's `encodeState` and `decodeState`. File envelope under the journal key.
-//
-// Record types whose Dart readers live in code not yet ported (a session's spec, a purchase's suggestion, a saved
-// food, a usual, the block, an undo's meals and entries) are carried as stored once the fields Dart refuses them
-// without are present. A state holding any of them is read-only in this build (`carried`): writing it back could
-// keep what Dart drops, or reorder what Dart normalises.
+// and store.dart's `encodeState` and `decodeState`, with the nested records' readers in CoachRecords.swift. File
+// envelope under the journal key.
 
 public struct CoachState: Equatable, Sendable {
     /// The content version this build writes; a state with a higher one is shown but never written.
@@ -39,26 +35,27 @@ public struct CoachState: Equatable, Sendable {
     public var longestStreak: Int64 = 0
     public var bestLevel: Int64 = 0
     public var meals: [MealRecord] = []
-    public var purchases: [JSONObject] = []
+    public var purchases: [PurchaseRecord] = []
     public var nextPurchase: Int64 = 1
     public var checkIns: [PendingCheckIn] = []
     public var moves: [MoveRecord] = []
     public var lastContactAtMs: Int64?
     public var takenOverAtMs: Int64?
     public var quietNotice: String?
-    public var undos: [JSONObject] = []
+    public var undos: [UndoRecord] = []
     public var nextUndo: Int64 = 1
     public var workouts: [WorkoutRecord] = []
     public var nextWorkout: Int64 = 1
     public var commitments: [Commitment] = []
     public var nextCommitment: Int64 = 1
-    public var block: JSONObject?
+    public var block: TrainingBlock?
     public var retestResults: [RetestResult] = []
     public var nextRetest: Int64 = 1
-    public var foods: [JSONObject] = []
+    public var foods: [Food] = []
     public var album: [AlbumPhoto] = []
     public var nextPhoto: Int64 = 1
-    public var usuals = JSONObject()
+    /// By habit id, in the order stored.
+    public var usuals: [HabitUsual] = []
     /// In the order read; written sorted.
     public var unshared: [String] = []
 
@@ -67,26 +64,11 @@ public struct CoachState: Equatable, Sendable {
     /// Dart's `writable`: this build may write back what it read.
     public var writable: Bool { v <= Self.version }
 
-    /// Top-level keys holding records this build carries without reading them as Dart does.
-    public var carried: [String] {
-        var out = [String]()
-        if weeks.contains(where: { !$0.sessions.isEmpty }) { out.append("weeks") }
-        if ledger.contains(where: { $0.snapshot != nil }) { out.append("ledger") }
-        if !purchases.isEmpty { out.append("purchases") }
-        if !undos.isEmpty { out.append("undos") }
-        if block != nil { out.append("block") }
-        if !foods.isEmpty { out.append("foods") }
-        if !usuals.isEmpty { out.append("usuals") }
-        return out
-    }
-
     public enum Refusal: String, Error, Sendable {
         /// Written by a later build.
         case readOnly = "read_only"
         /// The JSON is past `maxBytes`.
         case stateFull = "state_full"
-        /// Holds records this build carries but does not yet read (`carried`).
-        case unported
     }
 
     // MARK: Bytes
@@ -113,7 +95,6 @@ public struct CoachState: Equatable, Sendable {
     public static func rewrite(_ stored: Data, _ change: (inout CoachState) -> Void = { _ in }) throws(Refusal) -> Data {
         var state = decode(stored)
         guard state.writable else { throw .readOnly }
-        guard state.carried.isEmpty else { throw .unported }
         let rev = state.rev
         change(&state)
         state.rev = rev + 1
@@ -147,27 +128,27 @@ public struct CoachState: Equatable, Sendable {
         s.longestStreak = CoachRead.int(m["longestStreak"], 0, 10000) ?? 0
         s.bestLevel = CoachRead.int(m["bestLevel"], 0, Int64(standingLevels - 1)) ?? 0
         s.meals = CoachRead.listOf(m["meals"], max: maxMeals, MealRecord.read)
-        s.purchases = CoachRead.listOf(m["purchases"], max: maxPurchases, Carried.purchase)
+        s.purchases = CoachRead.listOf(m["purchases"], max: maxPurchases, PurchaseRecord.read)
         s.nextPurchase = CoachRead.int(m["nextPurchase"], 1, 999_999) ?? 1
         s.checkIns = CoachRead.listOf(m["checkIns"], max: maxCheckIns, PendingCheckIn.read)
         s.moves = CoachRead.listOf(m["moves"], max: maxMoves, MoveRecord.read)
         s.lastContactAtMs = CoachRead.instant(m["lastContactAt"])
         s.takenOverAtMs = CoachRead.instant(m["takenOverAt"])
         s.quietNotice = CoachRead.text(m["quietNotice"], maxNotice)
-        s.undos = CoachRead.listOf(m["undos"], max: maxUndos, Carried.undo)
+        s.undos = CoachRead.listOf(m["undos"], max: maxUndos, UndoRecord.read)
         s.nextUndo = CoachRead.int(m["nextUndo"], 1, 999_999) ?? 1
         s.workouts = CoachRead.listOf(m["workouts"], max: maxWorkouts, WorkoutRecord.read)
         s.nextWorkout = CoachRead.int(m["nextWorkout"], 1, 999_999) ?? 1
         s.commitments = CoachRead.listOf(m["commitments"], max: maxCommitments, Commitment.read)
         s.nextCommitment = CoachRead.int(m["nextCommitment"], 1, 999_999) ?? 1
-        s.block = Carried.block(m["block"] ?? .null)
+        s.block = TrainingBlock.read(m["block"])
         s.retestResults = CoachRead.listOf(m["retestResults"], max: maxRetestResults, RetestResult.read)
         s.nextRetest = CoachRead.int(m["nextRetest"], 1, 999_999) ?? 1
-        s.foods = CoachRead.listOf(m["foods"], max: maxFoods, Carried.food)
+        s.foods = CoachRead.listOf(m["foods"], max: maxFoods, Food.read)
         s.album = CoachRead.listOf(m["album"], max: maxAlbum, AlbumPhoto.read)
         s.nextPhoto = CoachRead.int(m["nextPhoto"], 1, 999_999) ?? 1
         for (k, v) in CoachRead.map(m["usuals"]) {
-            if let u = Carried.usual(v) { s.usuals[k] = .object(u) }
+            if let u = Usual.read(v) { s.usuals.append(HabitUsual(habit: k, usual: u)) }
         }
         var seen = Set<String>()
         for id in CoachRead.listOf(m["unshared"], { CoachRead.text($0, 128) }) where seen.insert(id).inserted {
@@ -199,33 +180,35 @@ public struct CoachState: Equatable, Sendable {
         o["longestStreak"] = .int(longestStreak)
         o["bestLevel"] = .int(bestLevel)
         o["meals"] = .array(meals.map { .object($0.json) })
-        o["purchases"] = .array(purchases.map(JSONValue.object))
+        o["purchases"] = .array(purchases.map { .object($0.json) })
         o["nextPurchase"] = .int(nextPurchase)
         o["checkIns"] = .array(checkIns.map { .object($0.json) })
         o["moves"] = .array(moves.map { .object($0.json) })
         if let lastContactAtMs { o["lastContactAt"] = .int(lastContactAtMs) }
         if let takenOverAtMs { o["takenOverAt"] = .int(takenOverAtMs) }
         if let quietNotice { o["quietNotice"] = .string(quietNotice) }
-        if !undos.isEmpty { o["undos"] = .array(undos.map(JSONValue.object)) }
+        if !undos.isEmpty { o["undos"] = .array(undos.map { .object($0.json) }) }
         o["nextUndo"] = .int(nextUndo)
         o["workouts"] = .array(workouts.map { .object($0.json) })
         o["nextWorkout"] = .int(nextWorkout)
         o["commitments"] = .array(commitments.map { .object($0.json) })
         o["nextCommitment"] = .int(nextCommitment)
-        if let block { o["block"] = .object(block) }
+        if let block { o["block"] = .object(block.json) }
         if !retestResults.isEmpty { o["retestResults"] = .array(retestResults.map { .object($0.json) }) }
         if nextRetest > 1 { o["nextRetest"] = .int(nextRetest) }
-        if !foods.isEmpty { o["foods"] = .array(foods.map(JSONValue.object)) }
+        if !foods.isEmpty { o["foods"] = .array(foods.map { .object($0.json) }) }
         if !album.isEmpty { o["album"] = .array(album.map { .object($0.json) }) }
         if nextPhoto > 1 { o["nextPhoto"] = .int(nextPhoto) }
-        if !usuals.isEmpty { o["usuals"] = .object(usuals) }
+        if !usuals.isEmpty {
+            o["usuals"] = .object(JSONObject(entries: usuals.map { ($0.habit, .object($0.usual.json)) }))
+        }
         if !unshared.isEmpty { o["unshared"] = .array(unshared.sorted(by: dartLess).map(JSONValue.string)) }
         return o
     }
 }
 
 /// A Dart `RegExp` without the unicode flag, whole-string: its `\d` is ASCII, so patterns here spell `[0-9]`.
-private func matches(_ v: JSONValue?, _ pattern: Regex<Substring>) -> String? {
+func matches(_ v: JSONValue?, _ pattern: Regex<Substring>) -> String? {
     guard let s = v?.string, s.wholeMatch(of: pattern.matchingSemantics(.unicodeScalar)) != nil else { return nil }
     return s
 }
@@ -250,16 +233,15 @@ extension CoachState {
 
     public struct PlannedSession: Equatable, Sendable {
         public var ref: SessionRef
-        /// A `SessionSnapshot`, carried.
-        public var snapshot: JSONObject
+        public var snapshot: SessionSnapshot
 
         static func read(_ v: JSONValue) -> PlannedSession? {
             let m = CoachRead.map(v)
-            guard let ref = SessionRef.parse(m["ref"]), let s = Carried.snapshot(m["snapshot"] ?? .null) else { return nil }
+            guard let ref = SessionRef.parse(m["ref"]), let s = SessionSnapshot.read(m["snapshot"]) else { return nil }
             return PlannedSession(ref: ref, snapshot: s)
         }
 
-        var json: JSONObject { JSONObject(["ref": .string("\(ref)"), "snapshot": .object(snapshot)]) }
+        var json: JSONObject { JSONObject(["ref": .string("\(ref)"), "snapshot": .object(snapshot.json)]) }
     }
 
     public struct AuthoredWeek: Equatable, Sendable {
@@ -466,8 +448,7 @@ extension CoachState {
     /// One scheduled session, frozen when its day closed or it was skipped.
     public struct LedgerEntry: Equatable, Sendable {
         public var ref: SessionRef
-        /// A `SessionSnapshot`, carried.
-        public var snapshot: JSONObject?
+        public var snapshot: SessionSnapshot?
         public var closedAtMs: Int64
         public var skip: SkipKind?
         public var skipWhy: String?
@@ -480,7 +461,7 @@ extension CoachState {
             guard let ref = SessionRef.parse(m["ref"]), let closedAt = CoachRead.instant(m["closedAt"]) else { return nil }
             let off = CoachRead.instant(m["writtenOffAt"])
             return LedgerEntry(
-                ref: ref, snapshot: Carried.snapshot(m["snapshot"] ?? .null), closedAtMs: closedAt,
+                ref: ref, snapshot: SessionSnapshot.read(m["snapshot"]), closedAtMs: closedAt,
                 skip: CoachRead.named(m["skip"]), skipWhy: CoachRead.text(m["skipWhy"], 200), writtenOffAtMs: off,
                 writeOffWhy: off == nil ? nil : CoachRead.text(m["writeOffWhy"], 200),
                 miss: CoachRead.named(m["miss"]) ?? .full)
@@ -489,7 +470,7 @@ extension CoachState {
         var json: JSONObject {
             var o = JSONObject()
             o["ref"] = .string("\(ref)")
-            if let snapshot { o["snapshot"] = .object(snapshot) }
+            if let snapshot { o["snapshot"] = .object(snapshot.json) }
             o["closedAt"] = .int(closedAtMs)
             if let skip { o["skip"] = .string(skip.rawValue) }
             if let skipWhy { o["skipWhy"] = .string(skipWhy) }
@@ -777,62 +758,5 @@ extension CoachState {
             if !stale.isEmpty { o["stale"] = .object(JSONObject(entries: stale.map { ($0.id, .int($0.atMs)) })) }
             return o
         }
-    }
-}
-
-// MARK: - Carried records
-
-/// Records whose Dart readers are not ported: kept as stored when the fields Dart cannot read them without are
-/// there, so a reader shows what Dart shows for every case the vectors pin.
-enum Carried {
-    /// `SessionSnapshot`: a key, minutes 0 to 600, and a spec (not checked).
-    static func snapshot(_ v: JSONValue) -> JSONObject? {
-        let m = CoachRead.map(v)
-        guard CoachRead.text(m["key"], 60) != nil, CoachRead.int(m["minutes"], 0, 600) != nil, m["spec"]?.object != nil
-        else { return nil }
-        return m
-    }
-
-    /// `PurchaseRecord`: an id `p<n>` and a time; the suggestion is not checked.
-    static func purchase(_ v: JSONValue) -> JSONObject? {
-        let m = CoachRead.map(v)
-        guard matches(m["id"], /p[0-9]{1,6}/) != nil, CoachRead.instant(m["at"]) != nil else { return nil }
-        return m
-    }
-
-    /// `UndoRecord`: an id `u<n>`, two times, a summary and a map of changes; its meals and entries are not checked.
-    static func undo(_ v: JSONValue) -> JSONObject? {
-        let m = CoachRead.map(v)
-        guard matches(m["id"], /u[0-9]{1,6}/) != nil, CoachRead.instant(m["at"]) != nil,
-            CoachRead.instant(m["until"]) != nil, CoachRead.text(m["summary"], 160) != nil, m["changes"]?.object != nil
-        else { return nil }
-        return m
-    }
-
-    /// `TrainingBlock`: a start day, 8 to 12 weeks, a goal and a time.
-    static func block(_ v: JSONValue) -> JSONObject? {
-        let m = CoachRead.map(v)
-        guard CoachRead.day(m["start"]) != nil, CoachRead.int(m["weeks"], 8, 12) != nil,
-            CoachRead.text(m["goal"], 200) != nil, CoachRead.instant(m["setAt"]) != nil
-        else { return nil }
-        return m
-    }
-
-    /// `Food`: a name, `g` or `ml`, and a time.
-    static func food(_ v: JSONValue) -> JSONObject? {
-        let m = CoachRead.map(v)
-        guard CoachRead.text(m["name"], 60) != nil, ["g", "ml"].contains(m["unit"]?.string),
-            CoachRead.instant(m["at"]) != nil
-        else { return nil }
-        return m
-    }
-
-    /// `Usual`: a food, an amount above 0 to 5000, a unit and a time.
-    static func usual(_ v: JSONValue) -> JSONObject? {
-        let m = CoachRead.map(v)
-        guard CoachRead.text(m["food"], 60) != nil, let n = m["amount"]?.number, n.isFinite, n > 0, n <= 5000,
-            ["g", "ml", "serving", "pack"].contains(m["unit"]?.string), CoachRead.instant(m["at"]) != nil
-        else { return nil }
-        return m
     }
 }
