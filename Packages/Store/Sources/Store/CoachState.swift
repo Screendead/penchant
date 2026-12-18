@@ -216,21 +216,6 @@ func matches(_ v: JSONValue?, _ pattern: Regex<Substring>) -> String? {
 // MARK: - Records
 
 extension CoachState {
-    /// `SessionRef`: "2026-12-10/1", the day and an ordinal of one or two digits.
-    public struct SessionRef: Hashable, Sendable, CustomStringConvertible {
-        public var day: String
-        public var ordinal: Int
-
-        static func parse(_ v: JSONValue?) -> SessionRef? {
-            guard let s = v?.string, let m = s.wholeMatch(of: /([0-9]{4}-[0-9]{2}-[0-9]{2})\/([0-9]{1,2})/.matchingSemantics(.unicodeScalar)),
-                let day = CoachRead.day(.string(String(m.1)))
-            else { return nil }
-            return SessionRef(day: day, ordinal: Int(m.2)!)
-        }
-
-        public var description: String { "\(day)/\(ordinal)" }
-    }
-
     public struct PlannedSession: Equatable, Sendable {
         public var ref: SessionRef
         public var snapshot: SessionSnapshot
@@ -438,45 +423,6 @@ extension CoachState {
             o["status"] = .string(status.rawValue)
             if let have { o["have"] = .int(have) }
             if let settledOn { o["settledOn"] = .string(settledOn) }
-            return o
-        }
-    }
-
-    public enum SkipKind: String, Sendable { case owed, excused }
-    public enum MissCost: String, Sendable { case full, light, none }
-
-    /// One scheduled session, frozen when its day closed or it was skipped.
-    public struct LedgerEntry: Equatable, Sendable {
-        public var ref: SessionRef
-        public var snapshot: SessionSnapshot?
-        public var closedAtMs: Int64
-        public var skip: SkipKind?
-        public var skipWhy: String?
-        public var writtenOffAtMs: Int64?
-        public var writeOffWhy: String?
-        public var miss: MissCost
-
-        static func read(_ v: JSONValue) -> LedgerEntry? {
-            let m = CoachRead.map(v)
-            guard let ref = SessionRef.parse(m["ref"]), let closedAt = CoachRead.instant(m["closedAt"]) else { return nil }
-            let off = CoachRead.instant(m["writtenOffAt"])
-            return LedgerEntry(
-                ref: ref, snapshot: SessionSnapshot.read(m["snapshot"]), closedAtMs: closedAt,
-                skip: CoachRead.named(m["skip"]), skipWhy: CoachRead.text(m["skipWhy"], 200), writtenOffAtMs: off,
-                writeOffWhy: off == nil ? nil : CoachRead.text(m["writeOffWhy"], 200),
-                miss: CoachRead.named(m["miss"]) ?? .full)
-        }
-
-        var json: JSONObject {
-            var o = JSONObject()
-            o["ref"] = .string("\(ref)")
-            if let snapshot { o["snapshot"] = .object(snapshot.json) }
-            o["closedAt"] = .int(closedAtMs)
-            if let skip { o["skip"] = .string(skip.rawValue) }
-            if let skipWhy { o["skipWhy"] = .string(skipWhy) }
-            if let writtenOffAtMs { o["writtenOffAt"] = .int(writtenOffAtMs) }
-            if let writeOffWhy { o["writeOffWhy"] = .string(writeOffWhy) }
-            if miss != .full { o["miss"] = .string(miss.rawValue) }
             return o
         }
     }

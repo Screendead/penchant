@@ -76,7 +76,7 @@ import Testing
         for e in ledger {
             // `status` is the case's `entryStatus` beside the entry, not a field of it.
             let entry = JSONValue.object(without(try #require(e.object), ["status"]))
-            #expect(encoded(CoachState.LedgerEntry.read(e).map { .object($0.json) }) == encoded(entry), "\(refOf(e))")
+            #expect(encoded(LedgerEntry.read(e).map { .object($0.json) }) == encoded(entry), "\(refOf(e))")
         }
         var state = JSONObject()
         state["v"] = .int(6)
