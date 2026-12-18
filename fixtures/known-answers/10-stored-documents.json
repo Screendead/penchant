@@ -1,0 +1,477 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "aes": "Dart AES-GCM (package:cryptography), not CryptoKit",
+  "pins": "stored documents as TrackerWrites writes them and the parsed model the Dart reader makes; createdAt and updatedAt that the server stamps are a fixed time here",
+  "cases": [
+    {
+      "name": "vices-stored",
+      "pins": "TrackerWrites.addVice; parsed by Vice.fromJson after SealedOpener",
+      "keyB64": "sIViM+aB9X9vpXCvy2VmqEK7NJWz7ohoTmb7R+tfQCY=",
+      "context": "vices/generated-1",
+      "aadB64": "dmljZXMvZ2VuZXJhdGVkLTE=",
+      "paddedB64": "AH57Im5hbWUiOiJUZWEiLCJ1bml0IjoiaXRlbSIsImNhdGVnb3J5IjoiY2FmZmVpbmUiLCJ1bml0TGFiZWwiOiJjdXBzIiwidW5pdFNpbmd1bGFyIjoiY3VwIiwibGluZUFtb3VudCI6My4wLCJsaW5lUGVyaW9kIjoiZGF5In0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "coPK32t3GYLsbK7j",
+      "envelopeB64": "AXKDyt9rdxmC7Gyu4wkMU39eSapAVwR/KTAE44oDgn6/QtlAhhj8TbJm01rhpLoRiXZFjkeOQvzRvdvDf9/8t2fNiGLVk6gxuBkWfk2jYGzb1jOW+TwCWr+wBWJre/zXh0DbiOcKY/Af279ec4vDTGtkwRaQx4loxuNi4KgaEn3y3Q/uARVO9ITwkQObClAED3gOCpM8egAsNkHL5R2ae+gUBF29KCqV7781p+p8CVHAM/GS8EZ+cu3NnNf83/hhAhXHmbCOxsr1YUbyEsnIpPmytkHDI4O6D2XvwhPen0Z3w4Q8hr0kntoLdO5gGvBP/vmtSNXJSEkUYpSWfkJxHXsrzsqax1fkH23W5WQZWhRWF6hyRdlNh4HIpVym",
+      "envelopeLength": 285,
+      "jsonB64": "eyJuYW1lIjoiVGVhIiwidW5pdCI6Iml0ZW0iLCJjYXRlZ29yeSI6ImNhZmZlaW5lIiwidW5pdExhYmVsIjoiY3VwcyIsInVuaXRTaW5ndWxhciI6ImN1cCIsImxpbmVBbW91bnQiOjMuMCwibGluZVBlcmlvZCI6ImRheSJ9",
+      "collection": "vices",
+      "id": "generated-1",
+      "stored": {
+        "sealed": {
+          "$bytes": "AXKDyt9rdxmC7Gyu4wkMU39eSapAVwR/KTAE44oDgn6/QtlAhhj8TbJm01rhpLoRiXZFjkeOQvzRvdvDf9/8t2fNiGLVk6gxuBkWfk2jYGzb1jOW+TwCWr+wBWJre/zXh0DbiOcKY/Af279ec4vDTGtkwRaQx4loxuNi4KgaEn3y3Q/uARVO9ITwkQObClAED3gOCpM8egAsNkHL5R2ae+gUBF29KCqV7781p+p8CVHAM/GS8EZ+cu3NnNf83/hhAhXHmbCOxsr1YUbyEsnIpPmytkHDI4O6D2XvwhPen0Z3w4Q8hr0kntoLdO5gGvBP/vmtSNXJSEkUYpSWfkJxHXsrzsqax1fkH23W5WQZWhRWF6hyRdlNh4HIpVym"
+        },
+        "ownerID": "source-uid",
+        "createdAt": {
+          "$timestamp": [
+            1793611800,
+            0
+          ]
+        },
+        "archived": false
+      },
+      "parsed": {
+        "id": "generated-1",
+        "name": "Tea",
+        "unit": "item",
+        "ownerID": "source-uid",
+        "createdAt": [
+          1793611800,
+          0
+        ],
+        "archived": false,
+        "locked": false,
+        "category": "caffeine",
+        "categoryStored": true,
+        "unitLabel": "cups",
+        "unitSingular": "cup",
+        "costPerUnit": null,
+        "currency": null,
+        "line": {
+          "lineAmount": 3.0,
+          "linePeriod": "day"
+        },
+        "strength": null
+      }
+    },
+    {
+      "name": "activities-stored",
+      "pins": "TrackerWrites.recordActivity; parsed by ViceActivity.fromJson",
+      "keyB64": "sIViM+aB9X9vpXCvy2VmqEK7NJWz7ohoTmb7R+tfQCY=",
+      "context": "activities/entry-1",
+      "aadB64": "YWN0aXZpdGllcy9lbnRyeS0x",
+      "paddedB64": "AJF7InRyaWdnZXJzIjpbIndvcmsiLCJ0aXJlZCJdLCJ1cmdlIjozLCJub3RlIjoiQWZ0ZXIgdGhlIGxhdGUgbWVldGluZy4g8J+MmSIsInpvbmUiOiJFdXJvcGUvTG9uZG9uIiwid3JpdHRlbkF0IjoxNzkzNjU1NjAwMDAwLCJsb2dnZWRWaWEiOiJzaGVldCJ9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "spl8jWOYmmUO5OUF",
+      "envelopeB64": "AbKZfI1jmJplDuTlBVpziSSMVZvcn5JLWf00CyuVkIqCgW24Rt5Pl8cGHWGg0nd0+0I0ITIPAik5tl/c+zTb1TBEWPcDyGDNzFFWo00RVt0Kw+UK5A2K+d7RkfTEvYVVaVjgJzSI0L+YEGEVvESEteHZlcHqRzK+24Wui+xBReGgfu1GA+pKJCGtAznQwzYZ9u315qWpF251JceGi4iftCSY3GQGimLxhFxmVKJeJTwGtdsmli3D76i7UVnff/dpmgSe9JUqmLsWEJhgCR6GDs4bQXo6YYnqK0PoaBzOVk+V+8m+yJVOg+zN4FNfll0Z2y2seW6zQWuIVdqUrgxql4xdb5HQPrZhmqzmBPKssf4K2Ie/Y79tMdbLoA2l",
+      "envelopeLength": 285,
+      "jsonB64": "eyJ0cmlnZ2VycyI6WyJ3b3JrIiwidGlyZWQiXSwidXJnZSI6Mywibm90ZSI6IkFmdGVyIHRoZSBsYXRlIG1lZXRpbmcuIPCfjJkiLCJ6b25lIjoiRXVyb3BlL0xvbmRvbiIsIndyaXR0ZW5BdCI6MTc5MzY1NTYwMDAwMCwibG9nZ2VkVmlhIjoic2hlZXQifQ==",
+      "collection": "activities",
+      "id": "entry-1",
+      "stored": {
+        "amount": 1.5,
+        "createdAt": {
+          "$timestamp": [
+            1793655600,
+            0
+          ]
+        },
+        "ownerID": "source-uid",
+        "quantity": 2,
+        "viceID": "generated-1",
+        "sealed": {
+          "$bytes": "AbKZfI1jmJplDuTlBVpziSSMVZvcn5JLWf00CyuVkIqCgW24Rt5Pl8cGHWGg0nd0+0I0ITIPAik5tl/c+zTb1TBEWPcDyGDNzFFWo00RVt0Kw+UK5A2K+d7RkfTEvYVVaVjgJzSI0L+YEGEVvESEteHZlcHqRzK+24Wui+xBReGgfu1GA+pKJCGtAznQwzYZ9u315qWpF251JceGi4iftCSY3GQGimLxhFxmVKJeJTwGtdsmli3D76i7UVnff/dpmgSe9JUqmLsWEJhgCR6GDs4bQXo6YYnqK0PoaBzOVk+V+8m+yJVOg+zN4FNfll0Z2y2seW6zQWuIVdqUrgxql4xdb5HQPrZhmqzmBPKssf4K2Ie/Y79tMdbLoA2l"
+        },
+        "updatedAt": {
+          "$timestamp": [
+            1793611800,
+            0
+          ]
+        }
+      },
+      "parsed": {
+        "id": "entry-1",
+        "viceID": "generated-1",
+        "quantity": 2,
+        "amount": 1.5,
+        "ownerID": "source-uid",
+        "createdAt": [
+          1793655600,
+          0
+        ],
+        "locked": false,
+        "content": {
+          "triggers": [
+            "work",
+            "tired"
+          ],
+          "urge": 3,
+          "note": "After the late meeting. 🌙",
+          "zone": "Europe/London",
+          "writtenAt": 1793655600000,
+          "loggedVia": "sheet"
+        }
+      }
+    },
+    {
+      "name": "dayNotes-stored",
+      "pins": "TrackerWrites.setDayNote; parsed by DayNote.fromJson",
+      "keyB64": "sIViM+aB9X9vpXCvy2VmqEK7NJWz7ohoTmb7R+tfQCY=",
+      "context": "dayNotes/source-uid_2026-11-02",
+      "aadB64": "ZGF5Tm90ZXMvc291cmNlLXVpZF8yMDI2LTExLTAy",
+      "paddedB64": "ACp7InRleHQiOiJBIGxvbmcgZGF5LiIsInRyaWdnZXJzIjpbIndvcmsiXX0AAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "1Z8yGinc+3wqRLs+",
+      "envelopeB64": "AdWfMhop3Pt8KkS7PuO4LCWhnEAD0YbH1bOc6/8OTFQtqH3ukj08SAVQpOnUgnEYuVzZA2Wn3jDmyhukdgua8CrzxvfZRBDOBm5dn2XgcdfNsUWqPKXR2HUOWC23",
+      "envelopeLength": 93,
+      "jsonB64": "eyJ0ZXh0IjoiQSBsb25nIGRheS4iLCJ0cmlnZ2VycyI6WyJ3b3JrIl19",
+      "collection": "dayNotes",
+      "id": "source-uid_2026-11-02",
+      "stored": {
+        "sealed": {
+          "$bytes": "AdWfMhop3Pt8KkS7PuO4LCWhnEAD0YbH1bOc6/8OTFQtqH3ukj08SAVQpOnUgnEYuVzZA2Wn3jDmyhukdgua8CrzxvfZRBDOBm5dn2XgcdfNsUWqPKXR2HUOWC23"
+        },
+        "ownerID": "source-uid",
+        "day": "2026-11-02",
+        "createdAt": {
+          "$timestamp": [
+            1793611800,
+            0
+          ]
+        },
+        "updatedAt": {
+          "$timestamp": [
+            1793611800,
+            0
+          ]
+        }
+      },
+      "parsed": {
+        "id": "source-uid_2026-11-02",
+        "ownerID": "source-uid",
+        "day": "2026-11-02",
+        "createdAt": [
+          1793611800,
+          0
+        ],
+        "text": "A long day.",
+        "triggers": [
+          "work"
+        ],
+        "followUp": null,
+        "locked": false
+      }
+    },
+    {
+      "name": "urges-stored",
+      "pins": "TrackerWrites.recordUrge; parsed by Urge.fromJson",
+      "keyB64": "sIViM+aB9X9vpXCvy2VmqEK7NJWz7ohoTmb7R+tfQCY=",
+      "context": "urges/urge-1",
+      "aadB64": "dXJnZXMvdXJnZS0x",
+      "paddedB64": "ACV7InN0cmVuZ3RoIjo0LCJ6b25lIjoiRXVyb3BlL0xvbmRvbiJ9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "/Bd8MJY/alb6N8qy",
+      "envelopeB64": "AfwXfDCWP2pW+jfKsj2Ao+4jA+2xRxFBwhzYUyfgDzg7LIM4ngkmDuX1JL6HuRz9BeuH4ZvTxNDbcvvkW5Xj+1iA1j69nB1FM1hfv2ZeJH2u75pxAZTG0jGmOzAt",
+      "envelopeLength": 93,
+      "jsonB64": "eyJzdHJlbmd0aCI6NCwiem9uZSI6IkV1cm9wZS9Mb25kb24ifQ==",
+      "collection": "urges",
+      "id": "urge-1",
+      "stored": {
+        "sealed": {
+          "$bytes": "AfwXfDCWP2pW+jfKsj2Ao+4jA+2xRxFBwhzYUyfgDzg7LIM4ngkmDuX1JL6HuRz9BeuH4ZvTxNDbcvvkW5Xj+1iA1j69nB1FM1hfv2ZeJH2u75pxAZTG0jGmOzAt"
+        },
+        "ownerID": "source-uid",
+        "viceID": "generated-1",
+        "createdAt": {
+          "$timestamp": [
+            1793655600,
+            0
+          ]
+        }
+      },
+      "parsed": {
+        "id": "urge-1",
+        "ownerID": "source-uid",
+        "viceID": "generated-1",
+        "createdAt": [
+          1793655600,
+          0
+        ],
+        "content": {
+          "strength": 4,
+          "zone": "Europe/London"
+        },
+        "locked": false
+      }
+    },
+    {
+      "name": "checkIns-stored",
+      "pins": "TrackerWrites.recordCheckIn; parsed by CheckInContent.read",
+      "keyB64": "sIViM+aB9X9vpXCvy2VmqEK7NJWz7ohoTmb7R+tfQCY=",
+      "context": "checkIns/check-in-1",
+      "aadB64": "Y2hlY2tJbnMvY2hlY2staW4tMQ==",
+      "paddedB64": "AF17InN0cmVuZ3RoIjoyLCJwcm9tcHRlZEF0IjoxNzkzNjU1MDAwMDAwLCJ6b25lIjoiRXVyb3BlL0xvbmRvbiIsImFuc3dlcmVkVmlhIjoibm90aWZpY2F0aW9uIn0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "uCkPFyBaHIJjjSPP",
+      "envelopeB64": "AbgpDxcgWhyCY40jzwYK4Cz8Ae6sR4Z7Sjzrs1ECdCrvccFmPs/7JHVeBS/kWJPThsU2KTOQoQdMyXVeeh2x2VR5ihzNS+5cBbQ4IKkyH3N0samSfjFAl4SNfHo2IWZbmzCEHCGu5R+69bZEY6zAncHFDy6tVjabDNmrDqsWRVf5jS8Jvy3arK9nM2/ykMH8Vl6zDO8jLGqTqKFLmjnpkaqujw/W8A+M8pY/0NAB48tcM7dTCI6odxqX7cG1FJs0jSn5NyDlgTusZtpTZvAa3xw5Zoz+Xd1MRZsvYgaUdRe94MhU2f/MilpjDyZjR7oTGKjmPc+DNz99NKiZ2cUvt2Dx+oRHaC3BXxb3GgVCrb4qopapSC22FEVGovok",
+      "envelopeLength": 285,
+      "jsonB64": "eyJzdHJlbmd0aCI6MiwicHJvbXB0ZWRBdCI6MTc5MzY1NTAwMDAwMCwiem9uZSI6IkV1cm9wZS9Mb25kb24iLCJhbnN3ZXJlZFZpYSI6Im5vdGlmaWNhdGlvbiJ9",
+      "collection": "checkIns",
+      "id": "check-in-1",
+      "stored": {
+        "sealed": {
+          "$bytes": "AbgpDxcgWhyCY40jzwYK4Cz8Ae6sR4Z7Sjzrs1ECdCrvccFmPs/7JHVeBS/kWJPThsU2KTOQoQdMyXVeeh2x2VR5ihzNS+5cBbQ4IKkyH3N0samSfjFAl4SNfHo2IWZbmzCEHCGu5R+69bZEY6zAncHFDy6tVjabDNmrDqsWRVf5jS8Jvy3arK9nM2/ykMH8Vl6zDO8jLGqTqKFLmjnpkaqujw/W8A+M8pY/0NAB48tcM7dTCI6odxqX7cG1FJs0jSn5NyDlgTusZtpTZvAa3xw5Zoz+Xd1MRZsvYgaUdRe94MhU2f/MilpjDyZjR7oTGKjmPc+DNz99NKiZ2cUvt2Dx+oRHaC3BXxb3GgVCrb4qopapSC22FEVGovok"
+        },
+        "ownerID": "source-uid",
+        "createdAt": {
+          "$timestamp": [
+            1793655600,
+            0
+          ]
+        }
+      },
+      "parsed": {
+        "ownerID": "source-uid",
+        "content": {
+          "strength": 2,
+          "promptedAt": 1793655000000,
+          "zone": "Europe/London",
+          "answeredVia": "notification"
+        }
+      }
+    },
+    {
+      "name": "moods-stored",
+      "pins": "TrackerWrites.recordMood; parsed by Mood.fromJson",
+      "keyB64": "sIViM+aB9X9vpXCvy2VmqEK7NJWz7ohoTmb7R+tfQCY=",
+      "context": "moods/mood-1",
+      "aadB64": "bW9vZHMvbW9vZC0x",
+      "paddedB64": "AKh7ImtpbmQiOiJsb2ciLCJmZWVsaW5ncyI6W3siZmFtaWx5IjoiY2FsbSIsInN0cmVuZ3RoIjoyfV0sImNhbnRTYXkiOmZhbHNlLCJzcGFuIjoibm93IiwiYWJvdXQiOlsid29yayJdLCJ2aWEiOiJ3aGVlbCIsInByb21wdGVkIjpmYWxzZSwidm9jYWIiOjEsInpvbmUiOiJFdXJvcGUvTG9uZG9uIn0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "k4moZymtAp1qtDgo",
+      "envelopeB64": "AZOJqGcprQKdarQ4KDZ8Is4Mr8oFX2WUO0yiT51nrr1QctKFUmcmxryvlfYVZK5udv14hHByyxWzaPdfouZa6b+uNsE6srVEmcJ3vqfXW5jTxTPBtGHCVbQzpHm0sDXOAneNsw9LU8ZotVEPKmLWQY5ur4xrxBrFuW0Yz+51X1uq5Y/tph+uXftKMp9Q87K6E85hpBCAa3lE4jZoLbk6UVUiqMMuf3Ie0o2tnPz1KALXHkhusQZFtz9fi1zHx073GfZda5Xj8xTzTOHjbXN1VqmWQKaUin1IX92A8nwAwxgx4K7zbvitoDsI/ft7CSW6mCDgB1/4bdHe9OpUi3qI2WnDAmPqG3pO/hFe0J9JJ93ukSsDcSoZQO3ItSvS",
+      "envelopeLength": 285,
+      "jsonB64": "eyJraW5kIjoibG9nIiwiZmVlbGluZ3MiOlt7ImZhbWlseSI6ImNhbG0iLCJzdHJlbmd0aCI6Mn1dLCJjYW50U2F5IjpmYWxzZSwic3BhbiI6Im5vdyIsImFib3V0IjpbIndvcmsiXSwidmlhIjoid2hlZWwiLCJwcm9tcHRlZCI6ZmFsc2UsInZvY2FiIjoxLCJ6b25lIjoiRXVyb3BlL0xvbmRvbiJ9",
+      "collection": "moods",
+      "id": "mood-1",
+      "stored": {
+        "sealed": {
+          "$bytes": "AZOJqGcprQKdarQ4KDZ8Is4Mr8oFX2WUO0yiT51nrr1QctKFUmcmxryvlfYVZK5udv14hHByyxWzaPdfouZa6b+uNsE6srVEmcJ3vqfXW5jTxTPBtGHCVbQzpHm0sDXOAneNsw9LU8ZotVEPKmLWQY5ur4xrxBrFuW0Yz+51X1uq5Y/tph+uXftKMp9Q87K6E85hpBCAa3lE4jZoLbk6UVUiqMMuf3Ie0o2tnPz1KALXHkhusQZFtz9fi1zHx073GfZda5Xj8xTzTOHjbXN1VqmWQKaUin1IX92A8nwAwxgx4K7zbvitoDsI/ft7CSW6mCDgB1/4bdHe9OpUi3qI2WnDAmPqG3pO/hFe0J9JJ93ukSsDcSoZQO3ItSvS"
+        },
+        "ownerID": "source-uid",
+        "createdAt": {
+          "$timestamp": [
+            1793655600,
+            0
+          ]
+        }
+      },
+      "parsed": {
+        "id": "mood-1",
+        "ownerID": "source-uid",
+        "createdAt": [
+          1793655600,
+          0
+        ],
+        "content": {
+          "kind": "log",
+          "feelings": [
+            {
+              "family": "calm",
+              "strength": 2
+            }
+          ],
+          "cantSay": false,
+          "span": "now",
+          "about": [
+            "work"
+          ],
+          "via": "wheel",
+          "prompted": false,
+          "vocab": 1,
+          "zone": "Europe/London"
+        }
+      }
+    },
+    {
+      "name": "legacy-plaintext-habit",
+      "pins": "a habit written before sealing, with no archived field and a unit this build does not know",
+      "collection": "vices",
+      "id": "vice-old",
+      "stored": {
+        "ownerID": "source-uid",
+        "createdAt": {
+          "$timestamp": [
+            1700000000,
+            0
+          ]
+        },
+        "name": "Coffee",
+        "unit": "spoonful",
+        "category": "caffeine"
+      },
+      "parsed": {
+        "id": "vice-old",
+        "name": "Coffee",
+        "unit": "item",
+        "ownerID": "source-uid",
+        "createdAt": [
+          1700000000,
+          0
+        ],
+        "archived": false,
+        "locked": false,
+        "category": "caffeine",
+        "categoryStored": true,
+        "unitLabel": null,
+        "unitSingular": null,
+        "costPerUnit": null,
+        "currency": null,
+        "line": null,
+        "strength": null
+      }
+    },
+    {
+      "name": "legacy-plaintext-entry",
+      "pins": "an entry written before sealing, triggers in plaintext",
+      "collection": "activities",
+      "id": "entry-old",
+      "stored": {
+        "ownerID": "source-uid",
+        "viceID": "vice-old",
+        "createdAt": {
+          "$timestamp": [
+            1700000000,
+            0
+          ]
+        },
+        "quantity": 1,
+        "triggers": [
+          "work"
+        ]
+      },
+      "parsed": {
+        "id": "entry-old",
+        "viceID": "vice-old",
+        "quantity": 1,
+        "amount": null,
+        "ownerID": "source-uid",
+        "createdAt": [
+          1700000000,
+          0
+        ],
+        "locked": false,
+        "content": {
+          "triggers": [
+            "work"
+          ]
+        }
+      }
+    },
+    {
+      "name": "legacy-quantity-0",
+      "pins": "a plaintext entry whose quantity is stored as 0 (int)",
+      "collection": "activities",
+      "id": "entry-old",
+      "stored": {
+        "ownerID": "source-uid",
+        "viceID": "vice-old",
+        "createdAt": {
+          "$timestamp": [
+            1700000000,
+            0
+          ]
+        },
+        "quantity": 0,
+        "triggers": [
+          "work"
+        ]
+      },
+      "parsed": {
+        "id": "entry-old",
+        "viceID": "vice-old",
+        "quantity": 0,
+        "amount": null,
+        "ownerID": "source-uid",
+        "createdAt": [
+          1700000000,
+          0
+        ],
+        "locked": false,
+        "content": {
+          "triggers": [
+            "work"
+          ]
+        }
+      }
+    },
+    {
+      "name": "legacy-quantity-2.0",
+      "pins": "a plaintext entry whose quantity is stored as 2.0 (double)",
+      "collection": "activities",
+      "id": "entry-old",
+      "stored": {
+        "ownerID": "source-uid",
+        "viceID": "vice-old",
+        "createdAt": {
+          "$timestamp": [
+            1700000000,
+            0
+          ]
+        },
+        "quantity": 2.0,
+        "triggers": [
+          "work"
+        ]
+      },
+      "parsed": {
+        "id": "entry-old",
+        "viceID": "vice-old",
+        "quantity": 2,
+        "amount": null,
+        "ownerID": "source-uid",
+        "createdAt": [
+          1700000000,
+          0
+        ],
+        "locked": false,
+        "content": {
+          "triggers": [
+            "work"
+          ]
+        }
+      }
+    },
+    {
+      "name": "legacy-quantity-text-3",
+      "pins": "a plaintext entry whose quantity is stored as 3 (String)",
+      "collection": "activities",
+      "id": "entry-old",
+      "stored": {
+        "ownerID": "source-uid",
+        "viceID": "vice-old",
+        "createdAt": {
+          "$timestamp": [
+            1700000000,
+            0
+          ]
+        },
+        "quantity": "3",
+        "triggers": [
+          "work"
+        ]
+      },
+      "parsed": {
+        "id": "entry-old",
+        "viceID": "vice-old",
+        "quantity": 3,
+        "amount": null,
+        "ownerID": "source-uid",
+        "createdAt": [
+          1700000000,
+          0
+        ],
+        "locked": false,
+        "content": {
+          "triggers": [
+            "work"
+          ]
+        }
+      }
+    }
+  ]
+}

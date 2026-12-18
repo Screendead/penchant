@@ -1,0 +1,49 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "aes": "Dart AES-GCM (package:cryptography), not CryptoKit",
+  "pins": "numbers in sealed JSON: Dart reads 3 as int, 3.0 and 1e2 as double",
+  "cases": [
+    {
+      "name": "number-3",
+      "pins": "the JSON text 3 inside a field envelope",
+      "keyB64": "1kexndjM0Jd83aMi6q0MJxxZFIJiw/Xxa+CY7HB22v0=",
+      "context": "activities/entry-1",
+      "aadB64": "YWN0aXZpdGllcy9lbnRyeS0x",
+      "paddedB64": "AA57InF1YW50aXR5IjozfQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "77FA1M0A4mJGdl8N",
+      "envelopeB64": "Ae+xQNTNAOJiRnZfDf4koEW310hTTrhIZm5tTJSosyLNqKKuADGTbrN2OI/Mj4mxoniHrBhF4IMefjPekKLx0XUsq+k+AULiFK3o9W3zTpFQ/Fl4+gr5HpwxriZS",
+      "envelopeLength": 93,
+      "jsonB64": "eyJxdWFudGl0eSI6M30=",
+      "dartType": "int",
+      "value": 3
+    },
+    {
+      "name": "number-3.0",
+      "pins": "the JSON text 3.0 inside a field envelope",
+      "keyB64": "1kexndjM0Jd83aMi6q0MJxxZFIJiw/Xxa+CY7HB22v0=",
+      "context": "activities/entry-1",
+      "aadB64": "YWN0aXZpdGllcy9lbnRyeS0x",
+      "paddedB64": "ABB7InF1YW50aXR5IjozLjB9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "3uuQA+NABujhCjXw",
+      "envelopeB64": "Ad7rkAPjQAbo4Qo18CR3Z7H2trJsxnSc4ubkrETb4AcydrjKyixEnP3WcvlujfwHN5ZnwKyTY30Yg5nhh2Bc4FT9PaOfrWYLirAEpM7IGU52ANYtbl4BxK25PMLY",
+      "envelopeLength": 93,
+      "jsonB64": "eyJxdWFudGl0eSI6My4wfQ==",
+      "dartType": "double",
+      "value": 3.0
+    },
+    {
+      "name": "number-1e2",
+      "pins": "the JSON text 1e2 inside a field envelope",
+      "keyB64": "1kexndjM0Jd83aMi6q0MJxxZFIJiw/Xxa+CY7HB22v0=",
+      "context": "activities/entry-1",
+      "aadB64": "YWN0aXZpdGllcy9lbnRyeS0x",
+      "paddedB64": "ABB7InF1YW50aXR5IjoxZTJ9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "nonceB64": "LGfCC2gfbUHF4qzv",
+      "envelopeB64": "ASxnwgtoH21BxeKs76n4kMf5Lra9WRBO6gqAtczLrazGVnXyJ1bwTwxNwRFsMAMG0oXafai3AA9guotWK+R6+HQpHY/xSoH2tWwQZBOv970ltayjZ/ix4wm+HA70",
+      "envelopeLength": 93,
+      "jsonB64": "eyJxdWFudGl0eSI6MWUyfQ==",
+      "dartType": "double",
+      "value": 100.0
+    }
+  ]
+}

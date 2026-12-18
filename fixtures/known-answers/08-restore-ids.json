@@ -1,0 +1,231 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "aes": "Dart AES-GCM (package:cryptography), not CryptoKit",
+  "pins": "restoredID for every owned collection and household shelf",
+  "cases": [
+    {
+      "name": "activities",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "activities",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "Z89Bh2ivtZrBqSzsjZEs"
+    },
+    {
+      "name": "vices",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "vices",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "WvtL5uuAn8oQ56CygE16"
+    },
+    {
+      "name": "dayNotes",
+      "pins": "fixed by the rules: {destinationUid}_{day}",
+      "collection": "dayNotes",
+      "docId": "source-uid_2026-01-02",
+      "day": "2026-01-02",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "destination-uid_2026-01-02"
+    },
+    {
+      "name": "urges",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "urges",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "BeUIAaPbz1dOCfVM8juj"
+    },
+    {
+      "name": "checkIns",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "checkIns",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "9wUuvIljleGJiqDEXd1j"
+    },
+    {
+      "name": "moods",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "moods",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "40ALX07ZsJ2R4g6r2qDW"
+    },
+    {
+      "name": "trainingProfiles",
+      "pins": "the destination uid",
+      "collection": "trainingProfiles",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "destination-uid"
+    },
+    {
+      "name": "trainingSessions",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "trainingSessions",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "KAisOOOcX9leI0NlztHb"
+    },
+    {
+      "name": "coachState",
+      "pins": "the destination uid",
+      "collection": "coachState",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "destination-uid"
+    },
+    {
+      "name": "coachMessages",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "coachMessages",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "1D3fFnDD22G7VEnUpFxa"
+    },
+    {
+      "name": "meals",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "meals",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "ZN5LfFfC86Dk07LyftCM"
+    },
+    {
+      "name": "coachPhotos",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "coachPhotos",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "jAHXFCm03fL6xcAMKChp"
+    },
+    {
+      "name": "weighIns",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "weighIns",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "urCX3UExE5mXTVbqXxUJ"
+    },
+    {
+      "name": "kitchenItems",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "kitchenItems",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "yeZ3xFJ9ROPYetr7IZxO"
+    },
+    {
+      "name": "mealPlans",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "mealPlans",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "4zuSVmA3rOYYxBB2wamo"
+    },
+    {
+      "name": "foodSpend",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "foodSpend",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "bkAvQAnSCzZSlSR1EN33"
+    },
+    {
+      "name": "dependents",
+      "pins": "SHA-256 of penchant:v1:restore-id:{source}\\n{collection}\\n{id}\\n{destination}; 20 characters of [A-Za-z0-9], digest byte mod 62",
+      "collection": "dependents",
+      "docId": "doc-1",
+      "day": null,
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "C3mEe2vb8zbG7DG8Wcqs"
+    },
+    {
+      "name": "households/kitchenItems",
+      "pins": "a household document not brought in from the member",
+      "collection": "households/kitchenItems",
+      "docId": "doc-1",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "7bnbwIslmPAF5OP35ygB"
+    },
+    {
+      "name": "households/mealPlans",
+      "pins": "a household document not brought in from the member",
+      "collection": "households/mealPlans",
+      "docId": "doc-1",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "bR48ByGWBgZmes1ZGFFC"
+    },
+    {
+      "name": "households/dependents",
+      "pins": "a household document not brought in from the member",
+      "collection": "households/dependents",
+      "docId": "doc-1",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "wmAwj939xuxH5RZ6fES4"
+    },
+    {
+      "name": "households/batches",
+      "pins": "a household document not brought in from the member",
+      "collection": "households/batches",
+      "docId": "doc-1",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "oLlcCCH8EAEQZmi6YoON"
+    },
+    {
+      "name": "households/settings",
+      "pins": "a household document not brought in from the member",
+      "collection": "households/settings",
+      "docId": "doc-1",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "doCqmSnRcYgVCAT9WBmA"
+    },
+    {
+      "name": "tap-meal",
+      "pins": "a tap's meal takes its entry's restored id: restoredID('activities', entry)",
+      "collection": "activities",
+      "docId": "entry-1",
+      "sourceUid": "source-uid",
+      "destinationUid": "destination-uid",
+      "id": "9H1xux8E9HSvHkZ88TrK"
+    }
+  ]
+}

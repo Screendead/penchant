@@ -1,0 +1,273 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "zone": "Europe/London",
+  "pins": "day keys across both daylight-saving changes and a year end; measures; UTF-16 bounds",
+  "cases": [
+    {
+      "name": "spring-add-1",
+      "pins": "addDays keeps local midnight",
+      "from": "2026-03-28",
+      "days": 1,
+      "dayKey": "2026-03-29",
+      "epochMs": 1774742400000,
+      "offsetMinutes": 0
+    },
+    {
+      "name": "spring-add-2",
+      "pins": "addDays keeps local midnight",
+      "from": "2026-03-28",
+      "days": 2,
+      "dayKey": "2026-03-30",
+      "epochMs": 1774825200000,
+      "offsetMinutes": 60
+    },
+    {
+      "name": "spring-0030Z",
+      "pins": "startOfDay of a UTC instant in Europe/London",
+      "utcMs": 1774744200000,
+      "dayKey": "2026-03-29",
+      "epochMs": 1774742400000,
+      "offsetMinutes": 0
+    },
+    {
+      "name": "spring-2330Z",
+      "pins": "startOfDay of a UTC instant in Europe/London",
+      "utcMs": 1774827000000,
+      "dayKey": "2026-03-30",
+      "epochMs": 1774825200000,
+      "offsetMinutes": 60
+    },
+    {
+      "name": "spring-between",
+      "pins": "daysBetween counts calendar days",
+      "from": "2026-03-28",
+      "to": "2026-03-30",
+      "days": 2
+    },
+    {
+      "name": "autumn-add-1",
+      "pins": "addDays keeps local midnight",
+      "from": "2026-10-24",
+      "days": 1,
+      "dayKey": "2026-10-25",
+      "epochMs": 1792882800000,
+      "offsetMinutes": 60
+    },
+    {
+      "name": "autumn-add-2",
+      "pins": "addDays keeps local midnight",
+      "from": "2026-10-24",
+      "days": 2,
+      "dayKey": "2026-10-26",
+      "epochMs": 1792972800000,
+      "offsetMinutes": 0
+    },
+    {
+      "name": "autumn-0030Z",
+      "pins": "startOfDay of a UTC instant in Europe/London",
+      "utcMs": 1792888200000,
+      "dayKey": "2026-10-25",
+      "epochMs": 1792882800000,
+      "offsetMinutes": 60
+    },
+    {
+      "name": "autumn-2330Z",
+      "pins": "startOfDay of a UTC instant in Europe/London",
+      "utcMs": 1792971000000,
+      "dayKey": "2026-10-25",
+      "epochMs": 1792882800000,
+      "offsetMinutes": 60
+    },
+    {
+      "name": "autumn-between",
+      "pins": "daysBetween counts calendar days",
+      "from": "2026-10-24",
+      "to": "2026-10-26",
+      "days": 2
+    },
+    {
+      "name": "year-end-add",
+      "pins": "addDays keeps local midnight",
+      "from": "2026-12-31",
+      "days": 1,
+      "dayKey": "2027-01-01",
+      "epochMs": 1798761600000,
+      "offsetMinutes": 0
+    },
+    {
+      "name": "year-end-between",
+      "pins": "daysBetween counts calendar days",
+      "from": "2026-12-30",
+      "to": "2027-01-02",
+      "days": 3
+    },
+    {
+      "name": "parse-2026-03-29",
+      "pins": "parseDayKey accepts only what dayKey writes",
+      "input": "2026-03-29",
+      "parsed": {
+        "dayKey": "2026-03-29",
+        "epochMs": 1774742400000,
+        "offsetMinutes": 0
+      }
+    },
+    {
+      "name": "parse-2026-10-25",
+      "pins": "parseDayKey accepts only what dayKey writes",
+      "input": "2026-10-25",
+      "parsed": {
+        "dayKey": "2026-10-25",
+        "epochMs": 1792882800000,
+        "offsetMinutes": 60
+      }
+    },
+    {
+      "name": "parse-2028-02-29",
+      "pins": "parseDayKey accepts only what dayKey writes",
+      "input": "2028-02-29",
+      "parsed": {
+        "dayKey": "2028-02-29",
+        "epochMs": 1835395200000,
+        "offsetMinutes": 0
+      }
+    },
+    {
+      "name": "parse-2026-02-30",
+      "pins": "parseDayKey accepts only what dayKey writes",
+      "input": "2026-02-30",
+      "parsed": null
+    },
+    {
+      "name": "parse-2026-2-03",
+      "pins": "parseDayKey accepts only what dayKey writes",
+      "input": "2026-2-03",
+      "parsed": null
+    },
+    {
+      "name": "measure-1-null",
+      "pins": "measureOf: amount wins unless quantity was edited",
+      "quantity": 1,
+      "amount": null,
+      "measure": 1
+    },
+    {
+      "name": "measure-2-1.5",
+      "pins": "measureOf: amount wins unless quantity was edited",
+      "quantity": 2,
+      "amount": 1.5,
+      "measure": 1.5
+    },
+    {
+      "name": "measure-3-1.5",
+      "pins": "measureOf: amount wins unless quantity was edited",
+      "quantity": 3,
+      "amount": 1.5,
+      "measure": 3
+    },
+    {
+      "name": "measure-1-0.25",
+      "pins": "measureOf: amount wins unless quantity was edited",
+      "quantity": 1,
+      "amount": 0.25,
+      "measure": 0.25
+    },
+    {
+      "name": "measure-1-1.0",
+      "pins": "measureOf: amount wins unless quantity was edited",
+      "quantity": 1,
+      "amount": 1.0,
+      "measure": 1.0
+    },
+    {
+      "name": "stored-3",
+      "pins": "storedMeasure: what a write stores",
+      "value": 3,
+      "quantity": 3,
+      "amount": null
+    },
+    {
+      "name": "stored-1.5",
+      "pins": "storedMeasure: what a write stores",
+      "value": 1.5,
+      "quantity": 2,
+      "amount": 1.5
+    },
+    {
+      "name": "stored-0.25",
+      "pins": "storedMeasure: what a write stores",
+      "value": 0.25,
+      "quantity": 1,
+      "amount": 0.25
+    },
+    {
+      "name": "name-60",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "utf16Length": 60,
+      "accepted": true
+    },
+    {
+      "name": "name-61",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "utf16Length": 61,
+      "accepted": false
+    },
+    {
+      "name": "name-30-faces",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "utf16Length": 60,
+      "accepted": true
+    },
+    {
+      "name": "name-30-faces-and-a",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a",
+      "utf16Length": 61,
+      "accepted": false
+    },
+    {
+      "name": "unit-20",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀",
+      "utf16Length": 20,
+      "accepted": true
+    },
+    {
+      "name": "unit-21",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀a",
+      "utf16Length": 21,
+      "accepted": false
+    },
+    {
+      "name": "note-500",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "utf16Length": 500,
+      "accepted": true
+    },
+    {
+      "name": "note-501",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a",
+      "utf16Length": 501,
+      "accepted": false
+    },
+    {
+      "name": "trigger-60",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "utf16Length": 60,
+      "accepted": true
+    },
+    {
+      "name": "trigger-61",
+      "pins": "bounds count UTF-16 code units, as the rules do",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a",
+      "utf16Length": 61,
+      "accepted": false
+    }
+  ]
+}
