@@ -310,3 +310,27 @@ system progress UI. It is not probed here. It would be the next thing to try if 
 ## Simulator results
 
 
+Second round, 2026-12-18, iPhone 18 Pro Max Simulator (iOS 27.2). Every control on checks 1, 2, 4 and 5 was tapped.
+The Simulator has no passcode and does not withdraw protected data, so it proves the plumbing only.
+
+- **Check 1.** Tapped Start, then locked the Simulator.
+  - The app read both items once a second in the background. `backgroundTimeRemaining` was 30 s at the first
+    background read, and the expiration handler ran 26 s after the app left the screen.
+  - Protected data stayed available throughout, so the verdict stayed "—" with the orange line, as it should.
+  - "Remove test keys" cleared the record.
+- **Check 2.** The round-one bug reproduced on the old build: after the first thumb, rows stopped redrawing while the
+  count still changed. On the new build all 10 rows' up and down thumbs fill and clear, a second tap clears a
+  thumb, and votes survive a relaunch.
+- **Check 4.** Allow showed "Asking… 0 s", then the system's "Would Like to Access Screen Time" sheet, then its
+  full-screen "Allow with Passcode" page. Don't Allow made the screen show
+  `Threw after 16.3 s: authorizationCanceled [FamilyControls.FamilyControlsError 5]`, with the status before and
+  after both "not asked".
+  - Allowing needs a passcode, which this run did not enter, so Choose apps and Start stayed disabled here.
+  - The Simulator showed the sheet, while Jack's phone showed nothing. So round one's "does nothing" is specific to
+    the device, and its next tap will show which case it is.
+  - Both signed profiles name `com.apple.developer.family-controls` (checked in the built app and extension).
+- **Check 5.**
+  - 20 s wait: the app was offered 29 s, the reply arrived at +21 s in the background, and "Your reply is ready
+    (20 s)" appeared on the Home Screen. Verdict YES. The expiration handler ran 26 s after the app left the screen.
+  - 60 s wait: the expiration handler ran at +27 s and the reply never arrived. Verdict NO.
+  - Clear emptied the record.
