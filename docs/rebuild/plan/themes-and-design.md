@@ -389,7 +389,7 @@ showing each theme's reply voice (`coach-kit-and-actions.md` 5.3).
 
 1. **Reference set, from today's app.** `../themes/` holds two resting stills of Today, in Red Hat Mono (the private
    face was absent). Before Swift work on a theme starts, the Flutter harness generates the full reference set into
-   `docs/rebuild/themes/<id>/` (it already can: `test/skin_render_test.dart` with `SKIN=<id>`, `keep-themes.md` 7):
+   `docs/rebuild/themes/<id>/` (`test/theme_reference_test.dart`; `../themes/README.md` says how to run it):
    every place and dressed control at rest; press sequences, the pushed-page and place-switch transitions and the three
    moments as frame sequences at fixed times; the coach thread in Terminal; each at 390×844 and pixel ratio 2, with
    the fixed scene of Wednesday 15:30 and five habits. One run with the private face present, kept out of the public
