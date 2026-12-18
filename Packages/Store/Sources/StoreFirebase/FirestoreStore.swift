@@ -139,34 +139,41 @@ public actor FirestoreStore {
 
     func settled(_ line: LedgerLine, errorCode: Int?) {
         waiting.remove(line.sequence)
-        outbox.remove(line.sequence)
         switch errorCode {
-        case nil: break
-        case FirestoreErrorCode.notFound.rawValue: refuse(Refusal(line: line, code: .missing))
-        default: refuse(Refusal(line: line, code: .refusedByServer))
+        case nil: outbox.remove(line.sequence)
+        case FirestoreErrorCode.notFound.rawValue:
+            outbox.remove(line.sequence)
+            refuse(Refusal(line: line, code: .missing))
+        case FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.invalidArgument.rawValue:
+            outbox.remove(line.sequence)
+            refuse(Refusal(line: line, code: .refusedByServer))
+        default:
+            // Not a definite answer: the line stays for the next reconcile.
+            break
         }
         publish()
     }
 
     /// At launch: lines left by an earlier run whose write settled while the app was not running. Waits for the
-    /// queue, then checks each line's document on the server with the id-bounded owner query (a `get` of a missing
-    /// document is denied). A sealed update cannot be checked from here, as in the Flutter app, so its line is
-    /// dropped.
+    /// queue, then checks each created document on the server with the id-bounded owner query (a `get` of a missing
+    /// document is denied). A sealed update or a delete cannot be told apart from here, as in the Flutter app, so
+    /// their lines are dropped.
     public func reconcile() async {
         let lines = outbox.lines().filter { !waiting.contains($0.sequence) }
         guard !lines.isEmpty else { return }
         do { try await db.waitForPendingWrites() } catch { return }
-        for line in lines {
-            guard line.op != .update, line.collection != .keys,
-                let found = try? await db.collection(line.collection.rawValue).whereField("ownerID", isEqualTo: uid)
-                    .order(by: FieldPath.documentID()).start(at: [line.id]).end(at: [line.id])
-                    .getDocuments(source: .server)
-            else {
+        for (i, line) in lines.enumerated() {
+            // A create undone by a later delete (log, then Undo) is rightly absent.
+            let undone = lines[(i + 1)...].contains { $0.op == .delete && $0.path == line.path }
+            guard line.op == .create, line.collection != .keys, !undone else {
                 outbox.remove(line.sequence)
                 continue
             }
-            let present = !found.documents.isEmpty
-            if line.op == .create, !present { refuse(Refusal(line: line, code: .notLanded)) }
+            let query = db.collection(line.collection.rawValue).whereField("ownerID", isEqualTo: uid)
+                .order(by: FieldPath.documentID()).start(at: [line.id]).end(at: [line.id])
+            // No answer from the server: the line stays for the next reconcile.
+            guard let found = try? await query.getDocuments(source: .server) else { continue }
+            if found.documents.isEmpty { refuse(Refusal(line: line, code: .notLanded)) }
             outbox.remove(line.sequence)
         }
         publish()

@@ -237,6 +237,41 @@ private func collect<T: Sendable>(
         #expect(found.documents.map(\.documentID) == [id])
     }
 
+    @Test func aWriteRefusedWhileTheAppWasNotRunningIsReportedAtLaunch() async throws {
+        let name = "late-\(UUID().uuidString.prefix(8))"
+        let h = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let dir = outboxDir()
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: dir)
+        try await h.firestore.disableNetwork()
+        let content = EntryContent(JSONObject(), keepRest: true)
+        // Refused by the rules (no such habit) once sent.
+        try await store.apply(
+            Writes.createEntry(
+                id: "orphan-\(uid)", ownerID: uid, viceID: "no-such-habit", measure: Measure.whole(1).stored(),
+                createdAt: Date(), content: content, sealer: sealer),
+            action: "entry.log")
+        // Logged, then undone: absent on the server, and rightly so.
+        let habit = "u-\(uid)"
+        try await store.apply(
+            Writes.createHabit(Habit(id: habit, ownerID: uid, name: "Undo", unit: .item, category: .other), sealer: sealer),
+            action: "habit.add")
+        try await store.apply(Writes.delete(.vices, id: habit), action: "habit.delete")
+        try await h.firestore.terminate()
+
+        let reopened = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
+        let again = try FirestoreStore(handles: reopened, uid: uid, sealer: sealer, outboxDirectory: dir)
+        await again.reconcile()
+        guard case .refused(let refusals) = await again.state else {
+            Issue.record("the refused write was lost across the restart")
+            return
+        }
+        #expect(refusals.map(\.code) == [.notLanded])
+        #expect(refusals.map(\.line.action) == ["entry.log"])
+        #expect(again.ledger().isEmpty)
+    }
+
     @Test func keysResolveAgainstTheServerRecord() async throws {
         let h = try Emulators.app("keys")
         let uid = try await Emulators.signUp(h)

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The Store's Firebase tests against the Auth and Firestore emulators, under master's firestore.rules, on a
+# The Store's Firebase tests against the Auth and Firestore emulators, under the repo's firestore.rules, on a
 # demo- project and on ports away from the defaults (8080, 9099), so a run beside tools/e2e.sh or the rules tests
-# does not collide. The config lives outside the repo; the rules are read from the repo's firestore.rules.
+# does not collide. The emulator config lives outside the repo.
 #
-#   tools/store-emulator-tests.sh             # on this Mac: swift test, emulator tests enabled
-#   STORE_DEST=<simulator udid> tools/store-emulator-tests.sh   # the same tests in an iOS Simulator
+#   tools/store-emulator-tests.sh                        # on the first available "iPhone 18 Pro" Simulator
+#   STORE_DEST=<simulator udid> tools/store-emulator-tests.sh
 #
-# Firebase Auth keeps the signed-in user in the keychain, which neither an unsigned macOS test process nor a
-# Simulator test bundle without a host app may use (-34018), so on this Mac only the tests that need no sign-in
-# pass; the whole set runs in a Simulator, hosted by tools/store-emulator-host.
+# The tests run in an iOS Simulator, hosted by a small app (tools/store-emulator-host): Firebase Auth keeps the
+# signed-in user in the keychain, which neither an unsigned macOS test process nor a host-less Simulator test bundle
+# may use (-34018). Plain `swift test` skips them (STORE_EMULATORS unset).
 set -euo pipefail
 
 PROJECT=demo-tracker
@@ -40,19 +40,29 @@ if [ -z "${JAVA_HOME:-}" ] && ! java -version >/dev/null 2>&1; then
   done
 fi
 
-export STORE_EMULATORS=1 STORE_FIRESTORE_PORT="$FIRESTORE_PORT" STORE_AUTH_PORT="$AUTH_PORT" STORE_PROJECT="$PROJECT"
-if [ -n "${STORE_DEST:-}" ]; then
-  HOST="$ROOT/build/store-emulator-host"
-  rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
-  sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
-  (cd "$HOST" && xcodegen generate --quiet)
-  RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
-TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
--project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$STORE_DEST' \
--derivedDataPath '$ROOT/build/store-tests' -quiet"
-else
-  RUN="swift test --package-path '$ROOT/Packages/Store' --filter StoreFirebaseTests"
+DEST="${STORE_DEST:-}"
+if [ -z "$DEST" ]; then
+  DEST="$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+name = sys.argv[1]
+for runtime, devices in json.load(sys.stdin)["devices"].items():
+    if "iOS" in runtime:
+        for d in devices:
+            if d["name"] == name:
+                print(d["udid"]); sys.exit()
+' "${STORE_DEVICE_NAME:-iPhone 18 Pro}")"
 fi
+[ -n "$DEST" ] || { echo "No simulator named ${STORE_DEVICE_NAME:-iPhone 18 Pro}; set STORE_DEST." >&2; exit 1; }
+
+HOST="$ROOT/build/store-emulator-host"
+rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
+sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
+(cd "$HOST" && xcodegen generate --quiet)
+RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
+TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
+-project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$DEST' \
+-derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -quiet"
+rm -rf "$ROOT/build/store-tests.xcresult"
 
 cd "$CONFIG_DIR"
 firebase emulators:exec --project "$PROJECT" --config "$CONFIG_DIR/firebase.json" --only auth,firestore "$RUN"
