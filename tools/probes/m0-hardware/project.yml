@@ -1,0 +1,29 @@
+name: HardwareProbe
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 8N575942RT
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  HardwareProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    # No entitlements file: no app group and no keychain-access-groups, so the
+    # keychain group is the probe's own app identifier and Penchant's items,
+    # group and files are out of reach.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.probe
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Probe
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIStatusBarHidden: NO
+        TARGETED_DEVICE_FAMILY: "1"
