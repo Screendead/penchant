@@ -1,0 +1,705 @@
+{
+  "generator": "test/known_answers_wire_test.dart",
+  "zone": "Europe/London in January (UTC+0), so no case crosses a daylight-saving change; days are yyyy-MM-dd, local times yyyy-MM-ddTHH:mm, instants UTC epoch milliseconds",
+  "pins": "What the app hands the native side for the Watch: today's sessions (liveTodayWire, TrainToday; under 4096 bytes and 6 sessions, stored at App Group key watch.train and sent under context key train), a start (liveBeginWire, LiveMessage begin) and cues (liveCueWire, LiveMessage cue; n is Int64 on the Watch). Titles over 80 UTF-16 units are cut to 79 and an ellipsis.",
+  "cases": [
+    {
+      "kind": "today",
+      "name": "no sessions, no maximum",
+      "input": {
+        "now": "2026-01-20T10:00:00",
+        "cardio": "walking",
+        "hrMax": null,
+        "stopBpm": null,
+        "sessions": []
+      },
+      "wire": {
+        "text": "{\"day\":\"2026-01-20\",\"sessions\":[]}",
+        "utf8Bytes": 34,
+        "value": {
+          "day": "2026-01-20",
+          "sessions": []
+        }
+      }
+    },
+    {
+      "kind": "today",
+      "name": "seven today: six kept, in order",
+      "input": {
+        "now": "2026-01-20T10:00:00",
+        "cardio": "cycling",
+        "hrMax": 190,
+        "stopBpm": 175,
+        "sessions": [
+          {
+            "key": "w05-0",
+            "kind": "walk",
+            "title": "Session 0",
+            "minutes": 10,
+            "at": "2026-01-20T06:00:00"
+          },
+          {
+            "key": "w05-1",
+            "kind": "strength",
+            "title": "Session 1",
+            "minutes": 11,
+            "at": "2026-01-20T07:00:00"
+          },
+          {
+            "key": "w05-2",
+            "kind": "walk",
+            "title": "Session 2",
+            "minutes": 12,
+            "at": "2026-01-20T08:00:00"
+          },
+          {
+            "key": "w05-3",
+            "kind": "strength",
+            "title": "Session 3",
+            "minutes": 13,
+            "at": "2026-01-20T09:00:00"
+          },
+          {
+            "key": "w05-4",
+            "kind": "walk",
+            "title": "Session 4",
+            "minutes": 14,
+            "at": "2026-01-20T10:00:00"
+          },
+          {
+            "key": "w05-5",
+            "kind": "strength",
+            "title": "Session 5",
+            "minutes": 15,
+            "at": "2026-01-20T11:00:00"
+          },
+          {
+            "key": "w05-6",
+            "kind": "walk",
+            "title": "Session 6",
+            "minutes": 16,
+            "at": "2026-01-20T12:00:00"
+          }
+        ]
+      },
+      "wire": {
+        "text": "{\"day\":\"2026-01-20\",\"max\":190,\"sessions\":[{\"id\":\"2026-01-20_w05-0\",\"title\":\"Session 0\",\"kind\":\"walk\",\"activity\":\"cycling\",\"minutes\":10,\"at\":360,\"stop\":175},{\"id\":\"2026-01-20_w05-1\",\"title\":\"Session 1\",\"kind\":\"strength\",\"minutes\":11,\"at\":420,\"stop\":175},{\"id\":\"2026-01-20_w05-2\",\"title\":\"Session 2\",\"kind\":\"walk\",\"activity\":\"cycling\",\"minutes\":12,\"at\":480,\"stop\":175},{\"id\":\"2026-01-20_w05-3\",\"title\":\"Session 3\",\"kind\":\"strength\",\"minutes\":13,\"at\":540,\"stop\":175},{\"id\":\"2026-01-20_w05-4\",\"title\":\"Session 4\",\"kind\":\"walk\",\"activity\":\"cycling\",\"minutes\":14,\"at\":600,\"stop\":175},{\"id\":\"2026-01-20_w05-5\",\"title\":\"Session 5\",\"kind\":\"strength\",\"minutes\":15,\"at\":660,\"stop\":175}]}",
+        "utf8Bytes": 676,
+        "value": {
+          "day": "2026-01-20",
+          "max": 190,
+          "sessions": [
+            {
+              "id": "2026-01-20_w05-0",
+              "title": "Session 0",
+              "kind": "walk",
+              "activity": "cycling",
+              "minutes": 10,
+              "at": 360,
+              "stop": 175
+            },
+            {
+              "id": "2026-01-20_w05-1",
+              "title": "Session 1",
+              "kind": "strength",
+              "minutes": 11,
+              "at": 420,
+              "stop": 175
+            },
+            {
+              "id": "2026-01-20_w05-2",
+              "title": "Session 2",
+              "kind": "walk",
+              "activity": "cycling",
+              "minutes": 12,
+              "at": 480,
+              "stop": 175
+            },
+            {
+              "id": "2026-01-20_w05-3",
+              "title": "Session 3",
+              "kind": "strength",
+              "minutes": 13,
+              "at": 540,
+              "stop": 175
+            },
+            {
+              "id": "2026-01-20_w05-4",
+              "title": "Session 4",
+              "kind": "walk",
+              "activity": "cycling",
+              "minutes": 14,
+              "at": 600,
+              "stop": 175
+            },
+            {
+              "id": "2026-01-20_w05-5",
+              "title": "Session 5",
+              "kind": "strength",
+              "minutes": 15,
+              "at": 660,
+              "stop": 175
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "today",
+      "name": "a snack is left out before the cut; other days are left out",
+      "input": {
+        "now": "2026-01-20T10:00:00",
+        "cardio": "rowing",
+        "hrMax": 186,
+        "stopBpm": null,
+        "sessions": [
+          {
+            "key": "snack",
+            "kind": "snack",
+            "title": "Snack",
+            "minutes": 2,
+            "at": "2026-01-20T07:00:00"
+          },
+          {
+            "key": "w05-0",
+            "kind": "walk",
+            "title": "Session 0",
+            "minutes": 10,
+            "at": "2026-01-20T06:00:00"
+          },
+          {
+            "key": "w05-1",
+            "kind": "strength",
+            "title": "Session 1",
+            "minutes": 11,
+            "at": "2026-01-20T07:00:00"
+          },
+          {
+            "key": "w05-2",
+            "kind": "walk",
+            "title": "Session 2",
+            "minutes": 12,
+            "at": "2026-01-20T08:00:00"
+          },
+          {
+            "key": "w05-3",
+            "kind": "strength",
+            "title": "Session 3",
+            "minutes": 13,
+            "at": "2026-01-20T09:00:00"
+          },
+          {
+            "key": "w05-4",
+            "kind": "walk",
+            "title": "Session 4",
+            "minutes": 14,
+            "at": "2026-01-20T10:00:00"
+          },
+          {
+            "key": "w05-5",
+            "kind": "strength",
+            "title": "Session 5",
+            "minutes": 15,
+            "at": "2026-01-20T11:00:00"
+          },
+          {
+            "key": "yday",
+            "kind": "easy",
+            "title": "Easy",
+            "minutes": 30,
+            "at": "2026-01-19T23:59:00"
+          },
+          {
+            "key": "tmrw",
+            "kind": "easy",
+            "title": "Easy",
+            "minutes": 30,
+            "at": "2026-01-21T00:00:00"
+          }
+        ]
+      },
+      "wire": {
+        "text": "{\"day\":\"2026-01-20\",\"max\":186,\"sessions\":[{\"id\":\"2026-01-20_w05-0\",\"title\":\"Session 0\",\"kind\":\"walk\",\"activity\":\"rowing\",\"minutes\":10,\"at\":360},{\"id\":\"2026-01-20_w05-1\",\"title\":\"Session 1\",\"kind\":\"strength\",\"minutes\":11,\"at\":420},{\"id\":\"2026-01-20_w05-2\",\"title\":\"Session 2\",\"kind\":\"walk\",\"activity\":\"rowing\",\"minutes\":12,\"at\":480},{\"id\":\"2026-01-20_w05-3\",\"title\":\"Session 3\",\"kind\":\"strength\",\"minutes\":13,\"at\":540},{\"id\":\"2026-01-20_w05-4\",\"title\":\"Session 4\",\"kind\":\"walk\",\"activity\":\"rowing\",\"minutes\":14,\"at\":600},{\"id\":\"2026-01-20_w05-5\",\"title\":\"Session 5\",\"kind\":\"strength\",\"minutes\":15,\"at\":660}]}",
+        "utf8Bytes": 607,
+        "value": {
+          "day": "2026-01-20",
+          "max": 186,
+          "sessions": [
+            {
+              "id": "2026-01-20_w05-0",
+              "title": "Session 0",
+              "kind": "walk",
+              "activity": "rowing",
+              "minutes": 10,
+              "at": 360
+            },
+            {
+              "id": "2026-01-20_w05-1",
+              "title": "Session 1",
+              "kind": "strength",
+              "minutes": 11,
+              "at": 420
+            },
+            {
+              "id": "2026-01-20_w05-2",
+              "title": "Session 2",
+              "kind": "walk",
+              "activity": "rowing",
+              "minutes": 12,
+              "at": 480
+            },
+            {
+              "id": "2026-01-20_w05-3",
+              "title": "Session 3",
+              "kind": "strength",
+              "minutes": 13,
+              "at": 540
+            },
+            {
+              "id": "2026-01-20_w05-4",
+              "title": "Session 4",
+              "kind": "walk",
+              "activity": "rowing",
+              "minutes": 14,
+              "at": 600
+            },
+            {
+              "id": "2026-01-20_w05-5",
+              "title": "Session 5",
+              "kind": "strength",
+              "minutes": 15,
+              "at": 660
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "today",
+      "name": "at 0 and 1439 minutes; every cardio kind",
+      "input": {
+        "now": "2026-01-20T10:00:00",
+        "cardio": "stairs",
+        "hrMax": 240,
+        "stopBpm": 30,
+        "sessions": [
+          {
+            "key": "mid",
+            "kind": "easy",
+            "title": "Midnight",
+            "minutes": 20,
+            "at": "2026-01-20T00:00:00"
+          },
+          {
+            "key": "late",
+            "kind": "intervals",
+            "title": "Last minute",
+            "minutes": 25,
+            "at": "2026-01-20T23:59:00"
+          },
+          {
+            "key": "str",
+            "kind": "strength",
+            "title": "Strength",
+            "minutes": 45,
+            "at": "2026-01-20T12:00:00"
+          }
+        ]
+      },
+      "wire": {
+        "text": "{\"day\":\"2026-01-20\",\"max\":240,\"sessions\":[{\"id\":\"2026-01-20_mid\",\"title\":\"Midnight\",\"kind\":\"easy\",\"activity\":\"stairs\",\"minutes\":20,\"at\":0,\"stop\":30},{\"id\":\"2026-01-20_late\",\"title\":\"Last minute\",\"kind\":\"intervals\",\"activity\":\"stairs\",\"minutes\":25,\"at\":1439,\"stop\":30},{\"id\":\"2026-01-20_str\",\"title\":\"Strength\",\"kind\":\"strength\",\"minutes\":45,\"at\":720,\"stop\":30}]}",
+        "utf8Bytes": 362,
+        "value": {
+          "day": "2026-01-20",
+          "max": 240,
+          "sessions": [
+            {
+              "id": "2026-01-20_mid",
+              "title": "Midnight",
+              "kind": "easy",
+              "activity": "stairs",
+              "minutes": 20,
+              "at": 0,
+              "stop": 30
+            },
+            {
+              "id": "2026-01-20_late",
+              "title": "Last minute",
+              "kind": "intervals",
+              "activity": "stairs",
+              "minutes": 25,
+              "at": 1439,
+              "stop": 30
+            },
+            {
+              "id": "2026-01-20_str",
+              "title": "Strength",
+              "kind": "strength",
+              "minutes": 45,
+              "at": 720,
+              "stop": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "today",
+      "name": "titles of 80 and 81 units, and a surrogate pair at the cut",
+      "input": {
+        "now": "2026-01-20T10:00:00",
+        "cardio": "elliptical",
+        "hrMax": null,
+        "stopBpm": 160,
+        "sessions": [
+          {
+            "key": "t80",
+            "kind": "walk",
+            "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+            "minutes": 10,
+            "at": "2026-01-20T08:00:00"
+          },
+          {
+            "key": "t81",
+            "kind": "walk",
+            "title": "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU",
+            "minutes": 10,
+            "at": "2026-01-20T09:00:00"
+          },
+          {
+            "key": "split",
+            "kind": "walk",
+            "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀bcd",
+            "minutes": 10,
+            "at": "2026-01-20T10:00:00"
+          },
+          {
+            "key": "dropped",
+            "kind": "walk",
+            "title": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb😀cd",
+            "minutes": 10,
+            "at": "2026-01-20T11:00:00"
+          }
+        ]
+      },
+      "wire": {
+        "text": "{\"day\":\"2026-01-20\",\"sessions\":[{\"id\":\"2026-01-20_t80\",\"title\":\"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\",\"kind\":\"walk\",\"activity\":\"elliptical\",\"minutes\":10,\"at\":480,\"stop\":160},{\"id\":\"2026-01-20_t81\",\"title\":\"UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU…\",\"kind\":\"walk\",\"activity\":\"elliptical\",\"minutes\":10,\"at\":540,\"stop\":160},{\"id\":\"2026-01-20_split\",\"title\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\ud83d…\",\"kind\":\"walk\",\"activity\":\"elliptical\",\"minutes\":10,\"at\":600,\"stop\":160},{\"id\":\"2026-01-20_dropped\",\"title\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…\",\"kind\":\"walk\",\"activity\":\"elliptical\",\"minutes\":10,\"at\":660,\"stop\":160}]}",
+        "utf8Bytes": 794,
+        "loneSurrogate": true
+      }
+    },
+    {
+      "kind": "begin",
+      "name": "strength, no ceiling or maximum",
+      "input": {
+        "session": {
+          "id": "2026-01-20_s",
+          "key": "s",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 45,
+          "at": "2026-01-20T10:00:00"
+        },
+        "hrMax": null,
+        "stopBpm": null
+      },
+      "wire": {
+        "text": "{\"t\":\"begin\",\"id\":\"2026-01-20_s\",\"title\":\"Strength A\",\"kind\":\"strength\"}",
+        "utf8Bytes": 72,
+        "value": {
+          "t": "begin",
+          "id": "2026-01-20_s",
+          "title": "Strength A",
+          "kind": "strength"
+        }
+      }
+    },
+    {
+      "kind": "begin",
+      "name": "intervals with both",
+      "input": {
+        "session": {
+          "id": "2026-01-20_i",
+          "key": "i",
+          "kind": "intervals",
+          "title": "Intervals 4×4",
+          "minutes": 38,
+          "at": "2026-01-20T10:00:00"
+        },
+        "hrMax": 186,
+        "stopBpm": 181
+      },
+      "wire": {
+        "text": "{\"t\":\"begin\",\"id\":\"2026-01-20_i\",\"title\":\"Intervals 4×4\",\"kind\":\"intervals\",\"ceiling\":181,\"max\":186}",
+        "utf8Bytes": 101,
+        "value": {
+          "t": "begin",
+          "id": "2026-01-20_i",
+          "title": "Intervals 4×4",
+          "kind": "intervals",
+          "ceiling": 181,
+          "max": 186
+        }
+      }
+    },
+    {
+      "kind": "begin",
+      "name": "a long title is cut",
+      "input": {
+        "session": {
+          "id": "2026-01-20_l",
+          "key": "l",
+          "kind": "walk",
+          "title": "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU",
+          "minutes": 30,
+          "at": "2026-01-20T10:00:00"
+        },
+        "hrMax": null,
+        "stopBpm": 120
+      },
+      "wire": {
+        "text": "{\"t\":\"begin\",\"id\":\"2026-01-20_l\",\"title\":\"UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU…\",\"kind\":\"walk\",\"ceiling\":120}",
+        "utf8Bytes": 154,
+        "value": {
+          "t": "begin",
+          "id": "2026-01-20_l",
+          "title": "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU…",
+          "kind": "walk",
+          "ceiling": 120
+        }
+      }
+    },
+    {
+      "kind": "cue",
+      "name": "a set: no countdown",
+      "input": {
+        "n": 1768903200000,
+        "cue": {
+          "title": "Goblet squat",
+          "set": 1,
+          "sets": 3,
+          "paused": false,
+          "ahead": [],
+          "more": false,
+          "taps": true
+        }
+      },
+      "wire": {
+        "text": "{\"t\":\"cue\",\"cue\":{\"n\":1768903200000,\"title\":\"Goblet squat\",\"set\":1,\"sets\":3}}",
+        "utf8Bytes": 77,
+        "value": {
+          "t": "cue",
+          "cue": {
+            "n": 1768903200000,
+            "title": "Goblet squat",
+            "set": 1,
+            "sets": 3
+          }
+        }
+      }
+    },
+    {
+      "kind": "cue",
+      "name": "running countdown with a fractional end, a range, and steps ahead",
+      "input": {
+        "n": 1768903200001,
+        "cue": {
+          "title": "Hard effort",
+          "label": "Round 2 of 4",
+          "endsAtMs": 1768903352250,
+          "totalSeconds": 240,
+          "bpmLow": 158,
+          "bpmHigh": 171,
+          "next": "Easy jog",
+          "paused": false,
+          "step": "4.0",
+          "sayNow": "Hard effort",
+          "ahead": [
+            {
+              "step": "5.0",
+              "title": "Easy jog",
+              "seconds": 180,
+              "lead": 3,
+              "saySoon": "Easy jog next, 3 minutes",
+              "sayNow": "Easy jog"
+            },
+            {
+              "step": "6.0",
+              "title": "Plank",
+              "seconds": 30,
+              "lead": 0
+            },
+            {
+              "step": "7.0",
+              "title": "Row",
+              "label": "10 reps",
+              "lead": 0,
+              "set": 2,
+              "sets": 3
+            }
+          ],
+          "more": true,
+          "taps": true
+        }
+      },
+      "wire": {
+        "text": "{\"t\":\"cue\",\"cue\":{\"n\":1768903200001,\"title\":\"Hard effort\",\"label\":\"Round 2 of 4\",\"ends\":1768903352.25,\"total\":240,\"lo\":158,\"hi\":171,\"next\":\"Easy jog\",\"s\":\"4.0\",\"now\":\"Hard effort\",\"ahead\":[{\"s\":\"5.0\",\"title\":\"Easy jog\",\"secs\":180,\"lead\":3,\"soon\":\"Easy jog next, 3 minutes\",\"now\":\"Easy jog\"},{\"s\":\"6.0\",\"title\":\"Plank\",\"secs\":30},{\"s\":\"7.0\",\"title\":\"Row\",\"label\":\"10 reps\",\"set\":2,\"sets\":3}],\"more\":true}}",
+        "utf8Bytes": 404,
+        "value": {
+          "t": "cue",
+          "cue": {
+            "n": 1768903200001,
+            "title": "Hard effort",
+            "label": "Round 2 of 4",
+            "ends": 1768903352.25,
+            "total": 240,
+            "lo": 158,
+            "hi": 171,
+            "next": "Easy jog",
+            "s": "4.0",
+            "now": "Hard effort",
+            "ahead": [
+              {
+                "s": "5.0",
+                "title": "Easy jog",
+                "secs": 180,
+                "lead": 3,
+                "soon": "Easy jog next, 3 minutes",
+                "now": "Easy jog"
+              },
+              {
+                "s": "6.0",
+                "title": "Plank",
+                "secs": 30
+              },
+              {
+                "s": "7.0",
+                "title": "Row",
+                "label": "10 reps",
+                "set": 2,
+                "sets": 3
+              }
+            ],
+            "more": true
+          }
+        }
+      }
+    },
+    {
+      "kind": "cue",
+      "name": "held: seconds left wins over the end",
+      "input": {
+        "n": 1768903200002,
+        "cue": {
+          "title": "Rest",
+          "endsAtMs": 1768903352250,
+          "secondsLeft": 42,
+          "totalSeconds": 60,
+          "paused": true,
+          "step": "3.1",
+          "ahead": [],
+          "more": false,
+          "taps": true
+        }
+      },
+      "wire": {
+        "text": "{\"t\":\"cue\",\"cue\":{\"n\":1768903200002,\"title\":\"Rest\",\"left\":42,\"total\":60,\"paused\":true,\"s\":\"3.1\"}}",
+        "utf8Bytes": 97,
+        "value": {
+          "t": "cue",
+          "cue": {
+            "n": 1768903200002,
+            "title": "Rest",
+            "left": 42,
+            "total": 60,
+            "paused": true,
+            "s": "3.1"
+          }
+        }
+      }
+    },
+    {
+      "kind": "cue",
+      "name": "paused with no seconds left keeps the end",
+      "input": {
+        "n": 1768903200003,
+        "cue": {
+          "title": "Rest",
+          "endsAtMs": 1768903352250,
+          "paused": true,
+          "ahead": [],
+          "more": false,
+          "taps": true
+        }
+      },
+      "wire": {
+        "text": "{\"t\":\"cue\",\"cue\":{\"n\":1768903200003,\"title\":\"Rest\",\"ends\":1768903352.25,\"paused\":true}}",
+        "utf8Bytes": 87,
+        "value": {
+          "t": "cue",
+          "cue": {
+            "n": 1768903200003,
+            "title": "Rest",
+            "ends": 1768903352.25,
+            "paused": true
+          }
+        }
+      }
+    },
+    {
+      "kind": "cue",
+      "name": "one end of the range alone; taps off",
+      "input": {
+        "n": 1768903200004,
+        "cue": {
+          "title": "Easy",
+          "bpmHigh": 140,
+          "paused": false,
+          "ahead": [],
+          "more": false,
+          "taps": false
+        }
+      },
+      "wire": {
+        "text": "{\"t\":\"cue\",\"cue\":{\"n\":1768903200004,\"title\":\"Easy\",\"hi\":140,\"taps\":false}}",
+        "utf8Bytes": 74,
+        "value": {
+          "t": "cue",
+          "cue": {
+            "n": 1768903200004,
+            "title": "Easy",
+            "hi": 140,
+            "taps": false
+          }
+        }
+      }
+    },
+    {
+      "kind": "cue",
+      "name": "n at the largest integer JSON carries exactly",
+      "input": {
+        "n": 9007199254740991,
+        "cue": {
+          "title": "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU",
+          "label": "Long",
+          "paused": false,
+          "ahead": [],
+          "more": false,
+          "taps": true
+        }
+      },
+      "wire": {
+        "text": "{\"t\":\"cue\",\"cue\":{\"n\":9007199254740991,\"title\":\"UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU…\",\"label\":\"Long\"}}",
+        "utf8Bytes": 148,
+        "value": {
+          "t": "cue",
+          "cue": {
+            "n": 9007199254740991,
+            "title": "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU…",
+            "label": "Long"
+          }
+        }
+      }
+    }
+  ]
+}

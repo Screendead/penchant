@@ -1,0 +1,312 @@
+{
+  "generator": "test/known_answers_wire_test.dart",
+  "zone": "Europe/London in January (UTC+0), so no case crosses a daylight-saving change; days are yyyy-MM-dd, local times yyyy-MM-ddTHH:mm, instants UTC epoch milliseconds",
+  "pins": "The log queue (ios/PenchantWidgets/LogQueue.swift QueuedLog, written by Swift with JSONEncoder) as the app reads it (decodeQueuedLogs, which skips any entry it cannot read), the removeLogs argument the app hands back, and which logs a flush writes (readyLogs, queuedLogHold 7 s).",
+  "cases": [
+    {
+      "kind": "decode",
+      "name": "empty list",
+      "text": "[]",
+      "decoded": []
+    },
+    {
+      "kind": "decode",
+      "name": "not JSON",
+      "text": "not json",
+      "decoded": []
+    },
+    {
+      "kind": "decode",
+      "name": "an object, not a list",
+      "text": "{\"op\":\"log\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"uid\":\"owner-uid\",\"viceID\":\"coffee\",\"createdAt\":1768904100000}",
+      "decoded": []
+    },
+    {
+      "kind": "decode",
+      "name": "null",
+      "text": "null",
+      "decoded": []
+    },
+    {
+      "kind": "decode",
+      "name": "one log",
+      "text": "[{\"op\":\"log\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"uid\":\"owner-uid\",\"viceID\":\"coffee\",\"createdAt\":1768904100000}]",
+      "decoded": [
+        {
+          "op": "log",
+          "id": "AbCdEfGhIjKlMnOpQrSt",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768904100000.0
+        }
+      ]
+    },
+    {
+      "kind": "decode",
+      "name": "a log and its delete",
+      "text": "[{\"op\":\"log\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"uid\":\"owner-uid\",\"viceID\":\"coffee\",\"createdAt\":1768904100000},{\"op\":\"delete\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"uid\":\"owner-uid\",\"viceID\":\"coffee\",\"createdAt\":1768904100000}]",
+      "decoded": [
+        {
+          "op": "log",
+          "id": "AbCdEfGhIjKlMnOpQrSt",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768904100000.0
+        },
+        {
+          "op": "delete",
+          "id": "AbCdEfGhIjKlMnOpQrSt",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768904100000.0
+        }
+      ]
+    },
+    {
+      "kind": "decode",
+      "name": "a Watch log with a fractional time",
+      "text": "[{\"op\":\"log\",\"id\":\"ZyXwVuTsRqPoNmLkJiHg\",\"uid\":\"owner-uid\",\"viceID\":\"wine\",\"createdAt\":1768904100123.5,\"via\":\"watch\"}]",
+      "decoded": [
+        {
+          "op": "log",
+          "id": "ZyXwVuTsRqPoNmLkJiHg",
+          "uid": "owner-uid",
+          "viceID": "wine",
+          "createdAt": 1768904100123.5,
+          "via": "watch"
+        }
+      ]
+    },
+    {
+      "kind": "decode",
+      "name": "createdAt as an integer and as a float",
+      "text": "[{\"op\":\"log\",\"id\":\"a\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1},{\"op\":\"log\",\"id\":\"b\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1.0},{\"op\":\"log\",\"id\":\"c\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1e3}]",
+      "decoded": [
+        {
+          "op": "log",
+          "id": "a",
+          "uid": "u",
+          "viceID": "v",
+          "createdAt": 1.0
+        },
+        {
+          "op": "log",
+          "id": "b",
+          "uid": "u",
+          "viceID": "v",
+          "createdAt": 1.0
+        },
+        {
+          "op": "log",
+          "id": "c",
+          "uid": "u",
+          "viceID": "v",
+          "createdAt": 1000.0
+        }
+      ]
+    },
+    {
+      "kind": "decode",
+      "name": "every refused entry, then a good one",
+      "text": "[1,\"text\",null,[],{\"op\":\"undo\",\"id\":\"a\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1},{\"id\":\"a\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1},{\"op\":\"log\",\"id\":\"\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1},{\"op\":\"log\",\"id\":7,\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":1},{\"op\":\"log\",\"id\":\"a\",\"viceID\":\"v\",\"createdAt\":1},{\"op\":\"log\",\"id\":\"a\",\"uid\":\"u\",\"viceID\":\"\",\"createdAt\":1},{\"op\":\"log\",\"id\":\"a\",\"uid\":\"u\",\"viceID\":\"v\"},{\"op\":\"log\",\"id\":\"a\",\"uid\":\"u\",\"viceID\":\"v\",\"createdAt\":\"1\"},{\"op\":\"log\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"uid\":\"owner-uid\",\"viceID\":\"coffee\",\"createdAt\":1768904100000}]",
+      "decoded": [
+        {
+          "op": "log",
+          "id": "AbCdEfGhIjKlMnOpQrSt",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768904100000.0
+        }
+      ]
+    },
+    {
+      "kind": "decode",
+      "name": "an empty uid is kept; a non-string via is dropped; unknown keys ignored",
+      "text": "[{\"op\":\"log\",\"id\":\"a\",\"uid\":\"\",\"viceID\":\"v\",\"createdAt\":5,\"via\":3,\"extra\":true}]",
+      "decoded": [
+        {
+          "op": "log",
+          "id": "a",
+          "uid": "",
+          "viceID": "v",
+          "createdAt": 5.0
+        }
+      ]
+    },
+    {
+      "kind": "removeLogs",
+      "name": "the removeLogs argument for a widget log and a Watch log",
+      "text": "[{\"op\":\"log\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"uid\":\"owner-uid\",\"viceID\":\"coffee\",\"createdAt\":1768904100000.0},{\"op\":\"log\",\"id\":\"ZyXwVuTsRqPoNmLkJiHg\",\"uid\":\"owner-uid\",\"viceID\":\"wine\",\"createdAt\":1768904100123.5,\"via\":\"watch\"}]",
+      "value": [
+        {
+          "op": "log",
+          "id": "AbCdEfGhIjKlMnOpQrSt",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768904100000.0
+        },
+        {
+          "op": "log",
+          "id": "ZyXwVuTsRqPoNmLkJiHg",
+          "uid": "owner-uid",
+          "viceID": "wine",
+          "createdAt": 1768904100123.5,
+          "via": "watch"
+        }
+      ]
+    },
+    {
+      "kind": "readyLogs",
+      "name": "at 10 s",
+      "queue": [
+        {
+          "op": "log",
+          "id": "old",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903200000.0
+        },
+        {
+          "op": "log",
+          "id": "edge",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903203000.0
+        },
+        {
+          "op": "log",
+          "id": "young",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903205000.0
+        },
+        {
+          "op": "log",
+          "id": "younger",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903208000.0
+        },
+        {
+          "op": "log",
+          "id": "undone",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903209000.0
+        },
+        {
+          "op": "delete",
+          "id": "undone",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903209000.0
+        },
+        {
+          "op": "delete",
+          "id": "written",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903210000.0
+        },
+        {
+          "op": "log",
+          "id": "other",
+          "uid": "other-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903200000.0
+        }
+      ],
+      "uid": "owner-uid",
+      "nowMs": 1768903210000,
+      "writeNow": [],
+      "ready": [
+        "log:old",
+        "log:edge",
+        "delete:written"
+      ],
+      "cancelled": [
+        "log:undone",
+        "delete:undone"
+      ],
+      "nextMs": 1768903212000
+    },
+    {
+      "kind": "readyLogs",
+      "name": "at 10 s, with young written now",
+      "queue": [
+        {
+          "op": "log",
+          "id": "old",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903200000.0
+        },
+        {
+          "op": "log",
+          "id": "edge",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903203000.0
+        },
+        {
+          "op": "log",
+          "id": "young",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903205000.0
+        },
+        {
+          "op": "log",
+          "id": "younger",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903208000.0
+        },
+        {
+          "op": "log",
+          "id": "undone",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903209000.0
+        },
+        {
+          "op": "delete",
+          "id": "undone",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903209000.0
+        },
+        {
+          "op": "delete",
+          "id": "written",
+          "uid": "owner-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903210000.0
+        },
+        {
+          "op": "log",
+          "id": "other",
+          "uid": "other-uid",
+          "viceID": "coffee",
+          "createdAt": 1768903200000.0
+        }
+      ],
+      "uid": "owner-uid",
+      "nowMs": 1768903210000,
+      "writeNow": [
+        "young"
+      ],
+      "ready": [
+        "log:old",
+        "log:edge",
+        "log:young",
+        "delete:written"
+      ],
+      "cancelled": [
+        "log:undone",
+        "delete:undone"
+      ],
+      "nextMs": 1768903215000
+    }
+  ]
+}
