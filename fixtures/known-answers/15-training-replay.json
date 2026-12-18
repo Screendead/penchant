@@ -1,6 +1,6 @@
 {
   "generator": "test/known_answers_training_test.dart",
-  "zone": "local wall clock; days are yyyy-MM-dd, times yyyy-MM-ddTHH:mm",
+  "zone": "Europe/London in January (UTC+0); days are yyyy-MM-dd, local times yyyy-MM-ddTHH:mm; instants in toJson output are epoch milliseconds",
   "pins": "trainState, upcoming, checkInVerdict and awaitingNextDayCheck over synthetic profiles and logs: start week, clean weeks, skips, a missing session, hard and drained check-ins, weekSetAt restamping. Each case records what the Dart engine gives, not what its name expects",
   "cases": [
     {
@@ -1196,6 +1196,210 @@
           "ref": "2026-01-23/1",
           "at": "2026-01-23T18:00",
           "key": "n-w06-easy-1",
+          "swappedFrom": null
+        }
+      ]
+    },
+    {
+      "name": "drop-back-from-reached-week",
+      "pins": "start week 1, two clean weeks, then the first session of the third felt worse straight after",
+      "profile": {
+        "startWeek": 1,
+        "weekSetAt": "2025-12-01T08:00",
+        "startedOn": "2025-12-01",
+        "weekdays": [
+          1,
+          3,
+          5
+        ],
+        "equipment": [],
+        "cardio": "walking",
+        "trainAtMinute": 1080
+      },
+      "logs": [
+        {
+          "sessionKey": "n-w01-mob-1",
+          "plannedFor": "2026-01-05",
+          "outcome": "done",
+          "loggedAt": "2026-01-05T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w01-mob-2",
+          "plannedFor": "2026-01-06",
+          "outcome": "done",
+          "loggedAt": "2026-01-06T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w01-mob-3",
+          "plannedFor": "2026-01-07",
+          "outcome": "done",
+          "loggedAt": "2026-01-07T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w01-mob-4",
+          "plannedFor": "2026-01-08",
+          "outcome": "done",
+          "loggedAt": "2026-01-08T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w01-mob-5",
+          "plannedFor": "2026-01-09",
+          "outcome": "done",
+          "loggedAt": "2026-01-09T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w01-mob-6",
+          "plannedFor": "2026-01-10",
+          "outcome": "done",
+          "loggedAt": "2026-01-10T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w01-mob-7",
+          "plannedFor": "2026-01-11",
+          "outcome": "done",
+          "loggedAt": "2026-01-11T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-2",
+          "plannedFor": "2026-01-12",
+          "outcome": "done",
+          "loggedAt": "2026-01-12T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-3",
+          "plannedFor": "2026-01-13",
+          "outcome": "done",
+          "loggedAt": "2026-01-13T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-4",
+          "plannedFor": "2026-01-14",
+          "outcome": "done",
+          "loggedAt": "2026-01-14T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-5",
+          "plannedFor": "2026-01-15",
+          "outcome": "done",
+          "loggedAt": "2026-01-15T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-6",
+          "plannedFor": "2026-01-16",
+          "outcome": "done",
+          "loggedAt": "2026-01-16T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-7",
+          "plannedFor": "2026-01-17",
+          "outcome": "done",
+          "loggedAt": "2026-01-17T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w02-walk-1",
+          "plannedFor": "2026-01-18",
+          "outcome": "done",
+          "loggedAt": "2026-01-18T18:00",
+          "feltAfter": "good",
+          "feltNextDay": "good"
+        },
+        {
+          "sessionKey": "n-w03-str-a",
+          "plannedFor": "2026-01-19",
+          "outcome": "done",
+          "loggedAt": "2026-01-19T18:00",
+          "feltAfter": "worse",
+          "feltNextDay": "good"
+        }
+      ],
+      "now": "2026-01-21T00:00",
+      "week": 2,
+      "lighterWeek": false,
+      "verdicts": [
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "carryOn",
+        "dropBack"
+      ],
+      "awaitingNextDayCheck": null,
+      "upcoming": [
+        {
+          "ref": "2026-01-21/1",
+          "at": "2026-01-21T18:00",
+          "key": "n-w02-walk-2",
+          "swappedFrom": null
+        },
+        {
+          "ref": "2026-01-22/1",
+          "at": "2026-01-22T18:00",
+          "key": "n-w02-walk-3",
+          "swappedFrom": null
+        },
+        {
+          "ref": "2026-01-23/1",
+          "at": "2026-01-23T18:00",
+          "key": "n-w02-walk-4",
+          "swappedFrom": null
+        },
+        {
+          "ref": "2026-01-24/1",
+          "at": "2026-01-24T18:00",
+          "key": "n-w02-walk-5",
+          "swappedFrom": null
+        },
+        {
+          "ref": "2026-01-25/1",
+          "at": "2026-01-25T18:00",
+          "key": "n-w02-walk-6",
+          "swappedFrom": null
+        },
+        {
+          "ref": "2026-01-26/1",
+          "at": "2026-01-26T18:00",
+          "key": "n-w02-walk-7",
+          "swappedFrom": null
+        },
+        {
+          "ref": "2026-01-27/1",
+          "at": "2026-01-27T18:00",
+          "key": "n-w02-walk-1",
           "swappedFrom": null
         }
       ]

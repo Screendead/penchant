@@ -43,7 +43,9 @@ String _local(DateTime t) => '${dayKey(t)}T${_two(t.hour)}:${_two(t.minute)}';
 Map<String, Object?> _set(String pins, List<Map<String, Object?>> cases) =>
     <String, Object?>{
       'generator': _generator,
-      'zone': 'local wall clock; days are yyyy-MM-dd, times yyyy-MM-ddTHH:mm',
+      'zone':
+          'Europe/London in January (UTC+0); days are yyyy-MM-dd, local times '
+          'yyyy-MM-ddTHH:mm; instants in toJson output are epoch milliseconds',
       'pins': pins,
       'cases': cases,
     };
@@ -261,6 +263,11 @@ Map<String, Object?> replay() {
       after: Felt.worse,
     ),
   ];
+  final List<SessionLog> threeHard = <SessionLog>[
+    ...twoClean,
+    for (final ScheduledSession x in _served(one, twoClean, _day(14)).take(1))
+      _log(x.plan.key, x.at, after: Felt.worse),
+  ];
   final TrainingProfile restamped = _profile(
     startWeek: 2,
     weekSetAt: DateTime(2026, 1, 12, 9),
@@ -347,6 +354,14 @@ Map<String, Object?> replay() {
         four,
         fourThenFive,
         _day(14),
+      ),
+      at(
+        'drop-back-from-reached-week',
+        'start week 1, two clean weeks, then the first session of the third '
+            'felt worse straight after',
+        one,
+        threeHard,
+        _day(16),
       ),
       at(
         'drop-back-drained-next-day',

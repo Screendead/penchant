@@ -75,7 +75,8 @@ The opened tree uses `BackupFile.encodeFields`' tags: `$timestamp` `[seconds, na
 Made by `test/known_answers_training_test.dart` from `lib/train/programme.dart`, `plan.dart`, `readiness.dart`
 and `rewards/ledger_engine.dart`. No key, no `Random` and no clock: every time is passed in. Inputs are recorded
 beside the outputs as plain JSON: days as `yyyy-MM-dd`, times as local `yyyy-MM-ddTHH:mm`, in January 2026, so no
-case crosses a daylight-saving change. A log the cases make is every session `upcoming` served that week, logged on
+case crosses a daylight-saving change. Instants a model's own `toJson` writes (a ledger entry's `closedAt`) are
+epoch milliseconds; in `Europe/London` in January those equal UTC. A log the cases make is every session `upcoming` served that week, logged on
 its day at 18:00. Case names say what the input is; the outputs are what the Dart engine gives, whatever the name
 expects. Plans and ledger entries are written with their own `toJson` (`snapshotOf(plan).toJson()`,
 `LedgerEntry.toJson`).
@@ -166,7 +167,9 @@ against the recorded output.
   today every photo sent with a message is stored here, so this may still be needed.
 - The reverse direction's other half: Swift-written envelopes in `fixtures/swift/` for a Dart test to open.
 - Statistics (`insights-and-models.md` section 12): the figure functions, usual and usual by now, plain comparison
-  lines, labelled descriptions, the heavy-day test and Call it scores. They need the fixture journals first.
-- Training: `planHeadline` (no Dart function has that name; the plan header's words are built in the widgets),
+  lines, labelled descriptions, the heavy-day test and Call it scores, over the fixture journals of that section.
+- Training: `planHeadline` (no Dart function of that name was found),
   medals and the rewards report, owed sessions as `rewardsReport` lists them, and the two-client close under `rev`
-  (that one needs the Swift closer).
+  (that one needs the Swift closer). The `CoachState` round trip of `training.md` section 2 (an 8-choice answer
+  and an unknown question id surviving a frozen rewrite). Readiness at its thresholds: the cases here show each
+  signal tripping, not the last value that passes.

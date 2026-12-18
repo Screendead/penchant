@@ -1,6 +1,6 @@
 {
   "generator": "test/known_answers_training_test.dart",
-  "zone": "local wall clock; days are yyyy-MM-dd, times yyyy-MM-ddTHH:mm",
+  "zone": "Europe/London in January (UTC+0); days are yyyy-MM-dd, local times yyyy-MM-ddTHH:mm; instants in toJson output are epoch milliseconds",
   "pins": "closeDays from createdAt to yesterday over a table plan, with missCostFor the intake and entryStatus over the logs",
   "cases": [
     {
