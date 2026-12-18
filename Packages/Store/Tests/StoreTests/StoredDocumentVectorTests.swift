@@ -48,8 +48,35 @@ import Testing
             switch collection {
             case "vices": #expect(model(Habit(id: id, document: document, opened: opened)) == parsed, "\(c.name)")
             case "activities": #expect(model(Entry(id: id, document: document, opened: opened)) == parsed, "\(c.name)")
-            // Day notes, urges, check-ins and moods: envelopes proven above; their models are not ported yet.
-            default: continue
+            case "dayNotes":
+                let n = DayNote(id: id, document: document, opened: opened)
+                let model = JSONObject([
+                    "id": .string(n.id), "ownerID": .string(n.ownerID), "day": .string(n.day), "createdAt": time(n.createdAt),
+                    "text": .string(n.text), "triggers": .array(n.triggers.map(JSONValue.string)),
+                    "followUp": n.followUp == nil ? .null : .string("present"), "locked": .bool(n.locked),
+                ])
+                #expect(model == parsed, "\(c.name)")
+            case "urges":
+                let u = Urge(id: id, document: document, opened: opened)
+                let model = JSONObject([
+                    "id": .string(u.id), "ownerID": .string(u.ownerID), "viceID": .string(u.viceID),
+                    "createdAt": time(u.createdAt), "content": .object(u.content.content), "locked": .bool(u.locked),
+                ])
+                #expect(model == parsed, "\(c.name)")
+            case "checkIns":
+                let model = JSONObject([
+                    "ownerID": document["ownerID"].map(BackupTags.encode) ?? .null,
+                    "content": .object(CheckInContent(try #require(opened)).content),
+                ])
+                #expect(model == parsed, "\(c.name)")
+            case "moods":
+                let m = Mood(id: id, document: document, opened: opened)
+                let model = JSONObject([
+                    "id": .string(m.id), "ownerID": .string(m.ownerID), "createdAt": time(m.createdAt),
+                    "content": m.content.map { .object($0.content) } ?? .null,
+                ])
+                #expect(model == parsed, "\(c.name)")
+            default: Issue.record("\(c.name): no model for \(collection)")
             }
         }
     }
@@ -70,6 +97,26 @@ import Testing
         let doc = StoredDocument(id: "x", data: [("sealed", .bytes(Data())), ("ownerID", .string("u"))])
         #expect(Habit(id: "x", document: doc, opened: fields).rest == JSONObject(["future": .string("kept"), "triggers": .array([])]))
         #expect(Entry(id: "x", document: doc, opened: fields).content.rest == JSONObject(["name": .string("Tea"), "unit": .string("item"), "future": .string("kept")]))
+    }
+
+    @Test func dayKeysAreRealDays() {
+        #expect(validDayKey(.string("2026-02-28")) == "2026-02-28")
+        #expect(validDayKey(.string("2028-02-29")) == "2028-02-29")
+        #expect(validDayKey(.string("2026-02-30")) == nil)
+        #expect(validDayKey(.string("2026-13-01")) == nil)
+        #expect(validDayKey(.string("2026-1-01")) == nil)
+    }
+
+    @Test func kitchenItemTolerance() {
+        let base = JSONObject(["name": .string("  Rolled   oats "), "place": .string("cupboard"), "at": .int(1)])
+        #expect(KitchenItem.read(base)?.name == "Rolled oats")
+        var noUnit = base
+        noUnit["amount"] = .int(500)
+        #expect(KitchenItem.read(noUnit)?.amount == nil)
+        var badPlace = base
+        badPlace["place"] = .string("garage")
+        #expect(KitchenItem.read(badPlace) == nil)
+        #expect(KitchenItem.read(base)?.via == .coach)
     }
 
     @Test func readIntMatchesDart() {
@@ -93,11 +140,29 @@ import Testing
             let stored = try BackupTags.decode(try #require(c["stored"]?.object))
             let doc = StoredDocument(id: String(path.split(separator: "/").last!), data: stored)
             #expect(doc[field]?.bytes == e.envelope, "\(e.name): stored in \(field)")
+            let plaintext: Data
             switch try c.text("envelope") {
-            case "field": #expect(JSON.encode(try e.openFields()) == (try c.bytes("jsonB64")), "\(e.name)")
-            case "file": #expect(try e.openFile() == c.bytes("payloadB64"), "\(e.name)")
-            default: Issue.record("unknown envelope kind in \(e.name)")
+            case "field": plaintext = JSON.encode(try e.openFields())
+            case "file": plaintext = try e.openFile()
+            default: Issue.record("unknown envelope kind in \(e.name)"); continue
             }
+            #expect(plaintext == (try c.bytes(c["jsonB64"] != nil ? "jsonB64" : "payloadB64")), "\(e.name)")
+            // The parsed model, written back with its own encoder, against the Dart model's toJson.
+            let object = try #require(try JSON.decode(plaintext).object)
+            let parsed = try #require(c["parsed"]?.object)
+            let shelf = path.split(separator: "/").dropLast().last.map(String.init) ?? ""
+            let written: JSONObject?
+            switch (shelf, field) {
+            case ("weighIns", _): written = WeighIn.read(object)?.json
+            case ("kitchenItems", _): written = KitchenItem.read(object)?.json
+            case ("settings", _): written = HouseholdBroughtIn.read(object).json
+            default:
+                // Not ported yet: training profiles, sessions, coach state and messages, meals, dependents, meal
+                // plans and their ticks, and the household summary.
+                continue
+            }
+            #expect(written == parsed, "\(e.name): parsed model")
+            #expect(written.map(JSON.encode) == plaintext, "\(e.name): written back byte for byte")
         }
     }
 

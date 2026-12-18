@@ -51,21 +51,9 @@ func failureOf(_ body: () throws(SealFailure) -> Void) -> SealFailure? {
             let expected = try #require(SealFailure(rawValue: c.text("failure")), "\(c.name): failure name")
             let sealer = try Sealer(key: c.bytes("keyB64"))
             let context = try c.text("context")
-            var envelope = good.envelope
-            switch c.name {
-            case "too-short": envelope = envelope.prefix(28)
-            case "version-2": envelope[0] = 2
-            case "nonce-flip": envelope[1] ^= 1
-            case "ciphertext-flip": envelope[13] ^= 1
-            case "tag-flip": envelope[envelope.count - 1] ^= 1
-            case "wrong-context", "wrong-key": break
-            case "non-object", "field-prefix-past-bucket", "file-prefix-past-bucket":
-                let e = try EnvelopeCase(c)
-                try e.check()
-                envelope = e.envelope
-            default:
-                Issue.record("unknown refusal case \(c.name)")
-            }
+            let envelope = try c.bytes("envelopeB64")
+            if c["paddedB64"] != nil { try EnvelopeCase(c).check() }
+            if c.name == "too-short" { #expect(envelope.count == 28) }
             let failure =
                 c.name == "file-prefix-past-bucket"
                 ? failureOf { () throws(SealFailure) in _ = try sealer.openFile(envelope, context: context) }

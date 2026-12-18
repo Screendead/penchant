@@ -219,10 +219,11 @@ public enum BackupFile {
             let keyID = json["keyID"]?.string,
             let wrappedText = json["wrapped"]?.string,
             case .int(let bodyLength)? = json["bodyLength"], bodyLength > Sealer.overhead,
-            bodyLength < Int64(Int32.max),
             let wrapped = Data(base64Encoded: wrappedText)
         else { throw .notABackup }
-        return BackupHeader(createdAtMs: createdAt, uid: uid, keyID: keyID, wrapped: wrapped, bodyLength: Int(bodyLength))
+        // A length past any file reads as incomplete, as in Dart, without overflowing the sum after it.
+        return BackupHeader(
+            createdAtMs: createdAt, uid: uid, keyID: keyID, wrapped: wrapped, bodyLength: Int(min(bodyLength, Int64(Int32.max))))
     }
 
     public static func open(_ file: Data, recoveryKey: RecoveryKey) throws(BackupFailure) -> OpenedBackup {

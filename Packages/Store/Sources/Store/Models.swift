@@ -307,6 +307,7 @@ public struct EntryContent: Equatable, Sendable {
         if let followUp { for (k, v) in followUp.content { o[k] = v } }
         if let abv { o["abv"] = .double(abv) }
         if let caffeineMg { o["caffeineMg"] = .double(caffeineMg) }
+        for (k, v) in rest { o[k] = v }
         return o
     }
 }
