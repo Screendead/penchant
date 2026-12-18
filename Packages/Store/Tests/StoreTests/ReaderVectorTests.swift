@@ -59,14 +59,15 @@ import Testing
         }
     }
 
-    /// The money fields have no parity vectors yet; until they do, a profile keeps them as stored.
-    @Test func moneyFieldsSurviveInRest() {
+    /// Vector 22 pins the money fields: read as Dart reads them, written back normalised, never kept raw in `rest`.
+    @Test func moneyFieldsAreNormalisedNotKeptInRest() {
         let profile = JSONObject([
             "startedOn": .string("2026-11-02"), "birthYear": .int(1990), "buying": .string("few"),
             "foodBudget": .object(JSONObject(["amount": .int(60)])), "supermarket": .string("tesco"), "future": .bool(true),
         ])
         let p = TrainingProfile.read(profile, zone: Self.london)
-        #expect(p?.rest.keys == ["buying", "foodBudget", "supermarket", "future"])
-        #expect(p?.json["buying"] == nil)
+        #expect(p?.rest.keys == ["future"])
+        #expect(p?.json["buying"] == .string("few") && p?.json["supermarket"] == .string("tesco"))
+        #expect(p?.json["foodBudget"] == nil)
     }
 }
