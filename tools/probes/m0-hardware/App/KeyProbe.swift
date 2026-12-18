@@ -2,62 +2,63 @@ import CryptoKit
 import Security
 import SwiftUI
 import UIKit
-import UserNotifications
 
-// Probe 1: can a notification action that does not open the app read a keychain
-// item while the phone is locked? Penchant's journal key item is
-// kSecAttrAccessibleAfterFirstUnlock; this stores a random test key the same way,
-// in the probe's own keychain group, under a service only the probe uses.
+// Probe 1: can the app read a kSecAttrAccessibleAfterFirstUnlock keychain item
+// in the background while the phone is locked? Penchant's journal key item uses
+// that class; this stores a random test key the same way, in the probe's own
+// keychain group, under a service only the probe uses.
+//
+// No Lock Screen tap: Start begins a background task, the person locks the
+// phone, and the app reads both items once a second until the system suspends
+// it. iOS withdraws WhenUnlocked items (and protected data) about 10 s after a
+// lock with a passcode, inside the roughly 30 s a background task gets.
+struct KeySample: Codable {
+    var at: Date
+    var state: String
+    var remaining: Double?
+    var protectedData: Bool
+    var keyStatus: Int32            // OSStatus of the AfterFirstUnlock read
+    var keyMatches: Bool
+    var controlStatus: Int32        // OSStatus of the WhenUnlocked read
+
+    var locked: Bool { state != "active" && !protectedData }
+}
+
 struct KeyResult: Codable {
     var armedAt: Date
     var expected: String            // fingerprint of the stored test key
-    var armReadOK: Bool             // read back while unlocked, at arming
-    var handledAt: Date?
-    var actionID: String?
-    var appState: String?
-    var protectedDataAvailable: Bool?
-    var keyStatus: Int32?           // OSStatus of the AfterFirstUnlock read
-    var keyMatches: Bool?
-    var controlStatus: Int32?       // OSStatus of the WhenUnlocked read
+    var armReadOK: Bool             // read back while unlocked, at Start
+    var backgroundAt: Date?
+    var willLockAt: Date?           // protectedDataWillBecomeUnavailable
+    var expiredAt: Date?            // the background task's expiration handler
+    var returnedAt: Date?
+    var samples: [KeySample] = []
 
-    var lockedTest: Bool {
-        actionID == KeyProbe.actionID && appState != "active" && protectedDataAvailable == false
-    }
+    var lockedSamples: [KeySample] { samples.filter(\.locked) }
+    /// YES: every read while locked returned the key. NO: one failed.
+    /// nil: no sample was taken while locked.
     var passed: Bool? {
-        guard handledAt != nil, lockedTest else { return nil }
-        return keyStatus == errSecSuccess && keyMatches == true
+        let l = lockedSamples
+        guard !l.isEmpty else { return nil }
+        return l.allSatisfy { $0.keyStatus == errSecSuccess && $0.keyMatches }
     }
+    /// The control proves the phone really was locked: a WhenUnlocked item must be refused.
+    var controlRefused: Bool { lockedSamples.contains { $0.controlStatus == errSecInteractionNotAllowed } }
+    var lastSample: Date? { samples.last?.at }
 }
 
+@MainActor
 enum KeyProbe {
     static let service = "com.screendead.penchant.probe.m0-key"
     static let keyAccount = "after-first-unlock"
     static let controlAccount = "when-unlocked"
-    static let actionID = "probe.read-key"
-    static let categoryID = "probe.key"
+    static let file = "key-result.json"
 
-    static let category = UNNotificationCategory(
-        identifier: categoryID,
-        // Empty options: .foreground would open the app and
-        // .authenticationRequired would make the phone unlock first. Either
-        // would void the test.
-        actions: [UNNotificationAction(identifier: actionID, title: "Read key", options: [])],
-        intentIdentifiers: [])
+    static let run = BackgroundRun()
+    private static var lockObserver: NSObjectProtocol?
 
-    static var resultURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("key-result.json")
-    }
-
-    static func load() -> KeyResult? {
-        guard let d = try? Data(contentsOf: resultURL) else { return nil }
-        return try? JSONDecoder().decode(KeyResult.self, from: d)
-    }
-
-    static func save(_ r: KeyResult) {
-        // No file protection, so a failed write can never pass for a failed read.
-        if let d = try? JSONEncoder().encode(r) { try? d.write(to: resultURL, options: [.atomic, .noFileProtection]) }
-    }
+    static func load() -> KeyResult? { ProbeFile.load(KeyResult.self, file) }
+    static func save(_ r: KeyResult) { ProbeFile.save(r, file) }
 
     static func fingerprint(_ d: Data) -> String {
         Data(SHA256.hash(data: d).prefix(6)).base64EncodedString()
@@ -80,49 +81,50 @@ enum KeyProbe {
     }
 
     static func removeKeys() {
+        run.stop()
         SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
-        try? FileManager.default.removeItem(at: resultURL)
+        ProbeFile.remove(file)
     }
 
-    static func arm(delay: TimeInterval) async -> String? {
-        let center = UNUserNotificationCenter.current()
-        let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-        guard granted else { return "Notifications are off for Probe. Turn them on in Settings." }
+    static func start() {
         let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
         put(keyAccount, key, kSecAttrAccessibleAfterFirstUnlock)
         put(controlAccount, key, kSecAttrAccessibleWhenUnlocked)
         let (s, back) = read(keyAccount)
-        save(KeyResult(armedAt: Date(), expected: fingerprint(key),
-                       armReadOK: s == errSecSuccess && back == key))
-        let content = UNMutableNotificationContent()
-        content.title = "Probe"
-        content.body = "Long-press, then tap Read key. Keep the phone locked."
-        content.categoryIdentifier = categoryID
-        content.sound = .default
-        let req = UNNotificationRequest(identifier: "probe.key", content: content,
-                                        trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false))
-        center.removeAllPendingNotificationRequests()
-        do { try await center.add(req) } catch { return "Could not schedule: \(error.localizedDescription)" }
-        return nil
-    }
+        save(KeyResult(armedAt: Date(), expected: fingerprint(key), armReadOK: s == errSecSuccess && back == key))
 
-    static func handle(actionID: String) {
-        var r = load() ?? KeyResult(armedAt: .distantPast, expected: "", armReadOK: false)
-        let app = UIApplication.shared
-        r.handledAt = Date()
-        r.actionID = actionID
-        switch app.applicationState {
-        case .active: r.appState = "active"
-        case .inactive: r.appState = "inactive"
-        case .background: r.appState = "background"
-        @unknown default: r.appState = "unknown"
+        if lockObserver == nil {
+            lockObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    guard run.running, var r = load(), r.willLockAt == nil else { return }
+                    r.willLockAt = Date()
+                    save(r)
+                }
+            }
         }
-        r.protectedDataAvailable = app.isProtectedDataAvailable
-        let (ks, kd) = read(keyAccount)
-        r.keyStatus = ks
-        r.keyMatches = kd.map { fingerprint($0) == r.expected } ?? false
-        r.controlStatus = read(controlAccount).0
-        save(r)
+        run.onTick = { t in
+            guard var r = load() else { return }
+            let (ks, kd) = read(keyAccount)
+            r.backgroundAt = run.backgroundAt
+            r.samples.append(KeySample(at: t.at, state: t.state, remaining: t.remaining,
+                                       protectedData: t.protectedData, keyStatus: ks,
+                                       keyMatches: kd.map { fingerprint($0) == r.expected } ?? false,
+                                       controlStatus: read(controlAccount).0))
+            save(r)
+        }
+        run.onExpire = { at in
+            guard var r = load() else { return }
+            r.expiredAt = at
+            save(r)
+        }
+        run.onReturn = { at in
+            guard var r = load() else { return }
+            r.returnedAt = at
+            save(r)
+        }
+        run.start(name: "probe.key-read")
     }
 
     static func describe(_ s: Int32?) -> String {
@@ -137,46 +139,65 @@ enum KeyProbe {
 struct KeyProbeView: View {
     @Environment(\.scenePhase) private var phase
     @State private var result = KeyProbe.load()
-    @State private var message: String?
-    private let delay = Args.double("notifyDelay") ?? 60
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         List {
             Section {
                 Verdict(title: "Key read while locked", value: result?.passed)
-                if let r = result, r.handledAt != nil, !r.lockedTest {
-                    Text("Not a locked test. Run it again with the phone locked.").foregroundStyle(.orange)
+                if let r = result {
+                    if r.passed == nil, r.backgroundAt != nil, !KeyProbe.run.running {
+                        Text("No read happened while locked: the app was suspended before the phone locked its data. Run it again and lock the phone at once.")
+                            .foregroundStyle(.orange)
+                    }
+                    if r.passed != nil {
+                        Text(r.controlRefused
+                             ? "Control refused while locked: the phone really was locked."
+                             : "Control never refused: treat this run with suspicion.")
+                            .foregroundStyle(r.controlRefused ? Color.secondary : Color.orange)
+                    }
                 }
             }
             Section("Steps") {
-                Text("1. Tap Start. 2. Lock the phone at once. 3. Wait for the notification (\(Int(delay)) s). 4. Long-press it and tap Read key, without unlocking. 5. Unlock and open Probe.")
+                Text("1. Tap Start. 2. Lock the phone at once with the side button. 3. Leave it locked for 1 minute. 4. Unlock, open Probe › 1, screenshot.")
                 Button("Start") {
-                    Task {
-                        message = await KeyProbe.arm(delay: delay)
-                        result = KeyProbe.load()
-                    }
+                    KeyProbe.start()
+                    result = KeyProbe.load()
                 }
                 Button("Remove test keys", role: .destructive) {
                     KeyProbe.removeKeys()
                     result = nil
                 }
-                if let message { Text(message).foregroundStyle(.red) }
             }
             if let r = result {
                 Section("Record") {
-                    row("Armed", r.armedAt.formatted(date: .omitted, time: .standard))
-                    row("Read back when armed", r.armReadOK ? "OK" : "FAILED")
-                    row("Action ran", r.handledAt?.formatted(date: .omitted, time: .standard) ?? "not yet")
-                    row("Action", r.actionID ?? "—")
-                    row("App state", r.appState ?? "—")
-                    row("Protected data available", r.protectedDataAvailable.map { $0 ? "yes (unlocked)" : "no (locked)" } ?? "—")
-                    row("AfterFirstUnlock key", KeyProbe.describe(r.keyStatus))
-                    row("Key matches", r.keyMatches.map { $0 ? "yes" : "no" } ?? "—")
-                    row("WhenUnlocked control", KeyProbe.describe(r.controlStatus))
+                    row("Started", clock(r.armedAt))
+                    row("Read back at Start", r.armReadOK ? "OK" : "FAILED")
+                    row("Left the screen", clock(r.backgroundAt))
+                    row("Data lock announced", clock(r.willLockAt))
+                    row("Background time ended", clock(r.expiredAt))
+                    row("Last read", clock(r.lastSample))
+                    row("Reads while locked", "\(r.lockedSamples.count) of \(r.samples.count)")
+                    if let b = r.backgroundAt, let last = r.lastSample {
+                        row("Ran in background", "\(Int(last.timeIntervalSince(b).rounded())) s")
+                    }
+                    if let s = r.lockedSamples.first {
+                        row("First locked read", clock(s.at))
+                        row("AfterFirstUnlock key", KeyProbe.describe(s.keyStatus))
+                        row("Key matches", s.keyMatches ? "yes" : "no")
+                        row("WhenUnlocked control", KeyProbe.describe(s.controlStatus))
+                    }
+                }
+                Section("Every read (newest first)") {
+                    ForEach(Array(r.samples.enumerated().reversed()), id: \.offset) { _, s in
+                        Text("\(clock(s.at)) \(s.state.prefix(4)) data:\(s.protectedData ? "on " : "OFF") rem:\(s.remaining.map { String(Int($0)) } ?? "-") key:\(s.keyStatus)\(s.keyMatches ? "=" : "≠") ctl:\(s.controlStatus)")
+                            .font(.caption2).monospaced()
+                    }
                 }
             }
         }
         .navigationTitle("Key read")
+        .onReceive(tick) { _ in result = KeyProbe.load() }
         .onChange(of: phase) { _, p in if p == .active { result = KeyProbe.load() } }
     }
 
