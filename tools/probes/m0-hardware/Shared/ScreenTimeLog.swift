@@ -22,12 +22,18 @@ enum ScreenTimeLog {
 
     /// Writes one crossing to both channels. A failure on one channel is noted
     /// on the other, so a dropped write can be told from a callback that never ran.
-    static func record(_ event: String, at: Date = Date()) {
+    /// Returns what the extension itself sees afterwards, for its notification.
+    @discardableResult
+    static func record(_ event: String, at: Date = Date()) -> String {
         let c = Crossing(event: event, at: at)
         var fileError: String?
         do { try appendToFile(c) } catch { fileError = "\(error)" }
 
-        guard let d = defaults else { return }
+        let container = fileURL == nil ? "container nil" : "container ok"
+        let fileStatus = fileError.map { "file error \($0)" } ?? "file ok"
+        guard let d = defaults else {
+            return "\(container), \(fileStatus), defaults nil, reads back file \(fileCrossings().count)"
+        }
         var list = (d.array(forKey: defaultsKey) as? [Data]) ?? []
         if let data = try? JSONEncoder().encode(c) { list.append(data) }
         d.set(list, forKey: defaultsKey)
@@ -36,6 +42,7 @@ enum ScreenTimeLog {
             errs.append("file, \(event): \(fileError)")
             d.set(errs, forKey: errorsKey)
         }
+        return "\(container), \(fileStatus), reads back file \(fileCrossings().count), defaults \(defaultsCrossings().count)"
     }
 
     private static func appendToFile(_ c: Crossing) throws {

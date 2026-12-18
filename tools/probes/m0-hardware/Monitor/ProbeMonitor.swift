@@ -22,10 +22,10 @@ final class ProbeMonitor: DeviceActivityMonitor {
     }
 
     private func note(_ event: String) {
-        ScreenTimeLog.record(event)
+        let seen = ScreenTimeLog.record(event)
         let content = UNMutableNotificationContent()
         content.title = "Probe: Screen Time"
-        content.body = "Extension ran: \(event)"
+        content.body = "Extension ran: \(event). \(seen)"
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: "probe.st.\(event).\(Date().timeIntervalSince1970)",
                                   content: content, trigger: nil))

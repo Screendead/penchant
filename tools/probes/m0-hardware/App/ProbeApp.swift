@@ -27,7 +27,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        KeyProbe.handle(actionID: response.actionIdentifier)
+        // The Screen Time extension's notifications land here too; only probe 1's count.
+        if response.notification.request.content.categoryIdentifier == KeyProbe.categoryID {
+            KeyProbe.handle(actionID: response.actionIdentifier)
+        }
         completionHandler()
     }
 

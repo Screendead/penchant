@@ -42,7 +42,7 @@ Before you start: phone charged above 50%, not plugged in, Low Power Mode off.
    the list after 3 minutes. Tap Run Neon and do the same. Screenshot both results.
 4. **Screen Time (about 6 minutes of normal phone use).** Probe › 4. Tap Allow and approve with Face ID. Tap Choose
    apps and pick one app you will use now (e.g. a video app); tap Start. Use that app for 6 minutes. "Probe: Screen
-   Time" notifications may appear while you do; leave them. Come back to Probe › 4, tap "I used it for 6 minutes",
+   Time" notifications may appear while you do; screenshot one if it shows, then leave it. Come back to Probe › 4, tap "I used it for 6 minutes",
    and screenshot the screen (scroll to show both lists if they are long).
 
 Send the screenshots. Then delete Probe (hold its icon › Remove App › Delete App). Probe adds an app and never
@@ -173,8 +173,9 @@ What it does:
     file protection, since the extension may run while the phone is locked.
   - **UserDefaults:** the same entry appended to `UserDefaults(suiteName: "group.com.screendead.penchant.probe")`.
     If the file write throws, the error goes here too.
-  - **Notification:** a local notification, "Extension ran: <event>". This shows the extension ran even if both App
-    Group writes were dropped.
+  - **Notification:** a local notification, "Extension ran: <event>", followed by what the extension itself sees
+    after writing: whether the container exists, whether the file write threw, and how many entries it reads back
+    from the file and defaults. This shows the extension ran even if both App Group writes were dropped.
 - The screen re-reads both channels every 5 s and on returning to the app. It lists every entry with its time and
   any write errors. It shows one verdict per channel:
   - **YES:** at least one threshold crossing arrived in that channel.
@@ -188,7 +189,8 @@ How to read it:
 | --- | --- |
 | File YES | The design works: the extension can hand crossings to the app through the App Group. |
 | File NO, defaults YES | Use UserDefaults, not a file. |
-| Both NO, notifications for the thresholds arrived | The extension ran, but its writes were dropped. Plan another channel. |
+| Both NO, notifications say "file ok" and count the entries | The extension wrote and reads its own writes, but the app does not see them. Its view of the group is separate. Plan another channel. |
+| Both NO, notifications show an error or "container nil" | The extension ran, but its writes were refused. Plan another channel. |
 | Both NO, no notifications | The thresholds never fired. Re-run before concluding anything about writes. |
 | `intervalDidStart` listed with no thresholds | Writes work. The thresholds did not fire in the time used. |
 
