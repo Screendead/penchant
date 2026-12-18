@@ -1,7 +1,7 @@
-# M0 hardware probes: key read on a locked phone, haptics, shader cost, Screen Time
+# M0 hardware probes: key read on a locked phone, haptics, shader cost, Screen Time, reply-ready time
 
 A throwaway iOS app for the four M0 checks only a real iPhone can answer (`build-order.md`, "Proof on a device").
-It is called Probe, bundle id `com.screendead.penchant.probe`, team `8N575942RT`. Probe adds an app and never
+Check 5 is the background-time probe for "Your reply is ready" (`coach-brain.md`, the working state). It is called Probe, bundle id `com.screendead.penchant.probe`, team `8N575942RT`. Probe adds an app and never
 replaces Penchant: its bundle id differs, so installing it leaves Penchant and its data alone. It has no
 `keychain-access-groups` entitlement, so its keychain group is its own app identifier. Its one app group,
 `group.com.screendead.penchant.probe`, is its own and shared only with its Screen Time extension
@@ -27,76 +27,92 @@ each target.
 When the checks are done, delete Probe from the phone (`xcrun devicectl device uninstall app --device <phone>
 com.screendead.penchant.probe`, or hold its icon). Tap "Remove test keys" first: keychain items outlive the app.
 
-For a Simulator pass, the launch arguments `-notifyDelay 5` and `-runSeconds 8` shorten the waits.
+For a Simulator pass, the launch arguments `-replyDelay 5` and `-runSeconds 8` shorten the waits.
 
-## The script: 2 minutes, plus 6 minutes hands off, plus 6 minutes of normal phone use
+## Re-run script (second round): checks 1, 2, 4 and 5, about 15 minutes
 
-Before you start: phone charged above 50%, not plugged in, Low Power Mode off.
+Check 3 (shaders) passed and is not repeated. Before you start: phone unlocked, Low Power Mode off. Open Probe and
+allow notifications when asked.
 
-1. **Key read, locked (about 90 s).** Open Probe › 1. Tap Start and allow notifications. Lock the phone at once with
-   the side button. Wait. After a minute the notification arrives. Do not unlock. Long-press it (or swipe it left and
-   tap View), then tap **Read key**. Now unlock, open Probe › 1 and screenshot. YES means the key was read while the
-   phone was locked. Tap "Remove test keys".
-2. **Haptics (about 30 s).** Probe › 2. Tap Play on each row and give it a thumb. Screenshot the list.
-3. **Shader cost (6 minutes, hands off).** Probe › 3. Tap Run Terminal and put the phone down face up. It returns to
-   the list after 3 minutes. Tap Run Neon and do the same. Screenshot both results.
-4. **Screen Time (about 6 minutes of normal phone use).** Probe › 4. Tap Allow and approve with Face ID. Tap Choose
-   apps and pick one app you will use now (e.g. a video app); tap Start. Use that app for 6 minutes. "Probe: Screen
-   Time" notifications may appear while you do; screenshot one if it shows, then leave it. Come back to Probe › 4, tap "I used it for 6 minutes",
-   and screenshot the screen (scroll to show both lists if they are long).
+1. **Key read, locked (about 2 minutes).** Probe › 1. Tap **Start**, then lock the phone at once with the side
+   button. Leave it locked for a full minute: no taps, no Lock Screen action. Unlock, open Probe › 1 and screenshot
+   the top half (the verdict and the Record). Tap "Remove test keys".
+2. **Haptics (about 1 minute).** Probe › 2. Tap Play on each row and give it a thumb up or down. Each thumb now fills
+   as you tap it. Screenshot the list.
+3. **Screen Time Allow (about 1 minute).** Probe › 4. Tap **Allow**. If Face ID asks, approve it. Whatever happens,
+   wait 10 seconds and screenshot the screen: it now shows the status before and after, how long the ask took, any
+   error in full, and whether the build's profile grants Family Controls. If "Asking… N s" is still there after
+   10 seconds, the call never returned: say so with the screenshot. If it says "approved", carry on with the
+   rest of check 4 below (Choose apps, Start, 6 minutes of use, "I used it for 6 minutes", screenshot).
+4. **Reply ready (about 5 minutes).** Probe › 5.
+   - Pick **20 s** and tap **Send**. At once swipe up to the Home Screen and open another app or lock the phone.
+   - If "Probe: Your reply is ready" arrives, note roughly when.
+   - After 2 minutes, open Probe › 5 and screenshot the Record.
+   - Repeat with **60 s**.
 
-Send the screenshots. Then delete Probe (hold its icon › Remove App › Delete App). Probe adds an app and never
-replaces Penchant, so deleting it touches nothing of Penchant's.
+Send the screenshots. Then delete Probe (hold its icon › Remove App › Delete App). Deleting it touches nothing of
+Penchant's.
 
 ## 1. Background key read on a locked phone
 
+Round one asked Jack to tap a notification action on the Lock Screen without unlocking. That cannot be done: iOS
+shows the unlock screen first (Jack, 2026-12-18). It says nothing about the key itself, so the check now needs no
+Lock Screen tap.
+
 What it does:
 
-- **Start** writes a random 32-byte test key twice under the probe's own service, `com.screendead.penchant.probe.m0-key`:
+- **Start** writes a random 32-byte test key twice under the probe's own service,
+  `com.screendead.penchant.probe.m0-key`:
   - one item with `kSecAttrAccessibleAfterFirstUnlock`, the class Penchant's journal key item uses;
   - a control item with `kSecAttrAccessibleWhenUnlocked`, which a locked phone must refuse.
 
-  Both are this-device-only (not synchronizable), so nothing reaches iCloud Keychain. Start reads the first item back,
-  then schedules a local notification 60 s later.
-- The notification's category has one action, **Read key**, with no options. `.foreground` would open the app, and
-  `.authenticationRequired` would make the phone unlock first; either would void the test.
-- The notification delegate and category are set in `application(_:didFinishLaunchingWithOptions:)`. A background
-  action can launch the app without building any view.
-- The handler records:
-  - the time and the action id;
-  - `applicationState`;
+  Both are this-device-only (not synchronizable), so nothing reaches iCloud Keychain. Start reads the first item back.
+- Start then begins a background task (`beginBackgroundTask(withName:expirationHandler:)`) while the app is still on
+  screen. The person locks the phone at once.
+- Once a second, from Start until the task's time runs out or the app is opened again, the app records:
+  - the time and `applicationState`;
+  - `backgroundTimeRemaining`;
   - `UIApplication.isProtectedDataAvailable`;
-  - both read statuses;
-  - whether the key matches.
+  - both read statuses, and whether the key matches.
+- It also records when `protectedDataWillBecomeUnavailableNotification` arrives and when the expiration handler runs.
+- The record is written after every read to a file with no file protection, so a failed write cannot pass for a
+  failed read.
 
-  It writes them to a file with no file protection, so a failed write cannot pass for a failed read.
+How to read it:
 
-The readout is YES only when the action ran in the background with protected data unavailable, and the
-AfterFirstUnlock item read back the same key. If protected data was available, the phone was not locked yet and the
-screen says the run does not count. The control should then show `refused, locked (-25308)`
-(`errSecInteractionNotAllowed`), which proves the phone was locked. With a passcode set, iOS discards the
-WhenUnlocked keys about 10 s after locking, which is why the notification comes at 60 s.
+| Verdict | Meaning |
+| --- | --- |
+| YES | Every read taken in the background with protected data unavailable returned the key. |
+| NO | At least one such read failed; the Record shows its status. |
+| — with the orange line | No read happened while the data was locked: the app was suspended before. Run it again and lock at once. |
 
-Simulator pass, 2026-12-18 (iPhone 18 Pro Max Simulator):
+The line under the verdict says whether the WhenUnlocked control was refused (`-25308`, `errSecInteractionNotAllowed`)
+while locked, which proves the phone really was locked. Two timings here are commonly reported, not documented by
+Apple: with a passcode set, iOS withdraws protected data about 10 s after locking, and a background task gets about
+30 s (the Simulator offered 30 s). If both hold, several reads land in the locked window. The Record shows the
+actual times.
 
-- The probe was terminated before the action, so the tap cold-launched it in the background.
-- Read key ran in the background ("background", key read OK, key matches).
-- Protected data stayed available, because the Simulator does not lock. The readout said "not a locked test", as it
-  should.
+If no run ever reads while locked, the answer comes from Apple's documentation instead (below): an AfterFirstUnlock
+item stays readable from the first unlock until the next restart. That rules out only a device lock refusing the
+read. It does not prove that Penchant's background handlers get time to run.
+
+Simulator pass, 2026-12-18 (iPhone 18 Pro Max Simulator, iOS 27.2): see "Simulator results" at the end.
 
 Apple's documentation, read 2026-12-18:
 
-- "Declaring your actionable notification types" (UserNotifications,
-  developer.apple.com/documentation/usernotifications/declaring-your-actionable-notification-types): a button tap
-  sends the action to the app, which processes it in the background. Categories must be registered at launch.
-- `UNNotificationActionOptions.foreground` (same framework): "The action causes the app to launch in the foreground",
-  unlocking the device as needed. `.authenticationRequired`: "The action can be performed only on an unlocked device."
-- `userNotificationCenter(_:didReceive:withCompletionHandler:)` (`UNUserNotificationCenterDelegate`): processes the
-  response; the app must call the completion handler when done.
-- `kSecAttrAccessibleAfterFirstUnlock` (Security): not readable after a restart until the first unlock, then readable
-  until the next restart. Apple recommends it for items that background apps need.
-- "Encrypting your app's files" (UIKit, developer.apple.com/documentation/uikit/encrypting-your-app-s-files): the four
-  file protection levels. The default, complete until first user authentication, behaves the same way for files.
+- `kSecAttrAccessibleAfterFirstUnlock` (Security): "cannot be accessed after a restart until the device has been
+  unlocked once by the user"; after that it "remains accessible until the next restart". Apple recommends it for
+  items that background apps need.
+- `beginBackgroundTask(withName:expirationHandler:)` (UIKit): requests extra background time. Call it "as early as
+  possible", preferably before the app enters the background. The handler is called on the main thread "shortly
+  before the app's remaining background time reaches 0", and every task must be ended.
+- "Extending your app's background execution time" (UIKit): `applicationDidEnterBackground` has five seconds; a
+  background task extends that. The maximum is in `backgroundTimeRemaining`.
+- `backgroundTimeRemaining` (UIKit): valid only after the app enters the background, with a task begun in the
+  foreground. "System conditions may end background execution earlier."
+- `isProtectedDataAvailable` (UIKit): false while data protection is on and the device is locked. Files with the
+  `complete` protection classes cannot then be read or written.
+- `protectedDataWillBecomeUnavailableNotification` (UIKit): posted "shortly before protected files are locked down".
 
 ## 2. Haptics
 
@@ -124,6 +140,11 @@ The last three rows are today's theme presses (`keep-themes.md` 4.8 and 5.9), ke
 
 The thumbs are stored on the phone and shown as a count at the top for the screenshot.
 
+Round one's rows kept their first thumb on screen: each row got a `Binding(get:set:)` computed from an `@AppStorage`
+string, and SwiftUI did not redraw a List row when only that binding's value changed (the count line did redraw).
+Reproduced in the Simulator. Each row now takes the vote as a plain value and a closure. In the Simulator every row's
+up and down thumbs now fill and clear, and the count matches.
+
 ## 3. Shader cost
 
 - An `MTKView` draws one fragment shader full screen (`App/Backgrounds.metal`):
@@ -149,6 +170,17 @@ The thumbs are stored on the phone and shown as a count at the top for the scree
 
 Simulator pass, 8 s at 15 fps: 0.20 ms a frame on the Mac's GPU, 15.0 fps. That number says nothing about a phone.
 
+**Results on Jack's iPhone, 2026-12-18: all YES. Thermal state nominal throughout.**
+
+| Run | Rate | GPU per frame (average) | GPU busy |
+| --- | --- | --- | --- |
+| Terminal, ambient | 15 fps | 1.24 ms | 1.9% |
+| Neon, ambient | 20 fps | 1.80 ms | 3.6% |
+| Terminal, 60 fps | 60 fps | 2.42 ms | 14.5% |
+| Neon, 60 fps | 60 fps | 2.20 ms | 13.2% |
+
+Every run is under the 4.17 ms bar. "GPU busy" is GPU time per second of wall time.
+
 ## 4. Screen Time crossings into the App Group
 
 The question: can a DeviceActivityMonitor extension record threshold crossings into an App Group file that the host
@@ -159,6 +191,13 @@ What it does:
 
 - **Allow** calls `AuthorizationCenter.shared.requestAuthorization(for: .individual)`. It also asks for notification
   permission, because the extension posts notifications.
+  - In round one, Allow "does nothing at all" on Jack's phone (2026-12-18): no Face ID sheet and no message.
+  - The cause is not known yet. The signed build carries `com.apple.developer.family-controls` (checked with
+    `codesign -d --entitlements`), and the handler did set a message on a throw.
+  - So the ask now shows everything it can: "Asking… N s" while it waits, the status before the ask and live after
+    it (from `AuthorizationCenter.shared.$authorizationStatus`), how long the call took, any error in full with its
+    domain and code, and whether the embedded profile names the Family Controls entitlement.
+  - In the Simulator: see "Simulator results".
 - **Choose apps** opens a `FamilyActivityPicker`. Probe never learns which apps were picked: it gets only opaque
   tokens.
 - **Start** clears the earlier record. It then calls `DeviceActivityCenter().startMonitoring` with:
@@ -176,7 +215,7 @@ What it does:
   - **Notification:** a local notification, "Extension ran: <event>", followed by what the extension itself sees
     after writing: whether the container exists, whether the file write threw, and how many entries it reads back
     from the file and defaults. This shows the extension ran even if both App Group writes were dropped.
-- The screen re-reads both channels every 5 s and on returning to the app. It lists every entry with its time and
+- The screen re-reads both channels every second and on returning to the app. It lists every entry with its time and
   any write errors. It shows one verdict per channel:
   - **YES:** at least one threshold crossing arrived in that channel.
   - **NO:** none arrived, the person tapped "I used it for 6 minutes", and more than 5 minutes have passed since
@@ -228,3 +267,76 @@ Sources, read 2026-12-18:
     report extension; this probe tests the monitor extension.
   - 862167 (iOS 26): asks, without an answer, whether a monitor extension can hand data over through App Group
     defaults or a file. It reports early, burst and skipped thresholds.
+
+## 5. "Your reply is ready" background time
+
+The question (`build-order.md` M0; `coach-brain.md`, the working state; spine 3a, decision 7):
+
+- A Claude reply takes tens of seconds. If the person sends a message and leaves the app, can the app keep running
+  long enough to post a local notification when the reply arrives?
+- The plan allows no remote push. If the app cannot, the reply waits as a strip line on Today.
+
+The mechanism is the one Apple gives for finishing a task the person started: `beginBackgroundTask`, begun at Send
+while the app is on screen (sources under check 1).
+
+What it does:
+
+- **Send** begins the background task and starts a simulated reply: a timer of 20, 30, 45 or 60 s.
+- Once a second, the app writes a tick: the time, `applicationState` and `backgroundTimeRemaining`. The last tick
+  shows when the app was suspended.
+- When the wait is over, the app adds the notification "Your reply is ready" with no trigger, so it appears at once.
+  It appears only if the app was still running.
+- The record keeps:
+  - when the reply arrived and the app's state then;
+  - whether the notification was accepted;
+  - the time first offered (`backgroundTimeRemaining` at the first background tick);
+  - when the expiration handler ran;
+  - the time granted (from leaving the screen to the expiration handler, or to the last tick).
+- The task is kept until the system ends it, or the person comes back. So one run measures both whether this reply
+  made it and how long the app could have waited.
+
+How to read it:
+
+| Verdict | Meaning |
+| --- | --- |
+| YES | The reply arrived on time (within 3 s of the wait) with the app off screen, and the notification was posted. |
+| NO | The system ended the time first, or the reply only arrived after the person came back. |
+| — with the orange line | The app was on screen when the reply came. The run does not count. |
+
+"Time granted" is the number the plan needs. If it is about 30 s (as in the Simulator), replies under about 25 s can be notified, and
+longer ones fall back to the strip line.
+
+iOS 26 also has `BGContinuedProcessingTask` (BackgroundTasks): a task the person starts that keeps running with
+system progress UI. It is not probed here. It would be the next thing to try if 30 s is too short.
+
+## Simulator results
+
+
+Second round, 2026-12-18, iPhone 18 Pro Max Simulator (iOS 27.2). Every control on checks 1, 2, 4 and 5 was tapped,
+except check 5's 30 s and 45 s segments, and check 4's Choose apps, Start and "I used it", which need approval.
+The Simulator has no passcode and does not withdraw protected data, so it proves the plumbing only.
+
+- **Check 1.** Tapped Start, then locked the Simulator.
+  - The app read both items once a second in the background. `backgroundTimeRemaining` was 30 s at the first
+    background read, and the expiration handler ran 26 s after the app left the screen.
+  - Protected data stayed available throughout, so the verdict stayed "—" with the orange line, as it should.
+  - "Remove test keys" cleared the record.
+- **Check 2.** The round-one bug reproduced on the old build: after the first thumb, rows stopped redrawing while the
+  count still changed. On the new build, a first pass rated rows with up, down and a clearing second tap.
+  After a relaunch, the votes were still there. A second pass tapped Play and then the opposite thumb on all 10 rows.
+  Every row redrew, and the count read 3 good, 7 bad, 0 not rated, as expected.
+- **Check 4.** Allow showed "Asking… 0 s", then the system's "Would Like to Access Screen Time" sheet, then its
+  full-screen "Allow with Passcode" page. Don't Allow made the screen show
+  `Threw after 16.3 s: authorizationCanceled [FamilyControls.FamilyControlsError 5]`, with the status before and
+  after both "not asked".
+  - Allowing needs a passcode, which this run did not enter, so Choose apps and Start stayed disabled here. "Stop and
+    clear" ran.
+  - The "Asking… N s" counter is driven by a 1 s timer. The system sheet covered it, so it was not seen counting.
+  - The Simulator showed the sheet, while Jack's phone showed nothing. So round one's "does nothing" is specific to
+    the device, and its next tap will show which case it is.
+  - Both signed profiles name `com.apple.developer.family-controls` (checked in the built app and extension).
+- **Check 5.**
+  - 20 s wait: the app was offered 29 s, the reply arrived at +21 s in the background, and "Your reply is ready
+    (20 s)" appeared on the Home Screen. Verdict YES. The expiration handler ran 26 s after the app left the screen.
+  - 60 s wait: the expiration handler ran at +27 s and the reply never arrived. Verdict NO.
+  - Clear emptied the record.

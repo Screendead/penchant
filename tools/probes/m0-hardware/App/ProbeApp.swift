@@ -3,7 +3,7 @@ import UIKit
 import UserNotifications
 
 // Launch arguments, for a quick Simulator pass only:
-//   -notifyDelay <seconds>   instead of 60
+//   -replyDelay <seconds>    probe 5's starting wait instead of 30
 //   -runSeconds <seconds>    shader run length instead of 180
 enum Args {
     static func double(_ name: String) -> Double? {
@@ -14,24 +14,10 @@ enum Args {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    // A background action can launch the app without building any view, so the
-    // delegate and category must be in place here, not in onAppear.
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        let center = UNUserNotificationCenter.current()
-        center.delegate = self
-        center.setNotificationCategories([KeyProbe.category])
+        UNUserNotificationCenter.current().delegate = self
         return true
-    }
-
-    func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse,
-                                withCompletionHandler completionHandler: @escaping () -> Void) {
-        // The Screen Time extension's notifications land here too; only probe 1's count.
-        if response.notification.request.content.categoryIdentifier == KeyProbe.categoryID {
-            KeyProbe.handle(actionID: response.actionIdentifier)
-        }
-        completionHandler()
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
@@ -53,6 +39,7 @@ struct ProbeApp: App {
                     NavigationLink("2. Haptics") { HapticsView() }
                     NavigationLink("3. Shader cost") { ShaderProbeView() }
                     NavigationLink("4. Screen Time") { ScreenTimeProbeView() }
+                    NavigationLink("5. Reply ready in background") { ReplyProbeView() }
                 }
                 .navigationTitle("Probe")
             }
