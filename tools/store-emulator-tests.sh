@@ -6,8 +6,9 @@
 #   tools/store-emulator-tests.sh             # on this Mac: swift test, emulator tests enabled
 #   STORE_DEST=<simulator udid> tools/store-emulator-tests.sh   # the same tests in an iOS Simulator
 #
-# Firebase Auth keeps the signed-in user in the data-protection keychain, which an unsigned macOS test process
-# cannot use; where sign-in fails with a keychain error, run in a Simulator.
+# Firebase Auth keeps the signed-in user in the keychain, which neither an unsigned macOS test process nor a
+# Simulator test bundle without a host app may use (-34018), so on this Mac only the tests that need no sign-in
+# pass; the whole set runs in a Simulator, hosted by tools/store-emulator-host.
 set -euo pipefail
 
 PROJECT=demo-tracker
@@ -41,9 +42,14 @@ fi
 
 export STORE_EMULATORS=1 STORE_FIRESTORE_PORT="$FIRESTORE_PORT" STORE_AUTH_PORT="$AUTH_PORT" STORE_PROJECT="$PROJECT"
 if [ -n "${STORE_DEST:-}" ]; then
-  RUN="cd '$ROOT/Packages/Store' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
-TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test -scheme Store-Package \
--destination 'id=$STORE_DEST' -derivedDataPath '$ROOT/build/store-tests' -only-testing:StoreFirebaseTests -quiet"
+  HOST="$ROOT/build/store-emulator-host"
+  rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
+  sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
+  (cd "$HOST" && xcodegen generate --quiet)
+  RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
+TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
+-project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$STORE_DEST' \
+-derivedDataPath '$ROOT/build/store-tests' -quiet"
 else
   RUN="swift test --package-path '$ROOT/Packages/Store' --filter StoreFirebaseTests"
 fi

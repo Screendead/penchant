@@ -104,6 +104,9 @@ public actor FirestoreStore {
         }
     }
 
+    /// The writes issued and not yet seen settled.
+    public nonisolated func ledger() -> [LedgerLine] { outbox.lines() }
+
     // MARK: Writes
 
     /// Queues `write` and returns once it is durable here: the ledger line on disk and the write in Firestore's

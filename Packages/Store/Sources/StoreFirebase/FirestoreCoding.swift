@@ -5,7 +5,7 @@ import Store
 /// Between Firestore's values and the store's typed ones. Firestore hands back an `NSNumber` for integers and
 /// doubles alike; the number's own type keeps them apart, which the rules (`quantity is int`) and the Flutter app
 /// both care about.
-enum FirestoreCoding {
+public enum FirestoreCoding {
     static func stored(_ v: Any) -> StoredValue {
         switch v {
         case is NSNull: return .null
@@ -52,7 +52,8 @@ enum FirestoreCoding {
         }
     }
 
-    static func data(_ w: DocumentWrite) -> [String: Any] {
+    /// A write as Firestore takes it. Public for the emulator rules test, which adds a field the store never would.
+    public static func data(_ w: DocumentWrite) -> [String: Any] {
         Dictionary(w.fields.map { ($0.name, firestore($0.value)) }) { $1 }
     }
 }

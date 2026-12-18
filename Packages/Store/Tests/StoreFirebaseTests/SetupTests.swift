@@ -1,7 +1,7 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
 import Testing
-@testable import StoreFirebase
+import StoreFirebase
 
 @Test func emulatorFlagRefusesALiveProject() {
     let emulators = FirebaseTarget.emulators(host: "127.0.0.1", firestorePort: 8080, authPort: 9099)

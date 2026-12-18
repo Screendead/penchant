@@ -3,7 +3,7 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
 import Testing
-@testable import StoreFirebase
+import StoreFirebase
 
 // The emulator tests run only when STORE_EMULATORS is set (tools/store-emulator-tests.sh sets it), so plain
 // `swift test` stays fast. Ports come from STORE_FIRESTORE_PORT and STORE_AUTH_PORT.

@@ -4,7 +4,7 @@ import Foundation
 import Store
 import Testing
 
-@testable import StoreFirebase
+import StoreFirebase
 
 // Against the Auth and Firestore emulators under master's firestore.rules (tools/store-emulator-tests.sh). Each
 // test signs up its own account on its own Firebase app.
@@ -74,7 +74,36 @@ private func raw(_ db: Firestore, _ w: DocumentWrite, extra: Bool) async -> Int?
     }
 }
 
-@Suite(.enabled(if: Emulators.enabled), .serialized) struct EmulatorStore {
+
+final class Collected<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [T] = []
+    private var ended = false
+    func add(_ x: T) { lock.withLock { items.append(x) } }
+    func end() { lock.withLock { ended = true } }
+    var snapshot: (items: [T], ended: Bool) { lock.withLock { (items, ended) } }
+}
+
+/// What `stream` yields until `done` holds, it ends, or `seconds` pass; never waits longer.
+private func collect<T: Sendable>(
+    _ stream: AsyncStream<T>, seconds: Double = 10, until done: @escaping @Sendable ([T]) -> Bool = { _ in false }
+) async -> (items: [T], ended: Bool) {
+    let box = Collected<T>()
+    let task = Task {
+        for await x in stream { box.add(x) }
+        box.end()
+    }
+    let deadline = Date().addingTimeInterval(seconds)
+    while Date() < deadline {
+        let s = box.snapshot
+        if s.ended || done(s.items) { break }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    task.cancel()
+    return box.snapshot
+}
+
+@Suite(.enabled(if: Emulators.enabled), .serialized, .timeLimit(.minutes(1))) struct EmulatorStore {
     @Test func theRulesAcceptEveryWriteTheStoreMakes() async throws {
         let h = try Emulators.app("accept")
         let uid = try await Emulators.signUp(h)
@@ -85,7 +114,7 @@ private func raw(_ db: Firestore, _ w: DocumentWrite, extra: Bool) async -> Int?
             let s = try await settled(store)
             #expect(s == .idle, "\(w.op) \(w.collection.rawValue) was refused")
         }
-        #expect(store.outbox.lines().isEmpty)
+        #expect(store.ledger().isEmpty)
         // The key record, as the key directory writes it, in a transaction.
         let record = KeyRecord(journalKey: key, recoveryKey: .generate(), uid: uid, now: Date())
         let kept = try await FirestoreKeyDirectory(h.firestore).createIfAbsent(uid: uid, record)
@@ -140,18 +169,21 @@ private func raw(_ db: Firestore, _ w: DocumentWrite, extra: Bool) async -> Int?
         let uid = try await Emulators.signUp(h)
         let sealer = JournalKey.generate().sealer
         let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
-        var habits = store.habits().makeAsyncIterator()
-        _ = await habits.next()
-        try await store.apply(
-            Writes.createHabit(Habit(id: "s-\(uid)", ownerID: uid, name: "Tea", unit: .item, category: .caffeine), sealer: sealer),
-            action: "habit.add")
-        var sawPending = false
-        var sawAcknowledged = false
-        while !sawAcknowledged, let next = await habits.next() {
-            guard case .rows(let rows, _) = next, let row = rows.first else { continue }
-            #expect(row.value.name == "Tea" && !row.value.locked)
-            if row.pending { sawPending = true } else { sawAcknowledged = true }
+        let stream = store.habits()
+        let added = Task {
+            try await Task.sleep(for: .milliseconds(300))
+            try await store.apply(
+                Writes.createHabit(Habit(id: "s-\(uid)", ownerID: uid, name: "Tea", unit: .item, category: .caffeine), sealer: sealer),
+                action: "habit.add")
         }
+        let seen = await collect(stream) { states in
+            states.contains { if case .rows(let r, _) = $0 { r.first.map { !$0.pending } ?? false } else { false } }
+        }
+        try await added.value
+        let rows = seen.items.compactMap { if case .rows(let r, _) = $0 { r.first } else { nil } }
+        #expect(rows.allSatisfy { $0.value.name == "Tea" && !$0.value.locked })
+        let sawPending = rows.contains { $0.pending }
+        let sawAcknowledged = rows.contains { !$0.pending }
         #expect(sawPending && sawAcknowledged)
     }
 
@@ -166,20 +198,15 @@ private func raw(_ db: Firestore, _ w: DocumentWrite, extra: Bool) async -> Int?
         #expect(try await settled(a) == .idle)
         let aStream = a.habits()
         try AccountAuth(h).signOut()
-        var ended = true
-        for await state in aStream {
-            if case .rows(let rows, _) = state, !rows.isEmpty { ended = false }
-        }
-        #expect(ended, "the first user's listener kept yielding their rows after sign-out")
+        let after = await collect(aStream)
+        #expect(after.ended, "the first user's listener kept running after sign-out")
 
         let second = try await Emulators.signUp(h)
         let b = try FirestoreStore(handles: h, uid: second, sealer: JournalKey.generate().sealer, outboxDirectory: outboxDir())
-        var it = b.habits().makeAsyncIterator()
-        for _ in 0..<2 {
-            guard case .rows(let rows, _)? = await it.next() else { break }
-            #expect(rows.allSatisfy { $0.value.ownerID == second }, "the second user saw the first user's habits")
-            #expect(rows.isEmpty)
-        }
+        let seen = await collect(b.habits(), seconds: 3) { $0.count >= 2 }
+        let rows = seen.items.flatMap { if case .rows(let r, _) = $0 { r } else { [] } }
+        #expect(!seen.items.isEmpty)
+        #expect(rows.isEmpty, "the second user saw the first user's habits")
     }
 
     @Test func aWriteQueuedOfflineLandsAfterFirestoreIsTornDownAndReopened() async throws {
@@ -201,10 +228,10 @@ private func raw(_ db: Firestore, _ w: DocumentWrite, extra: Bool) async -> Int?
 
         let reopened = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
         let again = try FirestoreStore(handles: reopened, uid: uid, sealer: sealer, outboxDirectory: dir)
-        #expect(again.outbox.lines().map(\.id) == [id])
+        #expect(again.ledger().map(\.id) == [id])
         await again.reconcile()
         #expect(await again.state == .idle)
-        #expect(again.outbox.lines().isEmpty)
+        #expect(again.ledger().isEmpty)
         let found = try await reopened.firestore.collection("vices").whereField("ownerID", isEqualTo: uid)
             .getDocuments(source: .server)
         #expect(found.documents.map(\.documentID) == [id])
