@@ -179,29 +179,21 @@ A beaten craving is the single blocker Tom hit ([tom]). The rebuild gives it its
 
 Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked is what stays optional.
 
-- **Two pickers, Jack picks** (2026-12-18). Jack: the field earns its keep only if it shows words close to the
-  chosen point while the point moves; if that is not compelling, go back to a wheel with a much fuller set of major
-  and minor feelings, drawn from published emotion wheels rather than the one he sent. The prototype shows both, on
-  the same vocabulary: **A**, the live field below; **B**, a wheel of major feelings, each opening its minor ones,
-  with the same type-to-find search. Jack picks one from the prototype; the other is dropped. Until he does, the
-  design below is A.
-- **Finding the word** (mood 2, 3; Jack, 2026-12-18: he often cannot find the category or the word he wants in the
-  rings). The seven-family rings go. In their place, a calm two-step page:
-  1. **Place yourself.** One square field, pleasant to unpleasant across, low to high energy up and down, with four
-     plain corner words (calm, content, tense, low) and nothing else. Touch where you are. "Can't say" sits under it.
-  2. **Pick the word.** The twelve words nearest the touch appear as a short list, nearest first, each one tap to
-     save. Drag the finger and the list follows. Above it, a **type to find** field searches every word and its
-     synonyms ("knackered" finds Exhausted, "meh" finds Flat), so a word is never lost behind a wrong first touch.
+- **The wheel** (Jack, 2026-12-18, `mood-1`: "The options on the wheel are better than the current app's"). The live
+  field is dropped. The prototype's `#mood-wheel` is the design (mood 2, 3; Jack had often been unable to find the
+  family or the word he wanted in today's rings):
+  1. **Pick a family.** Seven major feelings on one ring, each a plain word. "Can't say" sits under it.
+  2. **Pick the feeling.** The family opens its minor feelings; one tap opens their words.
+  3. **Pick the word.** One tap saves. Above every step, a **type to find** field searches every word and its
+     synonyms ("knackered" finds Exhausted, "meh" finds Flat), so a word is never lost behind a wrong first tap.
   Then, as today: strength (one touch, lift to save), Undo, "+ Mixed" for a second word, "Right now" or "Today
-  overall". The touch point is not stored; only the word, as today. Twelve words at a time keeps the page quiet while
-  the whole vocabulary stays one search away.
+  overall". Only the word is stored, as today.
 - **Vocabulary** (mood 3, Keep, grown). The 118 words keep their ids, pleasantness and energy. **Ids are permanent
   once sealed** (contract §2.6): an old id keeps its meaning forever, a word is only ever added, never renumbered, and
   a new word gets a new id. Each of the 118 already carries pleasantness and energy, so each has its place in the
   field with no mapping table; their old family stays stored for the frozen app and old findings. New words fill the
-  field's thin areas (inferred: the low-energy pleasant and high-energy unpleasant corners, to be checked against the
-  118's spread when built) and grow the total to about 130 to 180 words. Under picker B the new words also fill each
-  major feeling's minor ones, and each word, old or new, names its major feeling (a new field; the old family stays
+  wheel's thin minor feelings and grow the total to 172 words (`tracker-tools/mood-vocab/`, moved into the repo with
+  M1's mood page); each word, old or new, names its major feeling and minor feeling (new fields; the old family stays
   stored as it is). Each word, old or new, carries a synonym list for
   the search; synonyms are never stored, only the word's id. A mood logged in Swift with a new id is safe in the frozen
   app, on a phone or the Mac (checked on `master`): its reader keeps any word id and any extra keys on a feeling and
@@ -457,8 +449,8 @@ history are not read and suggest nothing.
 **One adjustment, not an overrule:** mood 9's "due check-in stays until the end of its day" yields to README §3's
 "only while it still counts", as the feature map already reconciled. **Overruled by Jack's design direction** (spine
 section 1): logging 9, the Log fan (seven testers praised it, `cut-list.md`), becomes the full-window chooser, keeping
-its one-tap habit log as each row's +1 on Today; mood 2 and 3, the wheel and its rings, become the field and word
-list of section 5 with the vocabulary grown (Jack, 2026-12-18), old ids unchanged; logging 11, the single amount sheet, becomes the amount flow with
+its one-tap habit log as each row's +1 on Today; mood 2 and 3, today's wheel and its rings, become the three-step
+wheel of section 5 with the vocabulary grown (Jack, 2026-12-18), old ids unchanged; logging 11, the single amount sheet, becomes the amount flow with
 the same fields on optional pages.
 
 ## Seams I assumed
