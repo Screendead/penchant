@@ -1,0 +1,536 @@
+{
+  "generator": "test/known_answers_readers_test.dart",
+  "zone": "Europe/London; instants are UTC epoch milliseconds, days yyyy-MM-dd, local times yyyy-MM-ddTHH:mm",
+  "pins": "the chapter-names, call-it and letters device files as payload text, and what each store's own load reads from it: SealedChapterNames.load, readCalls (SealedCallStore.load) and LetterFile.load. Chapter names by yyyy-MM-dd; a call's madeAt local and UTC; a letter as its toJson. A file that will not open reads as nothing",
+  "cases": [
+    {
+      "name": "chapter-names: as written",
+      "file": "chapter-names",
+      "payloadJson": "{\"2026-03-30\":\"New job\",\"2026-10-26\":\"Café, déjà vu 🌙\"}",
+      "parsed": {
+        "2026-03-30": "New job",
+        "2026-10-26": "Café, déjà vu 🌙"
+      }
+    },
+    {
+      "name": "chapter-names: a key with a time of day",
+      "file": "chapter-names",
+      "payloadJson": "{\"2026-03-30T15:20:00\":\"Moved\"}",
+      "parsed": {
+        "2026-03-30": "Moved"
+      }
+    },
+    {
+      "name": "chapter-names: a key that is no date",
+      "file": "chapter-names",
+      "payloadJson": "{\"spring\":\"Moved\",\"2026-03-30\":\"Kept\"}",
+      "parsed": {
+        "2026-03-30": "Kept"
+      }
+    },
+    {
+      "name": "chapter-names: a value that is not text",
+      "file": "chapter-names",
+      "payloadJson": "{\"2026-03-30\":7,\"2026-03-31\":\"Kept\"}",
+      "parsed": {
+        "2026-03-31": "Kept"
+      }
+    },
+    {
+      "name": "chapter-names: a JSON array",
+      "file": "chapter-names",
+      "payloadJson": "[\"2026-03-30\"]",
+      "parsed": {}
+    },
+    {
+      "name": "chapter-names: not JSON",
+      "file": "chapter-names",
+      "payloadJson": "{\"2026-03-30\":",
+      "parsed": {}
+    },
+    {
+      "name": "chapter-names: empty object",
+      "file": "chapter-names",
+      "payloadJson": "{}",
+      "parsed": {}
+    },
+    {
+      "name": "chapter-names: an impossible date",
+      "file": "chapter-names",
+      "payloadJson": "{\"2026-02-30\":\"Rolled\"}",
+      "parsed": {
+        "2026-03-02": "Rolled"
+      }
+    },
+    {
+      "name": "chapter-names: absent",
+      "file": "chapter-names",
+      "absent": true,
+      "parsed": {}
+    },
+    {
+      "name": "call-it: as written",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]}]}",
+      "parsed": [
+        {
+          "weekStart": "2026-03-30",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 2,
+              "mid": 4,
+              "hi": 7
+            },
+            {
+              "id": "sessions",
+              "lo": 1,
+              "mid": 2.5,
+              "hi": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "call-it: a week that is not a Monday, and one that rolls",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-03-31\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]},{\"weekStart\":\"2026-02-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]}]}",
+      "parsed": []
+    },
+    {
+      "name": "call-it: two calls for one week: the last kept",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]},{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":0,\"mid\":1,\"hi\":1}]}]}",
+      "parsed": [
+        {
+          "weekStart": "2026-03-30",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 0,
+              "mid": 1,
+              "hi": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "call-it: out of order weeks are sorted",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-11-02\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]},{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]}]}",
+      "parsed": [
+        {
+          "weekStart": "2026-03-30",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 2,
+              "mid": 4,
+              "hi": 7
+            },
+            {
+              "id": "sessions",
+              "lo": 1,
+              "mid": 2.5,
+              "hi": 3
+            }
+          ]
+        },
+        {
+          "weekStart": "2026-11-02",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 2,
+              "mid": 4,
+              "hi": 7
+            },
+            {
+              "id": "sessions",
+              "lo": 1,
+              "mid": 2.5,
+              "hi": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "call-it: items out of order, negative, not finite, duplicate or untyped",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"a\",\"lo\":3,\"mid\":2,\"hi\":4},{\"id\":\"b\",\"lo\":-1,\"mid\":2,\"hi\":4},{\"id\":\"c\",\"lo\":\"1\",\"mid\":2,\"hi\":4},{\"id\":\"\",\"lo\":1,\"mid\":2,\"hi\":4},{\"id\":\"d\",\"lo\":1,\"mid\":1,\"hi\":1},{\"id\":\"d\",\"lo\":0,\"mid\":5,\"hi\":9},42]}]}",
+      "parsed": [
+        {
+          "weekStart": "2026-03-30",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "d",
+              "lo": 1,
+              "mid": 1,
+              "hi": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "call-it: madeAt with an offset and without a zone",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T09:15:00+02:00\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]},{\"weekStart\":\"2026-04-06\",\"madeAt\":\"2026-04-06T08:00:00\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]}]}",
+      "parsed": [
+        {
+          "weekStart": "2026-03-30",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 2,
+              "mid": 4,
+              "hi": 7
+            },
+            {
+              "id": "sessions",
+              "lo": 1,
+              "mid": 2.5,
+              "hi": 3
+            }
+          ]
+        },
+        {
+          "weekStart": "2026-04-06",
+          "madeAtLocal": "2026-04-06T08:00",
+          "madeAtUtc": "2026-04-06T07:00:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 2,
+              "mid": 4,
+              "hi": 7
+            },
+            {
+              "id": "sessions",
+              "lo": 1,
+              "mid": 2.5,
+              "hi": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "call-it: a call with no items list",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":[{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\"}]}",
+      "parsed": []
+    },
+    {
+      "name": "call-it: calls not a list",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,\"calls\":{}}",
+      "parsed": []
+    },
+    {
+      "name": "call-it: no version",
+      "file": "call-it",
+      "payloadJson": "{\"calls\":[{\"weekStart\":\"2026-03-30\",\"madeAt\":\"2026-03-30T07:15:00.000Z\",\"items\":[{\"id\":\"vice-1\",\"lo\":2,\"mid\":4,\"hi\":7},{\"id\":\"sessions\",\"lo\":1,\"mid\":2.5,\"hi\":3}]}]}",
+      "parsed": [
+        {
+          "weekStart": "2026-03-30",
+          "madeAtLocal": "2026-03-30T08:15",
+          "madeAtUtc": "2026-03-30T07:15:00.000Z",
+          "items": [
+            {
+              "id": "vice-1",
+              "lo": 2,
+              "mid": 4,
+              "hi": 7
+            },
+            {
+              "id": "sessions",
+              "lo": 1,
+              "mid": 2.5,
+              "hi": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "call-it: not JSON",
+      "file": "call-it",
+      "payloadJson": "{\"v\":1,",
+      "parsed": []
+    },
+    {
+      "name": "call-it: not UTF-8",
+      "file": "call-it",
+      "payloadB64": "e//+fQ==",
+      "parsed": []
+    },
+    {
+      "name": "letters: as written",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": [
+        {
+          "id": "0123456789abcdef",
+          "writtenAt": 1793611800000,
+          "from": 1792972800000,
+          "to": 1793577600000,
+          "shortened": false,
+          "counts": {
+            "entries": 12,
+            "entryNotes": 3,
+            "dayNotes": 2,
+            "followUps": 1,
+            "leftOut": 0
+          },
+          "sections": [
+            {
+              "heading": "The week",
+              "body": "Quieter. 🌙"
+            }
+          ],
+          "toTest": [
+            {
+              "title": "An earlier night",
+              "why": "Late evenings."
+            }
+          ],
+          "withheld": 1
+        }
+      ]
+    },
+    {
+      "name": "letters: version 2",
+      "file": "letters",
+      "payloadJson": "{\"v\":2,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: no version",
+      "file": "letters",
+      "payloadJson": "{\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: id missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: id wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":7,\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: writtenAt missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: writtenAt wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":\"1793611800000\",\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: from missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: from wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":\"1792972800000\",\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: to missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: to wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":\"1793577600000\",\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: shortened missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: shortened wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":\"false\",\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: sections missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: sections wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":{},\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: toTest missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: toTest wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":{},\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: withheld missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}]}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: withheld wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":\"1\"}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: counts missing",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: counts wrong type",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":[],\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: writtenAt as a float",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000.0,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: a count negative",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":-1},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1}]}",
+      "parsed": []
+    },
+    {
+      "name": "letters: sections and tests with bad elements",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"Kept\",\"body\":\"Yes.\"},{\"heading\":\"No body\"},{\"heading\":1,\"body\":\"x\"},42],\"toTest\":[{\"title\":\"Kept\",\"why\":\"Yes.\",\"extra\":1},{\"title\":\"No why\"}],\"withheld\":1}]}",
+      "parsed": [
+        {
+          "id": "0123456789abcdef",
+          "writtenAt": 1793611800000,
+          "from": 1792972800000,
+          "to": 1793577600000,
+          "shortened": false,
+          "counts": {
+            "entries": 12,
+            "entryNotes": 3,
+            "dayNotes": 2,
+            "followUps": 1,
+            "leftOut": 0
+          },
+          "sections": [
+            {
+              "heading": "Kept",
+              "body": "Yes."
+            }
+          ],
+          "toTest": [
+            {
+              "title": "Kept",
+              "why": "Yes."
+            }
+          ],
+          "withheld": 1
+        }
+      ]
+    },
+    {
+      "name": "letters: one good letter beside a bad one",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":[{\"id\":\"0123456789abcdef\",\"writtenAt\":1793611800000,\"from\":1792972800000,\"to\":1793577600000,\"shortened\":false,\"counts\":{\"entries\":12,\"entryNotes\":3,\"dayNotes\":2,\"followUps\":1,\"leftOut\":0},\"sections\":[{\"heading\":\"The week\",\"body\":\"Quieter. 🌙\"}],\"toTest\":[{\"title\":\"An earlier night\",\"why\":\"Late evenings.\"}],\"withheld\":1},42,{}]}",
+      "parsed": [
+        {
+          "id": "0123456789abcdef",
+          "writtenAt": 1793611800000,
+          "from": 1792972800000,
+          "to": 1793577600000,
+          "shortened": false,
+          "counts": {
+            "entries": 12,
+            "entryNotes": 3,
+            "dayNotes": 2,
+            "followUps": 1,
+            "leftOut": 0
+          },
+          "sections": [
+            {
+              "heading": "The week",
+              "body": "Quieter. 🌙"
+            }
+          ],
+          "toTest": [
+            {
+              "title": "An earlier night",
+              "why": "Late evenings."
+            }
+          ],
+          "withheld": 1
+        }
+      ]
+    },
+    {
+      "name": "letters: letters not a list",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,\"letters\":{}}",
+      "parsed": []
+    },
+    {
+      "name": "letters: not JSON",
+      "file": "letters",
+      "payloadJson": "{\"v\":1,",
+      "parsed": []
+    },
+    {
+      "name": "letters: absent",
+      "file": "letters",
+      "absent": true,
+      "parsed": []
+    }
+  ]
+}
