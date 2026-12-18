@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import Engine
+import Engine
+import Store
 
 // The vectors come from the frozen Flutter app (fixtures/known-answers/README.md). Every case must be checked: a
 // case this test cannot classify fails rather than being skipped.
