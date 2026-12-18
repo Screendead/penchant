@@ -260,6 +260,32 @@ import Testing
                 + #""vice-4":{"food":"Oats","amount":5000,"unit":"pack","at":1}}"#)
     }
 
+    /// An undo's entry carries the entry's whole sealed content, read by `ActivityContent.read` and written by
+    /// `toMap`; the `now` side is written without it.
+    @Test func entryContentInUndos() throws {
+        let text = #"""
+            {"undos":[{"id":"u1","at":1,"until":2,"summary":"Logged a beer","changes":{},"logged":{"entries":[\#
+            {"was":{"id":"e1","habit":"h","quantity":1,"at":1,"content":{"triggers":["bored",3],"urge":9,"note":"",\#
+            "zone":"Europe/London","writtenAt":1793655600000,"loggedVia":"coach","followUpQuestion":"Why?",\#
+            "followUpQuote":"","followUpAnswer":"Tired","abv":5,"caffeineMg":0,"x":1}},\#
+            "now":{"id":"e1","habit":"h","quantity":1,"at":1,"content":{"note":"kept off"}}},\#
+            {"was":{"id":"e2","habit":"h","quantity":1,"at":1,"content":{"triggers":[],"urge":2,"note":"n",\#
+            "zone":"Europe/London","writtenAt":1,"loggedVia":"food","followUpQuestion":"Q","followUpQuote":"q",\#
+            "followUpAnswer":"A","abv":4.5,"caffeineMg":80}}}]}}]}
+            """#
+        let o = CoachState.decode(Data(text.utf8)).json
+        let expected = #"""
+            [{"id":"u1","at":1,"until":2,"summary":"Logged a beer","changes":{},"logged":{"entries":[\#
+            {"was":{"id":"e1","habit":"h","quantity":1,"at":1,"content":{"triggers":["bored"],\#
+            "zone":"Europe/London","writtenAt":1793655600000,"loggedVia":"coach","followUpQuestion":"Why?",\#
+            "followUpAnswer":"Tired","abv":5.0}},"now":{"id":"e1","habit":"h","quantity":1,"at":1}},\#
+            {"was":{"id":"e2","habit":"h","quantity":1,"at":1,"content":{"triggers":[],"urge":2,"note":"n",\#
+            "zone":"Europe/London","writtenAt":1,"loggedVia":"food","followUpQuestion":"Q","followUpQuote":"q",\#
+            "followUpAnswer":"A","abv":4.5,"caffeineMg":80.0}}}]}}]
+            """#
+        #expect(encoded(o["undos"]) == expected)
+    }
+
     /// A state holding only unreadable nested records writes none of them back, and the rewrite is no longer
     /// refused for holding them.
     @Test func unreadableNestedRecordsRewrite() throws {
