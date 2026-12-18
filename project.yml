@@ -1,0 +1,84 @@
+name: Penchant
+options:
+  bundleIdPrefix: com.screendead
+  deploymentTarget:
+    iOS: "26.0"
+    watchOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 8N575942RT
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  Wire:
+    path: Packages/Wire
+  Store:
+    path: Packages/Store
+  Actions:
+    path: Packages/Actions
+  Engine:
+    path: Packages/Engine
+  CoachPhone:
+    path: Packages/CoachPhone
+  Kit:
+    path: Packages/Kit
+targets:
+  Penchant:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        # The new app replaces the Flutter app in place, so it keeps its bundle id.
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Penchant
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: Store
+      - package: Actions
+      - package: Engine
+      - package: CoachPhone
+      - package: Kit
+      - package: Wire
+      - target: PenchantWidgets
+      - target: PenchantWatch
+  PenchantWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.widgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Penchant
+    info:
+      path: Widgets/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  PenchantWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.watchkitapp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Penchant
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.screendead.penchant
+        INFOPLIST_KEY_WKApplication: YES
+    dependencies:
+      - package: Wire
+schemes:
+  Penchant:
+    build:
+      targets:
+        Penchant: all
+    test:
+      targets: []
