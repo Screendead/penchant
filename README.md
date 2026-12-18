@@ -4,23 +4,22 @@ Habit journal & sleep insights: a journal for logging what you do, seeing the tr
 define a habit (a name and a unit), log activities against it, and read the trends: Today's Day Dial, a 24-hour face
 of the day's entries, and the Trends sheet for one habit over a date range.
 
-A Flutter app for iOS and macOS over Firebase Auth and Cloud Firestore, with two scheduled Cloud Functions
-(`functions/`). The code and stored data still call a habit a "vice" (`CLAUDE.md`).
+On this branch (`rebuild`), the Swift app for iPhone and Apple Watch that replaces the Flutter app in place, over
+Firebase Auth and Cloud Firestore, with Cloud Functions in `functions/`. The Flutter app stays on `master` until the
+switch. The plan is in `docs/rebuild/plan/`.
 
 ## Run it
 
 ```bash
-flutter pub get
-tools/run-emulated.sh      # flutter run against local Firebase emulators (project demo-tracker)
+xcodegen generate
+open Penchant.xcodeproj
 ```
 
-Development runs against the emulators only; a plain `flutter run` talks to the production project. Every other
-command (checks, tests, the Firestore rules tests) is in `CLAUDE.md`; seeding the emulators and versioning and
-releases are the `seed-emulators` and `release` skills (`.claude/skills/`).
+Commands, CI and the layout are in `CLAUDE.md`.
 
 ## Where things are
 
-- `CLAUDE.md`: the hard rules, the commands and a map of the code; `docs/architecture/`: how each area works.
+- `CLAUDE.md`: the hard rules, the commands and the layout; `docs/architecture/`: how the Flutter app works.
 - `HANDOVER.md`: the current task queue and the calls waiting on the owner.
 - `tech-debt/`: the debt register; `ideas/`: the product backlog. Both burn down by deletion (their READMEs).
 - `CHANGELOG.md`: user-visible changes per release.
