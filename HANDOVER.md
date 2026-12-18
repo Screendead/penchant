@@ -111,6 +111,12 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
+**Open: which mood picker** (`mood-1`), pitched 2026-12-18 on https://claude.ai/artifact/CkTLpSQD1DAbfXBeqKfKt4
+(slug 5f25bdb2-f318-4eca-9c7e-37313f0bed69, `db_list` collection `answers`; builder `tracker-tools/rebuild-5/`). Options:
+the wheel (7 families, then a feeling, then its words; recommended), the live field (nearest words follow the finger),
+or neither. Both are in the prototype (`#mood-field`, `#mood-wheel`) over a 172-word vocabulary that keeps every old
+id (`tracker-tools/mood-vocab/`). If nothing is decided: the wheel.
+
 Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
 `answers`). Jack answered all 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step
 changes what the meal plan allows, designed as a safety rule in `docs/rebuild/plan/food-and-household.md`): no guest
