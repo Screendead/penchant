@@ -1,0 +1,85 @@
+import CryptoKit
+import Foundation
+import Testing
+
+@testable import Store
+
+@Suite struct BackupVectors {
+    @Test func backupFiles() throws {
+        for c in try Fixtures.cases("09-backup-files.json") {
+            let file = try c.bytes("fileB64")
+            let recovery = try RecoveryKey(c.bytes("recoveryKeyB64"))
+            if let failureName = c["failure"]?.string {
+                let expected = try #require(BackupFailure(rawValue: failureName), "\(c.name)")
+                #expect(throws: expected, "\(c.name)") { try BackupFile.open(file, recoveryKey: recovery) }
+                continue
+            }
+            #expect(recovery.text == (try c.text("recoveryKeyText")), "\(c.name)")
+            let opened = try BackupFile.open(file, recoveryKey: recovery)
+            let header = try #require(c["header"]?.object)
+            #expect(opened.header.createdAtMs == header["createdAtMs"]?.int)
+            #expect(opened.header.uid == (try header.text("uid")))
+            #expect(opened.header.keyID == (try header.text("keyID")))
+            #expect(opened.header.wrapped == (try header.bytes("wrappedB64")))
+            #expect(Int64(opened.header.bodyLength) == header["bodyLength"]?.int)
+            #expect(opened.journalKey.bytes == (try c.bytes("journalKeyB64")))
+            #expect(opened.payload == (try c.bytes("bodyPayloadB64")), "\(c.name): body plaintext")
+
+            // The opened tree.
+            let collections = try BackupFile.decodeCollections(try #require(c["collections"]?.object))
+            #expect(sameCollections(opened.collections, collections), "\(c.name): collections")
+            let households = try #require(c["households"]?.array).map { try household($0) }
+            #expect(opened.households == households, "\(c.name): households")
+
+            // The body as an envelope: its associated data is the prefix before it.
+            let aadLength = Int(try #require(c["bodyAadLength"]?.int))
+            let body = file.subdata(in: aadLength..<aadLength + opened.header.bodyLength)
+            let padded = try c.bytes("bodyPaddedB64")
+            #expect(try opened.journalKey.sealer.open(body, aad: file.prefix(aadLength)) == padded)
+            #expect(Sealer.padFile(opened.payload) == padded)
+            let nonce = try AES.GCM.Nonce(data: body.subdata(in: 1..<13))
+            #expect(opened.journalKey.sealer.seal(padded, aad: file.prefix(aadLength), nonce: nonce) == body)
+
+            // The payload written again from the tree, byte for byte.
+            #expect(BackupFile.payload(collections: opened.collections, households: opened.households) == opened.payload
+                || opened.version == 1, "\(c.name): payload written back")
+
+            // Format 2 is the only one written: the whole file again from its parts and the recorded nonce.
+            if opened.version == 2 {
+                let again = BackupFile.write(
+                    uid: opened.header.uid, journalKey: opened.journalKey, wrapped: opened.header.wrapped,
+                    collections: opened.collections, households: opened.households,
+                    createdAtMs: opened.header.createdAtMs, nonce: nonce)
+                #expect(again == file, "\(c.name): written byte for byte")
+            } else {
+                #expect(opened.households.isEmpty)
+                #expect(file[8] == 1)
+            }
+        }
+    }
+
+    func household(_ value: JSONValue) throws -> HouseholdBackup {
+        let h = try #require(value.object)
+        let key = try HouseholdKey(h.bytes("householdKeyB64"))
+        let keyID = try h.text("keyID")
+        #expect(key.keyID == keyID)
+        return HouseholdBackup(
+            hid: try h.text("hid"), keyID: keyID, wrapped: try h.bytes("wrappedB64"),
+            summary: h["summaryB64"]?.string.flatMap { Data(base64Encoded: $0) },
+            shelves: try BackupFile.decodeCollections(try #require(h["collections"]?.object)))
+    }
+
+    @Test func taggedValues() throws {
+        let fields: StoredFields = [
+            ("t", .timestamp(seconds: 1_767_323_045, nanoseconds: 500_000_000)), ("b", .bytes(Data([1, 2, 3]))),
+            ("m", .map([("a", .int(1)), ("b", .double(2.5))])), ("l", .array([.null, .bool(true), .string("x")])),
+        ]
+        let json = JSON.encode(BackupTags.encode(fields))
+        #expect(
+            String(decoding: json, as: UTF8.self)
+                == #"{"t":{"$timestamp":[1767323045,500000000]},"b":{"$bytes":"AQID"},"m":{"$map":{"a":1,"b":2.5}},"l":[null,true,"x"]}"#
+        )
+        #expect(sameFields(try BackupTags.decode(try #require(try JSON.decode(json).object)), fields))
+        #expect(throws: BackupFailure.modified) { try BackupTags.decode(.object(JSONObject(["a": .int(1)]))) }
+    }
+}
