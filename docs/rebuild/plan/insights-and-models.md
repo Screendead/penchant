@@ -59,6 +59,7 @@ protocol DayModel {
   func span(of habit: HabitID) -> ClosedRange<JournalDay>?   // first use to last; days outside never count as "without"
   func total(_ habit: HabitID, on: JournalDay) -> Double
   func usual(_ habit: HabitID, weekOf: JournalDay) -> Usual   // mean of the 4 weeks before it existed for
+  func usualByNow(_ habit: HabitID, at: Date) -> Double?      // median count by this time of day, same weekday, last 8 weeks; nil under 4 such days
 }
 // The one report every reader takes. Readers see Pattern values, never the families or fits behind them.
 struct InsightsReport: Sendable {
@@ -94,7 +95,8 @@ Three things other sections read from this package, besides the report.
 **Figure functions** (Trends, each habit's page, the strip, the coach's `stat` and `chart` blocks; `history-and-settings.md`
 section 2.2). One registry, `FigureID`, each a pure function of the day model and a range: range total, daily
 average, peak day, total in the person's units (one conversion, the store's `measureOf`), spend, group (category)
-totals, the hour profile, the weekday grid, trigger shares, "above your usual". A block names a `FigureID` and its
+totals, the hour profile, the weekday grid, trigger shares, the comparison line's two numbers, the usual by now. A
+block names a `FigureID` and its
 arguments; the model never writes a number. **Proof:** Dart-made goldens for each function over the fixture journals
 of section 12 (exact strength), since the frozen Mac app shows the same figures (`lib/trends/`, `lib/insights/`).
 
@@ -221,19 +223,23 @@ praise or scolding words anywhere.
 - **Urge counts.** "4 urges this week, 3 passed" (an urge's outcome is passed, had one, or unknown). Shown on the
   weekly card, the habit's page and the urge sheet's receipt. Urges still never count in totals, Ask or the letter.
 - **The comparison line.** One function, `plainComparison(habit, span)`, over the day model's `usual` (the mean of the
-  4 weeks before), returns a band and the two numbers. The words are fixed per band, never chosen by a model:
+  4 weeks before), returns a band and the two numbers. The line is the two numbers, never a vague word (Jack's copy
+  rules, 2026-12-18, `themes-and-design.md` 4a: "what does 'on your usual' mean?"). The band picks only the short
+  answer below:
 
   | Band | Rule (this span against usual) | Words |
   | --- | --- | --- |
-  | about usual | within 15% or within 0.5 of a unit a day | "About your usual (1.4 a day)" |
-  | a bit above / below | 15% to 50% away | "A bit above your usual: 1.8 a day, usual 1.4" |
-  | well above / below | more than 50% away | "Well above your usual: 2.4 a day, usual 1.4" |
+  | about usual | within 15% or within 0.5 of a unit a day | "1.4 a day. Usually 1.5." |
+  | a bit above / below | 15% to 50% away | "1.8 a day. Usually 1.4." |
+  | well above / below | more than 50% away | "2.4 a day. Usually 1.4." |
+
+  Within a day, the status line uses `usualByNow` instead: "3 vapes. Usually 4 by now." (`today-and-needs.md`).
 
   The short answer, for a yes-or-no question ("am I drinking more than last month?"), is fixed per band too: about
   usual "About the same.", a bit above or below "Yes, a bit." or "No, a bit less.", well above or below "Yes, quite
-  a lot more." or "No, a lot less.", each with the two-span chart (section 1).
+  a lot more." or "No, a lot less.", each followed by the two numbers and the two-span chart (section 1).
   The bands are inferred and are set in the fixture set, not per person. With fewer than 14 days of history before
-  the span the line is "Not enough days yet for a usual". The line is a description, not a finding: it claims no
+  the span the line is the span's number alone ("1.8 a day."). The line is a description, not a finding: it claims no
   change in the person and carries no arrow colour (no red or green), and no word such as "good", "well done",
   "only", "too much" or "careful" may appear (a test greps the templates).
 - **Where.** The strip's rank 4, the weekly card's habit rows, Trends' sentence ("up from 1.4") and the habit page's
@@ -447,7 +453,7 @@ moods for three weeks and saw "0 of 14"; now those moods count, with the bias of
   struct ModelOutputs: Sendable {
     let report: InsightsReport                  // new findings (`new` flags)
     let heavyDays: [HabitID: JournalDay]        // the heavy-day test, below
-    let plainComparison: [HabitID: Comparison]  // "a bit above your usual" (section 4b)
+    let plainComparison: [HabitID: Comparison]  // "1.8 a day. Usually 1.4." (section 4b)
     let bodyLoadAtBedtime: BodyLoad?            // from the body-load maths (`history-and-settings.md`, What's still in you)
     let waitingFor: [ModelID: Progress]         // each model's threshold and progress (section 10)
     let due: [DueFact]                          // weeklyCardReady(week), callItOpen(week),

@@ -19,9 +19,9 @@ One conversation. The person types, speaks or taps a chip, and one of three thin
 
 1. **The phone answers.** "2 coffees and a cig", "undo that", "open Trends", "how many coffees this week", "move
    Friday's session to Saturday", "too heavy". The reply is there before the keyboard has dropped. It works with no
-   signal, before verification, and before any consent. Its footer reads **On this phone**.
+   signal, before verification, and before any consent. It has no footer.
 2. **Claude answers.** "Why are my Thursdays so heavy?", "plan next week around the trip", "write me a letter about
-   this year". A working line appears inside the thread ("Reading your question", "Counted 3 things on this phone",
+   this year". A working line appears inside the thread ("Reading your question", "Counting",
    "Writing"), with elapsed seconds and Stop. The reply's footer reads **Claude · read: habits, mood**: the areas
    that actually left the phone for this reply, and nothing else.
 3. **The coach asks first.** If the request needs Claude and the person has not consented, or the request is
@@ -39,7 +39,7 @@ never from what the model wrote. This is the design's answer to "a reply can cla
 ## 2. The pipeline in one picture
 
 ```
-message ─► phone tier ─► handled on the phone ───────────────────────────► reply "On this phone"
+message ─► phone tier ─► handled on the phone ───────────────────────────► reply, no footer
               │
               └─ not routine ─► gates (consent, verified, online, allowance)
                                    │
@@ -113,7 +113,8 @@ matcher would be a second tagging system (rule 1). Tag suggestion stays one Clau
 | Plan and session moves | "move Friday's session to Saturday", "skipping today", "too heavy", "add a set" | Training actions with the same bounds checks the player uses. |
 | Settings by words | "turn off all reminders", "use pounds" | Settings actions, except the UI-only security controls. |
 
-Lookup replies add a plain comparison line ("a bit above your usual", Jack, 2026-12-17) from the same
+Lookup replies add a plain comparison line with both numbers ("1.8 a day. Usually 1.4."; Jack, 2026-12-17, and his
+copy rules of 2026-12-18) from the same
 `ComparisonWords` function Today and Trends use (`insights-and-models.md` section 4), with no praise words. Phone
 answers follow the terse rule of section 5.2: the line, the card, nothing more.
 
@@ -266,7 +267,7 @@ as aliases.
 | `ask` (Ask your journal) | Write read-only queries and chart specs for a question about the journal; say plainly when it cannot. | `claude-sonnet-5-5`, `low` | `run_queries` (the phone runs them); `escalate` to `look`; link blocks (`place.open`) for days and notes. |
 | `look` (the Analyst, "the deeper look") | Work a question over several rounds of counted results and end with a checked account labelled "a reading, not a finding". Hands "why" to Patterns. | `claude-opus-5-5`, `medium` | `run_queries` with results read back, up to 6 rounds; `finding` (final). No actions that write. |
 | `letter` (the Letter) | A few hundred words about a period of the journal, every claim tied to what was sent. | `claude-opus-5-5`, `medium` | None. Output is sections with their supporting quotes, for the passage checks. |
-| `week` (weekly words, the weekly grade, the Last week review's text) | One weekly read: what happened, in plain words, with a verdict ("heavier than usual"). Feature-map merge A. | `claude-opus-5-5`, `low` | `coach.weeklyVerdict`, `coach.commend`, `plan.setWeek` when "let the coach run my plan" is on; otherwise none. |
+| `week` (weekly words, the weekly grade, the Last week review's text) | One weekly read: what happened, in plain words, with a verdict and its numbers ("Heavier: 14 drinks, usually 9"). Feature-map merge A. | `claude-opus-5-5`, `low` | `coach.weeklyVerdict`, `coach.commend`, `plan.setWeek` when "let the coach run my plan" is on; otherwise none. |
 | `notes` (note reader, the one follow-up question, older notes; mood 16 "Your notes") | Suggest built-in tags with a quote from the note; optionally one short question. Mood 16 (Coach): asked "what do my notes say about anxious days?", group notes by the feeling logged beside them and name each group's distinctive words, each with a quoted note, as a `table` of feelings with `note` blocks. | `claude-haiku-5-5`, `low`; the mood 16 reading `claude-sonnet-5-5`, `low` | None. Returns tags and at most one `ask_follow_up`. Older notes run as a background batch of the same call. Mood 16 needs the Notes and Mood areas ticked. |
 | `tags` (tidy my tags) | Suggest merges of own-words labels and mappings onto built-in tags. | `claude-haiku-5-5`, `low` | None. Returns suggestions for the tidy card. |
 
@@ -366,8 +367,11 @@ enum TurnEvent {                // coachTurn → phone, streamed
 `carry` is the model's own content blocks for this turn, opaque to the phone. It exists because the server is
 stateless and the newer models require their thinking blocks back unchanged within a conversation (docs). It is held
 in memory for the length of the turn and never stored. Between turns the conversation is rebuilt from the thread as
-plain text, with no thinking blocks. That a fresh conversation built this way is accepted by the history check is
-inferred from the documentation and must be proven by a trial before the design is fixed. The server trusts nothing
+plain text, with no thinking blocks. M0 trial (2026-12-18): a conversation
+rebuilt this way is accepted. Five requests to `claude-sonnet-5-5` and `claude-haiku-5-5`, with adaptive thinking and
+a tool, all returned HTTP 200, also with the prefix check forced on (docs: preserved thinking, prefix checks). The
+constraint, inferred from those docs: within one turn's tool rounds, thinking is sent back unchanged and system and
+tools stay identical; between turns they may change. The server trusts nothing
 in `carry` or `toolResults`: every action is checked whatever the transcript says, as the Analyst does today.
 
 ## 7. Checks on every proposed action
@@ -511,8 +515,8 @@ on the list. Reminders, Places and photo history are not read at all, so they ha
   The phone knows this exactly because it is the only sender.
 - Shown as the reply's footer: **Claude · read: habits, mood**. Tapping it lists what went, in counts: "42 days of
   habit totals, 14 days of mood, 3 query results (118 rows). No notes." For `ask` answers where only the question
-  and habit names left the phone it reads **Claude wrote the query · counted on this phone**.
-- Phone-tier replies read **On this phone**. That is decision 4's "each reply says which answered".
+  and habit names left the phone it reads **Claude · read: your question, habit names**.
+- Phone-tier replies have no footer; only a Claude reply says what it read (Jack, 2026-12-18).
 - The line is stored with the message (sealed, on the message's `coachThread` document), so it survives a relaunch and feeds the Settings
   list.
 
@@ -576,7 +580,7 @@ routing error rate without content.
 **The working state** (claude row 2: merged into the message stream). One row in the thread, under the person's
 message:
 
-- plain status lines as they happen: "Working out who should answer", "Counted 3 things on this phone", "Reading
+- plain status lines as they happen: "Working out who should answer", "Counting", "Reading
   the buying guide", "Writing";
 - elapsed seconds after the first two;
 - **Stop**, which cancels the call and discards any reply, so nothing is applied (a stopped turn that never reached
@@ -635,11 +639,20 @@ The Flutter app keeps calling `readNote`, `tidyTags`, `writeWeekly`, `coachTalk`
 - **Shared data the coach writes** stays compatible. `coachState` is written by both apps under its `rev` check and
   `coachStateVersion` gate; the Swift app writes version 6 as it stands and reads higher versions without writing.
   The new conversation is stored in the new sealed `coachThread` collection (spine 3a, decision 5), never on
-  `coachMessages`: the frozen app sends every text turn there to Claude in its `coachTalk` requests. M0 checks that
-  nothing written outside `talk.train` lands in any record a frozen `coachTalk` request reads: the thread, and also
-  `coachState`'s `memory`, coach check-ins and commitments (`lib/train/coach/turn.dart` sends all three). The Swift
-  coach writes those to `coachState` only from `talk.train`; its other memory notes (with their area tags, which the
-  frozen `MemoryNote.fromJson` would drop), check-ins and commitments go in `accountState`'s sealed envelope.
+  `coachMessages`: the frozen app sends every text turn there to Claude in its `coachTalk` requests. M0 checked
+  (2026-12-18, reading `lib/train/coach/store.dart:256-281`, `messages.dart:260-278`, `talk.dart:443-455` and
+  `turn.dart:766-797`) that the frozen coach reads every `coachMessages` document whose `ownerID` is the uid, so
+  decision 5's separate `coachThread` is needed and enough for the conversation. Three changes follow:
+  - The only `coachMessages` write, the weekly verdict paragraph, carries no outcomes. If it were the newest, its
+    outcomes would replace the frozen app's own in the request.
+  - The Swift app never writes the `coachState` fields that only the frozen `talk.train` writes: `memory` and
+    commitments, and also the intake answers and the coach's questions (`turn.dart:578-606`), the ledger's `skipWhy`
+    (`:713`), commendation titles (`:722-723`) and purchase items (`:725-732`). The Swift coach keeps its own copy of
+    these in `accountState`'s sealed envelope, with its other memory notes (with their area tags, which the frozen
+    `MemoryNote.fromJson` would drop) and check-ins. Check-in text is not sent, only its topic and time.
+  - Shared journal data also leaves through the frozen app's coach: logged meals (text and item names), kitchen, meal
+    plans, household summaries, food spend and weigh-ins (`food_request.dart:125-140`; `talk.dart:520-700`). The
+    Privacy page says so (`history-and-settings.md` section 7.2).
 - **One new collection from this section:** `allowances/{uid}`, server-written. It needs a rules entry the frozen
   app survives (it never touches the path), and a line in `OWNED_COLLECTIONS`-style clean-up and account erase.
 - **Retirement.** When the Flutter app is retired, the eight old callables are deleted by hand, as CI will not
@@ -735,7 +748,7 @@ as-is").
   ability (the coach sits first in the bar and the app opens in the conversation: decided, Jack, 2026-12-18); when
   proactive turns are due and whether they may run in the
   background.
-- **`insights-and-models.md`:** the lookup functions behind fixed lookups and "above your usual"; findings as a
+- **`insights-and-models.md`:** the lookup functions behind fixed lookups and the comparison line's numbers; findings as a
   part; the statistics behind `week`'s figures; the on-device query database's tables.
 - **`watch-and-system.md`:** the Watch's dictation hands its words to the phone's pipeline (the Siri intent is cut);
   the Watch runs no model and holds no key; the session engine's breach protocol and its 25-second default.

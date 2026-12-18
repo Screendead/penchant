@@ -190,6 +190,13 @@ Jack's design direction (spine section 1), as rules a test or a reviewer can che
   adding subtitles unless they're really needed! It's not cute! It's annoying!"). A lead line under a title is kept
   only when the page cannot be answered without it, such as the coach consent's one sentence on what Anthropic keeps.
   First run's pages are "What do you want to track?", "Add your habits" and "You're all set!", each alone.
+- **Jack's copy rules** (2026-12-18, raised again after the plan page). No subtitles unless truly needed. No
+  line that explains what the app does behind the scenes or reassures. No vague comparison. His rejected examples:
+  "Each event links back to its recipe, for both of you."; "checked on this phone" ("means nothing to me as a
+  user"); "14 calendar blocks, each linked to its recipe."; "3 vapes, on your usual." ("what does 'on your usual'
+  mean?"). Write concrete numbers instead ("3 vapes. Usually 4 by now."), or nothing. A behind-the-scenes fact the
+  person may need (what is sent, what is checked) goes on "What leaves the device" or behind a "Why?", never on the
+  page doing the work.
 - **Space and type.** A flow page sets its question in `displayXL` (34) at the top, a lead line in `bodyL` muted
   under it only under the rule above, its answer slot `space` 40 below, and its primary pinned at the foot above the keyboard; page
   margins 32, not the gutter. Choice rows are 60 pt tall with 10 between; at most six on a page, else a quiet "More"
