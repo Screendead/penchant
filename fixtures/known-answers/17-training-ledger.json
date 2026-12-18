@@ -1,0 +1,3119 @@
+{
+  "generator": "test/known_answers_training_test.dart",
+  "zone": "local wall clock; days are yyyy-MM-dd, times yyyy-MM-ddTHH:mm",
+  "pins": "closeDays from createdAt to yesterday over a table plan, with missCostFor the intake and entryStatus over the logs",
+  "cases": [
+    {
+      "name": "planned",
+      "pins": "the plan every case below closes: the table from week 1",
+      "profile": {
+        "startWeek": 1,
+        "weekSetAt": "2025-12-01T08:00",
+        "startedOn": "2025-12-01",
+        "weekdays": [
+          1,
+          3,
+          5
+        ],
+        "equipment": [],
+        "cardio": "walking",
+        "trainAtMinute": 1080
+      },
+      "planned": {
+        "2026-01-05": [
+          {
+            "ref": "2026-01-05/1",
+            "snapshot": {
+              "key": "n-w01-mob-1",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-06": [
+          {
+            "ref": "2026-01-06/1",
+            "snapshot": {
+              "key": "n-w01-mob-2",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-07": [
+          {
+            "ref": "2026-01-07/1",
+            "snapshot": {
+              "key": "n-w01-mob-3",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-08": [
+          {
+            "ref": "2026-01-08/1",
+            "snapshot": {
+              "key": "n-w01-mob-4",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-09": [
+          {
+            "ref": "2026-01-09/1",
+            "snapshot": {
+              "key": "n-w01-mob-5",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-10": [
+          {
+            "ref": "2026-01-10/1",
+            "snapshot": {
+              "key": "n-w01-mob-6",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-11": [
+          {
+            "ref": "2026-01-11/1",
+            "snapshot": {
+              "key": "n-w01-mob-7",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-12": [
+          {
+            "ref": "2026-01-12/1",
+            "snapshot": {
+              "key": "n-w01-mob-1",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-13": [
+          {
+            "ref": "2026-01-13/1",
+            "snapshot": {
+              "key": "n-w01-mob-2",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-14": [
+          {
+            "ref": "2026-01-14/1",
+            "snapshot": {
+              "key": "n-w01-mob-3",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-15": [
+          {
+            "ref": "2026-01-15/1",
+            "snapshot": {
+              "key": "n-w01-mob-4",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-16": [
+          {
+            "ref": "2026-01-16/1",
+            "snapshot": {
+              "key": "n-w01-mob-5",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-17": [
+          {
+            "ref": "2026-01-17/1",
+            "snapshot": {
+              "key": "n-w01-mob-6",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ],
+        "2026-01-18": [
+          {
+            "ref": "2026-01-18/1",
+            "snapshot": {
+              "key": "n-w01-mob-7",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "first-close-nothing-logged",
+      "pins": "a week closed with nothing logged: every entry owed, light cost",
+      "state": {
+        "closedThrough": null,
+        "ledger": []
+      },
+      "createdAt": "2026-01-05",
+      "now": "2026-01-12T00:00",
+      "logs": [],
+      "closedThrough": "2026-01-11",
+      "ledger": [
+        {
+          "ref": "2026-01-05/1",
+          "snapshot": {
+            "key": "n-w01-mob-1",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-06/1",
+          "snapshot": {
+            "key": "n-w01-mob-2",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-07/1",
+          "snapshot": {
+            "key": "n-w01-mob-3",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-08/1",
+          "snapshot": {
+            "key": "n-w01-mob-4",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-09/1",
+          "snapshot": {
+            "key": "n-w01-mob-5",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-10/1",
+          "snapshot": {
+            "key": "n-w01-mob-6",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-11/1",
+          "snapshot": {
+            "key": "n-w01-mob-7",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        }
+      ]
+    },
+    {
+      "name": "kept-partial-made-up",
+      "pins": "one kept, one partial, one made up on Saturday",
+      "state": {
+        "closedThrough": null,
+        "ledger": []
+      },
+      "createdAt": "2026-01-05",
+      "now": "2026-01-12T00:00",
+      "logs": [
+        {
+          "day": "2026-01-05",
+          "key": "n-w01-mob-1",
+          "outcome": "done",
+          "ref": "2026-01-05/1",
+          "makesUp": null
+        },
+        {
+          "day": "2026-01-06",
+          "key": "n-w01-mob-2",
+          "outcome": "partial",
+          "ref": "2026-01-06/1",
+          "makesUp": null
+        },
+        {
+          "day": "2026-01-10",
+          "key": "n-w01-mob-3",
+          "outcome": "done",
+          "ref": null,
+          "makesUp": "2026-01-07/1"
+        }
+      ],
+      "closedThrough": "2026-01-11",
+      "ledger": [
+        {
+          "ref": "2026-01-05/1",
+          "snapshot": {
+            "key": "n-w01-mob-1",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "kept"
+        },
+        {
+          "ref": "2026-01-06/1",
+          "snapshot": {
+            "key": "n-w01-mob-2",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "partial"
+        },
+        {
+          "ref": "2026-01-07/1",
+          "snapshot": {
+            "key": "n-w01-mob-3",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "madeUp"
+        },
+        {
+          "ref": "2026-01-08/1",
+          "snapshot": {
+            "key": "n-w01-mob-4",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-09/1",
+          "snapshot": {
+            "key": "n-w01-mob-5",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-10/1",
+          "snapshot": {
+            "key": "n-w01-mob-6",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-11/1",
+          "snapshot": {
+            "key": "n-w01-mob-7",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        }
+      ]
+    },
+    {
+      "name": "let-go-intake",
+      "pins": "the intake says let a skip go: missed, nothing owed",
+      "state": {
+        "closedThrough": null,
+        "ledger": [],
+        "intake": {
+          "style.skip": "Let it go, and help me get back to it"
+        }
+      },
+      "createdAt": "2026-01-05",
+      "now": "2026-01-12T00:00",
+      "logs": [],
+      "closedThrough": "2026-01-11",
+      "ledger": [
+        {
+          "ref": "2026-01-05/1",
+          "snapshot": {
+            "key": "n-w01-mob-1",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        },
+        {
+          "ref": "2026-01-06/1",
+          "snapshot": {
+            "key": "n-w01-mob-2",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        },
+        {
+          "ref": "2026-01-07/1",
+          "snapshot": {
+            "key": "n-w01-mob-3",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        },
+        {
+          "ref": "2026-01-08/1",
+          "snapshot": {
+            "key": "n-w01-mob-4",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        },
+        {
+          "ref": "2026-01-09/1",
+          "snapshot": {
+            "key": "n-w01-mob-5",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        },
+        {
+          "ref": "2026-01-10/1",
+          "snapshot": {
+            "key": "n-w01-mob-6",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        },
+        {
+          "ref": "2026-01-11/1",
+          "snapshot": {
+            "key": "n-w01-mob-7",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "none",
+          "status": "missed"
+        }
+      ]
+    },
+    {
+      "name": "second-close-continues",
+      "pins": "closed through Wednesday on Thursday, then again the next Monday: no day closed twice, no entry written twice",
+      "state": {
+        "closedThrough": "2026-01-07",
+        "ledger": [
+          {
+            "ref": "2026-01-05/1",
+            "snapshot": {
+              "key": "n-w01-mob-1",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            },
+            "closedAt": 1767830400000,
+            "miss": "light"
+          },
+          {
+            "ref": "2026-01-06/1",
+            "snapshot": {
+              "key": "n-w01-mob-2",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            },
+            "closedAt": 1767830400000,
+            "miss": "light"
+          },
+          {
+            "ref": "2026-01-07/1",
+            "snapshot": {
+              "key": "n-w01-mob-3",
+              "minutes": 10,
+              "spec": {
+                "kind": "walk",
+                "title": "Breathe and stretch",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "mobility",
+                        "name": "Breathe and stretch",
+                        "seconds": 600,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 8
+                        },
+                        "cue": "Slow breaths, then gentle stretches.",
+                        "moves": [
+                          {
+                            "id": "breathe",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "shoulder-rolls",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "arm-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "side-bend",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hip-circles",
+                            "seconds": 60
+                          },
+                          {
+                            "id": "cat-cow",
+                            "seconds": 90
+                          },
+                          {
+                            "id": "hip-flexor-stretch",
+                            "seconds": 75
+                          },
+                          {
+                            "id": "hamstring-stretch",
+                            "seconds": 90
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+              }
+            },
+            "closedAt": 1767830400000,
+            "miss": "light"
+          }
+        ]
+      },
+      "createdAt": "2026-01-05",
+      "now": "2026-01-12T00:00",
+      "logs": [],
+      "closedThrough": "2026-01-11",
+      "ledger": [
+        {
+          "ref": "2026-01-05/1",
+          "snapshot": {
+            "key": "n-w01-mob-1",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1767830400000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-06/1",
+          "snapshot": {
+            "key": "n-w01-mob-2",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1767830400000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-07/1",
+          "snapshot": {
+            "key": "n-w01-mob-3",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1767830400000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-08/1",
+          "snapshot": {
+            "key": "n-w01-mob-4",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-09/1",
+          "snapshot": {
+            "key": "n-w01-mob-5",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-10/1",
+          "snapshot": {
+            "key": "n-w01-mob-6",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        },
+        {
+          "ref": "2026-01-11/1",
+          "snapshot": {
+            "key": "n-w01-mob-7",
+            "minutes": 10,
+            "spec": {
+              "kind": "walk",
+              "title": "Breathe and stretch",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "mobility",
+                      "name": "Breathe and stretch",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 8
+                      },
+                      "cue": "Slow breaths, then gentle stretches.",
+                      "moves": [
+                        {
+                          "id": "breathe",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "shoulder-rolls",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "arm-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "side-bend",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hip-circles",
+                          "seconds": 60
+                        },
+                        {
+                          "id": "cat-cow",
+                          "seconds": 90
+                        },
+                        {
+                          "id": "hip-flexor-stretch",
+                          "seconds": 75
+                        },
+                        {
+                          "id": "hamstring-stretch",
+                          "seconds": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "why": "Gentle breathing and stretching to get your body used to moving again. It should feel very easy."
+            }
+          },
+          "closedAt": 1768176000000,
+          "miss": "light",
+          "status": "owed"
+        }
+      ]
+    },
+    {
+      "name": "same-day-nothing-to-close",
+      "pins": "run again on the day it was made: nothing closes",
+      "state": {
+        "closedThrough": null,
+        "ledger": []
+      },
+      "createdAt": "2026-01-05",
+      "now": "2026-01-05T00:00",
+      "logs": [],
+      "closedThrough": null,
+      "ledger": []
+    }
+  ]
+}

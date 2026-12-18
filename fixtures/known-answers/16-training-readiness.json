@@ -1,0 +1,4380 @@
+{
+  "generator": "test/known_answers_training_test.dart",
+  "zone": "local wall clock; days are yyyy-MM-dd, times yyyy-MM-ddTHH:mm",
+  "pins": "readinessFrom over synthetic signals (level and reasons), then applyReadiness on weeks 3 and 9 at each level",
+  "cases": [
+    {
+      "name": "nothing",
+      "today": "2026-01-25",
+      "inputs": {},
+      "level": "go",
+      "reasons": []
+    },
+    {
+      "name": "short-sleep",
+      "today": "2026-01-25",
+      "inputs": {
+        "sleepHoursLastNight": 5.5
+      },
+      "level": "easy",
+      "reasons": [
+        "You slept less than six hours."
+      ]
+    },
+    {
+      "name": "very-short-sleep",
+      "today": "2026-01-25",
+      "inputs": {
+        "sleepHoursLastNight": 3.5
+      },
+      "level": "easy",
+      "reasons": [
+        "You slept less than six hours."
+      ]
+    },
+    {
+      "name": "alcohol-20g-65kg",
+      "today": "2026-01-25",
+      "inputs": {
+        "alcoholGramsLastEvening": 20,
+        "bodyKg": 65
+      },
+      "level": "easy",
+      "reasons": [
+        "You drank last evening, and alcohol disturbs recovery overnight."
+      ]
+    },
+    {
+      "name": "alcohol-60g-no-weight",
+      "today": "2026-01-25",
+      "inputs": {
+        "alcoholGramsLastEvening": 60
+      },
+      "level": "rest",
+      "reasons": [
+        "You drank a fair amount last evening, and alcohol disturbs recovery overnight."
+      ]
+    },
+    {
+      "name": "alcohol-90g-90kg",
+      "today": "2026-01-25",
+      "inputs": {
+        "alcoholGramsLastEvening": 90,
+        "bodyKg": 90
+      },
+      "level": "rest",
+      "reasons": [
+        "You drank a fair amount last evening, and alcohol disturbs recovery overnight."
+      ]
+    },
+    {
+      "name": "hrv-today-51.0",
+      "today": "2026-01-25",
+      "inputs": {
+        "hrv": [
+          {
+            "day": "2026-01-11",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-12",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-13",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-14",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-15",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-16",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-17",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-18",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-19",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-20",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-21",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-22",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-23",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-24",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-25",
+            "sdnnMs": 51.0
+          }
+        ]
+      },
+      "level": "easy",
+      "reasons": [
+        "Your heart rate variability is below your usual range, a sign you haven't fully recovered."
+      ]
+    },
+    {
+      "name": "hrv-today-40.0",
+      "today": "2026-01-25",
+      "inputs": {
+        "hrv": [
+          {
+            "day": "2026-01-11",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-12",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-13",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-14",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-15",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-16",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-17",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-18",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-19",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-20",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-21",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-22",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-23",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-24",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-25",
+            "sdnnMs": 40.0
+          }
+        ]
+      },
+      "level": "easy",
+      "reasons": [
+        "Your heart rate variability is below your usual range, a sign you haven't fully recovered."
+      ]
+    },
+    {
+      "name": "hrv-today-25.0",
+      "today": "2026-01-25",
+      "inputs": {
+        "hrv": [
+          {
+            "day": "2026-01-11",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-12",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-13",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-14",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-15",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-16",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-17",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-18",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-19",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-20",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-21",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-22",
+            "sdnnMs": 50.0
+          },
+          {
+            "day": "2026-01-23",
+            "sdnnMs": 54.0
+          },
+          {
+            "day": "2026-01-24",
+            "sdnnMs": 52.0
+          },
+          {
+            "day": "2026-01-25",
+            "sdnnMs": 25.0
+          }
+        ]
+      },
+      "level": "easy",
+      "reasons": [
+        "Your heart rate variability is below your usual range, a sign you haven't fully recovered."
+      ]
+    },
+    {
+      "name": "resting-hr-today-56.0",
+      "today": "2026-01-25",
+      "inputs": {
+        "restingHr": [
+          {
+            "day": "2026-01-11",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-12",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-13",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-14",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-15",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-16",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-17",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-18",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-19",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-20",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-21",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-22",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-23",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-24",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-25",
+            "bpm": 56.0
+          }
+        ]
+      },
+      "level": "go",
+      "reasons": []
+    },
+    {
+      "name": "resting-hr-today-62.0",
+      "today": "2026-01-25",
+      "inputs": {
+        "restingHr": [
+          {
+            "day": "2026-01-11",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-12",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-13",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-14",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-15",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-16",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-17",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-18",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-19",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-20",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-21",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-22",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-23",
+            "bpm": 55.0
+          },
+          {
+            "day": "2026-01-24",
+            "bpm": 56.0
+          },
+          {
+            "day": "2026-01-25",
+            "bpm": 62.0
+          }
+        ]
+      },
+      "level": "easy",
+      "reasons": [
+        "Your heart was working harder overnight than usual."
+      ]
+    },
+    {
+      "name": "apply-go",
+      "level": "go",
+      "eased": [
+        {
+          "from": "n-w03-brisk-1",
+          "key": "n-w03-brisk-1",
+          "kind": "walk",
+          "title": "Brisk walk 2×5",
+          "minutes": 23,
+          "snapshot": {
+            "key": "n-w03-brisk-1",
+            "minutes": 23,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 2×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-2",
+          "key": "n-w03-brisk-2",
+          "kind": "walk",
+          "title": "Brisk walk 2×5",
+          "minutes": 23,
+          "snapshot": {
+            "key": "n-w03-brisk-2",
+            "minutes": 23,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 2×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-3",
+          "key": "n-w03-brisk-3",
+          "kind": "walk",
+          "title": "Brisk walk 3×5",
+          "minutes": 31,
+          "snapshot": {
+            "key": "n-w03-brisk-3",
+            "minutes": 31,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 3×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 2,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-4",
+          "key": "n-w03-brisk-4",
+          "kind": "walk",
+          "title": "Brisk walk 3×5",
+          "minutes": 31,
+          "snapshot": {
+            "key": "n-w03-brisk-4",
+            "minutes": 31,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 3×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 2,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-walk-1",
+          "key": "n-w03-walk-1",
+          "kind": "walk",
+          "title": "Easy walk",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-walk-1",
+            "minutes": 20,
+            "spec": {
+              "kind": "walk",
+              "title": "Easy walk",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 1200,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      },
+                      "cue": "Easy enough to talk in full sentences."
+                    }
+                  ]
+                }
+              ],
+              "why": "An easy walk between the brisk days, to keep moving without strain."
+            }
+          }
+        },
+        {
+          "from": "n-w03-walk-2",
+          "key": "n-w03-walk-2",
+          "kind": "walk",
+          "title": "Easy walk",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-walk-2",
+            "minutes": 20,
+            "spec": {
+              "kind": "walk",
+              "title": "Easy walk",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 1200,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      },
+                      "cue": "Easy enough to talk in full sentences."
+                    }
+                  ]
+                }
+              ],
+              "why": "An easy walk between the brisk days, to keep moving without strain."
+            }
+          }
+        },
+        {
+          "from": "n-w03-str-a",
+          "key": "n-w03-str-a",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 25,
+          "snapshot": {
+            "key": "n-w03-str-a",
+            "minutes": 25,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength A",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 90
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "tempo-squat",
+                      "name": "Tempo squat",
+                      "sets": 1,
+                      "reps": "12–25",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Three seconds down, then stand."
+                    },
+                    {
+                      "variant": "split-squat",
+                      "name": "Split squat",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Back foot up on the sofa."
+                    },
+                    {
+                      "variant": "leg-curl",
+                      "name": "Leg curl",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Heels on a towel on a hard floor; hips up, pull your heels in."
+                    },
+                    {
+                      "variant": "push-up",
+                      "name": "Push-up",
+                      "sets": 1,
+                      "reps": "6–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Once 15 comes easily, raise your feet."
+                    },
+                    {
+                      "variant": "towel-row",
+                      "name": "Towel row",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Towel round the handle of a shut door that opens away from you; lean back and pull."
+                    },
+                    {
+                      "variant": "calf-raise",
+                      "name": "Calf raise",
+                      "sets": 1,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "One leg on a step edge; full stretch at the bottom."
+                    },
+                    {
+                      "variant": "hollow-hold",
+                      "name": "Hollow hold",
+                      "sets": 2,
+                      "reps": "20–40 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Lower back pressed into the floor."
+                    }
+                  ]
+                }
+              ],
+              "why": "Bodyweight only, to relearn the moves: stop each set with 4–5 reps still in you."
+            }
+          }
+        },
+        {
+          "from": "n-w03-str-b",
+          "key": "n-w03-str-b",
+          "kind": "strength",
+          "title": "Strength B",
+          "minutes": 25,
+          "snapshot": {
+            "key": "n-w03-str-b",
+            "minutes": 25,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength B",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "worlds-greatest-stretch",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "torso-twist",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "one-leg-deadlift",
+                      "name": "One-leg deadlift",
+                      "sets": 1,
+                      "reps": "10–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Holding nothing; tip forward on one leg, back flat, slowly."
+                    },
+                    {
+                      "variant": "reverse-lunge",
+                      "name": "Reverse lunge",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Step back and lower your knee towards the floor."
+                    },
+                    {
+                      "variant": "towel-row",
+                      "name": "Towel row",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Towel round the handle of a shut door that opens away from you; lean back and pull."
+                    },
+                    {
+                      "variant": "pike-push-up",
+                      "name": "Pike push-up",
+                      "sets": 1,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Hips high, head lowering between your hands."
+                    },
+                    {
+                      "variant": "hip-thrust",
+                      "name": "Hip thrust",
+                      "sets": 1,
+                      "reps": "10–20",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Shoulders on the sofa, one foot down; squeeze at the top."
+                    },
+                    {
+                      "variant": "side-plank",
+                      "name": "Side plank",
+                      "sets": 2,
+                      "reps": "20–45 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Straight line from head to heels."
+                    }
+                  ]
+                }
+              ],
+              "why": "Bodyweight only, to relearn the moves: stop each set with 4–5 reps still in you."
+            }
+          }
+        },
+        {
+          "from": "n-w09-easy-1",
+          "key": "n-w09-easy-1",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-easy-1",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "Brisk or uphill; you can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Steady effort you could talk through. It builds the base the harder sessions stand on."
+            }
+          }
+        },
+        {
+          "from": "n-w09-easy-2",
+          "key": "n-w09-easy-2",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-easy-2",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "Brisk or uphill; you can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Steady effort you could talk through. It builds the base the harder sessions stand on."
+            }
+          }
+        },
+        {
+          "from": "n-w09-int",
+          "key": "n-w09-int",
+          "kind": "intervals",
+          "title": "4×4 intervals",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-int",
+            "minutes": 40,
+            "spec": {
+              "kind": "intervals",
+              "title": "4×4 intervals",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 600,
+                  "zone": {
+                    "type": "hr",
+                    "low": 60,
+                    "high": 70
+                  },
+                  "cue": "Build up gradually. No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 3,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Hard pace",
+                      "seconds": 240,
+                      "zone": {
+                        "type": "hr",
+                        "low": 85,
+                        "high": 92
+                      },
+                      "cue": "No heart rate? Go by feel: hard to very hard."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy pace",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "hr",
+                        "low": 65,
+                        "high": 75
+                      },
+                      "cue": "No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Hard pace",
+                      "seconds": 240,
+                      "zone": {
+                        "type": "hr",
+                        "low": 85,
+                        "high": 92
+                      },
+                      "cue": "No heart rate? Go by feel: hard to very hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Four 4-minute spells, a little below full effort while you get used to them."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-a",
+          "key": "n-w09-str-a",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 50,
+          "snapshot": {
+            "key": "n-w09-str-a",
+            "minutes": 50,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength A",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 90
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "goblet-squat-db",
+                      "name": "Goblet squat",
+                      "sets": 3,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "One dumbbell held at your chest; sit down between your heels."
+                    },
+                    {
+                      "variant": "split-squat-db",
+                      "name": "Split squat",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Back foot up on the sofa, a dumbbell in each hand."
+                    },
+                    {
+                      "variant": "leg-curl",
+                      "name": "Leg curl",
+                      "sets": 3,
+                      "reps": "8–15",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Heels on a towel on a hard floor; hips up, pull your heels in."
+                    },
+                    {
+                      "variant": "push-up",
+                      "name": "Push-up",
+                      "sets": 2,
+                      "reps": "6–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Once 15 comes easily, raise your feet."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "calf-raise-db",
+                      "name": "Calf raise",
+                      "sets": 3,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "One leg on a step edge, a dumbbell in the same hand."
+                    },
+                    {
+                      "variant": "hollow-hold",
+                      "name": "Hollow hold",
+                      "sets": 2,
+                      "reps": "20–40 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Lower back pressed into the floor."
+                    }
+                  ]
+                }
+              ],
+              "why": "Full-body strength, legs first: stop each set with 2 reps still in you. When every set reaches the top of its range, go heavier or harder next time."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-b",
+          "key": "n-w09-str-b",
+          "kind": "strength",
+          "title": "Strength B",
+          "minutes": 45,
+          "snapshot": {
+            "key": "n-w09-str-b",
+            "minutes": 45,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength B",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "worlds-greatest-stretch",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "torso-twist",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "romanian-deadlift-db",
+                      "name": "Romanian deadlift",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hinge at the hips, knees soft, back flat."
+                    },
+                    {
+                      "variant": "reverse-lunge-db",
+                      "name": "Reverse lunge",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "A dumbbell in each hand; step back, knee to the floor."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "overhead-press-db",
+                      "name": "Overhead press",
+                      "sets": 2,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Standing, ribs down; press straight up."
+                    },
+                    {
+                      "variant": "hip-thrust-db",
+                      "name": "Hip thrust",
+                      "sets": 3,
+                      "reps": "10–20",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Shoulders on the sofa, one foot down, a dumbbell on that hip."
+                    },
+                    {
+                      "variant": "side-plank",
+                      "name": "Side plank",
+                      "sets": 2,
+                      "reps": "20–45 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Straight line from head to heels."
+                    }
+                  ]
+                }
+              ],
+              "why": "Full-body strength, legs first: stop each set with 2 reps still in you. When every set reaches the top of its range, go heavier or harder next time."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-c",
+          "key": "n-w09-str-c",
+          "kind": "strength",
+          "title": "Strength C",
+          "minutes": 50,
+          "snapshot": {
+            "key": "n-w09-str-c",
+            "minutes": 50,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength C",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "ankle-bounces",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "dumbbell-swing",
+                      "name": "Dumbbell swing",
+                      "sets": 3,
+                      "reps": "12–20",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hold one end; snap your hips forward."
+                    },
+                    {
+                      "variant": "step-up",
+                      "name": "Step-up",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "A sturdy knee-height step, or two stairs up."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "floor-press-db",
+                      "name": "Floor press",
+                      "sets": 2,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Lying on the floor; elbows touch down each rep."
+                    },
+                    {
+                      "variant": "heels-up-squat-db",
+                      "name": "Heels-up squat",
+                      "sets": 3,
+                      "reps": "12–20",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Heels on a book, a dumbbell at your chest."
+                    },
+                    {
+                      "variant": "calf-raise-db",
+                      "name": "Calf raise",
+                      "sets": 3,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "One leg on a step edge, a dumbbell in the same hand."
+                    }
+                  ]
+                }
+              ],
+              "why": "Full-body strength, legs first: stop each set with 2 reps still in you. When every set reaches the top of its range, go heavier or harder next time."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "apply-easy",
+      "level": "easy",
+      "eased": [
+        {
+          "from": "n-w03-brisk-1",
+          "key": "n-w03-brisk-1",
+          "kind": "walk",
+          "title": "Brisk walk 2×5",
+          "minutes": 23,
+          "snapshot": {
+            "key": "n-w03-brisk-1",
+            "minutes": 23,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 2×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-2",
+          "key": "n-w03-brisk-2",
+          "kind": "walk",
+          "title": "Brisk walk 2×5",
+          "minutes": 23,
+          "snapshot": {
+            "key": "n-w03-brisk-2",
+            "minutes": 23,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 2×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-3",
+          "key": "n-w03-brisk-3",
+          "kind": "walk",
+          "title": "Brisk walk 3×5",
+          "minutes": 31,
+          "snapshot": {
+            "key": "n-w03-brisk-3",
+            "minutes": 31,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 3×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 2,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-4",
+          "key": "n-w03-brisk-4",
+          "kind": "walk",
+          "title": "Brisk walk 3×5",
+          "minutes": 31,
+          "snapshot": {
+            "key": "n-w03-brisk-4",
+            "minutes": 31,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 3×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 2,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-walk-1",
+          "key": "n-w03-walk-1",
+          "kind": "walk",
+          "title": "Easy walk",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-walk-1",
+            "minutes": 20,
+            "spec": {
+              "kind": "walk",
+              "title": "Easy walk",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 1200,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      },
+                      "cue": "Easy enough to talk in full sentences."
+                    }
+                  ]
+                }
+              ],
+              "why": "An easy walk between the brisk days, to keep moving without strain."
+            }
+          }
+        },
+        {
+          "from": "n-w03-walk-2",
+          "key": "n-w03-walk-2",
+          "kind": "walk",
+          "title": "Easy walk",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-walk-2",
+            "minutes": 20,
+            "spec": {
+              "kind": "walk",
+              "title": "Easy walk",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 1200,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      },
+                      "cue": "Easy enough to talk in full sentences."
+                    }
+                  ]
+                }
+              ],
+              "why": "An easy walk between the brisk days, to keep moving without strain."
+            }
+          }
+        },
+        {
+          "from": "n-w03-str-a",
+          "key": "n-w03-str-a",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 25,
+          "snapshot": {
+            "key": "n-w03-str-a",
+            "minutes": 25,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength A",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 90
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "tempo-squat",
+                      "name": "Tempo squat",
+                      "sets": 1,
+                      "reps": "12–25",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Three seconds down, then stand."
+                    },
+                    {
+                      "variant": "split-squat",
+                      "name": "Split squat",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Back foot up on the sofa."
+                    },
+                    {
+                      "variant": "leg-curl",
+                      "name": "Leg curl",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Heels on a towel on a hard floor; hips up, pull your heels in."
+                    },
+                    {
+                      "variant": "push-up",
+                      "name": "Push-up",
+                      "sets": 1,
+                      "reps": "6–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Once 15 comes easily, raise your feet."
+                    },
+                    {
+                      "variant": "towel-row",
+                      "name": "Towel row",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Towel round the handle of a shut door that opens away from you; lean back and pull."
+                    },
+                    {
+                      "variant": "calf-raise",
+                      "name": "Calf raise",
+                      "sets": 1,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "One leg on a step edge; full stretch at the bottom."
+                    },
+                    {
+                      "variant": "hollow-hold",
+                      "name": "Hollow hold",
+                      "sets": 2,
+                      "reps": "20–40 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Lower back pressed into the floor."
+                    }
+                  ]
+                }
+              ],
+              "why": "Bodyweight only, to relearn the moves: stop each set with 4–5 reps still in you."
+            }
+          }
+        },
+        {
+          "from": "n-w03-str-b",
+          "key": "n-w03-str-b",
+          "kind": "strength",
+          "title": "Strength B",
+          "minutes": 25,
+          "snapshot": {
+            "key": "n-w03-str-b",
+            "minutes": 25,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength B",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "worlds-greatest-stretch",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "torso-twist",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "one-leg-deadlift",
+                      "name": "One-leg deadlift",
+                      "sets": 1,
+                      "reps": "10–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Holding nothing; tip forward on one leg, back flat, slowly."
+                    },
+                    {
+                      "variant": "reverse-lunge",
+                      "name": "Reverse lunge",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Step back and lower your knee towards the floor."
+                    },
+                    {
+                      "variant": "towel-row",
+                      "name": "Towel row",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Towel round the handle of a shut door that opens away from you; lean back and pull."
+                    },
+                    {
+                      "variant": "pike-push-up",
+                      "name": "Pike push-up",
+                      "sets": 1,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Hips high, head lowering between your hands."
+                    },
+                    {
+                      "variant": "hip-thrust",
+                      "name": "Hip thrust",
+                      "sets": 1,
+                      "reps": "10–20",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Shoulders on the sofa, one foot down; squeeze at the top."
+                    },
+                    {
+                      "variant": "side-plank",
+                      "name": "Side plank",
+                      "sets": 2,
+                      "reps": "20–45 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 5
+                      },
+                      "cue": "Straight line from head to heels."
+                    }
+                  ]
+                }
+              ],
+              "why": "Bodyweight only, to relearn the moves: stop each set with 4–5 reps still in you."
+            }
+          }
+        },
+        {
+          "from": "n-w09-easy-1",
+          "key": "n-w09-easy-1",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-easy-1",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "Brisk or uphill; you can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Steady effort you could talk through. It builds the base the harder sessions stand on."
+            }
+          }
+        },
+        {
+          "from": "n-w09-easy-2",
+          "key": "n-w09-easy-2",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-easy-2",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "Brisk or uphill; you can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Steady effort you could talk through. It builds the base the harder sessions stand on."
+            }
+          }
+        },
+        {
+          "from": "n-w09-int",
+          "key": "n-w09-int~easy",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-int~easy",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "You can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Your body hasn't fully recovered overnight, so today's hard spells become steady work of the same length."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-a",
+          "key": "n-w09-str-a",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 50,
+          "snapshot": {
+            "key": "n-w09-str-a",
+            "minutes": 50,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength A",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 90
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "goblet-squat-db",
+                      "name": "Goblet squat",
+                      "sets": 3,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "One dumbbell held at your chest; sit down between your heels."
+                    },
+                    {
+                      "variant": "split-squat-db",
+                      "name": "Split squat",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Back foot up on the sofa, a dumbbell in each hand."
+                    },
+                    {
+                      "variant": "leg-curl",
+                      "name": "Leg curl",
+                      "sets": 3,
+                      "reps": "8–15",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Heels on a towel on a hard floor; hips up, pull your heels in."
+                    },
+                    {
+                      "variant": "push-up",
+                      "name": "Push-up",
+                      "sets": 2,
+                      "reps": "6–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Once 15 comes easily, raise your feet."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "calf-raise-db",
+                      "name": "Calf raise",
+                      "sets": 3,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "One leg on a step edge, a dumbbell in the same hand."
+                    },
+                    {
+                      "variant": "hollow-hold",
+                      "name": "Hollow hold",
+                      "sets": 2,
+                      "reps": "20–40 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Lower back pressed into the floor."
+                    }
+                  ]
+                }
+              ],
+              "why": "Full-body strength, legs first: stop each set with 2 reps still in you. When every set reaches the top of its range, go heavier or harder next time."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-b",
+          "key": "n-w09-str-b",
+          "kind": "strength",
+          "title": "Strength B",
+          "minutes": 45,
+          "snapshot": {
+            "key": "n-w09-str-b",
+            "minutes": 45,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength B",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "worlds-greatest-stretch",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "torso-twist",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "romanian-deadlift-db",
+                      "name": "Romanian deadlift",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hinge at the hips, knees soft, back flat."
+                    },
+                    {
+                      "variant": "reverse-lunge-db",
+                      "name": "Reverse lunge",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "A dumbbell in each hand; step back, knee to the floor."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "overhead-press-db",
+                      "name": "Overhead press",
+                      "sets": 2,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Standing, ribs down; press straight up."
+                    },
+                    {
+                      "variant": "hip-thrust-db",
+                      "name": "Hip thrust",
+                      "sets": 3,
+                      "reps": "10–20",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Shoulders on the sofa, one foot down, a dumbbell on that hip."
+                    },
+                    {
+                      "variant": "side-plank",
+                      "name": "Side plank",
+                      "sets": 2,
+                      "reps": "20–45 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Straight line from head to heels."
+                    }
+                  ]
+                }
+              ],
+              "why": "Full-body strength, legs first: stop each set with 2 reps still in you. When every set reaches the top of its range, go heavier or harder next time."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-c",
+          "key": "n-w09-str-c",
+          "kind": "strength",
+          "title": "Strength C",
+          "minutes": 50,
+          "snapshot": {
+            "key": "n-w09-str-c",
+            "minutes": 50,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength C",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "ankle-bounces",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "dumbbell-swing",
+                      "name": "Dumbbell swing",
+                      "sets": 3,
+                      "reps": "12–20",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hold one end; snap your hips forward."
+                    },
+                    {
+                      "variant": "step-up",
+                      "name": "Step-up",
+                      "sets": 3,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "A sturdy knee-height step, or two stairs up."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "floor-press-db",
+                      "name": "Floor press",
+                      "sets": 2,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Lying on the floor; elbows touch down each rep."
+                    },
+                    {
+                      "variant": "heels-up-squat-db",
+                      "name": "Heels-up squat",
+                      "sets": 3,
+                      "reps": "12–20",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "Heels on a book, a dumbbell at your chest."
+                    },
+                    {
+                      "variant": "calf-raise-db",
+                      "name": "Calf raise",
+                      "sets": 3,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 2,
+                        "high": 2
+                      },
+                      "cue": "One leg on a step edge, a dumbbell in the same hand."
+                    }
+                  ]
+                }
+              ],
+              "why": "Full-body strength, legs first: stop each set with 2 reps still in you. When every set reaches the top of its range, go heavier or harder next time."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "apply-rest",
+      "level": "rest",
+      "eased": [
+        {
+          "from": "n-w03-brisk-1",
+          "key": "n-w03-brisk-1",
+          "kind": "walk",
+          "title": "Brisk walk 2×5",
+          "minutes": 23,
+          "snapshot": {
+            "key": "n-w03-brisk-1",
+            "minutes": 23,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 2×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-2",
+          "key": "n-w03-brisk-2",
+          "kind": "walk",
+          "title": "Brisk walk 2×5",
+          "minutes": 23,
+          "snapshot": {
+            "key": "n-w03-brisk-2",
+            "minutes": 23,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 2×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-3",
+          "key": "n-w03-brisk-3",
+          "kind": "walk",
+          "title": "Brisk walk 3×5",
+          "minutes": 31,
+          "snapshot": {
+            "key": "n-w03-brisk-3",
+            "minutes": 31,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 3×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 2,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-brisk-4",
+          "key": "n-w03-brisk-4",
+          "kind": "walk",
+          "title": "Brisk walk 3×5",
+          "minutes": 31,
+          "snapshot": {
+            "key": "n-w03-brisk-4",
+            "minutes": 31,
+            "spec": {
+              "kind": "walk",
+              "title": "Brisk walk 3×5",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  }
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 2,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    },
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 180,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Brisk walk",
+                      "seconds": 300,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 12,
+                        "high": 14
+                      },
+                      "cue": "Or stairs. Breathing harder, still able to talk."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down walk",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 6,
+                    "high": 10
+                  }
+                }
+              ],
+              "why": "Short brisk spells with easy walking between: the first time the plan asks you to push a little."
+            }
+          }
+        },
+        {
+          "from": "n-w03-walk-1",
+          "key": "n-w03-walk-1",
+          "kind": "walk",
+          "title": "Easy walk",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-walk-1",
+            "minutes": 20,
+            "spec": {
+              "kind": "walk",
+              "title": "Easy walk",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 1200,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      },
+                      "cue": "Easy enough to talk in full sentences."
+                    }
+                  ]
+                }
+              ],
+              "why": "An easy walk between the brisk days, to keep moving without strain."
+            }
+          }
+        },
+        {
+          "from": "n-w03-walk-2",
+          "key": "n-w03-walk-2",
+          "kind": "walk",
+          "title": "Easy walk",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-walk-2",
+            "minutes": 20,
+            "spec": {
+              "kind": "walk",
+              "title": "Easy walk",
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Easy walk",
+                      "seconds": 1200,
+                      "zone": {
+                        "type": "rpe",
+                        "low": 6,
+                        "high": 11
+                      },
+                      "cue": "Easy enough to talk in full sentences."
+                    }
+                  ]
+                }
+              ],
+              "why": "An easy walk between the brisk days, to keep moving without strain."
+            }
+          }
+        },
+        {
+          "from": "n-w03-str-a",
+          "key": "n-w03-str-a~rest",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-str-a~rest",
+            "minutes": 20,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength A",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 90
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "tempo-squat",
+                      "name": "Tempo squat",
+                      "sets": 1,
+                      "reps": "12–25",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Three seconds down, then stand."
+                    },
+                    {
+                      "variant": "split-squat",
+                      "name": "Split squat",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Back foot up on the sofa."
+                    },
+                    {
+                      "variant": "leg-curl",
+                      "name": "Leg curl",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Heels on a towel on a hard floor; hips up, pull your heels in."
+                    },
+                    {
+                      "variant": "push-up",
+                      "name": "Push-up",
+                      "sets": 1,
+                      "reps": "6–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Once 15 comes easily, raise your feet."
+                    },
+                    {
+                      "variant": "towel-row",
+                      "name": "Towel row",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Towel round the handle of a shut door that opens away from you; lean back and pull."
+                    },
+                    {
+                      "variant": "calf-raise",
+                      "name": "Calf raise",
+                      "sets": 1,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "One leg on a step edge; full stretch at the bottom."
+                    },
+                    {
+                      "variant": "hollow-hold",
+                      "name": "Hollow hold",
+                      "sets": 1,
+                      "reps": "20–40 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Lower back pressed into the floor."
+                    }
+                  ]
+                }
+              ],
+              "why": "Your body hasn't recovered overnight, so today is lighter: one set fewer of each move, and stop each set with 2 more reps in you."
+            }
+          }
+        },
+        {
+          "from": "n-w03-str-b",
+          "key": "n-w03-str-b~rest",
+          "kind": "strength",
+          "title": "Strength B",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w03-str-b~rest",
+            "minutes": 20,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength B",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "worlds-greatest-stretch",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "torso-twist",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "one-leg-deadlift",
+                      "name": "One-leg deadlift",
+                      "sets": 1,
+                      "reps": "10–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Holding nothing; tip forward on one leg, back flat, slowly."
+                    },
+                    {
+                      "variant": "reverse-lunge",
+                      "name": "Reverse lunge",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Step back and lower your knee towards the floor."
+                    },
+                    {
+                      "variant": "towel-row",
+                      "name": "Towel row",
+                      "sets": 1,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Towel round the handle of a shut door that opens away from you; lean back and pull."
+                    },
+                    {
+                      "variant": "pike-push-up",
+                      "name": "Pike push-up",
+                      "sets": 1,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Hips high, head lowering between your hands."
+                    },
+                    {
+                      "variant": "hip-thrust",
+                      "name": "Hip thrust",
+                      "sets": 1,
+                      "reps": "10–20",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Shoulders on the sofa, one foot down; squeeze at the top."
+                    },
+                    {
+                      "variant": "side-plank",
+                      "name": "Side plank",
+                      "sets": 1,
+                      "reps": "20–45 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 5,
+                        "high": 5
+                      },
+                      "cue": "Straight line from head to heels."
+                    }
+                  ]
+                }
+              ],
+              "why": "Your body hasn't recovered overnight, so today is lighter: one set fewer of each move, and stop each set with 2 more reps in you."
+            }
+          }
+        },
+        {
+          "from": "n-w09-easy-1",
+          "key": "n-w09-easy-1",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-easy-1",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "Brisk or uphill; you can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Steady effort you could talk through. It builds the base the harder sessions stand on."
+            }
+          }
+        },
+        {
+          "from": "n-w09-easy-2",
+          "key": "n-w09-easy-2",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 40,
+          "snapshot": {
+            "key": "n-w09-easy-2",
+            "minutes": 40,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "brisk-walk",
+                      "name": "Steady pace",
+                      "seconds": 1800,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "Brisk or uphill; you can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Steady effort you could talk through. It builds the base the harder sessions stand on."
+            }
+          }
+        },
+        {
+          "from": "n-w09-int",
+          "key": "n-w09-int~rest",
+          "kind": "easy",
+          "title": "Steady cardio",
+          "minutes": 20,
+          "snapshot": {
+            "key": "n-w09-int~rest",
+            "minutes": 20,
+            "spec": {
+              "kind": "easy",
+              "title": "Steady cardio",
+              "warmup": [
+                {
+                  "variant": "walk",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: very light to light."
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "name": "Steady pace",
+                      "seconds": 600,
+                      "zone": {
+                        "type": "hr",
+                        "low": 60,
+                        "high": 70
+                      },
+                      "cue": "You can still talk in full sentences. No heart rate? Go by feel: light to somewhat hard."
+                    }
+                  ]
+                }
+              ],
+              "cooldown": [
+                {
+                  "variant": "walk",
+                  "name": "Cool-down",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "hr",
+                    "low": 50,
+                    "high": 60
+                  },
+                  "cue": "No heart rate? Go by feel: extremely light to very light."
+                }
+              ],
+              "why": "Your body hasn't recovered overnight, so today's hard spells become 20 steady minutes. Rest instead if you would rather."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-a",
+          "key": "n-w09-str-a~rest",
+          "kind": "strength",
+          "title": "Strength A",
+          "minutes": 35,
+          "snapshot": {
+            "key": "n-w09-str-a~rest",
+            "minutes": 35,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength A",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 90
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "goblet-squat-db",
+                      "name": "Goblet squat",
+                      "sets": 2,
+                      "reps": "8–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "One dumbbell held at your chest; sit down between your heels."
+                    },
+                    {
+                      "variant": "split-squat-db",
+                      "name": "Split squat",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Back foot up on the sofa, a dumbbell in each hand."
+                    },
+                    {
+                      "variant": "leg-curl",
+                      "name": "Leg curl",
+                      "sets": 2,
+                      "reps": "8–15",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Heels on a towel on a hard floor; hips up, pull your heels in."
+                    },
+                    {
+                      "variant": "push-up",
+                      "name": "Push-up",
+                      "sets": 1,
+                      "reps": "6–15",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Once 15 comes easily, raise your feet."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "calf-raise-db",
+                      "name": "Calf raise",
+                      "sets": 2,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "One leg on a step edge, a dumbbell in the same hand."
+                    },
+                    {
+                      "variant": "hollow-hold",
+                      "name": "Hollow hold",
+                      "sets": 1,
+                      "reps": "20–40 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Lower back pressed into the floor."
+                    }
+                  ]
+                }
+              ],
+              "why": "Your body hasn't recovered overnight, so today is lighter: one set fewer of each move, and stop each set with 2 more reps in you."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-b",
+          "key": "n-w09-str-b~rest",
+          "kind": "strength",
+          "title": "Strength B",
+          "minutes": 30,
+          "snapshot": {
+            "key": "n-w09-str-b~rest",
+            "minutes": 30,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength B",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "hip-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "worlds-greatest-stretch",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "torso-twist",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "romanian-deadlift-db",
+                      "name": "Romanian deadlift",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Hinge at the hips, knees soft, back flat."
+                    },
+                    {
+                      "variant": "reverse-lunge-db",
+                      "name": "Reverse lunge",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "A dumbbell in each hand; step back, knee to the floor."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "overhead-press-db",
+                      "name": "Overhead press",
+                      "sets": 1,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Standing, ribs down; press straight up."
+                    },
+                    {
+                      "variant": "hip-thrust-db",
+                      "name": "Hip thrust",
+                      "sets": 2,
+                      "reps": "10–20",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Shoulders on the sofa, one foot down, a dumbbell on that hip."
+                    },
+                    {
+                      "variant": "side-plank",
+                      "name": "Side plank",
+                      "sets": 1,
+                      "reps": "20–45 s",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Straight line from head to heels."
+                    }
+                  ]
+                }
+              ],
+              "why": "Your body hasn't recovered overnight, so today is lighter: one set fewer of each move, and stop each set with 2 more reps in you."
+            }
+          }
+        },
+        {
+          "from": "n-w09-str-c",
+          "key": "n-w09-str-c~rest",
+          "kind": "strength",
+          "title": "Strength C",
+          "minutes": 35,
+          "snapshot": {
+            "key": "n-w09-str-c~rest",
+            "minutes": 35,
+            "spec": {
+              "kind": "strength",
+              "title": "Strength C",
+              "warmup": [
+                {
+                  "variant": "warm-up",
+                  "name": "Warm-up",
+                  "seconds": 300,
+                  "zone": {
+                    "type": "rpe",
+                    "low": 9,
+                    "high": 11
+                  },
+                  "cue": "Follow each move as it comes up; easy at first, then bigger.",
+                  "moves": [
+                    {
+                      "id": "march",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "ankle-bounces",
+                      "seconds": 30
+                    },
+                    {
+                      "id": "leg-swings",
+                      "seconds": 60
+                    },
+                    {
+                      "id": "inchworm",
+                      "seconds": 75
+                    },
+                    {
+                      "id": "arm-circles",
+                      "seconds": 45
+                    },
+                    {
+                      "id": "shoulder-rolls",
+                      "seconds": 45
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "rounds": 1,
+                  "steps": [
+                    {
+                      "variant": "dumbbell-swing",
+                      "name": "Dumbbell swing",
+                      "sets": 2,
+                      "reps": "12–20",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Hold one end; snap your hips forward."
+                    },
+                    {
+                      "variant": "step-up",
+                      "name": "Step-up",
+                      "sets": 2,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "A sturdy knee-height step, or two stairs up."
+                    },
+                    {
+                      "variant": "one-arm-row",
+                      "name": "One-arm row",
+                      "sets": 1,
+                      "reps": "8–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Hand and knee on the sofa; pull to your hip."
+                    },
+                    {
+                      "variant": "floor-press-db",
+                      "name": "Floor press",
+                      "sets": 1,
+                      "reps": "6–12",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Lying on the floor; elbows touch down each rep."
+                    },
+                    {
+                      "variant": "heels-up-squat-db",
+                      "name": "Heels-up squat",
+                      "sets": 2,
+                      "reps": "12–20",
+                      "restSec": 120,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "Heels on a book, a dumbbell at your chest."
+                    },
+                    {
+                      "variant": "calf-raise-db",
+                      "name": "Calf raise",
+                      "sets": 2,
+                      "reps": "10–25",
+                      "restSec": 60,
+                      "zone": {
+                        "type": "rir",
+                        "low": 4,
+                        "high": 4
+                      },
+                      "cue": "One leg on a step edge, a dumbbell in the same hand."
+                    }
+                  ]
+                }
+              ],
+              "why": "Your body hasn't recovered overnight, so today is lighter: one set fewer of each move, and stop each set with 2 more reps in you."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
