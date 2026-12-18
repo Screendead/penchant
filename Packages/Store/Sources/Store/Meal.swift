@@ -1,0 +1,126 @@
+import Foundation
+
+// `meals`, ported from lib/train/food/meal.dart, nutrients.dart and counts.dart. File envelope under the journal key.
+
+/// `numberOut`: a whole double written as an integer.
+func numberOut(_ v: Double) -> JSONValue {
+    v == v.rounded() && abs(v) < 9.2e18 ? .int(Int64(v)) : .double(v)
+}
+
+public enum Nutrient: String, CaseIterable, Sendable {
+    case kcal, proteinG, carbG, sugarG, fatG, satFatG, monoFatG, polyFatG, transFatG, omega3G, fibreG, saltG, alcoholG
+    case cholesterolMg, caffeineMg, vitAUg, vitCMg, vitDUg, vitEMg, vitKUg, b1Mg, b2Mg, b3Mg, b5Mg, b6Mg, b7Ug, folateUg
+    case b12Ug, calciumMg, ironMg, magnesiumMg, phosphorusMg, potassiumMg, zincMg, copperMg, manganeseMg, seleniumUg
+    case iodineUg, chlorideMg
+}
+
+/// Amounts of nutrients; one that is absent is not known, never 0.
+public struct Nutrients: Equatable, Sendable {
+    public var values: [Nutrient: Double]
+
+    /// `Nutrients.fromJson`: whatever will not read is not known.
+    static func read(_ v: JSONValue?) -> Nutrients {
+        let m = CoachRead.map(v)
+        var out = [Nutrient: Double]()
+        for n in Nutrient.allCases {
+            if let x = m[n.rawValue]?.number, x.isFinite, x >= 0 { out[n] = x }
+        }
+        return Nutrients(values: out)
+    }
+
+    var json: JSONObject {
+        JSONObject(entries: Nutrient.allCases.compactMap { n in values[n].map { (n.rawValue, numberOut($0)) } })
+    }
+}
+
+public enum AmountUnit: String, Sendable { case g, ml, serving, pack }
+
+/// What an eaten item counted as on a habit's entry.
+public struct ItemCount: Equatable, Sendable {
+    public var habit: String
+    public var amount: Double
+    public var entry: String
+
+    static func read(_ v: JSONValue) -> ItemCount? {
+        let m = CoachRead.map(v)
+        guard let habit = CoachRead.text(m["habit"], 128), let a = m["amount"]?.number, a.isFinite, a > 0, a <= 100_000,
+            let entry = CoachRead.text(m["entry"], 200)
+        else { return nil }
+        let r = (a * 100).rounded() / 100
+        return ItemCount(habit: habit, amount: min(max(r, 0.01), 100_000), entry: entry)
+    }
+
+    var json: JSONObject { JSONObject(["habit": .string(habit), "amount": numberOut(amount), "entry": .string(entry)]) }
+}
+
+public struct MealItem: Equatable, Sendable {
+    public var name: String
+    /// From a saved food (`food: true`).
+    public var saved: Bool
+    public var amount: Double
+    public var unit: AmountUnit
+    public var est: Bool
+    public var nutrients: Nutrients
+    public var counts: [ItemCount]?
+    public var guess: Bool
+
+    static func read(_ v: JSONValue) -> MealItem? {
+        let m = CoachRead.map(v)
+        guard let name = CoachRead.text(m["name"], 60), let amount = m["amount"]?.number, amount.isFinite, amount > 0,
+            amount <= 5000, let unit: AmountUnit = CoachRead.named(m["unit"])
+        else { return nil }
+        return MealItem(
+            name: name, saved: m["food"] == .bool(true), amount: amount, unit: unit, est: m["est"] != .bool(false),
+            nutrients: Nutrients.read(m["nutrients"]),
+            counts: m["counts"]?.array != nil ? CoachRead.listOf(m["counts"], max: 12, ItemCount.read) : nil,
+            guess: m["guess"] == .bool(true))
+    }
+
+    var json: JSONObject {
+        var o = JSONObject(["name": .string(name)])
+        if saved { o["food"] = .bool(true) }
+        o["amount"] = numberOut(amount)
+        o["unit"] = .string(unit.rawValue)
+        o["est"] = .bool(est)
+        o["nutrients"] = .object(nutrients.json)
+        if let counts { o["counts"] = .array(counts.map { .object($0.json) }) }
+        if guess { o["guess"] = .bool(true) }
+        return o
+    }
+}
+
+public enum MealVia: String, Sendable { case tap, food }
+
+public struct Meal: Equatable, Sendable {
+    static let keys: Set<String> = ["v", "day", "time", "text", "items", "at", "via"]
+
+    public var day: String
+    /// `HH:mm`, when given.
+    public var time: String?
+    public var text: String
+    public var items: [MealItem]
+    public var atMs: Int64
+    public var via: MealVia?
+    public var rest: JSONObject
+
+    /// `MealEntry.fromJson`: nil without a real day, text and time written.
+    public static func read(_ v: JSONValue) -> Meal? {
+        let m = CoachRead.map(v)
+        guard let day = CoachRead.day(m["day"]), let text = CoachRead.text(m["text"], 300), let at = CoachRead.instant(m["at"])
+        else { return nil }
+        let time = m["time"]?.string.flatMap { $0.wholeMatch(of: /([01][0-9]|2[0-3]):[0-5][0-9]/) != nil ? $0 : nil }
+        return Meal(
+            day: day, time: time, text: text, items: CoachRead.listOf(m["items"], max: 12, MealItem.read), atMs: at,
+            via: CoachRead.named(m["via"]), rest: unknownKeys(m, keys))
+    }
+
+    public var json: JSONObject {
+        var o = JSONObject(["v": .int(1), "day": .string(day)])
+        if let time { o["time"] = .string(time) }
+        o["text"] = .string(text)
+        o["items"] = .array(items.map { .object($0.json) })
+        o["at"] = .int(atMs)
+        if let via { o["via"] = .string(via.rawValue) }
+        return o
+    }
+}

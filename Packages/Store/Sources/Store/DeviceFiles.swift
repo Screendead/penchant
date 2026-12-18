@@ -15,7 +15,7 @@ enum DartDateTime {
     }
 
     nonisolated(unsafe) static let pattern =
-        /([+-]?\d{4,6})-?(\d\d)-?(\d\d)(?:[ T](\d\d)(?::?(\d\d)(?::?(\d\d)(?:[.,](\d+))?)?)?( ?[zZ]| ?([-+])(\d\d)(?::?(\d\d))?)?)?/
+        /([+-]?[0-9]{4,6})-?([0-9][0-9])-?([0-9][0-9])(?:[ T]([0-9][0-9])(?::?([0-9][0-9])(?::?([0-9][0-9])(?:[.,]([0-9]+))?)?)?( ?[zZ]| ?([-+])([0-9][0-9])(?::?([0-9][0-9]))?)?)?/
 
     static func parse(_ s: String, zone: TimeZone) -> Parsed? {
         guard let m = s.wholeMatch(of: pattern) else { return nil }
@@ -116,7 +116,7 @@ public struct WeekCall: Equatable, Sendable {
 
     /// `_parseDay`: a Monday given as `yyyy-MM-dd` that does not roll into another month.
     static func weekStart(_ v: JSONValue?, zone: TimeZone) -> String? {
-        guard let s = v?.string, let m = s.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})/) else { return nil }
+        guard let s = v?.string, let m = s.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/) else { return nil }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = zone
         guard let date = cal.date(from: DateComponents(year: Int(m.1)!, month: Int(m.2)!, day: Int(m.3)!)) else { return nil }

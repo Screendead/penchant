@@ -160,8 +160,9 @@ import Testing
             case ("trainingProfiles", _): written = TrainingProfile.read(object, zone: ReaderVectors.london)?.json
             case ("coachMessages", _): written = CoachMessage.read(.object(object))?.json
             case ("summaries", _): written = HouseholdSummary.read(.object(object))?.json
+            case ("meals", _): written = Meal.read(.object(object))?.json
             default:
-                // Not ported yet: sessions, coach state, meals, dependents and meal plans.
+                // Not ported yet: sessions, coach state, dependents and meal plans.
                 continue
             }
             #expect(written == parsed, "\(e.name): parsed model")

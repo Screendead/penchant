@@ -14,9 +14,10 @@ import Testing
         "coachMessage": { CoachMessage.read($0)?.json },
         "shoppingTicks": { ShoppingTicks.read($0)?.json },
         "householdSummary": { HouseholdSummary.read($0)?.json },
+        "meal": { Meal.read($0)?.json },
     ]
 
-    @Test(arguments: ["trainingProfile", "coachMessage", "shoppingTicks", "householdSummary"])
+    @Test(arguments: ["trainingProfile", "coachMessage", "shoppingTicks", "householdSummary", "meal"])
     func readerTolerance(_ reader: String) throws {
         let read = try #require(Self.readers[reader])
         let cases = try Fixtures.cases("18-reader-tolerance.json").filter { $0["reader"]?.string == reader }
