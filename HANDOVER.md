@@ -113,6 +113,13 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
+**Morning page, 2026-12-18:** https://claude.ai/artifact/1J2Ma5Lt8gGYZ4LLaoPjko (slug
+02607a9b-1125-4d97-8563-12b3e4e89904, `db_list` collection `answers`; builder `tracker-tools/rebuild-6/`). Calls:
+`mood-1` (carried over from the page below; wheel recommended), `screentime-1` (use Screen Time: log threshold
+crossings from the switch build, insights with the new statistics; recommended; the second phone's Ad Hoc builds
+need Jack to request Apple's Family Controls distribution entitlement), `probe-2` (reinstall the fixed probe app for
+the locked key read, haptics and reply-ready time; recommended).
+
 **Open: which mood picker** (`mood-1`), pitched 2026-12-18 on https://claude.ai/artifact/CkTLpSQD1DAbfXBeqKfKt4
 (slug 5f25bdb2-f318-4eca-9c7e-37313f0bed69, `db_list` collection `answers`; builder `tracker-tools/rebuild-5/`). Options:
 the wheel (7 families, then a feeling, then its words; recommended), the live field (nearest words follow the finger),
