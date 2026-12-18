@@ -33,6 +33,12 @@ public struct Nutrients: Equatable, Sendable {
     }
 }
 
+/// counts.dart's `_count`: above 0 to 100000, kept to two places and at least 0.01.
+func countIn(_ v: JSONValue?) -> Double? {
+    guard let a = v?.number, a.isFinite, a > 0, a <= 100_000 else { return nil }
+    return min(max((a * 100).rounded() / 100, 0.01), 100_000)
+}
+
 public enum AmountUnit: String, Sendable { case g, ml, serving, pack }
 
 /// What an eaten item counted as on a habit's entry.
@@ -43,11 +49,10 @@ public struct ItemCount: Equatable, Sendable {
 
     static func read(_ v: JSONValue) -> ItemCount? {
         let m = CoachRead.map(v)
-        guard let habit = CoachRead.text(m["habit"], 128), let a = m["amount"]?.number, a.isFinite, a > 0, a <= 100_000,
+        guard let habit = CoachRead.text(m["habit"], 128), let amount = countIn(m["amount"]),
             let entry = CoachRead.text(m["entry"], 200)
         else { return nil }
-        let r = (a * 100).rounded() / 100
-        return ItemCount(habit: habit, amount: min(max(r, 0.01), 100_000), entry: entry)
+        return ItemCount(habit: habit, amount: amount, entry: entry)
     }
 
     var json: JSONObject { JSONObject(["habit": .string(habit), "amount": numberOut(amount), "entry": .string(entry)]) }

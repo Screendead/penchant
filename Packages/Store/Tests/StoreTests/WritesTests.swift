@@ -184,6 +184,11 @@ final class MemoryDirectory: KeyDirectory, @unchecked Sendable {
         records[uid] = record
         return record
     }
+    func replace(uid: String, _ record: KeyRecord, ifKeyID keyID: String) async throws {
+        if offline { throw KeyDirectoryError.unavailable }
+        guard records[uid]?.keyID == keyID else { throw KeyDirectoryError.changed }
+        records[uid] = record
+    }
 }
 
 @Suite struct KeyResolution {

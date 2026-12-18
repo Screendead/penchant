@@ -37,7 +37,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -quiet
       - name: Package tests
         run: |
+          # A restored cache can bring back the .build of a package that no longer exists.
           for p in Packages/*/; do
+            [ -f "$p/Package.swift" ] || continue
             echo "::group::$p"
             swift test --package-path "$p"
             echo "::endgroup::"

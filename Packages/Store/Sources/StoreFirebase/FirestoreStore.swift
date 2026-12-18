@@ -31,6 +31,59 @@ final class Registration: @unchecked Sendable {
     init(_ r: ListenerRegistration) { registration = r }
 }
 
+/// The streams a store has handed out, so sign-out can end them all. Once closed, a new stream ends at once.
+final class LiveStreams: @unchecked Sendable {
+    private let lock = NSLock()
+    private var closed = false
+    private var finishers: [UUID: @Sendable () -> Void] = [:]
+
+    /// Nil once closed.
+    func add(_ finish: @escaping @Sendable () -> Void) -> UUID? {
+        lock.withLock {
+            guard !closed else { return nil }
+            let id = UUID()
+            finishers[id] = finish
+            return id
+        }
+    }
+
+    func remove(_ id: UUID) { _ = lock.withLock { finishers.removeValue(forKey: id) } }
+
+    var isClosed: Bool { lock.withLock { closed } }
+
+    func close() {
+        let all = lock.withLock {
+            closed = true
+            defer { finishers = [:] }
+            return Array(finishers.values)
+        }
+        for finish in all { finish() }
+    }
+}
+
+public enum SignOutError: Error, Equatable, Sendable {
+    /// The queue did not empty in time: this many changes would be lost. Ask, then sign out with
+    /// `discardUnsynced`.
+    case unsynced(Int)
+}
+
+/// The store has been torn down; make the next one.
+public struct StoreClosed: Error, Equatable, Sendable {}
+
+/// A single answer from whichever of two callbacks comes first.
+final class FirstOf<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Never>?
+    init(_ c: CheckedContinuation<T, Never>) { continuation = c }
+    func resume(_ value: T) {
+        let c = lock.withLock { () -> CheckedContinuation<T, Never>? in
+            defer { continuation = nil }
+            return continuation
+        }
+        c?.resume(returning: value)
+    }
+}
+
 /// The store for one signed-in uid. Made once the journal key is ready and torn down on sign-out before the next
 /// one is made. Every listener is bounded by `ownerID == uid` and stops if Auth's user stops being `uid`, so one
 /// person's rows can never reach another's screen.
@@ -43,6 +96,7 @@ public actor FirestoreStore {
     var waiting: Set<Int64> = []
     var refused: [Refusal] = []
     var observers: [UUID: AsyncStream<SyncState>.Continuation] = [:]
+    nonisolated let streams = LiveStreams()
 
     public init(handles: FirebaseHandles, uid: String, sealer: Sealer, outboxDirectory: URL) throws {
         self.uid = uid
@@ -81,7 +135,12 @@ public actor FirestoreStore {
         let uid = uid
         let sealer = sealer
         nonisolated(unsafe) let auth = auth
+        let streams = streams
         return AsyncStream { continuation in
+            guard let id = streams.add({ continuation.finish() }) else {
+                continuation.finish()
+                return
+            }
             let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 guard auth.currentUser?.uid == uid else {
                     continuation.finish()
@@ -100,7 +159,10 @@ public actor FirestoreStore {
                 continuation.yield(.rows(rows, fromCache: snapshot.metadata.isFromCache))
             }
             let box = Registration(registration)
-            continuation.onTermination = { _ in box.registration.remove() }
+            continuation.onTermination = { _ in
+                box.registration.remove()
+                streams.remove(id)
+            }
         }
     }
 
@@ -112,7 +174,8 @@ public actor FirestoreStore {
     /// Queues `write` and returns once it is durable here: the ledger line on disk and the write in Firestore's
     /// queue. It never waits for the server, so it returns at once offline. A refusal arrives on `sync()`.
     @discardableResult
-    public func apply(_ write: DocumentWrite, action: String) throws -> Receipt {
+    package func apply(_ write: DocumentWrite, action: String) throws -> Receipt {
+        guard !streams.isClosed else { throw StoreClosed() }
         guard CollectionTable.violations(write).isEmpty, owned(write) else { throw WriteRefusal.badShape }
         let line = try outbox.append(write, action: action)
         let doc = db.collection(write.collection.rawValue).document(write.id)
@@ -159,6 +222,7 @@ public actor FirestoreStore {
     /// document is denied). A sealed update or a delete cannot be told apart from here, as in the Flutter app, so
     /// their lines are dropped.
     public func reconcile() async {
+        guard !streams.isClosed else { return }
         let lines = outbox.lines().filter { !waiting.contains($0.sequence) }
         guard !lines.isEmpty else { return }
         do { try await db.waitForPendingWrites() } catch { return }
@@ -206,5 +270,48 @@ public actor FirestoreStore {
     func publish() {
         let s = state
         for c in observers.values { c.yield(s) }
+    }
+
+    // MARK: Sign-out
+
+    /// Sign-out, after the person confirmed. Waits up to `wait` for Firestore's queue; if it has not emptied, throws
+    /// `unsynced` with the ledger's count unless `discardUnsynced`. Then ends every stream, signs out, ends Firestore
+    /// and clears its cache, and deletes the outbox and `deviceFiles` (every sealed device file). The device files
+    /// go even if the cache clear fails. The keychain item stays: only erase removes it. The caller drops this
+    /// store, which releases the key it holds; nothing else here keeps one. Returns whether the cache was cleared.
+    @discardableResult
+    public func signOut(deviceFiles: URL, discardUnsynced: Bool = false, wait: Duration = .seconds(5))
+        async throws(SignOutError) -> Bool
+    {
+        if !discardUnsynced, !streams.isClosed {
+            let drained = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                let first = FirstOf(c)
+                // The async form of waitForPendingWrites ignores cancellation, so it would outlast the timeout.
+                db.waitForPendingWrites { error in first.resume(error == nil) }
+                Task {
+                    try? await Task.sleep(for: wait)
+                    first.resume(false)
+                }
+            }
+            if !drained {
+                let count = outbox.lines().count
+                if count > 0 { throw .unsynced(count) }
+            }
+        }
+        streams.close()
+        for c in observers.values { c.finish() }
+        observers = [:]
+        try? auth.signOut()
+        var cleared = false
+        do {
+            try await db.terminate()
+            try await db.clearPersistence()
+            cleared = true
+        } catch {}
+        try? outbox.erase()
+        try? FileManager.default.removeItem(at: deviceFiles)
+        waiting = []
+        refused = []
+        return cleared
     }
 }

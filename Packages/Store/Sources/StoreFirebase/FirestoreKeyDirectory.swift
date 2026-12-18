@@ -44,6 +44,29 @@ public struct FirestoreKeyDirectory: KeyDirectory, @unchecked Sendable {
         }
     }
 
+    public func replace(uid: String, _ record: KeyRecord, ifKeyID keyID: String) async throws {
+        let doc = ref(uid)
+        let data = FirestoreCoding.data(Writes.keyRecord(uid: uid, record))
+        do {
+            let replaced = try await db.runTransaction { tx, errorPointer -> Any? in
+                do {
+                    let snapshot = try tx.getDocument(doc)
+                    guard snapshot.exists, KeyRecord(FirestoreCoding.document(snapshot))?.keyID == keyID else {
+                        return false
+                    }
+                    tx.setData(data, forDocument: doc)
+                    return true
+                } catch let error as NSError {
+                    errorPointer?.pointee = error
+                    return nil
+                }
+            }
+            guard replaced as? Bool == true else { throw KeyDirectoryError.changed }
+        } catch let e as NSError where Self.unanswered(e) {
+            throw KeyDirectoryError.unavailable
+        }
+    }
+
     /// Offline, timed out, or refused before the account is ready: the Flutter app treats these as "no answer".
     static func unanswered(_ e: NSError) -> Bool {
         guard e.domain == FirestoreErrorDomain else { return false }

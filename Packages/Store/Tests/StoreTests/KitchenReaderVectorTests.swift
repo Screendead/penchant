@@ -37,7 +37,7 @@ import Testing
         try Self.check("22-money-fields.json", "foodBudget", count: 22) { FoodBudget.read($0)?.json }
     }
 
-    /// The profile's own fields as `json` writes them, and the money fields read from `rest` as Dart reads them.
+    /// The profile as `json` writes it, money fields normalised in Dart's place.
     @Test func trainingProfileMoney() throws {
         let cases = try Fixtures.cases("22-money-fields.json").filter { $0["reader"]?.string == "trainingProfileMoney" }
         #expect(cases.count == 9)
@@ -45,10 +45,7 @@ import Testing
             let input = try #require(try JSON.decode(Data(try c.text("inputJson").utf8)).object)
             let parsed = try #require(c["parsed"]?.object)
             let p = try #require(TrainingProfile.read(input, zone: Self.london), "\(c.name)")
-            var own = parsed
-            own["buying"] = nil
-            own["foodBudget"] = nil
-            #expect(p.json == own, "\(c.name): profile")
+            #expect(JSON.encode(p.json) == JSON.encode(parsed), "\(c.name): profile")
             #expect(p.buying.map { JSONValue.string($0.rawValue) } == parsed["buying"], "\(c.name): buying")
             #expect(p.foodBudget.map { JSONValue.object($0.json) } == parsed["foodBudget"], "\(c.name): budget")
         }

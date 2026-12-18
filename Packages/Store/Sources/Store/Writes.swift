@@ -95,8 +95,9 @@ extension Timestamp {
 }
 
 /// Every document write the store makes, in the stored shape the rules accept. Content is sealed here, with the
-/// context the collection table names; nothing else seals a document.
-public enum Writes {
+/// context the collection table names; nothing else seals a document. `package`: outside this package only Actions'
+/// public API can lead to a write.
+package enum Writes {
     static func sealed(_ content: JSONObject, _ c: StoreCollection, _ id: String, _ sealer: Sealer) throws(WriteRefusal)
         -> WriteValue
     {
@@ -113,7 +114,7 @@ public enum Writes {
 
     // MARK: Habits
 
-    public static func createHabit(_ habit: Habit, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
+    package static func createHabit(_ habit: Habit, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
         DocumentWrite(
             collection: .vices, id: habit.id, op: .create,
             fields: [
@@ -125,7 +126,7 @@ public enum Writes {
     }
 
     /// The whole content again, sealed; a legacy habit's plaintext content goes in the same write.
-    public static func updateHabit(_ habit: Habit, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
+    package static func updateHabit(_ habit: Habit, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
         guard !habit.locked else { throw .locked }
         return DocumentWrite(
             collection: .vices, id: habit.id, op: .update,
@@ -133,7 +134,7 @@ public enum Writes {
                 + CollectionTable.rule(.vices).legacyContent.map { ($0, .delete) })
     }
 
-    public static func archiveHabit(id: String, archived: Bool) -> DocumentWrite {
+    package static func archiveHabit(id: String, archived: Bool) -> DocumentWrite {
         DocumentWrite(collection: .vices, id: id, op: .update, fields: [("archived", .value(.bool(archived)))])
     }
 
@@ -141,7 +142,7 @@ public enum Writes {
 
     /// A new entry. The habit must already be on the server: the rules read it, and a batch's other writes are
     /// invisible to that read, so a habit and its first entry never share a batch.
-    public static func createEntry(
+    package static func createEntry(
         id: String, ownerID: String, viceID: String, measure: StoredMeasure, createdAt: Date, content: EntryContent,
         sealer: Sealer
     ) throws(WriteRefusal) -> DocumentWrite {
@@ -161,7 +162,7 @@ public enum Writes {
 
     /// Only what changes is written: an untouched plaintext field may hold a legacy value. New content is the
     /// whole envelope; a legacy entry's plaintext triggers go in the same write.
-    public static func updateEntry(
+    package static func updateEntry(
         id: String, measure: StoredMeasure? = nil, createdAt: Date? = nil, content: EntryContent? = nil,
         sealer: Sealer
     ) throws(WriteRefusal) -> DocumentWrite {
@@ -188,7 +189,7 @@ public enum Writes {
 
     /// The note for `day`. A create where another device already made that day's note is refused by the server;
     /// a replacement changes the envelope alone, since the rules fix `ownerID`, `day` and `createdAt`.
-    public static func setDayNote(
+    package static func setDayNote(
         ownerID: String, day: DayKey, content: JSONObject, replacing: Bool, sealer: Sealer
     ) throws(WriteRefusal) -> DocumentWrite {
         let id = DayNote.id(ownerID: ownerID, day: day)
@@ -206,12 +207,12 @@ public enum Writes {
 
     // MARK: Deletes and the key record
 
-    public static func delete(_ c: StoreCollection, id: String) -> DocumentWrite {
+    package static func delete(_ c: StoreCollection, id: String) -> DocumentWrite {
         DocumentWrite(collection: c, id: id, op: .delete, fields: [])
     }
 
     /// `keys/{uid}`, written whole: created in a transaction, replaced by a new recovery key.
-    public static func keyRecord(uid: String, _ r: KeyRecord, op: WriteOp = .create) -> DocumentWrite {
+    package static func keyRecord(uid: String, _ r: KeyRecord, op: WriteOp = .create) -> DocumentWrite {
         DocumentWrite(
             collection: .keys, id: uid, op: op,
             fields: [

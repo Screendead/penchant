@@ -1,0 +1,782 @@
+{
+  "v": 1,
+  "about": "Cases for every action, run by the phone (stateless and stateful checks, then apply, confirmed) and by the server (stateless only: it compares `stateless`, null meaning the schema passes). `expect` is the phone's outcome: applied, needsConfirm or the first refusal code. Each case starts from `journal`.",
+  "journal": {
+    "person": "uid-1",
+    "now": "2026-12-18T12:00:00Z",
+    "timeZone": "Europe/London",
+    "habits": [
+      {
+        "id": "h-wine",
+        "name": "Wine",
+        "unit": "drink"
+      },
+      {
+        "id": "h-gum",
+        "name": "Gum",
+        "archived": true
+      },
+      {
+        "id": "h-locked",
+        "name": "Secret",
+        "locked": true
+      }
+    ],
+    "entries": [
+      {
+        "id": "e-1",
+        "habitId": "h-wine",
+        "quantity": 2,
+        "at": "2026-12-18T09:00:00Z",
+        "tags": [
+          "work"
+        ],
+        "note": "After the meeting"
+      }
+    ],
+    "dayNotes": [
+      {
+        "day": "2026-12-17",
+        "text": "A long day.",
+        "tags": [
+          "work"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "create a habit",
+      "tool": "habit.create",
+      "input": {
+        "name": "Tea",
+        "unit": "item",
+        "category": "caffeine",
+        "strength": {
+          "unit": "mg",
+          "caffeineMg": 40
+        }
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "create with an own unit word",
+      "tool": "habit.create",
+      "input": {
+        "name": "Tea",
+        "unitLabel": "cups",
+        "unitSingular": "cup"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "create: an archived habit's name, any case and spacing",
+      "tool": "habit.create",
+      "input": {
+        "name": " gum "
+      },
+      "stateless": null,
+      "expect": "same_name"
+    },
+    {
+      "name": "create: empty name",
+      "tool": "habit.create",
+      "input": {
+        "name": ""
+      },
+      "stateless": "name",
+      "expect": "name"
+    },
+    {
+      "name": "create: blank name",
+      "tool": "habit.create",
+      "input": {
+        "name": "   "
+      },
+      "stateless": null,
+      "expect": "name"
+    },
+    {
+      "name": "create: 61 characters",
+      "tool": "habit.create",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "stateless": "name",
+      "expect": "name"
+    },
+    {
+      "name": "create: 31 astral characters are 62 UTF-16 units",
+      "tool": "habit.create",
+      "input": {
+        "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "stateless": "name",
+      "expect": "name"
+    },
+    {
+      "name": "create: 30 astral characters are 60 UTF-16 units",
+      "tool": "habit.create",
+      "input": {
+        "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "create: unknown unit",
+      "tool": "habit.create",
+      "input": {
+        "name": "Tea",
+        "unit": "spoonful"
+      },
+      "stateless": "unit",
+      "expect": "unit"
+    },
+    {
+      "name": "create: unit word over 20",
+      "tool": "habit.create",
+      "input": {
+        "name": "Tea",
+        "unitLabel": "xxxxxxxxxxxxxxxxxxxxx"
+      },
+      "stateless": "unit",
+      "expect": "unit"
+    },
+    {
+      "name": "create: alcohol without a serving size",
+      "tool": "habit.create",
+      "input": {
+        "name": "Beer",
+        "strength": {
+          "unit": "ukUnit",
+          "abv": 4
+        }
+      },
+      "stateless": null,
+      "expect": "strength"
+    },
+    {
+      "name": "create: ABV over 100",
+      "tool": "habit.create",
+      "input": {
+        "name": "Beer",
+        "strength": {
+          "unit": "ukUnit",
+          "servingMl": 500,
+          "abv": 101
+        }
+      },
+      "stateless": "strength",
+      "expect": "strength"
+    },
+    {
+      "name": "create: price without currency",
+      "tool": "habit.create",
+      "input": {
+        "name": "Beer",
+        "costPerUnit": 3
+      },
+      "stateless": null,
+      "expect": "cost"
+    },
+    {
+      "name": "create: lower-case currency",
+      "tool": "habit.create",
+      "input": {
+        "name": "Beer",
+        "costPerUnit": 3,
+        "currency": "gbp"
+      },
+      "stateless": "cost",
+      "expect": "cost"
+    },
+    {
+      "name": "create: a key the schema does not know",
+      "tool": "habit.create",
+      "input": {
+        "name": "Beer",
+        "colour": "red"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "rename",
+      "tool": "habit.edit",
+      "input": {
+        "habitId": "h-wine",
+        "name": "Red wine"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "rename onto another habit",
+      "tool": "habit.edit",
+      "input": {
+        "habitId": "h-wine",
+        "name": "GUM"
+      },
+      "stateless": null,
+      "expect": "same_name"
+    },
+    {
+      "name": "clear the price",
+      "tool": "habit.edit",
+      "input": {
+        "habitId": "h-wine",
+        "costPerUnit": null,
+        "currency": null
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "edit a locked habit",
+      "tool": "habit.edit",
+      "input": {
+        "habitId": "h-locked",
+        "name": "Tea"
+      },
+      "stateless": null,
+      "expect": "locked"
+    },
+    {
+      "name": "edit a missing habit",
+      "tool": "habit.edit",
+      "input": {
+        "habitId": "nope",
+        "name": "Tea"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "edit without an id",
+      "tool": "habit.edit",
+      "input": {
+        "name": "Tea"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "archive",
+      "tool": "habit.archive",
+      "input": {
+        "habitId": "h-wine"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "archive an archived habit",
+      "tool": "habit.archive",
+      "input": {
+        "habitId": "h-gum"
+      },
+      "stateless": null,
+      "expect": "already"
+    },
+    {
+      "name": "unarchive",
+      "tool": "habit.unarchive",
+      "input": {
+        "habitId": "h-gum"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "unarchive a live habit",
+      "tool": "habit.unarchive",
+      "input": {
+        "habitId": "h-wine"
+      },
+      "stateless": null,
+      "expect": "already"
+    },
+    {
+      "name": "archive a missing habit",
+      "tool": "habit.archive",
+      "input": {
+        "habitId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "set a weekly line",
+      "tool": "habit.setLine",
+      "input": {
+        "habitId": "h-wine",
+        "amount": 14,
+        "period": "week"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "clear the line",
+      "tool": "habit.setLine",
+      "input": {
+        "habitId": "h-wine",
+        "amount": null
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a line of 0",
+      "tool": "habit.setLine",
+      "input": {
+        "habitId": "h-wine",
+        "amount": 0,
+        "period": "day"
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "a line without its period",
+      "tool": "habit.setLine",
+      "input": {
+        "habitId": "h-wine",
+        "amount": 3
+      },
+      "stateless": null,
+      "expect": "amount"
+    },
+    {
+      "name": "a line without amount",
+      "tool": "habit.setLine",
+      "input": {
+        "habitId": "h-wine",
+        "period": "day"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "log two",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 2
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "log one and a half",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1.5,
+        "at": "2026-12-17T21:40:00Z",
+        "tags": [
+          "friends"
+        ],
+        "note": "Dinner out",
+        "urge": 3
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "log 0",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 0
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "log a negative amount",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": -1
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "log more than a measure can hold",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1e+300
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "quantity as text",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": "2"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "log to a missing habit",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "nope",
+        "quantity": 1
+      },
+      "stateless": null,
+      "expect": "unknown_habit"
+    },
+    {
+      "name": "log to an archived habit",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-gum",
+        "quantity": 1
+      },
+      "stateless": null,
+      "expect": "archived"
+    },
+    {
+      "name": "log to a locked habit",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-locked",
+        "quantity": 1
+      },
+      "stateless": null,
+      "expect": "locked"
+    },
+    {
+      "name": "log in the future",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "at": "2026-12-18T12:01:00Z"
+      },
+      "stateless": null,
+      "expect": "future"
+    },
+    {
+      "name": "eleven tags",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "tags": [
+          "t0",
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6",
+          "t7",
+          "t8",
+          "t9",
+          "t10"
+        ]
+      },
+      "stateless": "too_many_tags",
+      "expect": "too_many_tags"
+    },
+    {
+      "name": "a 61-unit tag",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "tags": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "a note on two lines",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "note": "two\nlines"
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "a 501-unit note",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "urge 6",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "urge": 6
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "not a date-time",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "at": "yesterday"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "edit the amount",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "e-1",
+        "quantity": 3
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "move it later today",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "e-1",
+        "at": "2026-12-18T11:00:00Z"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "move it into the future",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "e-1",
+        "at": "2026-12-19T09:00:00Z"
+      },
+      "stateless": null,
+      "expect": "future"
+    },
+    {
+      "name": "edit a missing entry",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "nope",
+        "quantity": 1
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "delete",
+      "tool": "entry.delete",
+      "input": {
+        "entryId": "e-1"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "delete a missing entry",
+      "tool": "entry.delete",
+      "input": {
+        "entryId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "what was going on",
+      "tool": "entry.setContext",
+      "input": {
+        "entryId": "e-1",
+        "tags": [
+          "friends"
+        ],
+        "urge": 2
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "nothing to add",
+      "tool": "entry.setContext",
+      "input": {
+        "entryId": "e-1",
+        "tags": []
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "clear the urge",
+      "tool": "entry.setContext",
+      "input": {
+        "entryId": "e-1",
+        "urge": null
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "context on a missing entry",
+      "tool": "entry.setContext",
+      "input": {
+        "entryId": "nope",
+        "tags": [
+          "x"
+        ]
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "context with eleven tags",
+      "tool": "entry.setContext",
+      "input": {
+        "entryId": "e-1",
+        "tags": [
+          "t0",
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6",
+          "t7",
+          "t8",
+          "t9",
+          "t10"
+        ]
+      },
+      "stateless": "too_many_tags",
+      "expect": "too_many_tags"
+    },
+    {
+      "name": "a note for today",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-18",
+        "text": "Quiet."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "replace yesterday's note",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-17",
+        "text": "Better by evening."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "clear yesterday's note",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-17",
+        "text": ""
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "clear a day with no note",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-10",
+        "text": ""
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a note for tomorrow",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-19",
+        "text": "Plans."
+      },
+      "stateless": null,
+      "expect": "future"
+    },
+    {
+      "name": "2001 units",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-18",
+        "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "2000 units of astral text",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-18",
+        "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a day that is not yyyy-MM-dd",
+      "tool": "day.note",
+      "input": {
+        "day": "18/12/2026",
+        "text": "x"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a day that does not exist",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-02-30",
+        "text": "x"
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "undo an unknown token",
+      "tool": "undo",
+      "input": {
+        "token": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "undo without a token",
+      "tool": "undo",
+      "input": {},
+      "stateless": "shape",
+      "expect": "shape"
+    }
+  ]
+}

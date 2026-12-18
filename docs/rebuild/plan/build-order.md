@@ -55,8 +55,7 @@ Layout on `rebuild` (inferred; a seam for every section, changeable until the fi
 | Path | Holds |
 | --- | --- |
 | `Packages/Wire` | Watch and App Group wire models, fixed-width integers only (watch section 3) |
-| `Packages/Store` | The collection table, sealing, keys, outbox, backup (seam 2) |
-| `Packages/Actions` | The catalogue; the only importer of the store's write API (seam 1) |
+| `Packages/Store` | The collection table, sealing, keys, outbox, backup (seam 2); its `Actions` target is the catalogue, the only code that can reach the store's `package` write API (seam 1) |
 | `Packages/Engine` | DayModel, statistics, the report, Needs (seams 3 and insights) |
 | `Packages/CoachPhone` | Parser, lookups, gates, the callable client (seam 4) |
 | `Packages/Kit` | Generated tokens, components, skins (seam 5) |

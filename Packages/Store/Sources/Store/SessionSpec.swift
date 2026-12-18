@@ -420,7 +420,8 @@ public struct SessionRef: Hashable, Sendable, CustomStringConvertible {
     public var description: String { "\(day)/\(ordinal)" }
 
     public static func parse(_ v: JSONValue?) -> SessionRef? {
-        guard let s = v?.string, let m = s.wholeMatch(of: /([0-9]{4}-[0-9]{2}-[0-9]{2})\/([0-9]{1,2})/),
+        guard let s = v?.string, let m = s.wholeMatch(
+                of: /([0-9]{4}-[0-9]{2}-[0-9]{2})\/([0-9]{1,2})/.matchingSemantics(.unicodeScalar)),
             let day = validDayKey(.string(String(m.1)))
         else { return nil }
         return SessionRef(day: day, ordinal: Int(m.2)!)

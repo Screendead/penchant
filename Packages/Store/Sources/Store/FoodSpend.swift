@@ -73,13 +73,6 @@ public struct FoodBudget: Equatable, Sendable {
     public var json: JSONObject { JSONObject(["amount": .double(amount), "currency": .string(currency)]) }
 }
 
-extension TrainingProfile {
-    /// The buying level kept in `rest`, as Dart reads it: an unknown one is absent.
-    public var buying: BuyingLevel? { Read.named(rest["buying"]) }
-    /// The food budget kept in `rest`, as Dart reads it: one out of bounds is absent.
-    public var foodBudget: FoodBudget? { FoodBudget.read(rest["foodBudget"]) }
-}
-
 /// A shop as the spend figures take it: its document id and what it holds.
 public struct LoggedFoodSpend: Equatable, Sendable {
     public var id: String
