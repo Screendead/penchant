@@ -79,12 +79,19 @@ public struct JournalDays: JournalDayModel, Sendable {
 
     public func usual(_ habit: String, weekOf: DayKey) -> Usual {
         let monday = weekOf.monday
-        let first = monday.adding(days: -7 * Usual.priorWeeks)
-        let end = monday.adding(days: 7)
-        var weeks = [Double](repeating: 0, count: Usual.priorWeeks + 1)
+        let prior = usual(habit, before: monday)
+        return Usual(week: monday, weeks: prior.weeks + [weekTotal(habit, from: monday)], value: prior.value)
+    }
+
+    /// The four whole weeks before `start` (7-day blocks ending the day before it, oldest first) and their mean
+    /// over the weeks the habit existed for any part of or that hold uses; nil when none did. The one place a usual
+    /// is computed.
+    public func usual(_ habit: String, before start: DayKey) -> (weeks: [Double], value: Double?) {
+        let first = start.adding(days: -7 * Usual.priorWeeks)
+        var weeks = [Double](repeating: 0, count: Usual.priorWeeks)
         for use in uses where use.habitID == habit {
             let day = dayModel.day(containing: use.at)
-            guard day >= first, day < end else { continue }
+            guard day >= first, day < start else { continue }
             weeks[first.days(to: day) / 7] += use.measure
         }
         let created = habits.first { $0.id == habit }.map { dayModel.day(containing: $0.createdAt) }
@@ -98,7 +105,21 @@ public struct JournalDays: JournalDayModel, Sendable {
                 counted += 1
             }
         }
-        return Usual(week: monday, weeks: weeks, value: counted == 0 ? nil : sum / Double(counted))
+        return (weeks, counted == 0 ? nil : sum / Double(counted))
+    }
+
+    /// The habit's total over the calendar days from `from` through `through`.
+    public func total(_ habit: String, from: DayKey, through: DayKey) -> Double {
+        var sum: Double = 0
+        for use in uses where use.habitID == habit {
+            let day = dayModel.day(containing: use.at)
+            if day >= from, day <= through { sum += use.measure }
+        }
+        return sum
+    }
+
+    private func weekTotal(_ habit: String, from monday: DayKey) -> Double {
+        total(habit, from: monday, through: monday.adding(days: 6))
     }
 
     /// The weeks `usualByNow` looks back over, and the fewest days it needs.
