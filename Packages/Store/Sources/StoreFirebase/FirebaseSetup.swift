@@ -1,0 +1,67 @@
+@preconcurrency import FirebaseAuth
+@preconcurrency import FirebaseCore
+@preconcurrency import FirebaseFirestore
+import Foundation
+
+/// Where the app's Firebase talks to.
+public enum FirebaseTarget: Sendable, Equatable {
+    /// The options in the bundle's `GoogleService-Info.plist`.
+    case production
+    /// The local emulators. Only a `demo-` project is accepted: a `demo-` project has no cloud counterpart, so
+    /// nothing run under it can reach the live database.
+    case emulators(host: String, firestorePort: Int, authPort: Int)
+}
+
+public enum FirebaseSetupError: Error, Equatable {
+    /// The emulator flag is set but the project is not a `demo-` project.
+    case notDemoProject(String)
+    case missingOptions
+}
+
+/// The one Firebase setup. Everything Firestore and Auth needs is configured here, and nowhere else.
+public struct FirebaseHandles: @unchecked Sendable {
+    public let app: FirebaseApp
+    public let auth: Auth
+    public let firestore: Firestore
+}
+
+public enum FirebaseSetup {
+    /// Today's cache size, in bytes.
+    public static let cacheBytes: Int64 = 100 * 1024 * 1024
+
+    /// Refuses before anything is configured when the emulator flag meets a project that is not `demo-`.
+    public static func check(_ target: FirebaseTarget, projectID: String?) throws(FirebaseSetupError) {
+        guard case .emulators = target else { return }
+        guard let projectID, projectID.hasPrefix("demo-") else { throw .notDemoProject(projectID ?? "") }
+    }
+
+    /// Configures a Firebase app (the default one when `name` is nil) and returns its Auth and Firestore.
+    /// `persistent` keeps Firestore's disk cache, which holds queued writes across a quit; the host, the plaintext
+    /// flag and the cache go in one `FirestoreSettings`, since settings assigned after `useEmulator` dropped the
+    /// plaintext flag (M0 probe).
+    public static func configure(
+        _ target: FirebaseTarget, options: FirebaseOptions? = nil, name: String? = nil, persistent: Bool = true
+    ) throws(FirebaseSetupError) -> FirebaseHandles {
+        guard let options = options ?? FirebaseOptions.defaultOptions() else { throw .missingOptions }
+        try check(target, projectID: options.projectID)
+        if let name {
+            if FirebaseApp.app(name: name) == nil { FirebaseApp.configure(name: name, options: options) }
+        } else if FirebaseApp.app() == nil {
+            FirebaseApp.configure(options: options)
+        }
+        let app = name.flatMap { FirebaseApp.app(name: $0) } ?? FirebaseApp.app()!
+        let auth = Auth.auth(app: app)
+        let firestore = Firestore.firestore(app: app)
+        let settings = FirestoreSettings()
+        if case .emulators(let host, let firestorePort, let authPort) = target {
+            auth.useEmulator(withHost: host, port: authPort)
+            settings.host = "\(host):\(firestorePort)"
+            settings.isSSLEnabled = false
+        }
+        settings.cacheSettings = persistent
+            ? PersistentCacheSettings(sizeBytes: NSNumber(value: cacheBytes))
+            : MemoryCacheSettings()
+        firestore.settings = settings
+        return FirebaseHandles(app: app, auth: auth, firestore: firestore)
+    }
+}
