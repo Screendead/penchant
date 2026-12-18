@@ -1,0 +1,342 @@
+import CryptoKit
+import Foundation
+
+/// A Firestore value as a backup carries it.
+public indirect enum StoredValue: Equatable, Sendable {
+    case null
+    case bool(Bool)
+    case int(Int64)
+    case double(Double)
+    case string(String)
+    case timestamp(seconds: Int64, nanoseconds: Int64)
+    case bytes(Data)
+    case array([StoredValue])
+    case map(StoredFields)
+
+    public var string: String? { if case .string(let s) = self { s } else { nil } }
+    public var bytes: Data? { if case .bytes(let b) = self { b } else { nil } }
+}
+
+/// A document's fields in their stored order.
+public typealias StoredFields = [(key: String, value: StoredValue)]
+
+public struct StoredDocument: Equatable, Sendable {
+    public var id: String
+    public var data: StoredFields
+
+    public init(id: String, data: StoredFields) {
+        self.id = id
+        self.data = data
+    }
+
+    public subscript(field: String) -> StoredValue? { data.first { $0.key == field }?.value }
+
+    public static func == (a: StoredDocument, b: StoredDocument) -> Bool {
+        a.id == b.id && sameFields(a.data, b.data)
+    }
+}
+
+func sameFields(_ a: StoredFields, _ b: StoredFields) -> Bool {
+    a.count == b.count && zip(a, b).allSatisfy { $0.key == $1.key && $0.value == $1.value }
+}
+
+extension StoredValue {
+    public static func == (a: StoredValue, b: StoredValue) -> Bool {
+        switch (a, b) {
+        case (.null, .null): true
+        case (.bool(let x), .bool(let y)): x == y
+        case (.int(let x), .int(let y)): x == y
+        case (.double(let x), .double(let y)): x == y
+        case (.string(let x), .string(let y)): x == y
+        case (.timestamp(let s1, let n1), .timestamp(let s2, let n2)): s1 == s2 && n1 == n2
+        case (.bytes(let x), .bytes(let y)): x == y
+        case (.array(let x), .array(let y)): x == y
+        case (.map(let x), .map(let y)): sameFields(x, y)
+        default: false
+        }
+    }
+}
+
+/// The backup's tagged JSON for Firestore values: `$timestamp` `[seconds, nanoseconds]`, `$bytes` base64,
+/// `$map` for a nested map. Everything else is itself.
+public enum BackupTags {
+    public static func encode(_ fields: StoredFields) -> JSONObject {
+        JSONObject(entries: fields.map { ($0.key, encode($0.value)) })
+    }
+
+    public static func encode(_ value: StoredValue) -> JSONValue {
+        switch value {
+        case .null: .null
+        case .bool(let b): .bool(b)
+        case .int(let i): .int(i)
+        case .double(let d): .double(d)
+        case .string(let s): .string(s)
+        case .timestamp(let s, let n): .object(JSONObject(["$timestamp": .array([.int(s), .int(n)])]))
+        case .bytes(let b): .object(JSONObject(["$bytes": .string(b.base64EncodedString())]))
+        case .array(let a): .array(a.map(encode))
+        case .map(let m): .object(JSONObject(["$map": .object(encode(m))]))
+        }
+    }
+
+    public static func decode(_ fields: JSONObject) throws(BackupFailure) -> StoredFields {
+        var out = StoredFields()
+        for (k, v) in fields { out.append((k, try decode(v))) }
+        return out
+    }
+
+    public static func decode(_ value: JSONValue) throws(BackupFailure) -> StoredValue {
+        switch value {
+        case .null: return .null
+        case .bool(let b): return .bool(b)
+        case .int(let i): return .int(i)
+        case .double(let d): return .double(d)
+        case .string(let s): return .string(s)
+        case .array(let a):
+            var out = [StoredValue]()
+            for v in a { out.append(try decode(v)) }
+            return .array(out)
+        case .object(let o):
+            // Dart's map patterns, in its order; other keys beside the tag do not stop a match.
+            if case .array(let pair)? = o["$timestamp"], pair.count == 2, case .int(let s) = pair[0],
+                case .int(let n) = pair[1]
+            {
+                return .timestamp(seconds: s, nanoseconds: n)
+            }
+            if case .string(let b)? = o["$bytes"] {
+                guard let data = Data(base64Encoded: b) else { throw .modified }
+                return .bytes(data)
+            }
+            if case .object(let m)? = o["$map"] { return .map(try decode(m)) }
+            throw .modified
+        }
+    }
+}
+
+public enum BackupFailure: String, Error, Equatable, Sendable {
+    /// Not a Penchant backup, or its fixed header is unreadable.
+    case notABackup
+    /// Written by a newer build, in a format this one cannot read.
+    case newerFormat
+    /// Shorter than its header says.
+    case incomplete
+    /// Its checksum does not match.
+    case damaged
+    /// The recovery key does not open the key it carries.
+    case wrongRecoveryKey
+    /// The key it carries opens but is not the key its header names.
+    case keyMismatch
+    /// The key opened but the sealed body does not, or its contents are not well formed.
+    case modified
+}
+
+public struct BackupHeader: Equatable, Sendable {
+    public var createdAtMs: Int64
+    public var uid: String
+    public var keyID: String
+    public var wrapped: Data
+    public var bodyLength: Int
+}
+
+public struct HouseholdBackup: Equatable, Sendable {
+    public var hid: String
+    public var keyID: String
+    public var wrapped: Data
+    public var summary: Data?
+    public var shelves: [(name: String, documents: [StoredDocument])]
+
+    public init(hid: String, keyID: String, wrapped: Data, summary: Data?, shelves: [(name: String, documents: [StoredDocument])]) {
+        self.hid = hid
+        self.keyID = keyID
+        self.wrapped = wrapped
+        self.summary = summary
+        self.shelves = shelves
+    }
+
+    public static func == (a: HouseholdBackup, b: HouseholdBackup) -> Bool {
+        a.hid == b.hid && a.keyID == b.keyID && a.wrapped == b.wrapped && a.summary == b.summary
+            && sameCollections(a.shelves, b.shelves)
+    }
+}
+
+public typealias BackupCollections = [(name: String, documents: [StoredDocument])]
+
+func sameCollections(_ a: BackupCollections, _ b: BackupCollections) -> Bool {
+    a.count == b.count && zip(a, b).allSatisfy { $0.name == $1.name && $0.documents == $1.documents }
+}
+
+public struct OpenedBackup: Sendable {
+    public var header: BackupHeader
+    public var version: UInt8
+    /// In memory only, to open documents at their original paths. Never stored, never made this account's key.
+    public var journalKey: JournalKey
+    public var collections: BackupCollections
+    /// Empty in a format 1 file.
+    public var households: [HouseholdBackup]
+    /// The body's plaintext, as opened.
+    public var payload: Data
+}
+
+/// The backup file, as `docs/backup-format.md` and the Flutter code: `PNCHNTBK`, a version byte, a 4-byte
+/// header length, the header JSON, the body (a file envelope under the journal key whose associated data is
+/// everything before it), then SHA-256 of all of that. Writes format 2; reads 1 and 2.
+public enum BackupFile {
+    public static let magic = Data("PNCHNTBK".utf8)
+    public static let version: UInt8 = 2
+    public static let oldestVersion: UInt8 = 1
+    static let fixed = 8 + 1 + 4
+    static let checksumLength = 32
+    static let maxHeader = 4096
+
+    /// Everything that needs no key: magic, version, lengths and checksum.
+    public static func readHeader(_ file: Data) throws(BackupFailure) -> BackupHeader {
+        let f = Data(file)
+        for i in 0..<magic.count where i >= f.count || f[i] != magic[i] { throw .notABackup }
+        guard f.count >= fixed else { throw .incomplete }
+        let fileVersion = f[magic.count]
+        guard fileVersion <= version else { throw .newerFormat }
+        guard fileVersion >= oldestVersion else { throw .notABackup }
+        let headerLength = headerLengthOf(f)
+        guard headerLength <= maxHeader else { throw .notABackup }
+        guard f.count >= fixed + headerLength else { throw .incomplete }
+        let header = try parseHeader(f.subdata(in: fixed..<fixed + headerLength))
+        let expected = fixed + headerLength + header.bodyLength + checksumLength
+        guard f.count >= expected else { throw .incomplete }
+        guard f.count == expected else { throw .damaged }
+        let stated = f.subdata(in: expected - checksumLength..<expected)
+        let actual = Data(SHA256.hash(data: f.subdata(in: 0..<expected - checksumLength)))
+        guard stated == actual else { throw .damaged }
+        return header
+    }
+
+    static func headerLengthOf(_ f: Data) -> Int {
+        Int(f[9]) << 24 | Int(f[10]) << 16 | Int(f[11]) << 8 | Int(f[12])
+    }
+
+    static func parseHeader(_ bytes: Data) throws(BackupFailure) -> BackupHeader {
+        guard let json = (try? JSON.decode(bytes))?.object,
+            case .int(let createdAt)? = json["createdAt"],
+            let uid = json["uid"]?.string, !uid.isEmpty,
+            let keyID = json["keyID"]?.string,
+            let wrappedText = json["wrapped"]?.string,
+            case .int(let bodyLength)? = json["bodyLength"], bodyLength > Sealer.overhead,
+            bodyLength < Int64(Int32.max),
+            let wrapped = Data(base64Encoded: wrappedText)
+        else { throw .notABackup }
+        return BackupHeader(createdAtMs: createdAt, uid: uid, keyID: keyID, wrapped: wrapped, bodyLength: Int(bodyLength))
+    }
+
+    public static func open(_ file: Data, recoveryKey: RecoveryKey) throws(BackupFailure) -> OpenedBackup {
+        let f = Data(file)
+        let header = try readHeader(f)
+        let key: JournalKey
+        do {
+            key = try JournalKey.unwrap(header.wrapped, recoveryKey: recoveryKey, uid: header.uid)
+        } catch {
+            throw .wrongRecoveryKey
+        }
+        guard key.keyID == header.keyID else { throw .keyMismatch }
+        let bodyStart = fixed + headerLengthOf(f)
+        let payload: Data
+        do {
+            payload = try Sealer.unpadFile(
+                key.sealer.open(f.subdata(in: bodyStart..<bodyStart + header.bodyLength), aad: f.subdata(in: 0..<bodyStart)))
+        } catch {
+            throw .modified
+        }
+        guard let json = (try? JSON.decode(payload))?.object, let collections = json["collections"]?.object else {
+            throw .modified
+        }
+        var households = [HouseholdBackup]()
+        switch json["households"] {
+        case nil, .null?: break
+        case .array(let list)?:
+            for item in list {
+                guard let h = item.object, let hid = h["hid"]?.string, let keyID = h["keyID"]?.string,
+                    let wrappedText = h["wrapped"]?.string, let wrapped = Data(base64Encoded: wrappedText),
+                    let shelves = h["collections"]?.object
+                else { throw .modified }
+                var summary: Data?
+                if case .string(let s)? = h["summary"] {
+                    guard let d = Data(base64Encoded: s) else { throw .modified }
+                    summary = d
+                }
+                households.append(
+                    HouseholdBackup(hid: hid, keyID: keyID, wrapped: wrapped, summary: summary, shelves: try decodeCollections(shelves)))
+            }
+        default: throw .modified
+        }
+        return OpenedBackup(
+            header: header, version: f[magic.count], journalKey: key, collections: try decodeCollections(collections),
+            households: households, payload: payload)
+    }
+
+    static func decodeCollections(_ json: JSONObject) throws(BackupFailure) -> BackupCollections {
+        var out = BackupCollections()
+        for (name, value) in json {
+            guard let docs = value.array else { throw .modified }
+            var list = [StoredDocument]()
+            for d in docs {
+                guard let doc = d.object, let id = doc["id"]?.string, let data = doc["data"]?.object else { throw .modified }
+                list.append(StoredDocument(id: id, data: try BackupTags.decode(data)))
+            }
+            out.append((name, list))
+        }
+        return out
+    }
+
+    /// The body's plaintext, as Dart's `jsonEncode` writes it.
+    public static func payload(collections: BackupCollections, households: [HouseholdBackup]) -> Data {
+        var body = JSONObject()
+        body["collections"] = .object(encodeCollections(collections))
+        body["households"] = .array(
+            households.map { h in
+                var o = JSONObject()
+                o["hid"] = .string(h.hid)
+                o["keyID"] = .string(h.keyID)
+                o["wrapped"] = .string(h.wrapped.base64EncodedString())
+                if let s = h.summary { o["summary"] = .string(s.base64EncodedString()) }
+                o["collections"] = .object(encodeCollections(h.shelves))
+                return .object(o)
+            })
+        return JSON.encode(body)
+    }
+
+    static func encodeCollections(_ collections: BackupCollections) -> JSONObject {
+        var out = JSONObject()
+        for (name, docs) in collections {
+            out[name] = .array(docs.map { .object(JSONObject(["id": .string($0.id), "data": .object(BackupTags.encode($0.data))])) })
+        }
+        return out
+    }
+
+    /// A format 2 file. `wrapped` is the server's key record's wrapped copy of `journalKey`.
+    public static func write(
+        uid: String, journalKey: JournalKey, wrapped: Data, collections: BackupCollections,
+        households: [HouseholdBackup] = [], createdAtMs: Int64
+    ) -> Data {
+        write(uid: uid, journalKey: journalKey, wrapped: wrapped, collections: collections, households: households,
+              createdAtMs: createdAtMs, nonce: AES.GCM.Nonce())
+    }
+
+    static func write(
+        uid: String, journalKey: JournalKey, wrapped: Data, collections: BackupCollections,
+        households: [HouseholdBackup], createdAtMs: Int64, nonce: AES.GCM.Nonce
+    ) -> Data {
+        let payload = payload(collections: collections, households: households)
+        let bodyLength = Sealer.overhead + Sealer.fileBucket(payload.count)
+        let header = JSON.encode(
+            JSONObject([
+                "createdAt": .int(createdAtMs),
+                "uid": .string(uid),
+                "keyID": .string(journalKey.keyID),
+                "wrapped": .string(wrapped.base64EncodedString()),
+                "bodyLength": .int(Int64(bodyLength)),
+            ]))
+        var length = UInt32(header.count).bigEndian
+        let prefix = magic + Data([version]) + Data(bytes: &length, count: 4) + header
+        let body = journalKey.sealer.seal(Sealer.padFile(payload), aad: prefix, nonce: nonce)
+        precondition(body.count == bodyLength)
+        let unchecked = prefix + body
+        return unchecked + Data(SHA256.hash(data: unchecked))
+    }
+}
