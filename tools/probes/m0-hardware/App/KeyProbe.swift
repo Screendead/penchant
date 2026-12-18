@@ -147,7 +147,7 @@ struct KeyProbeView: View {
                 Verdict(title: "Key read while locked", value: result?.passed)
                 if let r = result {
                     if r.passed == nil, r.backgroundAt != nil, !KeyProbe.run.running {
-                        Text("No read happened while locked: the app was suspended before the phone locked its data. Run it again and lock the phone at once.")
+                        Text("No read happened while the data was locked: the background time ended first, or the phone has no passcode. Run it again and lock the phone at once.")
                             .foregroundStyle(.orange)
                     }
                     if r.passed != nil {
