@@ -29,11 +29,20 @@ private let repoRoot = kitRoot.deletingLastPathComponent().deletingLastPathCompo
 // WCAG 2.2 contrast as tools/contrast-check.py and master's test/contrast_test.dart compute it: layers composited
 // source-over in gamma-encoded sRGB, scored at the worse of the exact and the 8-bit blend, unrounded.
 
-private func flatten(_ layers: [RGBA], rounded: Bool) -> [Double] {
-    var out = [layers.last!.r, layers.last!.g, layers.last!.b].map(Double.init)
+/// A token at some opacity; the factor stays exact, as the checker's does, rather than rounding to a byte.
+private struct Layer {
+    let rgb: [Double], alpha: Double
+
+    init(_ c: RGBA, factor: Double = 1) {
+        rgb = [c.r, c.g, c.b].map(Double.init)
+        alpha = c.alpha * factor
+    }
+}
+
+private func flatten(_ layers: [Layer], rounded: Bool) -> [Double] {
+    var out = layers.last!.rgb
     for layer in layers.dropLast().reversed() {
-        let rgb = [layer.r, layer.g, layer.b].map(Double.init)
-        out = (0..<3).map { layer.alpha * rgb[$0] + (1 - layer.alpha) * out[$0] }
+        out = (0..<3).map { layer.alpha * layer.rgb[$0] + (1 - layer.alpha) * out[$0] }
         if rounded { out = out.map { ($0 + 0.5).rounded(.down) } }
     }
     return out
@@ -53,21 +62,20 @@ private func ratio(_ a: [Double], _ b: [Double]) -> Double {
 }
 
 /// `fg` over `bg`, each topmost first; the bottom layer must be opaque.
-private func contrast(_ fg: [RGBA], _ bg: [RGBA]) -> Double {
+private func contrast(_ fg: [Layer], _ bg: [Layer]) -> Double {
     [false, true].map { ratio(flatten(fg + bg, rounded: $0), flatten(bg, rounded: $0)) }.min()!
 }
 
-private func contrast(_ fg: RGBA, on bg: RGBA) -> Double { contrast([fg], [bg]) }
+private func contrast(_ fg: RGBA, on bg: RGBA) -> Double { contrast([Layer(fg)], [Layer(bg)]) }
 
-private let layerPattern = /^(?:mix\((\w+),\s*([\d.]+)\)|(\w+)(?:@([\d.]+))?)$/
+nonisolated(unsafe) private let layerPattern = /^(?:mix\((\w+),\s*([\d.]+)\)|(\w+)(?:@([\d.]+))?)$/
 
-private func resolve(_ layer: String, _ palette: [String: RGBA]) throws -> RGBA {
+private func resolve(_ layer: String, _ palette: [String: RGBA]) throws -> Layer {
     let m = try #require(try layerPattern.wholeMatch(in: layer.trimmingCharacters(in: .whitespaces)))
     let name = String(m.output.1 ?? m.output.3!)
     let c = try #require(palette[name], "no token \(name)")
     let factor = m.output.1 != nil ? Double(m.output.2!)! / 100 : m.output.4.map { Double($0)! } ?? 1
-    let a = (Double(c.a) * factor).rounded()
-    return RGBA(UInt32(c.r) << 24 | UInt32(c.g) << 16 | UInt32(c.b) << 8 | UInt32(a))
+    return Layer(c, factor: factor)
 }
 
 private struct Pair {
@@ -98,7 +106,7 @@ private let schemes = Theme.all.flatMap { t in t.brightnesses.map { Scheme(theme
 
 @Test func contrastArithmeticMatchesTheChecker() throws {
     let palette = ["black": RGBA(0x000000FF), "white": RGBA(0xFFFFFFFF)]
-    let grey = flatten([try resolve("black@0.5", palette), RGBA(0xFFFFFFFF)], rounded: true)
+    let grey = flatten([try resolve("black@0.5", palette), Layer(RGBA(0xFFFFFFFF))], rounded: true)
     #expect(grey == [128, 128, 128])
     #expect(abs(ratio([0, 0, 0], [255, 255, 255]) - 21) < 1e-9)
 }
@@ -114,11 +122,13 @@ private func everyListedPairMeetsItsMinimum(_ scheme: Scheme) throws {
     for pair in try pairs() {
         if let themes = pair.themes, !themes.contains(scheme.brightness.rawValue) { continue }
         for n in pair.perHabit ? [1, 2, 3, 4, 5].map(Optional.some) : [nil] {
-            func sub(_ side: [String]) throws -> [RGBA] {
-                try side.map { try resolve(n.map { n in $0.replacingOccurrences(of: "{n}", with: "\(n)") } ?? $0, palette) }
+            func sub(_ side: [String]) throws -> [Layer] {
+                try side.map { layer in
+                    try resolve(n.map { layer.replacingOccurrences(of: "{n}", with: "\($0)") } ?? layer, palette)
+                }
             }
             let fg = try sub(pair.fg), bg = try sub(pair.bg)
-            try #require(bg.last!.isOpaque, "\(pair.bg.last!) must be opaque")
+            try #require(bg.last!.alpha == 1, "\(pair.bg.last!) must be opaque")
             guard pair.kind != "decoration" else {
                 if pair.min != nil { failures.append("\(pair.purpose): a decoration has no minimum") }
                 continue
@@ -161,7 +171,7 @@ private func trainHuesMeetTheirFloors(_ scheme: Scheme) {
 @Test func neonTubeOutlinesHoldThreeToOne() {
     let p = Theme.neon.palette(.dark)
     for (name, c) in [("pink", NeonInk.pink), ("cyan", NeonInk.cyan), ("outline", p.outline)] {
-        for g in [p.bg, p.surface, p.surface2] { #expect(contrast([c], [g]) >= 3, "\(name) on \(g)") }
+        for g in [p.bg, p.surface, p.surface2] { #expect(contrast(c, on: g) >= 3, "\(name) on \(g)") }
     }
 }
 
