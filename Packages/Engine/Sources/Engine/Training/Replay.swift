@@ -17,19 +17,19 @@ public struct TrainState: Equatable, Sendable {
 /// wiped out straight after, or drained or worse the next morning, eases the plan back a week; ordinary tiredness
 /// does not.
 public func checkInVerdict(_ log: SessionLog) -> CheckInVerdict {
-    log.feltAfter == .worse || log.feedbackLoad == .hard || log.feltNextDay == .drained || log.feltNextDay == .worse
+    log.feltAfter == .worse || log.feedback?.load == .hard || log.feltNextDay == .drained || log.feltNextDay == .worse
         ? .dropBack : .carryOn
 }
 
 /// The oldest session done (or partly done) 12 to 48 hours ago whose next-day check is unanswered. The question is
 /// about the day, so one answer covers every session of it. Unanswered, it counts as fine.
 public func awaitingNextDayCheck(_ logs: [SessionLog], now: Date, days: DayModel) -> SessionLog? {
-    let answered = Set(logs.filter { $0.feltNextDay != nil }.map(\.plannedFor))
+    let answered = Set(logs.filter { $0.feltNextDay != nil }.map(\.plannedDay))
     var oldest: SessionLog?
     var oldestAt: Date?
     for log in logs {
-        if log.outcome == .skipped || log.isSnack || answered.contains(log.plannedFor) { continue }
-        let at = log.loggedAt ?? days.start(of: log.plannedFor)
+        if log.outcome == .skipped || log.isSnack || answered.contains(log.plannedDay) { continue }
+        let at = log.loggedAt ?? days.start(of: log.plannedDay)
         let age = now.timeIntervalSince(at)
         if age < 12 * 3600 || age > 48 * 3600 { continue }
         if oldestAt == nil || at < oldestAt! {
@@ -55,11 +55,11 @@ public func upcoming(
     guard profile.startWeek != nil else { return [] }
     let p = position(profile, logs, now, days)
     let today = days.day(containing: now)
-    let week = weekSessions(p.week, equipment: profile.equipment, cardio: profile.cardio)
+    let week = weekSessions(p.week, equipment: Set(profile.equipment), cardio: profile.cardio)
     let daily = isDailyWeek(p.week)
-    let layout = daily ? [:] : layoutWeek(week, profile.weekdays)
-    let logged = Set(logs.map { loggedKey($0.plannedFor, $0.sessionKey) })
-    let minute = min(max(profile.trainAtMinute, 0), 24 * 60 - 1)
+    let layout = daily ? [:] : layoutWeek(week, Set(profile.weekdays.map(Int.init)))
+    let logged = Set(logs.map { loggedKey($0.plannedDay, $0.sessionKey) })
+    let minute = min(max(Int(profile.trainAtMinute), 0), 24 * 60 - 1)
 
     var out: [ScheduledSession] = []
     for i in 0..<count {
@@ -92,14 +92,14 @@ private struct Position {
 
 private func position(_ profile: TrainingProfile, _ logs: [SessionLog], _ now: Date, _ days: DayModel) -> Position {
     let today = days.day(containing: now)
-    let start = min(max(profile.startWeek ?? 1, 1), programmeWeeks())
+    let start = min(max(profile.startWeek.map(Int.init) ?? 1, 1), programmeWeeks())
     // Choosing a week starts afresh from it: logs from before are history.
     let setDay = days.day(containing: profile.weekSetAt)
     let begin = setDay > today ? today : setDay
     // Ties keep their given order, as Dart's sort does for the short lists it is handed.
     let relevant = logs.enumerated()
-        .filter { !($0.element.plannedFor < begin) && !($0.element.loggedAt.map { $0 < profile.weekSetAt } ?? false) }
-        .sorted { ($0.element.plannedFor, $0.offset) < ($1.element.plannedFor, $1.offset) }
+        .filter { !($0.element.plannedDay < begin) && !($0.element.loggedAtMs.map { $0 < profile.weekSetAtMs } ?? false) }
+        .sorted { ($0.element.plannedDay, $0.offset) < ($1.element.plannedDay, $1.offset) }
         .map(\.element)
 
     // The logs reach back only so far, so the oldest one's key, which records the week it was served under,
@@ -109,12 +109,12 @@ private func position(_ profile: TrainingProfile, _ logs: [SessionLog], _ now: D
     for l in relevant {
         guard let keyed = sessionKeyWeek(l.sessionKey) else { continue }
         week = max(1, keyed)
-        if week != start { since = l.plannedFor }
+        if week != start { since = l.plannedDay }
         break
     }
 
     var byDay: [DayKey: [SessionLog]] = [:]
-    for l in relevant { byDay[l.plannedFor, default: []].append(l) }
+    for l in relevant { byDay[l.plannedDay, default: []].append(l) }
 
     var lastDrop: DayKey?
     // A check-in's verdict takes effect the day after its session; today's sessions can already set tomorrow's
@@ -136,7 +136,7 @@ private func position(_ profile: TrainingProfile, _ logs: [SessionLog], _ now: D
             continue
         }
         if d > today || since.days(to: d) < 7 { continue }
-        let planned = weekSessions(week, equipment: profile.equipment, cardio: profile.cardio).count
+        let planned = weekSessions(week, equipment: Set(profile.equipment), cardio: profile.cardio).count
         var window: [SessionLog] = []
         for k in stride(from: 7, through: 1, by: -1) { window += byDay[d.adding(days: -k)] ?? [] }
         if !cleanWeek(window, planned) { continue }
@@ -158,9 +158,9 @@ private func cleanWeek(_ window: [SessionLog], _ planned: Int) -> Bool {
     var downgraded = Set<DayKey>()
     for l in window {
         if checkInVerdict(l) != .carryOn { return false }
-        if l.sessionKey.contains(readinessKeyMark) { downgraded.insert(l.plannedFor) }
+        if l.sessionKey.contains(readinessKeyMark) { downgraded.insert(l.plannedDay) }
         if l.outcome == .done && sessionKeyWeek(l.sessionKey) != nil {
-            done.insert(loggedKey(l.plannedFor, l.sessionKey))
+            done.insert(loggedKey(l.plannedDay, l.sessionKey))
         }
     }
     return planned > 0 && done.count * 5 >= planned * 4 && downgraded.count <= 2

@@ -64,7 +64,7 @@ func planJSON(_ p: SessionPlan) -> JSONObject {
     o["kind"] = .string(p.kind.rawValue)
     o["title"] = .string(p.title)
     o["minutes"] = .int(Int64(p.minutes))
-    o["snapshot"] = snapshotOf(p)?.toJSON() ?? .null
+    o["snapshot"] = snapshotOf(p).map { .object($0.json) } ?? .null
     return o
 }
 
@@ -72,14 +72,15 @@ func equipment(_ v: JSONValue?) throws -> Set<Equipment> {
     Set(try (v?.array ?? []).map { try #require(Equipment(rawValue: $0.string ?? "")) })
 }
 
+/// The vector's profile as stored, read by Store's reader. The engine reads no birth year; any valid one does.
 func profile(_ v: JSONValue?) throws -> TrainingProfile {
     let o = try #require(v?.object)
-    return TrainingProfile(
-        weekSetAt: try localTime(try #require(o["weekSetAt"]?.string)),
-        startedOn: try #require(DayKey(parsing: o["startedOn"]?.string ?? "")),
-        startWeek: o["startWeek"]?.int.map { Int($0) },
-        trainAtMinute: Int(try #require(o["trainAtMinute"]?.int)),
-        weekdays: Set(try #require(o["weekdays"]?.array).map { Int($0.int!) }),
-        equipment: try equipment(o["equipment"]),
-        cardio: try #require(CardioActivity(rawValue: o["cardio"]?.string ?? "")))
+    let weekSetAt = try localTime(try #require(o["weekSetAt"]?.string))
+    var stored = JSONObject([
+        "screenedAt": .int(Int64((weekSetAt.timeIntervalSince1970 * 1000).rounded())),
+        "startedOn": try #require(o["startedOn"]), "birthYear": .int(1990),
+    ])
+    if let w = o["startWeek"], !w.isNull { stored["startWeek"] = w }
+    for k in ["trainAtMinute", "weekdays", "equipment", "cardio"] { stored[k] = try #require(o[k]) }
+    return try #require(TrainingProfile.read(stored, zone: london.timeZone))
 }

@@ -14,7 +14,7 @@ import Testing
     let p = try profile(first["profile"])
     var byDay: [(DayKey, [PlannedSession])] = []
     for s in upcoming(profile: p, logs: [], now: try localTime("2026-01-05T00:00"), count: 14, days: london) {
-        guard let snap = snapshotOf(s.plan), let ref = SessionRef(parsing: s.ref) else { continue }
+        guard let snap = snapshotOf(s.plan), let ref = SessionRef.parse(s.ref.map(JSONValue.string)) else { continue }
         let day = london.day(containing: s.at)
         if byDay.last?.0 == day {
             byDay[byDay.count - 1].1.append(PlannedSession(ref: ref, snapshot: snap))
@@ -22,7 +22,7 @@ import Testing
             byDay.append((day, [PlannedSession(ref: ref, snapshot: snap)]))
         }
     }
-    let planned = JSONValue.object(JSONObject(entries: byDay.map { ($0.0.text, .array($0.1.map { $0.toJSON() })) }))
+    let planned = JSONValue.object(JSONObject(entries: byDay.map { ($0.0.text, .array($0.1.map { .object($0.json) })) }))
     let plannedDiff = firstDifference(planned, first["planned"]!)
     #expect(plannedDiff == nil, "planned\(plannedDiff ?? "")")
     func planFor(_ day: DayKey) -> [PlannedSession] { byDay.first { $0.0 == day }?.1 ?? [] }
@@ -31,8 +31,8 @@ import Testing
         let o = try #require(c.object)
         let name = o["name"]!.string!
         let state = try #require(o["state"]?.object)
-        let ledger = try state["ledger"]!.array!.map { try #require(LedgerEntry(json: $0)) }
-        let readBack = JSONValue.array(ledger.map { .object($0.toJSON()) })
+        let ledger = try state["ledger"]!.array!.map { try #require(LedgerEntry.read($0)) }
+        let readBack = JSONValue.array(ledger.map { .object($0.json) })
         #expect(firstDifference(readBack, state["ledger"]!) == nil, "\(name): stored ledger reads back")
         var answers: [String: IntakeAnswer] = [:]
         for (id, choice) in state["intake"]?.object ?? JSONObject() {
@@ -43,7 +43,7 @@ import Testing
             return LogFact(
                 day: try #require(DayKey(parsing: l["day"]!.string!)), key: l["key"]!.string!,
                 outcome: try #require(SessionOutcome(rawValue: l["outcome"]!.string!)),
-                ref: SessionRef(parsing: l["ref"]?.string), makesUp: SessionRef(parsing: l["makesUp"]?.string))
+                ref: SessionRef.parse(l["ref"]), makesUp: SessionRef.parse(l["makesUp"]))
         }
         let out = closeDays(
             ledger: ledger, closedThrough: state["closedThrough"]?.string.flatMap(DayKey.init(parsing:)),
@@ -53,7 +53,7 @@ import Testing
         let index = LogIndex(logs)
         let got = JSONValue.array(
             out.ledger.map { e in
-                var j = e.toJSON()
+                var j = e.json
                 j["status"] = .string(entryStatus(e, index).rawValue)
                 return .object(j)
             })

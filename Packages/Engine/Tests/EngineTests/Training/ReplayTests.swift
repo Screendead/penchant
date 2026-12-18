@@ -9,9 +9,9 @@ func sessionLog(_ v: JSONValue) throws -> SessionLog {
     let day = try #require(DayKey(parsing: o["plannedFor"]!.string!))
     let key = o["sessionKey"]!.string!
     return SessionLog(
-        id: "\(key)@\(day.text)", sessionKey: key, plannedFor: day,
+        id: "\(key)@\(day.text)", sessionKey: key, plannedFor: day.text,
         outcome: try #require(SessionOutcome(rawValue: o["outcome"]!.string!)),
-        loggedAt: try o["loggedAt"]?.string.map(localTime),
+        loggedAtMs: try o["loggedAt"]?.string.map { Int64((try localTime($0).timeIntervalSince1970 * 1000).rounded()) },
         feltAfter: o["feltAfter"]?.string.flatMap(Felt.init(rawValue:)),
         feltNextDay: o["feltNextDay"]?.string.flatMap(Felt.init(rawValue:)))
 }
@@ -19,7 +19,7 @@ func sessionLog(_ v: JSONValue) throws -> SessionLog {
 func logJSON(_ l: SessionLog) -> JSONValue {
     .object(
         JSONObject([
-            "sessionKey": .string(l.sessionKey), "plannedFor": .string(l.plannedFor.text),
+            "sessionKey": .string(l.sessionKey), "plannedFor": .string(l.plannedFor),
             "outcome": .string(l.outcome.rawValue), "loggedAt": l.loggedAt.map { .string(localText($0)) } ?? .null,
             "feltAfter": l.feltAfter.map { .string($0.rawValue) } ?? .null,
             "feltNextDay": l.feltNextDay.map { .string($0.rawValue) } ?? .null,

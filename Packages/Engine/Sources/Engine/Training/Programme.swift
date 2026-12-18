@@ -1,4 +1,5 @@
 import Foundation
+import Store
 
 // The programme of docs/fitness/evidence.md §3.3 as one table: the session templates, the sixteen weeks that dose
 // them, and the strength exercises with the variant each kit allows (§4.2). Port of the frozen app's
@@ -959,15 +960,15 @@ private func movesOf(_ b: Block, _ seconds: Int) -> [MoveSpec] {
 
 /// Any served plan as the snapshot a log and a ledger entry keep. A snack or a session without groups has none.
 public func snapshotOf(_ plan: SessionPlan) -> SessionSnapshot? {
-    guard authoredKinds.contains(plan.kind), !plan.groups.isEmpty else { return nil }
+    guard SessionKind.authored.contains(plan.kind), !plan.groups.isEmpty else { return nil }
     return SessionSnapshot(
         key: plan.key,
         spec: SessionSpec(
-            kind: plan.kind, title: cut(plan.title, 40),
+            kind: plan.kind, title: cut(plan.title, 40), warmup: plan.warmup.prefix(4).map(stepOf),
             groups: plan.groups.prefix(8).map { g in
                 GroupSpec(steps: g.blocks.prefix(8).map(stepOf), rounds: min(max(g.iterations, 1), 12))
             },
-            warmup: plan.warmup.prefix(4).map(stepOf), cooldown: plan.cooldown.prefix(4).map(stepOf),
+            cooldown: plan.cooldown.prefix(4).map(stepOf),
             why: plan.why.map { cut($0, 300) }, hrStop: plan.hrStop),
         minutes: plan.minutes)
 }

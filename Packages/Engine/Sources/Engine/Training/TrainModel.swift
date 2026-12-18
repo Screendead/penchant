@@ -1,20 +1,8 @@
 import Foundation
 import Store
 
-// The training engine's own types, ported from the frozen app's `lib/train/model.dart`: only the fields the
-// programme, the replay, readiness and the ledger read.
-
-public enum SessionKind: String, CaseIterable, Sendable { case walk, easy, intervals, strength, snack }
-
-public enum CardioActivity: String, CaseIterable, Sendable { case walking, running, cycling, elliptical, rowing, stairs }
-
-public enum Equipment: String, CaseIterable, Sendable { case pullUpBar, dumbbells, kettlebell, band, bench, gym }
-
-public enum SessionOutcome: String, CaseIterable, Sendable { case done, partial, skipped }
-
-public enum Felt: String, CaseIterable, Sendable { case good, fine, drained, worse }
-
-public enum LoadFeel: String, CaseIterable, Sendable { case easy, right, hard }
+// The training engine's own types, ported from the frozen app's `lib/train/model.dart`. The stored shapes
+// (`TrainingProfile`, `SessionLog` and their enums) are Store's.
 
 /// How a loaded variant is held: one dumbbell, one in each hand, a kettlebell.
 public enum LoadKind: String, CaseIterable, Sendable { case db, db2, kb }
@@ -75,56 +63,14 @@ public struct SessionPlan: Equatable, Sendable {
     public var hrStop: Int?
 }
 
-public struct TrainingProfile: Equatable, Sendable {
-    public var weekSetAt: Date
-    public var startedOn: DayKey
-    public var startWeek: Int?
-    public var trainAtMinute: Int
-    /// ISO weekdays, Monday 1 to Sunday 7.
-    public var weekdays: Set<Int>
-    public var equipment: Set<Equipment>
-    public var cardio: CardioActivity
-
-    public init(
-        weekSetAt: Date, startedOn: DayKey, startWeek: Int?, trainAtMinute: Int = 18 * 60,
-        weekdays: Set<Int> = [1, 3, 5], equipment: Set<Equipment> = [], cardio: CardioActivity = .walking
-    ) {
-        self.weekSetAt = weekSetAt
-        self.startedOn = startedOn
-        self.startWeek = startWeek
-        self.trainAtMinute = trainAtMinute
-        self.weekdays = weekdays
-        self.equipment = equipment
-        self.cardio = cardio
-    }
+extension TrainingProfile {
+    var weekSetAt: Date { Date(timeIntervalSince1970: Double(weekSetAtMs) / 1000) }
 }
 
-public struct SessionLog: Equatable, Sendable {
-    public var id: String
-    public var sessionKey: String
-    public var plannedFor: DayKey
-    public var outcome: SessionOutcome
-    public var loggedAt: Date?
-    public var feltAfter: Felt?
-    public var feltNextDay: Felt?
-    /// The feedback form's whole-session answer.
-    public var feedbackLoad: LoadFeel?
-
-    public init(
-        id: String, sessionKey: String, plannedFor: DayKey, outcome: SessionOutcome, loggedAt: Date? = nil,
-        feltAfter: Felt? = nil, feltNextDay: Felt? = nil, feedbackLoad: LoadFeel? = nil
-    ) {
-        self.id = id
-        self.sessionKey = sessionKey
-        self.plannedFor = plannedFor
-        self.outcome = outcome
-        self.loggedAt = loggedAt
-        self.feltAfter = feltAfter
-        self.feltNextDay = feltNextDay
-        self.feedbackLoad = feedbackLoad
-    }
-
-    public var isSnack: Bool { sessionKey == "snack" || sessionKey.hasPrefix("snack-") }
+extension SessionLog {
+    /// Store reads and writes only real days, so `plannedFor` always parses.
+    var plannedDay: DayKey { DayKey(parsing: plannedFor)! }
+    var loggedAt: Date? { loggedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) } }
 }
 
 public enum ReadinessLevel: String, CaseIterable, Sendable { case go, easy, rest }
