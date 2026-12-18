@@ -44,7 +44,8 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 - Rebuild: the plan is approved (2026-12-18) and the groundwork has started (Next, items 0a to 0c). Jack's answers
   on all three pages are applied in `docs/rebuild/plan/`. The two phones (Jack's and the second person's) keep the
   frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
-  place, and never before logging works. Until then Jack sees Simulator clips and the browser prototype.
+  place, and never before logging works. Jack's phone switches with the build that holds food logging and training
+  (M7a and M8; his answer, 2026-12-18). Until then Jack sees Simulator clips and the browser prototype.
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
@@ -63,8 +64,10 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
-    key), then every other M0 probe the Simulator can answer; a result page with a clip each. The probes that need
-    hardware (the background key read, haptics, shader cost) wait for Jack's call on a probe device (Waiting on Jack).
+    key), then every other M0 probe the Simulator can answer; a result page with a clip each. The three that need
+    hardware (the background key read, haptics, shader cost) run on Jack's iPhone in a throwaway probe app with its
+    own bundle id, a few minutes per check, deleted after (Jack, 2026-12-18). After each probe session, check that
+    Penchant is still installed and opens; reinstall it if not (his note).
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -115,7 +118,7 @@ standing number dropped (streaks, owed sessions, medals kept); food spend kept s
 dry.
 
 Rebuild, third page, "the plan" (https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3mo): Jack answered every call on
-2026-12-18; nothing from it waits. Two new calls follow from those answers (below). Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
+2026-12-18; nothing from it waits. Two new calls followed from those answers (below, answered). Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
 no-subtitle rule, terse coach replies, Plan your week's chips, macros and calendar blocks, a "How many glasses of
 wine?" line with draggable handles, fuller mood words, the Needs walk-through open at launch with "Not now", a status
 line in place of "Nothing needed."); the app opens in the conversation (C); the cut list with changes (the label
@@ -126,27 +129,22 @@ coach and the Watch in one build after logging; patterns wait for the new model;
 no recovery key ever revoked; the other leans as written; the plan approved, built on `rebuild` in this repository.
 
 Rebuild, two calls, pitched 2026-12-18 on https://claude.ai/artifact/7FrMpBBH4taycWthk9tcGf (slug
-32a9a9c8-500c-41a9-952a-89ee05900450, `db_list` collection `answers`; ids `switch-1`, `probe-1`; builder
-`~/development/tracker-tools/rebuild-4/`). On the page the switch call has four options (habits, label reader and
-coach; plus meals and nutrition goals, recommended; plus training; everything):
+32a9a9c8-500c-41a9-952a-89ee05900450, `db_list` collection `answers`; ids `switch-1`, `probe-1`). Jack answered both
+on 2026-12-18; nothing from it waits. Applied in `docs/rebuild/plan/build-order.md`:
 
-- **Which features must the new app have before your phone switches?** There is no second app id, so the new app
-  replaces the old one on your phone in place, and only once it covers what you use; logging is the floor. Today
-  the build order reaches you as: logging (M1), Needs and the conversation answered on the phone (M2), Claude plus the
-  Watch and widgets (one build), History, then food, training, patterns and the rest. The label reader is already moved to
-  M2. Backup and restore ship in whichever build switches your phone first, so it always has a way back. Options: A, logging, the label reader and the coach: the first candidate is the Claude and Watch build. B, A
-  plus meal logging: meal logging, saved foods and the day's nutrients move forward from the food milestone into
-  that build, which grows by about a third (inferred). C, everything you use today, including training and the
-  meal plan: the phone waits for the training milestone, near the end. Recommendation: B, if you log meals most
-  days; otherwise A. Waits on it: which build is cut for your phone first. If nothing is decided: the phone stays
-  on the old app until the build that covers what you use is clear.
-- **May a throwaway probe app sit on your phone for a few minutes per probe, or is there a spare device?** Three
-  checks need real hardware: whether a check-in answered from the Lock Screen can read the journal key, how haptics
-  feel, and what the Terminal and Neon shaders cost at rest. The probe app would have its own name and bundle id,
-  would not touch or replace Penchant, and would be deleted after each probe. Options: A, the probe app on your
-  phone; B, a spare iPhone, if one exists; C, run them only at the switch, so a "no" is found after your phone has
-  the new app. Recommendation: A. Waits on it: those three M0 probes and any design change a "no" forces. The
-  in-place keychain read runs on the Simulator meanwhile. If nothing is decided: C.
+- **Before his phone switches** ("Those, plus training with the Watch"): habits, the label reader, the coach, logging
+  meals and nutrition goals, and training with the Watch. The switch build is M7a (food logging) and M8 (training)
+  together, after the Claude and Watch build; backup and restore ship in it. History, the meal plan and household
+  screens, patterns and the M9 rows follow after the switch.
+- **Hardware checks** ("Yes, on my phone"): a throwaway probe app on his iPhone for a few minutes per check. His note:
+  "Just make sure to reinstall the old one after every time you need to put the test one on, if putting the test app
+  on my phone replaces the old one." The probe app has its own bundle id and does not replace Penchant; after each
+  probe session the run still checks that Penchant is installed and opens, and reinstalls it if not.
+
+Also 2026-12-18, in chat, applied in `docs/rebuild/plan/`: dinner scheduling redesigned (one household dinner time,
+prep blocks from each recipe's minutes, cooks and eaters scheduled around both people's evening busy spans, only
+conflicts asked; `food-and-household.md` section 6); copy rules with his rejected examples
+(`themes-and-design.md`); the mood picker compared two ways in the prototype, his pick (`logging-and-inputs.md`).
 
 **Design direction (Jack, 2026-12-17):** full-screen cards and windows; several steps become a full-window multi-page
 form; each screen quiet, with negative space ("Focused and intentional is the name of the game"). Before building,

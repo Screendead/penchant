@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Penchant rebuild: shape prototype</title>
-<meta name="claude:search" content="A clickable placeholder prototype of a habit, food, training and mood journal app for iPhone, drawn inside a phone frame. The app opens in the coach conversation. Each task is a full-window multi-page form with one question per page. A switch beside the phone changes the theme (light, terminal, neon).">
+<meta name="claude:search" content="A clickable placeholder prototype of a habit, food, training and mood journal app for iPhone, drawn inside a phone frame. The app opens in the coach conversation. Each task is a full-window multi-page form with one question per page. A switch beside the phone changes the theme (light, terminal, neon); another changes the mood check-in between a live field and a wheel.">
 <style>
 /* ---------- themes: every colour a screen uses is a role set here ---------- */
 :root, body[data-theme="light"] {
@@ -237,14 +237,36 @@ body[data-theme="terminal"] .range .handle { border-radius:0; }
 body[data-theme="neon"] .range .handle { box-shadow:0 0 10px rgba(25,230,255,.6); }
 .range .tk { position:absolute; top:56px; transform:translateX(-50%); pointer-events:none; }
 
-/* mood: touch a place on two axes */
-.moodfield { position:relative; width:270px; height:270px; margin:0 auto; border-radius:var(--r-card); border:1.5px solid var(--line); background:var(--surface);
-  touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair; }
-.moodfield::before { content:""; position:absolute; left:50%; top:34px; bottom:34px; width:1px; background:var(--line); }
-.moodfield::after { content:""; position:absolute; top:50%; left:14px; right:14px; height:1px; background:var(--line); }
+/* mood, variant A: a field of two axes; the nearest words follow the finger */
+.moodpage { margin-top:-20px; }
+.moodpage .field { min-height:48px; }
+.moodfield { position:relative; width:100%; height:256px; border-radius:var(--r-card); border:1.5px solid var(--line); background:var(--surface);
+  touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair; overflow:hidden; }
 .moodfield .ax { position:absolute; font-size:12px; color:var(--muted); pointer-events:none; text-shadow:none; }
-.moodfield .pt { position:absolute; z-index:1; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 9px var(--line); pointer-events:none; }
-body[data-theme="terminal"] .moodfield .pt { border-radius:0; }
+.moodfield .wd { position:absolute; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%; background:var(--muted); opacity:.3; pointer-events:none; transition:transform .15s, opacity .15s; }
+.moodfield .wd.on { opacity:1; background:var(--text); transform:scale(1.9); }
+.moodfield .pt { position:absolute; z-index:1; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:2.5px solid var(--accent); box-shadow:0 0 0 9px var(--line); pointer-events:none; }
+.moodfield .cap { position:absolute; z-index:2; transform:translate(-50%,-62px); font:800 22px/1 var(--display); white-space:nowrap; pointer-events:none;
+  background:var(--bg); color:var(--text); padding:6px 12px; border-radius:var(--r-pill); border:1px solid var(--line); }
+.moodfield .cap.under { transform:translate(-50%,30px); }
+body[data-theme="terminal"] .moodfield .pt, body[data-theme="terminal"] .moodfield .wd { border-radius:0; }
+.words { height:136px; overflow:hidden; margin:12px 0 10px; align-content:flex-start; }
+.words button.chip { min-height:40px; padding:0 13px; font-size:15px; }
+.words .chip.in { animation:chipin .18s ease-out both; }
+@keyframes chipin { from { opacity:0; transform:scale(.8); } to { opacity:1; transform:none; } }
+/* mood, variant B: a wheel of the 7 families; the outer ring holds the feelings inside the one tapped */
+.wheel { display:block; margin:0 auto; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+.wheel .seg { fill:var(--surface); stroke:var(--outline); stroke-width:1; cursor:pointer; }
+.wheel .seg.on { fill:var(--accent); stroke:var(--accent); }
+.wheel text { font:650 13px var(--font); fill:var(--text); pointer-events:none; text-shadow:none; }
+.wheel text.sm { font-size:11.5px; }
+.wheel text.lg { font-size:16px; }
+.wheel text.on { fill:var(--on-accent); }
+.wheel .ring2.fresh { animation:ringin .24s ease-out both; transform-origin:150px 150px; }
+@keyframes ringin { from { opacity:0; transform:scale(.86) rotate(-14deg); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .words .chip.in, .wheel .ring2.fresh { animation:none; } }
+/* On a short phone window the field and the wheel shrink, so the words stay in view. */
+@media (max-width:760px) { .moodfield { height:clamp(150px, calc(100dvh - 452px), 256px); } .wheel { width:auto; height:clamp(170px, calc(100dvh - 452px), 262px); } }
 
 /* read a label: a drawn viewfinder, no camera */
 .finder { position:relative; flex:1; min-height:300px; border-radius:var(--r-card); background:#16130f; overflow:hidden; display:flex; align-items:center; justify-content:center; }
@@ -263,6 +285,8 @@ body[data-theme="terminal"] .moodfield .pt { border-radius:0; }
     <p>Shape prototype. Placeholders, made-up data. Nothing is saved or sent.</p>
     <div class="grp"><b>Theme</b><div class="seg" id="segTheme">
       <button data-act="theme:light">Light</button><button data-act="theme:terminal">Terminal</button><button data-act="theme:neon">Neon</button></div></div>
+    <div class="grp"><b>Mood check-in</b><div class="seg" id="segMood">
+      <button data-act="moodui:field">Live field</button><button data-act="moodui:wheel">Wheel</button></div></div>
     <div class="grp"><b>This view</b><code id="here"></code></div>
     <div class="grp"><a href="#contents" data-act="rigclose">Contents: every flow</a></div>
   </aside>
@@ -279,9 +303,9 @@ body[data-theme="terminal"] .moodfield .pt { border-radius:0; }
 /* ---------- made-up state ---------- */
 var H = { coffee:{name:"Coffee",unit:"cups",one:"cup",say:["coffee","coffees"],c:"--d1",i:"--d1i"}, wine:{name:"Wine",unit:"glasses",one:"glass",say:["wine","wines"],c:"--d2",i:"--d2i"}, vape:{name:"Vape",unit:"times",one:"time",say:["vape","vapes"],c:"--d3",i:"--d3i"} };
 var S = { counts:{coffee:2,wine:0,vape:3}, needs:"three", sel:{habits:1,mood:1,training:1,food:1, coffee:1,wine:1,vape:1,
-          a_habits:1,a_food:1,a_training:1,a_mood:1,a_notes:1,a_health:1,a_calendar:1,a_findings:1},
-          val:{amount:1, glo:7, ghi:10, portion:"Usual"}, pick:{}, home:"#coach", said:null, undone:{}, trend:"wine",
-          mood:null, find:"", cal:{ prep:["You","Sam","You","You","Sam","You","You"], eat:["Both","Both","Both","Both","Both","Both","Both"] } };
+          a_habits:1,a_food:1,a_training:1,a_mood:1,a_notes:1,a_health:1,a_calendar:1,a_findings:1, share:1},
+          val:{amount:1, glo:7, ghi:10, portion:"Usual", dinner:1140}, pick:{}, home:"#coach", said:null, undone:{}, trend:"wine",
+          mood:null, moods:[], fam:null, major:null, moodUI:"field", find:"", alt:{}, keep:{} };
 var toastTimer = null, lastIndex = {}, lastRoute = "";
 
 function qs(k, d){ try { return localStorage.getItem("pp-"+k) || d; } catch(e){ return d; } }
@@ -289,11 +313,12 @@ function save(k, v){ try { localStorage.setItem("pp-"+k, v); } catch(e){} }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
 function plural(id,n){ return n + " " + (n===1 ? H[id].one : H[id].unit); }
 function total(){ return S.counts.coffee + S.counts.wine + S.counts.vape; }
-/* Today so far, in a few words, from counts already on the phone. */
+/* Today's largest count, beside that habit's usual count by this time of day. */
+var USUAL_NOW = { coffee:2, wine:0, vape:4 };
 function statusLine(){
   var t=total(), id=Object.keys(H).sort(function(a,b){ return S.counts[b]-S.counts[a]; })[0];
-  if (!t) return "Quiet so far.";
-  return S.counts[id]+" "+H[id].say[S.counts[id]===1?0:1]+(t>7?", above your usual.":t<4?", below your usual.":", on your usual.");
+  if (!t) return "Nothing logged today.";
+  return S.counts[id]+" "+H[id].say[S.counts[id]===1?0:1]+". Usually "+USUAL_NOW[id]+" by now.";
 }
 
 /* ---------- small parts ---------- */
@@ -314,27 +339,72 @@ function dial(size){
     '<text x="100" y="100" text-anchor="middle" style="font:700 20px var(--mono);fill:var(--text)">09:12</text>'+
     '<text x="100" y="116" text-anchor="middle" style="font:500 9px var(--font);fill:var(--muted)">'+total()+' entries</text></svg>';
 }
-/* about 100 words, each placed on the two axes: pleasant (-5..5), energy (-5..5) */
-var VOC = ("excited:4:4,elated:5:4,thrilled:4:5,energised:3:4,joyful:4:3,playful:3:3,proud:3:2,inspired:3:3,eager:2:4,amused:3:2,delighted:4:2,confident:3:1,hopeful:2:1,cheerful:3:2,lively:2:3,curious:2:2,focused:1:2,determined:2:3,motivated:2:3,optimistic:3:1,"+
-  "happy:4:1,glad:3:0,fine:1:0,okay:1:-1,calm:3:-3,content:3:-2,relaxed:3:-4,peaceful:4:-3,grateful:4:-1,relieved:3:-1,comfortable:2:-2,settled:2:-3,rested:2:-4,loved:4:0,warm:3:-1,safe:3:-2,satisfied:3:-1,easy:2:-1,mellow:2:-4,serene:4:-4,thoughtful:1:-2,tender:2:-2,sleepy:1:-5,cosy:3:-3,steady:1:-1,nostalgic:1:-2,"+
-  "anxious:-3:3,stressed:-3:4,angry:-4:4,furious:-5:5,irritated:-2:3,frustrated:-3:3,panicked:-5:5,overwhelmed:-4:4,restless:-1:3,tense:-2:3,worried:-3:2,nervous:-2:3,jealous:-3:2,annoyed:-2:2,on edge:-2:4,scared:-4:4,shocked:-3:5,embarrassed:-3:2,impatient:-1:3,agitated:-3:4,wired:-1:5,rushed:-2:4,resentful:-3:1,defensive:-2:2,uneasy:-2:1,craving:-1:2,"+
-  "sad:-3:-2,tired:-1:-4,exhausted:-2:-5,flat:-1:-3,bored:-1:-2,lonely:-3:-2,down:-3:-3,hopeless:-5:-3,numb:-2:-4,drained:-2:-4,disappointed:-3:-1,guilty:-3:0,ashamed:-4:0,empty:-3:-4,hurt:-4:-1,discouraged:-3:-2,heavy:-2:-3,withdrawn:-2:-3,foggy:-1:-3,fragile:-2:-1,homesick:-2:-2,grieving:-5:-2,stuck:-2:-1,apathetic:-1:-4,low:-2:-2,sore:-1:-1,"+
-  "meh:0:-1,unsure:-1:0,distracted:-1:1,surprised:1:4,alert:1:3,quiet:0:-3,blank:0:-2,mixed:0:0,pensive:0:-2").split(",").map(function(w){ var p=w.split(":"); return [p[0],+p[1],+p[2]]; });
-function moodField(){ var m=S.mood;
+/* The mood vocabulary: 172 words in 7 families. Each is label:family:parent:valence:arousal, the last two in hundredths
+   (unpleasant to pleasant, low to high energy). A word with no parent is a major feeling; the rest hang off one. The values are estimates. */
+var FAM = ["Surprise", "Joy", "Love", "Flat", "Sadness", "Fear", "Anger"];
+var VOC = "Stunned:0::-5:65,Shocked:0:0:-25:80,Startled:0:0:-10:75,Confused:0::-35:25,Disillusioned:0:3:-55:-10,Perplexed:0:3:-25:30,Amazed:0::65:70,Astonished:0:6:35:80,Awestruck:0:6:65:60,Overcome:0::0:60,Speechless:0:9:5:45,Astounded:0:9:30:75,Moved:0::55:30,Stimulated:0:12:50:65,Touched:0:12:65:15,Content:1::65:-30,Pleased:1:15:65:5,Satisfied:1:15:65:-20,Happy:1::85:40,Amused:1:18:70:45,Delighted:1:18:90:60,Cheerful:1::80:45,Jovial:1:21:75:55,Blissful:1:21:90:10,Proud:1::75:45,Triumphant:1:24:85:75,Confident:1:24:65:35,Optimistic:1::70:30,Eager:1:27:55:65,Hopeful:1:27:65:15,Enthusiastic:1::75:75,Excited:1:30:75:85,Driven:1:30:45:70,Elated:1::90:85,Euphoric:1:33:90:95,Jubilant:1:33:90:85,Enthralled:1::75:65,Enchanted:1:36:80:45,Rapt:1:36:65:55,Peaceful:2::70:-65,Relieved:2:39:60:-35,Calm:2:39:55:-70,Relaxed:2:39:65:-60,Tender:2::70:-20,Compassionate:2:43:60:0,Caring:2:43:70:-5,Desire:2::45:70,Infatuated:2:46:55:75,Passionate:2:46:65:80,Longing:2::5:5,Attracted:2:49:55:55,Sentimental:2:49:30:-25,Affectionate:2::80:10,Fond:2:52:75:-10,Romantic:2:52:75:35,Tired:3::-30:-80,Sleepy:3:55:-10:-90,Drained:3:55:-50:-80,Bored:3::-40:-55,Listless:3:58:-40:-75,Restless:3:58:-40:30,Numb:3::-45:-70,Empty:3:61:-65:-65,Detached:3:61:-40:-55,Meh:3::-15:-40,Indifferent:3:64:-15:-45,Unmotivated:3:64:-35:-60,Suffering:4::-85:5,Agonised:4:67:-90:45,Hurt:4:67:-75:5,Sad:4::-75:-40,Depressed:4:70:-85:-65,Sorrowful:4:70:-75:-45,Disappointed:4::-60:-20,Dismayed:4:73:-60:5,Displeased:4:73:-55:10,Ashamed:4::-75:-5,Regretful:4:76:-60:-20,Guilty:4:76:-70:5,Neglected:4::-65:-30,Isolated:4:79:-65:-40,Lonely:4:79:-70:-35,Despairing:4::-90:-20,Grieving:4:82:-85:-25,Powerless:4:82:-75:-35,Scared:5::-70:75,Helpless:5:85:-75:10,Frightened:5:85:-70:80,Terrified:5::-85:95,Hysterical:5:88:-65:95,Panicked:5:88:-80:95,Insecure:5::-55:20,Inferior:5:91:-60:-10,Inadequate:5:91:-65:-10,Nervous:5::-45:60,Worried:5:94:-55:45,Anxious:5:94:-60:65,Stressed:5::-60:60,Overwhelmed:5:97:-70:55,Pressured:5:97:-50:55,Horrified:5::-85:80,Mortified:5:100:-75:55,Dread:5:100:-75:40,Furious:6::-85:95,Hateful:6:103:-85:75,Hostile:6:103:-75:75,Exasperated:6::-60:60,Agitated:6:106:-55:70,Frustrated:6:106:-60:50,Irritable:6::-55:40,Annoyed:6:109:-50:35,Aggravated:6:109:-60:50,Envious:6::-55:35,Resentful:6:112:-65:35,Jealous:6:112:-65:50,Disgusted:6::-75:40,Contemptuous:6:115:-65:30,Revolted:6:115:-80:50,Surprised:0::10:65,Curious:0:12:45:45,Intrigued:0:12:50:50,Disoriented:0:3:-40:20,Joyful:1:18:90:55,Grateful:1:15:80:5,Playful:1:21:75:60,Energised:1:30:70:80,Inspired:1:30:75:60,Motivated:1:27:60:55,Brave:1:24:55:55,Accomplished:1:24:75:30,Free:1:15:75:25,Loved:2:52:85:15,Connected:2:52:75:10,Trusting:2:43:60:-20,Safe:2:39:65:-50,Cosy:2:39:70:-60,Serene:2:39:75:-75,Rested:2:39:60:-50,Valued:2:52:75:10,Accepted:2:43:65:-15,Exhausted:3:55:-55:-85,Weary:3:55:-45:-75,Sluggish:3:55:-35:-75,Hungover:3:55:-60:-55,Burnt out:3:61:-70:-70,Apathetic:3:64:-40:-70,Foggy:3:64:-30:-60,Withdrawn:3:61:-50:-60,Hopeless:4:82:-90:-50,Discouraged:4:73:-60:-35,Heartbroken:4:69:-90:10,Gloomy:4:70:-60:-50,Rejected:4:79:-80:0,Left out:4:79:-60:-10,Embarrassed:4:76:-55:45,Homesick:4:70:-55:-30,Tense:5:97:-50:60,On edge:5:94:-55:70,Uneasy:5:94:-45:35,Vulnerable:5:91:-50:20,Self-conscious:5:91:-45:35,Jittery:5:94:-35:80,Wired:5:97:-20:90,Threatened:5:85:-75:75,Angry:6:103:-75:80,Irritated:6:109:-50:45,Impatient:6:109:-40:55,Fed up:6:106:-60:35,Bitter:6:112:-65:20,Betrayed:6:105:-80:55,Defensive:6:109:-45:50,Offended:6:106:-60:45".split(",").map(function(w,i){ var p=w.split(":"); return { i:i, t:p[0], f:+p[1], p:p[2]===""?-1:+p[2], v:+p[3]/100, a:+p[4]/100 }; });
+function picked(i){ return S.moods.indexOf(i)>=0; }
+function nearest(n, skip){ var m=S.mood||{x:.5,y:.5}, v=m.x*2-1, a=1-m.y*2;
+  return VOC.filter(function(w){ return skip.indexOf(w.i)<0; }).map(function(w){ return [(w.v-v)*(w.v-v)+(w.a-a)*(w.a-a), w]; })
+    .sort(function(p,q){ return p[0]-q[0]; }).slice(0,n).map(function(x){ return x[1]; }); }
+/* The words on offer: those matching what is typed; else the chosen ones, then the nearest to the place touched (A) or the feeling opened (B). */
+function moodList(){ var f=(S.find||"").trim().toLowerCase(), sel=S.moods.map(function(i){ return VOC[i]; });
+  if (f) return VOC.filter(function(w){ return w.t.toLowerCase().indexOf(f)>=0; }).sort(function(p,q){ return (p.t.toLowerCase().indexOf(f)-q.t.toLowerCase().indexOf(f)) || (p.t<q.t?-1:1); }).slice(0,9);
+  if (S.moodUI==="wheel"){ var g = S.major===null ? [] : [VOC[S.major]].concat(VOC.filter(function(w){ return w.p===S.major; }));
+    return g.concat(sel.filter(function(w){ return g.indexOf(w)<0; })); }
+  return S.mood ? sel.concat(nearest(8-sel.length, S.moods)) : sel; }
+function chip(w){ return '<button class="chip" data-w="'+w.i+'" data-act="mood:'+w.i+'" aria-pressed="'+picked(w.i)+'">'+w.t+'</button>'; }
+function capStyle(m){ return 'left:'+(Math.max(.2,Math.min(.8,m.x))*92+4).toFixed(1)+'%;top:'+(m.y*92+4).toFixed(1)+'%'; }
+function moodField(){ var m=S.mood, lit=m&&!S.find.trim()?nearest(8,[]):[];
   return '<div class="moodfield" role="group" aria-label="Touch where you are: unpleasant to pleasant, low to high energy">'+
-    '<span class="ax" style="top:10px;left:0;right:0;text-align:center">high energy</span><span class="ax" style="bottom:10px;left:0;right:0;text-align:center">low energy</span>'+
-    '<span class="ax" style="left:14px;top:calc(50% - 24px)">unpleasant</span><span class="ax" style="right:14px;top:calc(50% - 24px)">pleasant</span>'+
-    '<span class="pt" style="'+(m?'left:'+(m.x*100).toFixed(1)+'%;top:'+(m.y*100).toFixed(1)+'%':'display:none')+'"></span></div>'; }
-function moodSet(el, e){ var r=el.getBoundingClientRect(), c=function(n){ return Math.max(.05,Math.min(.95,n)); };
-  S.mood={ x:c((e.clientX-r.left)/r.width), y:c((e.clientY-r.top)/r.height) }; S.pick.mood=null; S.find="";
-  var pt=el.querySelector(".pt"); pt.style.display=""; pt.style.left=(S.mood.x*100).toFixed(1)+"%"; pt.style.top=(S.mood.y*100).toFixed(1)+"%"; }
-/* a dozen words: the nearest to the place touched, or those matching what is typed */
-function moodWords(){ var f=(S.find||"").trim().toLowerCase(), m=S.mood||{x:.5,y:.5}, v=(m.x-.5)*10, a=(.5-m.y)*10, list;
-  function dist(w){ return (w[1]-v)*(w[1]-v)+(w[2]-a)*(w[2]-a); }
-  if (f) list=VOC.filter(function(w){ return w[0].indexOf(f)>=0; }).sort(function(p,q){ return (p[0].indexOf(f)-q[0].indexOf(f)) || (dist(p)-dist(q)); });
-  else list=VOC.slice().sort(function(p,q){ return dist(p)-dist(q); });
-  list=list.slice(0,12);
-  return list.length ? list.map(function(w){ return '<button class="chip" data-act="pick:mood:'+w[0]+'" aria-pressed="'+(S.pick.mood===w[0])+'">'+w[0]+'</button>'; }).join("") : '<span class="s">No such word.</span>'; }
+    '<span class="ax" style="top:8px;left:0;right:0;text-align:center">high energy</span><span class="ax" style="bottom:8px;left:0;right:0;text-align:center">low energy</span>'+
+    '<span class="ax" style="left:12px;top:calc(50% - 9px)">unpleasant</span><span class="ax" style="right:12px;top:calc(50% - 9px)">pleasant</span>'+
+    VOC.map(function(w){ return '<i class="wd'+(lit.indexOf(w)>=0?" on":"")+'" style="left:'+((w.v+1)*46+4).toFixed(1)+'%;top:'+((1-w.a)*46+4).toFixed(1)+'%"></i>'; }).join("")+
+    '<span class="cap'+(m&&m.y<.3?" under":"")+'" style="'+(m?capStyle(m):'display:none')+'">'+(m?nearest(1,[])[0].t:"")+'</span>'+
+    '<span class="pt" style="'+(m?'left:'+(m.x*92+4).toFixed(1)+'%;top:'+(m.y*92+4).toFixed(1)+'%':'display:none')+'"></span></div>'; }
+/* The field keeps a 4% margin, so the outermost words can be reached. */
+function moodSet(el, e){ var r=el.getBoundingClientRect(), c=function(n){ return Math.max(0,Math.min(1,(n-.04)/.92)); };
+  S.mood={ x:c((e.clientX-r.left)/r.width), y:c((e.clientY-r.top)/r.height) };
+  if (S.find){ S.find=""; var f=document.getElementById("find"); if (f) f.value=""; }
+  if (!moodSet.raf) moodSet.raf=requestAnimationFrame(function(){ moodSet.raf=0; moodPaint(el); }); }
+function moodPaint(el){ var m=S.mood, px=function(n){ return (n*92+4).toFixed(1)+"%"; }, near=nearest(8,[]);
+  var pt=el.querySelector(".pt"), cap=el.querySelector(".cap"), dots=el.querySelectorAll(".wd");
+  pt.style.display=""; pt.style.left=px(m.x); pt.style.top=px(m.y);
+  cap.style.display=""; cap.style.left=(Math.max(.2,Math.min(.8,m.x))*92+4).toFixed(1)+"%"; cap.style.top=px(m.y); cap.className="cap"+(m.y<.3?" under":""); cap.textContent=near[0].t;
+  [].forEach.call(el.querySelectorAll(".wd.on"), function(d){ d.classList.remove("on"); });
+  near.forEach(function(w){ dots[w.i].classList.add("on"); });
+  chipsPaint(moodList()); }
+/* Re-sorts the chips in place: a word that stays glides to its new spot, a new one fades in. */
+function chipsPaint(list){ var box=document.getElementById("words"); if (!box) return;
+  var key=list.map(function(w){ return w.i; }).join(","); if (box.dataset.key===key) return; box.dataset.key=key;
+  var old={}, moved=[];
+  [].forEach.call(box.children, function(c){ if (c.dataset.w) old[c.dataset.w]={ el:c, r:c.getBoundingClientRect() }; });
+  box.textContent="";
+  if (!list.length){ if (S.find.trim()) box.innerHTML='<span class="s">No such word.</span>'; return; }
+  list.forEach(function(w){ var o=old[w.i], el;
+    if (o){ el=o.el; el.classList.remove("in"); el.style.transition="none"; el.style.transform=""; }
+    else { el=document.createElement("button"); el.className="chip in"; el.dataset.w=w.i; el.dataset.act="mood:"+w.i; el.textContent=w.t; }
+    el.setAttribute("aria-pressed", String(picked(w.i))); box.appendChild(el); });
+  list.forEach(function(w){ var o=old[w.i]; if (!o) return; var r=o.el.getBoundingClientRect(), dx=o.r.left-r.left, dy=o.r.top-r.top;
+    if (dx||dy){ o.el.style.transform="translate("+dx+"px,"+dy+"px)"; moved.push(o.el); } });
+  box.offsetWidth;
+  moved.forEach(function(el){ el.style.transition="transform .2s ease-out"; el.style.transform=""; }); }
+function wheel(){
+  function pt(r,a){ a=a*Math.PI/180; return (150+r*Math.sin(a)).toFixed(1)+" "+(150-r*Math.cos(a)).toFixed(1); }
+  function seg(r1,r2,mid,span,act,label,on,cls){ var a1=mid-span/2+1, a2=mid+span/2-1, big=span>182?1:0, t=pt((r1+r2)/2,mid).split(" "), turn=((mid%360)+360)%360;
+    if (turn>90 && turn<270) turn+=180;
+    return '<path class="seg'+(on?" on":"")+'" d="M'+pt(r2,a1)+' A'+r2+' '+r2+' 0 '+big+' 1 '+pt(r2,a2)+' L'+pt(r1,a2)+' A'+r1+' '+r1+' 0 '+big+' 0 '+pt(r1,a1)+'Z" data-act="'+act+'" role="button" aria-label="'+label+'" aria-pressed="'+!!on+'"/>'+
+      '<text class="'+cls+(on?" on":"")+'" x="'+t[0]+'" y="'+t[1]+'" text-anchor="middle" dominant-baseline="central"'+(cls==="sm"?' transform="rotate('+turn.toFixed(1)+' '+t[0]+' '+t[1]+')"':'')+'>'+label+'</text>'; }
+  var open=S.fam!==null, inner=FAM.map(function(n,k){ return seg(open?46:62,open?100:148,k*360/7,360/7,"fam:"+k,n,S.fam===k,open?"":"lg"); }).join(""), outer="";
+  if (S.fam!==null){ var maj=VOC.filter(function(w){ return w.f===S.fam && w.p<0; });
+    outer='<g class="ring2'+(S.famFresh?" fresh":"")+'">'+maj.map(function(w,j){ return seg(104,148,S.fam*360/7+j*360/maj.length,360/maj.length,"major:"+w.i,w.t,S.major===w.i,"sm"); }).join("")+'</g>'; }
+  S.famFresh=0;
+  return '<svg class="wheel" viewBox="0 0 300 300" width="262" height="262" role="group" aria-label="Feelings">'+outer+inner+'</svg>'; }
+function moodPage(){ var list=moodList();
+  return '<div class="moodpage">'+(S.moodUI==="wheel"?wheel():moodField())+
+    '<div class="chips words" id="words">'+(list.length ? list.map(chip).join("") : S.find.trim() ? '<span class="s">No such word.</span>' : "")+'</div>'+
+    '<input class="field" id="find" placeholder="Find a word" aria-label="Find a word" autocomplete="off" value="'+esc(S.find).replace(/"/g,"&quot;")+'"></div>'; }
+function moodSaved(){ return S.moods.length ? "Saved: "+S.moods.map(function(i){ return VOC[i].t; }).join(", ")+"." : "Mood saved."; }
 function chips(list){ return '<div class="chips">'+list.map(function(t){ return '<span class="chip">'+t+'</span>'; }).join("")+'</div>'; }
 function kv(cells, cls){ return '<div class="kv '+(cls||"")+'">'+cells.map(function(c){ return '<div><b>'+c[0]+'</b><span>'+c[1]+'</span></div>'; }).join("")+'</div>'; }
 var RMAX=20;
@@ -374,10 +444,36 @@ function recipe(d){ var m=d.m, k=d.g[0]/100, r=Math.round;
     '<div class="gap"></div><p class="label">Your portion</p><div class="gap0"></div>'+kv([[r(m[0]*k),"kcal"],[r(m[1]*k)+" g","protein"],[r(m[2]*k)+" g","carbs"],[r(m[3]*k)+" g","fat"]])+
     (d.w?'<div class="gap"></div><div class="card" style="padding:14px 18px"><p class="label">Same day</p><div class="gap0"></div><p class="m">'+d.w+'</p></div>':''); }
 function hm(n){ return Math.floor(n/60)+":"+("0"+n%60).slice(-2); }
-function calRows(kind){ return DIN.map(function(d,k){ var st=kind==="prep"?19*60-d.min:19*60, en=kind==="prep"?19*60:19*60+30;
-    return '<div class="row" style="min-height:54px;padding:5px 0"><span class="s" style="width:38px">'+d.day.slice(0,3)+'</span><span class="grow num">'+hm(st)+' to '+hm(en)+'</span>'+
-      '<button class="btn ghost small" style="min-width:92px" data-act="who:'+kind+':'+k+'" aria-label="'+d.day+': for '+S.cal[kind][k]+'. Tap to change.">'+S.cal[kind][k]+'</button></div>'; }).join("")+
-    '<div class="gap0"></div><p class="s">Each event links back to its recipe, for both of you.</p>'; }
+/* Evening busy spans in minutes, by day. Each phone reads its own calendar; the household gets start and end only. */
+var BUSY = { Sam:{1:[1080,1260]}, You:{3:[1020,1110]} };
+function span(p,k){ return (BUSY[p]||{})[k]; }
+function freeFor(p,k,st,en){ var b=span(p,k); return !b || en<=b[0] || st>=b[1]; }
+function cooks(o){ return (o.who==="You"?"You cook ":"Sam cooks ")+hm(o.st); }
+/* One day. Cooks alternate. Prep ends at dinner time and lasts the recipe's minutes. Whoever is out over dinner time
+   does not eat then. A cook who is busy over prep hands over to the other; the earlier free gap is the other choice. */
+function dayPlan(k){ var d=DIN[k], D=S.val.dinner, st=D-d.min, turn=k%2?"You":"Sam", order=[turn, turn==="You"?"Sam":"You"], opts=[];
+  var out=order.filter(function(p){ var b=span(p,k); return b && b[0]<=D && D<b[1]; }), home=order.filter(function(p){ return out.indexOf(p)<0; });
+  home.forEach(function(p){ if (freeFor(p,k,st,D)) opts.push({who:p,st:st}); });
+  home.forEach(function(p){ var b=span(p,k); if (b && !freeFor(p,k,st,D) && b[0]-d.min>=720) opts.push({who:p,st:b[0]-d.min}); });
+  var busy=home.filter(function(p){ return !freeFor(p,k,st,D); });
+  return { d:d, out:out, home:home, busy:busy, opts:opts, at:opts.length?(S.alt[k]||0)%opts.length:0 }; }
+function busyText(p,k){ var b=span(p,k); return hm(b[0])+" to "+hm(b[1]); }
+function schedule(){ var D=S.val.dinner;
+  return DIN.map(function(d,k){ var pl=dayPlan(k), name=d.name.split(",")[0].split(";")[0], o=pl.opts[pl.at], why=[], taps="";
+    var who = pl.out.length ? pl.home.concat(["Robin"]).join(" and ")+(pl.home.length?" eat ":" eats ")+hm(D) : "dinner "+hm(D);
+    if (!pl.out.length && !pl.busy.length)
+      return '<div class="row" style="align-items:flex-start;min-height:0;padding:12px 0"><span class="s" style="width:38px;padding-top:3px">'+d.day.slice(0,3)+'</span><span class="grow"><span class="m">'+name+'</span><br><span class="q">'+cooks(o)+' &middot; '+who+'</span></span></div>';
+    pl.out.forEach(function(p){ why.push((p==="You"?"you are out ":"Sam is out ")+busyText(p,k)); });
+    pl.busy.forEach(function(p){ why.push((p==="You"?"you are busy ":"Sam is busy ")+busyText(p,k)); });
+    var lines = (o ? cooks(o) : "No one is free to cook")+' &middot; '+who;
+    pl.out.forEach(function(p){ var on=S.keep[k+p];
+      if (on) lines += '<br>'+(p==="You"?"You eat ":"Sam eats ")+hm(span(p,k)[1]);
+      taps += '<button class="btn ghost small" data-act="keep:'+k+':'+p+'">'+(on?"No portion for "+(p==="You"?"me":p):"Save "+(p==="You"?"me":p)+" a portion")+'</button>'; });
+    if (pl.opts.length>1){ var n=pl.opts[(pl.at+1)%pl.opts.length]; taps += '<button class="btn ghost small" data-act="alt:'+k+'">'+cooks(n)+' instead</button>'; }
+    return '<div class="card" style="padding:16px 18px;margin:12px -10px;border-color:var(--outline)"><p class="label" style="line-height:1.4">'+d.day+' &middot; '+why.join(", ")+'</p><div class="gap0"></div>'+
+      '<p class="m">'+name+'</p><p class="q">'+lines+'</p><div class="gap0"></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+taps+'</div></div>';
+  }).join(""); }
+function timeStepper(){ return '<div class="stepper"><button class="round" data-act="step:dinner:-15:1020:1260" aria-label="Earlier">&minus;</button><span class="big">'+hm(S.val.dinner)+'</span><button class="round" data-act="step:dinner:15:1020:1260" aria-label="Later">+</button></div>'; }
 function home(){ return S.home; }
 var FLOWS = {
   "first-run": { exit:"#launch", pages:[
@@ -393,8 +489,7 @@ var FLOWS = {
     { step:0, center:1, ey:"Thursday 10 December", h:"3 things today", primary:["Start"] },
     { step:1, ey:"After yesterday&rsquo;s run-walk", h:"How do you feel this morning?", choices:["Fine","A bit sore","Very sore","Something hurts"] },
     { step:2, ey:"Check-in", h:"Any urge right now?", body:function(fl,i){ return '<div style="display:flex;justify-content:space-between">'+[0,1,2,3,4,5].map(function(n){ return '<button class="round num" data-go="'+target(fl,i)+'">'+n+'</button>'; }).join("")+'</div><div class="gap0"></div><div style="display:flex;justify-content:space-between"><span class="s">none</span><span class="s">strongest</span></div>'; } },
-    { step:2, ey:"Check-in", h:"How do you feel?", body:function(){ return moodField(); }, primary:["Continue"], secondary:["Can&rsquo;t say",function(i){ return i+2; }], blocked:function(){ return !S.mood; } },
-    { step:2, ey:"Check-in", h:"Which word?", body:function(){ return '<input class="field" id="find" placeholder="Find a word" aria-label="Find a word" autocomplete="off" value="'+esc(S.find).replace(/"/g,"&quot;")+'"><div class="gap"></div><div class="chips" id="words">'+moodWords()+'</div>'; }, primary:["Save"], secondary:["Can&rsquo;t say"], blocked:function(){ return !S.pick.mood; } },
+    { step:2, ey:"Check-in", h:"How do you feel?", body:function(){ return moodPage(); }, primary:["Save"], secondary:["Can&rsquo;t say"], blocked:function(){ return !S.moods.length && (S.moodUI==="wheel" || !S.mood); } },
     { step:3, h:"Save your recovery key", p:"The only way back in if you lose this phone.", body:function(){ return '<div class="card center num" style="letter-spacing:.2em;color:var(--muted)">&#9632;&#9632;&#9632;&#9632; &#9632;&#9632;&#9632;&#9632; &#9632;&#9632;&#9632;&#9632;<br>&#9632;&#9632;&#9632;&#9632; &#9632;&#9632;&#9632;&#9632; &#9632;&#9632;&#9632;&#9632;</div>'; }, primary:["Save to Passwords"], secondary:["Later"] }
   ]},
   "log-drink": { exit:home, done:function(){ var id=S.logHabit||"wine", n=S.val.amount; S.counts[id]+=n; toast("Logged "+plural(id,n)+" of "+H[id].name+" at 09:12.", function(){ S.counts[id]-=n; }); S.val.amount=1; }, pages:[
@@ -402,27 +497,27 @@ var FLOWS = {
     { h:"What was going on?", choices:["With dinner","Out with friends","Stress","Habit","Nothing to add"] }
   ]},
   "log-meal": { exit:home, done:function(){ toast("Logged lunch: chicken salad wrap, 12:40.", function(){}); }, pages:[
-    { ey:"Meal, 1 of 3", h:"What did you eat?", body:function(){ return '<input class="field" placeholder="Type it, or say it" aria-label="What did you eat"><div class="gap"></div><p class="label">Recent</p><div class="gap0"></div>'+pickRow("meal","Chicken salad wrap","#log-meal/1")+pickRow("meal","Porridge, banana","#log-meal/1"); }, primary:["Continue"] },
-    { ey:"Meal, 2 of 3", h:"How much?", choices:["Small","Usual","Large"] },
-    { ey:"Meal, 3 of 3", h:"Chicken salad wrap", chips:["Usual portion","Lunch, 12:40","About 34 g protein"], primary:["Save"], secondary:["Change something",0] }
+    { ey:"Meal", h:"What did you eat?", body:function(){ return '<input class="field" placeholder="Type it, or say it" aria-label="What did you eat"><div class="gap"></div><p class="label">Recent</p><div class="gap0"></div>'+pickRow("meal","Chicken salad wrap","#log-meal/1")+pickRow("meal","Porridge, banana","#log-meal/1"); }, primary:["Continue"] },
+    { ey:"Meal", h:"How much?", choices:["Small","Usual","Large"] },
+    { ey:"Meal", h:"Chicken salad wrap", chips:["Usual portion","Lunch, 12:40","About 34 g protein"], primary:["Save"], secondary:["Change something",0] }
   ]},
   /* Read a label: one shutter, one page to confirm what was read, done. The text is read on the phone; no photo is kept. */
   "label": { exit:home, done:function(){ S.counts.wine+=1; toast("Logged 1 glass of Wine at 09:12.", function(){ S.counts.wine-=1; }); }, pages:[
     { ey:"Read a label", fill:1, body:function(){ return '<div class="finder" role="img" aria-label="Camera, pointed at a bottle label"><div class="lab">RIOJA<br>Reserva<small>13.5% vol &middot; 750 ml</small></div></div>'; },
       foot:function(fl,i){ return '<button class="shutter" data-go="'+target(fl,i)+'" aria-label="Read the label"></button>'; } },
-    { ey:"Read on this phone", h:"Rioja Reserva", chips:["13.5%","750 ml bottle","175 ml glass","2.4 units a glass"], primary:["Log 1 glass"], secondary:["Read it again",0] }
+    { ey:"Label", h:"Rioja Reserva", chips:["13.5%","750 ml bottle","175 ml glass","2.4 units a glass"], primary:["Log 1 glass"], secondary:["Read it again",0] }
   ]},
-  "dinners": { exit:"#coach/saved", leave:"#coach/dinners", pages:[
+  "dinners": { exit:"#coach/saved", leave:"#coach/dinners", pages:[ /* a calendar event's link is penchant://recipe/<id> */
     { ey:"Dinners, 14 to 20 December", h:"Three of you are eating", chips:["You","Sam","Robin, 6"], body:function(){ return '<div class="card"><p class="m">Robin&rsquo;s milk ladder: step 2</p></div>'; }, primary:["Plan day by day"] }
   ].concat(DIN.map(function(d,k){ return { ey:d.day+" &middot; "+(k+1)+" of 7", h:d.name, chips:d.tags, body:function(){ return recipe(d); }, primary:["Keep"], secondary:["Another idea"], secondaryStay:1 }; })).concat([
     { ey:"The week", h:"7 dinners", chips:["Fits Robin&rsquo;s step 2","9 things to buy"], body:function(){ return DIN.map(function(d){ return '<div class="row"><span class="s" style="width:38px">'+d.day.slice(0,3)+'</span><span class="grow">'+d.name.split(",")[0].split(";")[0]+'</span></div>'; }).join(""); }, primary:["Continue"] },
-    { ey:"Calendar &middot; prep", h:"Who preps?", body:function(){ return calRows("prep"); }, primary:["Add 7 prep blocks"], secondary:["Skip"] },
-    { ey:"Calendar &middot; eating", h:"Who is eating?", body:function(){ return calRows("eat"); }, primary:["Add 7 dinner blocks"], secondary:["Skip"] }
+    { ey:"Household", h:"What time is dinner?", body:function(){ return '<div class="gap"></div>'+timeStepper(); }, primary:["Continue"] },
+    { ey:"Calendar &middot; 14 to 20 December", h:function(){ return "Dinner at "+hm(S.val.dinner); }, body:function(){ return schedule(); }, primary:["Add to calendar"], secondary:["Skip","#coach/saved/nocal"] }
   ]) },
   "week": { exit:home, pages:[
-    { ey:"Your week &middot; 30 Nov to 6 Dec", h:"Wine: 11 glasses", chips:["A bit above your usual"], body:function(){ return bars([9,8,10,7,9,8,11],6)+'<div class="gap"></div><p class="q">Coffee: 16 cups, about your usual.<br>Vape: 34 times, a bit below your usual.</p>'; }, primary:["Next"] },
+    { ey:"Your week &middot; 30 Nov to 6 Dec", h:"Wine: 11 glasses", chips:["Usually 9"], body:function(){ return bars([9,8,10,7,9,8,11],6)+'<div class="gap"></div><p class="q">Coffee: 16 cups. Usually 17.<br>Vape: 34 times. Usually 39.</p>'; }, primary:["Next"] },
     { ey:"Training", h:"2 of 3 sessions", chips:["1 owed","4 weeks in a row"], primary:["Next"] },
-    { ey:"Call it &middot; last week", h:"You guessed 8 to 10. It was 11.", chips:["Held in 3 of 5 weeks"], primary:["Guess this week"], skip:["Skip the game",home] },
+    { ey:"Call it &middot; last week", h:"You guessed 8 to 10. It was 11.", chips:["Right in 3 of the last 5 weeks"], primary:["Guess this week"], skip:["Skip the game",home] },
     { ey:"Call it &middot; this week", h:"How many glasses of wine?", body:function(){ return '<div class="gap"></div>'+rangeLine(); }, primary:["Call it"] },
     { center:1, h:"Called.", primary:["Done"], secondary:["Guess coffee"], secondaryStay:1 }
   ]}
@@ -490,17 +585,17 @@ function logMore(){ return { html:'<div class="screen flow"><div class="head"><b
 
 /* coach */
 function receipt(key, line, sub, undo){ var u=S.undone[key];
-  return '<div class="card"><p class="m">'+(u?"Undone.":line)+'</p><div class="gap0"></div>'+(u?"":'<p class="q">'+sub+'</p>')+''+(u?"":'<div class="gap0"></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost small" data-act="undo:'+key+'">Undo</button><button class="link" data-act="noop">Change</button></div>')+'</div>'; }
+  return '<div class="card"><p class="m">'+(u?"Undone.":line)+'</p><div class="gap0"></div>'+(u||!sub?"":'<p class="q">'+sub+'</p>')+''+(u?"":'<div class="gap0"></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost small" data-act="undo:'+key+'">Undo</button><button class="link" data-act="noop">Change</button></div>')+'</div>'; }
 /* Coach replies are short: a few words, then a card, chart or link when one helps. */
 function tryRows(){ return '<p class="label">Try</p>'+
   [["had two coffees","coffees"],["am I drinking more than last month?","drinking"],["plan dinners for the week","dinners"]].map(function(x){ return '<button class="row" data-go="#coach/'+x[1]+'"><span class="grow">'+x[0]+'</span><span class="chev">&rsaquo;</span></button>'; }).join(""); }
 var THREADS = {
   "": function(){ return '<div style="padding:8px 8px 0">'+needSlot()+'</div><div style="flex:1"></div>'+tryRows(); },
-  coffees: function(){ return '<div class="me">had two coffees</div><div class="say">Logged.</div>'+receipt("coffees","Coffee &middot; 2 cups &middot; 09:12","Today: "+(S.counts.coffee-2)+" &rarr; "+S.counts.coffee+" cups")+'<p class="by">On this phone &middot; nothing sent</p>'; },
+  coffees: function(){ return '<div class="me">had two coffees</div><div class="say">Logged.</div>'+receipt("coffees","Coffee &middot; 2 cups &middot; 09:12","Today: "+(S.counts.coffee-2)+" &rarr; "+S.counts.coffee+" cups")+'<p class="by">On this phone</p>'; },
   drinking: function(){ return '<div class="me">am I drinking more than last month?</div><div class="say">Yes, a bit.</div><div class="card"><p class="label">Wine &middot; this month</p><div class="gap0"></div><div style="display:flex;align-items:baseline;gap:10px"><span class="big" style="font-size:48px">1.8</span><span class="q">a day, up from 1.4</span></div><div class="gap0"></div>'+bars([1.2,1.5,1.3,1.6,1.7,2.0,1.6,1.9],4)+'</div><p class="by">On this phone &middot; read: habits</p><div style="display:flex;gap:6px"><button class="btn ghost small" data-go="#coach/why">Why?</button><button class="link" data-go="#history">Open Trends</button></div>'; },
   why: function(){ return '<div class="me">Why?</div><div class="say">Short nights.</div><div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">After nights under 6 hours you log about one more glass.</p><div class="gap0"></div>'+chips(["9 of the last 12 weeks","A link, not a cause"])+'<div class="gap0"></div><button class="btn ghost small" data-go="#patterns">See the pattern</button></div><p class="by">Claude &middot; read: habits, health</p>'; },
   dinners: function(){ return '<div class="me">plan dinners for the week</div><div class="say">Day by day.</div><div class="card"><p class="label">Dinners &middot; 14 to 20 Dec</p><div class="gap0"></div><p class="m">7 dinners for three.</p><div class="gap0"></div><button class="btn small" data-go="#dinners/0">Plan the week</button></div><p class="by">Claude &middot; read: kitchen, household, meals</p>'; },
-  saved: function(){ return '<div class="me">plan dinners for the week</div><div class="say">Saved.</div>'+receipt("plan","7 dinners &middot; 14 to 20 Dec","14 calendar blocks, each linked to its recipe.")+'<button class="row" data-act="noop"><span class="grow m">Shopping list: 9 things</span><span class="chev">&rsaquo;</span></button><p class="by">Claude &middot; read: kitchen, household, meals &middot; checked on this phone</p>'; },
+  saved: function(){ return '<div class="me">plan dinners for the week</div><div class="say">Saved.</div>'+receipt("plan","7 dinners &middot; 14 to 20 Dec",/nocal/.test(location.hash)?"":"In the calendar. Dinner at "+hm(S.val.dinner)+".")+'<button class="row" data-act="noop"><span class="grow m">Shopping list: 9 things</span><span class="chev">&rsaquo;</span></button><p class="by">Claude &middot; read: kitchen, household, meals</p>'; },
   unknown: function(){ return '<div class="me">'+esc(S.said||"")+'</div><div class="say">Not in this prototype.</div>'+tryRows(); }
 };
 function coach(sub){
@@ -511,9 +606,9 @@ function coach(sub){
 }
 
 /* history */
-var TR = { coffee:{fig:"2.3",u:"cups a day",cmp:"About your usual (2.4).",v:[2,3,2,2,3,2,2,3,2,3,2,2,2,3,3,2,2,2,3,2,2,3,2,2,3,2,2,2,3,2],d:"Nearly all coffee is logged before noon."},
-  wine:{fig:"1.8",u:"glasses a day",cmp:"A bit above your usual (1.4).",v:[1,0,2,1,3,4,2,0,1,2,1,3,3,2,1,0,2,2,4,3,1,1,2,2,1,3,4,2,0,2],d:"Most wine is logged on Fridays and Saturdays."},
-  vape:{fig:"4.9",u:"times a day",cmp:"A bit below your usual (5.6).",v:[6,5,7,5,6,4,5,6,5,4,5,6,4,5,5,4,6,5,4,5,4,5,5,4,5,4,4,5,4,3],d:"Vaping is spread evenly through the day."} };
+var TR = { coffee:{fig:"2.3",u:"cups a day",cmp:"Usually 2.4.",v:[2,3,2,2,3,2,2,3,2,3,2,2,2,3,3,2,2,2,3,2,2,3,2,2,3,2,2,2,3,2],d:"Nearly all coffee is logged before noon."},
+  wine:{fig:"1.8",u:"glasses a day",cmp:"Usually 1.4.",v:[1,0,2,1,3,4,2,0,1,2,1,3,3,2,1,0,2,2,4,3,1,1,2,2,1,3,4,2,0,2],d:"Most wine is logged on Fridays and Saturdays."},
+  vape:{fig:"4.9",u:"times a day",cmp:"Usually 5.6.",v:[6,5,7,5,6,4,5,6,5,4,5,6,4,5,5,4,6,5,4,5,4,5,5,4,5,4,4,5,4,3],d:"Vaping is spread evenly through the day."} };
 function trends(){ var t=TR[S.trend];
   return place("history",'<div class="head"><span class="label">Last 30 days</span><span class="icon"></span></div><div class="scroll" style="padding-top:4px"><div class="seg3">'+
     Object.keys(H).map(function(id){ return '<button data-act="trend:'+id+'" aria-pressed="'+(S.trend===id)+'">'+H[id].name+'</button>'; }).join("")+'</div><div class="gap"></div>'+
@@ -528,7 +623,7 @@ function habit(id){ var h=H[id]||H.wine; id=H[id]?id:"wine";
 }
 function patterns(){ return page("History", '<h1 class="xl">Patterns</h1><div class="gap"></div>'+
   '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">After nights under 6 hours you log about one more glass of wine.</p><div class="gap0"></div>'+chips(["9 of the last 12 weeks","A link, not a cause"])+'</div><div class="gap0"></div>'+
-  '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">Mood is a little lower the day after wine.</p></div><div class="gap0"></div>'+
+  '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">The day after wine, mood is lower 7 days in 10.</p></div><div class="gap0"></div>'+
   '<div class="card"><p class="m">Most wine is logged on Fridays and Saturdays.</p></div>'); }
 function journal(){ return page("History", '<h1 class="xl">Journal</h1><div class="gap"></div><input class="field" placeholder="Search notes" aria-label="Search notes"><div class="gap"></div>'+
   '<div class="row"><span class="grow"><span class="m">Tuesday 8 Dec</span><br><span class="q">Long day. Two glasses with dinner, slept badly.</span></span></div><div class="row"><span class="grow"><span class="m">Sunday 6 Dec</span><br><span class="q">Clean day.</span></span></div><div class="gap2"></div>'+
@@ -537,23 +632,27 @@ function training(){ return place("training",'<div class="head"><span class="lab
 function food(){ return place("food",'<div class="head"><span class="label">Food</span><span class="icon"></span></div><div class="scroll"><div class="gap"></div><p class="label">Tonight</p><div class="gap0"></div><h1 class="xl">Salmon traybake</h1><div style="height:16px"></div>'+chips(["Milk-free","35 min","You cook"])+'<div class="gap"></div><button class="btn" data-go="#log-meal/0">Log a meal</button>'+
   '<div class="gap"></div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="s">Protein today</span><span class="s num">62 of 120 g</span></div><div style="height:8px"></div><div class="meter" role="img" aria-label="Protein: 62 of 120 grams"><i style="width:52%"></i></div><div class="gap"></div>'+
   link("This week&rsquo;s dinners","#coach/dinners")+link("Shopping list: 9 things","#food")+link("Kitchen","#food")+link("Goals","#food")+link("Log a shop","#log/more")+'</div>'); }
-function settings(){ var rows=[["You","#settings"],["Privacy","#first-run/5"],["Reminders","#settings"],["Appearance","#settings/appearance"],["What you track","#first-run/2"],["Household","#settings"],["Your data","#settings"],["About","#settings"]];
+function settings(){ var rows=[["You","#settings"],["Privacy","#first-run/5"],["Reminders","#settings"],["Appearance","#settings/appearance"],["What you track","#first-run/2"],["Household","#settings/household"],["Your data","#settings"],["About","#settings"]];
   return page("Today", '<h1 class="xl">Settings</h1><div class="gap"></div>'+rows.map(function(r){ return link(r[0],r[1]); }).join("")); }
 function appearance(){ var t=document.body.dataset.theme; return page("Settings",'<h1 class="xl">Appearance</h1><div class="gap"></div>'+[["light","Light"],["terminal","Terminal"],["neon","Neon"]].map(function(x){ return '<button class="choice" data-act="theme:'+x[0]+'" aria-pressed="'+(t===x[0])+'"><span>'+x[1]+'</span><span class="tick"></span></button>'; }).join(""),"#settings"); }
+function household(){ return page("Settings",'<h1 class="xl">Household</h1><div class="gap"></div>'+chips(["You","Sam","Robin, 6"])+'<div class="gap2"></div><p class="label">Dinner time</p><div class="gap"></div>'+timeStepper()+'<div class="gap2"></div>'+tick("share","Share my busy evenings"),"#settings"); }
 var TOC = [["First run","#first-run/0","Sign in, what to track, habits, the coach consent."],
   ["Launch, something needed","#launch/three","Opens with the Needs walk-through already open. Every page has Not now. Then the conversation."],
-  ["Launch, quiet day","#launch/none","Opens in the conversation, under a status line for today so far."],
+  ["Launch, quiet day","#launch/none","Opens in the conversation, under today&rsquo;s count and the usual count by now."],
   ["Coach: had two coffees","#coach/coffees","One word, one card, Undo."],["Coach: drinking more?","#coach/drinking","The model reply: three words and a chart."],
   ["Coach: Why?","#coach/why","Two words and a finding card."],["Coach: plan dinners","#coach/dinners","Hands off to the week plan."],
   ["Plan your week","#dinners/1","A recipe page: tags as chips, macros per 100 g, each person's portion, your macros."],
-  ["Plan your week: calendar","#dinners/9","Prep and eating blocks, each for you or Sam, linked back to the recipe."],
-  ["Mood","#checkin/1","Touch a place on two axes, then pick from a dozen nearby words, or type to find one."],
+  ["Plan your week: dinner time","#dinners/9","Asked in the first plan only. Kept in Settings, Household."],
+  ["Plan your week: the schedule","#dinners/10","Who cooks and when, who eats when. Tuesday and Thursday clash; one tap changes each."],
+  ["Household","#settings/household","Dinner time, and the switch that shares busy evenings."],
+  ["Mood: the live field","#mood/field","Drag on the field. The 8 nearest words follow your finger. Tap up to 3, or type to find one."],
+  ["Mood: the wheel","#mood/wheel","7 families. Tap one for the feelings inside it, tap a feeling for its words. Tap up to 3, or type to find one."],
   ["Call it","#week/3","A range on a number line. Drag the two handles."],
   ["Read a label","#label/0","One shutter, one confirm page, logged. Reached from Log."],
   ["Log","#log","The chooser. Then a drink (two pages), a label, a meal (three) or mood."],
-  ["Today","#today/none","The status line, the dial, the habits."],["Today, one Need","#today/one","A single Need sits in place of the status line."],
+  ["Today","#today/none","Today&rsquo;s count, the dial, the habits."],["Today, one Need","#today/one","A single Need sits in place of the count."],
   ["Today, 3 waiting","#today/three","What Today shows if the walk-through was put off."],["The day","#day","Detail one step from Today: tap the dial."],
-  ["Trends","#history","One figure, one comparison, one chart."],["A habit's page","#habit/wine","Today's count, +1, the comparison."],
+  ["Trends","#history","One figure, the usual figure, one chart."],["A habit's page","#habit/wine","Today's count, +1, the usual figure."],
   ["Patterns","#patterns","Findings, each with its evidence."],["Monday card","#week/0","Five pages: the week, training, last guess, this guess, done."],
   ["Food","#food","Tonight, and a quiet protein goal."],["Settings","#settings","One page of eight rows."],["Training","#training","Placeholder: one session, one action. No score."]];
 function contents(){ return { html:'<div class="screen"><div class="scroll toc" style="padding-top:24px"><p class="label">Shape prototype</p><div class="gap0"></div><h1 class="xl">Contents</h1><div class="gap"></div>'+
@@ -561,10 +660,10 @@ function contents(){ return { html:'<div class="screen"><div class="scroll toc" 
 function notFound(){ return page("", '<h1 class="xl">No such page</h1><div class="gap"></div>'+link("Contents","#contents")); }
 
 /* ---------- router ---------- */
-FLOWS.checkin = { exit:home, leave:function(){ return S.needs==="one"?"#coach":S.home; }, leaveLabel:function(){ return S.needs==="one"?"Not now":"Close"; }, done:function(){ if (S.needs==="one") S.needs="none"; toast("Mood saved.", function(){}); }, pages:[2,3,4].map(function(n){ var p=FLOWS.open.pages[n], c={}; for (var x in p) c[x]=p[x]; delete c.step; return c; }) };
+FLOWS.checkin = { exit:home, leave:function(){ return S.needs==="one"?"#coach":S.home; }, leaveLabel:function(){ return S.needs==="one"?"Not now":"Close"; }, done:function(){ if (S.needs==="one") S.needs="none"; toast(moodSaved(), function(){}); }, pages:[2,3].map(function(n){ var p=FLOWS.open.pages[n], c={}; for (var x in p) c[x]=p[x]; delete c.step; return c; }) };
 /* Artifact links carry only a plain #name (letters, digits, hyphens), so "today-none" stands for "today/none" and "app-settings" for "settings". An old "-coach-x" ending is dropped: the position is decided. */
 var plainApplied="";
-var PLAIN=["first-run","log-drink","log-meal","checkin","dinners","settings","history","patterns","journal","training","launch","label","habit","today","coach","open","week","food","log","day"];
+var PLAIN=["first-run","log-drink","log-meal","checkin","dinners","settings","history","patterns","journal","training","launch","label","habit","today","coach","open","week","mood","food","log","day"];
 function plainRoute(raw){
   if (raw.indexOf("/")>=0 || raw.indexOf("?")>=0) return raw;
   var once=raw!==plainApplied; plainApplied=raw;
@@ -576,9 +675,10 @@ function plainRoute(raw){
 }
 function route(){
   var raw=plainRoute(location.hash.replace(/^#/,"")), q=raw.split("?"), parts=q[0].split("/"), a=parts[0]||"contents", b=parts[1], c=parts[2];
-  if (q[1]) q[1].split("&").forEach(function(kv){ var p=kv.split("="); if(p[0]==="theme"&&/^(light|terminal|neon)$/.test(p[1])) setTheme(p[1]); });
+  if (q[1]) q[1].split("&").forEach(function(kv){ var p=kv.split("="); if(p[0]==="theme"&&/^(light|terminal|neon)$/.test(p[1])) setTheme(p[1]); if(p[0]==="mood"&&/^(field|wheel)$/.test(p[1])) setMoodUI(p[1]); });
   /* Launch: with something needed, the walk-through is already open; otherwise the conversation. */
   if (a==="launch") { if (/^(three|one|none)$/.test(b)) S.needs=b; location.replace(S.needs==="three"?"#open/0":S.needs==="one"?"#checkin/0":"#coach"); return { html:"", bar:false }; }
+  if (a==="mood") { if (/^(field|wheel)$/.test(b)) setMoodUI(b); location.replace("#checkin/1"); return { html:"", bar:false }; }
   if (a==="log-drink") { S.logHabit = H[b]?b:"wine"; return flow("log-drink", +c||0); }
   if (FLOWS[a]) return flow(a, +b||0);
   if (a==="today") { if (/^(three|one|none)$/.test(b)) S.needs=b; S.home="#today"; return today(); }
@@ -587,7 +687,7 @@ function route(){
   if (a==="training") { S.home="#training"; return training(); }
   if (a==="food") { S.home="#food"; return food(); }
   if (a==="log") return b==="more" ? logMore() : logChooser();
-  if (a==="settings") return b==="appearance" ? appearance() : settings();
+  if (a==="settings") return b==="appearance" ? appearance() : b==="household" ? household() : settings();
   return ({ contents:contents, day:day, habit:function(){ return habit(b); }, patterns:patterns, journal:journal }[a] || notFound)();
 }
 function render(still){
@@ -601,8 +701,10 @@ function render(still){
   document.getElementById("toast").style.bottom = r.toastBottom || (r.bar ? "92px" : "120px");
   document.getElementById("here").textContent=(key||"#contents")+"?theme="+document.body.dataset.theme;
   [].forEach.call(document.getElementById("segTheme").children,function(b){ b.setAttribute("aria-pressed", String(document.body.dataset.theme===b.dataset.act.split(":")[1])); });
+  [].forEach.call(document.getElementById("segMood").children,function(b){ b.setAttribute("aria-pressed", String(S.moodUI===b.dataset.act.split(":")[1])); });
 }
 function setTheme(t){ document.body.dataset.theme=t; save("theme",t); }
+function setMoodUI(t){ S.moodUI=t; save("moodui",t); }
 function go(h){ if (location.hash===h) render(); else location.hash=h; }
 function toast(text, undo){ var t=document.getElementById("toast"); clearTimeout(toastTimer);
   t.innerHTML='<span>'+text+'</span><button data-act="toastundo">Undo</button>'; t.className="on"; t.undo=undo;
@@ -611,9 +713,16 @@ function toast(text, undo){ var t=document.getElementById("toast"); clearTimeout
 document.addEventListener("click", function(e){
   var el=e.target.closest("[data-go],[data-act]"); if(!el) return;
   var g=el.dataset.go, act=el.dataset.act;
-  if (g){ if (g.indexOf("@done:")===0){ var f=FLOWS[g.slice(6)]; if (f.done) f.done(); if (g.slice(6)==="open") S.needs="none"; S.pick={}; S.mood=null; S.find=""; go(val(f.exit)); } else go(g); return; }
+  if (g){ if (g.indexOf("@done:")===0){ var f=FLOWS[g.slice(6)]; if (f.done) f.done(); if (g.slice(6)==="open") S.needs="none"; S.pick={}; S.mood=null; S.moods=[]; S.fam=null; S.major=null; S.find=""; go(val(f.exit)); } else go(g); return; }
   var p=act.split(":");
   if (p[0]==="theme"){ setTheme(p[1]); render(true); }
+  else if (p[0]==="moodui"){ setMoodUI(p[1]); S.find=""; render(true); }
+  else if (p[0]==="mood"){ var w=VOC[+p[1]], at=S.moods.indexOf(w.i);
+    if (at>=0) S.moods.splice(at,1); else { S.moods.push(w.i); if (S.moods.length>3) S.moods.shift(); }
+    if (S.find.trim() && at<0){ S.fam=w.f; S.major=w.p<0?w.i:w.p; if (!S.mood) S.mood={ x:(w.v+1)/2, y:(1-w.a)/2 }; }
+    S.find=""; render(true); }
+  else if (p[0]==="fam"){ S.fam=+p[1]; S.major=null; S.famFresh=1; S.find=""; render(true); }
+  else if (p[0]==="major"){ S.major=+p[1]; S.find=""; render(true); }
   else if (p[0]==="rig"){ document.getElementById("rig").classList.toggle("open"); }
   else if (p[0]==="rigclose"){ document.getElementById("rig").classList.remove("open"); }
   else if (p[0]==="back"){ if (window.history.length>1 && lastRoute) window.history.back(); else go(el.dataset.fallback||"#contents"); }
@@ -624,7 +733,8 @@ document.addEventListener("click", function(e){
   else if (p[0]==="pick"){ S.pick[p[1]]=p[2]; if (p[3]) go(p.slice(3).join(":")); else render(true); }
   else if (p[0]==="step"){ S.val[p[1]]=Math.max(+p[3],Math.min(+p[4],S.val[p[1]]+ +p[2])); render(true); }
   else if (p[0]==="needs"){ S.needs=p[1]; render(true); }
-  else if (p[0]==="who"){ var order=p[1]==="prep"?["You","Sam"]:["You","Sam","Both"]; S.cal[p[1]][+p[2]]=order[(order.indexOf(S.cal[p[1]][+p[2]])+1)%order.length]; render(true); }
+  else if (p[0]==="alt"){ S.alt[p[1]]=(S.alt[p[1]]||0)+1; render(true); }
+  else if (p[0]==="keep"){ S.keep[p[1]+p[2]]=!S.keep[p[1]+p[2]]; render(true); }
   else if (p[0]==="trend"){ S.trend=p[1]; render(true); }
 });
 document.addEventListener("submit", function(e){ e.preventDefault(); var t=(e.target.t.value||"").toLowerCase(); if(!t) return; S.said=e.target.t.value;
@@ -643,9 +753,9 @@ function dragEnd(){ if (!drag) return; var m=drag.mood; drag=null; if (m) render
 document.addEventListener("pointerup", dragEnd); document.addEventListener("pointercancel", dragEnd);
 document.addEventListener("keydown", function(e){ var h=e.target.closest && e.target.closest(".range .handle"), d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key]; if (!h || !d) return;
   var k=h.dataset.k, n=Math.max(0,Math.min(RMAX,S.val[k]+d)); S.val[k] = k==="glo" ? Math.min(n,S.val.ghi) : Math.max(n,S.val.glo); rangePaint(h.closest(".range")); e.preventDefault(); });
-document.addEventListener("input", function(e){ if (e.target.id!=="find") return; S.find=e.target.value; var w=document.getElementById("words"); if (w) w.innerHTML=moodWords(); });
+document.addEventListener("input", function(e){ if (e.target.id!=="find") return; S.find=e.target.value; chipsPaint(moodList()); });
 window.addEventListener("hashchange", function(){ render(); });
-setTheme(qs("theme","light"));
+setTheme(qs("theme","light")); S.moodUI=qs("moodui","field")==="wheel"?"wheel":"field";
 render(true);
 </script>
 </body>

@@ -424,8 +424,8 @@ The goal asks for replies that are "useful and joyful". The kit gets there throu
 `themes-and-design.md` mocks two replies per theme (a receipt with Undo and a chart answer) for Jack's eye before M3.
 
 **Counts and comparison lines** (Jack, 2026-12-17: both). `stat` carries an optional `compare` line built by code
-from `ComparisonWords` (`insights-and-models.md` section 4): "a bit above your usual", "up from 1.4", "about the same
-as last month". A `stat` may show resisted urges as a plain count ("3 urges this week, 2 let pass"). No block carries
+from `ComparisonWords` (`insights-and-models.md` section 4), always with its numbers: "1.8 a day. Usually 1.4.", "up
+from 1.4". Never a comparison without numbers (Jack's copy rules, `themes-and-design.md` 4a). A `stat` may show resisted urges as a plain count ("3 urges this week, 2 let pass"). No block carries
 praise or blame words; a test greps every template against the banned list.
 
 **Descriptions** (Jack, 2026-12-17). A `description` block joins the kit: a plain average, split or count, labelled
@@ -481,8 +481,12 @@ The stat says "1.8 a day this month, up from 1.4" (trends row 9), its comparison
 3. The flow's pages (prototype `#dinners/0` to `/10`; the buying level page is cut with food row 12): "Three of you are
    eating", with the child's milk ladder step shown as set by a parent on a dietitian's advice, never offered for
    change; then one dinner per page, each stating "Milk-free" or naming the allowed form, with `Keep` or "Another
-   idea"; then "The week" (`mealPlan.set`), saying the plan is checked again on the phone first, with Continue to two
-   calendar pages, "Who preps?" and "Who is eating?", each adding its blocks or skipped.
+   idea"; the first time only, a page asking the household's dinner time; then "The week" (`mealPlan.set`): one page
+   with the week already scheduled, each day's row saying who cooks, when, and who eats when, worked out from the
+   dinner time, each recipe's prep minutes and both people's shared evening busy spans (`food-and-household.md`
+   section 6, dinner scheduling). Only days with a conflict are highlighted, each with one tap to change (another
+   cook, an earlier prep, "Save me a portion"). Then **Add to calendar**, whose events link to the recipe by
+   `penchant://` ids. No page asks who preps or who eats, and none explains the checks or the links.
 4. The phone runs the child and allergen checks again before saving; the server ran them too.
 5. Save lands back in the thread as a `receipt` with **Undo**, which restores the previous plan (new), and a text
    link "Open shopping list". Tonight's Need follows from the stored plan.
@@ -491,6 +495,8 @@ The stat says "1.8 a day this month, up from 1.4" (trends row 9), its comparison
    - the meal guide and food answers;
    - the household and children's rules;
    - 14 days of meals.
+
+   The busy spans used for scheduling never go to Claude: the phone schedules after the plan arrives.
 
    All under the consent, each listed in `read`.
 

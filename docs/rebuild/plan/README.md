@@ -41,7 +41,7 @@ accounts; three themes (Terminal, Neon and the light theme Paper); a +1 on each 
 add to today?" notification dropped; Call it kept, with a Monday Need page, a guess any day that week, a first
 score from past weeks and calls in backup; Calendar the only extra source (Reminders, Places and photo history not
 read); Insights adds plain descriptions labelled "description, not a finding"; resisted urges as plain counts and
-plain comparison lines ("a bit above your usual"), with no praise words; self-logged moods counted, adjusted, with
+plain comparison lines with real numbers ("4 this week. Usually 3."), with no praise words; self-logged moods counted, adjusted, with
 each result saying what counted; "Clean day" saved; the weekly grade and Call it's week wait for the next open;
 training's standing number dropped, streaks, owed sessions and medals kept; food spend kept small (a "Log a shop" row
 and a weekly total, no tab); the milk ladder step acts on the meal plan (`food-and-household.md` 11a); a 12-month or
@@ -63,7 +63,10 @@ Jack, 2026-12-18, on the plan page (every call answered; `build-order.md` lists 
   check-ins start once a day, rising only when a pattern needs it; check-ins may be answered from the Lock Screen and the Watch.
 - **No second app id; no last release of the frozen app.** The new app replaces the old in place on a phone, as soon
   as it covers what Jack uses and never before logging works. Two phones use the old app, Jack's and the second
-  person's; both switch when the new app is ready enough.
+  person's; both switch when the new app is ready enough. What Jack uses (his answer the same day): habits, the label
+  reader, the coach, logging meals and nutrition goals, and training with the Watch, so his phone switches with the
+  build that adds food logging and training (`build-order.md` section 5). Hardware checks before then run in a
+  throwaway probe app on his phone.
 - **The coach in the conversation and the Watch and widgets come in one build**, after logging. Patterns wait for the
   new statistics model.
 - **Terminal's licensed face goes into every build Jack makes.** No recovery key is ever revoked.

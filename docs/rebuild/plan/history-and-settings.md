@@ -36,7 +36,7 @@ page: one habit at a time, behind a switch of habit names at the top (with more 
 the three most logged and "More"), over the last 30 days. The page shows five things:
 
 1. **One large figure**: the daily average, named once with its basis ("1.8 glasses a day").
-2. **One plain line**: "A bit above your usual (1.4)." with no red or green. Plain comparison lines are allowed (Jack,
+2. **One plain line**: "Usually 1.4." with no red or green, never a comparison without its numbers. Plain comparison lines are allowed (Jack,
    2026-12-17); the words and bands come from one function, `plainComparison` (`insights-and-models.md` section 4b),
    so this line, the strip and the Monday card agree.
 3. **One chart**: the habit's line, its moving average, the personal line dashed (trends 11). Drag readout, VoiceOver
@@ -263,7 +263,7 @@ Household shows only with Food. Each row and each page inside is a
 | Reminders | Turn off all reminders, one line per notification ("Off", never a time when off), check-ins (off, or once a day rising to three when a pattern needs it; window; mood prompts) | `today-and-needs.md` 6; `logging-and-inputs.md` 7 |
 | Appearance | Terminal, Neon, Paper; reduce motion (trends 34) | `themes-and-design.md` |
 | What you track | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
-| Household | Pairing, members, leave | `food-and-household.md` |
+| Household | Dinner time (one time for the household, set in the first plan), pairing, members, what you share (calendar evening busy times among the switches), leave | `food-and-household.md` 6 and 10 |
 | Your data | Recovery key ("Saved" once saved), Backup and restore, Export my data | `data-sync-and-sealing.md` 5 and 10; here, 6.3 |
 | About | Licences, Diagnostics | here, 10 |
 
@@ -290,7 +290,10 @@ how to stop it:
   what it read; the last twenty "what I read" lines listed under it (`coach-brain.md` section 9).
 - **The consent record itself:** which areas are ticked, stored in plaintext so the server can refuse what is not
   allowed (spine 3a.6; `data-sync-and-sealing.md` section 11).
-- **Your household:** what the second person's phone receives (`food-and-household.md`).
+- **Your household:** what the other member's phone receives (`food-and-household.md`), including, with the
+  household calendar switch on, this phone's evening busy spans (start and end only, never titles), sealed under the
+  household key so the server cannot read them. Meal blocks Penchant adds to your calendar carry the dish name in
+  their title and leave with whatever syncs that calendar.
 - **Apple Health:** what is read stays here; what is written back, behind which switch (`watch-and-system.md`
   section 10).
 - **Crash reports:** the error's type and where it happened, never what you typed (account 19).
