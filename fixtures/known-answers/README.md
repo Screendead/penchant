@@ -13,9 +13,11 @@ TZ=Europe/London flutter test test/known_answers_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_training_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_readers_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
-Without the define both are skipped, so the normal suite writes nothing. The day vectors need the zone above,
+Without the define all three are skipped, so the normal suite writes nothing. The day vectors need the zone above,
 and the test stops if the zone is wrong.
 
 Every key comes from a seeded `Random`. No real key is in these files. `Sealer` draws its nonce from
@@ -62,6 +64,10 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `15-training-replay.json` | `trainState`, the next 7 days of `upcoming`, `checkInVerdict` per log and `awaitingNextDayCheck`, over synthetic profiles and logs: start weeks 1 and 4 and none, other weekdays and time, clean weeks, skips, a missing session, hard and drained check-ins, a restamped `weekSetAt`. |
 | `16-training-readiness.json` | `readinessFrom` (level and reasons) for sleep, alcohol with and without a weight, heart rate variability and resting heart rate over a 14-day baseline; `applyReadiness` on weeks 3 and 9 at each level. |
 | `17-training-ledger.json` | `closeDays` over the table plan from week 1, with `missCostFor` the intake and `entryStatus` over logs: nothing logged, kept, partial and made up, a let-go intake, a second close that continues the first, and a close on the day it was made. |
+| `18-reader-tolerance.json` | The nine readers `13` covers on the happy path, on legacy and malformed content: training profile, training session, coach state, coach messages, meals, dependents, meal plans, plan ticks and household summary. |
+| `19-device-file-payloads.json` | The `chapter-names`, `call-it` and `letters` payloads as text, as written and malformed, with what each store's own load reads. |
+| `20-figures.json` | The figure functions over five synthetic journals: ranges, bucket totals, moving average, total, average and peak, last 7 days, hour profile, weekday grid, trigger shares, measures, late days, the weekly review's usual and the daily series. |
+| `21-coach-state-round-trip.json` | The coach state through a frozen build's rewrite: an 8-choice answer and an answer under an id the frozen bank does not know. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
@@ -99,7 +105,7 @@ files with the real `Sealer`, compares the plaintext and padding, and seals it a
 same bytes; checks every refusal's failure; and opens every backup file with `BackupFile.open`. Then it makes each
 set again in memory with the generators and compares it whole with its file, which covers the ids, the recovery key
 text, the days, the training sets and every parsed model. `12-device-files.json` is only opened, since its
-generator writes to a temporary folder. A new file here fails the test until it is given a check. That second part
+generator writes to a temporary folder; `19` holds its payloads as text and is remade whole. A new file here fails the test until it is given a check. That second part
 also fails when Dart's seeded `Random` changes with a Flutter pin bump: then regenerate and say why in the commit.
 
 ## Stored documents
@@ -136,6 +142,52 @@ The `settings/broughtIn` case is written through the real `HouseholdRemote.chang
 same body the end of `bringInOwnShelves` seals. That function stamps a new document's `createdAt` with
 `DateTime.now()`, not the clock, so running it whole would change the file on every run.
 
+## Readers, figures and the coach state (`18` to `21`)
+
+Made by `test/known_answers_readers_test.dart`. No key, no `Random`: every input is recorded beside its output.
+
+**Inputs are exact text.** A reader case records `inputJson`, the text the reader is handed once the envelope is
+opened (`18`), or the device file's payload (`19`: `payloadJson`, `payloadB64` where it is not UTF-8, or `absent`).
+Decode that text; never rebuild it. Several branches turn on `is int`, so `1990.0` and `1990` read differently, and
+a Swift decoder that reads `1990.0` as an integer fails those cases. `parsed` is the model the Dart reader makes,
+written back with its own `toJson` (`trainingProfileContent` and `SessionLogContent.toMap` as in `13`), or `null`
+where the reader refuses the whole document.
+
+**How `18` is made.** From one valid document per reader, every value by path (slash-separated; a list's first
+element is `/0`) is removed, set to `null`, set to the wrong type (a number as text, text as `7`, a bool as text, a
+list as `{}`, a map as `[]`), and an integer written as a float. Text is also empty, blank and padded; a list empty and
+with `42` after its elements. String fields with a bound get the bound and one past it in UTF-16 units, each also
+ending in an astral character, plus a newline, a tab and a zero-width joiner. Then one case with unknown keys, and
+hand-written cases for each reader's own branches: the profile's legacy screen fields (`gate`, `pacingFrom`,
+`pacingSeen`), `startWeek` clamping, each range's edges, a negative `screenedAt` (read; `instantIn` refuses one), the
+coach state from non-JSON, an array and `null`, `v` past this build, lists of unreadable records, intake ids in and out
+of `intakeIdPattern`; a child's version and caps (that reader refuses the whole child on any bad field); a plan's caps;
+ticks' 80-character line keys; a summary's uses. Case names say the input; `parsed` is what Dart gives, whatever the
+name suggests (a meal plan's `why` with a zero-width joiner reads, for one). The food budget, the buying level, plan
+prices and the currency are left out: money is on the cut list.
+
+**Figures (`20`).** Journals are habits and entries at local wall-clock times in November to February, today
+`2026-02-20`, so no range crosses a daylight-saving change. Each records `measures` (`measureOf` per entry) and
+`lateDays` (`lateDayOf`), then for ranges of 7 and 30 days by day and 30 and 90 days by week: `usageRange`,
+`bucketTotals`, `movingAverage` at `effectiveWindow(defaultWindow(step))`, `usageStats`, `lastSevenDaysTotal`,
+`hourProfile`, `weekdayHours` and `triggerShares`. Then `buildWeeklyReview` for `reviewWeek(today)`: each habit's
+week totals, oldest first, and `usual`, the mean of the four weeks before over the weeks it existed for; the hours,
+busiest three, triggers, tags and own words. Then `DailyHabitSeries`: first and last use, and the day and late-day
+totals of the last 14 days. Doubles are Dart's: sum in the same order (entries as listed, buckets oldest first) and
+the values match exactly; compare within 1e-12 if the order differs.
+
+Figures the plan names that have no Dart function, so the plan specifies them and these files do not:
+`usualByNow`, `plainComparison` and its bands and words, the labelled descriptions (busiest weekday and hour exist as
+`weekdayHours.busiestDay` and `hourProfile.busiestStart`, and trigger shares as `triggerShares`, but not the
+description's floors, slices or words), and the urge counts. A search of `lib/` for `byNow`, `by now` and `Usually`
+finds only the weekly review page's "Usually … a week" label, which formats `usual`.
+
+**The coach state's round trip (`21`).** `decodeState`, one edit (`rev` + 1, as `FirestoreCoachStore.update`
+stamps it), `encodeState`; then again on its own output, which changes only `rev`. An 8-choice answer under `kit.more`
+and a 3-choice answer under `kit.gymKit` (an id no frozen bank asks) both survive. A 9-choice answer is cut to its
+first 8, an id outside `intakeIdPattern` and an unknown top-level key are dropped. A `v` 7 state reads, is not
+`writable`, and keeps `v` 7 if written anyway.
+
 ## Device files
 
 Chapter names are kept. The approved cut list removes naming a chapter, but the cutover moves saved names into
@@ -166,10 +218,15 @@ against the recorded output.
 - `coachPhotos`. Meal and fridge photos are cut. A label photo the phone cannot read still goes to the coach, and
   today every photo sent with a message is stored here, so this may still be needed.
 - The reverse direction's other half: Swift-written envelopes in `fixtures/swift/` for a Dart test to open.
-- Statistics (`insights-and-models.md` section 12): the figure functions, usual and usual by now, plain comparison
-  lines, labelled descriptions, the heavy-day test and Call it scores, over the fixture journals of that section.
+- Statistics (`insights-and-models.md` section 12): the heavy-day test, Call it scores, chapters and the query
+  registry, and the figures over the section's full set of about 40 fixture journals (`20` has five). Spend is
+  left out with money.
+- Nested readers in `18` below the top level beyond one malformed case each: `KitLoads`, `SessionSnapshot`,
+  `SetLog`, `SessionHeart`, `SessionFeedback`, `BreachRecord`, `StepMark`, the coach state's record types
+  (`AuthoredWeek`, `MemoryNote`, `LedgerEntry`, medals, verdicts and the rest), `ChildAllergyEntry`, `LadderStep`,
+  `MainMilk`, `PlanDay` beyond its fields' paths, `ShopTick`, `PendingKitchen`, and the summary's diet, targets and
+  cooking.
 - Training: `planHeadline` (no Dart function of that name was found),
   medals and the rewards report, owed sessions as `rewardsReport` lists them, and the two-client close under `rev`
-  (that one needs the Swift closer). The `CoachState` round trip of `training.md` section 2 (an 8-choice answer
-  and an unknown question id surviving a frozen rewrite). Readiness at its thresholds: the cases here show each
+  (that one needs the Swift closer). Readiness at its thresholds: the cases here show each
   signal tripping, not the last value that passes.
