@@ -68,6 +68,7 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `19-device-file-payloads.json` | The `chapter-names`, `call-it` and `letters` payloads as text, as written and malformed, with what each store's own load reads. |
 | `20-figures.json` | The figure functions over five synthetic journals: ranges, bucket totals, moving average, total, average and peak, last 7 days, hour profile, weekday grid, trigger shares, measures, late days, the weekly review's usual and the daily series. |
 | `21-coach-state-round-trip.json` | The coach state through a frozen build's rewrite: an 8-choice answer and an answer under an id the frozen bank does not know. |
+| `22-money-fields.json` | The money-bearing fields, every amount invented: `foodSpend` (a shop), the weekly food budget, a meal plan's prices and currency, and the buying level and budget as the training profile carries them; then the spend figures: weekly totals, shops in another currency and what the coach is told. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
@@ -142,7 +143,7 @@ The `settings/broughtIn` case is written through the real `HouseholdRemote.chang
 same body the end of `bringInOwnShelves` seals. That function stamps a new document's `createdAt` with
 `DateTime.now()`, not the clock, so running it whole would change the file on every run.
 
-## Readers, figures and the coach state (`18` to `21`)
+## Readers, figures and the coach state (`18` to `22`)
 
 Made by `test/known_answers_readers_test.dart`. No key, no `Random`: every input is recorded beside its output.
 
@@ -163,8 +164,8 @@ hand-written cases for each reader's own branches: the profile's legacy screen f
 coach state from non-JSON, an array and `null`, `v` past this build, lists of unreadable records, intake ids in and out
 of `intakeIdPattern`; a child's version and caps (that reader refuses the whole child on any bad field); a plan's caps;
 ticks' 80-character line keys; a summary's uses. Case names say the input; `parsed` is what Dart gives, whatever the
-name suggests (a meal plan's `why` with a zero-width joiner reads, for one). The food budget, the buying level, plan
-prices and the currency are left out: money is on the cut list.
+name suggests (a meal plan's `why` with a zero-width joiner reads, for one). Plan prices, the currency, the food
+budget and the buying level are in `22`.
 
 **Figures (`20`).** Journals are habits and entries at local wall-clock times in November to February, today
 `2026-02-20`. Only the 365-day range reaches back past a daylight-saving change, and no entry does. Each records
@@ -194,6 +195,18 @@ its own output, which changes only `rev`. An 8-choice answer under `kit.more` an
 and an unknown top-level key are dropped. A `v` 5 state is written as `v` 6; a `v` 7 state reads but the rewrite is
 refused.
 
+**Money (`22`).** Every amount is invented (a shop of 12.34, a budget of 123.45); none is anyone's spending, so they may
+sit in a tracked file. The readers go through the same case maker as `18`: `foodSpend` (`FoodSpend.fromJson`; the total
+is kept to two places and refused outside 0.01 to 10000, a shop name and note are cut, never refused), `foodBudget`
+(`FoodBudget.read`; refused outside 1 to 10000), `mealPlanPrices` (a stored plan with prices and a currency; a price
+outside 0 to 500, an unknown key, over 60 prices or a bad currency refuses the whole plan) and `trainingProfileMoney`
+(a few cases: the profile with `buying` and `foodBudget`, which the cut list removes from the new app but the Swift
+reader must still carry through `rest`; an unknown level or out-of-bounds budget reads as absent). The `spend figures`
+cases record the shops (id, instant, total, currency), `today` and the results: `spendWeeks` (five Monday weeks, the
+last holding today, across the October clock change), `otherCurrencyShops`, `coachSpendJson` with and without a budget
+and `spendNewestFirst`. A shop is in the week of its local Monday: one at 23:59 on a Sunday and one at midnight on the
+Monday fall in different weeks. Totals are summed in pence.
+
 ## Device files
 
 Chapter names are kept. The approved cut list removes naming a chapter, but the cutover moves saved names into
@@ -218,15 +231,13 @@ against the recorded output.
 
 ## Not here yet
 
-- `foodSpend`. It is kept ("Log a shop" and the weekly total); only the buying level and the budget are cut. A shop
-  holds an amount of money, so it is left for a call on what goes in a tracked file.
+- Spend statistics beyond the weekly totals (the plan's section 12 spend families).
 - `batches`, personal and household. Cooked batches are on the approved cut list.
 - `coachPhotos`. Meal and fridge photos are cut. A label photo the phone cannot read still goes to the coach, and
   today every photo sent with a message is stored here, so this may still be needed.
 - The reverse direction's other half: Swift-written envelopes in `fixtures/swift/` for a Dart test to open.
 - Statistics (`insights-and-models.md` section 12): the heavy-day test, Call it scores, chapters and the query
-  registry, and the figures over the section's full set of about 40 fixture journals (`20` has five). Spend is
-  left out with money.
+  registry, and the figures over the section's full set of about 40 fixture journals (`20` has five). 
 - Nested readers in `18` below the top level beyond one malformed case each: `KitLoads`, `SessionSnapshot`,
   `SetLog`, `SessionHeart`, `SessionFeedback`, `BreachRecord`, `StepMark`, the coach state's record types
   (`AuthoredWeek`, `MemoryNote`, `LedgerEntry`, medals, verdicts and the rest), `ChildAllergyEntry`, `LadderStep`,
