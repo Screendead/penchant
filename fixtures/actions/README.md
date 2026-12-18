@@ -1,8 +1,8 @@
 # Action schema and cases
 
-- `actions.schema.json` is generated from the Swift action types in `Packages/Actions` and must not be edited by
-  hand. `swift test` in that package fails when it differs from the types; regenerate it with
-  `WRITE_ACTIONS_SCHEMA=1 swift test --package-path Packages/Actions --filter schemaFileMatchesTheTypes`.
+- `actions.schema.json` is generated from the Swift action types in `Packages/Store`'s `Actions` target and must
+  not be edited by hand. `swift test` in that package fails when it differs from the types; regenerate it with
+  `WRITE_ACTIONS_SCHEMA=1 swift test --package-path Packages/Store --filter schemaFileMatchesTheTypes`.
 - `actions.fixture.json` holds cases for every coach tool. The phone runs each one through the stateless checks
   (the schema) and the stateful checks, then applies it. The server runs only the stateless checks and compares
   `stateless` (null: the schema passes).

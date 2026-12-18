@@ -101,7 +101,7 @@ public struct DocumentWrite: Equatable, Sendable {
     public let op: WriteOp
     public let fields: [(name: String, value: WriteValue)]
 
-    public init(collection: StoreCollection, id: String, op: WriteOp, fields: [(name: String, value: WriteValue)]) {
+    package init(collection: StoreCollection, id: String, op: WriteOp, fields: [(name: String, value: WriteValue)]) {
         self.collection = collection
         self.id = id
         self.op = op

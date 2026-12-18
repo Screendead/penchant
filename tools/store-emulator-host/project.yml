@@ -43,6 +43,9 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.store-emulator-tests
+        # The tests are the Store package's own, compiled here outside it, so they need its package name to reach
+        # the `package` write API; SwiftPM names a path package by its lowercased directory.
+        SWIFT_PACKAGE_NAME: store
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/StoreTestHost.app/StoreTestHost"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:

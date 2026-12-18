@@ -50,8 +50,7 @@ impeccable to Jack's eye on his iPhone, no review rounds, tests only for what th
 | `App/` | The iPhone app, iOS 26, bundle id `com.screendead.penchant` (the old app's, replaced in place) |
 | `Widgets/`, `Watch/` | The widget extension and the watchOS 26 app; thin targets |
 | `Packages/Wire` | Watch and App Group wire models, fixed-width integers only |
-| `Packages/Store` | The collection table, sealing, keys, outbox, backup |
-| `Packages/Actions` | The catalogue of actions; the only importer of the store's write API |
+| `Packages/Store` | The collection table, sealing, keys, outbox, backup; its `Actions` target is the catalogue of actions, the only code that can call the store's `package` write API |
 | `Packages/Engine` | Day model, statistics, the report, Needs |
 | `Packages/CoachPhone` | The coach's parser, lookups, gates and callable client |
 | `Packages/Kit` | Design tokens, components, themes |

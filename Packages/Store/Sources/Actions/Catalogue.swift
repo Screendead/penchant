@@ -34,7 +34,7 @@ public enum Catalogue {
             JSONObject([
                 "v": .int(1),
                 "about": .string(
-                    "Generated from the Swift action types (Packages/Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape."
+                    "Generated from the Swift action types (Packages/Store, target Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape."
                 ),
                 "actions": .object(actions),
             ]))

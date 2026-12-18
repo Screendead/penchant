@@ -174,7 +174,7 @@ public actor FirestoreStore {
     /// Queues `write` and returns once it is durable here: the ledger line on disk and the write in Firestore's
     /// queue. It never waits for the server, so it returns at once offline. A refusal arrives on `sync()`.
     @discardableResult
-    public func apply(_ write: DocumentWrite, action: String) throws -> Receipt {
+    package func apply(_ write: DocumentWrite, action: String) throws -> Receipt {
         guard !streams.isClosed else { throw StoreClosed() }
         guard CollectionTable.violations(write).isEmpty, owned(write) else { throw WriteRefusal.badShape }
         let line = try outbox.append(write, action: action)

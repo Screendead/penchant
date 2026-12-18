@@ -17,8 +17,6 @@ packages:
     path: Packages/Wire
   Store:
     path: Packages/Store
-  Actions:
-    path: Packages/Actions
   Engine:
     path: Packages/Engine
   CoachPhone:
@@ -41,7 +39,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
     dependencies:
       - package: Store
-      - package: Actions
+      - package: Store
+        product: Actions
       - package: Engine
       - package: CoachPhone
       - package: Kit

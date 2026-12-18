@@ -2,13 +2,16 @@
 import PackageDescription
 
 // `Store` is pure (models, sealing, the collection table, the key item); `StoreFirebase` is the only code that
-// talks to Firebase, so a package that needs only the models never compiles the Firebase SDK.
+// talks to Firebase, so a package that needs only the models never compiles the Firebase SDK. `Actions` lives here
+// because the write API (`Writes`, `DocumentWrite`'s initialiser, `FirestoreStore.apply`) is `package`: only code in
+// this package can make a write, so Actions is the store's only writer and the compiler holds everyone else to it.
 let package = Package(
     name: "Store",
     platforms: [.iOS(.v26), .watchOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "Store", targets: ["Store"]),
         .library(name: "StoreFirebase", targets: ["StoreFirebase"]),
+        .library(name: "Actions", targets: ["Actions"]),
     ],
     dependencies: [
         // The frozen app's pin; never lower, since an in-place upgrade inherits its disk cache.
@@ -23,7 +26,9 @@ let package = Package(
                 .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
             ]),
+        .target(name: "Actions", dependencies: ["Store"]),
         .testTarget(name: "StoreTests", dependencies: ["Store"]),
         .testTarget(name: "StoreFirebaseTests", dependencies: ["StoreFirebase", "Store"]),
+        .testTarget(name: "ActionsTests", dependencies: ["Actions", "Store"]),
     ]
 )

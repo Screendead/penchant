@@ -8,7 +8,7 @@ import Testing
 /// sit outside the package, so the tests find it from this file's path.
 enum ActionFixtures {
     static let directory = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()  // ActionsTests
+        .deletingLastPathComponent()  // StoreTests
         .deletingLastPathComponent()  // Tests
         .deletingLastPathComponent()  // Actions
         .deletingLastPathComponent()  // Packages
