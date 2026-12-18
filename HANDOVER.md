@@ -1,6 +1,6 @@
 # Handover — Penchant
 
-*Updated 2026-12-17. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
+*Updated 2026-12-18. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
 Everything this file held before 2026-12-16 (every round's calls, Claude's as-built defaults, measurements, device
 notes) is in `docs/history/handover-to-2026-12-16.md`, unchanged.*
 
@@ -17,7 +17,10 @@ their best and most accessible form, not a port. The app comes to the user: open
 today, to tick off; notifications only for what matters (such as check-ins the models need). The coach broadens into
 the main way to use the whole app, with rich UI in its messages; the ordinary UI stays as the free, fast alternative.
 What stays: the database, the Watch connection, the useful data inputs, the Terminal and Neon themes. **Nothing goes
-into the new app until the whole plan is written and Jack has approved it.** Groundwork: `docs/rebuild/README.md`.
+into the new app until the whole plan is written and Jack has approved it.** He approved it with changes on
+2026-12-18: `docs/rebuild/plan/` (start at `README.md`; the order is `build-order.md`). The new app is built in this
+repository on the long-lived `rebuild` branch, Flutter code deleted there, the app at the root; PRs go into `rebuild`,
+server changes (rules, indexes, functions) to `master` first, and `rebuild` merges into `master` at the switch.
 
 ## How to use this file
 
@@ -34,17 +37,14 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 
 ## Now
 
-- Open pull requests: the product docs (#532) until merged (2026-12-16).
-- Jack's iPhone and Mac: build 3112 (`master` at #528: the five round 34 demos, the mood view placeholders, the hidden
-  mood-at-entry card), installed 2026-12-16.
+- Jack's iPhone and Mac: build 3155 (`master` at #538: the coach without a training profile), installed
+  2026-12-17.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
-- Rebuild planning (The goal, above). Jack answered the five first calls on 2026-12-17, all as recommended: the
-  current app is frozen; the coach sees everything after one consent; one coach does every Claude feature (Jack: "an
-  initial Haiku/Sonnet routing call to different endpoints that provide specialised prompts", models and effort per
-  endpoint); the phone answers routine chat, Claude the open-ended; the first build is iPhone and Watch, iOS 26 and
-  later. The feature map (`docs/rebuild/feature-map/`) is merged; its own questions are on the second page (Waiting
-  on Jack). The full plan is item 0.
+- Rebuild: the plan is approved (2026-12-18) and the groundwork has started (Next, items 0a to 0c). Jack's answers
+  on all three pages are applied in `docs/rebuild/plan/`. The two phones (Jack's and the second person's) keep the
+  frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
+  place, and never before logging works. Until then Jack sees Simulator clips and the browser prototype.
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
   account sign-in lapsed (For Jack to do).
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
@@ -52,13 +52,19 @@ into the new app until the whole plan is written and Jack has approved it.** Gro
 
 ## Next
 
-**The current app is frozen (Jack, 2026-12-17, "Freeze it"): fixes for things that break on the phones, and
-installs, only.** Start no item below except 0 and 1, and no `tech-debt/` work. The cloud lead takes none of them.
-The items stay as input to the rebuild plan.
+**The current app is frozen (Jack, 2026-12-17, "Freeze it"; 2026-12-18: no last release either): fixes for things
+that break on the phones, and installs, only.** Start no item below except 0a to 0c, 1 and 9, and no `tech-debt/`
+work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
-0. **Write the rebuild plan** [local], under `docs/rebuild/plan/`: the first screen, the coach (router and
-   specialist endpoints, message kit, parity with the UI), logging, notifications, navigation, themes, Watch,
-   data and server, build order; then a mock-up page for Jack. No Swift code until he approves it.
+0a. **Known-answer vectors** [local], a PR to `master`: the Dart generators in `tools/rebuild/` and the twelve sets
+    under `fixtures/` (`docs/rebuild/plan/data-sync-and-sealing.md` section 6). The first PR of the rebuild.
+0b. **The `rebuild` branch skeleton and CI** [local]: Flutter code deleted, the Swift packages and the three thin
+    targets at the root, `swift-checks.yml`, `swift-after-merge.yml` and `swift-calibration.yml`, a `CLAUDE.md` for
+    the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
+0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
+    build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
+    key), then every other M0 probe the Simulator can answer; a result page with a clip each. The probes that need
+    hardware (the background key read, haptics, shader cost) wait for Jack's call on a probe device (Waiting on Jack).
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -99,9 +105,55 @@ The items stay as input to the rebuild plan.
 
 ## Waiting on Jack
 
-Rebuild, second page: the feature map's open questions (link and answer ids added when it is published).
+Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
+`answers`). Jack answered all 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step
+changes what the meal plan allows, designed as a safety rule in `docs/rebuild/plan/food-and-household.md`): no guest
+accounts; Terminal, Neon and one light theme; a +1 on each tile; the evening notification dropped; Call it kept with
+its fixes; Calendar the only extra source; labelled plain descriptions in Insights; resisted-urge counts and plain
+comparison lines; self-logged moods counted, adjusted; Clean day saved; weekly windows wait for the next open; the
+standing number dropped (streaks, owed sessions, medals kept); food spend kept small; a year letter; the export's columns renamed "habit" in the new app; the orphan clean-up kept
+dry.
 
-Two older calls are not yet pitched (item 9):
+Rebuild, third page, "the plan" (https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3mo): Jack answered every call on
+2026-12-18; nothing from it waits. Two new calls follow from those answers (below). Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
+no-subtitle rule, terse coach replies, Plan your week's chips, macros and calendar blocks, a "How many glasses of
+wine?" line with draggable handles, fuller mood words, the Needs walk-through open at launch with "Not now", a status
+line in place of "Nothing needed."); the app opens in the conversation (C); the cut list with changes (the label
+reader stays, streamlined; nutrition goals stay); about a hundred messages a day; no warm server; 6 notifications a
+day; check-ins once a day, rising when a pattern needs it; Lock Screen and Watch answers allowed; no second app id;
+the phone switches as soon as the new app covers what Jack uses, never before logging works; no last release; the
+coach and the Watch in one build after logging; patterns wait for the new model; Comic Code in every build he makes;
+no recovery key ever revoked; the other leans as written; the plan approved, built on `rebuild` in this repository.
+
+Rebuild, two calls, pitched 2026-12-18 on https://claude.ai/artifact/7FrMpBBH4taycWthk9tcGf (slug
+32a9a9c8-500c-41a9-952a-89ee05900450, `db_list` collection `answers`; ids `switch-1`, `probe-1`; builder
+`~/development/tracker-tools/rebuild-4/`). On the page the switch call has four options (habits, label reader and
+coach; plus meals and nutrition goals, recommended; plus training; everything):
+
+- **Which features must the new app have before your phone switches?** There is no second app id, so the new app
+  replaces the old one on your phone in place, and only once it covers what you use; logging is the floor. Today
+  the build order reaches you as: logging (M1), Needs and the conversation answered on the phone (M2), Claude plus the
+  Watch and widgets (one build), History, then food, training, patterns and the rest. The label reader is already moved to
+  M2. Backup and restore ship in whichever build switches your phone first, so it always has a way back. Options: A, logging, the label reader and the coach: the first candidate is the Claude and Watch build. B, A
+  plus meal logging: meal logging, saved foods and the day's nutrients move forward from the food milestone into
+  that build, which grows by about a third (inferred). C, everything you use today, including training and the
+  meal plan: the phone waits for the training milestone, near the end. Recommendation: B, if you log meals most
+  days; otherwise A. Waits on it: which build is cut for your phone first. If nothing is decided: the phone stays
+  on the old app until the build that covers what you use is clear.
+- **May a throwaway probe app sit on your phone for a few minutes per probe, or is there a spare device?** Three
+  checks need real hardware: whether a check-in answered from the Lock Screen can read the journal key, how haptics
+  feel, and what the Terminal and Neon shaders cost at rest. The probe app would have its own name and bundle id,
+  would not touch or replace Penchant, and would be deleted after each probe. Options: A, the probe app on your
+  phone; B, a spare iPhone, if one exists; C, run them only at the switch, so a "no" is found after your phone has
+  the new app. Recommendation: A. Waits on it: those three M0 probes and any design change a "no" forces. The
+  in-place keychain read runs on the Simulator meanwhile. If nothing is decided: C.
+
+**Design direction (Jack, 2026-12-17):** full-screen cards and windows; several steps become a full-window multi-page
+form; each screen quiet, with negative space ("Focused and intentional is the name of the game"). Before building,
+cheap clickable placeholders in the browser show the UI's shape for his feedback (`docs/rebuild/plan/prototype/`).
+2026-12-18: no subtitles unless truly needed.
+
+Pitched on the second rebuild page as `orphans-1`:
 
 - **Orphaned data clean-up: start deleting?** Firebase deletes guest accounts after 30 days but leaves their
   Firestore data. A nightly job (04:30 UTC, `functions/cleanup.js`) finds that data. When two runs a day apart agree
@@ -110,11 +162,6 @@ Two older calls are not yet pitched (item 9):
   on (a one-line PR, deployed on merge; risk: a fault deletes live data, held back by the two-run rule); B, keep it
   dry. Claude's recommendation waits on reading the recent logs. If
   nothing is done: data of deleted guest accounts stays in Firestore, at little cost.
-- **Drop the "Bring your kitchen in?" page?** Today, when a person starts or joins a household, their own kitchen
-  and child profiles come in by themselves and they keep their own copies, so this page is always skipped. Options:
-  A, delete the page (less code, nothing lost); B, show it and let the person choose. Recommendation: A, since the
-  automatic bring-in already keeps each person's own copy. If nothing is done: dead code stays.
-
 ## For Jack to do
 
 - **Sign in to Xcode's developer account again** (Xcode shows "No Accounts"). Then Claude can install the Ad Hoc
@@ -142,6 +189,8 @@ What to build later, as pitches: `ideas/README.md`.
 
 ## Set aside, with reasons
 
+- **The "Bring your kitchen in?" page** (Claude, 2026-12-17): deleting it is work in the frozen app, and the page is
+  always skipped there. The rebuild's household design brings a person's kitchen in without it.
 - **Rebasing or force-pushing a pushed branch** to tidy its history: force-pushing needs Jack. Merge `master` in
   instead.
 - **Android, the web app, PR previews** (C6, C11): removed 2026-11-03; re-add only on a new call. Cloud Functions
