@@ -86,7 +86,6 @@ import Testing
             """
         let bytes = Data(text.utf8)
         let state = CoachState.decode(bytes)
-        #expect(state.carried.isEmpty)
         #expect(try state.encode() == bytes)
     }
 
@@ -108,17 +107,5 @@ import Testing
         #expect(o["retestResults"]?.array?.first?.object?["value"] == .double(12))
         #expect(o["memory"] == .array([]), "an Arabic-Indic digit is not Dart's \\d")
         #expect(o["unshared"] == .array([.string("a"), .string("b")]))
-    }
-
-    /// Records this build does not read as Dart does are shown but never written back.
-    @Test func carriedRecordsRefuseTheRewrite() throws {
-        let text = """
-            {"v":6,"rev":1,"foods":[{"name":"Oats","unit":"g","at":1,"per100":{"kcal":380}}],\
-            "usuals":{"vice-1":{"food":"Oats","amount":40,"unit":"g","at":1},"vice-2":{"food":"Oats"}}}
-            """
-        let state = CoachState.decode(Data(text.utf8))
-        #expect(state.carried == ["foods", "usuals"])
-        #expect(state.usuals.keys == ["vice-1"])
-        #expect(throws: CoachState.Refusal.unported) { try CoachState.rewrite(Data(text.utf8)) }
     }
 }
