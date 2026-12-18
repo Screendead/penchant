@@ -1,0 +1,59 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "aes": "Dart AES-GCM (package:cryptography), not CryptoKit",
+  "pins": "wrapped keys: 61 bytes each, bound to the uid and household",
+  "cases": [
+    {
+      "name": "journal-under-recovery",
+      "pins": "JournalKey.wrap; 61 bytes; unwrap gives the key back",
+      "recoveryKeyB64": "ktM5SGxdCgFuAfhCmCF7tg==",
+      "journalKeyB64": "884t59BIODpq6nH7Mye/Hu3EGBJ1uG2AVP4ef+HEjZA=",
+      "uid": "source-uid",
+      "wrappedB64": "AWSYHCENtrm3gJAJUrzWwn9Jrpj7y9xNas1iYw/MTGS1Izd6eSLA6weqJgZ/95SCLPz3f9f7woUvIHpfLQ==",
+      "opens": true,
+      "otherUid": "destination-uid",
+      "otherUidFailure": "notAuthentic"
+    },
+    {
+      "name": "journal-wrap-31-bytes",
+      "pins": "a 31-byte key under the right recovery key is refused",
+      "recoveryKeyB64": "ktM5SGxdCgFuAfhCmCF7tg==",
+      "uid": "source-uid",
+      "wrappedB64": "Aa3BaA8pjFL8mRbE8At0jf8Ocpikut9JIiKIFQpnPJpGHPYoOJ5g5NP8MB7AKOKY0fZSHaFBr8MfragW",
+      "failure": "badPlaintext"
+    },
+    {
+      "name": "household-under-journal",
+      "pins": "HouseholdKey.wrapFor; another member fails",
+      "journalKeyB64": "884t59BIODpq6nH7Mye/Hu3EGBJ1uG2AVP4ef+HEjZA=",
+      "householdKeyB64": "tzlH97x0GFPvZLXjhr3rjrdU1mlqPleGVayPDIq74MU=",
+      "hid": "household-1",
+      "uid": "source-uid",
+      "wrappedB64": "AZa0dig4lPsatnWJ4m8iJlo98QWZO5vTQ3t94PcEdshGngTDjdGA+mjDltlLBs7bhgELx64PeW4wNFXOcQ==",
+      "opens": true,
+      "otherUid": "destination-uid",
+      "otherUidFailure": "notAuthentic"
+    },
+    {
+      "name": "household-wrap-31-bytes",
+      "pins": "a 31-byte household key is refused",
+      "journalKeyB64": "884t59BIODpq6nH7Mye/Hu3EGBJ1uG2AVP4ef+HEjZA=",
+      "hid": "household-1",
+      "uid": "source-uid",
+      "wrappedB64": "AbaGtMfZqYQ27xERUwyFn/edi+WWEyuYL+4VZtpsWFKkpfN2FIEgmzqDFiqbbQJwk7e090vKRvrQ9c6M",
+      "failure": "badPlaintext"
+    },
+    {
+      "name": "invite-sealed-key",
+      "pins": "HouseholdInvite.seal; another household fails",
+      "codeB64": "MaQGAnWH4lOq4WRbr/DTww==",
+      "inviteId": "4YB-jwfFXT2CClIKQyFw9g==",
+      "householdKeyB64": "tzlH97x0GFPvZLXjhr3rjrdU1mlqPleGVayPDIq74MU=",
+      "hid": "household-1",
+      "sealedB64": "AcaNprBSr/anjIqbY0VrMepXYyKXFLzwIvNXFPWPmXwBAsFViRuMVdl9I//Xmth3x/Et8VmUVakUxmugvw==",
+      "opens": true,
+      "otherHid": "household-2",
+      "otherHidFailure": "notAuthentic"
+    }
+  ]
+}
