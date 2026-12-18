@@ -1,0 +1,3691 @@
+{
+  "generator": "test/known_answers_parser_test.dart",
+  "zone": "Europe/London; local times yyyy-MM-ddTHH:mm:ss, instants UTC epoch milliseconds",
+  "pins": "The deterministic half of words to entries in the Flutter app (no Dart words parser exists): entryHabits, entryDays, entryRequest, checkEntries over hand-written replies, habitRefusal, and the limits",
+  "limits": {
+    "maxHabits": 50,
+    "maxName": 60,
+    "maxUnit": 40,
+    "maxAmount": 1000,
+    "maxTags": 4,
+    "maxTextNow": 500,
+    "maxTextDays": 2000,
+    "maxEntriesNow": 10,
+    "maxEntriesDays": 40,
+    "maxDays": 7,
+    "catchUpReach": 14
+  },
+  "habits": [
+    {
+      "name": "the usual six, in creation order",
+      "habits": [
+        {
+          "id": "coffee",
+          "name": "Coffee",
+          "unit": "item",
+          "unitLabel": "cups",
+          "unitSingular": "cup",
+          "createdAtMs": 1000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "beer",
+          "name": "Beer",
+          "unit": "item",
+          "unitLabel": "pints",
+          "unitSingular": "pint",
+          "createdAtMs": 2000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "cigs",
+          "name": "Cigarettes",
+          "unit": "item",
+          "unitLabel": "cigs",
+          "unitSingular": "cig",
+          "createdAtMs": 3000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "wine",
+          "name": "Wine",
+          "unit": "item",
+          "unitLabel": "glasses",
+          "unitSingular": "glass",
+          "createdAtMs": 4000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "vape",
+          "name": "Vape",
+          "unit": "puff",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 5000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "gaming",
+          "name": "Gaming",
+          "unit": "hour",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 6000,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "numbered": [
+        {
+          "id": 1,
+          "habit": "coffee"
+        },
+        {
+          "id": 2,
+          "habit": "beer"
+        },
+        {
+          "id": 3,
+          "habit": "cigs"
+        },
+        {
+          "id": 4,
+          "habit": "wine"
+        },
+        {
+          "id": 5,
+          "habit": "vape"
+        },
+        {
+          "id": 6,
+          "habit": "gaming"
+        }
+      ]
+    },
+    {
+      "name": "given out of order, numbered by creation time",
+      "habits": [
+        {
+          "id": "wine",
+          "name": "Wine",
+          "unit": "item",
+          "unitLabel": "glasses",
+          "unitSingular": "glass",
+          "createdAtMs": 4000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "coffee",
+          "name": "Coffee",
+          "unit": "item",
+          "unitLabel": "cups",
+          "unitSingular": "cup",
+          "createdAtMs": 1000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "gaming",
+          "name": "Gaming",
+          "unit": "hour",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 6000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "beer",
+          "name": "Beer",
+          "unit": "item",
+          "unitLabel": "pints",
+          "unitSingular": "pint",
+          "createdAtMs": 2000,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "numbered": [
+        {
+          "id": 1,
+          "habit": "coffee"
+        },
+        {
+          "id": 2,
+          "habit": "beer"
+        },
+        {
+          "id": 3,
+          "habit": "wine"
+        },
+        {
+          "id": 4,
+          "habit": "gaming"
+        }
+      ]
+    },
+    {
+      "name": "archived, locked and blank names are left out",
+      "habits": [
+        {
+          "id": "coffee",
+          "name": "Coffee",
+          "unit": "item",
+          "unitLabel": "cups",
+          "unitSingular": "cup",
+          "createdAtMs": 1000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "old",
+          "name": "Old habit",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 1500,
+          "archived": true,
+          "locked": false
+        },
+        {
+          "id": "sealed",
+          "name": "Sealed",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 1600,
+          "archived": false,
+          "locked": true
+        },
+        {
+          "id": "blank",
+          "name": "   ",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 1700,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "empty",
+          "name": "",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 1800,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "beer",
+          "name": "Beer",
+          "unit": "item",
+          "unitLabel": "pints",
+          "unitSingular": "pint",
+          "createdAtMs": 2000,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "numbered": [
+        {
+          "id": 1,
+          "habit": "coffee"
+        },
+        {
+          "id": 2,
+          "habit": "beer"
+        }
+      ]
+    },
+    {
+      "name": "same creation time: ordered by id",
+      "habits": [
+        {
+          "id": "b",
+          "name": "Tea",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 500,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "a",
+          "name": "Tea",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 500,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "c",
+          "name": "Snus",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 400,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "numbered": [
+        {
+          "id": 1,
+          "habit": "c"
+        },
+        {
+          "id": 2,
+          "habit": "a"
+        },
+        {
+          "id": 3,
+          "habit": "b"
+        }
+      ]
+    },
+    {
+      "name": "more than 50: the 50 oldest",
+      "habits": [
+        {
+          "id": "h52",
+          "name": "Habit 52",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 520,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h51",
+          "name": "Habit 51",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 510,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h50",
+          "name": "Habit 50",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 500,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h49",
+          "name": "Habit 49",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 490,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h48",
+          "name": "Habit 48",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 480,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h47",
+          "name": "Habit 47",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 470,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h46",
+          "name": "Habit 46",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 460,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h45",
+          "name": "Habit 45",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 450,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h44",
+          "name": "Habit 44",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 440,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h43",
+          "name": "Habit 43",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 430,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h42",
+          "name": "Habit 42",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 420,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h41",
+          "name": "Habit 41",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 410,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h40",
+          "name": "Habit 40",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 400,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h39",
+          "name": "Habit 39",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 390,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h38",
+          "name": "Habit 38",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 380,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h37",
+          "name": "Habit 37",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 370,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h36",
+          "name": "Habit 36",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 360,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h35",
+          "name": "Habit 35",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 350,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h34",
+          "name": "Habit 34",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 340,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h33",
+          "name": "Habit 33",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 330,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h32",
+          "name": "Habit 32",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 320,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h31",
+          "name": "Habit 31",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 310,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h30",
+          "name": "Habit 30",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 300,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h29",
+          "name": "Habit 29",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 290,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h28",
+          "name": "Habit 28",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 280,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h27",
+          "name": "Habit 27",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 270,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h26",
+          "name": "Habit 26",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 260,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h25",
+          "name": "Habit 25",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 250,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h24",
+          "name": "Habit 24",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 240,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h23",
+          "name": "Habit 23",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 230,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h22",
+          "name": "Habit 22",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 220,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h21",
+          "name": "Habit 21",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 210,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h20",
+          "name": "Habit 20",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 200,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h19",
+          "name": "Habit 19",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 190,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h18",
+          "name": "Habit 18",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 180,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h17",
+          "name": "Habit 17",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 170,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h16",
+          "name": "Habit 16",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 160,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h15",
+          "name": "Habit 15",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 150,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h14",
+          "name": "Habit 14",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 140,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h13",
+          "name": "Habit 13",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 130,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h12",
+          "name": "Habit 12",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 120,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h11",
+          "name": "Habit 11",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 110,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h10",
+          "name": "Habit 10",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 100,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h09",
+          "name": "Habit 9",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 90,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h08",
+          "name": "Habit 8",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 80,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h07",
+          "name": "Habit 7",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 70,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h06",
+          "name": "Habit 6",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 60,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h05",
+          "name": "Habit 5",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 50,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h04",
+          "name": "Habit 4",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 40,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h03",
+          "name": "Habit 3",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 30,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h02",
+          "name": "Habit 2",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 20,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "h01",
+          "name": "Habit 1",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 10,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "numbered": [
+        {
+          "id": 1,
+          "habit": "h01"
+        },
+        {
+          "id": 2,
+          "habit": "h02"
+        },
+        {
+          "id": 3,
+          "habit": "h03"
+        },
+        {
+          "id": 4,
+          "habit": "h04"
+        },
+        {
+          "id": 5,
+          "habit": "h05"
+        },
+        {
+          "id": 6,
+          "habit": "h06"
+        },
+        {
+          "id": 7,
+          "habit": "h07"
+        },
+        {
+          "id": 8,
+          "habit": "h08"
+        },
+        {
+          "id": 9,
+          "habit": "h09"
+        },
+        {
+          "id": 10,
+          "habit": "h10"
+        },
+        {
+          "id": 11,
+          "habit": "h11"
+        },
+        {
+          "id": 12,
+          "habit": "h12"
+        },
+        {
+          "id": 13,
+          "habit": "h13"
+        },
+        {
+          "id": 14,
+          "habit": "h14"
+        },
+        {
+          "id": 15,
+          "habit": "h15"
+        },
+        {
+          "id": 16,
+          "habit": "h16"
+        },
+        {
+          "id": 17,
+          "habit": "h17"
+        },
+        {
+          "id": 18,
+          "habit": "h18"
+        },
+        {
+          "id": 19,
+          "habit": "h19"
+        },
+        {
+          "id": 20,
+          "habit": "h20"
+        },
+        {
+          "id": 21,
+          "habit": "h21"
+        },
+        {
+          "id": 22,
+          "habit": "h22"
+        },
+        {
+          "id": 23,
+          "habit": "h23"
+        },
+        {
+          "id": 24,
+          "habit": "h24"
+        },
+        {
+          "id": 25,
+          "habit": "h25"
+        },
+        {
+          "id": 26,
+          "habit": "h26"
+        },
+        {
+          "id": 27,
+          "habit": "h27"
+        },
+        {
+          "id": 28,
+          "habit": "h28"
+        },
+        {
+          "id": 29,
+          "habit": "h29"
+        },
+        {
+          "id": 30,
+          "habit": "h30"
+        },
+        {
+          "id": 31,
+          "habit": "h31"
+        },
+        {
+          "id": 32,
+          "habit": "h32"
+        },
+        {
+          "id": 33,
+          "habit": "h33"
+        },
+        {
+          "id": 34,
+          "habit": "h34"
+        },
+        {
+          "id": 35,
+          "habit": "h35"
+        },
+        {
+          "id": 36,
+          "habit": "h36"
+        },
+        {
+          "id": 37,
+          "habit": "h37"
+        },
+        {
+          "id": 38,
+          "habit": "h38"
+        },
+        {
+          "id": 39,
+          "habit": "h39"
+        },
+        {
+          "id": 40,
+          "habit": "h40"
+        },
+        {
+          "id": 41,
+          "habit": "h41"
+        },
+        {
+          "id": 42,
+          "habit": "h42"
+        },
+        {
+          "id": 43,
+          "habit": "h43"
+        },
+        {
+          "id": 44,
+          "habit": "h44"
+        },
+        {
+          "id": 45,
+          "habit": "h45"
+        },
+        {
+          "id": 46,
+          "habit": "h46"
+        },
+        {
+          "id": 47,
+          "habit": "h47"
+        },
+        {
+          "id": 48,
+          "habit": "h48"
+        },
+        {
+          "id": 49,
+          "habit": "h49"
+        },
+        {
+          "id": 50,
+          "habit": "h50"
+        }
+      ]
+    },
+    {
+      "name": "none",
+      "habits": [],
+      "numbered": []
+    }
+  ],
+  "days": [
+    {
+      "name": "now: yesterday and today",
+      "mode": "now",
+      "now": "2026-11-16T21:30:00",
+      "picked": [],
+      "days": [
+        "2026-11-15T00:00:00",
+        "2026-11-16T00:00:00"
+      ]
+    },
+    {
+      "name": "now: just after midnight",
+      "mode": "now",
+      "now": "2026-11-17T00:05:00",
+      "picked": [],
+      "days": [
+        "2026-11-16T00:00:00",
+        "2026-11-17T00:00:00"
+      ]
+    },
+    {
+      "name": "now: across a month and year",
+      "mode": "now",
+      "now": "2027-01-01T08:00:00",
+      "picked": [],
+      "days": [
+        "2026-12-31T00:00:00",
+        "2027-01-01T00:00:00"
+      ]
+    },
+    {
+      "name": "now: the spring change day",
+      "mode": "now",
+      "now": "2026-03-29T12:00:00",
+      "picked": [],
+      "days": [
+        "2026-03-28T00:00:00",
+        "2026-03-29T00:00:00"
+      ]
+    },
+    {
+      "name": "now: the day after the spring change",
+      "mode": "now",
+      "now": "2026-03-30T09:00:00",
+      "picked": [],
+      "days": [
+        "2026-03-29T00:00:00",
+        "2026-03-30T00:00:00"
+      ]
+    },
+    {
+      "name": "now: the day after the autumn change",
+      "mode": "now",
+      "now": "2026-10-26T09:00:00",
+      "picked": [],
+      "days": [
+        "2026-10-25T00:00:00",
+        "2026-10-26T00:00:00"
+      ]
+    },
+    {
+      "name": "days: picked days sorted, duplicates and times folded",
+      "mode": "days",
+      "now": "2026-11-16T21:30:00",
+      "picked": [
+        "2026-11-14T00:00:00",
+        "2026-11-12T00:00:00",
+        "2026-11-14T18:20:00",
+        "2026-11-16T00:00:00"
+      ],
+      "days": [
+        "2026-11-12T00:00:00",
+        "2026-11-14T00:00:00",
+        "2026-11-16T00:00:00"
+      ]
+    },
+    {
+      "name": "days: future days dropped",
+      "mode": "days",
+      "now": "2026-11-16T21:30:00",
+      "picked": [
+        "2026-11-17T00:00:00",
+        "2026-11-15T00:00:00",
+        "2026-12-01T00:00:00"
+      ],
+      "days": [
+        "2026-11-15T00:00:00"
+      ]
+    },
+    {
+      "name": "days: none picked",
+      "mode": "days",
+      "now": "2026-11-16T21:30:00",
+      "picked": [],
+      "days": []
+    },
+    {
+      "name": "days: across the autumn change",
+      "mode": "days",
+      "now": "2026-10-27T10:00:00",
+      "picked": [
+        "2026-10-24T00:00:00",
+        "2026-10-25T00:00:00",
+        "2026-10-26T00:00:00"
+      ],
+      "days": [
+        "2026-10-24T00:00:00",
+        "2026-10-25T00:00:00",
+        "2026-10-26T00:00:00"
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "name": "now, the usual habits",
+      "mode": "now",
+      "text": "2 coffees, 3 cigs",
+      "now": "2026-11-16T09:41:27",
+      "picked": [],
+      "habits": [
+        {
+          "id": "coffee",
+          "name": "Coffee",
+          "unit": "item",
+          "unitLabel": "cups",
+          "unitSingular": "cup",
+          "createdAtMs": 1000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "beer",
+          "name": "Beer",
+          "unit": "item",
+          "unitLabel": "pints",
+          "unitSingular": "pint",
+          "createdAtMs": 2000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "cigs",
+          "name": "Cigarettes",
+          "unit": "item",
+          "unitLabel": "cigs",
+          "unitSingular": "cig",
+          "createdAtMs": 3000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "wine",
+          "name": "Wine",
+          "unit": "item",
+          "unitLabel": "glasses",
+          "unitSingular": "glass",
+          "createdAtMs": 4000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "vape",
+          "name": "Vape",
+          "unit": "puff",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 5000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "gaming",
+          "name": "Gaming",
+          "unit": "hour",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 6000,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "request": {
+        "mode": "now",
+        "text": "2 coffees, 3 cigs",
+        "now": "2026-11-16T09:41",
+        "dates": [
+          {
+            "date": "2026-11-15",
+            "weekday": "Sunday"
+          },
+          {
+            "date": "2026-11-16",
+            "weekday": "Monday"
+          }
+        ],
+        "habits": [
+          {
+            "id": 1,
+            "name": "Coffee",
+            "unit": "cups",
+            "unit_one": "cup"
+          },
+          {
+            "id": 2,
+            "name": "Beer",
+            "unit": "pints",
+            "unit_one": "pint"
+          },
+          {
+            "id": 3,
+            "name": "Cigarettes",
+            "unit": "cigs",
+            "unit_one": "cig"
+          },
+          {
+            "id": 4,
+            "name": "Wine",
+            "unit": "glasses",
+            "unit_one": "glass"
+          },
+          {
+            "id": 5,
+            "name": "Vape",
+            "unit": "puffs",
+            "unit_one": "puff"
+          },
+          {
+            "id": 6,
+            "name": "Gaming",
+            "unit": "hours",
+            "unit_one": "hour"
+          }
+        ]
+      }
+    },
+    {
+      "name": "days, picked out of order",
+      "mode": "days",
+      "text": "Friday a few pints, Saturday nothing, Sunday a couple of glasses",
+      "now": "2026-11-16T21:30:00",
+      "picked": [
+        "2026-11-15T00:00:00",
+        "2026-11-13T00:00:00",
+        "2026-11-14T00:00:00"
+      ],
+      "habits": [
+        {
+          "id": "coffee",
+          "name": "Coffee",
+          "unit": "item",
+          "unitLabel": "cups",
+          "unitSingular": "cup",
+          "createdAtMs": 1000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "beer",
+          "name": "Beer",
+          "unit": "item",
+          "unitLabel": "pints",
+          "unitSingular": "pint",
+          "createdAtMs": 2000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "cigs",
+          "name": "Cigarettes",
+          "unit": "item",
+          "unitLabel": "cigs",
+          "unitSingular": "cig",
+          "createdAtMs": 3000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "wine",
+          "name": "Wine",
+          "unit": "item",
+          "unitLabel": "glasses",
+          "unitSingular": "glass",
+          "createdAtMs": 4000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "vape",
+          "name": "Vape",
+          "unit": "puff",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 5000,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "gaming",
+          "name": "Gaming",
+          "unit": "hour",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 6000,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "request": {
+        "mode": "days",
+        "text": "Friday a few pints, Saturday nothing, Sunday a couple of glasses",
+        "now": "2026-11-16T21:30",
+        "dates": [
+          {
+            "date": "2026-11-13",
+            "weekday": "Friday"
+          },
+          {
+            "date": "2026-11-14",
+            "weekday": "Saturday"
+          },
+          {
+            "date": "2026-11-15",
+            "weekday": "Sunday"
+          }
+        ],
+        "habits": [
+          {
+            "id": 1,
+            "name": "Coffee",
+            "unit": "cups",
+            "unit_one": "cup"
+          },
+          {
+            "id": 2,
+            "name": "Beer",
+            "unit": "pints",
+            "unit_one": "pint"
+          },
+          {
+            "id": 3,
+            "name": "Cigarettes",
+            "unit": "cigs",
+            "unit_one": "cig"
+          },
+          {
+            "id": 4,
+            "name": "Wine",
+            "unit": "glasses",
+            "unit_one": "glass"
+          },
+          {
+            "id": 5,
+            "name": "Vape",
+            "unit": "puffs",
+            "unit_one": "puff"
+          },
+          {
+            "id": 6,
+            "name": "Gaming",
+            "unit": "hours",
+            "unit_one": "hour"
+          }
+        ]
+      }
+    },
+    {
+      "name": "long names and unit words are cut, unit words default from the unit",
+      "mode": "now",
+      "text": "one",
+      "now": "2026-11-16T09:00:00",
+      "picked": [],
+      "habits": [
+        {
+          "id": "long",
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "unit": "item",
+          "unitLabel": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "unitSingular": "sssssssssssssssssssssssssssssssssssssssssssss",
+          "createdAtMs": 0,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "plain",
+          "name": "Snacks",
+          "unit": "item",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 1,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "mins",
+          "name": "Scrolling",
+          "unit": "minute",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 2,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "drinks",
+          "name": "Spirits",
+          "unit": "drink",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 3,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "times",
+          "name": "Nail biting",
+          "unit": "time",
+          "unitLabel": null,
+          "unitSingular": null,
+          "createdAtMs": 4,
+          "archived": false,
+          "locked": false
+        },
+        {
+          "id": "labelOnly",
+          "name": "Gum",
+          "unit": "item",
+          "unitLabel": "pieces",
+          "unitSingular": null,
+          "createdAtMs": 5,
+          "archived": false,
+          "locked": false
+        }
+      ],
+      "request": {
+        "mode": "now",
+        "text": "one",
+        "now": "2026-11-16T09:00",
+        "dates": [
+          {
+            "date": "2026-11-15",
+            "weekday": "Sunday"
+          },
+          {
+            "date": "2026-11-16",
+            "weekday": "Monday"
+          }
+        ],
+        "habits": [
+          {
+            "id": 1,
+            "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+            "unit": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+            "unit_one": "ssssssssssssssssssssssssssssssssssssssss"
+          },
+          {
+            "id": 2,
+            "name": "Snacks",
+            "unit": "items",
+            "unit_one": "item"
+          },
+          {
+            "id": 3,
+            "name": "Scrolling",
+            "unit": "minutes",
+            "unit_one": "minute"
+          },
+          {
+            "id": 4,
+            "name": "Spirits",
+            "unit": "drinks",
+            "unit_one": "drink"
+          },
+          {
+            "id": 5,
+            "name": "Nail biting",
+            "unit": "times",
+            "unit_one": "time"
+          },
+          {
+            "id": 6,
+            "name": "Gum",
+            "unit": "pieces",
+            "unit_one": "pieces"
+          }
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "shared fixture: a clean now sentence",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[{\"path\":\"place/bar\",\"quote\":\"the pub\"},{\"path\":\"social/friends\",\"quote\":\"with Sam\"},{\"path\":\"feeling/stressed\",\"quote\":\"pretty stressed\"}]},{\"habit\":3,\"amount\":1,\"date\":\"2026-11-16\",\"time\":\"21:30\",\"note\":\"Then a coffee.\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": [
+            "place/bar",
+            "social/friends",
+            "feeling/stressed"
+          ]
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T21:30:00",
+          "atMs": 1794864600000,
+          "note": "Then a coffee.",
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "shared fixture: days Friday to Sunday with Sunday nothing",
+      "mode": "days",
+      "text": "Fri about 4 pints from 7. Sat a bottle of wine over dinner, two coffees. Sun nothing.",
+      "now": "2026-11-16T09:00:00",
+      "days": [
+        "2026-11-13",
+        "2026-11-14",
+        "2026-11-15"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":4,\"date\":\"2026-11-13\",\"time\":\"19:00\",\"note\":\"Fri about 4 pints from 7.\",\"tags\":[]},{\"habit\":2,\"amount\":1,\"date\":\"2026-11-14\",\"time\":\"19:30\",\"note\":\"a bottle of wine over dinner\",\"tags\":[{\"path\":\"place/bar\",\"quote\":\"over dinner\"}]},{\"habit\":3,\"amount\":2,\"date\":\"2026-11-14\",\"time\":\"10:00\",\"note\":\"two coffees\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 4,
+          "amountIsInt": true,
+          "at": "2026-11-13T19:00:00",
+          "atMs": 1794596400000,
+          "note": "Fri about 4 pints from 7.",
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T19:30:00",
+          "atMs": 1794684600000,
+          "note": "a bottle of wine over dinner",
+          "triggers": [
+            "place/bar"
+          ]
+        },
+        {
+          "habit": 3,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-14T10:00:00",
+          "atMs": 1794650400000,
+          "note": "two coffees",
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "shared fixture: unknown or mistyped habit ids",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":9,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":\"1\",\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1.5,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        }
+      ],
+      "dropped": 3
+    },
+    {
+      "name": "shared fixture: amounts out of bounds or mistyped, decimals kept",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":0,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":-1,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":1001,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":\"2\",\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":null,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2.5,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":1000,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2.5,
+          "amountIsInt": false,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1000,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        }
+      ],
+      "dropped": 5
+    },
+    {
+      "name": "shared fixture: a date that was not sent",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":2,\"date\":\"2026-11-14\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-17\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-15\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-15T20:30:00",
+          "atMs": 1794774600000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        }
+      ],
+      "dropped": 2
+    },
+    {
+      "name": "shared fixture: malformed times and times after now",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"24:00\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"7pm\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"9:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"21:31\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"21:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-15\",\"time\":\"23:00\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T21:30:00",
+          "atMs": 1794864600000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-15T23:00:00",
+          "atMs": 1794783600000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        }
+      ],
+      "dropped": 4
+    },
+    {
+      "name": "shared fixture: notes not copied exactly",
+      "mode": "now",
+      "text": "Two pints at the pub.\nThen a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"two pints at the pub\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub.\\nThen\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"   \",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":null,\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub.\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub.",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 4
+    },
+    {
+      "name": "shared fixture: a note over 500 units is dropped though it is in the text",
+      "mode": "days",
+      "text": "Fri a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, and 3 pints.",
+      "now": "2026-11-16T09:00:00",
+      "days": [
+        "2026-11-13"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":3,\"date\":\"2026-11-13\",\"time\":\"20:00\",\"note\":\"Fri a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, a long evening of it, and 3 pints.\",\"tags\":[]},{\"habit\":1,\"amount\":3,\"date\":\"2026-11-13\",\"time\":\"20:00\",\"note\":\"and 3 pints.\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 3,
+          "amountIsInt": true,
+          "at": "2026-11-13T20:00:00",
+          "atMs": 1794600000000,
+          "note": "and 3 pints.",
+          "triggers": []
+        }
+      ],
+      "dropped": 1
+    },
+    {
+      "name": "shared fixture: bad tags are dropped alone, at most four kept",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[{\"path\":\"social\",\"quote\":\"with Sam\"},{\"path\":\"social/nope\",\"quote\":\"with Sam\"},{\"path\":\"social/friends\",\"quote\":\"with Tom\"},{\"path\":\"social/friends\",\"quote\":\"\"},{\"path\":\"social/friends\",\"quote\":\"with Sam\"},{\"path\":\"social/friends\",\"quote\":\"Sam\"},{\"path\":\"place/bar\",\"quote\":\"the pub\"},{\"path\":\"feeling/stressed\",\"quote\":\"pretty stressed\"},{\"path\":\"social/alone\",\"quote\":\"Two pints\"},{\"path\":\"social/partner\",\"quote\":\"Sam\"}]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":\"place/bar\"}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": [
+            "social/friends",
+            "place/bar",
+            "feeling/stressed",
+            "social/alone"
+          ]
+        }
+      ],
+      "dropped": 1
+    },
+    {
+      "name": "shared fixture: entries past the cap of ten are dropped",
+      "mode": "now",
+      "text": "Two pints at the pub with Sam, about an hour ago, pretty stressed. Then a coffee.",
+      "now": "2026-11-16T21:30:00",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Beer"
+        },
+        {
+          "id": 2,
+          "name": "Wine"
+        },
+        {
+          "id": 3,
+          "name": "Coffee"
+        }
+      ],
+      "replyJson": "{\"entries\":[{\"habit\":7,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},\"beer\",{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]},{\"habit\":1,\"amount\":2,\"date\":\"2026-11-16\",\"time\":\"20:30\",\"note\":\"Two pints at the pub with Sam\",\"tags\":[]}]}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:30:00",
+          "atMs": 1794861000000,
+          "note": "Two pints at the pub with Sam",
+          "triggers": []
+        }
+      ],
+      "dropped": 4
+    },
+    {
+      "name": "several items in one line",
+      "mode": "now",
+      "text": "2 coffees, 3 cigs and half a pint",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 2, \"date\": \"2026-11-16\", \"time\": \"21:30\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 3, \"date\": \"2026-11-16\", \"time\": \"21:30\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 0.5, \"date\": \"2026-11-16\", \"time\": \"21:30\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T21:30:00",
+          "atMs": 1794864600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 3,
+          "amountIsInt": true,
+          "at": "2026-11-16T21:30:00",
+          "atMs": 1794864600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 0.5,
+          "amountIsInt": false,
+          "at": "2026-11-16T21:30:00",
+          "atMs": 1794864600000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "a couple of, earlier, last night",
+      "mode": "now",
+      "text": "had a couple of flat whites earlier and a bottle of wine last night",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 2, \"date\": \"2026-11-16\", \"time\": \"15:00\", \"note\": \"a couple of flat whites earlier\", \"tags\": []}, {\"habit\": 4, \"amount\": 4, \"date\": \"2026-11-15\", \"time\": \"21:00\", \"note\": \"a bottle of wine last night\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T15:00:00",
+          "atMs": 1794841200000,
+          "note": "a couple of flat whites earlier",
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 4,
+          "amountIsInt": true,
+          "at": "2026-11-15T21:00:00",
+          "atMs": 1794776400000,
+          "note": "a bottle of wine last night",
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "amounts: integral doubles become ints, halves and the bound kept",
+      "mode": "now",
+      "text": "x",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 2.0, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1e2, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 0.5, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1.25, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1000, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1000.0, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 0.001, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 100,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 0.5,
+          "amountIsInt": false,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1.25,
+          "amountIsInt": false,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1000,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1000,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 0.001,
+          "amountIsInt": false,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "amounts refused: zero, negative, past 1000, text, bool, null",
+      "mode": "now",
+      "text": "x",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 0, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 0.0, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": -1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1000.01, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1001, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": \"2\", \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": true, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": null, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [],
+      "dropped": 8
+    },
+    {
+      "name": "habit numbers: only an int that was sent",
+      "mode": "now",
+      "text": "x",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 7, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 0, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1.0, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": \"1\", \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": \"Coffee\", \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": null, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 6
+    },
+    {
+      "name": "times: this minute kept, the next refused, malformed refused",
+      "mode": "now",
+      "text": "x",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"21:30\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"21:31\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"23:59\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"00:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"24:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"9:05\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:5\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:05:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \" 09:05\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:60\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T21:30:00",
+          "atMs": 1794864600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T23:59:00",
+          "atMs": 1794787140000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T00:00:00",
+          "atMs": 1794700800000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 7
+    },
+    {
+      "name": "dates: only the ones sent, in the sent form",
+      "mode": "now",
+      "text": "x",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-17\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-6\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"16/11/2026\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"time\": \"09:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [],
+      "dropped": 5
+    },
+    {
+      "name": "the spring change: 01:30 does not exist that night",
+      "mode": "now",
+      "text": "a pint at half one",
+      "now": "2026-03-29T12:00:00",
+      "days": [
+        "2026-03-28",
+        "2026-03-29"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 2, \"amount\": 1, \"date\": \"2026-03-29\", \"time\": \"01:30\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-03-29\", \"time\": \"00:59\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-03-29\", \"time\": \"02:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-03-29T02:30:00",
+          "atMs": 1774747800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-03-29T00:59:00",
+          "atMs": 1774745940000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-03-29T02:00:00",
+          "atMs": 1774746000000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "the autumn change: 01:30 happens twice that night",
+      "mode": "now",
+      "text": "a pint at half one",
+      "now": "2026-10-25T12:00:00",
+      "days": [
+        "2026-10-24",
+        "2026-10-25"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 2, \"amount\": 1, \"date\": \"2026-10-25\", \"time\": \"00:30\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-10-25\", \"time\": \"01:30\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-10-25\", \"time\": \"02:30\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-10-25T00:30:00",
+          "atMs": 1792884600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-10-25T01:30:00",
+          "atMs": 1792888200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-10-25T02:30:00",
+          "atMs": 1792895400000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "notes: exact runs only, one line, empty means none",
+      "mode": "now",
+      "text": "Two pints with Sam, then a coffee",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 2, \"amount\": 2, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"Two pints with Sam\", \"tags\": []}, {\"habit\": 2, \"amount\": 2, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"two pints with Sam\", \"tags\": []}, {\"habit\": 2, \"amount\": 2, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"   \", \"tags\": []}, {\"habit\": 2, \"amount\": 2, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"with Sam\\n\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": null, \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 2,
+          "amount": 2,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:00:00",
+          "atMs": 1794859200000,
+          "note": "Two pints with Sam",
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:00:00",
+          "atMs": 1794859200000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 5
+    },
+    {
+      "name": "tags: leaves quoted from the words, duplicates and the fifth left out",
+      "mode": "now",
+      "text": "beers at the pub with friends and my partner, alone after, stressed",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 2, \"amount\": 3, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"\", \"tags\": [{\"path\": \"place/bar\", \"quote\": \"the pub\"}, {\"path\": \"place/bar\", \"quote\": \"the pub\"}, {\"path\": \"social\", \"quote\": \"friends\"}, {\"path\": \"social/friends\", \"quote\": \"with friends\"}, {\"path\": \"social/partner\", \"quote\": \"Partner\"}, {\"path\": \"social/partner\", \"quote\": \"my partner\"}, {\"path\": \"social/alone\", \"quote\": \" \"}, {\"path\": \"social/alone\", \"quote\": \"alone after\"}, {\"path\": \"feeling/stressed\", \"quote\": \"stressed\"}, \"place/bar\", {\"path\": 3, \"quote\": \"x\"}]}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"\", \"tags\": \"place/bar\"}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"20:00\", \"note\": \"\"}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 2,
+          "amount": 3,
+          "amountIsInt": true,
+          "at": "2026-11-16T20:00:00",
+          "atMs": 1794859200000,
+          "note": null,
+          "triggers": [
+            "place/bar",
+            "social/friends",
+            "social/partner",
+            "social/alone"
+          ]
+        }
+      ],
+      "dropped": 2
+    },
+    {
+      "name": "now mode: ten kept, the rest dropped",
+      "mode": "now",
+      "text": "a coffee every hour",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"08:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"10:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"11:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"12:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"13:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"14:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"15:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"16:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"17:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"18:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"19:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T08:00:00",
+          "atMs": 1794816000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T10:00:00",
+          "atMs": 1794823200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T11:00:00",
+          "atMs": 1794826800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T12:00:00",
+          "atMs": 1794830400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T13:00:00",
+          "atMs": 1794834000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T14:00:00",
+          "atMs": 1794837600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T15:00:00",
+          "atMs": 1794841200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T16:00:00",
+          "atMs": 1794844800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T17:00:00",
+          "atMs": 1794848400000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 2
+    },
+    {
+      "name": "days mode: forty kept, the rest dropped, a bad one not counted against the cap",
+      "mode": "days",
+      "text": "catching up",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-14",
+        "2026-11-15"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 9, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"08:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"10:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"11:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"12:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"13:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"14:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"15:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"16:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"17:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"18:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"19:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"08:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"10:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"11:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"12:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"13:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"14:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"15:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"16:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"17:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"18:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"19:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"08:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"10:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"11:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"12:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"13:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"14:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"15:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"16:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"17:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"18:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"19:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"08:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 2, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 3, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"10:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 4, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"11:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 5, \"amount\": 1, \"date\": \"2026-11-14\", \"time\": \"12:00\", \"note\": \"\", \"tags\": []}, {\"habit\": 6, \"amount\": 1, \"date\": \"2026-11-15\", \"time\": \"13:00\", \"note\": \"\", \"tags\": []}], \"dropped\": 0}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T08:00:00",
+          "atMs": 1794643200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T09:00:00",
+          "atMs": 1794733200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T10:00:00",
+          "atMs": 1794650400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T11:00:00",
+          "atMs": 1794740400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 5,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T12:00:00",
+          "atMs": 1794657600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T13:00:00",
+          "atMs": 1794747600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T14:00:00",
+          "atMs": 1794664800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T15:00:00",
+          "atMs": 1794754800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T16:00:00",
+          "atMs": 1794672000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T17:00:00",
+          "atMs": 1794762000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 5,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T18:00:00",
+          "atMs": 1794679200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T19:00:00",
+          "atMs": 1794769200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T08:00:00",
+          "atMs": 1794643200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T09:00:00",
+          "atMs": 1794733200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T10:00:00",
+          "atMs": 1794650400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T11:00:00",
+          "atMs": 1794740400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 5,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T12:00:00",
+          "atMs": 1794657600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T13:00:00",
+          "atMs": 1794747600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T14:00:00",
+          "atMs": 1794664800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T15:00:00",
+          "atMs": 1794754800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T16:00:00",
+          "atMs": 1794672000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T17:00:00",
+          "atMs": 1794762000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 5,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T18:00:00",
+          "atMs": 1794679200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T19:00:00",
+          "atMs": 1794769200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T08:00:00",
+          "atMs": 1794643200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T09:00:00",
+          "atMs": 1794733200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T10:00:00",
+          "atMs": 1794650400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T11:00:00",
+          "atMs": 1794740400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 5,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T12:00:00",
+          "atMs": 1794657600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T13:00:00",
+          "atMs": 1794747600000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T14:00:00",
+          "atMs": 1794664800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T15:00:00",
+          "atMs": 1794754800000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T16:00:00",
+          "atMs": 1794672000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T17:00:00",
+          "atMs": 1794762000000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 5,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T18:00:00",
+          "atMs": 1794679200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 6,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T19:00:00",
+          "atMs": 1794769200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T08:00:00",
+          "atMs": 1794643200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 2,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T09:00:00",
+          "atMs": 1794733200000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 3,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-14T10:00:00",
+          "atMs": 1794650400000,
+          "note": null,
+          "triggers": []
+        },
+        {
+          "habit": 4,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-15T11:00:00",
+          "atMs": 1794740400000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 3
+    },
+    {
+      "name": "the server's dropped count is added to",
+      "mode": "now",
+      "text": "x",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [{\"habit\": 1, \"amount\": 1, \"date\": \"2026-11-16\", \"time\": \"09:00\", \"note\": \"\", \"tags\": []}, 3], \"dropped\": 2}",
+      "kept": [
+        {
+          "habit": 1,
+          "amount": 1,
+          "amountIsInt": true,
+          "at": "2026-11-16T09:00:00",
+          "atMs": 1794819600000,
+          "note": null,
+          "triggers": []
+        }
+      ],
+      "dropped": 3
+    },
+    {
+      "name": "reply shape: a negative dropped count reads as 0",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [], \"dropped\": -4}",
+      "kept": [],
+      "dropped": 0
+    },
+    {
+      "name": "reply shape: a text dropped count reads as 0",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [], \"dropped\": \"2\"}",
+      "kept": [],
+      "dropped": 0
+    },
+    {
+      "name": "reply shape: a fractional dropped count reads as 0",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": [], \"dropped\": 1.5}",
+      "kept": [],
+      "dropped": 0
+    },
+    {
+      "name": "reply shape: no dropped count",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": []}",
+      "kept": [],
+      "dropped": 0
+    },
+    {
+      "name": "reply shape: entries not a list",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"entries\": {\"0\": 1}, \"dropped\": 1}",
+      "kept": [],
+      "dropped": 1
+    },
+    {
+      "name": "reply shape: no entries",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "{\"dropped\": 5}",
+      "kept": [],
+      "dropped": 5
+    },
+    {
+      "name": "reply shape: a list, not an object",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "[]",
+      "kept": [],
+      "dropped": 0
+    },
+    {
+      "name": "reply shape: null",
+      "mode": "now",
+      "text": "undo",
+      "now": "2026-11-16T21:30:45",
+      "days": [
+        "2026-11-15",
+        "2026-11-16"
+      ],
+      "habits": [
+        {
+          "id": 1,
+          "name": "Coffee"
+        },
+        {
+          "id": 2,
+          "name": "Beer"
+        },
+        {
+          "id": 3,
+          "name": "Cigarettes"
+        },
+        {
+          "id": 4,
+          "name": "Wine"
+        },
+        {
+          "id": 5,
+          "name": "Vape"
+        },
+        {
+          "id": 6,
+          "name": "Gaming"
+        }
+      ],
+      "replyJson": "null",
+      "kept": [],
+      "dropped": 0
+    }
+  ],
+  "habitRefusals": [
+    {
+      "habit": "Coffee",
+      "shared": [
+        "Coffee",
+        "Beer"
+      ],
+      "refusal": null
+    },
+    {
+      "habit": "coffee",
+      "shared": [
+        "Coffee",
+        "Beer"
+      ],
+      "refusal": null
+    },
+    {
+      "habit": "COFFEE",
+      "shared": [
+        "Coffee"
+      ],
+      "refusal": null
+    },
+    {
+      "habit": " Coffee",
+      "shared": [
+        "Coffee"
+      ],
+      "refusal": "unknown_habit"
+    },
+    {
+      "habit": "Coffees",
+      "shared": [
+        "Coffee"
+      ],
+      "refusal": "unknown_habit"
+    },
+    {
+      "habit": "Gum",
+      "shared": [
+        "Coffee",
+        "Beer"
+      ],
+      "refusal": "unknown_habit"
+    },
+    {
+      "habit": "Tea",
+      "shared": [
+        "Tea",
+        "tea"
+      ],
+      "refusal": "same_name"
+    },
+    {
+      "habit": "Tea",
+      "shared": [
+        "Tea",
+        "Tea",
+        "Beer"
+      ],
+      "refusal": "same_name"
+    },
+    {
+      "habit": "Coffee",
+      "shared": [],
+      "refusal": "no_habits"
+    },
+    {
+      "habit": "Coffee",
+      "shared": null,
+      "refusal": "no_habits"
+    },
+    {
+      "habit": "",
+      "shared": [
+        ""
+      ],
+      "refusal": null
+    },
+    {
+      "habit": "Café",
+      "shared": [
+        "CAFÉ"
+      ],
+      "refusal": null
+    },
+    {
+      "habit": "Straße",
+      "shared": [
+        "STRASSE"
+      ],
+      "refusal": "unknown_habit"
+    }
+  ]
+}

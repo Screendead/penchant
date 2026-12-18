@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import Wire
 
-// 24-log-queue.json: the frozen app's widget and Watch log queue, read entry by entry, handed back for removal, and
+// 25-log-queue.json: the frozen app's widget and Watch log queue, read entry by entry, handed back for removal, and
 // which logs are ready at a moment.
 
 private func log(_ j: WireJSON) throws -> QueuedLog {
@@ -28,7 +28,7 @@ private struct AnyJSON: Encodable {
 }
 
 @Test func logQueueVectors() throws {
-    let cases = try vectors("24-log-queue.json")
+    let cases = try vectors("25-log-queue.json")
     #expect(cases.count == 13)
     for c in cases {
         let name = c["name"]?.string ?? "?"

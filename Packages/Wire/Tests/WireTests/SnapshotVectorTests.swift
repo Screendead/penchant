@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import Wire
 
-// 23-app-group-snapshots.json: the widgets' snapshot built from habits and entries, and both App Group snapshots as
+// 24-app-group-snapshots.json: the widgets' snapshot built from habits and entries, and both App Group snapshots as
 // their readers take the frozen app's text.
 
 private func source(_ h: WireJSON) throws -> WidgetSnapshot.Source {
@@ -24,7 +24,7 @@ private func entry(_ e: WireJSON) throws -> WidgetSnapshot.Entry {
 }
 
 @Test func appGroupSnapshotVectors() throws {
-    let cases = try vectors("23-app-group-snapshots.json")
+    let cases = try vectors("24-app-group-snapshots.json")
     #expect(cases.count == 11)
     for c in cases {
         let name = c["name"]?.string ?? "?"

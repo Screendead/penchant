@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import Wire
 
-// 25-live-to-watch.json: today's sessions, a start and cues. Each case's text must be read by the Watch's model as
+// 26-live-to-watch.json: today's sessions, a start and cues. Each case's text must be read by the Watch's model as
 // the recorded value, and the model built from the case's input must encode to that value.
 
 private func planned(_ s: WireJSON, stop: Int32?) throws -> TrainToday.Planned {
@@ -25,7 +25,7 @@ private func steps(_ json: WireJSON?) throws -> [TrainStep] {
 }
 
 @Test func liveToWatchVectors() throws {
-    let cases = try vectors("25-live-to-watch.json")
+    let cases = try vectors("26-live-to-watch.json")
     #expect(cases.count == 14)
     for c in cases {
         let name = c["name"]?.string ?? "?"

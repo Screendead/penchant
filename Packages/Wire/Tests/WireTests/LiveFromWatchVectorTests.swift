@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import Wire
 
-// 26-live-from-watch.json: what the iPhone makes of each event from the Watch, at and past every bound.
+// 27-live-from-watch.json: what the iPhone makes of each event from the Watch, at and past every bound.
 
 private func n<T: BinaryInteger>(_ v: T?) -> WireJSON { v.map { .int(Int64($0)) } ?? .null }
 private func d(_ v: Double?) -> WireJSON { v.map { .double($0) } ?? .null }
@@ -28,7 +28,7 @@ private func tree(_ e: LiveEvent) -> WireJSON {
 }
 
 @Test func liveFromWatchVectors() throws {
-    let cases = try vectors("26-live-from-watch.json")
+    let cases = try vectors("27-live-from-watch.json")
     #expect(cases.count == 36)
     for c in cases {
         let name = c["name"]?.string ?? "?"
