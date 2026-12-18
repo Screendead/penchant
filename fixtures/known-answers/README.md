@@ -11,9 +11,11 @@ household key functions, `BackupFile`, `restoredID`, the day functions, `measure
 ```bash
 TZ=Europe/London flutter test test/known_answers_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_training_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
-Without the define the test is skipped, so the normal suite writes nothing. The day vectors need the zone above,
+Without the define both are skipped, so the normal suite writes nothing. The day vectors need the zone above,
 and the test stops if the zone is wrong.
 
 Every key comes from a seeded `Random`. No real key is in these files. `Sealer` draws its nonce from
@@ -56,6 +58,10 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `10-stored-documents.json` | One stored document each for `vices`, `activities`, `dayNotes`, `urges`, `checkIns` and `moods`, written by the real `TrackerWrites` and sealed with a seeded key, with the model the Dart parser makes from it. Then legacy forms: a plaintext habit with no `archived` and an unknown unit, a plaintext entry, and quantity `0`, `2.0` and `"3"`. |
 | `11-days-and-measures.json` | Day keys across both daylight-saving changes and a year end, in `Europe/London`. `2026-02-30` rejected. `measureOf` and `storedMeasure`. UTF-16 bounds for names, unit labels, notes and triggers. |
 | `12-device-files.json` | The `chapter-names`, `call-it` and `letters` device files, written by their real stores to a temporary folder and read back from disk. Each records the payload and what the store's own load gives back. |
+| `14-training-programme.json` | `weekSessions` for every programme week, for no kit and walking and for dumbbells and running, each session with `snapshotOf`; `isLighterWeek`, `isDailyWeek` and `snacksPerDay`. |
+| `15-training-replay.json` | `trainState`, the next 7 days of `upcoming`, `checkInVerdict` per log and `awaitingNextDayCheck`, over synthetic profiles and logs: start weeks 1 and 4 and none, other weekdays and time, clean weeks, skips, a missing session, hard and drained check-ins, a restamped `weekSetAt`. |
+| `16-training-readiness.json` | `readinessFrom` (level and reasons) for sleep, alcohol with and without a weight, heart rate variability and resting heart rate over a 14-day baseline; `applyReadiness` on weeks 3 and 9 at each level. |
+| `17-training-ledger.json` | `closeDays` over the table plan from week 1, with `missCostFor` the intake and `entryStatus` over logs: nothing logged, kept, partial and made up, a let-go intake, a second close that continues the first, and a close on the day it was made. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
@@ -63,6 +69,38 @@ byte 1, no `households` key. The vector says so. `BackupFile.open` accepts it.
 
 The opened tree uses `BackupFile.encodeFields`' tags: `$timestamp` `[seconds, nanoseconds]`, `$bytes` base64, and
 `$map`.
+
+## Training (`14` to `17`)
+
+Made by `test/known_answers_training_test.dart` from `lib/train/programme.dart`, `plan.dart`, `readiness.dart`
+and `rewards/ledger_engine.dart`. No key, no `Random` and no clock: every time is passed in. Inputs are recorded
+beside the outputs as plain JSON: days as `yyyy-MM-dd`, times as local `yyyy-MM-ddTHH:mm`, in January 2026, so no
+case crosses a daylight-saving change. Instants a model's own `toJson` writes (a ledger entry's `closedAt`) are
+epoch milliseconds; in `Europe/London` in January those equal UTC. A log the cases make is every session `upcoming` served that week, logged on
+its day at 18:00. Case names say what the input is; the outputs are what the Dart engine gives, whatever the name
+expects. Plans and ledger entries are written with their own `toJson` (`snapshotOf(plan).toJson()`,
+`LedgerEntry.toJson`).
+
+## Coach reply checks
+
+The four `functions/*_fixture.json` files already pin the reply checks, and both sides run them today: the server in
+`functions/*.test.js` and the phone in `test/` (`coach_talk_fixture.json`: `train_coach_apply_test`,
+`train_coach_turn_test`, the food, child-food and household coach tests; `analyst_fixture.json`:
+`investigation_test`; `entry_reader_fixture.json`: `entry_reader_test`; `letter_fixture.json`:
+`letter_checks_test`). The Swift tests read those four files where they are; nothing is copied here. The new
+`coachTurn` checks (`coach-brain.md` section 7: the reply length rule, no link in prose, numerals and quotes only
+from what was sent, the consent area, `needs_update` for an action outside `caps`) have no fixture yet. They arrive
+with `actions.fixture.json` and the new callable.
+
+## Checked both ways
+
+`test/known_answers_reverse_test.dart` runs in the normal suite and writes nothing. It opens every envelope in these
+files with the real `Sealer`, compares the plaintext and padding, and seals it again under the recorded nonce to the
+same bytes; checks every refusal's failure; and opens every backup file with `BackupFile.open`. Then it makes each
+set again in memory with the generators and compares it whole with its file, which covers the ids, the recovery key
+text, the days, the training sets and every parsed model. `12-device-files.json` is only opened, since its
+generator writes to a temporary folder. A new file here fails the test until it is given a check. That second part
+also fails when Dart's seeded `Random` changes with a Flutter pin bump: then regenerate and say why in the commit.
 
 ## Stored documents
 
@@ -127,5 +165,11 @@ against the recorded output.
 - `batches`, personal and household. Cooked batches are on the approved cut list.
 - `coachPhotos`. Meal and fridge photos are cut. A label photo the phone cannot read still goes to the coach, and
   today every photo sent with a message is stored here, so this may still be needed.
-- The reverse direction: Swift-written envelopes for a Dart test to open, and a Dart test in `checks.yml` that opens
-  these files.
+- The reverse direction's other half: Swift-written envelopes in `fixtures/swift/` for a Dart test to open.
+- Statistics (`insights-and-models.md` section 12): the figure functions, usual and usual by now, plain comparison
+  lines, labelled descriptions, the heavy-day test and Call it scores, over the fixture journals of that section.
+- Training: `planHeadline` (no Dart function of that name was found),
+  medals and the rewards report, owed sessions as `rewardsReport` lists them, and the two-client close under `rev`
+  (that one needs the Swift closer). The `CoachState` round trip of `training.md` section 2 (an 8-choice answer
+  and an unknown question id surviving a frozen rewrite). Readiness at its thresholds: the cases here show each
+  signal tripping, not the last value that passes.
