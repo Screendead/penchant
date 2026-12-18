@@ -83,7 +83,7 @@ func day10Input(morningCheckAnswered: Bool = false, extraMoments: [CheckInMoment
         ],
         checkIns: CheckInFacts(moments: moments),
         weighIn: weighIn,
-        account: AccountFacts(consentGiven: false))
+        account: AccountFacts())
 }
 
 @Test func day10HoldsTheMorningCheckThenTheKey() {
@@ -141,7 +141,7 @@ func day100Input(heavyDay: Bool = true) -> NeedsInput {
         sessions: [SessionFact(id: "s100", title: "lower body", minutes: 40, day: day100, at: time(day100, 7, 30))],
         weighIn: WeighInFacts(weekdayIndex: 0, lastWeight: 82.4, weighedToday: false),
         dinnerToday: DinnerFact(id: "m1", name: "salmon traybake"),
-        account: AccountFacts(consentGiven: true, emailVerified: true,
+        account: AccountFacts(consentGivenAt: created, emailVerified: true,
                               recoveryKeySavedAt: time(day100.adding(days: -40), 12)),
         models: ModelOutputs(heavyDayYesterday: heavyDay, callItOpen: true))
 }
@@ -183,6 +183,7 @@ func day100Input(heavyDay: Bool = true) -> NeedsInput {
     var withUrge = input
     withUrge.urges = [UrgeFact(id: "u1", at: time(day10Today, 10, 0), followUpAccepted: true)]
     withUrge.account.refusedWrites = 2
+    withUrge.account.oldestRefusedAt = time(day10Today.adding(days: -1), 20)
     let r = Needs.needs(withUrge, state: NeedState(), now: now, dayModel: needsModel)
     // Four Closing Needs all show; Today, Catch-up and Set-up wait.
     #expect(kinds(r.walkThrough) == [.checkIn, .checkIn, .stillThere, .nextMorningCheck])
@@ -234,6 +235,14 @@ func day100Input(heavyDay: Bool = true) -> NeedsInput {
     #expect(!answered.needs.contains { $0.kind == .nextMorningCheck })
 }
 
+@Test func verifyEmailComesBeforeTheKeyAsTheOlderSetUp() {
+    var input = day10Input()
+    input.account = AccountFacts(consentGivenAt: time(key("2026-03-09"), 21), emailVerified: false)
+    let r = Needs.needs(input, state: NeedState(), now: time(day10Today, 7), dayModel: needsModel)
+    #expect(kinds(r.walkThrough) == [.nextMorningCheck, .verifyEmail])
+    #expect(kinds(r.needs).suffix(2) == [.verifyEmail, .saveRecoveryKey])
+}
+
 @Test func emptyListNeverOpensTheWalkThrough() {
     var input = day100Input()
     input.sessions = []
@@ -254,8 +263,13 @@ func day100Input(heavyDay: Bool = true) -> NeedsInput {
     let habits = [needsHabit("wine", "Wine", created: created, label: "glasses", singular: "glass")]
     // Wine every evening, none on Wednesday.
     let plain = NeedsInput(habits: habits, uses: uses)
-    let early = Needs.needs(plain, state: NeedState(), now: time(thu, 3), dayModel: needsModel)
-    #expect(!early.needs.contains { $0.kind == .yesterdaysGaps })
+    for hour in [1, 3] {
+        let early = Needs.needs(plain, state: NeedState(), now: time(thu, hour), dayModel: needsModel)
+        #expect(!early.needs.contains { $0.kind == .yesterdaysGaps })
+    }
+    // It leaves when Thursday ends.
+    #expect(!Needs.needs(plain, state: NeedState(), now: time(thu.adding(days: 1), 0, 30), dayModel: needsModel)
+        .needs.contains { $0.kind == .yesterdaysGaps && $0.id.day == thu })
     let morning = Needs.needs(plain, state: NeedState(), now: time(thu, 7), dayModel: needsModel)
     let gap = morning.needs.first { $0.kind == .yesterdaysGaps }
     #expect(gap?.subjects == ["wine"])

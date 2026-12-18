@@ -44,18 +44,21 @@ public struct NeedsInput: Sendable {
 public struct NeedsHabit: Hashable, Sendable {
     public let info: HabitInfo
     public let name: String
+    public let unit: HabitUnit
     public let unitLabel: String?
     public let unitSingular: String?
 
-    public init(info: HabitInfo, name: String, unitLabel: String? = nil, unitSingular: String? = nil) {
+    public init(info: HabitInfo, name: String, unit: HabitUnit = .item, unitLabel: String? = nil,
+                unitSingular: String? = nil) {
         self.info = info
         self.name = name
+        self.unit = unit
         self.unitLabel = unitLabel
         self.unitSingular = unitSingular
     }
 
     public init(habit: Habit) {
-        self.init(info: HabitInfo(habit: habit), name: habit.name, unitLabel: habit.unitLabel,
+        self.init(info: HabitInfo(habit: habit), name: habit.name, unit: habit.unit, unitLabel: habit.unitLabel,
                   unitSingular: habit.unitSingular)
     }
 
@@ -164,21 +167,24 @@ public struct DinnerFact: Hashable, Sendable {
 }
 
 public struct AccountFacts: Hashable, Sendable {
-    public var consentGiven: Bool
+    /// When the one consent was given in first run; nil when it was not.
+    public var consentGivenAt: Date?
     public var emailVerified: Bool
     public var recoveryKeySavedAt: Date?
     public var lastBackupAt: Date?
     public var refusedWrites: Int
+    public var oldestRefusedAt: Date?
 
     public init(
-        consentGiven: Bool = false, emailVerified: Bool = true, recoveryKeySavedAt: Date? = nil,
-        lastBackupAt: Date? = nil, refusedWrites: Int = 0
+        consentGivenAt: Date? = nil, emailVerified: Bool = true, recoveryKeySavedAt: Date? = nil,
+        lastBackupAt: Date? = nil, refusedWrites: Int = 0, oldestRefusedAt: Date? = nil
     ) {
-        self.consentGiven = consentGiven
+        self.consentGivenAt = consentGivenAt
         self.emailVerified = emailVerified
         self.recoveryKeySavedAt = recoveryKeySavedAt
         self.lastBackupAt = lastBackupAt
         self.refusedWrites = refusedWrites
+        self.oldestRefusedAt = oldestRefusedAt
     }
 }
 

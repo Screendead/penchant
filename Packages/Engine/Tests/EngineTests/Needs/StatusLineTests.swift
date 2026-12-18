@@ -50,9 +50,24 @@ private func line(_ habits: [NeedsHabit], _ uses: [HabitUse], now: Date = noon, 
 
 @Test func countsTheCalendarDayAsTodaysRowsDo() {
     let wine = needsHabit("wine", "Wine", created: created, label: "glasses", singular: "glass")
-    #expect(line([wine], [needsUse("wine", time(wednesday, 1))], now: time(wednesday, 7)) == "1 glass.")
+    #expect(line([wine], [needsUse("wine", time(wednesday, 1))], now: time(wednesday, 7)) == "1 glass of Wine.")
     #expect(line([wine], [needsUse("wine", time(wednesday.adding(days: -1), 23))], now: time(wednesday, 7))
         == "Nothing logged yet.")
+}
+
+@Test func thePlansOwnExamples() {
+    let wine = needsHabit("wine", "Wine", created: created, label: "glasses", singular: "glass")
+    let input = NeedsInput(habits: [wine], uses: uses("wine", prior: [Int](repeating: 1, count: 8), today: 2),
+                           checkIns: CheckInFacts(moments: [CheckInMoment(id: "p", at: time(wednesday, 15))]))
+    #expect(Needs.needs(input, state: NeedState(), now: noon, dayModel: needsModel).statusLine
+        == "2 glasses of Wine. Usually 1 by now. Check-in before 21:00.")
+    #expect(line([vapes], uses("vape", prior: [Int](repeating: 4, count: 8), today: 3))
+        == "3 vapes. Usually 4 by now.")
+    // The shown number picks the singular.
+    #expect(line([wine], [needsUse("wine", time(wednesday, 9), 1.04)]) == "1 glass of Wine.")
+    let drinks = NeedsHabit(info: HabitInfo(id: "beer", createdAt: created, archived: false), name: "Beer",
+                            unit: .drink)
+    #expect(line([drinks], [needsUse("beer", time(wednesday, 9), 2)]) == "2 drinks of Beer.")
 }
 
 @Test func aSessionDoneTodayLeads() {

@@ -42,25 +42,26 @@ public enum NeedKind: String, CaseIterable, Sendable {
     /// takes a walk-through page.
     public var inWalkThrough: Bool { self != .guessThisWeek }
 
-    /// Each answer is an action id (seam 1) and its words; one is always "nothing" or "later".
+    /// Each answer is an action id (seam 1) and its words; one is always "nothing" or "later". `place.open` stands
+    /// where the catalogue has no action yet (the key, backups, email links, refused writes): it opens their page.
     public var answers: [NeedAnswer] {
         switch self {
         case .checkIn: [.init("checkIn.answer", "Answer"), .init("need.putAway", "Not now")]
         case .stillThere:
-            [.init("urge.outcome", "Passed"), .init("urge.outcome", "Still there"), .init("urge.outcome", "Had one")]
+            [.init("urge.resolve", "Passed"), .init("urge.resolve", "Still there"), .init("urge.resolve", "Had one")]
         case .nextMorningCheck: [.init("session.morningCheck", "Fine"), .init("session.morningCheck", "Other")]
         case .sessionFeedback: [.init("session.feedback", "Nothing to report"), .init("session.feedback", "Say more")]
-        case .todaysSession: [.init("session.start", "Start"), .init("session.decline", "Not today")]
-        case .tonight: [.init("meal.logPlanned", "I had this"), .init("meal.log", "Had something else")]
+        case .todaysSession: [.init("session.start", "Start"), .init("session.skip", "Not today")]
+        case .tonight: [.init("mealPlan.had", "I had this"), .init("meal.log", "Had something else")]
         case .weighIn: [.init("weight.log", "Save"), .init("need.putAway", "Skip this week")]
         case .yesterdaysGaps:
-            [.init("entry.log", "+1"), .init("words.log", "Type or say it"), .init("day.markClean", "Nothing to add")]
+            [.init("entry.log", "+1"), .init("entry.logMany", "Type or say it"), .init("day.markClean", "Nothing to add")]
         case .guessThisWeek: [.init("callIt.guess", "Guess"), .init("need.putAway", "Not this week")]
-        case .refusedChanges: [.init("write.fix", "Fix"), .init("write.dismiss", "Dismiss")]
-        case .logFirstOne: [.init("entry.log", "+1"), .init("route.logChooser", "Something else")]
-        case .verifyEmail: [.init("account.sendVerification", "Send the link again"), .init("need.putAway", "Later")]
-        case .saveRecoveryKey: [.init("key.save", "Save it"), .init("need.putAway", "Later")]
-        case .saveBackup: [.init("backup.save", "Save one"), .init("need.putAway", "Not this month")]
+        case .refusedChanges: [.init("place.open", "Fix"), .init("need.putAway", "Dismiss")]
+        case .logFirstOne: [.init("entry.log", "+1"), .init("place.open", "Something else")]
+        case .verifyEmail: [.init("place.open", "Send the link again"), .init("need.putAway", "Later")]
+        case .saveRecoveryKey: [.init("place.open", "Save it"), .init("need.putAway", "Later")]
+        case .saveBackup: [.init("place.open", "Save one"), .init("need.putAway", "Not this month")]
         }
     }
 }
@@ -217,9 +218,9 @@ public enum Needs {
             raise(.guessThisWeek, nil, appears: dayModel.start(of: monday),
                   expires: dayModel.start(of: monday.adding(days: 7)), "Guess this week")
         }
-        if input.account.refusedWrites > 0 {
+        if input.account.refusedWrites > 0, let oldest = input.account.oldestRefusedAt {
             let n = input.account.refusedWrites
-            raise(.refusedChanges, nil, appears: dayModel.start(of: today), expires: nil,
+            raise(.refusedChanges, nil, appears: oldest, expires: nil,
                   n == 1 ? "1 change wasn't saved" : "\(n) changes weren't saved")
         }
 
@@ -230,8 +231,8 @@ public enum Needs {
             raise(.logFirstOne, nil, appears: live.map(\.info.createdAt).min()!, expires: nil,
                   "Log your first one.", subjects: live.map(\.id))
         }
-        if input.account.consentGiven, !input.account.emailVerified {
-            raise(.verifyEmail, nil, appears: dayModel.start(of: today), expires: nil, "Verify your email")
+        if let consent = input.account.consentGivenAt, !input.account.emailVerified {
+            raise(.verifyEmail, nil, appears: consent, expires: nil, "Verify your email")
         }
         if input.account.recoveryKeySavedAt == nil, let first = firstUse {
             let appears = dayModel.start(of: dayModel.day(containing: first).adding(days: recoveryKeyAfterDays))
@@ -285,8 +286,8 @@ public enum Needs {
         return (pages, more)
     }
 
-    /// The day before the late-day of `now`: before 05:00 the evening just past is still today, so its gaps wait for
-    /// the morning. Uses count on their late day, so a 01:00 drink fills the evening before.
+    /// About the day before the late-day of `now`, from 05:00 until the calendar day ends: before 05:00 the evening
+    /// just past is still today. Uses count on their late day, so a 01:00 drink fills the evening before.
     static func raiseGaps(
         _ input: NeedsInput, days: JournalDays, now: Date, dayModel: DayModel,
         raise: (NeedKind, String?, Date, Date?, String, [String]?) -> Void
@@ -311,7 +312,7 @@ public enum Needs {
         let appears = dayModel.start(of: yesterday.adding(days: 1))
             .addingTimeInterval(Double(DayModel.lateNightCutoffHour) * 3600)
         let ends = dayModel.start(of: yesterday.adding(days: 2))
-            .addingTimeInterval(Double(DayModel.lateNightCutoffHour) * 3600)
+        guard appears <= now, now < ends else { return }
         raise(.yesterdaysGaps, nil, appears, ends, "Anything to add to yesterday?", gaps)
     }
 
