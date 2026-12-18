@@ -25,8 +25,8 @@ Jack, 2026-12-17, on the first calls page (all five as recommended):
    different endpoints that provide specialised prompts (and even use different models/effort levels if
    appropriate)." That is a direction, not a spec; `coach-brain.md` designs it.
 4. **The phone answers routine chat first; Claude does the thinking.** Logging, undo, opening a page, counts and
-   simple lookups are handled on the device, instantly, free, offline. Open-ended requests go to Claude. Each reply
-   says which answered.
+   simple lookups are handled on the device, instantly, free, offline. Open-ended requests go to Claude. A Claude
+   reply says what it read; a phone reply has no footer (Jack, 2026-12-18: "checked on this phone" means nothing to a user).
 5. **The first build is iPhone and Watch, iOS and watchOS 26 and later.** The Mac keeps the Flutter app until a Swift
    Mac build follows.
 

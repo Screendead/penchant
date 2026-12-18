@@ -1,0 +1,153 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "aes": "Dart AES-GCM (package:cryptography), not CryptoKit",
+  "pins": "32 Crockford characters, 8 groups, 4-byte SHA-256 checksum",
+  "cases": [
+    {
+      "name": "format-0",
+      "pins": "RecoveryKey.format",
+      "keyB64": "vJjlrXFGe4oDvGJ4qg094g==",
+      "text": "QJCE-BBBH-8SXR-M0XW-C9WA-M39X-W8PQ-T7GC"
+    },
+    {
+      "name": "format-1",
+      "pins": "RecoveryKey.format",
+      "keyB64": "u3Zk1BR5xZwvMaxURdRGMA==",
+      "text": "QDV6-9N0M-F72S-RBSH-NHA4-BN26-61F7-F7Z6"
+    },
+    {
+      "name": "format-2",
+      "pins": "RecoveryKey.format",
+      "keyB64": "IXOmocSeDNfZB1nmTC0eTw==",
+      "text": "45ST-D8E4-KR6D-FP87-B7K4-RB8Y-9WT8-HV61"
+    },
+    {
+      "name": "format-3",
+      "pins": "RecoveryKey.format",
+      "keyB64": "EF8zoXsgEXOf5+2GdFItEQ==",
+      "text": "21FK-78BV-408Q-77Z7-XP37-8MHD-24H0-94VD"
+    },
+    {
+      "name": "format-4",
+      "pins": "RecoveryKey.format",
+      "keyB64": "cHva0exdj7mN9ucyp90Ngg==",
+      "text": "E1XX-NMFC-BP7V-K3FP-WWSA-FQ8D-G93Z-0E3F"
+    },
+    {
+      "name": "format-5",
+      "pins": "RecoveryKey.format",
+      "keyB64": "QaB1hM+0+YNAND4EWi9yUg==",
+      "text": "86G7-B16F-PKWR-6G1M-7R25-MBVJ-AAH5-NMNJ"
+    },
+    {
+      "name": "format-6",
+      "pins": "RecoveryKey.format",
+      "keyB64": "IUuh70+ZHzONoZlph4NhRQ==",
+      "text": "455T-3VTF-K4FK-73D1-K5MR-F0V1-8Q6J-CMKB"
+    },
+    {
+      "name": "format-7",
+      "pins": "RecoveryKey.format",
+      "keyB64": "sjGg20CwlftTQ11LKMLNNw==",
+      "text": "P8RT-1PT0-P2AZ-PMT3-BN5J-HGPD-6YCP-Q0Z3"
+    },
+    {
+      "name": "format-8",
+      "pins": "RecoveryKey.format",
+      "keyB64": "WbYWKXLQU1jO3HbMZhwntA==",
+      "text": "B6V1-CABJ-T19N-HKPW-EV66-C717-PGGB-W3QH"
+    },
+    {
+      "name": "format-9",
+      "pins": "RecoveryKey.format",
+      "keyB64": "o/qUX7IXjvg+dJSnhpKM4w==",
+      "text": "MFX9-8QXJ-2Y7F-GFKM-JJKR-D4MC-WD4D-4T2Y"
+    },
+    {
+      "name": "lower-case",
+      "pins": "case is ignored",
+      "input": "qjce-bbbh-8sxr-m0xw-c9wa-m39x-w8pq-t7gc",
+      "result": "ok",
+      "keyB64": "vJjlrXFGe4oDvGJ4qg094g=="
+    },
+    {
+      "name": "no-hyphens",
+      "pins": "hyphens are optional",
+      "input": "QJCEBBBH8SXRM0XWC9WAM39XW8PQT7GC",
+      "result": "ok",
+      "keyB64": "vJjlrXFGe4oDvGJ4qg094g=="
+    },
+    {
+      "name": "spaces",
+      "pins": "spaces in place of hyphens",
+      "input": "QJCE BBBH 8SXR M0XW C9WA M39X W8PQ T7GC",
+      "result": "ok",
+      "keyB64": "vJjlrXFGe4oDvGJ4qg094g=="
+    },
+    {
+      "name": "letter-i",
+      "pins": "I reads as 1",
+      "input": "QDV6-9N0M-F72S-RBSH-NHA4-BN26-6IF7-F7Z6",
+      "result": "ok",
+      "keyB64": "u3Zk1BR5xZwvMaxURdRGMA=="
+    },
+    {
+      "name": "letter-l",
+      "pins": "L, in lower case, reads as 1",
+      "input": "QDV6-9N0M-F72S-RBSH-NHA4-BN26-6lF7-F7Z6",
+      "result": "ok",
+      "keyB64": "u3Zk1BR5xZwvMaxURdRGMA=="
+    },
+    {
+      "name": "letter-o",
+      "pins": "O reads as 0",
+      "input": "QDV6-9NOM-F72S-RBSH-NHA4-BN26-61F7-F7Z6",
+      "result": "ok",
+      "keyB64": "u3Zk1BR5xZwvMaxURdRGMA=="
+    },
+    {
+      "name": "bad-checksum",
+      "pins": "a changed checksum character is located",
+      "input": "QJCEBBBH8SXRM0XWC9WAM39XW8PQT7GD",
+      "result": "typo",
+      "position": 32
+    },
+    {
+      "name": "one-wrong",
+      "pins": "one changed key character is located by position",
+      "input": "QJCFBBBH8SXRM0XWC9WAM39XW8PQT7GC",
+      "result": "typo",
+      "position": 4
+    },
+    {
+      "name": "two-wrong",
+      "pins": "two changed characters are not",
+      "input": "QJCFBBBH8SYRM0XWC9WAM39XW8PQT7GC",
+      "result": "typo",
+      "position": null
+    },
+    {
+      "name": "bad-character",
+      "pins": "U is not in the alphabet",
+      "input": "UJCEBBBH8SXRM0XWC9WAM39XW8PQT7GC",
+      "result": "badCharacter",
+      "position": 1,
+      "character": "U"
+    },
+    {
+      "name": "short",
+      "pins": "one character short",
+      "input": "JCEBBBH8SXRM0XWC9WAM39XW8PQT7GC",
+      "result": "wrongLength",
+      "length": 31
+    },
+    {
+      "name": "household-qr",
+      "pins": "the QR payload is the prefix and the code text",
+      "codeB64": "vJjlrXFGe4oDvGJ4qg094g==",
+      "qrPayload": "penchant-household:v1:QJCE-BBBH-8SXR-M0XW-C9WA-M39X-W8PQ-T7GC",
+      "parsesBack": true,
+      "prefixAndGarbage": null
+    }
+  ]
+}

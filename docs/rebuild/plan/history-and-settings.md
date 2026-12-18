@@ -290,6 +290,9 @@ how to stop it:
   what it read; the last twenty "what I read" lines listed under it (`coach-brain.md` section 9).
 - **The consent record itself:** which areas are ticked, stored in plaintext so the server can refuse what is not
   allowed (spine 3a.6; `data-sync-and-sealing.md` section 11).
+- **The older app's coach:** while the older Penchant app is still in use, its coach sends what you log there to
+  Claude when you use it: meals, kitchen, meal plans, household summaries, food spend and weigh-ins
+  (`coach-brain.md` section 13).
 - **Your household:** what the other member's phone receives (`food-and-household.md`), including, with the
   household calendar switch on, this phone's evening busy spans (start and end only, never titles), sealed under the
   household key so the server cannot read them. Meal blocks Penchant adds to your calendar carry the dish name in

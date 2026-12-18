@@ -19,7 +19,7 @@ applied.
   clinician-set rules for a child (section 4).
 - **Replies are calm: one card per reply, one idea per card** (Jack's design direction, spine section 1). A card can
   be a chart that is the Trends chart, a figure, a link, a plan to look over, a letter, a finding or a check-in. Under
-  it sits one quiet line saying who answered and what was read ("Answered on this phone · nothing sent", "Claude ·
+  it sits one quiet line saying who answered and what was read (none for a phone reply; "Claude ·
   read: habits, health"), then at most one ghost button and one text link as replies. No chip rows. Every card also
   reads as one plain sentence, so VoiceOver, the Watch, Siri and the frozen app all get a reply that makes sense.
 - **Anything with more than one decision opens a flow.** The reply carries a `flow` card: one sentence and one
@@ -379,7 +379,7 @@ What the server returns from the Claude tier, what the phone tier builds, and wh
 | `letter` | `letterId` | Title, period, first lines; **Read**, Share, Print, Copy | Button opens the full page | Deleted → "Letter deleted" |
 | `finding` | `findingId` | The Patterns card: plain sentence, strength, **Why?** | As on Patterns | Withdrawn by the engine → "No longer holds", with why |
 | `progress` | `kind` (goal, block, steps), `id` or `steps[]` | A bar or ring with words | `accessibilityValue` as a percentage and words | Live |
-| `working` | `steps[]`, `startedAt` | Status lines ("Ran 3 queries on this phone"), elapsed time, **Stop**, Back keeps it running (claude row 2) | Announced as it changes, at most every 5 s | Replaced by the reply; Stop really drops it |
+| `working` | `steps[]`, `startedAt` | Status lines ("Counting"), elapsed time, **Stop**, Back keeps it running (claude row 2) | Announced as it changes, at most every 5 s | Replaced by the reply; Stop really drops it |
 | `labelRead` | `photoLocalId`, `fields` (read on the phone), `target` tool | The photo crop, the values read, **Save** | Values read aloud as fields | The photo is local only; gone → values stay, image removed |
 | `consent` | `areas` (preselected none) | The real consent component, the same view as Settings › Privacy | As that page | Ignores any `areas` the model sent; the person ticks |
 | `note` | `noteRef` | A quote of the note with its day; **Open note** | Quote trait | Edited → live text; deleted → "Note deleted" |

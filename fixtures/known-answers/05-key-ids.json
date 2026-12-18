@@ -1,0 +1,47 @@
+{
+  "generator": "test/known_answers_test.dart",
+  "aes": "Dart AES-GCM (package:cryptography), not CryptoKit",
+  "pins": "SHA-256 ids: first 16 bytes, base64url with padding",
+  "cases": [
+    {
+      "name": "journal-key-id",
+      "pins": "keyIDOf: penchant:v1:journal-key-id: + key",
+      "keyB64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "id": "PVLWhUIiAo0ei2dNwF3fDw=="
+    },
+    {
+      "name": "household-key-id",
+      "pins": "HouseholdKey.keyID: penchant:v1:household-key-id: + key",
+      "keyB64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+      "id": "FPfYRva3vL39alx_KFhkdQ=="
+    },
+    {
+      "name": "invite-id",
+      "pins": "HouseholdInvite.inviteId: penchant:v1:household-invite-id:",
+      "codeB64": "gIGCg4SFhoeIiYqLjI2Ojw==",
+      "id": "WC9sJLIPm4gqXZpjJoqljQ=="
+    },
+    {
+      "name": "moved-household-id",
+      "pins": "movedHouseholdId: journal key bytes then the old hid",
+      "keyB64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "oldHid": "household-1",
+      "id": "wKr6UBR43ydmk-TFEqArFg=="
+    },
+    {
+      "name": "copied-household-doc-id",
+      "pins": "copiedHouseholdDocId: {shelf}/{id}",
+      "shelf": "kitchenItems",
+      "docId": "item-1",
+      "id": "AYgdUO07vmIHSoNyBXxZjQ=="
+    },
+    {
+      "name": "brought-in-doc-id",
+      "pins": "broughtInDocId: {uid}/{shelf}/{sourceId}",
+      "uid": "source-uid",
+      "shelf": "kitchenItems",
+      "sourceId": "item-1",
+      "id": "ULy_6ceth8UxILKumsAaDQ=="
+    }
+  ]
+}

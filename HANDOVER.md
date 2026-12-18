@@ -64,10 +64,13 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
-    key), then every other M0 probe the Simulator can answer; a result page with a clip each. The three that need
-    hardware (the background key read, haptics, shader cost) run on Jack's iPhone in a throwaway probe app with its
-    own bundle id, a few minutes per check, deleted after (Jack, 2026-12-18). After each probe session, check that
-    Penchant is still installed and opens; reinstall it if not (his note).
+    key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
+    five of the seven probes are done, all yes (in-place keychain read, Firestore queued write across a kill,
+    widget-button intent in the app's process, the frozen `coachTalk` guard with changes, a conversation rebuilt
+    without thinking blocks), recorded in `docs/rebuild/plan/build-order.md` (M0). The three that need hardware (the
+    background key read, haptics, shader cost) run on Jack's iPhone in a throwaway probe app with its own bundle id, a
+    few minutes per check, deleted after (Jack, 2026-12-18). After each probe session, check that Penchant is still
+    installed and opens; reinstall it if not (his note).
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
