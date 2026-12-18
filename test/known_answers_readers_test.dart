@@ -41,6 +41,8 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/spend/food_spend.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
@@ -237,8 +239,8 @@ final int _atMs = _stamp.toUtc().millisecondsSinceEpoch;
 String _with(Map<String, Object?> base, Map<String, Object?> changes) =>
     jsonEncode(<String, Object?>{...base, ...changes});
 
-List<_Reader> _readers() {
-  final Map<String, Object?> profile = <String, Object?>{
+Map<String, Object?> _profileBase() {
+  return <String, Object?>{
     'gate': 'normal',
     'screenedAt': _atMs,
     'startedOn': '2026-11-02',
@@ -258,6 +260,53 @@ List<_Reader> _readers() {
     'householdShareOff': <String>[HouseholdShare.cooking.name],
     'householdShareSeen': 1,
   };
+}
+
+Map<String, Object?> _planBase() {
+  return <String, Object?>{
+    'v': 1,
+    'weekStart': '2026-11-02',
+    'kcal': 2200,
+    'why': 'Quick dinners on work days.',
+    'avoid': <String>['mushrooms'],
+    'days': <Object?>[
+      <String, Object?>{
+        'day': '2026-11-02',
+        'meals': <Object?>[
+          <String, Object?>{
+            'slot': 'dinner',
+            'name': 'Lentil soup',
+            'servings': 2,
+            'per': <String, Object?>{
+              'kcal': 420.0,
+              'proteinG': 22.0,
+              'carbG': 60.0,
+              'fatG': 8.0,
+              'fibreG': 12.0,
+            },
+            'minutes': 30,
+            'ingredients': <Object?>[
+              <String, Object?>{
+                'name': 'red lentils',
+                'amount': 150.0,
+                'unit': 'g',
+              },
+            ],
+            'steps': <String>[
+              'Rinse the lentils.',
+              'Simmer them in the stock for 25 minutes.',
+              'Blend half and stir it back in.',
+            ],
+          },
+        ],
+      },
+    ],
+    'at': _atMs,
+  };
+}
+
+List<_Reader> _readers() {
+  final Map<String, Object?> profile = _profileBase();
   final Map<String, Object?> session = <String, Object?>{
     'sessionKey': 'w3-d1',
     'plannedFor': '2026-11-02',
@@ -333,46 +382,7 @@ List<_Reader> _readers() {
     'nameToCoach': false,
     'at': _atMs,
   };
-  final Map<String, Object?> plan = <String, Object?>{
-    'v': 1,
-    'weekStart': '2026-11-02',
-    'kcal': 2200,
-    'why': 'Quick dinners on work days.',
-    'avoid': <String>['mushrooms'],
-    'days': <Object?>[
-      <String, Object?>{
-        'day': '2026-11-02',
-        'meals': <Object?>[
-          <String, Object?>{
-            'slot': 'dinner',
-            'name': 'Lentil soup',
-            'servings': 2,
-            'per': <String, Object?>{
-              'kcal': 420.0,
-              'proteinG': 22.0,
-              'carbG': 60.0,
-              'fatG': 8.0,
-              'fibreG': 12.0,
-            },
-            'minutes': 30,
-            'ingredients': <Object?>[
-              <String, Object?>{
-                'name': 'red lentils',
-                'amount': 150.0,
-                'unit': 'g',
-              },
-            ],
-            'steps': <String>[
-              'Rinse the lentils.',
-              'Simmer them in the stock for 25 minutes.',
-              'Blend half and stir it back in.',
-            ],
-          },
-        ],
-      },
-    ],
-    'at': _atMs,
-  };
+  final Map<String, Object?> plan = _planBase();
   final Map<String, Object?> ticks = <String, Object?>{
     'v': 1,
     'planAt': 1793612400000,
@@ -1584,12 +1594,260 @@ Map<String, Object?> coachStateRoundTrip() {
   );
 }
 
+// 22. The money-bearing fields. Every amount is invented: 12.34 is no one's
+// spending. Readers go through the same case maker as 18; the figures are
+// the weekly totals and what the coach is told of the spend.
+Map<String, Object?> moneyFields() {
+  final Map<String, Object?> shop = <String, Object?>{
+    'v': 1,
+    'at': _atMs,
+    'total': 12.34,
+    'currency': 'GBP',
+    'shop': 'Corner shop',
+    'note': 'Weekly shop',
+    'via': 'receipt',
+  };
+  final Map<String, Object?> budget = <String, Object?>{
+    'amount': 123.45,
+    'currency': 'GBP',
+  };
+  final Map<String, Object?> plan = <String, Object?>{
+    ..._planBase(),
+    'prices': <Object?>[
+      <String, Object?>{'name': 'red lentils', 'price': 1.99},
+      <String, Object?>{'name': 'tinned tomatoes', 'price': 0.85},
+    ],
+    'currency': 'GBP',
+  };
+  final Map<String, Object?> profile = _profileBase();
+
+  Object? parseProfile(String t) => switch (readTrainingProfile(_map(t)!)) {
+    final TrainingProfile p => trainingProfileContent(p),
+    null => null,
+  };
+
+  List<Object?> prices(int n) => <Object?>[
+    for (int i = 0; i < n; i++)
+      <String, Object?>{'name': 'item $i', 'price': 1.5},
+  ];
+
+  final List<Map<String, Object?>> cases = <Map<String, Object?>>[
+    ..._readerCases(
+      _Reader(
+        'foodSpend',
+        'FoodSpend.fromJson on the opened content; parsed is its toJson. '
+            'A total is kept to two places and refused outside 0.01 to '
+            '10000; the time is an int; a text is trimmed and cut to its '
+            'bound, never refused',
+        (String t) => FoodSpend.fromJson(jsonDecode(t))?.toJson(),
+        shop,
+        bounds: <String, int>{'shop': maxShopName, 'note': maxShopNote},
+        extra: <(String, String)>[
+          for (final num v in <num>[
+            0,
+            0.004,
+            0.005,
+            0.01,
+            12,
+            12.345,
+            10000,
+            10000.01,
+            -12.34,
+          ])
+            ('total $v', _with(shop, <String, Object?>{'total': v})),
+          for (final String c in <String>['gbp', 'GB', 'GBPX', 'EUR'])
+            ('currency $c', _with(shop, <String, Object?>{'currency': c})),
+          ('via unknown', _with(shop, <String, Object?>{'via': 'scanned'})),
+          ('via typed', _with(shop, <String, Object?>{'via': 'typed'})),
+        ],
+      ),
+    ),
+    ..._readerCases(
+      _Reader(
+        'foodBudget',
+        'FoodBudget.read on the budget as stored in the training profile; '
+            'parsed is its toJson. The amount is kept to two places and '
+            'refused outside 1 to 10000',
+        (String t) => FoodBudget.read(jsonDecode(t))?.toJson(),
+        budget,
+        extra: <(String, String)>[
+          for (final num v in <num>[0.99, 1, 12, 123.456, 10000, 10000.01])
+            ('amount $v', _with(budget, <String, Object?>{'amount': v})),
+          for (final String c in <String>['gbp', 'GBPX'])
+            ('currency $c', _with(budget, <String, Object?>{'currency': c})),
+        ],
+      ),
+    ),
+    ..._readerCases(
+      _Reader(
+        'mealPlanPrices',
+        'MealPlan.fromJson (stored) with prices and a currency; parsed is '
+            'its toJson. A price outside 0 to 500, an unknown key in one, '
+            'more than 60 of them or a malformed currency refuses the '
+            'whole plan',
+        (String t) => MealPlan.fromJson(jsonDecode(t))?.toJson(),
+        plan,
+        extra: <(String, String)>[
+          for (final num v in <num>[0, 499.99, 500, 500.01, -0.01])
+            (
+              'price $v',
+              _with(plan, <String, Object?>{
+                'prices': <Object?>[
+                  <String, Object?>{'name': 'oats', 'price': v},
+                ],
+              }),
+            ),
+          (
+            'sixty prices',
+            _with(plan, <String, Object?>{'prices': prices(60)}),
+          ),
+          (
+            'sixty-one prices',
+            _with(plan, <String, Object?>{'prices': prices(61)}),
+          ),
+          (
+            'a price with an unknown key',
+            _with(plan, <String, Object?>{
+              'prices': <Object?>[
+                <String, Object?>{'name': 'oats', 'price': 1, 'unit': 'kg'},
+              ],
+            }),
+          ),
+          for (final Object? c in <Object?>['gbp', 'GB', 7])
+            ('currency $c', _with(plan, <String, Object?>{'currency': c})),
+        ],
+      ),
+    ),
+  ];
+
+  // Buying level and the budget as the training profile holds them. The
+  // new app drops both from its screens; the reader must still carry them.
+  void profileCase(String name, Map<String, Object?> changes) {
+    final String text = _with(profile, changes);
+    cases.add(<String, Object?>{
+      'name': 'trainingProfileMoney: $name',
+      'reader': 'trainingProfileMoney',
+      'inputJson': text,
+      'parsed': parseProfile(text),
+    });
+  }
+
+  profileCase('buying and a budget', <String, Object?>{
+    'buying': 'few',
+    'foodBudget': budget,
+  });
+  for (final String level in <String>['kitchen', 'few', 'free']) {
+    profileCase('buying $level', <String, Object?>{'buying': level});
+  }
+  profileCase('buying unknown', <String, Object?>{'buying': 'lots'});
+  profileCase('buying wrong type', <String, Object?>{'buying': 3});
+  profileCase('a budget alone', <String, Object?>{'foodBudget': budget});
+  profileCase('a budget out of bounds', <String, Object?>{
+    'foodBudget': <String, Object?>{'amount': 0.5, 'currency': 'GBP'},
+  });
+  profileCase('a budget of the wrong type', <String, Object?>{
+    'foodBudget': 'a lot',
+  });
+
+  return _set(
+    'the money-bearing fields, all amounts invented: foodSpend (a shop), '
+    'the weekly food budget, the meal plan\'s prices and currency, and the '
+    'buying level and budget as the training profile carries them; then '
+    'the spend figures (weekly totals, shops in another currency, what the '
+    'coach is told)',
+    <Map<String, Object?>>[...cases, ..._spendFigures()],
+  );
+}
+
+List<Map<String, Object?>> _spendFigures() {
+  int at(int m, int d, [int h = 12, int min = 0]) =>
+      DateTime(2026, m, d, h, min).toUtc().millisecondsSinceEpoch;
+  final DateTime today = DateTime(2026, 11, 18, 9);
+  LoggedFoodSpend shop(String id, int ms, double total, String currency) =>
+      LoggedFoodSpend(
+        FoodSpend.fromJson(<String, Object?>{
+          'at': ms,
+          'total': total,
+          'currency': currency,
+        })!,
+        id: id,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(ms),
+      );
+  final List<LoggedFoodSpend> all = <LoggedFoodSpend>[
+    shop('shop-1', at(11, 17, 18, 30), 12.34, 'GBP'),
+    shop('shop-2', at(11, 14), 45.6, 'GBP'),
+    shop('shop-3', at(11, 15, 23, 59), 0.1, 'GBP'),
+    shop('shop-4', at(11, 16, 0, 0), 0.2, 'GBP'),
+    shop('shop-5', at(11, 2), 7.89, 'GBP'),
+    shop('shop-6', at(11, 10), 23.45, 'EUR'),
+    shop('shop-7', at(10, 20), 6.5, 'GBP'),
+    shop('shop-8', at(9, 1), 99.99, 'GBP'),
+  ];
+  final List<LoggedFoodSpend> newest = spendNewestFirst(all);
+  Map<String, Object?> figures(String name, List<LoggedFoodSpend> shops) {
+    final String currency = spendCurrency(shops, 'GBP');
+    return <String, Object?>{
+      'name': 'spend figures: $name',
+      'reader': 'spendFigures',
+      'shops': <Object?>[
+        for (final LoggedFoodSpend s in shops)
+          <String, Object?>{
+            'id': s.id,
+            'at': s.at.millisecondsSinceEpoch,
+            'total': s.entry.total,
+            'currency': s.entry.currency,
+          },
+      ],
+      'today': _local(today),
+      'currency': currency,
+      'weeks': <Object?>[
+        for (final SpendWeek w in spendWeeks(
+          shops,
+          today: today,
+          currency: currency,
+        ))
+          <String, Object?>{
+            'weekStart': dayKey(w.weekStart),
+            'total': w.total,
+            'shops': w.shops,
+          },
+      ],
+      'otherCurrencyShops': otherCurrencyShops(
+        shops,
+        today: today,
+        currency: currency,
+      ),
+      'coach': coachSpendJson(shops, today: today, fallbackCurrency: 'GBP'),
+      'coachWithBudget': coachSpendJson(
+        shops,
+        today: today,
+        fallbackCurrency: 'GBP',
+        budget: 123.45,
+      ),
+      'newestFirstIds': <Object?>[
+        for (final LoggedFoodSpend s in spendNewestFirst(shops)) s.id,
+      ],
+    };
+  }
+
+  return <Map<String, Object?>>[
+    figures('eight shops over five weeks, two currencies', all),
+    figures('the same, newest first', newest),
+    figures('the latest shop in euros', <LoggedFoodSpend>[
+      shop('shop-9', at(11, 18, 8), 3.21, 'EUR'),
+      ...newest,
+    ]),
+    figures('no shops', const <LoggedFoodSpend>[]),
+  ];
+}
+
 final Map<String, Future<Map<String, Object?>> Function()> sets =
     <String, Future<Map<String, Object?>> Function()>{
       '18-reader-tolerance': () async => readerTolerance(),
       '19-device-file-payloads': devicePayloads,
       '20-figures': () async => figures(),
       '21-coach-state-round-trip': () async => coachStateRoundTrip(),
+      '22-money-fields': () async => moneyFields(),
     };
 
 void main() {
