@@ -20,7 +20,7 @@ both from the screens and through the coach. Each must work.
 ## 1. What the person sees
 
 - **Log › A meal** is a three-page flow (`themes-and-design.md` 4a; prototype `#log-meal/*`). Page 1, **what**: a
-  "type or say it" field, Photo as a quiet secondary, and up to five **recent foods** and whole meals, one tap each,
+  "type or say it" field, "Read a label" as a quiet line, and up to five **recent foods** and whole meals, one tap each,
   offline (Food 1). Page 2, **how much**: one large stepper in servings, the time as a quiet line. Page 3, **check and
   save**: the items with energy and protein, **Save** the only write. Nothing is saved on an early tap, which fixes
   Jo's sheet that closed under her finger (`../../uat/2026-12-17/jo.md`).
@@ -30,7 +30,8 @@ both from the screens and through the coach. Each must work.
 - **Food** (the place, for people who chose food) follows the focused-page rule (prototype `#food`): one headline
   (tonight's dinner), one primary, then rows: **Day** (any of the last 100 days), **Foods** (saved foods and the
   cookbook's dishes), **Kitchen**, **Week** (the meal plan, shopping list under it), **Log a shop**, the week's shops
-  as one quiet line, and **Food settings** (setup answers, buying, budget, supermarket, household, children). Spend,
+  as one quiet line, and **Food settings** (setup answers, supermarket, household, children; the buying and budget rows are cut, Food
+  12). Spend,
   Trends and the cookbook are no longer tabs (Food 6, 13, 14).
 - **Coach.** Every food action works through the coach, with cards: "Logged: porridge, 2 coffees. 31 g protein. Edit",
   "Saved: Oat milk. Edit", "This week: 7 dinners. Open plan", "Shopping list: 14 items. Open", "Your protein aim:
@@ -39,7 +40,7 @@ both from the screens and through the coach. Each must work.
 
 ## 2. Logging a meal
 
-One record, five doors. Every door ends in the **logging pipeline** (owner `logging-and-inputs.md`) through one action,
+One record, four doors (a fifth, the meal photo, is cut: Food 2, `cut-list.md`, approved 2026-12-18). Every door ends in the **logging pipeline** (owner `logging-and-inputs.md`) through one action,
 `meal.log`. A meal is a `meals` document (sealed file envelope), as today. A coffee that is also a habit entry stays
 one event that counts as both, as today (`docs/fitness/one-event.md`).
 
@@ -48,7 +49,7 @@ one event that counts as both, as today (`docs/fitness/one-event.md`).
 | **Recent and saved foods** | One tap on the meal flow's first page, or "same as yesterday's breakfast" | The phone | Nothing |
 | **Typed or said** | "Two coffees and a cheese sandwich", "porridge at 8, soup at 1, curry at 7" | The phone tier first; Claude when the phone cannot match every item | Only on the Claude path: the words, plus the food context in section 11 |
 | **Label read** | Photo of a nutrition panel | The phone (Vision) | Nothing, unless the phone cannot read it and the person sends it to the coach |
-| **Meal photo** | Photo of a plate, up to 6 per message | Claude | The photos (re-encoded, metadata stripped) and the turn's context |
+| **Meal photo** (cut, Food 2) | Photo of a plate, up to 6 per message | Claude | The photos (re-encoded, metadata stripped) and the turn's context |
 | **Telling the coach** | Anything in the conversation | The coach pipeline | As the coach pipeline says |
 
 **Typed meals split.** Jo-2's three meals were saved as one lump. The rebuild proposes one meal per time named, at
@@ -72,7 +73,7 @@ for. The Day view lists it under "Not known", never as zeros.
    primary. A figure the reader did not get shows as an empty field, never a guess.
 3. **Done.** Back where the flow started, with the bar and Undo, and the food filled in there.
 
-It opens from the meal flow's first page (beside Photo), the habit form's strength line, Food › Foods ("Add from a
+It opens from the meal flow's first page, the habit form's strength line, Food › Foods ("Add from a
 label") and the amount flow's "More". The same flow serves drink strength (`logging-and-inputs.md` section 3).
 Vision's `RecognizeDocumentsRequest` (iOS 26) reads a still frame as a document with
 tables. The phone looks for the nutrition table's per-100 g and per-serving columns, then shows a proposed saved food
@@ -83,8 +84,9 @@ into one door (Food "One logging door" merge). It is checked against Apple's doc
 it reads real UK and EU panels is **inferred**, so the build-order milestone includes a device run over a photo set
 (rule 10).
 
-**Photos** keep today's behaviour (Food 2): stored as `coachPhotos`, sealed, deletable, sent only on the person's tap.
-Meal, label, shelf and receipt photos use one attach control. Mac paste and drop waits for the Mac build (settled:
+**Photos to the coach** (Food 2) are cut (`cut-list.md`, approved 2026-12-18), except a label the phone could not read, sent on the
+person's tap. Old `coachPhotos` stay readable, sealed and deletable. The design kept for a later build: meal, label,
+shelf and receipt photos use one attach control. Mac paste and drop waits for the Mac build (settled:
 later).
 
 **Meals and habits.** A food item counts toward a habit by the one-event rules as today: the question asked once, and
@@ -107,7 +109,8 @@ whether each was read, estimated or said. Code does every sum, and the model nev
   through the store's durable queue like every other write. That closes `offline-saved-food-edit-lost-on-quit`
   (rule 7: the edit survives a kill).
 - **Add by hand**: name, serving and any figures the person knows. No coach needed.
-- **A cooked batch** (Food 4, Keep): coach-led. "I made chilli: 500 g mince, 2 tins of tomatoes…" becomes a saved food
+- **A cooked batch** (Food 4) is cut (`cut-list.md`, approved 2026-12-18); a saved food with a portion count does the job. The design,
+  kept for a later build: coach-led. "I made chilli: 500 g mince, 2 tins of tomatoes…" becomes a saved food
   per portion or per gram, and the ingredients come out of the kitchen. It shows as one card with an Edit link. In a
   household the batch goes on the household's `batches` shelf, as today.
 - **Correcting a food changes no past meal.** Meals hold their own figures, as today.
@@ -148,7 +151,7 @@ and as a coach card ("When do I eat?"). Nothing is stored or sent. The statistic
 Food 8, Improve. Each item is a `kitchenItems` document (personal) or `households/{hid}/kitchenItems` (shared): a name,
 a rough amount and unit, where it is (fridge, freezer, cupboard) and an optional use-by. That shape is unchanged.
 
-- **The coach keeps it true**: from a shelf photo (`kitchen.set` replaces one place, `kitchen.add` adds, `kitchen.edit`
+- **The coach keeps it true** (shelf photos are cut with Food 2): from talk (`kitchen.set` replaces one place, `kitchen.add` adds, `kitchen.edit`
   corrects an item), and from
   cooking (`kitchen.use`, the same `takeFrom` arithmetic that "I had this" uses).
 - **The person adds by hand.** An empty kitchen is no longer a dead end (Jo, Jo-2 step 12).
@@ -167,8 +170,8 @@ a rough amount and unit, where it is (fridge, freezer, cupboard) and an optional
 planned two ways:
 
 1. **By the coach** (the main route). "Plan dinners Friday to Sunday" gives a plan of only those meals. The checks that
-   hold today stay on both sides: the guide's protein and fat, the stated energy, avoided foods, allergens, buying level
-   and budget (the fixture's train7 to train9 cases). The plan arrives as a card. A long plan streams progress ("Planning
+   hold today stay on both sides: the guide's protein and fat, the stated energy, avoided foods and allergens (the fixture's
+   train7 to train9 cases; the buying level and budget are cut with Food 12). The plan arrives as a card. A long plan streams progress ("Planning
    Friday…") instead of a silent wait of minutes. Jo-2 asked for this, and `meal-plan-turns-near-their-time-budget` needs
    it: the new food endpoint plans **one day per step** within the turn and checks each day, so one bad day is retried
    alone (inferred to fit the budget; the build-order trial measures it). The prefilled "Make me a meal plan for next
@@ -177,9 +180,11 @@ planned two ways:
    are eating" with each child's ladder step shown as set by a parent on a dietitian's advice (the flow never offers
    to change it), then one dinner per page with its tags as chips under the name ("Milk-free" or the allowed form,
    "Vegetarian", "30 min"), never as a sentence, with `Keep` or "Another idea" (which replans that day alone), then
-   "The week" with **Save plan**, saying the phone checks it again first.
+   "The week" with **Continue**, saying the phone checks it again first, then two calendar pages, "Who preps?" and
+   "Who is eating?", each adding its blocks or skipped (prototype `#dinners/0` to `/10`; below).
 2. **By hand.** Tap a day's slot and get a picker with three lists: **Dishes you've had** (the cookbook), **Saved
-   foods**, and **Type a name**. This is what Jo asked for. The cookbook stops being a page (Food 13, Merge). It stays
+   foods**, and **Type a name**. This is what Jo asked for. The Cookbook page is cut (Food 13, `cut-list.md`, approved 2026-12-18); whether "Dishes you've had" stays in this
+   picker as its one remnant is not settled by the cut list. It stays
    derived from the last 52 weeks' plans, so nothing is lost. "What did we have that the kids liked?" is answered from
    the same list.
 
@@ -214,14 +219,16 @@ person picks which blocks to add on one page before anything is written.
   document with `for` (a household member, never a uid in the event), so the other member's phone offers the same
   blocks when they tap Add to calendar, theirs ticked by default. A block for the other person, added on your phone,
   has their name in its title ("Prep: salmon traybake" followed by the name in brackets).
-- **The link back.** Each event's URL field holds a universal link on the app's associated domain, carrying only
-  ids: `/r/<planId>/<mealId>` (household plans add the household id). It opens the recipe page in Penchant. It works
+- **The link back.** Each event's URL field holds a `penchant://` link carrying only ids, never content:
+  `penchant://recipe/<householdId>/<planId>/<mealId>/<kind>` for a household plan and
+  `penchant://recipe/me/<planId>/<mealId>/<kind>` for a personal one, where `<kind>` is `prep` or `eat`. It opens the
+  recipe page in Penchant. There is no universal link and no hosted domain: an association file would need a
+  production Firebase Hosting deploy. Whether Calendar opens a custom-scheme URL from an event's URL field is
+  inferred, to be checked on the Simulator. It works
   on either member's phone because the plan and its sibling document live under the household key, which both
   members hold: each phone opens the same shelf with its own wrapped copy of the key. A phone without that key (not
   a member, or locked out) opens a plain "This recipe is not shared with you" page. The URL holds no dish name, so
-  nothing of the plan is in the link itself. The associated domain is a new `applinks:` entitlement and an
-  `apple-app-site-association` file on the app's site (owner `watch-and-system.md`); until it exists, the
-  `penchant://` scheme does the same job on a phone with the app installed.
+  nothing of the plan is in the link itself. The scheme is registered by the app (owner `watch-and-system.md`).
 - **Re-planning never duplicates.** Each event carries the meal id and block kind in its URL. On re-plan, Undo or a
   changed time the phone finds its own events by that URL in the plan's week, then moves, updates or deletes them;
   it never adds a second copy. A block whose meal was removed is deleted.
@@ -275,7 +282,8 @@ because meals refuse unknown keys today. Anything new about a meal goes in a sib
 
 ## 8. Food spend, buying level and budget
 
-**Buying and budget** (Food 12, Coach). The coach asks once when it first plans: "Use what you have, buy a few things,
+**Buying and budget** (Food 12) are cut (`cut-list.md`, approved 2026-12-18); saying "cheap this week" while planning does the job. The
+design, kept for a later build (Food 12, Coach): The coach asks once when it first plans: "Use what you have, buy a few things,
 or buy freely? Any weekly budget?", with buttons. It may set either when the person says a figure (`food.setBuying`,
 `food.setBudget`; today it cannot). One row in Food Settings stays as the free path. `over_budget` and `prices` get
 words (rule 6). Prices remain the coach's estimates, shown as "est.".
@@ -515,17 +523,18 @@ Need).
 ## 13. What the coach does for food
 
 Under decision 3 food is one specialist of the one coach (`coach-brain.md`). My lean on models, for that owner to
-settle: the routing call on `claude-haiku-5-5`; reading a meal from words or a photo, a label it was sent, a shelf
-photo and a batch on `claude-sonnet-5-5`; planning a week on `claude-opus-5-5` at medium effort, because a wrong plan for
+settle: the routing call on `claude-haiku-5-5`; reading a meal from words, or a label it was sent, on
+`claude-sonnet-5-5` (meal and shelf photos and batches are cut); planning a week on `claude-opus-5-5` at medium effort, because a wrong plan for
 a child is hard to spot. The code checks remain the safety net, whatever the model. These ids are the ones the spine
 lists.
 
 **Actions** (each one typed action, the same function the screen calls, rule 3; owner of the catalogue
 `coach-kit-and-actions.md`, whose ids these are; spine 3a, decision 9): `meal.log`, `meal.fix`, `meal.delete`,
-`meal.countAs`, `food.save`, `food.edit`, `food.delete`, `food.saveBatch`, `kitchen.set`, `kitchen.add`, `kitchen.use`,
+`meal.countAs`, `food.save`, `food.edit`, `food.delete`, `kitchen.set`, `kitchen.add`, `kitchen.use`,
 `kitchen.edit`, `kitchen.remove`, `mealPlan.set`, `mealPlan.editMeal`, `mealPlan.had`, `mealPlan.setCook`,
-`shopping.add`, `shopping.tick`, `shopping.untick`, `shopping.remove`, `food.setBuying`, `food.setBudget`, `spend.log`,
-`weight.log`, `child.draft` (non-clinical only). Each has an Undo; a plan's Undo restores the week as it
+`shopping.add`, `shopping.tick`, `shopping.untick`, `shopping.remove`, `spend.log`,
+`weight.log`, `child.draft` (non-clinical only). (`food.saveBatch`, `food.setBuying` and `food.setBudget` are cut
+with their features.) Each has an Undo; a plan's Undo restores the week as it
 was. Each refusal has words.
 
 **What the coach sees of food** (Food 20). It keeps today's shape: food details only on food turns, code does the sums.
@@ -574,8 +583,8 @@ None of Food 1 to 20 is overruled. Two are narrowed:
   the weight trend.
 - `watch-and-system.md`: Health `bodyMass` reading, the camera, the QR scanner, and App Intents for "I had this" and
   "log a meal".
-- `watch-and-system.md`: EventKit full access to events (asked at first Add to calendar or calendar connect), the
-  `applinks:` associated domain and its `apple-app-site-association` file, and the `penchant://` recipe route.
+- `watch-and-system.md`: EventKit full access to events (asked at first Add to calendar or calendar connect) and the
+  `penchant://recipe/...` route; no associated domain.
 - `data-sync-and-sealing.md`: the plan meal's sibling document (per-100 g figures, tags, portions, calendar blocks),
   sealed, on the household shelf in a household, through the new-field checklist.
 - `coach-brain.md`: the consent's Calendar row reads "Reads busy times only, never titles. Adds the meal blocks you
@@ -588,6 +597,6 @@ None of Food 1 to 20 is overruled. Two are narrowed:
 1. *(Decided in the review pass on the lean, spine 3a decision 15; no longer asked.)* **Should the coach plan a week one day at a time, showing each day as it lands, instead of one long wait?** Today a
    week can take minutes in silence and sits near the server's time limit. Per day: faster to see, and a bad day is
    retried alone; the cost is slightly less variety across the week (inferred). Lean: per day.
-2. **Should a person with no training answer six food questions (goal, weight, age, sex, height, pregnancy or
+2. *(Decided, Jack, 2026-12-18: a rough aim at once, marked rough.)* **Should a person with no training answer six food questions (goal, weight, age, sex, height, pregnancy or
    breastfeeding) before the meal guide shows an aim, or see a default aim marked "rough" until they do?** Asking
    blocks nothing else. Lean: show the rough aim at once and ask the questions only when they plan meals or tap "Why?".

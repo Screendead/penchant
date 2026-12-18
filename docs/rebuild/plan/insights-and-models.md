@@ -9,10 +9,10 @@ else is cited from a doc or the code as it is today.
 
 - **On Today's strip**, once the new model ships, at most one pattern line a day, and only when something is new: "New: on wine nights you
   sleep about 25 minutes less" with a tap to the card. Never a task, never ticked (feature-map section 3: the
-  checklist holds only things to do). Last night's sleep, heart rate and HRV against the usual is a morning strip line,
-  merged with Training's readiness read of the same nights (Insights 5). The weekly card is news, so it is a strip
+  checklist holds only things to do). The last-night line against the usual (Insights 5) is cut (`cut-list.md`, approved 2026-12-18);
+  Training's readiness reads the same nights. The weekly card is news, so it is a strip
   line too (spine 3a, decision 18), waiting until it is opened (section 7).
-- **On the checklist (Needs)**, only things that ask something: today's experiment rule on a rule day, Call it's
+- **On the checklist (Needs)**, only things that ask something: Call it's
   guess on its week (section 8), a check-in still inside its window, and "Connect Health" at the first
   moment a pattern needs it (Insights 2). Each is one row the Needs engine owns (`today-and-needs.md`); this section
   supplies the facts that make each row due.
@@ -21,8 +21,7 @@ else is cited from a doc or the code as it is today.
   "New: …" strip line, no finding rows, no pattern lines on the weekly card. What does not rest on a tested
   comparison ships from the first build: figures, plain comparison lines (4b), labelled descriptions (4a), chapters
   and marked dates (6; the tested falls and shifts wait), Call it and the year. No "coming soon" row stands in for the missing findings (rule 5).
-- **In History › Patterns**, a labelled place (Insights 1): findings first (once the new model ships), then "what changed and when", then the
-  experiment (running, or the suggestion), then (also with the new model) one plain refusal per habit that names the measure and the numbers
+- **In History › Patterns**, a labelled place (Insights 1): findings first (once the new model ships), then "what changed and when", then (also with the new model) one plain refusal per habit that names the measure and the numbers
   ("sleep after wine nights: 6 min less, inside your normal swing", Insights 7) and says what would help ("9 more
   tagged nights", from the "Wanted by testers" list). Sleep reads in hours and minutes. Every refusal row can be
   tapped. No "Coming in a later build" anywhere (rule 5).
@@ -79,7 +78,8 @@ in use. The last report is kept as a sealed device file so every reader has a cu
 an engine of another `format` reads as absent. This is today's `last-report` behaviour widened to all readers
 (`docs/architecture/insights.md`, Saved report). Stage 3's measured budget, 3 seconds at 365 days, with a run past 10
 seconds abandoned (`docs/design/mood/stage-3.md` section 7), applies to the Swift engine as a whole, measured on
-Jack's iPhone before the engine is called done (rule 10).
+an iPhone before the engine is called done (rule 10): Jack's once it has switched, else the probe device he chooses
+(`build-order.md` section 4).
 
 Background mechanics, checked against Apple's documentation: HealthKit observer queries with background delivery
 (the `healthkit.background-delivery` entitlement, as the app uses today) wake the app on new Health data; a
@@ -117,7 +117,7 @@ query (`coach-brain.md` section 10). The registry's own queries run on the full 
 on the phone unless a Claude turn attaches them as a part under the same consent. **Proof:** one test per consent area
 that its columns are refused; for each registry query, Dart-made results where today's Ask or
 Trends computes the same figure, else hand-worked expected rows on a small fixture; speed on a full
-journal measured on Jack's iPhone (rule 10).
+journal measured on an iPhone, as above (rule 10).
 
 **Debt that vanishes.** "Sealed on the UI isolate" (`unverified-on-device/insights-and-ask-performance`) goes with
 Dart isolates; real-journal speed still needs the device measurement above (debt-lessons, "Items that vanish").
@@ -129,7 +129,7 @@ Dart isolates; real-journal speed still needs the device measurement above (debt
 | The journal | Entries (amount, time, guessed-time flag, triggers, urge), day notes' tags, moods, urges, check-ins, unanswered-prompt records, meals, sessions, weigh-ins | Keep. Read through the store seam; sealed content opened on the device only. A locked entry reads as untagged, as today. |
 | Apple Health | The read set in `../inputs-inventory.md` (sleep stages and timing, heart rate, HRV, resting rate, respiratory rate, oxygen, wrist temperature, steps, active energy, workouts, mindful minutes, State of Mind, menstrual flow as days only) | Keep (Insights 3). Own writes never read back as outcomes: Penchant's alcohol and caffeine samples stay out of the read set; State of Mind skips Penchant's own samples. With iOS 26 as the floor, State of Mind (iOS 18+) needs no availability gate (Mood 19). Anchored incremental sync kept. |
 | Calendar | Event start, end and number of people, never titles or names | Keep (Jack, 2026-12-17: "Calendar only, for now"). An optional input: absent until connected, its comparisons refuse with "not connected". |
-| Daylight | Day length from the time zone's city, no permission | Keep (Insights 11). Places is not read, so the time zone's city is the only location. |
+| Daylight | Day length from the time zone's city, no permission | Cut (Insights 11; `cut-list.md`, approved 2026-12-18). The design is kept here for a later build. |
 
 Reminders, Places and photo history are not read (Jack, 2026-12-17: "Calendar only, for now"; Insights 2 and 10
 sub-rows, 18). Their comparisons leave the page family, which makes the family smaller and so loosens every other
@@ -253,6 +253,9 @@ and the same relative-recovery rule (stage-3 section 13, answer 1). See "New que
 
 ## 5. Experiments
 
+**Cut from the first build** (Insights 12 and its notification sub-row; `cut-list.md`, approved 2026-12-18). The design below is kept for a
+later build; no Need, action, notification or handover of experiments ships. Old plans stay in the frozen app.
+
 **Insights 12 (Improve), sub-row "Experiment notification" (Keep).** The method stays whole: the three kinds (none
 after 18:00, a cut-off, less), the idea worked out from 90 days, the selection shrink, the lengths and their chances,
 seeded test days, intention to treat, run-ons judged by alpha spending, and the notification that never names the
@@ -286,8 +289,8 @@ Priya: "Chapters nailed it" ([priya](../../uat/2026-12-17/priya.md)). No Preview
 - **Markers** replace device-only chapter names (Feature map, Drop list): a new optional synced collection of sealed
   life-event markers (a day and a name). It needs a rules change the frozen app survives, a rules test, and entries in
   owned collections, backup, export and erase; `data-sync-and-sealing.md` owns that checklist. The frozen app ignores
-  the collection; existing device-only chapter names are offered once as markers on first launch (inferred: a
-  one-time copy, since they are not in backup).
+  the collection. Chapter names (Trends 23) are cut (`cut-list.md`, approved 2026-12-18): a marker keeps its date, and the one-time copy
+  of old device-only chapter names is not built.
 
 **Clean days** (Jack, 2026-12-17: "Save it"). The day model reads `dayStates` (`data-sync-and-sealing.md`
 section 8): a day marked clean for a habit counts as zero for it; a day with an entry counts as logged; an empty,
@@ -303,7 +306,8 @@ today (empty days are zero), so the change only acts once the person has used "N
 weekly card".** One card per finished Monday-to-Sunday week replaces the weekly review page, its words, the coach's
 training `coach.weeklyVerdict` and mood's planned month review.
 
-What the person sees: a five-page flow (`themes-and-design.md` 4a; prototype `#week/*`), opened from the strip or a
+What the person sees: a five-page flow (`themes-and-design.md` 4a; prototype `#week/0` to `/4`, with Call it's
+draggable range handles at `#week/3`), opened from the strip or a
 Need. 1, **the week**: one headline habit with its plain comparison line (section 4b) and urge count, the others as one
 quiet line; triggers split by habit ([sam-2](../../uat/2026-12-17/sam-2.md) step 13), patterns new or no longer clear
 (once the new model ships),
@@ -402,8 +406,8 @@ regard to what the person was doing (`lib/insights/links/link_streams.dart:78-81
    minutes of a random moment, and they never take or remove one, so the drawn sample stays fair (spine 3a,
    decision 2).
 
-**How often, and what the person is told.** One setting: off, once, or three a day (default when on); no hourly
-(spine 3a, decision 1). Beside
+**How often, and what the person is told.** One setting: off, once, or up to three a day, starting at once and rising
+only when a pattern needs it (Jack, 2026-12-18; spine 3a, decision 1); no hourly. Beside
 it, and wherever a pattern is refused for want of check-ins, the engine supplies an estimate: "at three a day, mood
 patterns can start in about N weeks", from the stage-2 least-days rules and the person's answer rate so far. Check-ins are **offered where a
 model waits for them** (what-the-app-needs open question 3; Mood 9): Marcus's "0 of 14 days" becomes "mood the day
@@ -430,8 +434,7 @@ moods for three weeks and saw "0 of 14"; now those moods count, with the bias of
 - The family's size is unchanged (the same eighteen comparisons; only their input rows change), so no other line
   moves.
 
-**Other inputs the models need**, each owned elsewhere as a Need: Health access at first use (section 3); an
-experiment's rule day (section 5); the next-morning training check, which the plan's model needs (feature map,
+**Other inputs the models need**, each owned elsewhere as a Need: Health access at first use (section 3); the next-morning training check, which the plan's model needs (feature map,
 "notifications that stay"); a "Clean day" answer (section 6).
 
 ## 11. How findings reach Today, Needs and the coach
@@ -443,12 +446,12 @@ experiment's rule day (section 5); the next-morning training check, which the pl
 
   ```swift
   struct ModelOutputs: Sendable {
-    let report: InsightsReport                  // new findings (`new` flags), lastNight, experiments
+    let report: InsightsReport                  // new findings (`new` flags)
     let heavyDays: [HabitID: JournalDay]        // the heavy-day test, below
     let plainComparison: [HabitID: Comparison]  // "a bit above your usual" (section 4b)
     let bodyLoadAtBedtime: BodyLoad?            // from the body-load maths (`history-and-settings.md`, What's still in you)
     let waitingFor: [ModelID: Progress]         // each model's threshold and progress (section 10)
-    let due: [DueFact]                          // experimentRuleToday, weeklyCardReady(week), callItOpen(week),
+    let due: [DueFact]                          // weeklyCardReady(week), callItOpen(week),
                                                 // checkInDue(prompt), sourceWanted(source, because: Pattern)
   }
   ```
@@ -516,12 +519,12 @@ compare at three strengths:
 person's description, `docs/design/mood/stage-2.md` section 9) holds the false-alarm rates of section 4, not Dart's
 draws. They run in the scheduled job, not per PR (rule 11).
 
-**Device proof.** The engine is done only after a recorded run on Jack's iPhone at 365 days within the time budget
+**Device proof.** The engine is done only after a recorded run on an iPhone (as above) at 365 days within the time budget
 (rule 10), and a replay of Jack's real journal through both engines on the Mac, compared locally, never committed.
 
 ## 13. What this section does not cover
 
-The check-in sheet, the mood wheel and all logging (`logging-and-inputs.md`); Need ranking, notification wording and
+The check-in flow, the mood field and its words, and all logging (`logging-and-inputs.md`); Need ranking, notification wording and
 timing (`today-and-needs.md`); the weekly-words and Letter endpoints, models and allowance (`coach-brain.md`); the
 cards' views and the experiment and marker actions (`coach-kit-and-actions.md`); Trends' charts, which read the day
 model here (`today-and-needs.md` for the strip; History's charts per the design system).

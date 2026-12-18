@@ -237,7 +237,7 @@ a drift in either tree fails CI.
 | 9 | Backup files | a whole format 2 file with a household; a format 1 file; each with its recovery key and the opened tree; then truncated, one byte longer, bad checksum, wrong key, version 3, and a header over 4096 bytes |
 | 10 | Stored documents | one document per collection and household shelf as stored, with the parsed model as normalised JSON; legacy forms (plaintext habit and entry, missing `archived`, quantity `0`, `2.0` and `"3"`, an unknown unit); numbers `3`, `3.0`, `1e2` inside an envelope |
 | 11 | Days and measures | day keys across both daylight-saving changes and a year end; `2026-02-30` rejected; `measureOf` for whole, fine and edited amounts; UTF-16 lengths at each bound |
-| 12 | Device files read once at cutover | a sealed `chapter-names`, `call-it`, `experiment` and `letters` file (section 9; `lib/letter/letter_store.dart`) |
+| 12 | Device files read once at cutover | a sealed `call-it` and `letters` file (section 9; `lib/letter/letter_store.dart`); `chapter-names` and `experiment` only if those features return |
 
 If the Dart writer cannot be asked for format 1, the generator composes that file from the same public pieces and
 the vector says so. Units, statistics and the coach fixtures have their own vectors in their owners' sections; this
@@ -295,7 +295,7 @@ server and read by id, because the server must count before it can open anything
 
 | Addition | Source | Stored as | Rules field set | Owned lists | Backup | Export | Erase | The frozen app |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Date markers ("mark a date"), folding in chapter names | trends 22, 23 | `dateMarkers/{autoId}`, field envelope: `v`, `day`, `name`, optional `habit` | new block | added (see below) | under `more` (section 10) | a markers CSV | swept | never sees them; its backup, delete and export miss them |
+| Date markers ("mark a date"; chapter names, trends 23, are cut: `cut-list.md`) | trends 22 | `dateMarkers/{autoId}`, field envelope: `v`, `day`, `name`, optional `habit` | new block | added (see below) | under `more` (section 10) | a markers CSV | swept | never sees them; its backup, delete and export miss them |
 | A saved clean day, and "nothing to add" for yesterday | question 17 (Jack: "Save it"); needs group A | `dayStates/{uid}_{day}`, field envelope: `v`, `clean` (habit ids or all), `via` | new block: the common set plus plaintext `day`; id must equal `{uid}_{day}`, as day notes | added (see below) | under `more` | a clean-days CSV | swept | same. A key in the day-note envelope was ruled out: the frozen app requires note text and drops unknown keys on reseal (`lib/data/day_note.dart`) |
 | Call it guesses in backup | insights 16; question 12 (Jack: keep, with fixes) | `calls/{uid}_{week's Monday}`, field envelope | new block: the common set; id must start with the uid | added (see below) | under `more` | in the JSON | swept | keeps its own device-only file; the two do not meet |
 | The contract level, the one consent and its unticked areas, and profile answers that are not training's, food settings among them (buying level, weekly budget, supermarket; no `foodSettings` collection) | spine decision 2 and 3a decisions 6 and 8; merge "one profile, no Train gate" (rule 4) | `accountState/{uid}`: plaintext `level` (integer, may only rise), plaintext `consentVersion` and `consentAreas` (switches, not journal content, read by the server, which refuses a request needing an unticked area), file envelope for the rest | new block: the common set plus `level`, `consentVersion`, `consentAreas`; id must equal the uid; only the owner writes; update may change `sealed` and the consent fields and raise `level` | added (see below) | under `more`, **without** the consent: a restored account consents again | profile answers in the JSON | swept | ignores it; its coach switches stay in `coachState` |
@@ -353,9 +353,9 @@ and installs over the Flutter app as an update. It inherits, with nothing typed:
 - the App Group container, notification permission and Health permissions.
 
 A one-time **handover** runs at first launch as an outbox intent, so a quit cannot leave it half done: wait for the
-old cache's unsent writes; open the old sealed device files and move chapter names into `dateMarkers`, calls into
-`calls`, a running experiment into the Swift app's own sealed experiment file, and saved letters into its sealed
-`letters` file (vector set 12 is their format; both stay device files, `insights-and-models.md` section 5 and
+old cache's unsent writes; open the old sealed device files and move calls into `calls` and saved letters into the
+Swift app's sealed `letters` file (vector set 12 is their format; chapter names and experiments are cut from the first
+build, `cut-list.md`, so the handover leaves those files in place, unread; letters stay a device file, `insights-and-models.md` section 5 and
 `coach-kit-and-actions.md` `letter.save`); carry reminder settings and
 backup dates from the old preferences (their key names are read from the Dart code when this is built); cancel the
 old app's pending notifications so Needs can reschedule. It is the only

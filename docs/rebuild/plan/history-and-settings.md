@@ -116,10 +116,10 @@ Opened by a tap on a Today habit row, a Trends name, a coach `link` block or a s
   time; the "One habit view" merge, UAT priya, priya-2); **Entries** (each opening its edit flow, `entry.edit`,
   `entry.delete`, older days paged in through the store's history query); **Patterns** for this habit and its
   chapters, with its labelled descriptions under its findings (`insights-and-models.md` 4a); **Settings for this
-  habit**: Edit (`habit.edit`), Your line (`habit.setLine`), Usual food (`habit.setUsualFood`), Archive
+  habit**: Edit (`habit.edit`), Your line (`habit.setLine`), Archive (Usual food, logging 7, is cut: `cut-list.md`)
   (`habit.archive`).
-- **Log an urge** (`urge.log`), **Start a night out** (`nightOut.start`) and **Make a report** (section 6, preset to
-  this habit) are rows at the foot. Each is the same action the coach calls (rule 3).
+- **Log an urge** (`urge.log`) and **Make a report** (section 6, preset to
+  this habit) are rows at the foot (Start a night out is cut with Night out, logging 31). Each is the same action the coach calls (rule 3).
 
 ## 4. The Journal and search
 
@@ -146,8 +146,8 @@ Opened by a tap on a Today habit row, a Trends name, a coach `link` block or a s
 - **Search by meaning is not rebuilt** (trends 25, Merge, honoured). "Find where I felt trapped" goes to the coach's
   Claude tier. Lost: a meaning search that works offline with no consent. **What leaves the device:** the question,
   and notes only if the Notes area is ticked, listed in the reply's "what I read" line (`coach-brain.md` section 9).
-- Chapter names are not a Journal kind: they become marked dates (trends 23; `insights-and-models.md` section 6,
-  `marker.add`).
+- Chapter names (trends 23) are cut (`cut-list.md`); chapters keep their marked dates (`insights-and-models.md`
+  section 6, `marker.add`).
 
 ## 5. Mood history
 
@@ -261,7 +261,7 @@ with a one-line caption; everything else is one step in (prototype `#settings`).
 | Privacy | What your coach reads | The consent, What leaves the device, Claude today (the allowance band), What your coach remembers | `coach-brain.md` 8 and 9; here, 7.2 |
 | Reminders | Check-ins and what can notify | Turn off all reminders, one line per notification ("Off", never a time when off), check-ins (off, once or three times, window, mood prompts) | `today-and-needs.md` 6; `logging-and-inputs.md` 7 |
 | Appearance | The theme | Terminal, Neon, Paper; reduce motion (trends 34) | `themes-and-design.md` |
-| What you track | Habits, training, food | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
+| What you track | Habits, food, training, mood | Each habit (its page), Add a habit (`habit.create`), archived habits; Training and Food settings, or "Add Training", "Add Food" | here, 3; `training.md`; `food-and-household.md` |
 | Household | Shown with Food | Pairing, members, leave | `food-and-household.md` |
 | Your data | Key, backup, export | Recovery key ("Saved" once saved), Backup and restore, Export my data | `data-sync-and-sealing.md` 5 and 10; here, 6.3 |
 | About | Version and help | Licences, Diagnostics | here, 10 |
@@ -387,7 +387,7 @@ device installs can carry that flag; the build-order owner confirms how installs
 
 | Row | Verdict | Here |
 | --- | --- | --- |
-| trends 2, 3, 9 | Drop, Improve | Honoured in `today-and-needs.md` (logo menu gone; sync line and comparison line as strip lines) |
+| trends 2, 3, 9 | Drop, Improve | Honoured in `today-and-needs.md` (logo menu gone; the sync line is cut, `cut-list.md`, and the sync pill and comparison line are strip lines) |
 | trends 4, account 16 | Improve | Honoured, 7.1 |
 | trends 5 to 8, 20, account 20 | Keep | Wait for the Mac and iPad builds (decision 5) |
 | trends 10, 16, 17, 19 | Improve | Honoured, 2.1 and 2.2 (complete or loading, All time, group totals, the figure follows the view, labelled axis) |

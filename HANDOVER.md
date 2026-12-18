@@ -61,8 +61,10 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0b. **The `rebuild` branch skeleton and CI** [local]: Flutter code deleted, the Swift packages and the three thin
     targets at the root, `swift-checks.yml`, `swift-after-merge.yml` and `swift-calibration.yml`, a `CLAUDE.md` for
     the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
-0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade (the Swift app reads the old app's
-    keychain item for the journal key), then the rest of `build-order.md` M0; a result page with a clip each.
+0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
+    build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
+    key), then every other M0 probe the Simulator can answer; a result page with a clip each. The probes that need
+    hardware (the background key read, haptics, shader cost) wait for Jack's call on a probe device (Waiting on Jack).
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -113,7 +115,7 @@ standing number dropped (streaks, owed sessions, medals kept); food spend kept s
 dry.
 
 Rebuild, third page, "the plan" (https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3mo): Jack answered every call on
-2026-12-18; nothing from it waits. Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
+2026-12-18; nothing from it waits. Two new calls follow from those answers (below). Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
 no-subtitle rule, terse coach replies, Plan your week's chips, macros and calendar blocks, a "How many glasses of
 wine?" line with draggable handles, fuller mood words, the Needs walk-through open at launch with "Not now", a status
 line in place of "Nothing needed."); the app opens in the conversation (C); the cut list with changes (the label
@@ -122,6 +124,26 @@ day; check-ins once a day, rising when a pattern needs it; Lock Screen and Watch
 the phone switches as soon as the new app covers what Jack uses, never before logging works; no last release; the
 coach and the Watch in one build after logging; patterns wait for the new model; Comic Code in every build he makes;
 no recovery key ever revoked; the other leans as written; the plan approved, built on `rebuild` in this repository.
+
+Rebuild, new calls (not yet pitched; item 9 puts them on a new page):
+
+- **Which features must the new app have before your phone switches?** There is no second app id, so the new app
+  replaces the old one on your phone in place, and only once it covers what you use; logging is the floor. Today
+  the build order reaches you as: logging (M1), Today's list and the phone's coach (M2), Claude plus the Watch and
+  widgets (one build), History, then food, training, patterns and the rest. The label reader is already moved to
+  M2. Options: A, logging, the label reader and the coach: the first candidate is the Claude and Watch build. B, A
+  plus meal logging: meal logging, saved foods and the day's nutrients move forward from the food milestone into
+  that build, which grows by about a third (inferred). C, everything you use today, including training and the
+  meal plan: the phone waits for the training milestone, near the end. Recommendation: B, if you log meals most
+  days; otherwise A. Waits on it: which build is cut for your phone first. If nothing is decided: the phone stays
+  on the old app until the build that covers what you use is clear.
+- **May a throwaway probe app sit on your phone for a few minutes per probe, or is there a spare device?** Three
+  checks need real hardware: whether a check-in answered from the Lock Screen can read the journal key, how haptics
+  feel, and what the Terminal and Neon shaders cost at rest. The probe app would have its own name and bundle id,
+  would not touch or replace Penchant, and would be deleted after each probe. Options: A, the probe app on your
+  phone; B, a spare iPhone, if one exists; C, run them only at the switch, so a "no" is found after your phone has
+  the new app. Recommendation: A. Waits on it: those three M0 probes and any design change a "no" forces. The
+  in-place keychain read runs on the Simulator meanwhile. If nothing is decided: C.
 
 **Design direction (Jack, 2026-12-17):** full-screen cards and windows; several steps become a full-window multi-page
 form; each screen quiet, with negative space ("Focused and intentional is the name of the game"). Before building,

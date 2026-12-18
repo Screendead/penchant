@@ -413,14 +413,14 @@ var FLOWS = {
     { ey:"Read on this phone", h:"Rioja Reserva", chips:["13.5%","750 ml bottle","175 ml glass","2.4 units a glass"], primary:["Log 1 glass"], secondary:["Read it again",0] }
   ]},
   "dinners": { exit:"#coach/saved", leave:"#coach/dinners", pages:[
-    { ey:"Dinners, 14 to 20 December", h:"Three of you are eating", chips:["You","Sam","Robin, 6"], body:function(){ return '<div class="card"><p class="m">Robin&rsquo;s milk ladder: step 2</p><div class="gap0"></div><p class="q">Every dinner is checked against it on this phone.</p></div>'; }, primary:["Plan day by day"] }
+    { ey:"Dinners, 14 to 20 December", h:"Three of you are eating", chips:["You","Sam","Robin, 6"], body:function(){ return '<div class="card"><p class="m">Robin&rsquo;s milk ladder: step 2</p></div>'; }, primary:["Plan day by day"] }
   ].concat(DIN.map(function(d,k){ return { ey:d.day+" &middot; "+(k+1)+" of 7", h:d.name, chips:d.tags, body:function(){ return recipe(d); }, primary:["Keep"], secondary:["Another idea"], secondaryStay:1 }; })).concat([
     { ey:"The week", h:"7 dinners", chips:["Fits Robin&rsquo;s step 2","9 things to buy"], body:function(){ return DIN.map(function(d){ return '<div class="row"><span class="s" style="width:38px">'+d.day.slice(0,3)+'</span><span class="grow">'+d.name.split(",")[0].split(";")[0]+'</span></div>'; }).join(""); }, primary:["Continue"] },
     { ey:"Calendar &middot; prep", h:"Who preps?", body:function(){ return calRows("prep"); }, primary:["Add 7 prep blocks"], secondary:["Skip"] },
     { ey:"Calendar &middot; eating", h:"Who is eating?", body:function(){ return calRows("eat"); }, primary:["Add 7 dinner blocks"], secondary:["Skip"] }
   ]) },
   "week": { exit:home, pages:[
-    { ey:"Your week &middot; 30 Nov to 6 Dec", h:"Wine: 11 glasses", p:"A bit above your usual.", body:function(){ return bars([9,8,10,7,9,8,11],6)+'<div class="gap"></div><p class="q">Coffee: 16 cups, about your usual.<br>Vape: 34 times, a bit below your usual.</p>'; }, primary:["Next"] },
+    { ey:"Your week &middot; 30 Nov to 6 Dec", h:"Wine: 11 glasses", chips:["A bit above your usual"], body:function(){ return bars([9,8,10,7,9,8,11],6)+'<div class="gap"></div><p class="q">Coffee: 16 cups, about your usual.<br>Vape: 34 times, a bit below your usual.</p>'; }, primary:["Next"] },
     { ey:"Training", h:"2 of 3 sessions", chips:["1 owed","4 weeks in a row"], primary:["Next"] },
     { ey:"Call it &middot; last week", h:"You guessed 8 to 10. It was 11.", chips:["Held in 3 of 5 weeks"], primary:["Guess this week"], skip:["Skip the game",home] },
     { ey:"Call it &middot; this week", h:"How many glasses of wine?", body:function(){ return '<div class="gap"></div>'+rangeLine(); }, primary:["Call it"] },
@@ -490,7 +490,7 @@ function logMore(){ return { html:'<div class="screen flow"><div class="head"><b
 
 /* coach */
 function receipt(key, line, sub, undo){ var u=S.undone[key];
-  return '<div class="card"><p class="m">'+(u?"Undone.":line)+'</p><div class="gap0"></div><p class="q">'+(u?"Nothing was changed.":sub)+'</p>'+(u?"":'<div class="gap0"></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost small" data-act="undo:'+key+'">Undo</button><button class="link" data-act="noop">Change</button></div>')+'</div>'; }
+  return '<div class="card"><p class="m">'+(u?"Undone.":line)+'</p><div class="gap0"></div>'+(u?"":'<p class="q">'+sub+'</p>')+''+(u?"":'<div class="gap0"></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost small" data-act="undo:'+key+'">Undo</button><button class="link" data-act="noop">Change</button></div>')+'</div>'; }
 /* Coach replies are short: a few words, then a card, chart or link when one helps. */
 function tryRows(){ return '<p class="label">Try</p>'+
   [["had two coffees","coffees"],["am I drinking more than last month?","drinking"],["plan dinners for the week","dinners"]].map(function(x){ return '<button class="row" data-go="#coach/'+x[1]+'"><span class="grow">'+x[0]+'</span><span class="chev">&rsaquo;</span></button>'; }).join(""); }
@@ -517,25 +517,23 @@ var TR = { coffee:{fig:"2.3",u:"cups a day",cmp:"About your usual (2.4).",v:[2,3
 function trends(){ var t=TR[S.trend];
   return place("history",'<div class="head"><span class="label">Last 30 days</span><span class="icon"></span></div><div class="scroll" style="padding-top:4px"><div class="seg3">'+
     Object.keys(H).map(function(id){ return '<button data-act="trend:'+id+'" aria-pressed="'+(S.trend===id)+'">'+H[id].name+'</button>'; }).join("")+'</div><div class="gap"></div>'+
-    '<div><span class="big">'+t.fig+'</span></div><p class="q">'+t.u+'</p><div class="gap0"></div><p class="m">'+t.cmp+'</p><div class="gap"></div>'+bars(t.v,23)+
-    '<div class="gap"></div><p class="q">'+t.d+'</p><div style="height:6px"></div><span class="tag">description, not a finding</span><div class="gap2"></div>'+
+    '<div><span class="big">'+t.fig+'</span> <span class="q">'+t.u+'</span></div><div class="gap0"></div>'+chips([t.cmp.replace(/\.$/,"")])+'<div class="gap"></div>'+bars(t.v,23)+'<div class="gap2"></div>'+
     link(H[S.trend].name+": every entry","#habit/"+S.trend)+link("Patterns","#patterns")+link("Journal","#journal")+link("The year, report and export","#journal")+'</div>');
 }
 function habit(id){ var h=H[id]||H.wine; id=H[id]?id:"wine";
   return page("Habit", '<div style="display:flex;align-items:center;gap:12px"><span class="dot" style="background:var('+h.c+')"></span><h1 class="xl">'+h.name+'</h1></div><div class="gap2"></div>'+
     '<div style="display:flex;align-items:flex-end;justify-content:space-between"><div><span class="big">'+S.counts[id]+'</span><p class="q">'+h.unit+' today</p></div><button class="round" data-act="plus:'+id+'" style="width:64px;height:64px;font-size:17px" aria-label="Log one">+1</button></div>'+
-    '<div class="gap2"></div><p class="m">'+TR[id].cmp+'</p><p class="q">This week: '+(id==="wine"?"6 glasses":id==="coffee"?"11 cups":"19 times")+'.</p>'+
-    (id==="coffee"?"":'<div class="gap0"></div><p class="q">3 urges this week, 2 passed.</p>')+'<div class="gap2"></div>'+
+    '<div class="gap2"></div>'+chips([TR[id].cmp.replace(/\.$/,""),(id==="wine"?"6 glasses":id==="coffee"?"11 cups":"19 times")+" this week"])+'<div class="gap2"></div>'+
     link("Today&rsquo;s entries","#day")+link("Trends","#history")+link("Log an urge","#log/more")+link("Edit this habit","#habit/"+id));
 }
 function patterns(){ return page("History", '<h1 class="xl">Patterns</h1><div class="gap"></div>'+
-  '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">After nights under 6 hours you log about one more glass of wine.</p><div class="gap0"></div><p class="q">Seen in 9 of the last 12 weeks. A link, not a cause.</p></div><div class="gap0"></div>'+
-  '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">Mood is a little lower the day after wine.</p><div class="gap0"></div><p class="q">Counts 31 check-in moods and 12 you logged yourself, adjusted for when you tend to log.</p></div><div class="gap0"></div>'+
-  '<div class="card"><p class="m">Most wine is logged on Fridays and Saturdays.</p><div class="gap0"></div><span class="tag">description, not a finding</span></div>'); }
+  '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">After nights under 6 hours you log about one more glass of wine.</p><div class="gap0"></div>'+chips(["9 of the last 12 weeks","A link, not a cause"])+'</div><div class="gap0"></div>'+
+  '<div class="card"><p class="label">Finding</p><div class="gap0"></div><p class="m">Mood is a little lower the day after wine.</p></div><div class="gap0"></div>'+
+  '<div class="card"><p class="m">Most wine is logged on Fridays and Saturdays.</p></div>'); }
 function journal(){ return page("History", '<h1 class="xl">Journal</h1><div class="gap"></div><input class="field" placeholder="Search notes" aria-label="Search notes"><div class="gap"></div>'+
   '<div class="row"><span class="grow"><span class="m">Tuesday 8 Dec</span><br><span class="q">Long day. Two glasses with dinner, slept badly.</span></span></div><div class="row"><span class="grow"><span class="m">Sunday 6 Dec</span><br><span class="q">Clean day.</span></span></div><div class="gap2"></div>'+
-  link("The year","#journal")+link("One-page report","#journal")+link("Export (columns say &ldquo;habit&rdquo;)","#journal")+link("A letter about this year","#coach")); }
-function training(){ return place("training",'<div class="head"><span class="label">Training &middot; week 4</span><span class="icon"></span></div><div class="scroll"><div class="gap"></div><p class="label">Today, 18:00</p><div class="gap0"></div><h1 class="xl">Run-walk, 25 min</h1><div class="gap"></div><button class="btn" data-act="noop">Start</button><div class="center"><button class="link" data-act="noop">Not today</button></div><div class="gap2"></div><p class="q">2 of 3 sessions this week. 1 owed.<br>4 weeks in a row.</p><div class="gap"></div>'+link("The plan","#training")+link("Progress and medals","#training")+'</div>'); }
+  link("The year","#journal")+link("One-page report","#journal")+link("Export","#journal")+link("A letter about this year","#coach")); }
+function training(){ return place("training",'<div class="head"><span class="label">Training &middot; week 4</span><span class="icon"></span></div><div class="scroll"><div class="gap"></div><p class="label">Today, 18:00</p><div class="gap0"></div><h1 class="xl">Run-walk, 25 min</h1><div class="gap"></div><button class="btn" data-act="noop">Start</button><div class="center"><button class="link" data-act="noop">Not today</button></div><div class="gap2"></div>'+chips(["2 of 3 this week","1 owed","4 weeks in a row"])+'<div class="gap"></div>'+link("The plan","#training")+link("Progress and medals","#training")+'</div>'); }
 function food(){ return place("food",'<div class="head"><span class="label">Food</span><span class="icon"></span></div><div class="scroll"><div class="gap"></div><p class="label">Tonight</p><div class="gap0"></div><h1 class="xl">Salmon traybake</h1><div style="height:16px"></div>'+chips(["Milk-free","35 min","You cook"])+'<div class="gap"></div><button class="btn" data-go="#log-meal/0">Log a meal</button>'+
   '<div class="gap"></div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="s">Protein today</span><span class="s num">62 of 120 g</span></div><div style="height:8px"></div><div class="meter" role="img" aria-label="Protein: 62 of 120 grams"><i style="width:52%"></i></div><div class="gap"></div>'+
   link("This week&rsquo;s dinners","#coach/dinners")+link("Shopping list: 9 things","#food")+link("Kitchen","#food")+link("Goals","#food")+link("Log a shop","#log/more")+'</div>'); }
@@ -544,7 +542,7 @@ function settings(){ var rows=[["You","#settings"],["Privacy","#first-run/5"],["
 function appearance(){ var t=document.body.dataset.theme; return page("Settings",'<h1 class="xl">Appearance</h1><div class="gap"></div>'+[["light","Light"],["terminal","Terminal"],["neon","Neon"]].map(function(x){ return '<button class="choice" data-act="theme:'+x[0]+'" aria-pressed="'+(t===x[0])+'"><span>'+x[1]+'</span><span class="tick"></span></button>'; }).join(""),"#settings"); }
 var TOC = [["First run","#first-run/0","Sign in, what to track, habits, the coach consent."],
   ["Launch, something needed","#launch/three","Opens with the Needs walk-through already open. Every page has Not now. Then the conversation."],
-  ["Launch, nothing needed","#launch/none","Opens in the conversation, under a status line for today so far."],
+  ["Launch, quiet day","#launch/none","Opens in the conversation, under a status line for today so far."],
   ["Coach: had two coffees","#coach/coffees","One word, one card, Undo."],["Coach: drinking more?","#coach/drinking","The model reply: three words and a chart."],
   ["Coach: Why?","#coach/why","Two words and a finding card."],["Coach: plan dinners","#coach/dinners","Hands off to the week plan."],
   ["Plan your week","#dinners/1","A recipe page: tags as chips, macros per 100 g, each person's portion, your macros."],
@@ -555,8 +553,8 @@ var TOC = [["First run","#first-run/0","Sign in, what to track, habits, the coac
   ["Log","#log","The chooser. Then a drink (two pages), a label, a meal (three) or mood."],
   ["Today","#today/none","The status line, the dial, the habits."],["Today, one Need","#today/one","A single Need sits in place of the status line."],
   ["Today, 3 waiting","#today/three","What Today shows if the walk-through was put off."],["The day","#day","Detail one step from Today: tap the dial."],
-  ["Trends","#history","One figure, one plain comparison line, one chart, one labelled description."],["A habit's page","#habit/wine","Today's count, +1, the comparison, urges as counts."],
-  ["Patterns","#patterns","Findings, what counts toward each, and a labelled description."],["Monday card","#week/0","Five pages: the week, training, last guess, this guess, done."],
+  ["Trends","#history","One figure, one comparison, one chart."],["A habit's page","#habit/wine","Today's count, +1, the comparison."],
+  ["Patterns","#patterns","Findings, each with its evidence."],["Monday card","#week/0","Five pages: the week, training, last guess, this guess, done."],
   ["Food","#food","Tonight, and a quiet protein goal."],["Settings","#settings","One page of eight rows."],["Training","#training","Placeholder: one session, one action. No score."]];
 function contents(){ return { html:'<div class="screen"><div class="scroll toc" style="padding-top:24px"><p class="label">Shape prototype</p><div class="gap0"></div><h1 class="xl">Contents</h1><div class="gap"></div>'+
   TOC.map(function(t){ return '<a href="'+t[1]+'"><b>'+t[0]+'</b><span>'+t[2]+'</span> <code>'+t[1]+'</code></a>'; }).join("")+'</div></div>', bar:false }; }

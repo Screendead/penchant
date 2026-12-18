@@ -103,6 +103,8 @@ types, a widget.
 the camera, then the read result as one confirm page (name, strength or nutrients per 100 g and per serving, and
 **Save** as the one primary), then done, back where it started. No separate sheet, no stacked buttons. It opens from
 the meal flow's first page, the habit form's strength line and Food › Foods (`logging-and-inputs.md` section 3).
+Jack uses it daily, so it ships at M2 from the Log chooser and the habit form; its meal and Foods doors come with
+meal logging (`build-order.md` section 5).
 
 ### Training and coach (27 built, 2 cut)
 
@@ -256,15 +258,15 @@ measured estimate.
 
 | Milestone | What leaves | Shrinks by about |
 | --- | --- | --- |
-| M1 | Nothing from this list (guests, by Jack's answer, take out the guest sign-in path) | 0 |
+| M1 | The one-time handover, which every build from M1 carries, no longer moves experiments' device files (guests, by Jack's answer, also take out the guest sign-in path) | under 5% |
 | M2 | The sync line | under 5% |
 | M3 | Nothing | 0 |
 | M4 | Health writes for habits and State of Mind, Night out, the Last week widget, the Siri coach phrase | 30% |
 | M5 | Nothing | 0 |
-| M6 | Experiments and their Need and notification, daylight, the last-night finding and line, the heavy-day question, copy as text, chapter names, search by meaning, the month card | 25% |
+| M6 | Experiments and their Need and notification, daylight, the last-night finding and line, the heavy-day question, copy as text, chapter names, search by meaning, the month card. M6 is the new statistics model, not a port of today's patterns (Jack, 2026-12-18) | 25% |
 | M7 | Meal photos, the usual food link, batches, the buying level, the Cookbook | 15% |
 | M8 | The scheduled-workout route, the standing widget, "Tell my coach" from Siri | 10% |
-| M9 | The handover no longer carries experiments; erase and backup coverage stays whole | under 5% |
+| M9 | Nothing: erase, backup and export coverage stays whole | 0 |
 
 On the server, the food step (S3) loses meal-photo reading and the batch, cookbook and budget actions; it keeps
 reading a label photo the phone could not. No collection
@@ -275,5 +277,4 @@ Screen and the Watch (2026-12-18), which need it. The widget-button probe stays.
 ## 6. What Jack decided
 
 Decided (Jack, 2026-12-18): the line is accepted, with the label reader and nutrition goals moved above it. The
-checklist in `build-order.md` section 7 loses each cut row from its cell
-now that the line is accepted.
+checklist in `build-order.md` section 7 has taken each cut row out of its cell and lists it as "Cut".

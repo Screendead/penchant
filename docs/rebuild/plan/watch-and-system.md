@@ -1,8 +1,8 @@
 # The Watch and the system surfaces
 
 Owner's scope: the Apple Watch app and its complications and controls, iPhone widgets and controls, Live Activities
-(Night out and the training session), App Intents and Siri, HealthKit reads and writes, and the training player's
-session engine with live heart-rate bounds. Also what must be seen on Jack's iPhone and Watch before any of it counts.
+(the training session; Night out is cut), App Intents and Siri, HealthKit reads and writes, and the training player's
+session engine with live heart-rate bounds. Also what must be seen on a device (the Simulators until a phone switches) before any of it counts.
 
 Sources: `../keep-watch-and-widgets.md` (cited as **keep §n**), `docs/architecture/iphone-extras.md` and
 `training.md`, the feature map (area and row, e.g. **training 13**), `../feature-map/debt-lessons.md` (**rule n**),
@@ -17,17 +17,16 @@ No Claude model is named here: the coach's models are `coach-brain.md`'s.
   second page lists today's sessions; a tap starts one as a workout. When the one check-in is due, it is the first row
   and can be answered on the wrist. A control in the Smart Stack, Control Centre or on the Action button logs one of a
   chosen habit in one tap. Complications show one habit's total. At a session's time the Smart Stack offers it.
-- **On the Home and Lock Screens.** The Log widget (tap logs one, Undo, "What was going on?"), the Last week widget,
-  and a "Next on your list" widget showing the top Need from Today. The Log control in Control Centre, on the Lock
+- **On the Home and Lock Screens.** The Log widget (tap logs one, Undo, "What was going on?") and a "Next on your
+  list" widget showing the top Need from Today. The Log control in Control Centre, on the Lock
   Screen and on the Action button.
-- **While something is under way.** Night out on the Lock Screen and Dynamic Island with a +1 that works locked. A
-  running session on the Lock Screen and Dynamic Island with the step and its countdown; both appear on the Watch's
+- **While something is under way.** A running session on the Lock Screen and Dynamic Island with the step and its countdown; both appear on the Watch's
   Smart Stack too.
 - **By voice.** "Log wine in Penchant" logs one and answers in a small card with Undo, without opening the app.
-  "Ask Penchant" or "Tell my coach" hands words to the coach. Neither ever closes a running session.
+  No intent ever closes a running session. "Ask Penchant" and "Tell my coach" are cut (claude 10; `cut-list.md`, approved 2026-12-18).
 - **Health.** Penchant asks for Health access at the moment a feature needs it, beside that feature, never at launch,
-  and says "Connected" once granted. Writes to Health (alcohol, caffeine, mood, workouts) are each behind their own
-  switch or the person's first workout.
+  and says "Connected" once granted. The only Health writes in the first build are workouts, from the person's
+  first workout; habit and mood writes are cut (logging 5, mood 19; `cut-list.md`, approved 2026-12-18).
 - **Training.** A session started on the phone, the Watch, by Siri or from a Need runs until the person ends it. No
   navigation, Siri phrase, notification tap or coach reply can end it (rule 8). With a Watch, heart rate is live and
   the Watch holds the stop ceiling. Without one, the app never mentions a Watch.
@@ -140,6 +139,9 @@ Watch rows. Buttons inside watch complications were not shown in what I read, so
 
 ## 4. iPhone widgets and controls
 
+The Last week widget (logging 36) and the standing widget (training 19) are cut (`cut-list.md`, approved 2026-12-18). The Last week row
+below is kept as design for a later build.
+
 Section 3 of the feature map ("Widgets") chose: keep the Log and Last week widgets as the free, fast path; the
 standing widget becomes a "Next on your list" widget. That overrules training 19, which wanted one Today widget with
 quick-logs inside it, because logging 35-36 keep the log widget as is and section 3 is the reconciled choice.
@@ -166,7 +168,7 @@ quick-logs inside it, because logging 35-36 keep the log widget as is and sectio
 Both stay local: no push token, `NSSupportsLiveActivities` only (keep §6). Both carry names and counts only
 (training 11).
 
-**Night out** (logging 31, Keep). Started from a habit's page or by asking the coach ("start a night on beer"). The
+**Night out** (logging 31) is cut (`cut-list.md`, approved 2026-12-18). The design, kept for a later build: started from a habit's page or by asking the coach ("start a night on beer"). The
 Lock Screen says "Tonight" unless the person chose to show the habit's name. +1 runs locked (`.alwaysAllowed`
 authentication policy, keep §6) and goes through the same `entry.log` action with `via: night`; starting and ending are
 `nightOut.start` and `nightOut.end`. The night ends at the first
@@ -205,7 +207,8 @@ watch, widgets and app share them.
 | `CheckInIntent(answer)` | none (notification, Watch, Next widget) | Foreground (opens the app on the answer) until Jack allows background answers and the M0 probe passes (`data-sync-and-sealing.md` section 4) | `checkIn.answer` for the due check-in |
 | `OpenPlaceIntent(place)` | "Open Today in Penchant", and the other places | Foreground (`onAppIntentExecution` navigation) | `place.open`; over a running session it opens above the player, never in place of it |
 
-- **One coach phrase** (claude 10 Merge, training 22 Improve, logging 38 Keep, feature map §3 "Siri"). Both phrase
+- **One coach phrase** is cut (claude 10 and training 22's Siri half; `cut-list.md`, approved 2026-12-18). "Log wine in Penchant"
+  (logging 38) stays. The design, kept for a later build (feature map §3 "Siri"): Both phrase
   families run `CoachIntent`, which hands the words to the coach pipeline (`coach-brain.md`). If the phone tier
   answers (a log, a count, an undo), the answer comes back as a snippet in Siri, in the background, with no app
   opened, but only once the key is readable there; otherwise it continues in the foreground (`data-sync-and-sealing.md`
@@ -239,7 +242,8 @@ workout set. After the sheet, the card shows "Connected" and refreshes with no s
 ([sam](../../uat/2026-12-17/sam.md), [sam-2](../../uat/2026-12-17/sam-2.md)). The coach's "Connect Health" is a card
 that runs the same action; the sheet itself is the system's.
 
-**Writes**, each behind its own switch, off by default:
+**Writes**, each behind its own switch, off by default. The habit and State of Mind writes are cut (logging 5, mood
+19; `cut-list.md`, approved 2026-12-18); workouts stay:
 
 | What | When | Verdict |
 | --- | --- | --- |
@@ -305,12 +309,12 @@ the coach, then the device's own answer (training.md "Bounds", "A breach"). Two 
 What leaves the device: the live heart rate and breach value go to the coach on a breach or in-session turn only
 under the one consent's Health area (spine decision 2), as today at words 4 (inputs-inventory §7).
 
-### Three Watch routes, plus one for no Watch
+### Two Watch routes, plus one for no Watch
 
 - **Wrist start and phone start** (training 13): the Watch owns an `HKWorkoutSession` mirrored to the iPhone; the
   `LiveMessage` wire as in §3; start deadlines 25 s and 30 s, always with a reason on failure (training.md). Apple
   still recommends starting on the Watch and mirroring when one is present (session 322).
-- **Scheduled plans in the Workout app** (training 12): WorkoutKit, plan UUIDs from the same fixed namespace plus the
+- **Scheduled plans in the Workout app** (training 12) are cut (`cut-list.md`, approved 2026-12-18); kept as design for a later build: WorkoutKit, plan UUIDs from the same fixed namespace plus the
   session id so plans already on a device still match (keep §10). Permission asked only when a Watch is paired, as a
   dismissible Need, never a badge ([dan](../../uat/2026-12-17/dan.md)).
 - **No Watch: an iPhone workout session.** iOS 26 lets the iPhone run `HKWorkoutSession` with a live builder; heart
@@ -354,7 +358,10 @@ The "What leaves the device" page (account 22) carries these lines.
 ## 11. Proof on a device (rule 10)
 
 Nothing in this section has been seen on a device today (keep §10, `tech-debt/unverified-on-device/*`). A milestone
-that includes a surface counts only after a recorded run on Jack's iPhone and paired Watch showing:
+that includes a surface counts only after a recorded run showing the list below: on the iPhone and Watch Simulators
+until a phone switches, then on Jack's iPhone and paired Watch (`build-order.md` section 4). Items only hardware shows
+(haptics, the locked live workout, the 32-bit slice) wait for the probe device Jack chooses (`HANDOVER.md`) or the
+switch:
 
 1. **Watch logging.** A tap on the wrist logs one; the iPhone shows it within a minute with `via: watch`; Undo inside
    8 s leaves no entry; a tap with the phone off arrives once when it returns, never twice.
@@ -362,16 +369,16 @@ that includes a surface counts only after a recorded run on Jack's iPhone and pa
 3. **Complication and relevant widget.** Total updates after a log; "Next session" appears before a session time.
 4. **Widgets and control on the iPhone.** Log, Undo, "What was going on?" opening the entry; the Lock Screen control
    with the phone locked; the app killed first each time.
-5. **Siri.** "Log wine in Penchant" with the app killed answers in a snippet and Undo works; "Tell my coach" during
-   a running session opens the coach above the player and the session is intact afterwards.
-6. **Night out.** +1 locked; the count matches the journal after an Undo in the app; it ends by itself.
+5. **Siri.** "Log wine in Penchant" with the app killed answers in a snippet and Undo works; fired during a running
+   session, the session is intact afterwards.
+6. *(Night out is cut.)*
 7. **Live workout.** Start on the phone and on the wrist; heart rate on both; the phone locked through two step
    changes with taps and spoken cues; a forced stop ceiling (a low test ceiling) shows on the wrist; the workout
    saved to Health with `PenchantSession`; out of range and back.
 8. **Session survival.** Kill the app mid-session and relaunch: same step, sets kept.
 9. **iPhone-only workout** with a heart-rate strap, if the route ships.
 10. **Health.** Each permission asked beside its feature; "Connected" without a second tap; each write visible in
-    the Health app and removed on Remove.
+    the Health app (workouts only in the first build).
 
 Also in CI, before the device run (spine 3a, decision 12): the wire and engine packages are built for a generic
 watchOS device, which compiles the `arm64_32` slice, and their tests run on the arm64 Watch simulator; the device run
@@ -384,14 +391,16 @@ run is recorded in the PR with what was seen; `build-order.md` places them in mi
 
 | Row | Verdict | Here |
 | --- | --- | --- |
-| Logging 5, 31, 35, 36, 37, 39 | Keep | Honoured (§4, §5, §7, §3) |
-| Logging 38 | Keep | Honoured; the coach phrase joins per feature map §3 (§6) |
+| Logging 35, 37, 39 | Keep | Honoured (§4, §3) |
+| Logging 5, 31, 36 | Keep | Cut (`cut-list.md`, approved 2026-12-18) |
+| Logging 38 | Keep | Honoured (§6) |
 | Logging 40 | Keep as is | **Overruled in part:** a Watch Log control added on watchOS 26 for one-tap wrist logging |
-| Training 3, 6, 8, 10, 11, 12, 13, 16 | Keep | Honoured (§7, §8, §5) |
-| Training 19 | Merge into one Today widget | **Overruled** by feature map §3: Log and Last week stay; standing becomes "Next on your list" |
-| Training 22 | Improve | Honoured: one phrase, never closes a session |
-| Claude 10 | Merge | Honoured (`CoachIntent`) |
-| Mood 19 | Keep | Honoured |
+| Training 3, 6, 8, 10, 11, 13, 16 | Keep | Honoured (§7, §8, §5) |
+| Training 12 | Keep | Cut (`cut-list.md`, approved 2026-12-18) |
+| Training 19 | Merge into one Today widget | Cut (`cut-list.md`, approved 2026-12-18); "Next on your list" stays |
+| Training 22 | Improve | Its Siri half is cut; no intent closes a session |
+| Claude 10 | Merge | Cut (`cut-list.md`, approved 2026-12-18) |
+| Mood 19 | Keep | Cut (`cut-list.md`, approved 2026-12-18) |
 | Account 21 | Keep | Honoured: no key on the wrist; never mention a Watch to someone without one |
 | Insights 2 | Improve | Honoured for Health (§7) |
 
@@ -400,6 +409,9 @@ Debt-lessons rules satisfied: 1 (one snapshot function, one wire package, one bo
 session progress), 8 (`SessionHost` and its test), 9 (`caps`-gated keys, context version never bumped), 10 (§11).
 
 ## Seams I assumed
+
+- **Food** (`food-and-household.md` section 6): the app registers the `penchant://` URL scheme and opens
+  `penchant://recipe/...` (ids only) on the recipe page. No associated domain and no hosted association file.
 
 - **Actions** (`coach-kit-and-actions.md`, whose ids these are; spine 3a, decision 9): `entry.log`, `undo`,
   `checkIn.answer`, `nightOut.start` and `.end` (+1 is `entry.log` with `via: night`), `session.start`,

@@ -326,8 +326,9 @@ tier's "description, not a finding"; neither reaches `talk` as a finding.
   in the logging pipeline's review rules.
 - The note question reuses the answer card; the stored fields `followUpQuestion`, `followUpQuote`, `followUpAnswer`
   are unchanged, so old answers still read (claude row 4).
-- Siri's one "Ask Penchant" intent hands its words to this pipeline (claude row 10, training row 22). It enters as a
-  message; it cannot navigate, so it cannot end a running session (rule 8; owned by `watch-and-system.md`).
+- Siri's "Ask Penchant" intent (claude row 10, and training row 22's Siri half) is cut (`cut-list.md`, approved 2026-12-18). The design
+  stays for a later build: its words would enter this pipeline as a message that cannot navigate, so it cannot end a
+  running session (rule 8; owned by `watch-and-system.md`).
 
 ## 6. One turn, in detail
 
@@ -449,7 +450,7 @@ count by accident.
 (claude row 1: "at the point of use, as a button in the chat"; Zoe and Rosa asked for exactly this). Tapping it opens
 the same page, as a flow:
 
-> **Let the coach read your journal?**
+> **Let your coach read your journal?**
 > Enabling lets your coach get to know you better. Your data is retained for 30 days by Anthropic before deletion,
 > subject to their terms.
 >
@@ -459,7 +460,7 @@ the same page, as a flow:
 > ☑ Mood: check-ins and words
 > ☑ Notes: what you wrote, on entries and days
 > ☑ Health: daily summaries (sleep, steps, heart rate, workouts)
-> ☑ Calendar: busy times only, never titles
+> ☑ Calendar: Reads busy times only, never titles. Adds the meal blocks you choose.
 > ☑ Findings: what Patterns has found
 >
 > Never sent: your keys, your photo library, raw Health samples.
@@ -477,7 +478,8 @@ because the store keeps them apart and the person should not have to wonder.
   content. The server refuses a request whose `parts` hold an area the record does not tick, so a
   buggy or old client cannot over-send. A new area in a later version is unticked until the person sees it.
 - **A photo the person attaches** to a message is sent because they attached it; that is said on the attach sheet,
-  not in the consent.
+  not in the consent. In the first build that is a label the phone could not read; meal and shelf photos are cut
+  (food 2; `cut-list.md`, approved 2026-12-18).
 - **Area missing for one request.** The gate card offers **Allow this area**, which ticks it on `accountState`
   through the same switch as the Privacy page, and **Not now**. There is no one-time send: the server checks every
   request against the stored record, and a per-request exception would be a flag any client could set.
@@ -703,11 +705,13 @@ as-is").
 - **Words for every failure (rule 6).** Reason codes and refusal codes are enums; a test fails on one without words.
 - **Durable messages (rule 7).** A test kills the app after send and finds the message and, after a reply, its
   actions.
-- **A running session survives (rule 8).** A test sends every trigger and a Siri message during a session.
+- **A running session survives (rule 8).** A test sends every trigger, intent and notification during a session.
 - **Mixed builds (rule 9).** A test sends a reply with an unknown action and an unknown card and checks both are
   refused with update words and nothing else is dropped.
 - **On a device (rule 10).** The phone-tier fixture, the Foundation Models reader per model version, query speed on
-  a full journal, and one turn of each ability are recorded on Jack's iPhone before the milestone closes.
+  a full journal, and one turn of each ability are recorded before the milestone closes: on the iPhone Simulator until a phone
+  switches, then on Jack's iPhone (`build-order.md` section 4). What needs hardware waits on Jack's call on a probe
+  device (`HANDOVER.md`).
 - **Prompts.** Each specialist has a trial script with made-up journals, as `functions/tools/*-trial.js` do today,
   and the router has a labelled set of messages, including Jack's own phrasings and the UAT's failed asks.
 
@@ -725,13 +729,15 @@ as-is").
   review rules (one entry per amount, far-above-usual warning, quoted notes only), the alias list for habit names,
   and speech-to-text. The words-to-entries grammar is specified there and executed here.
 - **`today-and-needs.md`:** the Needs list as a function the coach reads; a Need can open the coach with a named
-  ability; where the coach sits in navigation; when proactive turns are due and whether they may run in the
+  ability (the coach sits first in the bar and the app opens in the conversation: decided, Jack, 2026-12-18); when
+  proactive turns are due and whether they may run in the
   background.
 - **`insights-and-models.md`:** the lookup functions behind fixed lookups and "above your usual"; findings as a
   part; the statistics behind `week`'s figures; the on-device query database's tables.
-- **`watch-and-system.md`:** the one Siri intent and the Watch's dictation hand their words to the phone's pipeline;
+- **`watch-and-system.md`:** the Watch's dictation hands its words to the phone's pipeline (the Siri intent is cut);
   the Watch runs no model and holds no key; the session engine's breach protocol and its 25-second default.
-- **`food-and-household.md`:** the food, kitchen and household parts and their checks (child food, budget, plan).
+- **`food-and-household.md`:** the food, kitchen and household parts and their checks (child food, plan; the budget
+  setting is cut).
 - **`build-order.md`:** CI runs old fixtures against old callables on every functions change; the functions deploy
   switch; a milestone in which the phone tier ships before any Claude ability.
 

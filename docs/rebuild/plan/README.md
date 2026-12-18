@@ -15,7 +15,8 @@ Jack, 2026-12-17, on the first calls page (all five as recommended):
    on the second person's phone, against the same database and server, until the Swift app replaces it. It is a
    permanent second client for the whole build.
 2. **The coach sees everything, after one consent.** "Everything" is the list on that consent screen: habits, food,
-   training, mood, notes, Health summaries, calendar busy times, findings. Each area can be unticked; one Privacy page
+   training, mood, notes, Health summaries, calendar (reads busy times only, never titles; adds the meal blocks you
+   choose, Jack, 2026-12-18), findings. Each area can be unticked; one Privacy page
    changes it later. Every answer says what it read. Places, photos and Reminders were not on the list, and the app
    does not read them at all (second calls page).
 3. **One coach does every Claude feature.** Ask, the deep look (Analyst), the Letter, Say it, the weekly words, the
@@ -59,7 +60,7 @@ Jack, 2026-12-18, on the plan page (every call answered; `build-order.md` lists 
   worked out on the phone (`today-and-needs.md` section 1).
 - **The cut list is approved with changes** (`cut-list.md`).
 - **About a hundred ordinary messages a day; no warm server** ("fast enough as-is"). At most 6 notifications a day;
-  check-ins start once a day; check-ins may be answered from the Lock Screen and the Watch.
+  check-ins start once a day, rising only when a pattern needs it; check-ins may be answered from the Lock Screen and the Watch.
 - **No second app id; no last release of the frozen app.** The new app replaces the old in place on a phone, as soon
   as it covers what Jack uses and never before logging works. Two phones use the old app, Jack's and the second
   person's; both switch when the new app is ready enough.
@@ -103,7 +104,7 @@ chose them), one Log button, and a Settings page opened from Today. Names below 
 | **Flow** | Any task of more than one step: the whole window, one question per page, a quiet progress mark, Back, a way out, at most one primary button. Leaving part-way writes nothing; the last required page's primary is the one write (exceptions in `themes-and-design.md` 4a). Logging, check-ins, set-up, consent, the Monday card, Call it, the weigh-in, training intake and first run are flows. |
 | **Log** | One button on every screen. Opens a full-window chooser, "What are you logging?": the person's habits, then a meal and mood where chosen, and "Something else" (urge, note, workout, weight, a shop, type or say it). Every way of logging, from every surface, goes through one **logging pipeline**. |
 | **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. It is the first tab and the place the app opens on (Jack, 2026-12-18). Replies are as short as the question allows. |
-| **History** | Trends, each habit's page, Patterns (findings, what changed, experiments), the Journal (notes, search), the year, report and export. |
+| **History** | Trends, each habit's page, Patterns (findings, what changed), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
 | **Food** | For people who chose it: foods, the day's nutrients, kitchen, meal plan, shopping, household. |
 | **Settings** | A page opened from Today, not a place in the bar, including the one **consent**, "What leaves the device", and one "Turn off all reminders". |
@@ -173,7 +174,8 @@ Jack's veto on the second calls page:
     (`today-and-needs.md` section 2). Call it's guess is a Monday Need, by Jack's answer on the second calls page, and
     is a page of the Monday card's flow.
 19. **Experiments and letters stay sealed device files** in the first build, carried by the cutover handover; no
-    `experiments` collection (`insights-and-models.md` section 5; `data-sync-and-sealing.md` section 9).
+    `experiments` collection. Experiments are since cut from the first build (`cut-list.md`), so the handover
+    carries letters only (`insights-and-models.md` section 5; `data-sync-and-sealing.md` section 9).
 
 ## 4. The seams
 

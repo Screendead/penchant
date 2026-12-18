@@ -357,8 +357,8 @@ frozen app's profile rewrite is a seam (`data-sync-and-sealing.md`; an intake-st
 inferred). A refused load from the coach shows the nearest loads the kit can make
 (`refused-loads-lack-nearest-options`, rule 3).
 
-Watch rows (pairing, Workout app permission) are `watch-and-system.md`'s; the permission is a dismissible Need only
-when a Watch is paired (Dan's badge).
+Watch rows (pairing) are `watch-and-system.md`'s. The Workout app permission goes with the scheduled-workout route,
+which is cut (training 12; `cut-list.md`, approved 2026-12-18).
 
 ## 12. Notifications
 
@@ -374,7 +374,7 @@ coach's check-in are in `today-and-needs.md` §6, under its caps and its one swi
 | The training part of the coach brief: profile, plan, block, recent logs with feedback and heart-rate summaries, loads in the person's unit, readiness level and reasons, owed and streak, commitments | the coach pipeline (`coach-brain.md`) | on a turn, only with the one consent's Training area ticked; Health-derived parts only with Health ticked |
 | The week's training counts and grade inputs | the `week` endpoint | weekly, with consent (`insights-and-models.md` §7) |
 | Medal distance, readiness inputs (HRV, resting heart rate, sleep) as raw values | nowhere | never |
-| Session plans | the person's Workout app via WorkoutKit | `watch-and-system.md` §10 |
+| Session plans | nowhere: the WorkoutKit route is cut (training 12) | `watch-and-system.md` §10 |
 
 The coach's brief sends the weight unit and the country with every training turn (`coach-talks-about-loads-in-kilograms-only`,
 `coach-not-sent-the-country`; rule 3). The "What leaves the device" page (`history-and-settings.md`) carries these
@@ -395,7 +395,7 @@ lines.
 | Training 16 Heart rate against target | Keep | Honoured (§7) |
 | Training 17 Progress | Improve | Honoured (§7) |
 | Training 18 Standing | Jack | Number dropped; streaks, owed sessions and medals kept (Jack, 2026-12-17; §8) |
-| Training 19 Standing widget | Merge | Overruled by `watch-and-system.md` §4 ("Next on your list"); not redesigned here |
+| Training 19 Standing widget | Merge | Cut (`cut-list.md`, approved 2026-12-18); "Next on your list" stays (`watch-and-system.md` §4) |
 | Training 23 Intake | Merge | Honoured (§2) |
 | Training 24 Coach running the plan | Improve | Honoured; proactive turns run on any open, not in the background (§9) |
 | Training 25 What the coach can do | Improve | Honoured with six new ids, now catalogue rows (`coach-kit-and-actions.md` 3.4) |
@@ -417,7 +417,8 @@ Rows 6, 7, 8 (bounds judging), 10-13, 20-22 are `watch-and-system.md`'s and `coa
 - **6. Copy matches state:** no "Not logged" before the start; "Nothing to report"; refusals in words; no "intake".
 - **7. Durable writes:** `coachState` changes queued and settled against `rev`.
 - **9. Mixed builds:** new answers in places the frozen app keeps; `coachState` `v` 6; read-only above it.
-- **10. Seen on a device:** M8's device run (`build-order.md`) covers setup to Progress on Jack's phone.
+- **10. Seen on a device:** M8's recorded run (`build-order.md` section 4) covers setup to Progress: on the iPhone
+  and Watch Simulators until a phone switches, then on Jack's phone; the live workout waits for a device.
 - **Equal to the Dart engine (spine section 6).** A known-answer fixture set generated from the Dart code on a tools
   branch (`lib/train/programme.dart`, `lib/train/plan.dart`, `lib/train/readiness.dart`,
   `lib/train/coach/ledger_engine.dart`, `lib/train/rewards/`): programme advance and drop-back, start week and

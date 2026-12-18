@@ -15,7 +15,9 @@ Citations: `logging N`, `mood N`, `food N`, `training N`, `claude N` are rows of
 Every input of more than one step is a **flow** (`themes-and-design.md` 4a; Jack's design direction, spine section
 1): the whole window, one question per page, Back, a way out, at most one primary. Leaving part-way writes nothing;
 the last required page's primary is the only write, and optional pages after it amend the record with their own
-Undo (exceptions in `themes-and-design.md` 4a). The prototype's `#log*`, `#checkin/*` and `#first-run/*` routes show them.
+Undo (exceptions in `themes-and-design.md` 4a). The prototype's `#log*`, `#label/*`, `#checkin/*` and `#first-run/*`
+routes show them: `#checkin/0` to `/2` is the urge, the mood field and the word list; `#label/0` and `/1` the shutter
+and the confirm page.
 
 **The Log button**, on every screen, opens a full-window chooser, "What are you logging?". It lists the person's
 habits (oldest first, as today), then at most two more rows, **A meal** and **Mood**, where chosen, and a quiet
@@ -45,13 +47,18 @@ elsewhere opens the habit's page: its entries, history, trends, Urge and Start a
 
 ### 1a. First run
 
-Seven pages, no guest path (Jack, 2026-12-17): sign in (Sign in with Apple primary, "Use email instead" the quiet
-secondary), email (only on that path), what to track (habits, training, food), add your habits, the consent, choose areas
-(only from "Choose what"), done. **The consent** is one calm page: "Yes, read what I keep" primary, "Choose what"
-secondary, "Not now" at top right. "Choose what" is its own page with every area ticked and each untickable;
-Calendar reads "Reads busy times only, never titles. Adds the meal blocks you choose." (`food-and-household.md`
-section 6). This moves the consent from "day 1, after the first log" into first run. **Waits on Jack:**
-whether the consent is asked in first run (the lean, as the prototype shows) or after the first log. A model-sent `consent` card still starts with nothing ticked
+Seven pages, no guest path (Jack, 2026-12-17), each a title and its controls with no subtitle (Jack, 2026-12-18):
+sign in (Sign in with Apple primary, "Use email instead" the quiet secondary), email (only on that path), **What do you
+want to track?** (habits, food, training, mood), **Add your habits**, the consent, choose areas (only from "Choose
+what"), and **You're all set!** (prototype `#first-run/0` to `/6`). **The consent** is one calm page whose one line
+is exactly this (Jack, 2026-12-18):
+
+> Enabling lets your coach get to know you better. Your data is retained for 30 days by Anthropic before deletion, subject to their terms.
+
+**Enable** is the primary, "Choose what" the secondary, "Not now" the way out. "Choose what" is its own page with
+every area ticked and each untickable; Calendar reads "Reads busy times only, never titles. Adds the meal blocks you
+choose." (`food-and-household.md` section 6). The consent is asked in first run, not after the first log (the lean,
+approved with the plan on 2026-12-18). A model-sent `consent` card still starts with nothing ticked
 (`coach-kit-and-actions.md` 5.2). Nothing else is asked in first run: no check-ins, Health or key (logging 3, 45).
 
 **Type or say it** opens the coach with the composer focused and the microphone one tap away (section 6). The person
@@ -126,7 +133,7 @@ delete and a create (the rules never change `viceID`), done as one action with o
 
 **Defining a habit** (logging 4). Name, unit or own unit word with its singular, category, price per unit with
 currency, a line per day or week, strength (ABV with serving size, grams per standard drink, or caffeine mg), and a
-Health write switch for alcohol and caffeine. Same fields and stored shape as today (contract §2.1). Colour is
+Health write switch for alcohol and caffeine (the switch is cut: logging 5, `cut-list.md`, approved 2026-12-18). Same fields and stored shape as today (contract §2.1). Colour is
 creation order; lists are oldest first. Presets at first run add session-style units ("a vape" beside puffs; [kev]).
 
 The coach creates and edits habits by talk ("add a habit for gum", "wine is 13%") through a confirm card, through the
@@ -265,7 +272,8 @@ Either step can be answered "Not now"; both together take two taps. The urge ans
 so leaving on the mood page keeps it (`themes-and-design.md` 4a).
 
 **When and how often.** The person sets a waking window (default 09:00 to 21:00, at least 3 hours) and a pace: **off,
-once or three times (default when on) a day** (spine 3a, decision 1). Moments are drawn with a secure random source, one uniform moment in each
+once, or up to three times a day**, starting at once a day and rising only when a pattern needs it (Jack,
+2026-12-18; spine 3a, decision 1). Moments are drawn with a secure random source, one uniform moment in each
 equal block of the window, several days ahead, and **never redrawn on app open**, because a moment tied to app use is
 not a fair sample (`lib/reminder/check_ins.dart`; `lib/insights/links/link_streams.dart:78-81`). A new window or pace
 redraws all. Today's hourly pace goes: it over-reports (`mood-before-moment-hourly-prompts` debt item), and rule 11
@@ -282,8 +290,8 @@ most 21 pending (7 days at three a day; `today-and-needs.md` section 6 holds the
 the paired Watch): title "Check-in", body "Any urge right now?". It names no habit, amount or feeling. Long-press
 actions 0 to 5 answer step 1; a tap opens the check-in flow at its first page. Today these actions open the app, because the
 journal key is not available to a background handler (`urges-and-check-ins` architecture doc). The design keeps that:
-check-in answers are foreground (`data-sync-and-sealing.md` section 4, the key outside the foreground), until Jack
-allows Lock Screen and Watch answers and the M0 probe shows the key readable there.
+check-in answers are foreground (`data-sync-and-sealing.md` section 4, the key outside the foreground) until the M0
+probe shows the key readable there; Jack allowed Lock Screen and Watch answers (2026-12-18).
 
 **On Today.** While a drawn moment is unanswered and **still counts** (60 minutes after it), it is a Need row: "Check-in,
 14:20, still counts for 38 minutes". After that the row goes (README §3 chose "only while it still counts"). An answer
@@ -304,8 +312,8 @@ off-by-default switch; the Settings line says "Check-ins on this iPhone" so the 
 (inferred: someone with both on would get both).
 
 **The next-morning training check** (training 15) stays a separate record and its own 09:00 notification, inside the
-same budget and off switch; it is designed by the training owner. The heavy-day question (logging 29) is a Need row,
-not a notification.
+same budget and off switch; it is designed by the training owner. The heavy-day question (logging 29) is cut
+(`cut-list.md`, approved 2026-12-18); the heavy-day test stays in the engine.
 
 ## 8. Notes
 
@@ -350,7 +358,7 @@ the local-midnight day; the late-night window to 05:00 is the engine DayModel's 
 Every outside surface is a thin caller of the same actions (spine §4 seam 1); `watch-and-system.md` owns the surfaces
 themselves.
 
-**The queue.** Extensions and the Watch hold no journal key. A widget, control, Siri log, Night out +1 or Watch tap
+**The queue.** Extensions and the Watch hold no journal key. A widget, control, Siri log or Watch tap
 makes a request (habit id, time, source; no content) that the app's own process carries out through the store's
 outbox, at once where the intent runs in the app process (`watch-and-system.md` section 2). Only a request made
 outside the app process waits, in the store's App Group handoff file, for the app's next run, as today's queue does
@@ -359,17 +367,17 @@ pipeline's checks before the write. A queued log that fails a check (archived ha
 silent drop (rule 6).
 
 - **Widgets** (logging 35-36, Keep): the Log widget logs one with Undo for 5 seconds and "What was going on?" for 5
-  minutes; Last week as is; a "next on your list" widget beside them (README §3 "Widgets").
+  minutes; a "next on your list" widget beside it. The Last week widget (logging 36) is cut (`cut-list.md`, approved 2026-12-18) (README §3 "Widgets").
 - **Controls** (logging 37, Keep): "Log one" for a chosen habit in Control Centre, the Lock Screen and the Action
   button. On watchOS 26 controls from the iPhone appear in the Watch's Control Centre too, and a Watch app can offer its
   own through the Control Widget API (Apple, "What's new in watchOS 26"; WWDC25 session 334).
 - **Siri, Shortcuts and Spotlight** (logging 38, Keep): "Log wine in Penchant" logs one with no coach, free and offline.
   App Intents gain amount and day parameters ("Log two wines yesterday in Penchant") and show the result as an iOS 26
   interactive snippet with an Undo button (App Intents interactive snippets, WWDC25 session 275). Intents for an urge, a
-  mood and a weight join it, each calling its action. "Tell my coach" goes to the coach and **never closes or replaces a
-  running session** (rule 8; `siri-tell-my-coach-ends-a-running-session`).
-- **Lock Screen**: the control above, Night out's +1 that logs while locked (logging 31), and the check-in and "Still
-  there?" notification actions.
+  mood and a weight join it, each calling its action. "Tell my coach" from Siri is cut (claude 10, `cut-list.md`, approved 2026-12-18); no
+  intent may close or replace a running session (rule 8; `siri-tell-my-coach-ends-a-running-session`).
+- **Lock Screen**: the control above, and the check-in and "Still there?" notification actions. Night out (logging
+  31) is cut (`cut-list.md`, approved 2026-12-18).
 - **The Watch** (logging 39-40, Keep): top habits with today's totals, tap to log with Undo, complications that open
   the habit. The Watch gains an Urge action on each habit row (inferred value from [tom]; `watch-and-system.md`
   decides). Mood and notes stay on the phone in the first build.
@@ -422,10 +430,11 @@ write shows a banner naming the reason in its own words (rule 6).
 
 ## 14. Verdicts in scope
 
-Honoured as mapped: logging 3, 4, 5, 6, 7, 8, 10, 13, 19 (Jack: +1 on each tile), 25, 26, 28, 29, 30, 31,
-32, 33, 34, 35-40, 43, 49, 50 (Jack: plain counts, no praise); mood 1, 4, 5, 7-11, 19, 21; food 18; training 4, 15, 26; claude 12. Out of this section:
+Honoured as mapped: logging 3, 4, 6, 8, 10, 13, 19 (Jack: +1 on each tile), 25, 26, 28, 30,
+32, 33, 34, 35, 37-40, 43, 49, 50 (Jack: plain counts, no praise); mood 1, 4, 5, 7-11, 21; food 18; training 4, 15, 26; claude 12. Out of this section:
 logging 1-2, 17-18, 20-24, 44-48 (`today-and-needs.md`), 12, 21, 41-42 (Mac, later), 14 (Calendar tag; below), 15
-(coach ability, `coach-brain.md`), 27 (dropped by Jack, section 11).
+(coach ability, `coach-brain.md`), 27 (dropped by Jack, section 11). Cut by `cut-list.md` (2026-12-18): logging 5, 7,
+22, 29, 31, 36 and mood 19.
 
 Logging 14 follows README §3 (insights' form, an on-device suggestion in the tag step). Calendar stays an input (Jack,
 2026-12-17: "Calendar only, for now"), so the tag step may suggest from the calendar; Reminders, Places and photo
@@ -451,15 +460,15 @@ the same fields on optional pages.
   its first entry; unknown fields kept on rewrite in every collection this section writes; the App Group handoff file keeps no
   content and no key in extensions; a decision on whether the notification handler may seal (the check-in answer); the
   Clean-day record (`dayStates`).
-- `today-and-needs.md`: Need rows for a due check-in, yesterday's gaps, the heavy-day question, the weigh-in day and
+- `today-and-needs.md`: Need rows for a due check-in, yesterday's gaps, the weigh-in day and
   failed queued logs; the whole notification budget and "Turn off all reminders"; which Needs may notify.
 - `insights-and-models.md`: the one "usual amount" function behind the far-above-usual warning; the null simulation for
   both check-in paces; the tag mapping between mood "about" tags and the trigger tree; how check-in
   answers and unanswered prompts are read.
 - `watch-and-system.md`: widgets, controls (iOS and watchOS 26), App Intents and snippets, the Watch list and its Urge
-  action, Night out, the training player and the session log's shape.
-- `food-and-household.md`: the meal flow produces a `meal.log` draft with a day and time; usual foods link by the
-  entry's id.
+  action, the training player and the session log's shape.
+- `food-and-household.md`: the meal flow produces a `meal.log` draft with a day and time. (Usual foods, logging 7,
+  are cut.)
 
 ## New questions for Jack
 
@@ -469,7 +478,7 @@ the same fields on optional pages.
    started. Gain: a check-in takes one tap on the Watch, so more of them are answered inside the hour that counts.
    Cost: the journal key is reachable by one more piece of the app while the phone is locked. If nothing is decided,
    answers keep opening the app. **Lean: allow it**, since the phone's own first-unlock protection still guards it.
-2. *(Reworded in the review pass: offered once, on day 3 or when a model waits, never at first run; `build-order.md` collected question 7.)* **Should check-ins be offered at first run, with a clear yes or no?** Today they are off and found only in Settings,
+2. *(Decided, Jack, 2026-12-18: offered once, on day 3 or when a pattern first needs them, never at first run and never again after a no.)* **Should check-ins be offered at first run, with a clear yes or no?** Today they are off and found only in Settings,
    and no tester learned what one was. Offering them on the first screen gives the models data from day one; it adds one
    question to set-up. If nothing is decided, they are offered only when an answer is waiting for them. **Lean: offer
    at first run, off unless the person says yes.**

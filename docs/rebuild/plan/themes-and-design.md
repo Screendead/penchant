@@ -403,7 +403,8 @@ showing each theme's reply voice (`coach-kit-and-actions.md` 5.3).
 6. **Numbers that must hold.** All contrast pairs (section 6) including over moving grounds; every component at the
    largest accessibility size with nothing clipped; zero non-zero corners under Terminal; no frame scheduled at rest
    after 30 s (a test reads the clock's state); energy at rest equal to Paper's (section 8).
-7. **On the device.** Done means a recorded run on Jack's iPhone and Watch of each theme: Today at rest and moving,
+7. **On the device.** Done means a recorded run of each theme, on the iPhone and Watch Simulators until a phone
+   switches and on Jack's iPhone and Watch after (`build-order.md` section 4); shader cost at rest waits for a device: Today at rest and moving,
    a press, a place switch, the coach thread, Reduce Motion, Dim Flashing Lights and the largest text (rule 10).
 
 ## 13. Feature-map rows and debt rules

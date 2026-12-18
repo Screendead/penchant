@@ -146,7 +146,7 @@ for every row. Existing coach action names are kept as aliases in the server's t
 | `checkIn.answer` | promptId, urge 0–5, mood? | `closed` (outside its window), `answered` | none needed: a re-answer replaces it in-window | now | Check-in notification; Need page; chat check-in block |
 | `day.note` | day, text ≤2000 (empty clears) | `future`, `long` | restore | now | Today › day note; Needs heavy-day row |
 | `day.markClean` | day, habitIds? (all habits when absent) | `has_entries` (one of those habits has an entry that day) | delete mark | now | Needs "anything to add to yesterday?" |
-| `nightOut.start` / `.end` | habitId | `running`, `no_night` | end / restart | now | Tile long press; Live Activity End; Watch. Its +1 is `entry.log` with `via: night` |
+| *(cut, logging 31; `cut-list.md`)* `nightOut.start` / `.end` | habitId | `running`, `no_night` | end / restart | now | Tile long press; Live Activity End; Watch. Its +1 is `entry.log` with `via: night` |
 | `marker.add` / `.remove` | date, name | `long` | inverse | now | History › Look back and Patterns |
 
 Each habit row carries a +1 that runs `entry.log` (Jack, 2026-12-17), so the row is one of its entry points.
@@ -158,7 +158,7 @@ the morning Need page "anything to add to yesterday?" is the only entry point fo
 
 | id | inputs | checks | undo | policy | UI entry points |
 | --- | --- | --- | --- | --- | --- |
-| `mood.log` | wordId or family + "can't say", strength, now or today overall, tags?, note?, entryId? | `unknown_word`, `future` | delete | now | Log › Mood; wheel after a habit log (mood row 8) |
+| `mood.log` | wordId or family + "can't say", strength, now or today overall, tags?, note?, entryId? | `unknown_word`, `future` | delete | now | Log › Mood; the mood page after a habit log (mood row 8) |
 | `mood.edit` / `mood.delete` | moodId, fields | `gone` | restore | confirm | Mood sheet (mood row 11, one sheet) |
 
 The coach maps a spoken word to a vocabulary id. When the word is unclear it shows a `question` card with that family's words as one-tap choices, never a guessed id (mood row 3).
@@ -173,15 +173,15 @@ No action here reads the training profile (debt rule 4). A test runs each one wi
 | `meal.fix` / `meal.delete` (alias `fix_meal`) | mealId, items? | `gone` | restore | confirm | Food day › meal |
 | `meal.countAs` | mealId, habitId or none | `gone` | restore | now | Meal card "What does it count as?" |
 | `food.save` / `.edit` / `.delete` (alias `save_food`) | food fields | `nutrients`, `energy`, `in_use` (delete) | restore | confirm | Foods page |
-| `food.saveBatch` (alias `save_batch`) | ingredients, portions | `nutrients`, `needs_update` | delete, restore kitchen | confirm | Kitchen › "I cooked" |
-| `photo.caption` / `photo.delete` (alias `note_photo`) | photoId, caption | `no_photo` | restore | now | Photo strip |
+| *(cut, food 4; `cut-list.md`)* `food.saveBatch` (alias `save_batch`) | ingredients, portions | `nutrients`, `needs_update` | delete, restore kitchen | confirm | Kitchen › "I cooked" |
+| *(cut, food 2 for new photos; old photos stay deletable; `cut-list.md`)* `photo.caption` / `photo.delete` (alias `note_photo`) | photoId, caption | `no_photo` | restore | now | Photo strip |
 | `kitchen.add` / `.set` / `.edit` / `.use` / `.remove` | item fields, amounts; `.set` replaces one place's items (a shelf photo) | `no_item`, `kitchen_full` | restore rows | now | Kitchen page: add by hand, a new UI entry (food row 8); item › Edit |
 | `mealPlan.set` (alias `set_meal_plan`) | week, meals[], cook? | the current plan checks: `over_budget`, `child_meals`, `child_allergen`, `ladder_disallowed`, `avoid`, `portions`, `leftover`, `kitchen_only`, `prices` | restore previous plan | confirm | Meal plan › Edit week |
 | `mealPlan.editMeal` | week, slot, dishId or text | as above | restore | confirm | Plan › meal › Change; "Dishes you've had" picker (food row 13) |
 | `mealPlan.had` ("I had this") | plannedMealId | `already_cooked`, `gone` | one undo for the meal, the cooked mark and the kitchen use | now | Needs Tonight row; plan meal (food row 10) |
 | `mealPlan.setCook` | plannedMealId, personRef | `not_household` | restore | now | Tonight row (food row 16) |
 | `shopping.tick` / `.untick` / `.add` / `.remove` | lineId or text; hand lines go to `shoppingLists/{uid}` or the household shelf | `gone` | inverse | now | Shopping list (food row 11) |
-| `food.setBuying` / `food.setBudget` | level / weeklyBudget (null clears) | `amount` | restore | confirm | Settings › Food (food row 12) |
+| *(cut, food 12; `cut-list.md`)* `food.setBuying` / `food.setBudget` | level / weeklyBudget (null clears) | `amount` | restore | confirm | Settings › Food (food row 12) |
 | `child.draft` | childRef?, non-clinical fields (name, date of birth, snacks, dislikes, texture) | `clinical` (allergies, rules and the ladder step are refused: section 4), `gone` | restore, or delete a new child | confirm | Child's settings page |
 | `weight.log` (alias `log_weight`) | kg or lb as entered, tape?, at | `future`, `shape` | delete | now | Log › Weight; Needs weigh-in row |
 | `weight.edit` / `.delete` | weighInId | `gone` | restore | confirm | Weight page |
@@ -253,10 +253,10 @@ grades the last finished week on the first open after Sunday 17:00, however late
 
 | id | inputs | checks | undo | policy | UI entry points |
 | --- | --- | --- | --- | --- | --- |
-| `experiment.start` / `.stop` | findingId, rule, days | `running`, `no_finding` | stop / resume | confirm | Finding card › Try it (insights row 12) |
-| `experiment.runOn` | experimentId, extra days | `not_running`, `spent` (alpha spending allows no more) | back to the old end | confirm | Experiment card › Run on |
+| *(cut, insights 12; `cut-list.md`)* `experiment.start` / `.stop` | findingId, rule, days | `running`, `no_finding` | stop / resume | confirm | Finding card › Try it (insights row 12) |
+| *(cut, insights 12; `cut-list.md`)* `experiment.runOn` | experimentId, extra days | `not_running`, `spent` (alpha spending allows no more) | back to the old end | confirm | Experiment card › Run on |
 | `finding.dismiss` | findingId or ideaId | `gone` | restore | now | Finding card › Not useful; Patterns idea › Dismiss |
-| `experiment.ruleDay` | day, kept? | `not_rule_day` | replace | now | Needs rule row |
+| *(cut, insights 12; `cut-list.md`)* `experiment.ruleDay` | day, kept? | `not_rule_day` | replace | now | Needs rule row |
 | `tags.apply` | targets[], tags[] | `gone`, `too_many_tags` | restore | confirm (review) | Entry or mood sheet; Journal |
 | `tags.merge` | from[], to | `same` | split back | confirm | Tag editor › Merge (claude row 6's free path) |
 | `letter.save` / `.delete` | letterId | `gone` | restore | now | Letter page. Letters live in a sealed device file (`letters`), as today; the cutover handover carries the old file (`data-sync-and-sealing.md` section 9) |
@@ -272,7 +272,7 @@ weeks at once, and calls kept in backup (`calls`).
 | --- | --- | --- | --- | --- | --- |
 | `setting.set` | key from the `SettingKey` registry, value | per key | restore | confirm | Settings rows; each key names its row's route |
 | `reminders.allOff` / `.restore` | — | — | restore previous set | confirm | Settings › Turn off all reminders (logging row 28) |
-| `checkIns.set` | pace off/once/three a day (spine 3a, decision 1), window | `window` | restore | confirm | Settings; Needs offer (logging row 26, mood row 9) |
+| `checkIns.set` | pace off, once, or up to three a day (starts at once and rises only when a pattern needs it: Jack, 2026-12-18; spine 3a, decision 1), window | `window` | restore | confirm | Settings; Needs offer (logging row 26, mood row 9) |
 | `moodPrompts.set` | never / 1 in 3 / always | — | restore | confirm | Settings › Mood |
 | `source.connect` | health/calendar/… | the system permission sheet is the check | — (Settings › Privacy) | confirm, tap-only: the card's button is the person's tap, which raises Apple's own sheet; the grant itself stays UI-only (section 4) | Patterns "Connect"; Need page (insights row 2) |
 | `export.start` | all or range | `busy` | — (writes a file to the share sheet only) | confirm, tap-only | History › Report and export (Settings › Your data links there; trends row 27, account row 12) |
@@ -372,7 +372,7 @@ What the server returns from the Claude tier, what the phone tier builds, and wh
 | `replies` | `options[]` ≤2 (`label`, `send` text or `tool` and `input`) | One ghost button and one text link under the card; a tap sends | Buttons | Gone once the person sends anything |
 | `flow` | `flow` (a `Route` constant naming the flow), `prefill` (its inputs so far), `label` | One sentence and one primary button that opens the full-window flow at its first unanswered page | Button names the flow ("Plan the week") | The flow's last primary is its only write; it lands back here as a `receipt`. Leaving part-way writes nothing and leaves the card as it was |
 | `question` | `questionId`, `kind` | One question in the card: choices as one-tap answers; number as a stepper; text as a field (intake today) | Native | Answered elsewhere → "You answered: …" |
-| `checkIn` | `promptId`, `closesAt` | A `flow` card that opens the check-in's two pages: the 0–5 urge scale, then the mood wheel | As the check-in flow | After `closesAt` → "This check-in has closed", nothing to tap. An answer counts only inside the window (`link_streams.dart:78-81`) |
+| `checkIn` | `promptId`, `closesAt` | A `flow` card that opens the check-in's two pages: the 0–5 urge scale, then the mood field and its words | As the check-in flow | After `closesAt` → "This check-in has closed", nothing to tap. An answer counts only inside the window (`link_streams.dart:78-81`) |
 | `sessionPreview` | `sessionRef` or a `draft` | Steps, minutes, loads in the person's units; **Start** (`session.start`) | List of steps | Moved or done → shows the new day or "Done"; Start off |
 | `planPreview` | `week`, `draft` or stored | Seven days, each session or meal, with diffs against the stored plan | Day by day | Stored plan changed → "Plan changed since", diff recomputed |
 | `mealPlanPreview` | `week`, `draft` | Dinners with cook, use-first items, shopping count; **Save plan**, **Open shopping list** | Day by day | As planPreview |
@@ -478,10 +478,11 @@ The stat says "1.8 a day this month, up from 1.4" (trends row 9), its comparison
    cause of Jo's failure, [jo-2](../../uat/2026-12-17/jo-2.md)).
 2. A `working` block streams "Read your kitchen (14 items)", "Checked the children's rules". Then reply text and a
    `flow` card, "Seven dinners are ready to look over", opening the dinners flow (`food-and-household.md` section 6).
-3. The flow's pages: the buying level, only if unset (one-tap, `food.setBuying`; food row 12); "Three of you are
+3. The flow's pages (prototype `#dinners/0` to `/10`; the buying level page is cut with food row 12): "Three of you are
    eating", with the child's milk ladder step shown as set by a parent on a dietitian's advice, never offered for
    change; then one dinner per page, each stating "Milk-free" or naming the allowed form, with `Keep` or "Another
-   idea"; then "The week" with **Save plan** (`mealPlan.set`), saying the plan is checked again on the phone first.
+   idea"; then "The week" (`mealPlan.set`), saying the plan is checked again on the phone first, with Continue to two
+   calendar pages, "Who preps?" and "Who is eating?", each adding its blocks or skipped.
 4. The phone runs the child and allergen checks again before saving; the server ran them too.
 5. Save lands back in the thread as a `receipt` with **Undo**, which restores the previous plan (new), and a text
    link "Open shopping list". Tonight's Need follows from the stored plan.
@@ -489,8 +490,7 @@ The stat says "1.8 a day this month, up from 1.4" (trends row 9), its comparison
    - the kitchen;
    - the meal guide and food answers;
    - the household and children's rules;
-   - 14 days of meals;
-   - the budget.
+   - 14 days of meals.
 
    All under the consent, each listed in `read`.
 
