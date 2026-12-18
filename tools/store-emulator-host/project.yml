@@ -35,6 +35,10 @@ targets:
         product: StoreFirebase
       - package: Store
         product: Store
+      - package: Store
+        product: Actions
+      - package: Store
+        product: ActionsFirebase
       - package: Firebase
         product: FirebaseAuth
       - package: Firebase
