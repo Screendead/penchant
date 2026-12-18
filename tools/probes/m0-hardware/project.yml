@@ -14,10 +14,17 @@ targets:
   HardwareProbe:
     type: application
     platform: iOS
-    sources: [App]
-    # No entitlements file: no app group and no keychain-access-groups, so the
-    # keychain group is the probe's own app identifier and Penchant's items,
-    # group and files are out of reach.
+    sources: [App, Shared]
+    dependencies:
+      - target: ProbeMonitor
+    # No keychain-access-groups, so the keychain group is the probe's own app
+    # identifier. The one app group is the probe's own; Penchant's items, group
+    # and files stay out of reach.
+    entitlements:
+      path: App/HardwareProbe.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.screendead.penchant.probe]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.probe
@@ -26,4 +33,26 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIStatusBarHidden: NO
+        TARGETED_DEVICE_FAMILY: "1"
+  ProbeMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [Monitor, Shared]
+    entitlements:
+      path: Monitor/ProbeMonitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.screendead.penchant.probe]
+    info:
+      path: Monitor/Info.plist
+      properties:
+        CFBundleDisplayName: ProbeMonitor
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ProbeMonitor
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.probe.monitor
         TARGETED_DEVICE_FAMILY: "1"

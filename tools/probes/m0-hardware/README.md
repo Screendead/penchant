@@ -1,9 +1,12 @@
-# M0 hardware probes: key read on a locked phone, haptics, shader cost
+# M0 hardware probes: key read on a locked phone, haptics, shader cost, Screen Time
 
-A throwaway iOS app for the three M0 checks only a real iPhone can answer (`build-order.md`, "Proof on a device").
-It is called Probe, bundle id `com.screendead.penchant.probe`, team `8N575942RT`. It installs beside Penchant and
-never replaces it. It has no app group and no `keychain-access-groups` entitlement, so its keychain group is its own
-app identifier. It cannot see Penchant's keychain items, app group or files.
+A throwaway iOS app for the four M0 checks only a real iPhone can answer (`build-order.md`, "Proof on a device").
+It is called Probe, bundle id `com.screendead.penchant.probe`, team `8N575942RT`. Probe adds an app and never
+replaces Penchant: its bundle id differs, so installing it leaves Penchant and its data alone. It has no
+`keychain-access-groups` entitlement, so its keychain group is its own app identifier. Its one app group,
+`group.com.screendead.penchant.probe`, is its own and shared only with its Screen Time extension
+(`com.screendead.penchant.probe.monitor`). It cannot see Penchant's keychain items, app group or files. Delete Probe
+after the checks.
 
 ## Build
 
@@ -16,12 +19,17 @@ xcodebuild -project HardwareProbe.xcodeproj -scheme HardwareProbe -configuration
 xcrun devicectl device install app --device <phone> build/dd/Build/Products/Debug-iphoneos/HardwareProbe.app
 ```
 
+The Screen Time extension, `ProbeMonitor.appex`, is built and embedded with the app. The app and the extension both
+carry `com.apple.developer.family-controls` and the probe's app group. A development build needs only the Family
+Controls capability; `-allowProvisioningUpdates` makes both profiles. Distribution would need Apple's approval for
+each target.
+
 When the checks are done, delete Probe from the phone (`xcrun devicectl device uninstall app --device <phone>
 com.screendead.penchant.probe`, or hold its icon). Tap "Remove test keys" first: keychain items outlive the app.
 
 For a Simulator pass, the launch arguments `-notifyDelay 5` and `-runSeconds 8` shorten the waits.
 
-## The 2-minute script (plus 6 minutes hands off)
+## The script: 2 minutes, plus 6 minutes hands off, plus 6 minutes of normal phone use
 
 Before you start: phone charged above 50%, not plugged in, Low Power Mode off.
 
@@ -32,8 +40,13 @@ Before you start: phone charged above 50%, not plugged in, Low Power Mode off.
 2. **Haptics (about 30 s).** Probe › 2. Tap Play on each row and give it a thumb. Screenshot the list.
 3. **Shader cost (6 minutes, hands off).** Probe › 3. Tap Run Terminal and put the phone down face up. It returns to
    the list after 3 minutes. Tap Run Neon and do the same. Screenshot both results.
+4. **Screen Time (about 6 minutes of normal phone use).** Probe › 4. Tap Allow and approve with Face ID. Tap Choose
+   apps and pick one app you will use now (e.g. a video app); tap Start. Use that app for 6 minutes. "Probe: Screen
+   Time" notifications may appear while you do; leave them. Come back to Probe › 4, tap "I used it for 6 minutes",
+   and screenshot the screen (scroll to show both lists if they are long).
 
-Send the screenshots. Then delete Probe.
+Send the screenshots. Then delete Probe (hold its icon › Remove App › Delete App). Probe adds an app and never
+replaces Penchant, so deleting it touches nothing of Penchant's.
 
 ## 1. Background key read on a locked phone
 
@@ -135,3 +148,81 @@ The thumbs are stored on the phone and shown as a count at the top for the scree
   replace that.
 
 Simulator pass, 8 s at 15 fps: 0.20 ms a frame on the Mac's GPU, 15.0 fps. That number says nothing about a phone.
+
+## 4. Screen Time crossings into the App Group
+
+The question: can a DeviceActivityMonitor extension record threshold crossings into an App Group file that the host
+app reads, on a real iPhone on iOS 26? Developers report that writes from Screen Time extensions can be dropped
+silently on a device (below). The Simulator does not enforce that sandbox, so only a phone can answer.
+
+What it does:
+
+- **Allow** calls `AuthorizationCenter.shared.requestAuthorization(for: .individual)`. It also asks for notification
+  permission, because the extension posts notifications.
+- **Choose apps** opens a `FamilyActivityPicker`. Probe never learns which apps were picked: it gets only opaque
+  tokens.
+- **Start** clears the earlier record. It then calls `DeviceActivityCenter().startMonitoring` with:
+  - a schedule from 00:00 to 23:59, repeating daily;
+  - a ladder of five events on the selection, at 1, 5, 15 and 30 minutes and 1 hour;
+  - `includesPastActivity: false` on each event, so earlier use today does not count.
+
+  The 6-minute script should cross the 1- and 5-minute steps.
+- The extension, `ProbeMonitor` (`Monitor/ProbeMonitor.swift`), runs on `intervalDidStart`, `intervalDidEnd` and
+  each `eventDidReachThreshold`. Each time, it records `{event, at}` on three channels:
+  - **File:** one JSON line appended to `screen-time-crossings.jsonl` in the App Group container. The file has no
+    file protection, since the extension may run while the phone is locked.
+  - **UserDefaults:** the same entry appended to `UserDefaults(suiteName: "group.com.screendead.penchant.probe")`.
+    If the file write throws, the error goes here too.
+  - **Notification:** a local notification, "Extension ran: <event>". This shows the extension ran even if both App
+    Group writes were dropped.
+- The screen re-reads both channels every 5 s and on returning to the app. It lists every entry with its time and
+  any write errors. It shows one verdict per channel:
+  - **YES:** at least one threshold crossing arrived in that channel.
+  - **NO:** none arrived, the person tapped "I used it for 6 minutes", and more than 5 minutes have passed since
+    Start.
+  - **—** (dash): neither yet.
+
+How to read it:
+
+| What the screen shows | What it means |
+| --- | --- |
+| File YES | The design works: the extension can hand crossings to the app through the App Group. |
+| File NO, defaults YES | Use UserDefaults, not a file. |
+| Both NO, notifications for the thresholds arrived | The extension ran, but its writes were dropped. Plan another channel. |
+| Both NO, no notifications | The thresholds never fired. Re-run before concluding anything about writes. |
+| `intervalDidStart` listed with no thresholds | Writes work. The thresholds did not fire in the time used. |
+
+Developers also report on iOS 26 that thresholds can fire early, in bursts or not at all (thread 862167), so the times
+are worth reading.
+
+Sources, read 2026-12-18:
+
+- DeviceActivity (developer.apple.com/documentation/deviceactivity):
+  - the framework "provides a privacy-preserving way for an application to monitor" app and website activity;
+  - an extension can be warned before a schedule starts or ends, or when an activity nears a threshold.
+- `DeviceActivityMonitor` (same framework): subclass it and make the subclass the extension's principal class. The
+  callbacks it lists include `intervalDidStart(for:)` and `eventDidReachThreshold(_:activity:)`.
+- `DeviceActivityEvent` (same framework):
+  - `init(applications:categories:webDomains:threshold:includesPastActivity:)`;
+  - `includesPastActivity` says whether the system counts device activity "before your app starts monitoring the
+    event".
+- FamilyControls (developer.apple.com/documentation/familycontrols):
+  - `AuthorizationCenter.requestAuthorization(for:)`, where `.individual` needs the device owner's approval and a
+    biometric confirmation;
+  - `FamilyActivityPicker` lets the person choose apps, categories and websites "without revealing their choices to
+    the app";
+  - the Family Controls capability adds `com.apple.developer.family-controls`.
+- "Requesting the Family Controls entitlement" (FamilyControls):
+  - distribution needs Apple's approval, requested separately for each Screen Time extension, including Device
+    Activity Monitor;
+  - with automatic signing, Xcode moves a development capability to distribution.
+- Apple Developer Forums, which are reports, not documentation:
+  - 728044 (2023): Apple DTS says UserDefaults writes from a monitor callback leave the process synchronously.
+    It adds that Screen Time extensions cannot pass sensitive data, such as which apps someone uses, out to the
+    app, and that UserDefaults is no way round that. A report extension's shared-defaults writes worked in the
+    Simulator but not on a device, and DTS called that expected.
+  - 818297 (iOS 18.3, device): a DeviceActivityReport extension's App Group defaults and file writes, network,
+    notifications and pasteboard all failed silently. DTS confirmed this is intentional. That thread is about the
+    report extension; this probe tests the monitor extension.
+  - 862167 (iOS 26): asks, without an answer, whether a monitor extension can hand data over through App Group
+    defaults or a file. It reports early, burst and skipped thresholds.

@@ -49,6 +49,7 @@ struct ProbeApp: App {
                     NavigationLink("1. Key read on a locked phone") { KeyProbeView() }
                     NavigationLink("2. Haptics") { HapticsView() }
                     NavigationLink("3. Shader cost") { ShaderProbeView() }
+                    NavigationLink("4. Screen Time") { ScreenTimeProbeView() }
                 }
                 .navigationTitle("Probe")
             }
