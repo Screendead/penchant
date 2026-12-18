@@ -34,6 +34,7 @@ import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/train/watch_workouts.dart';
 
 import 'fake_sealer.dart';
@@ -102,14 +103,20 @@ final List<LoggedMeal> _meals = <LoggedMeal>[
     ),
 ];
 
-List<Override> todayOverrides() {
+// [messages] are newest first, as the Coach place reads them; [coachOn] lets
+// the coach be reached.
+List<Override> todayOverrides({
+  TrainPlace place = TrainPlace.today,
+  List<StoredMessage> messages = const <StoredMessage>[],
+  bool coachOn = false,
+}) {
   final User user = FakeUser('someone');
   return <Override>[
     userProvider.overrideWith((ref) => Stream<User?>.value(user)),
     offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
     trackerWritesProvider.overrideWithValue(FakeTrackerWrites()),
     memoryJournal(),
-    ...shellOverrides(habits: _habits, days: _entries),
+    ...shellOverrides(place: place, habits: _habits, days: _entries),
     sealerProvider.overrideWithValue(FakeSealer()),
     trainingProfileProvider.overrideWithValue(
       AsyncData<TrainingProfile?>(_profile),
@@ -123,11 +130,13 @@ List<Override> todayOverrides() {
     coachStateProvider.overrideWithValue(const AsyncData<CoachState?>(null)),
     mealsProvider.overrideWithValue(AsyncData<List<LoggedMeal>>(_meals)),
     coachMessagesProvider.overrideWithValue(
-      const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+      AsyncData<List<StoredMessage>>(messages),
     ),
-    coachCallProvider.overrideWithValue(null),
+    coachCallProvider.overrideWithValue(
+      coachOn ? (Map<String, Object?> data, Duration t) async => null : null,
+    ),
     readinessProvider.overrideWithValue(const Readiness.unknown()),
-    claudeAllowedProvider.overrideWithValue(false),
+    claudeAllowedProvider.overrideWithValue(coachOn),
     watchWorkoutsProvider.overrideWithValue(null),
     liveWorkoutProvider.overrideWithValue(null),
   ];
@@ -172,10 +181,11 @@ Future<void> pumpToday(
   Override opened, {
   bool launch = false,
   SkinBudget budget = SkinBudget.normal,
+  List<Override>? overrides,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: <Override>[...todayOverrides(), opened],
+      overrides: <Override>[...overrides ?? todayOverrides(), opened],
       child: todayApp(frame, const Homepage(), launch: launch, budget: budget),
     ),
   );
