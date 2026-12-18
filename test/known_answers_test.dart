@@ -18,6 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/backup/backup_file.dart';
 import 'package:tracker/backup/restore.dart';
+import 'package:tracker/call_it/call_it_providers.dart';
+import 'package:tracker/call_it/calls.dart';
+import 'package:tracker/chapters/chapters_provider.dart';
+import 'package:tracker/crypto/journal_field_sealer.dart';
 import 'package:tracker/crypto/journal_key.dart';
 import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/recovery_key.dart';
@@ -32,6 +36,9 @@ import 'package:tracker/household/household_key.dart';
 import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/letter/letter_checks.dart';
+import 'package:tracker/letter/letter_payload.dart';
+import 'package:tracker/letter/letter_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 
 const String _dir = String.fromEnvironment('KNOWN_ANSWERS_DIR');
@@ -1385,6 +1392,148 @@ Map<String, Object?> daysAndMeasures() {
   };
 }
 
+// 12. The device files the handover reads once at cutover, written by their
+// real stores into a temporary folder and read back from disk. The
+// experiment file is left out: experiments are on the approved cut list.
+Future<Map<String, Object?>> deviceFiles() async {
+  final _Aes aes = _Aes(112);
+  final JournalKey journal = JournalKey.generate(Random(30));
+  final Directory root = await Directory.systemTemp.createTemp('known-');
+  try {
+    final Directory caches = Directory('${root.path}/caches');
+    final Directory support = Directory('${root.path}/support');
+    final SealedFiles files = DeviceFiles(
+      caches: () async => caches,
+      support: () async => support,
+    ).keptForUser(_source, JournalFieldSealer(journal.sealer(aes.a256)));
+    final String folder =
+        '${support.path}/${DeviceFiles.folder}/'
+        '${base64Url.encode(utf8.encode(_source)).replaceAll('=', '')}';
+
+    Future<Map<String, Object?>> record(
+      String name,
+      String pins,
+      Object? parsed,
+    ) async {
+      final Uint8List envelope = await File('$folder/$name').readAsBytes();
+      final String context = deviceFileContext(_source, name);
+      final Uint8List payload = await journal
+          .sealer(AesGcm.with256bits())
+          .openFile(envelope, aad: utf8.encode(context));
+      return _envelope(
+        name: name,
+        pins: pins,
+        key: journal.bytes,
+        padded: Sealer.padFile(payload),
+        aad: utf8.encode(context),
+        envelope: envelope,
+        context: context,
+        extra: <String, Object?>{
+          'payloadB64': _b64(payload),
+          'payloadLength': payload.length,
+          'parsed': parsed,
+        },
+      );
+    }
+
+    final SealedChapterNames chapters = SealedChapterNames(files);
+    await chapters.save(<DateTime, String>{
+      DateTime(2026, 3, 30): 'New job',
+      DateTime(2026, 10, 26): 'Café, déjà vu 🌙',
+    });
+    final Map<DateTime, String> names = await chapters.load();
+
+    final SealedCallStore calls = SealedCallStore(files);
+    await calls.save(<WeekCall>[
+      WeekCall(
+        weekStart: DateTime(2026, 3, 30),
+        madeAt: DateTime(2026, 3, 30, 8, 15),
+        items: const <CallItem>[
+          CallItem(id: 'vice-1', lo: 2, mid: 4, hi: 7),
+          CallItem(id: sessionsItem, lo: 1, mid: 2.5, hi: 3),
+        ],
+      ),
+      WeekCall(
+        weekStart: DateTime(2026, 11, 2),
+        madeAt: DateTime(2026, 11, 2, 21, 40),
+        items: const <CallItem>[CallItem(id: 'vice-2', lo: 0, mid: 0, hi: 1)],
+      ),
+    ]);
+    final List<WeekCall> calledWeeks = await calls.load();
+
+    final LetterFile letters = LetterFile(files);
+    await letters.save(<SavedLetter>[
+      SavedLetter(
+        id: '0123456789abcdef',
+        writtenAt: DateTime(2026, 11, 2, 9, 30),
+        from: DateTime(2026, 10, 26),
+        to: DateTime(2026, 11, 2),
+        shortened: false,
+        counts: const LetterCounts(
+          entries: 12,
+          entryNotes: 3,
+          dayNotes: 2,
+          followUps: 1,
+          leftOut: 0,
+        ),
+        sections: const <LetterSection>[
+          LetterSection('The week', 'Quieter than the one before. 🌙'),
+          LetterSection('Evenings', 'Most entries came after nine.'),
+        ],
+        toTest: const <LetterTest>[
+          LetterTest('An earlier night', 'Late evenings came before most.'),
+        ],
+        withheld: 1,
+      ),
+    ]);
+    final List<SavedLetter> saved = await letters.load();
+
+    return _set(
+      'device files at cutover: chapter-names, call-it and letters, written '
+      'by their stores; experiment is cut and not here',
+      <Map<String, Object?>>[
+        await record(
+          SealedChapterNames.name,
+          'SealedChapterNames.save; parsed is load() with each day as '
+          'yyyy-MM-dd',
+          <String, Object?>{
+            for (final MapEntry<DateTime, String>(:key, :value)
+                in names.entries)
+              _dayText(key): value,
+          },
+        ),
+        await record(
+          callsFile,
+          'SealedCallStore.save (writeCalls); parsed is load() (readCalls)',
+          <Object?>[
+            for (final WeekCall c in calledWeeks)
+              <String, Object?>{
+                'weekStart': _dayText(c.weekStart),
+                'madeAtUtc': c.madeAt.toUtc().toIso8601String(),
+                'items': <Object?>[
+                  for (final CallItem i in c.items) i.toJson(),
+                ],
+              },
+          ],
+        ),
+        await record(
+          LetterFile.name,
+          'LetterFile.save; parsed is load() (SavedLetter.fromJson), '
+          'times as milliseconds since the epoch',
+          <Object?>[for (final SavedLetter l in saved) l.toJson()],
+        ),
+      ],
+    );
+  } finally {
+    await root.delete(recursive: true);
+  }
+}
+
+String _dayText(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
 Future<void> _write(String name, Map<String, Object?> vectors) async {
   final File file = File('$_dir/$name.json');
   await file.parent.create(recursive: true);
@@ -1406,5 +1555,6 @@ void main() {
     await _write('09-backup-files', await backupFiles());
     await _write('10-envelope-numbers', await envelopeNumbers());
     await _write('11-days-and-measures', daysAndMeasures());
+    await _write('12-device-files', await deviceFiles());
   }, skip: _dir.isEmpty ? 'Set --dart-define=KNOWN_ANSWERS_DIR' : false);
 }
