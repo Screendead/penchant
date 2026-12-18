@@ -1016,10 +1016,10 @@ Map<String, Object?> liveFromWatch() {
 
 final Map<String, Map<String, Object?> Function()> sets =
     <String, Map<String, Object?> Function()>{
-      '23-app-group-snapshots': appGroupSnapshots,
-      '24-log-queue': logQueue,
-      '25-live-to-watch': liveToWatch,
-      '26-live-from-watch': liveFromWatch,
+      '24-app-group-snapshots': appGroupSnapshots,
+      '25-log-queue': logQueue,
+      '26-live-to-watch': liveToWatch,
+      '27-live-from-watch': liveFromWatch,
     };
 
 void main() {

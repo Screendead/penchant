@@ -21,6 +21,7 @@ import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/household/household_lifecycle.dart'
     show HouseholdBackup;
 
+import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
 import 'known_answers_test.dart' as generator;
 import 'known_answers_training_test.dart' as training;
@@ -53,6 +54,7 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in wire.sets.entries)
         e.key: () async => e.value(),
+      ...parser.sets,
     };
 
 // Hands Sealer the recorded nonce in place of its random one.
