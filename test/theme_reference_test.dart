@@ -446,7 +446,7 @@ void main() {
                 of: find.byWidgetPredicate(
                   (Widget w) => w is PlaceBar || w is PlaceRail,
                 ),
-                matching: find.text(TrainPlace.food.label),
+                matching: _labelled(TrainPlace.food.label),
               ),
             );
             await tester.pump();
