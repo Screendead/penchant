@@ -1,0 +1,685 @@
+{
+  "generator": "test/known_answers_wire_test.dart",
+  "zone": "Europe/London in January (UTC+0), so no case crosses a daylight-saving change; days are yyyy-MM-dd, local times yyyy-MM-ddTHH:mm, instants UTC epoch milliseconds",
+  "pins": "What the app reads from the live channel about the Watch (liveEventFrom): ios/Runner/LiveWorkoutChannel.swift forwards the Watch's LiveMessage kinds v, c, stop and e as plain maps, and makes s from its own state and fail from the Watch's f (why health becomes watchHealth, anything else watchFailed) or from its own time-out. The Watch's m never reaches Dart. Times are seconds since the epoch. A kind or value the app cannot read gives null; unknown keys are ignored.",
+  "cases": [
+    {
+      "name": "not a map",
+      "input": [
+        "s"
+      ],
+      "event": null
+    },
+    {
+      "name": "no kind",
+      "input": {
+        "st": "running"
+      },
+      "event": null
+    },
+    {
+      "name": "an unknown kind",
+      "input": {
+        "t": "zz",
+        "st": "running"
+      },
+      "event": null
+    },
+    {
+      "name": "the Watch's mark is not for Dart",
+      "input": {
+        "t": "m",
+        "s": "4.0",
+        "w": "soon"
+      },
+      "event": null
+    },
+    {
+      "name": "state, started on the watch, with unknown keys",
+      "input": {
+        "t": "s",
+        "st": "running",
+        "id": "session-1",
+        "t0": 1768903200.5,
+        "by": "watch",
+        "linked": true,
+        "future": {
+          "x": 1
+        }
+      },
+      "event": {
+        "state": "running",
+        "sessionId": "session-1",
+        "startedAtMs": 1768903200500,
+        "startedOnWatch": true,
+        "linked": true,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "state with an unknown state, by, linked and t0 0",
+      "input": {
+        "t": "s",
+        "st": "sleeping",
+        "by": "tv",
+        "linked": "yes",
+        "t0": 0
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "state with a 128-character id",
+      "input": {
+        "t": "s",
+        "st": "paused",
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "event": {
+        "state": "paused",
+        "sessionId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "state with a 129-character id",
+      "input": {
+        "t": "s",
+        "st": "paused",
+        "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      },
+      "event": {
+        "state": "paused",
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "state with an empty id",
+      "input": {
+        "t": "s",
+        "st": "ended",
+        "id": ""
+      },
+      "event": {
+        "state": "ended",
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "vitals at 29 bpm",
+      "input": {
+        "t": "v",
+        "bpm": 29,
+        "at": 1768903200.5
+      },
+      "event": null
+    },
+    {
+      "name": "vitals at 30 bpm",
+      "input": {
+        "t": "v",
+        "bpm": 30,
+        "at": 1768903200.5
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": {
+          "atMs": 1768903200500,
+          "bpm": 30,
+          "kcal": null
+        },
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "vitals at 240 bpm with energy",
+      "input": {
+        "t": "v",
+        "bpm": 240,
+        "at": 1768903200.5,
+        "kcal": 12.5
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": {
+          "atMs": 1768903200500,
+          "bpm": 240,
+          "kcal": 12.5
+        },
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "vitals at 241 bpm",
+      "input": {
+        "t": "v",
+        "bpm": 241,
+        "at": 1768903200.5
+      },
+      "event": null
+    },
+    {
+      "name": "vitals at 120.6 bpm rounds",
+      "input": {
+        "t": "v",
+        "bpm": 120.6,
+        "at": 1768903200.5
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": {
+          "atMs": 1768903200500,
+          "bpm": 121,
+          "kcal": null
+        },
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "vitals with negative energy",
+      "input": {
+        "t": "v",
+        "bpm": 100,
+        "at": 1768903200.5,
+        "kcal": -1
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": {
+          "atMs": 1768903200500,
+          "bpm": 100,
+          "kcal": null
+        },
+        "command": null,
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "vitals with no time",
+      "input": {
+        "t": "v",
+        "bpm": 100
+      },
+      "event": null
+    },
+    {
+      "name": "vitals at time 0",
+      "input": {
+        "t": "v",
+        "bpm": 100,
+        "at": 0
+      },
+      "event": null
+    },
+    {
+      "name": "vitals with bpm as text",
+      "input": {
+        "t": "v",
+        "bpm": "100",
+        "at": 1768903200.5
+      },
+      "event": null
+    },
+    {
+      "name": "command pause",
+      "input": {
+        "t": "c",
+        "c": "pause",
+        "at": 1768903200.5,
+        "id": "session-1"
+      },
+      "event": {
+        "state": null,
+        "sessionId": "session-1",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "pause",
+          "sessionId": null,
+          "bpm": null,
+          "atMs": 1768903200500
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "command resume",
+      "input": {
+        "t": "c",
+        "c": "resume",
+        "at": 1768903200.5,
+        "id": "session-1"
+      },
+      "event": {
+        "state": null,
+        "sessionId": "session-1",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "resume",
+          "sessionId": null,
+          "bpm": null,
+          "atMs": 1768903200500
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "command done",
+      "input": {
+        "t": "c",
+        "c": "done",
+        "at": 1768903200.5,
+        "id": "session-1"
+      },
+      "event": {
+        "state": null,
+        "sessionId": "session-1",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "done",
+          "sessionId": null,
+          "bpm": null,
+          "atMs": 1768903200500
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "command next",
+      "input": {
+        "t": "c",
+        "c": "next",
+        "at": 1768903200.5,
+        "id": "session-1"
+      },
+      "event": {
+        "state": null,
+        "sessionId": "session-1",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "next",
+          "sessionId": null,
+          "bpm": null,
+          "atMs": 1768903200500
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "command end",
+      "input": {
+        "t": "c",
+        "c": "end",
+        "at": 1768903200.5,
+        "id": "session-1"
+      },
+      "event": {
+        "state": null,
+        "sessionId": "session-1",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "end",
+          "sessionId": null,
+          "bpm": null,
+          "atMs": 1768903200500
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "an unknown command",
+      "input": {
+        "t": "c",
+        "c": "skip",
+        "at": 1768903200.5
+      },
+      "event": null
+    },
+    {
+      "name": "a command with no time",
+      "input": {
+        "t": "c",
+        "c": "pause"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "pause",
+          "sessionId": null,
+          "bpm": null,
+          "atMs": null
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "stop at 181 bpm",
+      "input": {
+        "t": "stop",
+        "bpm": 181,
+        "at": 1768903200.5
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": {
+          "kind": "stopCeiling",
+          "sessionId": null,
+          "bpm": 181,
+          "atMs": 1768903200500
+        },
+        "summary": null,
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "stop at 241 bpm",
+      "input": {
+        "t": "stop",
+        "bpm": 241,
+        "at": 1768903200.5
+      },
+      "event": null
+    },
+    {
+      "name": "ended and saved",
+      "input": {
+        "t": "e",
+        "id": "session-1",
+        "save": true,
+        "secs": 1834.6,
+        "avg": 142,
+        "peak": 178,
+        "kcal": 301.25
+      },
+      "event": {
+        "state": "ended",
+        "sessionId": "session-1",
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": {
+          "sessionId": "session-1",
+          "saved": true,
+          "lengthSeconds": 1835,
+          "avgBpm": 142,
+          "peakBpm": 178,
+          "kcal": 301.25
+        },
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "ended with bad figures",
+      "input": {
+        "t": "e",
+        "save": "yes",
+        "secs": -5,
+        "avg": 10,
+        "peak": 300,
+        "kcal": -3
+      },
+      "event": {
+        "state": "ended",
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": {
+          "sessionId": null,
+          "saved": false,
+          "lengthSeconds": 0,
+          "avgBpm": null,
+          "peakBpm": null,
+          "kcal": null
+        },
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "ended with nothing",
+      "input": {
+        "t": "e"
+      },
+      "event": {
+        "state": "ended",
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": {
+          "sessionId": null,
+          "saved": false,
+          "lengthSeconds": 0,
+          "avgBpm": null,
+          "peakBpm": null,
+          "kcal": null
+        },
+        "failed": false,
+        "problem": null
+      }
+    },
+    {
+      "name": "failed: noAnswer",
+      "input": {
+        "t": "fail",
+        "why": "noAnswer"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": true,
+        "problem": "noAnswer"
+      }
+    },
+    {
+      "name": "failed: notLaunched",
+      "input": {
+        "t": "fail",
+        "why": "notLaunched"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": true,
+        "problem": "notLaunched"
+      }
+    },
+    {
+      "name": "failed: phoneHealth",
+      "input": {
+        "t": "fail",
+        "why": "phoneHealth"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": true,
+        "problem": "phoneHealth"
+      }
+    },
+    {
+      "name": "failed: watchHealth",
+      "input": {
+        "t": "fail",
+        "why": "watchHealth"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": true,
+        "problem": "watchHealth"
+      }
+    },
+    {
+      "name": "failed: watchFailed",
+      "input": {
+        "t": "fail",
+        "why": "watchFailed"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": true,
+        "problem": "watchFailed"
+      }
+    },
+    {
+      "name": "failed: other",
+      "input": {
+        "t": "fail",
+        "why": "other"
+      },
+      "event": {
+        "state": null,
+        "sessionId": null,
+        "startedAtMs": null,
+        "startedOnWatch": null,
+        "linked": null,
+        "sample": null,
+        "command": null,
+        "summary": null,
+        "failed": true,
+        "problem": null
+      }
+    }
+  ]
+}
