@@ -70,7 +70,9 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     without thinking blocks), recorded in `docs/rebuild/plan/build-order.md` (M0). The three that need hardware (the
     background key read, haptics, shader cost) run on Jack's iPhone in a throwaway probe app with its own bundle id, a
     few minutes per check, deleted after (Jack, 2026-12-18). After each probe session, check that Penchant is still
-    installed and opens; reinstall it if not (his note).
+    installed and opens; reinstall it if not (his note). On his phone the same night: shader cost yes, Screen Time records
+    reach the app yes; the locked key read, haptics and reply-ready background time wait on a re-run of the fixed
+    probe app, already installed (build-order.md M0, items 6-10).
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.

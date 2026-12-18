@@ -196,8 +196,20 @@ sees:* one page of seven results, each with a clip, and any design change a "no"
 4. Frozen `coachTalk` guard: the plan holds with three changes (`coach-brain.md` section 13).
 5. Conversation rebuilt between turns without thinking blocks: yes (`coach-brain.md` section 6).
 
-Waiting on Jack's probe-device call: the background key read after first unlock, haptics, and the shader cost of one
-Terminal and one Neon shader. Also not yet run: the "Your reply is ready" background-time probe (spine 3a, decision 7).
+On Jack's iPhone (2026-12-18, the probe app beside Penchant; code under `tools/probes/m0-hardware/` on `rebuild`):
+
+6. Shader cost at rest: yes. Terminal at 15 fps: 1.24 ms GPU a frame, 1.9% busy; Neon at 20 fps: 1.80 ms, 3.6%; even
+   at 60 fps both stay under 2.5 ms (14.5% and 13.2% busy). Thermal state nominal throughout, Low Power Mode off.
+7. Screen Time threshold records reach the app: yes. A DeviceActivityMonitor extension wrote each crossing (1, 5 and 15
+   minutes of the chosen app) to both an App Group file and App Group defaults, each on the minute. The system's
+   permission sheet took about a minute to appear. Whether Penchant uses Screen Time is a call for Jack.
+8. Background key read while locked: not answered. The first design needed a tap on a locked phone's notification,
+   which iOS does not allow without unlocking (notification previews default to "When Unlocked"). Redesigned to need
+   no tap: Start, lock, and a background task reads the AfterFirstUnlock key once a second; waits on a re-run.
+9. Haptics: not answered; the page stopped redrawing votes after the first (fixed, waits on a re-run).
+10. "Your reply is ready" background time: added to the probe app, waits on a run. In the Simulator a background task
+    got about 27 s: a 20 s reply notified, a 60 s reply did not. If the phone matches, long replies cannot notify
+    without iOS 26's `BGContinuedProcessingTask` (one more probe) or a server push.
 
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
 typed, "Start a new journal", the second-empty-account warning; the handover from the old app's keychain item; first
