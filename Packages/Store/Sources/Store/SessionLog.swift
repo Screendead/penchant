@@ -15,7 +15,7 @@ private let maxDartMs: Int64 = 8_640_000_000_000_000
 
 /// `readWrittenAt`: any int, negative included.
 func writtenAtMs(_ v: JSONValue?) -> Int64? {
-    guard case .int(let ms)? = v, abs(ms) <= maxDartMs else { return nil }
+    guard case .int(let ms)? = v, (-maxDartMs...maxDartMs).contains(ms) else { return nil }
     return ms
 }
 

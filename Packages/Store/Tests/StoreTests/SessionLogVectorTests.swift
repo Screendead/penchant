@@ -123,7 +123,9 @@ import Testing
         try check(#","tl":[0,0,5,"x",120,10,101,20,7]"#, #","tl":[0,0,101,20]"#)
         // Note: kept untrimmed unless blank in Dart's trim.
         try check(#","note":" hi ","zone":" ""#, #","note":" hi ","zone":" ""#)
-        try check(#","note":" ﻿""#, "")
+        try check(#","note":"\u00a0\ufeff""#, "")
+        // An instant outside Dart's DateTime range reads as absent, the lowest Int64 included.
+        try check(#","loggedAt":-9223372036854775808,"t0":8640000000000001"#, "")
     }
 
     @Test func ledgerEntryNormalisesItsRef() throws {
