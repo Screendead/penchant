@@ -57,11 +57,18 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 that break on the phones, and installs, only.** Start no item below except 0a to 0c, 1 and 9, and no `tech-debt/`
 work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
-0a. **Known-answer vectors** [local], a PR to `master`: the Dart generators in `tools/rebuild/` and the twelve sets
-    under `fixtures/` (`docs/rebuild/plan/data-sync-and-sealing.md` section 6). The first PR of the rebuild.
-0b. **The `rebuild` branch skeleton and CI** [local]: Flutter code deleted, the Swift packages and the three thin
-    targets at the root, `swift-checks.yml`, `swift-after-merge.yml` and `swift-calibration.yml`, a `CLAUDE.md` for
-    the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
+0a. **Known-answer vectors** [done 2026-12-18]: 27 files under `fixtures/known-answers/` (about 1,400 cases),
+    made by the real Dart (generators in `test/known_answers_*.dart`, skipped unless `KNOWN_ANSWERS_DIR` is set;
+    `test/known_answers_reverse_test.dart` checks every file in CI). Not pinned yet: statistics beyond the figures,
+    the heavy-day test, Call it scores, chapters; populated nested training-session parts (README "Not here yet").
+0b. **`rebuild`: skeleton and M1's logic** [done 2026-12-18, all merged, CI green]: Flutter deleted, XcodeGen at the
+    root, `swift.yml` and the optional `store-emulators.yml`. Store (sealing, keys, recovery text, backup, every
+    reader to the vectors, the Firestore layer with outbox, auth, key handover, sign-out, Start a new journal),
+    Actions inside the Store package (only it writes; M1's actions with undo; `fixtures/actions/`), ActionsFirebase
+    (the journal glue, emulator-tested under master's rules), Engine (days, figures, usualByNow, the training
+    engine, the Needs engine and status line), CoachPhone (entry checks and the words parser), Wire (Watch and
+    App Group models), Kit (tokens for Paper, Terminal, Neon). No screens yet: they start after Jack's morning
+    page. Next: M1's screens (sign-in, first run, Today, the Log flow, a habit's page) to the prototype.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
