@@ -16,7 +16,36 @@ public protocol Journal: Sendable {
     func apply(_ write: DocumentWrite, action: String) async throws
 }
 
+/// The coach state as stored: the envelope's plaintext, kept whole so a rewrite keeps keys this build does not
+/// know, and the `rev` it was read at.
+public struct CoachStateCopy: Equatable, Sendable {
+    public let plaintext: Data
+    public let rev: Int64
+    public init(plaintext: Data, rev: Int64) {
+        self.plaintext = plaintext
+        self.rev = rev
+    }
+    public var state: CoachState { CoachState.decode(plaintext) }
+}
+
+public enum CoachStateWriteError: Error, Equatable, Sendable {
+    /// Another device wrote first: read again and re-apply.
+    case stale
+    /// This journal cannot write the coach state yet.
+    case unavailable
+}
+
 extension Journal {
+    /// The person's `coachState` document; nil when none exists. Saved foods, the intake answers, the coach's
+    /// weeks, the ledger and medals all live inside it.
+    public func coachState() async throws -> CoachStateCopy? { nil }
+
+    /// Writes `write` (from `Writes.coachState`) only while the stored `rev` is still `basedOn` (nil: no document
+    /// yet), and returns once that is durable on this device. Throws `CoachStateWriteError.stale` otherwise.
+    public func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        throw CoachStateWriteError.unavailable
+    }
+
     func habit(id: String) async throws -> Habit? { try await habits().first { $0.id == id } }
 }
 
@@ -46,7 +75,8 @@ enum Fingerprint {
         case .activities: try await journal.entry(id: ref.id).map(of)
         case .dayNotes: try await journal.dayNote(id: ref.id).map(of)
         case .keys: nil
-        case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates:
+        case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates, .meals, .trainingProfiles,
+            .coachState, .coachThread:
             try await journal.record(ref.collection, id: ref.id).map(of)
         }
     }

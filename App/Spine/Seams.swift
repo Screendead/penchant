@@ -197,6 +197,9 @@ struct Services: Sendable {
     /// The coach's callables. The default plays a script: previews, renders and tests never reach Claude.
     var coach: any CoachTransport = ScriptedCoachTransport()
     var reach: any Reaching = FixedReach()
+    var workouts: any WorkoutRunning = PreviewWorkouts()
+    var watchWorkouts: any WatchWorkoutLinking = PreviewWatchWorkouts()
+    var screenTime: any ScreenTimeWatching = PreviewScreenTime()
 
     static let preview = Services(
         notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())
@@ -206,6 +209,8 @@ extension View {
     func services(_ s: Services) -> some View {
         environment(\.notifier, s.notifier).environment(\.dictation, s.dictation).environment(\.labelReader, s.labelReader)
             .environment(\.health, s.health).environment(\.watchLink, s.watch)
+            .environment(\.workouts, s.workouts).environment(\.watchWorkouts, s.watchWorkouts)
+            .environment(\.screenTime, s.screenTime)
     }
 }
 

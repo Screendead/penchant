@@ -12,8 +12,11 @@ public enum Catalogue {
             MoodNew.self, MoodEdit.self, MoodDelete.self,
             WeightLog.self, WorkoutLog.self,
             UndoAction.self,
-        ]
+        ] + areas.flatMap(\.actions)
     }
+
+    /// The switch build's actions, each list in its owner's file so no two owners edit this one.
+    static var areas: [ActionArea] { [.meals, .foods, .nutrition, .training, .plan, .sessions, .thread, .screenTime] }
 
     public static func action(_ id: ActionID) -> (any Action.Type)? { all.first { $0.id == id } }
 
@@ -46,7 +49,9 @@ public enum Catalogue {
     // MARK: Refused writes
 
     /// What each action's write was, for the line that says a write the server refused.
-    static let what: [ActionID: String] = [
+    static var what: [ActionID: String] { core.merging(areas.flatMap(\.what)) { a, _ in a } }
+
+    static let core: [ActionID: String] = [
         HabitCreate.id: "A new habit",
         HabitEdit.id: "A change to a habit",
         HabitArchive.id: "Archiving a habit",
@@ -109,4 +114,15 @@ public struct ActionInfo: Sendable {
 extension Catalogue {
     public static var infos: [ActionInfo] { all.map { ActionInfo($0) } }
     public static func info(_ id: ActionID) -> ActionInfo? { infos.first { $0.id == id } }
+}
+
+/// One owner's actions and the words for a refused write of each. `what` pairs an action id with "A meal",
+/// "A change to a saved food".
+public struct ActionArea: Sendable {
+    public var actions: [any Action.Type]
+    public var what: [(ActionID, String)]
+    public init(actions: [any Action.Type] = [], what: [(ActionID, String)] = []) {
+        self.actions = actions
+        self.what = what
+    }
 }

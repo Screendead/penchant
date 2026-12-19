@@ -57,11 +57,14 @@ targets:
         com.apple.security.application-groups: [group.com.screendead.penchant]
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
+        com.apple.developer.family-controls: true
     settings:
       base:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
         INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads the Health data you connect to find patterns in your days and plan your training.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health.
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -90,6 +93,33 @@ targets:
       - package: Wire
       - target: PenchantWidgets
       - target: PenchantWatch
+      - target: PenchantScreenTime
+  # Woken by the system as each Screen Time step is passed; it writes the step to the App Group and holds no key.
+  PenchantScreenTime:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ScreenTime
+    entitlements:
+      path: ScreenTime/PenchantScreenTime.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.screendead.penchant]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.screentime
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: ScreenTime/Info.plist
+      properties:
+        CFBundleDisplayName: Penchant
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ScreenMonitor
+    dependencies:
+      - package: Wire
   PenchantWidgets:
     type: app-extension
     platform: iOS
@@ -138,10 +168,14 @@ targets:
       path: Watch/PenchantWatch.entitlements
       properties:
         com.apple.security.application-groups: [group.com.screendead.penchant]
+        com.apple.developer.healthkit: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.watchkitapp
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_WKBackgroundModes: workout-processing
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads your heart rate during a session to keep it in range.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health.
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.screendead.penchant
         INFOPLIST_KEY_WKApplication: YES

@@ -2,9 +2,19 @@ import Observation
 import Store
 import SwiftUI
 
-/// The bar's two places. History joins at M5.
-enum Place: Hashable, Sendable {
-    case coach, today
+/// The bar's places. Training and Food show only for people who chose them (`JournalModel.chosen`). History joins
+/// at M5.
+enum Place: String, Hashable, Sendable {
+    case coach, today, training, food
+
+    var name: String {
+        switch self {
+        case .coach: "Coach"
+        case .today: "Today"
+        case .training: "Training"
+        case .food: "Food"
+        }
+    }
 }
 
 /// A page pushed inside the place shown; the bar stays.
@@ -20,6 +30,22 @@ enum Route: Hashable {
     case settingsLeaves
     case settingsData
     case settingsAbout
+    /// Settings › Privacy › Screen Time.
+    case settingsScreenTime
+    /// This week, next week and what the plan builds to.
+    case trainingPlan
+    case trainingProgress
+    case trainingSettings
+    /// "About you": what the person has told the coach, by section.
+    case trainingAbout
+    /// One logged session: its sets, its heart rate, Edit and Delete.
+    case sessionLog(id: String)
+    /// One day's meals, energy and protein against the aim.
+    case foodDay(DayKey)
+    /// Saved foods.
+    case foods
+    /// The protein aim and the guide's other items, with Why.
+    case nutritionGoals
 }
 
 /// What a label read is for: where its values go when the flow ends.
@@ -31,6 +57,10 @@ enum LabelTarget: Hashable, Sendable {
     case habitStrength(habitID: String?)
     /// From the amount flow's More, for one entry of `habitID` on `day`.
     case amount(habitID: String, day: DayKey)
+    /// From the meal flow's first page: the food read becomes an item of the meal being logged on `day`.
+    case meal(day: DayKey)
+    /// From Foods' "Add from a label": the read becomes a saved food.
+    case food
 }
 
 /// A task that takes the whole window.
@@ -64,6 +94,24 @@ enum FlowRoute: Hashable, Identifiable {
     case consent
     /// Suggested merges of the person's own tags, one decision a page.
     case tagTidy
+    /// What, how much, check and save, for a meal on `day`.
+    case meal(day: DayKey)
+    case mealEdit(id: String)
+    /// A saved food by hand; nil makes a new one.
+    case foodEdit(id: String?)
+    /// The six answers the nutrition goals need, one a page.
+    case foodAnswers
+    /// What for, where and with what, when, where you are starting from.
+    case trainingSetup
+    case startWeek
+    /// A session before it starts: its steps, "last time", Start. `ref` is a `SessionRef`'s text.
+    case sessionPreview(ref: String)
+    /// The running session. It only shows `SessionHost.run`; closing it ends nothing.
+    case player
+    case sessionFeedback(logID: String)
+    case morningCheck(logID: String)
+    /// The Family Controls ask, then the app and category picker.
+    case screenTimeSetup
 
     var id: Self { self }
 }

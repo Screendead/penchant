@@ -257,7 +257,7 @@ struct LabelFlow: View {
                 }
             }
             return FlowAction("Next", enabled: !saving) { step = .pick }
-        case .habitStrength:
+        case .habitStrength, .meal, .food:
             return FlowAction("Save", enabled: ready) { done?(result) }
         case .amount:
             let figure: String? =
@@ -274,6 +274,7 @@ struct LabelFlow: View {
         switch target {
         case .log: matched
         case .habitStrength(let id): id.flatMap { journal.habit($0) }
+        case .meal, .food: nil
         case .amount(let id, _): journal.habit(id)
         }
     }

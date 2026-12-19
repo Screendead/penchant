@@ -242,11 +242,39 @@ package enum Writes {
     static func sealedRecord(_ content: JSONObject, _ c: StoreCollection, _ id: String, _ sealer: Sealer)
         throws(WriteRefusal) -> WriteValue
     {
-        guard c.fileEnvelope else { return try sealed(content, c, id, sealer) }
-        let envelope = sealer.sealFile(JSON.encode(content), context: SealContext.document(c.rawValue, id))
-        // The rules cap a weigh-in at one 4 KiB bucket.
-        guard envelope.count <= 4096 + 29 else { throw .tooLarge }
+        guard let cap = c.fileCap else { return try sealed(content, c, id, sealer) }
+        return try sealedFile(JSON.encode(content), c, id, cap: cap, sealer)
+    }
+
+    static func sealedFile(_ plaintext: Data, _ c: StoreCollection, _ id: String, cap: Int, _ sealer: Sealer)
+        throws(WriteRefusal) -> WriteValue
+    {
+        let envelope = sealer.sealFile(plaintext, context: SealContext.document(c.rawValue, id))
+        guard envelope.count <= cap + 29 else { throw .tooLarge }
         return .value(.bytes(envelope))
+    }
+
+    // MARK: The coach state
+
+    /// `coachState/{uid}` written whole from `plaintext` (`CoachState.encode` or `.rewrite`). `rev` is the stored
+    /// one plus 1, or 1 for the first write; the rules refuse any other, so this goes only through
+    /// `Journal.applyCoachState`.
+    package static func coachState(uid: String, plaintext: Data, rev: Int64, createdAt: Date, sealer: Sealer)
+        throws(WriteRefusal) -> DocumentWrite
+    {
+        let envelope = try sealedFile(plaintext, .coachState, uid, cap: StoreCollection.coachState.fileCap!, sealer)
+        guard rev > 1 else {
+            let at = Timestamp(date: createdAt)
+            return DocumentWrite(
+                collection: .coachState, id: uid, op: .create,
+                fields: [
+                    ("sealed", envelope), ("ownerID", .value(.string(uid))),
+                    ("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds))),
+                    ("rev", .value(.int(1))),
+                ])
+        }
+        return DocumentWrite(
+            collection: .coachState, id: uid, op: .update, fields: [("sealed", envelope), ("rev", .value(.int(rev)))])
     }
 
     // MARK: Deletes and the key record

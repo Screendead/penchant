@@ -18,18 +18,21 @@ enum AppGuide {
     /// One route of each kind, so the exhaustive switches below cover every case.
     static var routes: [Route] {
         [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
-            .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout]
+            .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout] + SwitchGuide.routes
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
         [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .habitNew, .habitEdit(id: ""),
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
-            .label(.log(day: today)), .backup, .restore, .consent, .tagTidy]
+            .label(.log(day: today)), .backup, .restore, .consent, .tagTidy] + SwitchGuide.flows(today: today)
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
         switch route {
+        case .settingsScreenTime, .trainingPlan, .trainingProgress, .trainingSettings, .trainingAbout, .sessionLog,
+            .foodDay, .foods, .nutritionGoals:
+            SwitchGuide.entry(route)
         case .habit:
             // A habit's page needs a habit; the guide points at Today, where each one opens.
             GuideEntry(
@@ -78,6 +81,9 @@ enum AppGuide {
 
     static func entry(_ flow: FlowRoute) -> GuideEntry? {
         switch flow {
+        case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
+            .sessionFeedback, .morningCheck, .screenTimeSetup:
+            SwitchGuide.entry(flow)
         case .log:
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
@@ -239,6 +245,8 @@ enum AppGuide {
         switch target {
         case .place(.today): "today"
         case .place(.coach): "coach"
+        case .place(.training): "training"
+        case .place(.food): "food"
         case .route(let route): wireRoute(route)
         case .flow(let flow): wireRoute(flow)
         case .day: nil
@@ -257,6 +265,15 @@ enum AppGuide {
         case .settingsLeaves: "settings.leaves"
         case .settingsData: "settings.data"
         case .settingsAbout: "settings.about"
+        case .settingsScreenTime: "settings.screenTime"
+        case .trainingPlan: "training.plan"
+        case .trainingProgress: "training.progress"
+        case .trainingSettings: "training.settings"
+        case .trainingAbout: "training.about"
+        case .sessionLog: "session.log"
+        case .foodDay: "food.day"
+        case .foods: "foods"
+        case .nutritionGoals: "food.goals"
         }
     }
 
@@ -265,6 +282,12 @@ enum AppGuide {
         case .log: "log"
         case .consent: "consent"
         case .tagTidy: "tagTidy"
+        case .meal: "log.meal"
+        case .trainingSetup: "training.setup"
+        case .player: "session.player"
+        case .screenTimeSetup: "screenTime.setup"
+        case .foodAnswers: "food.answers"
+        case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck: nil
         case .logHabit, .entryEdit, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:
             nil

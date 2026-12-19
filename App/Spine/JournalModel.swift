@@ -67,6 +67,8 @@ struct Flash: Equatable {
     /// Whether one entry's amount is far above the habit's usual, for `entry.log`'s confirm. Set by whoever owns the
     /// usual single entry; until then nothing is far above.
     @ObservationIgnored var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool = { _, _ in false }
+    /// The `coachThread` messages of the last `windowDays` and their paging, for the stored conversation's owner.
+    func thread(from: Date) -> AsyncStream<Snapshot<SealedRecord>> { source.records(.coachThread, from: from) }
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
@@ -128,10 +130,10 @@ struct Flash: Equatable {
             })
         listen()
         let from = days.start(of: windowStart)
-        for collection in StoreCollection.allCases where collection.bornSealed {
+        for collection in StoreCollection.allCases where collection.listened {
             tasks.append(
                 Task { [weak self] in
-                    for await snapshot in source.records(collection, from: from) {
+                    for await snapshot in source.records(collection, from: collection.perPerson ? .distantPast : from) {
                         guard let self else { return }
                         self.records[collection] = snapshot.rows
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
@@ -142,7 +144,7 @@ struct Flash: Equatable {
 
     /// Returns once every born-sealed collection has reported once. Screens never wait on it; seeds and tests do.
     func recordsLoaded() async {
-        for collection in StoreCollection.allCases where collection.bornSealed && records[collection] == nil {
+        for collection in StoreCollection.allCases where collection.listened && records[collection] == nil {
             await withCheckedContinuation { recordWaiters[collection, default: []].append($0) }
         }
     }
