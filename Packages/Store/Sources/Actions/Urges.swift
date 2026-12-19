@@ -16,7 +16,7 @@ public enum UrgeLog: Action {
     }
 
     /// The strength scale in words, 1 first: the flow's rows and the receipt say the same.
-    public static let strengthWords = ["Faint", "Mild", "Strong", "Very strong", "Overwhelming"]
+    public static let strengthWords = ["Faint", "Mild", "Strong", "Very strong", "Strongest"]
 
     /// "very strong"; nil off the scale.
     public static func strengthWord(_ level: Int64) -> String? {
@@ -54,10 +54,8 @@ public enum UrgeLog: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        let strength = strengthWord(i.level) ?? "\(i.level) of 5"
-        let article = strength.first.map { "aeiou".contains($0) } == true ? "an" : "a"
-        return "Logged \(article) \(strength) urge for \(Wording.name(try await journal.habit(id: i.habitId)))"
-            + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+        "Logged an urge for \(Wording.name(try await journal.habit(id: i.habitId))), "
+            + (strengthWord(i.level) ?? "\(i.level) of 5") + "," + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
     }
 
     public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "urge") }

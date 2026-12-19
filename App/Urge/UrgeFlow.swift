@@ -15,6 +15,8 @@ struct UrgeFlow: View {
     @State private var chosen: String?
     @State private var urgeID: String?
     @State private var saving = false
+    /// Whether the saved urge has arrived from the store; it can lag the write by a moment.
+    @State private var seen = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings
@@ -43,9 +45,11 @@ struct UrgeFlow: View {
             }
         }
         .changes(on: step)
-        .onChange(of: urge == nil) { _, gone in
+        .onChange(of: urge != nil, initial: true) { _, here in
+            if here { return seen = true }
             // Undo on the bar took the urge back: ask its strength again.
-            guard gone, step == .outcome else { return }
+            guard seen, step == .outcome else { return }
+            seen = false
             urgeID = nil
             step = .strength
         }
@@ -92,15 +96,15 @@ struct UrgeFlow: View {
     }
 
     @ViewBuilder private var outcomePage: some View {
-        if let urge {
+        if let id = urgeID, let habit = urge?.viceID ?? chosen, urge != nil || !seen {
             FlowPage(
                 "Did it pass?", page: offset + 1, of: pages, leave: FlowAction("Done") { navigator.endFlow() },
-                secondary: settings.isOn(.stillThereReminders) && urge.content.outcome == nil
-                    ? FlowAction("Ask me in 15 minutes", enabled: !saving) { Task { await askLater(urge) } } : nil
+                secondary: settings.isOn(.stillThereReminders)
+                    ? FlowAction("Ask me in 15 minutes", enabled: !saving) { Task { await askLater(id) } } : nil
             ) {
                 VStack(alignment: .leading, spacing: Space.xxl) {
-                    OutcomeRows(enabled: !saving) { outcome in Task { await resolve(urge, outcome) } }
-                    Text(UrgeWords.week(of: urge.viceID, in: journal))
+                    OutcomeRows(enabled: !saving) { outcome in Task { await resolve(id, habit, outcome) } }
+                    Text(UrgeWords.week(of: habit, in: journal))
                         .type(TypeScale.body, .muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -123,21 +127,21 @@ struct UrgeFlow: View {
         step = .outcome
     }
 
-    private func resolve(_ urge: Urge, _ outcome: UrgeOutcome) async {
+    private func resolve(_ id: String, _ habit: String, _ outcome: UrgeOutcome) async {
         saving = true
         defer { saving = false }
-        guard await UrgeWords.resolve(urge, outcome, journal: journal, notifier: notifier) else { return }
+        guard await UrgeWords.resolve(id, outcome, journal: journal, notifier: notifier) else { return }
         if outcome == .hadOne {
-            navigator.start(.logHabit(id: urge.viceID, day: journal.today))
+            navigator.start(.logHabit(id: habit, day: journal.today))
         } else {
             navigator.endFlow()
         }
     }
 
-    private func askLater(_ urge: Urge) async {
+    private func askLater(_ id: String) async {
         saving = true
         defer { saving = false }
-        journal.urgeFollowUps.insert(urge.id)
+        journal.urgeFollowUps.insert(id)
         var allowed = false
         switch await notifier.permission() {
         case .allowed: allowed = true
@@ -145,7 +149,7 @@ struct UrgeFlow: View {
         case .denied: break
         }
         // Refused notifications still leave the follow-up: the Needs ask it in the app.
-        if allowed { await notifier.schedule(UrgeWords.notification(for: urge, in: journal)) }
+        if allowed { await notifier.schedule(UrgeWords.notification(for: id, at: urge?.createdAt.date, in: journal)) }
         navigator.endFlow()
     }
 }
@@ -182,7 +186,7 @@ struct StillThereFlow: View {
     private func resolve(_ urge: Urge, _ outcome: UrgeOutcome) async {
         saving = true
         defer { saving = false }
-        guard await UrgeWords.resolve(urge, outcome, journal: journal, notifier: notifier) else { return }
+        guard await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier) else { return }
         if outcome == .hadOne {
             navigator.start(.logHabit(id: urge.viceID, day: journal.today))
         } else {
@@ -257,21 +261,22 @@ private struct OutcomeRows: View {
     }
 
     /// Names neither the habit nor the strength: it shows on the Lock Screen.
-    static func notification(for urge: Urge, in journal: JournalModel) -> PlannedNotification {
-        PlannedNotification(
-            id: urge.id, kind: .stillThere, fireAt: journal.clock().addingTimeInterval(15 * 60),
-            title: "Still there?", body: "The urge from \(journal.timeWords(urge.createdAt.date)).")
+    static func notification(for urgeID: String, at: Date?, in journal: JournalModel) -> PlannedNotification {
+        let now = journal.clock()
+        return PlannedNotification(
+            id: urgeID, kind: .stillThere, fireAt: now.addingTimeInterval(15 * 60),
+            title: "Still there?", body: "The urge from \(journal.timeWords(at ?? now)).")
     }
 
     /// Saves the outcome and drops the urge's pending "Still there?". False when nothing was saved.
-    static func resolve(_ urge: Urge, _ outcome: UrgeOutcome, journal: JournalModel, notifier: any Notifying) async
-        -> Bool
+    static func resolve(_ urgeID: String, _ outcome: UrgeOutcome, journal: JournalModel, notifier: any Notifying)
+        async -> Bool
     {
-        guard let receipt = await journal.run(UrgeResolve.self, .init(urgeId: urge.id, outcome: outcome)),
+        guard let receipt = await journal.run(UrgeResolve.self, .init(urgeId: urgeID, outcome: outcome)),
             receipt.outcome == .applied
         else { return false }
-        journal.urgeFollowUps.remove(urge.id)
-        await notifier.cancel(ids: [urge.id])
+        journal.urgeFollowUps.remove(urgeID)
+        await notifier.cancel(ids: [urgeID])
         return true
     }
 }
