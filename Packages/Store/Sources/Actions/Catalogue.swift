@@ -83,6 +83,7 @@ public enum Catalogue {
         case .refusedByServer: return "\(what) wasn't saved: the server refused it. Try it again."
         case .missing: return "\(what) wasn't saved: what it changed was already gone from the server."
         case .notLanded: return "\(what) didn't reach the server while Penchant was closed. Try it again."
+        case .conflict: return "\(what) wasn't saved: it changed on another device first. Try it again."
         }
     }
 

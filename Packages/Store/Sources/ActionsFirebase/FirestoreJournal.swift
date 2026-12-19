@@ -25,4 +25,18 @@ public struct FirestoreJournal: Journal {
     public func apply(_ write: DocumentWrite, action: String) async throws {
         try await store.apply(write, action: action)
     }
+
+    public func coachState() async throws -> CoachStateCopy? {
+        try await store.coachState().map { CoachStateCopy(plaintext: $0.plaintext, rev: $0.rev) }
+    }
+
+    /// Returns once the write is on the server or, offline, once its intent is durable here; a waiting intent
+    /// that later meets another device's write becomes a refusal on `sync()`.
+    public func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        switch try await store.applyCoachState(write, basedOn: rev, action: action) {
+        case .landed, .waiting: return
+        case .stale: throw CoachStateWriteError.stale
+        case .refused: throw WriteRefusal.badShape
+        }
+    }
 }

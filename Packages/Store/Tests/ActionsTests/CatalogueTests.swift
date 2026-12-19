@@ -17,7 +17,7 @@ enum ActionFixtures {
 }
 
 extension Store.RefusalCode {
-    static let every: [Store.RefusalCode] = [.refusedByServer, .missing, .notLanded]
+    static let every: [Store.RefusalCode] = [.refusedByServer, .missing, .notLanded, .conflict]
 }
 
 // MARK: The registry
