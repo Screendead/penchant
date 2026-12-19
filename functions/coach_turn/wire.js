@@ -5,7 +5,12 @@
 
 const AREAS = ['habits', 'food', 'training', 'mood', 'notes', 'health', 'calendar', 'findings'];
 const ABILITIES = ['talk', 'log', 'ask', 'notes', 'tags', 'names'];
-const TRIGGERS = ['message', 'note', 'retry', 'notWhatIMeant', 'olderNotes', 'tidyTags', 'habitNames'];
+const TRIGGERS = [
+  'message', 'note', 'retry', 'notWhatIMeant', 'olderNotes', 'tidyTags', 'habitNames', 'breach', 'weekStart', 'intakeDone',
+];
+// Turns with no text that talk's train variant answers.
+const TRAIN_TRIGGERS = ['breach', 'weekStart', 'intakeDone'];
+const VARIANTS = ['general', 'food', 'train'];
 // The phone has words for these and no others.
 const REASONS = [
   'ok', 'clarify', 'stopped', 'unverified', 'guest', 'noConsent', 'areaMissing', 'offline', 'timeout', 'busy',
@@ -19,8 +24,9 @@ const CAPS_FAMILY = 'coach1';
 // Each part a phone may attach, and the consent area it draws on.
 const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
-  meals: 'food', kitchen: 'food', household: 'food',
-  health: 'health', body: 'health',
+  ledger: 'training', medals: 'training',
+  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', labelPhoto: 'food',
+  health: 'health', body: 'health', breach: 'health',
   habits: 'habits', habit: 'habits', log: 'habits',
   mood: 'mood',
   notes: 'notes', note: 'notes', labels: 'notes',
@@ -37,6 +43,10 @@ const MAX_TOOL_RESULTS = 8;
 // Parts, tool outputs and carry together, as JSON characters.
 const MAX_PAYLOAD_CHARS = 400000;
 const MAX_CARRY_CHARS = 300000;
+// A label photo as base64 JPEG; the carry holds it as words, so only round 0 carries it.
+const MAX_PHOTO_CHARS = 200000;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const BREACH_KINDS = ['hr_high', 'hr_low', 'hr_stop', 'kg_high', 'kg_low', 'reps_high', 'reps_low'];
 
 const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const isStr = (v, max) => typeof v === 'string' && v.length <= max;
@@ -119,6 +129,10 @@ function validRequest(raw) {
   if (d.round === 0 && (d.carry !== null || toolResults.length > 0)) return null;
   if (d.trigger === 'habitNames' && d.ability !== null && d.ability !== 'names') return null;
   if ((d.ability === 'names' || d.trigger === 'habitNames') && !validHabitPart(d.parts)) return null;
+  if (TRAIN_TRIGGERS.includes(d.trigger) && d.ability !== 'talk') return null;
+  if ((d.trigger === 'breach') !== (d.parts.breach !== undefined)) return null;
+  if (d.parts.breach !== undefined && !validBreach(d.parts.breach)) return null;
+  if (d.parts.labelPhoto !== undefined && !validPhoto(d.parts.labelPhoto)) return null;
   if (d.ability === null && d.trigger !== 'habitNames' && (d.text == null || d.text.trim() === '')) return null;
   return {
     v: 1,
@@ -148,6 +162,17 @@ function validHabitPart(parts) {
   );
 }
 
+// parts.breach: {kind, step, value, bpm}, bpm null when no heart rate is read.
+function validBreach(b) {
+  if (!isObj(b) || !Object.keys(b).every((k) => ['kind', 'step', 'value', 'bpm'].includes(k))) return false;
+  const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+  return BREACH_KINDS.includes(b.kind) && isInt(b.step) && b.step >= 0 && b.step <= 200 && num(b.value, 0, 1000) &&
+    (b.bpm == null || num(b.bpm, 20, 260));
+}
+
+// parts.labelPhoto: one JPEG, base64.
+const validPhoto = (p) => typeof p === 'string' && p.length <= MAX_PHOTO_CHARS && p.startsWith('/9j/') && BASE64.test(p);
+
 // Every consent area this request carries content from.
 function areasCarried(req) {
   const areas = new Set();
@@ -167,7 +192,9 @@ module.exports = {
   PHONE_TOOLS,
   REASONS,
   STAGES,
+  TRAIN_TRIGGERS,
   TRIGGERS,
+  VARIANTS,
   areasCarried,
   validRequest,
 };

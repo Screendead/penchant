@@ -6,8 +6,11 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const entryReader = require('../entry_reader.js');
 
+const variants = require('./variants.js');
+
 const HAIKU = 'claude-haiku-5-5';
 const SONNET = 'claude-sonnet-5-5';
+const OPUS = 'claude-opus-5-5';
 
 // Every specialist prompt carries it (Jack, 2026-12-18).
 const TERSE = [
@@ -360,7 +363,80 @@ const SPECIALISTS = {
   names: { model: HAIKU, effort: 'low', maxTokens: 600, system: [NAMES_SYSTEM], schema: NAMES_SCHEMA, rounds: 0, weight: 1 },
 };
 
+const GENERAL_TOOLS = SPECIALISTS.talk.tools;
+const ACTION_RULE = 'Changes go through the action tools, which the person confirms on a card: never say a change is done.';
+
+const FOOD_SYSTEM = [
+  TALK_SYSTEM,
+  'This turn is about food: meals, saved foods, the guide\'s aim and weight.',
+  ACTION_RULE,
+  'Log a meal they describe with log_meal, one per time they name. Show a meal or the day\'s aim with show_block.',
+].join('\n');
+
+const TRAIN_SYSTEM = [
+  TALK_SYSTEM,
+  'This turn is about training: their profile, plan, sessions and intake.',
+  ACTION_RULE,
+  'Show a week\'s plan, a session or their progress with show_block.',
+].join('\n');
+
+const BREACH_SYSTEM = [
+  'A bound of the session under way just broke (parts.breach: kind, step, value, bpm). Answer it with exactly one',
+  'decide, and only change the session under way. why is one sentence they hear mid-session.',
+  TERSE,
+  DATA_RULE,
+].join('\n');
+
+const PLAN_SYSTEM = [
+  TRAIN_SYSTEM,
+  'This turn writes their plan: a new week has started, or they finished their intake. End with set_week.',
+].join('\n');
+
+const guide = `App guide (JSON):\n${APP_GUIDE}`;
+
+// talk's variants: the router's domain picks food or train for a switch build; the triggers with no text pick theirs.
+const VARIANTS = {
+  food: {
+    ...SPECIALISTS.talk,
+    system: [FOOD_SYSTEM, guide],
+    tools: [...GENERAL_TOOLS, ...variants.FOOD_TOOLS.map((t) => t.tool), variants.showBlock('food')],
+    actionTools: variants.FOOD_TOOLS,
+    area: 'food',
+  },
+  train: {
+    ...SPECIALISTS.talk,
+    system: [TRAIN_SYSTEM, guide],
+    tools: [...GENERAL_TOOLS, ...variants.TRAIN_TOOLS.map((t) => t.tool), variants.showBlock('train')],
+    actionTools: variants.TRAIN_TOOLS,
+    area: 'training',
+  },
+  breach: {
+    model: SONNET,
+    effort: 'low',
+    maxTokens: 2000,
+    system: [BREACH_SYSTEM],
+    tools: variants.BREACH_TOOLS.map((t) => t.tool),
+    actionTools: variants.BREACH_TOOLS,
+    rounds: 0,
+    streams: false,
+    weight: 2,
+    area: 'training',
+    limitMs: 25000,
+  },
+  plan: {
+    ...SPECIALISTS.talk,
+    model: OPUS,
+    effort: 'medium',
+    maxTokens: 16000,
+    system: [PLAN_SYSTEM, guide],
+    tools: [...GENERAL_TOOLS, ...variants.TRAIN_TOOLS.map((t) => t.tool), variants.showBlock('train')],
+    actionTools: variants.TRAIN_TOOLS,
+    streams: false,
+    area: 'training',
+  },
+};
+
 // The ability's consent areas, beyond whatever the parts carry.
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'] };
 
-module.exports = { HAIKU, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };
+module.exports = { HAIKU, OPUS, VARIANTS, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };

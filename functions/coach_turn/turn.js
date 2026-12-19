@@ -5,9 +5,10 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
-const { NEEDS_AREAS, ROUTER, SPECIALISTS, logSpec, settingValue } = require('./abilities.js');
+const { NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, logSpec, settingValue } = require('./abilities.js');
+const { FOOD_TOOLS, blockFields, checkView } = require('./variants.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -19,6 +20,11 @@ const SHORT_WORDS = 25;
 // Model calls inside one invocation, whatever the rounds.
 const MAX_CALLS = 6;
 const UNCHARGED_TRIGGERS = ['retry', 'notWhatIMeant'];
+const MAX_ACTIONS = 12;
+// A phone holding these is a switch build, which applies the variant's actions; any other gets today's talk.
+const VARIANT_CAPS = { food: 'route.food', train: 'route.training' };
+const PLAN_TRIGGERS = ['weekStart', 'intakeDone'];
+const PHOTO_SEEN = '(the label photo, seen in an earlier round)';
 const WHY_NONE = { not_about_journal_or_app: 'notAboutJournalOrApp', unsafe: 'unsafe', unclear: 'unclear' };
 
 class Stopped extends Error {}
@@ -66,7 +72,12 @@ function withoutPlaceWords(text) {
   return sentences.filter((s) => !PLACE.test(s)).join('').trim();
 }
 
-const encodeCarry = (c) => Buffer.from(JSON.stringify(c), 'utf8').toString('base64');
+// A photo goes to the model once; later rounds carry words in its place, so the carry stays inside its cap.
+const withoutPhotos = (messages) => messages.map((m) => ({
+  ...m,
+  content: Array.isArray(m.content) ? m.content.map((b) => (b && b.type === 'image' ? { type: 'text', text: PHOTO_SEEN } : b)) : m.content,
+}));
+const encodeCarry = (c) => Buffer.from(JSON.stringify({ ...c, m: withoutPhotos(c.m) }), 'utf8').toString('base64');
 // The phone's refusal codes for run_queries, whole call or per query: codes and counts only.
 function countQueries(stats, toolResults) {
   for (const t of toolResults) {
@@ -84,7 +95,8 @@ function decodeCarry(s) {
     const c = JSON.parse(Buffer.from(s, 'base64').toString('utf8'));
     if (c == null || typeof c !== 'object' || !Array.isArray(c.m) || c.m.length === 0) return null;
     if (!c.m.every((m) => m && (m.role === 'user' || m.role === 'assistant') && Array.isArray(m.content))) return null;
-    return { a: c.a, s: c.s === true, n: Number.isInteger(c.n) ? c.n : 0, m: c.m };
+    const v = ['food', 'train', 'breach', 'plan'].includes(c.v) ? c.v : 'general';
+    return { a: c.a, s: c.s === true, n: Number.isInteger(c.n) ? c.n : 0, m: c.m, v };
   } catch {
     return null;
   }
@@ -102,9 +114,28 @@ function modelRequest(spec, messages) {
 
 function firstMessage(req) {
   const card = { ...req.card };
-  const body = { trigger: req.trigger, text: req.text, card, parts: req.parts };
-  return [{ role: 'user', content: [{ type: 'text', text: JSON.stringify(body) }] }];
+  const { labelPhoto, ...parts } = req.parts;
+  const body = { trigger: req.trigger, text: req.text, card, parts };
+  const content = [{ type: 'text', text: JSON.stringify(body) }];
+  if (labelPhoto !== undefined) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: labelPhoto } });
+  return [{ role: 'user', content }];
 }
+
+// talk's spec for this turn's variant: general is today's talk.
+function specFor(ability, variant) {
+  return ability === 'talk' && variant in VARIANTS ? VARIANTS[variant] : SPECIALISTS[ability];
+}
+
+// The variant a talk turn gets. 'breach' and 'plan' are the train variant's no-text turns; the phone is told 'train'.
+function variantFor(req, domain) {
+  if (req.trigger === 'breach') return 'breach';
+  if (PLAN_TRIGGERS.includes(req.trigger)) return 'plan';
+  if (domain === 'food' && req.caps.includes(VARIANT_CAPS.food)) return 'food';
+  if (domain === 'train' && req.caps.includes(VARIANT_CAPS.train)) return 'train';
+  return 'general';
+}
+
+const wireVariant = (v) => (v === 'breach' || v === 'plan' ? 'train' : v);
 
 function routerMessage(req) {
   const body = {
@@ -161,9 +192,9 @@ async function route(ctx, req) {
   const message = await callModel(ctx, ROUTER, routerMessage(req));
   ctx.stats.routed = true;
   // A router refusal falls through to talk.
-  if (!message || message.stop_reason === 'refusal') return { ability: 'talk', short: false };
+  if (!message || message.stop_reason === 'refusal') return { ability: 'talk', short: false, domain: 'general' };
   const r = parseJson(message);
-  if (r == null || typeof r !== 'object') return { ability: 'talk', short: false };
+  if (r == null || typeof r !== 'object') return { ability: 'talk', short: false, domain: 'general' };
   ctx.stats.sure = r.sure;
   ctx.stats.domain = r.domain;
   ctx.stats.routedTo = r.ability;
@@ -180,7 +211,7 @@ async function route(ctx, req) {
   // Notes and tags need the parts their triggers attach; log needs the habit list.
   if ((ability === 'notes' && !req.parts.note) || (ability === 'tags' && !req.parts.labels)) ability = 'talk';
   if (ability === 'log' && req.parts.log == null && logFromCard(req.card, req.text) == null) ability = 'talk';
-  return { ability, short: r.short === true };
+  return { ability, short: r.short === true, domain: r.domain };
 }
 
 // Structured specialists: one call, the reply built from checked output.
@@ -198,6 +229,7 @@ async function runStructured(ctx, req, ability) {
     logInput = req.parts.log != null ? validLogPart(req.parts.log) : logFromCard(req.card, req.text);
     if (logInput == null) return { reason: 'invalid' };
     spec = logSpec(logInput);
+    if (ctx.mealsOn) spec = withMeals(spec);
     const words = entryReader.messageRequest(logInput).messages[0].content;
     const read = logInput.read == null ? '' : `\nAlready read (habit by number):\n${JSON.stringify(logInput.read)}`;
     input = [{ role: 'user', content: words + read }];
@@ -244,16 +276,89 @@ async function runStructured(ctx, req, ability) {
     // The review card is built on the phone from these actions.
     const { entries, dropped } = entryReader.checkEntries(out.entries, logInput);
     ctx.stats.dropped += dropped;
-    if (entries.length === 0) return { reason: 'unclear' };
+    const meals = ctx.mealsOn ? checkMeals(out.meals, logInput, req, ctx.stats) : [];
+    if (entries.length === 0 && meals.length === 0) return { reason: 'unclear' };
     for (const e of entries) actions.push({ tool: 'entry.log', input: e });
+    for (const m of meals) actions.push({ tool: 'meal.log', input: m });
     text = 'Is this right?';
   }
   return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
 }
 
+const MEAL_RULE = [
+  'Also give meals: each meal or snack they say they ate, one per time they name, with day from the dates listed,',
+  'time HH:mm or null when they name none, text their words for that meal (at most 300 characters), and items: each',
+  'food with name, amount, unit (g, ml, serving or pack) and nutrients, your estimate for that whole amount.',
+  'Habit entries stay entries as before; meals [] when none.',
+].join(' ');
+
+const MEAL_ITEM = {
+  type: 'object',
+  properties: {
+    name: { type: 'string' },
+    amount: { type: 'number' },
+    unit: { type: 'string', enum: ['g', 'ml', 'serving', 'pack'] },
+    nutrients: {
+      type: 'object',
+      properties: Object.fromEntries(['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'].map((k) => [k, { type: 'number' }])),
+      required: ['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'],
+      additionalProperties: false,
+    },
+  },
+  required: ['name', 'amount', 'unit', 'nutrients'],
+  additionalProperties: false,
+};
+const MEAL = {
+  type: 'object',
+  properties: {
+    day: { type: 'string' },
+    time: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    text: { type: 'string' },
+    items: { type: 'array', items: MEAL_ITEM },
+  },
+  required: ['day', 'time', 'text', 'items'],
+  additionalProperties: false,
+};
+
+// The log specialist with meals beside its entries.
+function withMeals(spec) {
+  const schema = {
+    ...spec.schema,
+    properties: { ...spec.schema.properties, meals: { type: 'array', items: MEAL } },
+    required: [...spec.schema.required, 'meals'],
+  };
+  return { ...spec, schema, system: [...spec.system.slice(0, -1), MEAL_RULE, spec.system.at(-1)] };
+}
+
+const MEAL_TOOL = FOOD_TOOLS.find((t) => t.id === 'meal.log');
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// meal.log proposals from the log specialist: a day it was sent, the first meal of each time, each passing meal.log's check.
+function checkMeals(raw, logInput, req, stats) {
+  const days = new Set(logInput.dates.map((d) => d.date));
+  const view = checkView(req);
+  const seen = new Set();
+  const out = [];
+  for (const m of Array.isArray(raw) ? raw : []) {
+    const time = m?.time == null ? null : m.time;
+    const ok = m != null && typeof m === 'object' && days.has(m.day) && (time === null || (typeof time === 'string' && TIME.test(time))) &&
+      typeof m.text === 'string' && m.text.trim() !== '' && m.text.length <= 300 && Array.isArray(m.items) &&
+      m.items.length >= 1 && m.items.length <= 12 && !seen.has(`${m.day} ${time}`);
+    const input = ok ? { day: m.day, ...(time ? { time } : {}), text: m.text, items: m.items } : null;
+    if (input == null || MEAL_TOOL == null || MEAL_TOOL.check(input, view) != null || out.length >= MAX_ACTIONS) {
+      stats.dropped++;
+      continue;
+    }
+    seen.add(`${m.day} ${time}`);
+    out.push(input);
+  }
+  return out;
+}
+
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
 async function runTools(ctx, req, ability, short) {
-  const spec = SPECIALISTS[ability];
+  let variant = ability === 'talk' ? ctx.variant : 'general';
+  let spec = specFor(ability, variant);
   let messages;
   let shortened = false;
   let calls = 0;
@@ -262,6 +367,11 @@ async function runTools(ctx, req, ability, short) {
   } else {
     const carry = decodeCarry(req.carry);
     if (carry == null || carry.a !== ability) return { reason: 'invalid' };
+    if (ability === 'talk') {
+      variant = carry.v;
+      ctx.variant = variant;
+      spec = specFor(ability, variant);
+    }
     short = carry.s;
     messages = carry.m;
     const last = messages[messages.length - 1];
@@ -281,6 +391,9 @@ async function runTools(ctx, req, ability, short) {
   }
   const blocks = [];
   const actions = [];
+  const byName = new Map((spec.actionTools || []).map((t) => [t.name, t]));
+  const view = byName.size > 0 ? checkView(req) : null;
+  let nudged = false;
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   for (;;) {
     if (++calls > MAX_CALLS) return { reason: 'other' };
@@ -304,7 +417,7 @@ async function runTools(ctx, req, ability, short) {
             type: 'need',
             ability,
             tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.input })),
-            carry: encodeCarry({ a: ability, s: short, n: req.round + 1, m: messages }),
+            carry: encodeCarry({ a: ability, s: short, n: req.round + 1, m: messages, v: variant }),
           },
         };
       }
@@ -329,6 +442,16 @@ async function runTools(ctx, req, ability, short) {
           if (!actions.some((a) => a.tool === 'reminders.allOff')) actions.push({ tool: 'reminders.allOff', input: {} });
           return res('proposed: the person confirms it on a card');
         }
+        const act = byName.get(c.name);
+        if (act) {
+          if (!req.caps.includes('block.confirm')) return refuse('needs_update: this app cannot confirm a change');
+          if (actions.length >= MAX_ACTIONS) return refuse('too_many');
+          if (act.id === 'session.decide' && actions.some((a) => a.tool === 'session.decide')) return refuse('one_decide');
+          const why = act.check(c.input, view);
+          if (why != null) return refuse(`refused: ${why}`);
+          actions.push({ tool: act.id, input: c.input });
+          return res(act.id === 'session.decide' ? 'decided' : 'proposed: the person confirms it on a card');
+        }
         if (c.name === 'escalate') {
           if (!actions.some((a) => a.tool === 'escalate')) actions.push({ tool: 'escalate', input: {} });
           return res('escalated: end your turn in one short sentence');
@@ -341,6 +464,15 @@ async function runTools(ctx, req, ability, short) {
           if (target == null) return refuse('needs_update: this app cannot open that place');
           const label = plainText(c.input.label || '').slice(0, 60) || 'Open';
           blocks.push({ type: 'link', id, alt: label, label, style: c.input.style === 'button' ? 'button' : 'chip', target });
+          return res('shown');
+        }
+        if (c.name === 'show_block' && (variant === 'food' || variant === 'train' || variant === 'plan')) {
+          const { fields, why } = blockFields(variant === 'food' ? 'food' : 'train', c.input);
+          if (why) return refuse(why);
+          if (!req.caps.includes(`block.${c.input.kind}`)) return refuse('needs_update: this app cannot show that');
+          const alt = plainText(c.input.alt || '').slice(0, 200);
+          if (alt === '') return refuse('invalid: give alt');
+          blocks.push({ type: c.input.kind, id, alt, ...fields });
           return res('shown');
         }
         if (c.name === 'show_replies') {
@@ -383,6 +515,17 @@ async function runTools(ctx, req, ability, short) {
       continue;
     }
     let text = plainText(textOf(content));
+    if (variant === 'breach') {
+      const decide = actions.find((a) => a.tool === 'session.decide');
+      if (decide == null) return { reason: 'other' };
+      return { reason: 'ok', reply: { v: 1, text: text || plainText(decide.input.why || '').slice(0, 200) || 'Decided.', blocks, actions } };
+    }
+    if (variant === 'plan' && !actions.some((a) => a.tool === 'plan.setWeek')) {
+      if (nudged) return { reason: 'other' };
+      nudged = true;
+      messages.push({ role: 'user', content: [{ type: 'text', text: 'End with set_week.' }] });
+      continue;
+    }
     if (short && words(text) > SHORT_WORDS) {
       if (!shortened) {
         shortened = true;
@@ -438,7 +581,7 @@ function linkTarget(input, req) {
 }
 
 async function runAbility(ctx, req, ability, short) {
-  return SPECIALISTS[ability].tools ? runTools(ctx, req, ability, short) : runStructured(ctx, req, ability);
+  return specFor(ability, ctx.variant).tools ? runTools(ctx, req, ability, short) : runStructured(ctx, req, ability);
 }
 
 // The consent record on accountState/{uid}, or null.
@@ -472,12 +615,16 @@ async function coachTurn(request, response, deps) {
     const left = allowance.band(state ? state.used : 0, now);
     const result = {
       type: 'done',
-      done: { reason, reply: extra.reply ?? null, ability: extra.ability ?? null, clarify: extra.clarify ?? null, left },
+      done: {
+        reason, reply: extra.reply ?? null, ability: extra.ability ?? null, clarify: extra.clarify ?? null, left,
+        variant: extra.ability === 'talk' ? wireVariant(ctx.variant ?? 'general') : null,
+      },
     };
     deps.log?.(logFields({
       ...stats,
       reason,
       ability: extra.ability ?? undefined,
+      variant: extra.ability === 'talk' ? ctx.variant : undefined,
       trigger: req?.trigger,
       round: req?.round,
       band: left.level,
@@ -507,8 +654,14 @@ async function coachTurn(request, response, deps) {
   if (ctx.client == null) return done('noKey');
   const ticked = await readConsent(deps.db, uid);
   if (ticked == null) return done('noConsent');
+  ctx.variant = 'general';
+  if (req.round > 0 && req.ability === 'talk') ctx.variant = decodeCarry(req.carry)?.v ?? 'general';
+  else if (TRAIN_TRIGGERS.includes(req.trigger)) ctx.variant = variantFor(req, 'train');
+  ctx.mealsOn = req.caps.includes('block.review') && req.caps.includes(VARIANT_CAPS.food) && ticked.includes('food');
+  const variantArea = (ability) => (ability === 'talk' ? VARIANTS[ctx.variant]?.area : undefined);
   const missing = (ability) =>
-    [...areasCarried(req), ...(ability ? NEEDS_AREAS[ability] || [] : [])].some((a) => !ticked.includes(a));
+    [...areasCarried(req), ...(ability ? NEEDS_AREAS[ability] || [] : []), ...[variantArea(ability)].filter(Boolean)]
+      .some((a) => !ticked.includes(a));
   if (missing(req.ability)) return done('areaMissing', { ability: req.ability });
   if (!allowance.admits(state, req.turnId, req.ability ? allowance.WEIGHTS[req.ability] : 1)) {
     return done('enough', { ability: req.ability });
@@ -516,12 +669,25 @@ async function coachTurn(request, response, deps) {
 
   let ability = req.ability;
   let short = false;
+  // A breach turn answers within its limit, or the phone answers the breach alone.
+  const limitMs = ability === 'talk' ? VARIANTS[ctx.variant]?.limitMs : undefined;
+  let timer = null;
+  if (limitMs) {
+    const limit = new AbortController();
+    timer = setTimeout(() => {
+      ctx.timedOut = true;
+      limit.abort();
+    }, limitMs);
+    ctx.signal = ctx.signal ? AbortSignal.any([ctx.signal, limit.signal]) : limit.signal;
+  }
   try {
     if (ability == null) {
       const routed = await route(ctx, req);
       if (routed.reason) return done(routed.reason, { clarify: routed.clarify });
       ability = routed.ability;
       short = routed.short;
+      ctx.domain = routed.domain;
+      if (ability === 'talk') ctx.variant = variantFor(req, routed.domain);
       if (missing(ability)) return done('areaMissing', { ability });
       if (!allowance.admits(state, req.turnId, allowance.WEIGHTS[ability])) return done('enough', { ability });
     }
@@ -531,15 +697,17 @@ async function coachTurn(request, response, deps) {
       stats.handOffTo = out.handOff;
       ctx.handedOff = true;
       ability = out.handOff;
+      if (ability === 'talk' && req.round === 0) ctx.variant = variantFor(req, ctx.domain);
       if (missing(ability)) return done('areaMissing', { ability });
       out = await runAbility(ctx, req, ability, short);
       if (out.handOff) return done('unclear', { ability });
     }
     if (out.need) {
       deps.log?.(logFields({ ...stats, ability, trigger: req.trigger, round: req.round, reason: 'ok', durationBucket: durationBucket(Date.now() - started) }));
-      return out.need;
+      return ability === 'talk' ? { ...out.need, variant: wireVariant(ctx.variant) } : out.need;
     }
     if (out.reason !== 'ok') return done(out.reason, { ability });
+    if (ctx.timedOut) return done('timeout', { ability });
     if (ctx.signal?.aborted) return done('stopped', { ability });
     if (!UNCHARGED_TRIGGERS.includes(req.trigger)) {
       state = await allowance.charge(deps.db, uid, req.turnId, allowance.WEIGHTS[ability], now);
@@ -547,9 +715,12 @@ async function coachTurn(request, response, deps) {
     }
     return done('ok', { ability, reply: out.reply });
   } catch (e) {
+    if (ctx.timedOut) return done('timeout', { ability });
     if (e instanceof Stopped || ctx.signal?.aborted) return done('stopped', { ability });
     if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'AbortError') return done('timeout', { ability });
     return done('apiError', { ability });
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
