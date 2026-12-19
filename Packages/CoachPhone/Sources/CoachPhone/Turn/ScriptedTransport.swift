@@ -44,8 +44,8 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
     public func eraseAllowance() async throws {}
 
     /// One canned reply per M3 ability, with made-up words only, in the shapes `functions/coach_turn/turn.js` sends:
-    /// status lines carry no detail, `log` proposes entries in a `review` block (this build's caps list
-    /// `block.review`), `ask` names its queries by id.
+    /// status lines carry no detail, `log` proposes `entry.log` actions in the entry reader's shape, `notes` sends a
+    /// `question` block only for a note trigger whose caps list `block.question`, `ask` names its queries by id.
     public static let sample: [Ability: Script] = [
         .talk: { _ in
             [
@@ -54,23 +54,23 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
             ]
         },
         .log: { request in
-            let now = Double(request.card.now)
-            let proposal = WireValue.object([
-                "tool": .string("entry.log"),
-                "input": .object([
-                    "habit": .number(1), "quantity": .number(2), "at": .number(now - 30 * 60_000), "via": .string("coach"),
-                ]),
-            ])
+            let at = Date(timeIntervalSince1970: Double(request.card.now) / 1000 - 30 * 60)
+            let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            let date = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+            let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
             return [
                 .status(.routing, detail: nil), .status(.writing, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
                             text: "Is this right?",
-                            blocks: [
-                                WireBlock(
-                                    type: "review", id: "b1", alt: "1 to save.",
-                                    fields: .object(["proposals": .array([proposal]), "ticked": .array([.number(0)])]))
+                            actions: [
+                                ProposedAction(
+                                    tool: "entry.log",
+                                    input: .object([
+                                        "habit": .number(1), "amount": .number(2), "date": .string(date), "time": .string(time),
+                                        "note": .string(""), "tags": .array([]),
+                                    ]))
                             ]), ability: .log)),
             ]
         },
@@ -105,27 +105,25 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
                         ability: .ask)),
             ]
         },
-        .notes: { _ in
-            [
+        .notes: { request in
+            let asks = request.trigger == .note && request.caps.contains("block.question")
+            let question = WireBlock(
+                type: "question", id: "b1", alt: "Was that at home?",
+                fields: .object(["question": .string("Was that at home?"), "quote": .string("long day")]))
+            return [
                 .status(.writing, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
                             text: "Tags suggested.",
+                            blocks: asks ? [question] : [],
                             actions: [
                                 ProposedAction(
                                     tool: "tags.apply",
                                     input: .object([
-                                        "targets": .array([.string("n1")]), "tags": .array([.string("feeling/stressed")]),
-                                        "quotes": .array([.string("long day")]),
-                                    ])),
-                                ProposedAction(
-                                    tool: "ask_follow_up",
-                                    input: .object([
-                                        "noteId": .string("n1"), "question": .string("Was that at home?"),
-                                        "quote": .string("long day"),
-                                    ])),
-                            ]), ability: .notes))
+                                        "tags": .array([.object(["path": .string("feeling/stressed"), "quote": .string("long day")])])
+                                    ]))
+                            ]), ability: .notes)),
             ]
         },
         .tags: { _ in
@@ -138,7 +136,7 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
                             actions: [
                                 ProposedAction(
                                     tool: "tags.merge",
-                                    input: .object(["from": .array([.string("stressed")]), "toTag": .string("feeling/stressed")])),
+                                    input: .object(["from": .array([.string("stressed")]), "to": .string("feeling/stressed")])),
                                 ProposedAction(
                                     tool: "tags.merge",
                                     input: .object(["from": .array([.string("work stuff")]), "to": .string("work")])),
