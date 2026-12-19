@@ -46,8 +46,8 @@ public enum TrainingSetProfile: Action {
     }
 
     public static let id = ActionID("training.setProfile")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.route("training.setup"), .route("training.settings"), .coach]
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("training.setup"), .route("training.settings")]
     public static let schema = Schema.object(
         properties: [
             ("weekdays", .array(items: .integer(minimum: 1, maximum: 7, refusal: .shape), maxItems: 7)),
@@ -113,7 +113,7 @@ public enum TrainingSetProfile: Action {
         case .shape: "That isn't a schedule, kit or activity training can use."
         case .amount: "Say the year you were born."
         case .locked: "Your training can't be opened on this phone yet."
-        default: nil
+        default: TrainingWords.common(code)
         }
     }
 }
@@ -141,8 +141,8 @@ public enum TrainingSetLoads: Action {
         items: .number(exclusiveMinimum: 0, maximum: maxKg, refusal: .amount), maxItems: maxWeights, refusal: .amount)
 
     public static let id = ActionID("training.setLoads")
-    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .coach]
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("training.settings")]
     public static let schema = Schema.object(
         properties: [("dumbbells", weights), ("kettlebells", weights), ("pairs", .boolean)], required: [])
     public static let codes: [RefusalCode] = [.shape, .amount, .gone, .locked]
@@ -188,6 +188,19 @@ public enum TrainingSetLoads: Action {
         case .amount: "Each weight is above 0 and at most 200 kg, up to 40 of them."
         case .gone: "Set up training first."
         case .locked: "Your training can't be opened on this phone yet."
+        default: TrainingWords.common(code)
+        }
+    }
+}
+
+/// The words a store refusal maps to, for the codes an action does not word itself.
+enum TrainingWords {
+    static func common(_ code: RefusalCode) -> String? {
+        switch code {
+        case .long: "That's too long to save."
+        case .locked: "Your training can't be opened on this phone yet."
+        case .amount: "That number is out of range."
+        case .shape: "That can't be saved as it is."
         default: nil
         }
     }
@@ -240,7 +253,9 @@ public enum CoachSetRunsPlan: Action {
         i.on ? "The coach runs your plan." : "Your plan runs from the table."
     }
 
-    public static func words(_ code: RefusalCode) -> String? { code == .shape ? "That isn't on or off." : nil }
+    public static func words(_ code: RefusalCode) -> String? {
+        code == .shape ? "That isn't on or off." : TrainingWords.common(code)
+    }
 }
 
 /// `intake.answer`: one answer under a question id, in `coachState.intake.answers`. A changed answer keeps the one
@@ -267,9 +282,9 @@ public enum IntakeAnswerSave: Action {
     }
 
     public static let id = ActionID("intake.answer")
-    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.uiOnly
     public static let entryPoints: [EntryPoint] = [
-        .route("training.about"), .route("training.setup"), .need("anythingChanged"), .coach,
+        .route("training.about"), .route("training.setup"), .need("anythingChanged"),
     ]
     public static let schema = Schema.object(
         properties: [
@@ -327,7 +342,7 @@ public enum IntakeAnswerSave: Action {
         switch code {
         case .shape: "That answer doesn't fit the question."
         case .amount: "That number is out of range."
-        default: nil
+        default: TrainingWords.common(code)
         }
     }
 }
@@ -340,8 +355,8 @@ public enum IntakeMarkStale: Action {
     }
 
     public static let id = ActionID("intake.markStale")
-    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.coach]
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.need("anythingChanged")]
     public static let schema = Schema.object(
         properties: [("ids", .array(items: CoachStateEdit.intakeID, maxItems: 40))], required: ["ids"])
     public static let codes: [RefusalCode] = [.shape]
@@ -368,5 +383,7 @@ public enum IntakeMarkStale: Action {
         i.ids.count == 1 ? "One question to ask again." : "\(i.ids.count) questions to ask again."
     }
 
-    public static func words(_ code: RefusalCode) -> String? { code == .shape ? "Those aren't questions I know." : nil }
+    public static func words(_ code: RefusalCode) -> String? {
+        code == .shape ? "Those aren't questions I know." : TrainingWords.common(code)
+    }
 }
