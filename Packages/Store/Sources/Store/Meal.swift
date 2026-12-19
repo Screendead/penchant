@@ -11,7 +11,7 @@ public enum Nutrient: String, CaseIterable, Sendable {
     case kcal, proteinG, carbG, sugarG, fatG, satFatG, monoFatG, polyFatG, transFatG, omega3G, fibreG, saltG, alcoholG
     case cholesterolMg, caffeineMg, vitAUg, vitCMg, vitDUg, vitEMg, vitKUg, b1Mg, b2Mg, b3Mg, b5Mg, b6Mg, b7Ug, folateUg
     case b12Ug, calciumMg, ironMg, magnesiumMg, phosphorusMg, potassiumMg, zincMg, copperMg, manganeseMg, seleniumUg
-    case iodineUg, chlorideMg
+    case iodineUg, chlorideMg, cholineMg, creatineG
 }
 
 /// Amounts of nutrients; one that is absent is not known, never 0.
