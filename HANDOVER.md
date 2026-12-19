@@ -104,6 +104,20 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     `notification` (the data contract allows only notification or sheet; changing it is a call); no Mark done
     intent for the Next widget. Terminal and Neon wait on Jack's eye (contact sheets in
     `docs/rebuild/plan/prototype/m4/`, `m4c/neon/`). Next: M3 (Claude in Coach), after the morning page.
+0g. **M3, Claude in Coach** [built 2026-12-19, all merged; server deployed and dormant until an account consents]:
+    consent (card, flow, area gate, What leaves the device, the read line; stored on `accountState/{uid}.consent`, and
+    unticking an area turns off the frozen app's matching coach switches), the allowance (about a hundred messages a
+    day, bands with "about two thirds left"; a spent message kept and sent when it returns), the working row with Stop,
+    waiting for a connection and "Your reply is ready", the router and abilities (talk, log, ask with queries run on the
+    phone, notes and tags, Claude's other names for habits), the reply chart over proven figures. Server: `coachTurn`
+    in `functions/coach_turn/`, rules for `accountState`, `allowances`, `coachThread` (#661), shared fixtures (#659).
+    Proven live once on the emulators with a real key (`tools/record-clip.sh <out> coach`): "am I drinking more than
+    last month?" answered "Yes, a bit more than the same days last month." with a chart and "Claude · read: habits",
+    5 calls (clip in `tracker-tools/m3/clip/`). Open: the coach thread is still in memory (`coachThread` exists on the
+    server but the phone does not store it yet); the Watch, widgets, Siri and notifications are unproven on a device
+    (they need a signed build); mood and weight proposals from the log ability; BGContinuedProcessingTask unprobed.
+    Next: the remaining milestones in `build-order.md` (M5 History, M7a food logging and M8 training for the switch
+    build).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
