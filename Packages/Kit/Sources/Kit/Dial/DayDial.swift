@@ -1,23 +1,193 @@
 import SwiftUI
 
-/// The 24-hour face.
+/// The 24-hour face: 00 at the top, the day's entries as beads in their habit's colour, the hand at the present minute.
 public struct DayDial: View {
     let beads: [DialBead]
     let centre: String
     let diameter: CGFloat
+    let now: Int?
     @Environment(\.look) private var look
+    @State private var shown = false
 
-    /// `centre` is the line in the hub; `diameter` is the drawn size in points.
-    public init(beads: [DialBead], centre: String = "", diameter: CGFloat = DialGeometry.diameter) {
+    /// `centre` is the small line under the time in the hub; `diameter` is the drawn size in points; `now` is the
+    /// present minute after local midnight, or nil on a day that is over, which draws no hand and no time.
+    public init(beads: [DialBead], centre: String = "", diameter: CGFloat = DialGeometry.diameter, now: Int? = nil) {
         self.beads = beads
         self.centre = centre
         self.diameter = diameter
+        self.now = now
     }
 
+    private var scale: CGFloat { diameter / DialGeometry.diameter }
+
     public var body: some View {
-        Circle()
-            .strokeBorder(look.palette.line.color, lineWidth: 1)
-            .overlay(Text("Day Dial").type(TypeScale.label, .muted))
-            .frame(width: diameter, height: diameter)
+        let positions = DialLayout.positions(beads)
+        let byID = Dictionary(uniqueKeysWithValues: beads.map { ($0.id, $0) })
+        ZStack {
+            Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color)
+            ZStack {
+                ForEach(positions) { position in
+                    if let bead = byID[position.id] {
+                        Bead(bead: bead, scale: scale, lands: shown)
+                            .offset(x: position.center.x * scale, y: position.center.y * scale)
+                            .transition(look.transition(.scale(scale: 0.2).combined(with: .opacity)))
+                    }
+                }
+            }
+            .animation(look.change(Curves.travel, milliseconds: Durations.beadTravel), value: positions)
+            if let now {
+                Hand(minute: Double(now), scale: scale)
+                    .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Face.stroke * scale, lineCap: .butt))
+                    .changes(on: now, Curves.travel, milliseconds: Durations.beadTravel)
+            }
+            Circle()
+                .fill(look.palette.bg.color)
+                .frame(width: 2 * Face.hub * scale, height: 2 * Face.hub * scale)
+            hub
+        }
+        .frame(width: diameter, height: diameter)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary)
+        .onAppear { shown = true }
+    }
+
+    private var hub: some View {
+        VStack(spacing: 3 * scale) {
+            if let now {
+                Text(String(format: "%02d:%02d", now / 60, now % 60))
+                    .font(look.font(Face.timeStyle(scale)))
+                    .foregroundStyle(look.color(.text))
+            }
+            if !centre.isEmpty {
+                Text(centre)
+                    .font(look.font(Face.centreStyle(scale)))
+                    .foregroundStyle(look.color(.muted))
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(width: 1.8 * Face.hub * scale)
+        .offset(y: now != nil && !centre.isEmpty ? 4 * scale : 0)
+    }
+
+    private var summary: String {
+        let count = beads.count == 0 ? "No entries" : beads.count == 1 ? "1 entry" : "\(beads.count) entries"
+        guard let now else { return count }
+        return count + ", " + String(format: "%02d:%02d", now / 60, now % 60)
+    }
+}
+
+/// The rim and the 24 hour ticks, in dial units scaled by `scale`. The prototype's face (`dial()` in
+/// docs/rebuild/plan/prototype/index.html, a 200 viewBox) is drawn here at 124/92 so its rim sits on `DialGeometry.rim`
+/// and its first bead radius on `beadTrack`.
+private struct Face: View {
+    nonisolated static let majorInner: CGFloat = 70
+    nonisolated static let minorInner: CGFloat = 81
+    nonisolated static let tickOuter: CGFloat = 116
+    nonisolated static let hub: CGFloat = 51
+    nonisolated static let hand: CGFloat = 119
+    nonisolated static let stroke: CGFloat = 2
+    nonisolated static let ring: CGFloat = 1.35
+
+    nonisolated static func timeStyle(_ scale: CGFloat) -> TypeStyle {
+        TypeStyle(
+            face: .mono, weight: 700, size: max(27 * scale, 11), line: 27 * scale, tracking: 0, relativeTo: .caption2,
+            grows: false)
+    }
+
+    nonisolated static func centreStyle(_ scale: CGFloat) -> TypeStyle {
+        TypeStyle(
+            face: .text, weight: 500, size: max(12 * scale, 9), line: 12 * scale, tracking: 0, relativeTo: .caption2,
+            grows: false)
+    }
+
+    let scale: CGFloat
+    let ring: Color
+    let tick: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            var ticks = Path()
+            for hour in 0..<24 {
+                let minute = Double(hour * 60)
+                let inner = DialLayout.point(minute: minute, radius: hour % 6 == 0 ? Self.majorInner : Self.minorInner)
+                let outer = DialLayout.point(minute: minute, radius: Self.tickOuter)
+                ticks.move(to: CGPoint(x: c.x + inner.x * scale, y: c.y + inner.y * scale))
+                ticks.addLine(to: CGPoint(x: c.x + outer.x * scale, y: c.y + outer.y * scale))
+            }
+            context.stroke(ticks, with: .color(tick), lineWidth: Self.stroke * scale)
+            let r = DialGeometry.rim * scale
+            context.stroke(
+                Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+                with: .color(ring.opacity(0.5)), lineWidth: Self.ring * scale)
+        }
+    }
+}
+
+private struct Hand: Shape {
+    var minute: Double
+    let scale: CGFloat
+
+    var animatableData: Double {
+        get { minute }
+        set { minute = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let tip = DialLayout.point(minute: minute, radius: Face.hand * scale)
+        var path = Path()
+        path.move(to: c)
+        path.addLine(to: CGPoint(x: c.x + tip.x, y: c.y + tip.y))
+        return path
+    }
+}
+
+/// A bead: filled in its habit's colour, with a rim in light and a glow in dark; a dashed ring while pending.
+private struct Bead: View {
+    let bead: DialBead
+    let scale: CGFloat
+    /// True for a bead that arrives after the dial first drew, which gets the landing ripple.
+    let lands: Bool
+    @Environment(\.look) private var look
+    @State private var ripple = false
+
+    var body: some View {
+        let d = 2 * DialLayout.beadRadius * scale
+        let hue = HabitMark.hue(slot: bead.slot)
+        let dark = look.brightness == .dark
+        ZStack {
+            Circle()
+                .fill(look.habitFill(slot: bead.slot))
+                .opacity(bead.pending ? 0 : 1)
+                .overlay {
+                    if !dark && !bead.pending {
+                        Circle().strokeBorder(
+                            look.palette.dataRim[hue].color, lineWidth: BeadTreatment.rimWidth * scale)
+                    }
+                }
+                .shadow(color: dark && !bead.pending ? look.palette.dataGlow[hue].color : .clear,
+                        radius: BeadTreatment.glowBlur * scale)
+            if bead.pending {
+                Circle().strokeBorder(
+                    look.habitInk(slot: bead.slot),
+                    style: StrokeStyle(lineWidth: max(1.5 * scale, 1), dash: [2 * scale, 2 * scale]))
+            }
+            if lands && !look.reduceMotion {
+                Circle()
+                    .stroke(look.habitFill(slot: bead.slot), lineWidth: 1)
+                    .scaleEffect(ripple ? 2.4 : 1)
+                    .opacity(ripple ? 0 : 0.8)
+            }
+        }
+        .frame(width: d, height: d)
+        .animation(look.change(Curves.enter, milliseconds: Durations.pendingFill), value: bead.pending)
+        .onAppear {
+            guard lands, !look.reduceMotion else { return }
+            withAnimation(Curves.landing.animation(milliseconds: Durations.landingRipple, reduceMotion: false)) {
+                ripple = true
+            }
+        }
     }
 }
