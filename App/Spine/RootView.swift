@@ -66,6 +66,7 @@ struct Shell: View {
                 case .today: TodayScreen()
                 }
             }
+            .skinTransition(.placeSwitched, on: navigator.place)
             .barInset()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
@@ -138,8 +139,8 @@ struct AppBar: View {
 
     var body: some View {
         HStack(spacing: Space.l) {
-            place("Coach", .coach) { navigator.show(.coach) }
-            place("Today", .today) { app.home() }
+            place("Coach", .coach, index: 0) { navigator.show(.coach) }
+            place("Today", .today, index: 1) { app.home() }
             Spacer()
             LogButton { navigator.start(.log(day: journal.day)) }
         }
@@ -151,17 +152,25 @@ struct AppBar: View {
         .skinned(.bar)
     }
 
-    private func place(_ name: String, _ place: Place, action: @escaping () -> Void) -> some View {
+    private func place(_ name: String, _ place: Place, index: Int, action: @escaping () -> Void) -> some View {
         let here = navigator.place == place
+        let skinned = (look.skin as? PlaceLabelSkin)?.placeLabel(name, index: index, here: here, look: look)
         return Button(action: action) {
-            // One line at every text size: a narrower word rather than "Coac/h".
-            Text(name).type(TypeScale.label, here ? .text : .muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+            Group {
+                if let skinned {
+                    skinned
+                } else {
+                    // One line at every text size: a narrower word rather than "Coac/h".
+                    Text(name).type(TypeScale.label, here ? .text : .muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+            }
+            .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(.plain)
         .layoutPriority(1)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(here ? .isSelected : [])
         .accessibilityIdentifier(place == .coach ? "bar.coach" : "bar.today")
     }

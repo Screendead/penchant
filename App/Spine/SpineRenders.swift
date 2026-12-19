@@ -28,7 +28,31 @@ enum SpineRenders {
                 FlowPage("Day line", content: { Text(journal.dayLine).type(TypeScale.body) })
             },
             RenderCase("spine-flow-page") { _ in flowPage },
+            // Today's Need slot with a put-off walk-through, in each theme.
+            RenderCase("spine-today-need", seed: .needsDue) { _ in Placed(.today) { RootView() } },
+            RenderCase("spine-today-need-terminal", seed: .needsDue, theme: .terminal, time: 2.3) { _ in
+                Placed(.today) { RootView() }
+            },
+            RenderCase("spine-today-need-neon", seed: .needsDue, theme: .neon, time: 2.3) { _ in
+                Placed(.today) { RootView() }
+            },
+            // Halfway through a place switch.
+            RenderCase("spine-place-switch-terminal", theme: .terminal, time: 2.3) { _ in
+                Placed(.today) { RootView() }.skinTransitionFrame(.placeSwitched, progress: 0.5)
+            },
+            RenderCase("spine-place-switch-neon", theme: .neon, time: 2.3) { _ in
+                Placed(.today) { RootView() }.skinTransitionFrame(.placeSwitched, progress: 0.5)
+            },
+            // The shared veil on a flat grey: its old strengths, then Neon's.
+            RenderCase("spine-veil-default") { _ in veilProbe(ThemeVeil(t: 0)) },
+            RenderCase("spine-veil-neon-strengths") { _ in
+                veilProbe(ThemeVeil(t: 0, lines: 0.07, vignetteStart: 0.55, vignetteAlpha: 0.35))
+            },
         ]
+    }
+
+    @MainActor static func veilProbe(_ veil: ThemeVeil) -> some View {
+        Color(white: 0.6).overlay { veil }.ignoresSafeArea()
     }
 
     /// A flow page holding every shared control, for each theme's renders.
