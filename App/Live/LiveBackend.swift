@@ -147,9 +147,12 @@ struct LiveSource: JournalSource {
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
-        }) { state in
+        }) { [store] state in
             guard case .refused(let list) = state else { return ledger.seen([]) }
-            return ledger.seen(list)
+            // The record is derived again at the next open, so a refusal of its write is nothing to show.
+            let derived = list.filter { $0.line.action == RecordKeeping.action }
+            if !derived.isEmpty { Task { for r in derived { await store.dismiss(r) } } }
+            return ledger.seen(list.filter { $0.line.action != RecordKeeping.action })
         }
     }
 

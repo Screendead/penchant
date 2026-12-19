@@ -43,6 +43,7 @@ enum SwitchGuide {
                 asks: ["protein aim", "protein goal", "nutrition goals", "food goals", "meal guide", "how much protein"],
                 body: "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
                 target: .route(route))
+        case .trainingProgress: ProgressGuide.progress
         default: nil
         }
     }

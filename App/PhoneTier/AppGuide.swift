@@ -168,7 +168,7 @@ enum AppGuide {
     @MainActor static var entries: [GuideEntry] { entries(today: DayModel(timeZone: .current).day(containing: Date())) }
 
     @MainActor static func entries(today: DayKey) -> [GuideEntry] {
-        var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) }
+        var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) } + [ProgressGuide.record]
             + flows(today: today).compactMap { entry($0) }
         let titles = Set(out.map(\.title))
         out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
