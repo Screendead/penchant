@@ -395,17 +395,57 @@ public enum Curves {
 }
 
 public enum Haptic: String, Sendable, CaseIterable {
-    case landing
-    case fanOpen
-    case holdForAmount
-    case timeScrubSnap
+    case log
+    case undo
+    case confirm
+    case pageTurn
+    case checkThis
+    case error
+    case terminalPress
+    case neonPress
+    case neonRowPress
 
     public var feedback: SensoryFeedback {
         switch self {
-        case .landing: .impact(weight: .light)
-        case .fanOpen: .selection
-        case .holdForAmount: .impact(weight: .medium)
-        case .timeScrubSnap: .selection
+        case .log: .impact(weight: .medium)
+        case .undo: .impact(weight: .light)
+        case .confirm: .success
+        case .pageTurn: .selection
+        case .checkThis: .warning
+        case .error: .error
+        case .terminalPress: .selection
+        case .neonPress: .impact(weight: .light)
+        case .neonRowPress: .selection
+        }
+    }
+
+    /// Pulses played for the moment: 1 or 2.
+    public var count: Int {
+        switch self {
+        case .log: 1
+        case .undo: 1
+        case .confirm: 1
+        case .pageTurn: 1
+        case .checkThis: 1
+        case .error: 1
+        case .terminalPress: 2
+        case .neonPress: 2
+        case .neonRowPress: 2
+        }
+    }
+
+    /// Milliseconds between the two pulses.
+    public var gap: Int {
+        switch self {
+        case .log: 0
+        case .undo: 0
+        case .confirm: 0
+        case .pageTurn: 0
+        case .checkThis: 0
+        case .error: 0
+        case .terminalPress: 55
+        case .neonPress: 65
+        case .neonRowPress: 65
         }
     }
 }

@@ -1,0 +1,236 @@
+import Actions
+import Foundation
+import Store
+import SwiftUI
+
+/// An in-memory store that behaves as Firestore does for the actions' writes: a create on an existing id and an
+/// update of a missing document fail, an update merges only its fields. Every write must fit the collection table.
+actor PreviewStore: Journal {
+    let sealer: Sealer
+    private var now: Date
+    private var docs: [StoreCollection: [String: StoredFields]] = [:]
+    private var habitWatchers: [UUID: AsyncStream<Snapshot<Habit>>.Continuation] = [:]
+    private var entryWatchers: [UUID: (from: Date, to: Date, sink: AsyncStream<Snapshot<Entry>>.Continuation)] = [:]
+
+    struct Rejected: Error {}
+
+    init(sealer: Sealer, start: Date) {
+        self.sealer = sealer
+        now = start
+    }
+
+    func apply(_ w: DocumentWrite, action: String) async throws {
+        guard CollectionTable.violations(w).isEmpty else { throw Rejected() }
+        let existing = docs[w.collection]?[w.id]
+        let stamp = StoredValue.timestamp(seconds: Int64(now.timeIntervalSince1970.rounded(.down)), nanoseconds: 0)
+        func value(_ v: WriteValue) -> StoredValue? {
+            switch v {
+            case .value(let s): s
+            case .serverTime: stamp
+            case .delete: nil
+            }
+        }
+        switch w.op {
+        case .create:
+            guard existing == nil else { throw Rejected() }
+            docs[w.collection, default: [:]][w.id] = w.fields.compactMap { f in value(f.value).map { (f.name, $0) } }
+        case .update:
+            guard var fields = existing else { throw Rejected() }
+            for f in w.fields {
+                fields.removeAll { $0.key == f.name }
+                if let v = value(f.value) { fields.append((f.name, v)) }
+            }
+            docs[w.collection]![w.id] = fields
+        case .delete:
+            docs[w.collection]?[w.id] = nil
+        }
+        // Each write gets its own second, so creation order, and with it habit colour, is the same every run.
+        now = now.addingTimeInterval(1)
+        publish()
+    }
+
+    private func opened(_ d: StoredDocument, _ c: StoreCollection) -> JSONObject? {
+        DocumentContent.open(d, collection: c.rawValue, sealer: sealer)
+    }
+
+    func habits() async throws -> [Habit] {
+        (docs[.vices] ?? [:]).map { id, fields in
+            let d = StoredDocument(id: id, data: fields)
+            return Habit(id: id, document: d, opened: opened(d, .vices))
+        }.sorted {
+            ($0.createdAt.seconds, $0.createdAt.nanoseconds, $0.id) < ($1.createdAt.seconds, $1.createdAt.nanoseconds, $1.id)
+        }
+    }
+
+    func entries() -> [Entry] {
+        (docs[.activities] ?? [:]).map { id, fields in
+            let d = StoredDocument(id: id, data: fields)
+            return Entry(id: id, document: d, opened: opened(d, .activities))
+        }.sorted {
+            ($0.createdAt.seconds, $0.createdAt.nanoseconds, $0.id) < ($1.createdAt.seconds, $1.createdAt.nanoseconds, $1.id)
+        }
+    }
+
+    func entry(id: String) async throws -> Entry? { entries().first { $0.id == id } }
+
+    func hasEntries(habitID: String) async throws -> Bool { entries().contains { $0.viceID == habitID } }
+
+    func dayNote(id: String) async throws -> DayNote? {
+        docs[.dayNotes]?[id].map {
+            let d = StoredDocument(id: id, data: $0)
+            return DayNote(id: id, document: d, opened: opened(d, .dayNotes))
+        }
+    }
+
+    // MARK: Listeners
+
+    nonisolated func habitStream() -> AsyncStream<Snapshot<Habit>> {
+        let (stream, continuation) = AsyncStream<Snapshot<Habit>>.makeStream()
+        let id = UUID()
+        Task { await watch(id, continuation) }
+        continuation.onTermination = { _ in Task { await self.unwatch(id) } }
+        return stream
+    }
+
+    nonisolated func entryStream(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> {
+        let (stream, continuation) = AsyncStream<Snapshot<Entry>>.makeStream()
+        let id = UUID()
+        Task { await watch(id, from, to, continuation) }
+        continuation.onTermination = { _ in Task { await self.unwatch(id) } }
+        return stream
+    }
+
+    private func watch(_ id: UUID, _ c: AsyncStream<Snapshot<Habit>>.Continuation) async {
+        habitWatchers[id] = c
+        c.yield(Snapshot(rows: (try? await habits()) ?? []))
+    }
+
+    private func watch(_ id: UUID, _ from: Date, _ to: Date, _ c: AsyncStream<Snapshot<Entry>>.Continuation) {
+        entryWatchers[id] = (from, to, c)
+        c.yield(Snapshot(rows: entries(from, to)))
+    }
+
+    private func unwatch(_ id: UUID) {
+        habitWatchers[id] = nil
+        entryWatchers[id] = nil
+    }
+
+    private func entries(_ from: Date, _ to: Date) -> [Entry] {
+        entries().filter { $0.createdAt.date >= from && $0.createdAt.date < to }
+    }
+
+    private func publish() {
+        let all = (docs[.vices] ?? [:]).map { id, fields in
+            let d = StoredDocument(id: id, data: fields)
+            return Habit(id: id, document: d, opened: opened(d, .vices))
+        }.sorted {
+            ($0.createdAt.seconds, $0.createdAt.nanoseconds, $0.id) < ($1.createdAt.seconds, $1.createdAt.nanoseconds, $1.id)
+        }
+        for c in habitWatchers.values { c.yield(Snapshot(rows: all)) }
+        for w in entryWatchers.values { w.sink.yield(Snapshot(rows: entries(w.from, w.to))) }
+    }
+}
+
+struct PreviewSource: JournalSource {
+    let uid: String
+    let store: PreviewStore
+
+    var journal: any Journal { store }
+    var sealer: Sealer { store.sealer }
+
+    func habits() -> AsyncStream<Snapshot<Habit>> { store.habitStream() }
+    func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> { store.entryStream(from: from, to: to) }
+}
+
+/// A backend that never signs anyone in: for `AppModel(preview:journal:)`.
+struct PreviewBackend: Backend {
+    func people() -> AsyncStream<Person?> { AsyncStream { $0.finish() } }
+    func signIn(email: String, password: String) async -> SignInFailure? { .offline }
+    func createAccount(email: String, password: String) async -> SignInFailure? { .offline }
+    func signInWithApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async -> SignInFailure? {
+        .offline
+    }
+    func keyStates(uid: String, newJournalConfirmed: Bool) -> AsyncStream<KeyState> { AsyncStream { $0.finish() } }
+    func unlock(uid: String, record: KeyRecord, recoveryKey: RecoveryKey) throws -> StoredKey? { nil }
+    func startNewJournal(uid: String, replacing record: KeyRecord) async throws -> StoredKey {
+        throw KeyDirectoryError.unavailable
+    }
+    func open(uid: String, key: StoredKey) throws -> any JournalSource { throw KeyDirectoryError.unavailable }
+    func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? { nil }
+}
+
+/// The journals previews and renders draw from. The same seed gives the same journal every time: Thursday
+/// 10 December 2026, 09:12 in London, as the prototype.
+enum PreviewJournal {
+    enum Seed: Sendable {
+        /// Coffee, Wine and Vape; five entries this morning and two glasses of wine last night.
+        case threeHabits
+        /// The same habits with nothing logged today.
+        case emptyDay
+        /// No habits yet.
+        case firstRun
+    }
+
+    static let uid = "preview-person"
+    static let timeZone = TimeZone(identifier: "Europe/London")!
+    static let locale = Locale(identifier: "en_GB")
+    static let now = Date(timeIntervalSince1970: 1_796_893_920)
+
+    /// A loaded journal. Changes made to it go through the same actions and Undo as the real one.
+    @MainActor static func model(_ seed: Seed = .threeHabits) async -> JournalModel {
+        let sealer = try! Sealer(key: Data(repeating: 7, count: 32))
+        let store = PreviewStore(sealer: sealer, start: now.addingTimeInterval(-30 * 86400))
+        let runner = ActionRunner(journal: store, sealer: sealer)
+        let ctx = ActionContext(person: uid, locale: locale, timeZone: timeZone, now: now, via: .sheet)
+        if seed != .firstRun {
+            for (name, label, one) in [("Coffee", "cups", "cup"), ("Wine", "glasses", "glass"), ("Vape", "times", "time")] {
+                let made = try? await runner.run(
+                    HabitCreate.self, .init(name: name, unit: "item", unitLabel: label, unitSingular: one), ctx: ctx,
+                    confirmed: true)
+                assert(made?.outcome == .applied, "preview seed: \(name) \(String(describing: made))")
+            }
+            let ids = Dictionary(
+                uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
+            var logs: [(String, Double, TimeInterval)] = [("Wine", 2, -12.2 * 3600)]
+            if seed == .threeHabits {
+                logs += [("Coffee", 1, -120 * 60), ("Vape", 1, -96 * 60), ("Vape", 1, -66 * 60), ("Coffee", 1, -36 * 60),
+                    ("Vape", 1, -18 * 60)]
+            }
+            for (name, quantity, offset) in logs {
+                let logged = try? await runner.run(
+                    EntryLog.self, .init(habitId: ids[name] ?? "", quantity: quantity, at: now.addingTimeInterval(offset)),
+                    ctx: ctx, confirmed: true)
+                assert(logged?.outcome == .applied, "preview seed: \(name) \(String(describing: logged))")
+            }
+        }
+        let model = JournalModel(
+            source: PreviewSource(uid: uid, store: store), clock: { now }, timeZone: timeZone, locale: locale)
+        await model.firstLoad()
+        return model
+    }
+}
+
+/// Draws `content` over a seeded journal in a held session phase, with everything a screen reads in the
+/// environment: `#Preview { Previewed { TodayScreen() } }`.
+struct Previewed<Content: View>: View {
+    let seed: PreviewJournal.Seed
+    let phase: AppModel.Phase
+    let content: () -> Content
+    @State private var app: AppModel?
+
+    init(_ seed: PreviewJournal.Seed = .threeHabits, phase: AppModel.Phase = .ready, @ViewBuilder content: @escaping () -> Content) {
+        self.seed = seed
+        self.phase = phase
+        self.content = content
+    }
+
+    var body: some View {
+        ZStack {
+            if let app, let journal = app.journal {
+                content().environment(app).environment(app.navigator).environment(journal)
+            }
+        }
+        .themed()
+        .task { app = AppModel(preview: phase, journal: await PreviewJournal.model(seed)) }
+    }
+}

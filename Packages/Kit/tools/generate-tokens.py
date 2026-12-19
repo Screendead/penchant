@@ -252,13 +252,24 @@ def generate(tokens):
             fail(f"motion.curves.{k}: not a cubic or a spring: {v!r}")
     out += ["}", ""]
     out.append("public enum Haptic: String, Sendable, CaseIterable {")
-    for k in motion["haptics"]:
+    haptics = {}
+    for k, v in motion["haptics"].items():
+        h = {"feedback": v, "count": 1, "gapMs": 0} if isinstance(v, str) else v
+        if set(h) != {"feedback", "count", "gapMs"} or h["feedback"] not in HAPTICS or h["count"] not in (1, 2):
+            fail(f"motion.haptics.{k}: not a feedback name or a one- or two-pulse {{feedback, count, gapMs}}: {v!r}")
+        haptics[k] = h
         out.append(f"    case {ident(k)}")
     out += ["", "    public var feedback: SensoryFeedback {", "        switch self {"]
-    for k, v in motion["haptics"].items():
-        if v not in HAPTICS:
-            fail(f"motion.haptics.{k}: unknown feedback {v!r}")
-        out.append(f"        case .{k}: {HAPTICS[v]}")
+    for k, h in haptics.items():
+        out.append(f"        case .{k}: {HAPTICS[h['feedback']]}")
+    out += ["        }", "    }", "", "    /// Pulses played for the moment: 1 or 2.", "    public var count: Int {",
+            "        switch self {"]
+    for k, h in haptics.items():
+        out.append(f"        case .{k}: {h['count']}")
+    out += ["        }", "    }", "", "    /// Milliseconds between the two pulses.", "    public var gap: Int {",
+            "        switch self {"]
+    for k, h in haptics.items():
+        out.append(f"        case .{k}: {h['gapMs']}")
     out += ["        }", "    }", "}", ""]
     return "\n".join(out)
 

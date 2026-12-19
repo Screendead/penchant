@@ -23,11 +23,19 @@ packages:
     path: Packages/CoachPhone
   Kit:
     path: Packages/Kit
+  # Named only so App/Live can import FirebaseCore; the version is Store's pin.
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 12.19.3
 targets:
   Penchant:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - path: App
+      - path: assets/fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
     settings:
       base:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
@@ -41,6 +49,12 @@ targets:
       - package: Store
       - package: Store
         product: Actions
+      - package: Store
+        product: StoreFirebase
+      - package: Store
+        product: ActionsFirebase
+      - package: Firebase
+        product: FirebaseCore
       - package: Engine
       - package: CoachPhone
       - package: Kit
@@ -74,10 +88,22 @@ targets:
         INFOPLIST_KEY_WKApplication: YES
     dependencies:
       - package: Wire
+  # Draws every screen from the preview journal to PNGs; run it with tools/render-screens.sh.
+  PenchantRenders:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Renders]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.renders
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Penchant
 schemes:
   Penchant:
     build:
       targets:
         Penchant: all
+        PenchantRenders: [test]
     test:
-      targets: []
+      targets: [PenchantRenders]
