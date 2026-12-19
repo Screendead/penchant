@@ -22,6 +22,8 @@ struct Person: Equatable, Sendable {
 struct Snapshot<T: Sendable>: Sendable {
     var rows: [T]
     var pending: Set<String> = []
+    /// True while the rows come only from this phone's cache and the server has not confirmed them.
+    var fromCache = false
 }
 
 /// One signed-in person's journal: the reads screens show and the `Journal` actions write through.
