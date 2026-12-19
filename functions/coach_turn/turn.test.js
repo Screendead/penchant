@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { coachTurn, decodeCarry, plainText, numeralsFromSent } = require('./turn.js');
+const { coachTurn, decodeCarry, plainText, numeralsFromSent, withoutPlaceWords } = require('./turn.js');
 const allowance = require('./allowance.js');
 const { logFields } = require('./log.js');
 const { SPECIALISTS, ROUTER } = require('./abilities.js');
@@ -255,6 +255,40 @@ test('the phone\'s query refusals reach the log as codes and counts', async () =
   assert.equal(line.queriesRefused, 1);
   assert.equal(line.queryRefusal, 'no_such_table');
   assert.ok(!JSON.stringify(second.logs).includes('drinks'));
+});
+
+test('ask: a sentence pointing at a place on the screen is dropped from the prose and the alt', async () => {
+  assert.equal(withoutPlaceWords('Yes, a bit. The chart below shows both months.'), 'Yes, a bit.');
+  assert.equal(withoutPlaceWords('Totals are in the table above'), '');
+  assert.equal(withoutPlaceWords('No, about the same.'), 'No, about the same.');
+  const first = await run({ reqData: data({ ability: 'ask', text: 'more than last month?' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  const results = [{ id: 'q1', tool: 'run_queries', output: { results: [{ id: 'a', rows: 1, columns: ['more'], more: false }] }, areas: ['habits'], refused: null }];
+  const answer = (words) => run({
+    reqData: data({ ability: 'ask', round: 1, carry: first.result.carry, toolResults: results }),
+    replies: [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 's1', name: 'show_result', input: { as: 'table', query: 'a', alt: 'Both months, shown below.' } }] },
+      text(words),
+    ],
+  });
+  const kept = (await answer('Yes, a bit. See the table above.')).result.done.reply;
+  assert.equal(kept.text, 'Yes, a bit.');
+  assert.equal(kept.blocks[0].alt, 'Your results.');
+  assert.equal((await answer('Totals are in the table above.')).result.done.reply.text, 'Here it is.');
+});
+
+test('ask: the prompt asks for a verdict first, learnt from row counts, and a chart for change over time', () => {
+  const prompt = SPECIALISTS.ask.system.join('\n');
+  assert.match(prompt, /Open with the verdict, answering the question as asked/);
+  assert.match(prompt, /"Yes, a bit\.", "No, about the same\.",/);
+  assert.match(prompt, /At most one short sentence after it/);
+  assert.match(prompt, /verdict from row counts/);
+  assert.match(prompt, /same days of the one before/);
+  assert.match(prompt, /change over time or comparison of periods as a chart with a spec/);
+  assert.match(prompt, /A table only when the person asks for a list or the exact rows/);
+  assert.match(prompt, /no "above", "below"/);
+  assert.doesNotMatch(prompt, /show the figures as a table/);
 });
 
 test('a short question answered long is sent back once, then trimmed', async () => {
