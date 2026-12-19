@@ -9,15 +9,25 @@ struct RenderCase {
     /// Runs on the seeded journal before the view is drawn: log something, move the day.
     let prepare: (@MainActor (JournalModel) async -> Void)?
     let view: @MainActor (JournalModel) -> AnyView
+    /// Nil: Paper. A theme with one brightness is drawn in that one only.
+    let theme: Theme?
+    /// Nil: the iPhone window with its safe areas. A size draws the view alone at it: a widget, a Watch screen.
+    let size: CGSize?
+    /// The time every moving layer is drawn at.
+    let time: TimeInterval
 
     init<V: View>(
         _ name: String, seed: PreviewJournal.Seed = .threeHabits, phase: AppModel.Phase = .ready,
+        theme: Theme? = nil, size: CGSize? = nil, time: TimeInterval = 0,
         prepare: (@MainActor (JournalModel) async -> Void)? = nil,
         @ViewBuilder view: @escaping @MainActor (JournalModel) -> V
     ) {
         self.name = name
         self.seed = seed
         self.phase = phase
+        self.theme = theme
+        self.size = size
+        self.time = time
         self.prepare = prepare
         self.view = { AnyView(view($0)) }
     }
@@ -32,7 +42,10 @@ enum RenderCatalog {
         let m2 =
             NeedsRenders.cases + CoachRenders.cases + PhoneTierRenders.cases + SayRenders.cases + MoodRenders.cases
             + UrgeRenders.cases + CheckInRenders.cases + ByHandRenders.cases + LabelRenders.cases + SettingsRenders.cases
-        return m1 + m2
+        let m4 =
+            WidgetRenders.cases + IntentRenders.cases + WatchRenders.cases + AnswerRenders.cases + HealthRenders.cases
+            + TerminalRenders.cases + NeonRenders.cases + BackupRenders.cases
+        return m1 + m2 + m4
     }
 
     /// Whether Paper's three families are registered; without them every render is in the system face.
@@ -41,10 +54,12 @@ enum RenderCatalog {
     /// A case's view with everything a screen reads in its environment, at `text` size.
     @MainActor static func host(_ item: RenderCase, journal: JournalModel, text: DynamicTypeSize) -> AnyView {
         let app = AppModel(preview: item.phase, journal: journal)
+        if let theme = item.theme { app.settings?.set(.theme, .name(theme.id)) }
         return AnyView(
             item.view(journal)
                 .session(app, journal)
-                .themed()
+                .themed(following: app.settings)
+                .environment(\.ambientTime, item.time)
                 .environment(\.dynamicTypeSize, text))
     }
 }

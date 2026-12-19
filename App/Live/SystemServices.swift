@@ -7,7 +7,7 @@ extension Services {
     @MainActor static var live: Services {
         Services(
             notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
-            crash: CrashReports())
+            crash: CrashReports(), health: HealthSource(), watch: PhoneWatchLink())
     }
 }
 

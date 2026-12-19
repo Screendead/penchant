@@ -174,6 +174,9 @@ struct Flash: Equatable {
 
     func habit(_ id: String) -> Habit? { habits.first { $0.id == id } }
 
+    /// Backup and restore for this journal; nil where the source has none.
+    var backups: (any BackupSource)? { source.backups }
+
     /// A sealed file of this sign-in's on this phone, which sign-out deletes; nil where the source keeps no files.
     func deviceFile(_ name: String) -> SealedDeviceFile? {
         source.deviceFiles.map { SealedDeviceFile(directory: $0, uid: uid, name: name, sealer: source.sealer) }
@@ -351,11 +354,14 @@ struct Flash: Equatable {
 
     /// Runs an action and puts its receipt in the Undo bar: the change with Undo, or the refusal's words. A receipt
     /// that needs a confirm is returned and shows nothing. Nil when the device could not save it.
+    /// `id`: the document id a surface minted at its tap, so the same request run twice writes one record.
     @discardableResult
-    func run<A: Action>(_ action: A.Type, _ input: A.Input, via: LoggedVia = .sheet, confirmed: Bool = false) async
-        -> ActionReceipt?
-    {
-        guard let receipt = try? await runner.run(action, input, ctx: context(via: via), confirmed: confirmed) else {
+    func run<A: Action>(
+        _ action: A.Type, _ input: A.Input, via: LoggedVia = .sheet, confirmed: Bool = false, id: String? = nil
+    ) async -> ActionReceipt? {
+        var ctx = context(via: via)
+        if let id { ctx.newID = { id } }
+        guard let receipt = try? await runner.run(action, input, ctx: ctx, confirmed: confirmed) else {
             show(UndoOffer(id: UUID().uuidString, words: "That wasn't saved. Try it again.", token: nil, refused: true))
             return nil
         }

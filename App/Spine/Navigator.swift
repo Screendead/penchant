@@ -55,6 +55,9 @@ enum FlowRoute: Hashable, Identifiable {
     case weight
     case workout
     case label(LabelTarget)
+    /// Make a backup file and save it somewhere other than this phone.
+    case backup
+    case restore
 
     var id: Self { self }
 }

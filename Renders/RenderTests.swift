@@ -20,28 +20,33 @@ import XCTest
         XCTAssertTrue(RenderCatalog.facesRegistered, "the Red Hat faces are not registered")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         for item in RenderCatalog.all where only?.contains(where: { item.name.hasPrefix($0) }) ?? true {
-            for style in [UIUserInterfaceStyle.light, .dark] {
+            let size = item.size ?? Self.size
+            let styles: [UIUserInterfaceStyle] =
+                item.theme.map { $0.brightnesses.count == 1 ? [$0.brightnesses[0] == .dark ? .dark : .light] : [.light, .dark] }
+                ?? [.light, .dark]
+            for style in styles {
                 for (suffix, text) in [("", DynamicTypeSize.large), ("-ax5", .accessibility5)] {
                     let journal = await PreviewJournal.model(item.seed)
                     await item.prepare?(journal)
                     let view = RenderCatalog.host(item, journal: journal, text: text)
                     let window = UIWindow(windowScene: scene)
-                    window.frame = CGRect(origin: .zero, size: Self.size)
+                    window.frame = CGRect(origin: .zero, size: size)
                     window.overrideUserInterfaceStyle = style
                     let host = UIHostingController(rootView: view)
                     window.rootViewController = host
                     window.isHidden = false
                     // The same insets whichever simulator hosts the window.
+                    let insets = item.size == nil ? Self.insets : .zero
                     host.additionalSafeAreaInsets = UIEdgeInsets(
-                        top: Self.insets.top - window.safeAreaInsets.top, left: 0,
-                        bottom: Self.insets.bottom - window.safeAreaInsets.bottom, right: 0)
+                        top: insets.top - window.safeAreaInsets.top, left: 0,
+                        bottom: insets.bottom - window.safeAreaInsets.bottom, right: 0)
                     window.layoutIfNeeded()
                     try await Task.sleep(for: .milliseconds(250))
                     let format = UIGraphicsImageRendererFormat()
                     format.scale = 2
                     format.preferredRange = .standard
                     format.opaque = true
-                    let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in
+                    let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
                         window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
                     }
                     let name = "\(item.name)-\(style == .dark ? "dark" : "light")\(suffix).png"

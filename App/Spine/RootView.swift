@@ -70,11 +70,30 @@ struct Shell: View {
         .task {
             for await tap in notifier.taps() { await open(tap) }
         }
+        .onOpenURL { url in
+            if let link = SurfaceLink(url) { open(link) }
+        }
+        .onChange(of: navigator.place) { AmbientClock.shared.touch() }
+        .onChange(of: navigator.path) { AmbientClock.shared.touch() }
+        .onChange(of: navigator.flow) { _, flow in
+            AmbientClock.shared.covered = flow != nil
+            AmbientClock.shared.touch()
+        }
         // However the switch goes off (Reminders, all off, by talk), every pending "Still there?" goes with it.
         .onChange(of: settings.isOn(.stillThereReminders)) { _, on in
             guard !on else { return }
             journal.urgeFollowUps = []
             Task { await notifier.cancelAll(of: .stillThere) }
+        }
+    }
+
+    /// A tap on a widget.
+    private func open(_ link: SurfaceLink) {
+        switch link {
+        case .today: navigator.show(.today)
+        case .needs: journal.walkThrough.isEmpty ? navigator.show(.today) : navigator.start(.needs)
+        case .checkIn(let promptID): navigator.start(.checkIn(promptID: promptID))
+        case .entryNote(let entryID): if journal.entry(entryID) != nil { navigator.start(.entryEdit(id: entryID)) }
         }
     }
 
@@ -124,6 +143,7 @@ struct AppBar: View {
         .padding(.bottom, Space.xxs)
         .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
+        .skinned(.bar)
     }
 
     private func place(_ name: String, _ place: Place, action: @escaping () -> Void) -> some View {
@@ -205,6 +225,8 @@ extension FlowRoute {
         case .weight: WeightFlow()
         case .workout: WorkoutFlow()
         case .label(let target): LabelFlow(target: target)
+        case .backup: BackupFlow()
+        case .restore: RestoreFlow()
         }
     }
 }
@@ -221,7 +243,8 @@ extension Need {
         case .logFirstOne: LogFirstOnePage(need: self, done: done)
         case .verifyEmail: VerifyEmailPage(need: self, done: done)
         case .saveRecoveryKey: SaveRecoveryKeyPage(need: self, done: done)
-        case .nextMorningCheck, .sessionFeedback, .todaysSession, .tonight, .weighIn, .guessThisWeek, .saveBackup:
+        case .saveBackup: SaveBackupPage(need: self, done: done)
+        case .nextMorningCheck, .sessionFeedback, .todaysSession, .tonight, .weighIn, .guessThisWeek:
             Stub(name: title, close: done)
         }
     }

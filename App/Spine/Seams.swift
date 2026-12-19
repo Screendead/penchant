@@ -187,6 +187,8 @@ struct Services: Sendable {
     var dictation: any Dictating
     var labelReader: any LabelReading
     var crash: any CrashReporting
+    var health: any HealthReading = PreviewHealth()
+    var watch: any WatchLinking = PreviewWatchLink()
 
     static let preview = Services(
         notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())
@@ -195,6 +197,7 @@ struct Services: Sendable {
 extension View {
     func services(_ s: Services) -> some View {
         environment(\.notifier, s.notifier).environment(\.dictation, s.dictation).environment(\.labelReader, s.labelReader)
+            .environment(\.health, s.health).environment(\.watchLink, s.watch)
     }
 }
 
