@@ -2,6 +2,6 @@ import Foundation
 import Store
 
 extension ActionArea {
-    /// `intake.answer` for the food answers and the goal: intake answers inside `coachState`.
+    /// The food answers and the goal go through `intake.answer`, into `appState`.
     static var nutrition: ActionArea { ActionArea() }
 }

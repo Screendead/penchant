@@ -39,4 +39,17 @@ public struct FirestoreJournal: Journal {
         case .refused: throw WriteRefusal.badShape
         }
     }
+
+    public func appState() async throws -> AppStateCopy? {
+        try await store.appState().map { AppStateCopy(plaintext: $0.plaintext, rev: $0.rev) }
+    }
+
+    public func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        guard write.collection == .appState else { throw WriteRefusal.badShape }
+        switch try await store.applyRevState(write, basedOn: rev, action: action) {
+        case .landed, .waiting: return
+        case .stale: throw CoachStateWriteError.stale
+        case .refused: throw WriteRefusal.badShape
+        }
+    }
 }

@@ -102,7 +102,7 @@ public actor FirestoreStore {
     var drain: Task<Void, Never>?
     var drainHeld = false
     var reconnectWatch: Registration?
-    var landedLast: CoachStateRead?
+    var landedLast: [StoreCollection: CoachStateRead] = [:]
 
     public init(handles: FirebaseHandles, uid: String, sealer: Sealer, outboxDirectory: URL) throws {
         self.uid = uid
@@ -137,13 +137,13 @@ public actor FirestoreStore {
 
     /// A born-sealed collection's records, oldest first. `from` bounds the listen where the collection has the
     /// `ownerID` ascending, `createdAt` descending index (`firestore.indexes.json`: urges, moods, sessions, meals,
-    /// the coach thread), read
+    /// the coach thread, screen days), read
     /// in the index's own order and turned round here; the others are listened whole by owner, as day notes, and
     /// cut here.
     public nonisolated func records(_ c: StoreCollection, from: Date) -> AsyncStream<ReadState<SealedRecord>> {
         let sealer = sealer
         var q = db.collection(c.rawValue).whereField("ownerID", isEqualTo: uid)
-        let indexed = [StoreCollection.urges, .moods, .trainingSessions, .meals, .coachThread].contains(c)
+        let indexed = [StoreCollection.urges, .moods, .trainingSessions, .meals, .coachThread, .screenDays].contains(c)
         if indexed {
             q = q.whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from))
                 .order(by: "createdAt", descending: true)
@@ -334,7 +334,7 @@ public actor FirestoreStore {
         streams.close()
         reconnectWatch?.registration.remove()
         reconnectWatch = nil
-        landedLast = nil
+        landedLast = [:]
         for c in observers.values { c.finish() }
         observers = [:]
         try? auth.signOut()

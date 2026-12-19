@@ -103,6 +103,8 @@ struct FirstRunFlow: View {
                 guard receipt?.outcome == .applied else { return }
             }
         }
+        _ = try? await journal.runner.run(
+            AreasSet.self, .init(area: .food, on: areas.contains(.food)), ctx: journal.context(via: .sheet), confirmed: true)
         // Each create posted its own Undo; none of them belongs on a fresh Today.
         journal.dismissOffer()
         app.finishFirstRun(areas: areas)

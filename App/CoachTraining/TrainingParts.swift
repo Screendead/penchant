@@ -165,7 +165,7 @@ import Store
     /// Answers whose id names their section (`push.overall`), the coach's own questions, and whether the intake was
     /// finished. A bank question's wording is the server's to know; only the coach's own go with their text.
     static func intake(_ journal: JournalModel) -> AttachedPart? {
-        let intake = journal.coachState.intake
+        let intake = journal.appState.intake
         guard !intake.answers.isEmpty || !intake.coachQuestions.isEmpty else { return nil }
         let stale = Set(intake.stale.map(\.id))
         let own = Dictionary(intake.coachQuestions.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })

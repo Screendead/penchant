@@ -4,14 +4,10 @@ import Kit
 import Store
 import SwiftUI
 
-/// Where the answers setup and "About you" ask for are saved waits on Jack: until he picks, nothing is written to
-/// `coachState.intake` and the "About you" row stays hidden. This is the one switch.
+/// The answers setup and "About you" ask for, into `appState.intake`. Quiet: one flow saves several at once.
 enum IntakeWrites {
-    static let on = false
-
     @MainActor static func save(_ input: IntakeAnswerSave.Input, in journal: JournalModel) async {
-        guard on else { return }
-        await journal.run(IntakeAnswerSave.self, input)
+        _ = try? await journal.runner.run(IntakeAnswerSave.self, input, ctx: journal.context(via: .sheet), confirmed: true)
     }
 }
 
@@ -129,8 +125,8 @@ struct SetupAnswers {
 
     init() {}
 
-    init(profile: TrainingProfile, state: CoachState) {
-        let answers = Dictionary(state.intake.answers.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
+    init(profile: TrainingProfile, intake: CoachState.Intake) {
+        let answers = Dictionary(intake.answers.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
         if let text = answers["goals.main"]?.text {
             goal = Goal(rawValue: text)
             if goal == nil { goalWords = text }
@@ -265,14 +261,14 @@ struct TrainingSetupFlow: View {
     }
 }
 
-/// The intake answers setup gives, behind `IntakeWrites`.
+/// The intake answers setup gives.
 enum SetupAnswersSave {
     @MainActor static func intake(_ a: SetupAnswers, in journal: JournalModel, only ids: Set<String>? = nil) async {
         func wanted(_ id: String) -> Bool { ids?.contains(id) ?? true }
         if wanted("goals.main"), let goal = a.goalText { await IntakeWrites.save(.init(id: "goals.main", text: goal), in: journal) }
         if wanted("kit.gymKit") { await IntakeWrites.save(.init(id: "kit.gymKit", choices: a.gymKit), in: journal) }
         if wanted("kit.more"), a.kit.intersection(a.kitChoices).contains("A pool") {
-            let stored = journal.coachState.intake.answers.first { $0.id == "kit.more" }?.answer.choices ?? []
+            let stored = journal.appState.intake.answers.first { $0.id == "kit.more" }?.answer.choices ?? []
             let more = stored.filter { $0 != "None of these" } + (stored.contains("A swimming pool") ? [] : ["A swimming pool"])
             await IntakeWrites.save(.init(id: "kit.more", choices: Array(more.prefix(8))), in: journal)
         }
@@ -538,15 +534,15 @@ struct TrainingSettingsScreen: View {
     }
 
     private func open(_ e: Editing, _ profile: TrainingProfile) {
-        answers = SetupAnswers(profile: profile, state: journal.coachState)
+        answers = SetupAnswers(profile: profile, intake: journal.appState.intake)
         editing = e
     }
 
     private func page(_ profile: TrainingProfile) -> some View {
-        let a = SetupAnswers(profile: profile, state: journal.coachState)
+        let a = SetupAnswers(profile: profile, intake: journal.appState.intake)
         return SettingsPage(title: "Training") {
             VStack(spacing: 0) {
-                if IntakeWrites.on { LinkRow("Goal", value: a.goalText ?? "Not set") { open(.goal, profile) } }
+                LinkRow("Goal", value: a.goalText ?? "Not set") { open(.goal, profile) }
                 LinkRow("Where and kit", value: SetupAnswers.Place.allCases.filter(a.places.contains).map(\.rawValue).joined(separator: ", ")) {
                     open(.place, profile)
                 }
@@ -558,7 +554,7 @@ struct TrainingSettingsScreen: View {
                     on: Binding(
                         get: { journal.coachState.runsPlan },
                         set: { on in Task { await journal.run(CoachSetRunsPlan.self, .init(on: on), confirmed: true) } }))
-                if IntakeWrites.on { LinkRow("About you") { navigator.open(.trainingAbout) } }
+                LinkRow("About you") { navigator.open(.trainingAbout) }
             }
             .padding(.top, Space.xxl)
         }
@@ -714,7 +710,7 @@ struct AboutYouScreen: View {
     init(section: CoachState.IntakeSection? = nil) { _section = State(initialValue: section) }
 
     private var answers: [String: CoachState.IntakeAnswer] {
-        Dictionary(journal.coachState.intake.answers.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
+        Dictionary(journal.appState.intake.answers.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
     }
 
     private var age: Int? {

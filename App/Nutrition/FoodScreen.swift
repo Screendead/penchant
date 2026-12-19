@@ -1,23 +1,25 @@
+import Actions
 import Engine
 import Kit
 import Store
 import SwiftUI
 
-/// Whether Food takes a place in the bar. Open with Jack: keep it out until the meal plan ships, or show it now
-/// for anyone who has chosen food. The Food place, Today's protein line and the day's food work either way.
-enum FoodPlace {
-    static let inBar = true
-}
-
-/// Saving the six answers waits on where the new app may store intake answers (open with Jack). Off, the answers
-/// flow is not offered and nothing is written.
+/// The answers flow's one write: each answer through `intake.answer` into `appState`, under the frozen app's ids; a
+/// choice question's answer as `choices`, "None of these" as skipped, height as `number`.
 enum FoodAnswersSaving {
-    static let enabled = false
+    static let none = "None of these"
 
-    /// The one write of the answers: intake answers inside `coachState`, under the frozen app's ids; a choice
-    /// question's answer as `choices`, height as `number`.
     @MainActor static func save(choices: [String: String], heightCm: Double?, journal: JournalModel) async {
-        guard enabled else { return }
+        for (id, choice) in choices.sorted(by: { $0.key < $1.key }) {
+            let input =
+                choice == none ? IntakeAnswerSave.Input(id: id, skipped: true) : IntakeAnswerSave.Input(id: id, choices: [choice])
+            _ = try? await journal.runner.run(IntakeAnswerSave.self, input, ctx: journal.context(via: .sheet), confirmed: true)
+        }
+        if let heightCm {
+            _ = try? await journal.runner.run(
+                IntakeAnswerSave.self, .init(id: FoodAnswers.Intake.height, number: heightCm),
+                ctx: journal.context(via: .sheet), confirmed: true)
+        }
     }
 }
 
@@ -25,7 +27,7 @@ extension JournalModel {
     var foodAnswers: FoodAnswers {
         let profile = trainingProfile
         return FoodAnswers.of(
-            coachState, weighIns: weighIns.map(\.weighIn), profileKg: profile?.bodyKg,
+            appState.intake, weighIns: weighIns.map(\.weighIn), profileKg: profile?.bodyKg,
             birthYear: profile.map { Int($0.birthYear) }, now: clock())
     }
 
@@ -291,7 +293,7 @@ struct NutritionGoalsScreen: View {
 
     var body: some View {
         Page("Food", back: { navigator.back() }) {
-            GoalsContent(guide: journal.mealGuide, answer: FoodAnswersSaving.enabled ? { navigator.start(.foodAnswers) } : nil)
+            GoalsContent(guide: journal.mealGuide, answer: { navigator.start(.foodAnswers) })
         }
     }
 }
@@ -329,7 +331,7 @@ struct FoodAnswersFlow: View {
 
     private var pages: [(id: String, title: String, choices: [String])] {
         var out: [(String, String, [String])] = [
-            (I.look, "What do you want from your food?", [I.loseFat, I.buildMuscle, I.stronger, "None of these"]),
+            (I.look, "What do you want from your food?", [I.loseFat, I.buildMuscle, I.stronger, FoodAnswersSaving.none]),
             (I.sex, "Your sex", [I.male, "Female", "Neither of these fits me"]),
         ]
         if choice(I.sex) != I.male {
@@ -377,7 +379,9 @@ struct FoodAnswersFlow: View {
         if page + 1 < count {
             page += 1
         } else {
-            let given = answers.filter { $0.value != "None of these" }
+            // An answer whose question a later answer took away, such as pregnancy after "Male", is not saved.
+            let asked = Set(pages.map(\.id))
+            let given = answers.filter { asked.contains($0.key) }
             let cm = Double(height)
             Task {
                 await FoodAnswersSaving.save(choices: given, heightCm: cm, journal: journal)

@@ -227,6 +227,32 @@ enum CoachStateEdit {
         minUTF16: 3, maxUTF16: 40, pattern: "^(?:[a-z]+\\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4})$")
 }
 
+/// Reads the app state, changes it as JSON so keys this build does not know survive, and writes it only over the
+/// `rev` it read. When another device wrote in between, the state is read again and `edit` applied to it, once.
+enum AppStateEdit {
+    static func write(
+        _ edit: (inout JSONObject) -> Void, action: ActionID, in journal: Journal, ctx: ActionContext, sealer: Sealer
+    ) async throws {
+        for attempt in 0..<2 {
+            let copy = try await journal.appState()
+            let plaintext: Data
+            do {
+                plaintext = try AppState.rewrite(copy?.plaintext, edit)
+            } catch let r as AppState.Refusal {
+                throw r == .readOnly ? WriteRefusal.locked : WriteRefusal.tooLarge
+            }
+            let write = try Writes.appState(
+                uid: ctx.person, plaintext: plaintext, rev: (copy?.rev ?? 0) + 1, createdAt: ctx.now, sealer: sealer)
+            do {
+                try await journal.applyAppState(write, basedOn: copy?.rev, action: action.rawValue)
+                return
+            } catch CoachStateWriteError.stale where attempt == 0 {
+                continue
+            }
+        }
+    }
+}
+
 /// `coach.setRunsPlan`: "Let the coach run my plan", `runsPlan` in the coach state.
 public enum CoachSetRunsPlan: Action {
     public struct Input: Codable, Sendable, Equatable {
@@ -258,7 +284,7 @@ public enum CoachSetRunsPlan: Action {
     }
 }
 
-/// `intake.answer`: one answer under a question id, in `coachState.intake.answers`. A changed answer keeps the one
+/// `intake.answer`: one answer under a question id, in `appState.intake.answers`. A changed answer keeps the one
 /// it replaces in `history`, at most 6, as the frozen reader keeps them.
 public enum IntakeAnswerSave: Action {
     public struct Input: Codable, Sendable, Equatable {
@@ -314,7 +340,7 @@ public enum IntakeAnswerSave: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        try await CoachStateEdit.write(
+        try await AppStateEdit.write(
             { doc in
                 var intake = CoachStateEdit.object(doc["intake"])
                 var answers = CoachStateEdit.object(intake["answers"])
@@ -331,7 +357,7 @@ public enum IntakeAnswerSave: Action {
                 }
                 doc["intake"] = .object(intake)
             }, action: id, in: journal, ctx: ctx, sealer: sealer)
-        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+        return Change(writes: [], refs: [RecordRef(.appState, ctx.person)], undo: nil)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -368,7 +394,7 @@ public enum IntakeMarkStale: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        try await CoachStateEdit.write(
+        try await AppStateEdit.write(
             { doc in
                 var intake = CoachStateEdit.object(doc["intake"])
                 var stale = CoachStateEdit.object(intake["stale"])
@@ -376,7 +402,7 @@ public enum IntakeMarkStale: Action {
                 intake["stale"] = .object(stale)
                 doc["intake"] = .object(intake)
             }, action: id, in: journal, ctx: ctx, sealer: sealer)
-        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+        return Change(writes: [], refs: [RecordRef(.appState, ctx.person)], undo: nil)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {

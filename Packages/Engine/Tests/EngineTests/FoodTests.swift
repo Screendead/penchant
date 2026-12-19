@@ -60,13 +60,13 @@ private func state(_ answers: [String: JSONValue]) -> CoachState {
 }
 
 @Test func proteinAimWithoutAWeightIsRoughOnTheStandIn() {
-    let g = MealGuide.of(FoodAnswers.of(CoachState(), weighIns: []))
+    let g = MealGuide.of(FoodAnswers.of(CoachState.Intake(), weighIns: []))
     #expect(g.aim == ProteinAim(low: 80, high: 105, rough: true, floor: 78))
     #expect(g.protein.why?.hasPrefix("1.2–1.6 g per kg for health × 65 kg (a stand-in") == true)
 }
 
 @Test func losingFatWithLiftingUsesTheMuscleRange() {
-    let a = FoodAnswers.of(state(["goals.look": .array([.string("Lose fat")])]), weighIns: [], profileKg: 80)
+    let a = FoodAnswers.of(state(["goals.look": .array([.string("Lose fat")])]).intake, weighIns: [], profileKg: 80)
     #expect(a.goal == .lose)
     let g = MealGuide.of(a)
     #expect(g.aim == ProteinAim(low: 150, high: 170, rough: false, floor: 128))
@@ -79,7 +79,7 @@ private func state(_ answers: [String: JSONValue]) -> CoachState {
         "body.feeding": .array([.string("Yes, only breast milk")]),
         "body.weight": .int(62), "diet.meals": .int(3),
     ])
-    let g = MealGuide.of(FoodAnswers.of(s, weighIns: []))
+    let g = MealGuide.of(FoodAnswers.of(s.intake, weighIns: []))
     #expect(g.aim == ProteinAim(low: 95, high: 120, rough: false, floor: 81))
     #expect(g.items[1].what == "Over 3 meals, about 30–40 g in each.")
 }
@@ -88,7 +88,7 @@ private func state(_ answers: [String: JSONValue]) -> CoachState {
     let s = state(["body.weight": .int(90), "body.sex": .array([.string("Male")]),
                    "body.pregnancy": .array([.string("Pregnant: third trimester")])])
     let w = [WeighIn.read(JSONObject(["at": .int(1), "kg": .int(70)]))!, WeighIn.read(JSONObject(["at": .int(2), "kg": .int(72)]))!]
-    let a = FoodAnswers.of(s, weighIns: w)
+    let a = FoodAnswers.of(s.intake, weighIns: w)
     #expect(a.bodyKg == 72)
     #expect(a.trimester == nil)
 }

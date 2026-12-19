@@ -23,7 +23,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
     let directory: FirestoreKeyDirectory
     let recoveryKeyText: String?
 
-    static let saved = BackupFile.oldAppCollections.sorted() + ["dayStates"]
+    static let saved = BackupFile.oldAppCollections.sorted() + ["dayStates", "screenDays", "appState"]
 
     func make() async -> Result<BackupDraft, BackupProblem> {
         if case .waiting(let n) = await store.state, n > 0 { return .failure(.unsynced(n)) }

@@ -19,6 +19,8 @@ public enum UndoStep: Equatable, Sendable {
     case deleteRecord(RecordRef)
     /// `exists`: the record is there now, so this replaces its envelope; else it is made again as it was.
     case restoreRecord(SealedRecord, exists: Bool)
+    /// `appState.areas` as it was; nil: the person had not chosen.
+    case restoreAreas([String]?)
 }
 
 public struct UndoToken: Equatable, Sendable {
@@ -115,6 +117,8 @@ public enum UndoAction: Action {
                     exists
                         ? try Writes.updateRecord(r.collection, id: r.id, content: content, sealer: sealer)
                         : try Writes.recreateRecord(r, sealer: sealer))
+            case .restoreAreas(let areas):
+                try await AreasSet.restore(areas, in: journal, ctx: ctx, sealer: sealer)
             case .restoreDayNote(let n, let exists):
                 guard let day = DayKey(parsing: n.day) else { throw UndoGone() }
                 writes.append(
