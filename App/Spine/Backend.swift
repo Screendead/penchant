@@ -26,8 +26,35 @@ struct Snapshot<T: Sendable>: Sendable {
     var fromCache = false
 }
 
+/// A change the server refused, worded for the refused-changes page.
+struct RefusedChange: Identifiable, Equatable, Sendable {
+    let id: String
+    let words: String
+    /// When this phone first learned of it; the store keeps no time on a refusal.
+    let seenAt: Date
+}
+
+/// The journal key's server record as the Needs read it.
+struct RecoveryKeyFacts: Equatable, Sendable {
+    /// Nil until the record says saved. The record keeps a flag, not a time, so a save made on an earlier launch
+    /// reads as the key's creation time.
+    var savedAt: Date?
+    /// The recovery key in its typed form; nil when this phone does not hold it (the key came through iCloud).
+    var text: String?
+}
+
+/// What the Needs read about the account beyond the journal: refused writes and the recovery key.
+protocol AccountSource: Sendable {
+    func refusedChanges() -> AsyncStream<[RefusedChange]>
+    /// "Dismiss" on a refused change.
+    func dismiss(_ change: RefusedChange) async
+    func recoveryKey() -> AsyncStream<RecoveryKeyFacts>
+    /// Marks the server's key record saved, after the type-back check. False when the server could not be reached.
+    func markRecoveryKeySaved() async -> Bool
+}
+
 /// One signed-in person's journal: the reads screens show and the `Journal` actions write through.
-protocol JournalSource: Sendable {
+protocol JournalSource: AccountSource {
     var uid: String { get }
     var journal: any Journal { get }
     var sealer: Sealer { get }
