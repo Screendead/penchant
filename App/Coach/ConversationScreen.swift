@@ -13,6 +13,7 @@ struct ConversationScreen: View {
         VStack(spacing: 0) {
             header
             thread
+            AllowanceLine()
             InputBar(text: $conversation.draft) { words, spoken in
                 Task { await conversation.send(words, spoken: spoken) }
             }
@@ -53,6 +54,7 @@ struct ConversationScreen: View {
                                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
                             }
                         }
+                        if let working = conversation.working { WorkingRow(turn: working).id("working") }
                     }
                     .padding(.horizontal, Space.gutter)
                     .padding(.vertical, Space.m)
@@ -61,6 +63,9 @@ struct ConversationScreen: View {
                 .scrollDismissesKeyboard(.interactively)
                 .defaultScrollAnchor(.bottom)
                 .changes(on: conversation.messages.count)
+                .onChange(of: conversation.working) {
+                    if conversation.working != nil { withAnimation(look.change()) { scroller.scrollTo("working", anchor: .bottom) } }
+                }
                 .onChange(of: conversation.messages.last?.blocks) {
                     guard let last = conversation.messages.last?.id else { return }
                     withAnimation(look.change()) { scroller.scrollTo(last, anchor: .bottom) }
@@ -78,15 +83,21 @@ private struct MessageView: View {
     var body: some View {
         switch message.from {
         case .person:
-            HStack {
-                Spacer(minLength: Space.xxxl)
-                TranscriptLine(words, role: .person)
+            VStack(alignment: .trailing, spacing: Space.xs) {
+                HStack {
+                    Spacer(minLength: Space.xxxl)
+                    TranscriptLine(words, role: .person)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")
+                if message.waitingSince != nil { WaitingLine(message: message) }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
                 ForEach(message.blocks) { BlockView(block: $0) }
+                // Only a Claude reply says what it read; a phone reply has no footer.
+                if let read = message.read { ReadFooter(read: read) }
+                ReplyRecovery(message: message)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

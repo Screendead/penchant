@@ -1,3 +1,4 @@
+import CoachPhone
 import Foundation
 import Observation
 import Store
@@ -38,6 +39,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// This sign-in's settings and conversation; set with `journal`.
     private(set) var settings: SettingsModel?
     private(set) var conversation: ConversationModel?
+    /// Consent, allowance and the Claude client for the open journal.
+    private(set) var coach: CoachCenter?
     /// Refused changes and the recovery key's state for the open journal; nil in previews.
     private(set) var accountFeed: AccountFeed?
     /// Writes the App Group snapshot and the Watch's context while a journal is open.
@@ -73,7 +76,13 @@ enum TrackArea: String, CaseIterable, Sendable {
         if let journal {
             let settings = SettingsModel(uid: journal.uid, defaults: nil)
             self.settings = settings
-            conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+            let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+            self.conversation = conversation
+            let coach = CoachCenter(
+                journal: journal, transport: services.coach, reach: services.reach,
+                consent: DeviceConsentStore(uid: journal.uid, defaults: nil))
+            self.coach = coach
+            conversation.coach = coach
             MoodVocabulary.shared.install(on: journal)
         }
     }
@@ -230,6 +239,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         journal = nil
         settings = nil
         conversation = nil
+        coach = nil
         accountFeed = nil
         source = nil
         record = nil
@@ -283,7 +293,18 @@ enum TrackArea: String, CaseIterable, Sendable {
         model.account.emailVerified = person?.emailVerified ?? true
         let settings = SettingsModel(uid: uid, defaults: defaults)
         self.settings = settings
-        conversation = ConversationModel(journal: model, settings: settings, navigator: navigator)
+        let conversation = ConversationModel(journal: model, settings: settings, navigator: navigator)
+        self.conversation = conversation
+        let backend = backend
+        let coach = CoachCenter(
+            journal: model, transport: services.coach, reach: services.reach,
+            consent: DeviceConsentStore(uid: uid, defaults: defaults),
+            refreshToken: { await backend.reloadPerson() != nil })
+        self.coach = coach
+        conversation.coach = coach
+        ReplyReady.attach(conversation, notifier: services.notifier)
+        WaitingSends.attach(conversation, coach)
+        HabitNames.attach(model, coach)
         services.crash.setEnabled(settings.isOn(.crashReports))
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed

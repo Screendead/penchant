@@ -1,3 +1,4 @@
+import CoachPhone
 import Engine
 import Foundation
 import Store
@@ -12,7 +13,11 @@ enum NotifyPermission: Sendable { case notAsked, allowed, denied }
 
 /// One local notification. The words never name a habit or an amount.
 struct PlannedNotification: Equatable, Sendable, Identifiable {
-    enum Kind: String, Sendable { case checkIn, stillThere }
+    enum Kind: String, Sendable {
+        case checkIn, stillThere
+        /// "Your reply is ready": names no habit and no content.
+        case replyReady
+    }
 
     /// The prompt id for a check-in, the urge id for "Still there?".
     let id: String
@@ -189,6 +194,9 @@ struct Services: Sendable {
     var crash: any CrashReporting
     var health: any HealthReading = PreviewHealth()
     var watch: any WatchLinking = PreviewWatchLink()
+    /// The coach's callables. The default plays a script: previews, renders and tests never reach Claude.
+    var coach: any CoachTransport = ScriptedCoachTransport()
+    var reach: any Reaching = FixedReach()
 
     static let preview = Services(
         notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())

@@ -45,7 +45,8 @@ extension View {
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
         environment(app).environment(app.navigator).environment(journal).environment(app.settings)
-            .environment(app.conversation).environment(\.accountFeed, app.accountFeed).services(app.services)
+            .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
+            .services(app.services)
     }
 }
 
@@ -106,6 +107,7 @@ struct Shell: View {
     private func open(_ tap: NotificationTap) async {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
+        case .replyReady: navigator.show(.coach)
         case .stillThere:
             guard let outcome = tap.outcome, let urge = journal.urge(tap.id),
                 await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier)
@@ -214,6 +216,7 @@ extension Route {
         case .settingsTracking: TrackingSettingsScreen()
         case .settingsYou: YouSettingsScreen()
         case .settingsPrivacy: PrivacySettingsScreen()
+        case .settingsLeaves: WhatLeavesScreen()
         case .settingsData: DataSettingsScreen()
         case .settingsAbout: AboutSettingsScreen()
         }
@@ -241,6 +244,8 @@ extension FlowRoute {
         case .label(let target): LabelFlow(target: target)
         case .backup: BackupFlow()
         case .restore: RestoreFlow()
+        case .consent: ConsentFlow()
+        case .tagTidy: TagTidyFlow()
         }
     }
 }

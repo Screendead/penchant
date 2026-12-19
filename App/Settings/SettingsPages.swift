@@ -107,6 +107,7 @@ struct YouSettingsScreen: View {
 
 struct PrivacySettingsScreen: View {
     @Environment(AppModel.self) private var app
+    @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings
     @Environment(JournalModel.self) private var journal
 
@@ -128,6 +129,8 @@ struct PrivacySettingsScreen: View {
                         }))
                 Text("The error's type and where it happened in the app. Never what you typed or logged.")
                     .type(TypeScale.body, .muted)
+                LinkRow("What leaves the device") { navigator.open(.settingsLeaves) }
+                ClaudeTodayRow()
             }
             .padding(.top, Space.xxl)
         }

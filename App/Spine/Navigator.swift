@@ -16,6 +16,8 @@ enum Route: Hashable {
     case settingsTracking
     case settingsYou
     case settingsPrivacy
+    /// Settings › Privacy › What leaves the device.
+    case settingsLeaves
     case settingsData
     case settingsAbout
 }
@@ -58,6 +60,10 @@ enum FlowRoute: Hashable, Identifiable {
     /// Make a backup file and save it somewhere other than this phone.
     case backup
     case restore
+    /// "Let your coach read your journal?" and its areas page.
+    case consent
+    /// Suggested merges of the person's own tags, one decision a page.
+    case tagTidy
 
     var id: Self { self }
 }
