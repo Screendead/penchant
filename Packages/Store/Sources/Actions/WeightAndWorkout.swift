@@ -76,8 +76,9 @@ public enum WeightLog: Action {
 }
 
 /// `session.logWithoutPlayer` for a workout outside the plan: a type, a start and minutes, perhaps a distance and
-/// an effort. Stored as a session log keyed `outside-…`, done, with what the log's known fields cannot carry
-/// (`kind`, `minutes`, `distanceM`) beside them. The planned-session form joins with the training owner.
+/// an effort. A done session log keyed `outside-…` whose served snapshot holds the type (`outside-run`, its title)
+/// and the minutes, so the Flutter app reads and rewrites it without loss; only `distanceM` sits beside the known
+/// fields, and the Flutter app drops it the first time it rewrites the log (a heart rate found, a next-day answer).
 public enum WorkoutLog: Action {
     public struct Input: Codable, Sendable, Equatable {
         /// A workout type's id, such as `run`, `walk`, `ride`, `swim`, `strength`, `other`.
@@ -116,13 +117,17 @@ public enum WorkoutLog: Action {
         -> Change
     {
         let id = ctx.newID()
+        let kind = kinds.contains(i.kind.lowercased()) ? i.kind.lowercased() : "other"
+        // The Flutter reader: a snapshot's minutes 0 to 600, a step's variant id lowercase, seconds 10 to 14400.
+        let seconds = i.minutes * 60
+        let step = StepSpec(variant: "outside-\(kind)", seconds: seconds <= 14_400 ? Int(seconds) : nil)
+        let spec = SessionSpec(kind: sessionKind(kind), title: title(kind), groups: [GroupSpec(steps: [step])])
         let log = SessionLog(
             id: id, sessionKey: "outside-\(id)", plannedFor: ctx.day(of: i.start).text, outcome: .done,
             loggedAtMs: RecordRules.ms(ctx.now), effort: i.effort.map(Int.init), zone: ctx.timeZone.identifier,
+            served: SessionSnapshot(key: "outside-\(kind)", spec: spec, minutes: Int(min(i.minutes, 600))),
             startedAtMs: RecordRules.ms(i.start))
         var content = log.json
-        content["kind"] = .string(i.kind)
-        content["minutes"] = .int(i.minutes)
         if let d = i.distanceM { content["distanceM"] = .double(d) }
         let write = try Writes.createRecord(
             .trainingSessions, id: id, ownerID: ctx.person, createdAt: ctx.now, content: content, sealer: sealer)
@@ -130,8 +135,38 @@ public enum WorkoutLog: Action {
         return Change(writes: [write], refs: [ref], undo: [.deleteRecord(ref)])
     }
 
+    /// The types a log keeps; any other id the coach sends logs as `other`.
+    public static let kinds = ["run", "walk", "ride", "swim", "strength", "other"]
+
+    public static func title(_ kind: String) -> String {
+        switch kind {
+        case "run": "Run"
+        case "walk": "Walk"
+        case "ride": "Ride"
+        case "swim": "Swim"
+        case "strength": "Strength"
+        default: "Workout"
+        }
+    }
+
+    static func noun(_ kind: String) -> String {
+        switch kind {
+        case "strength": "strength session"
+        case "run", "walk", "ride", "swim": kind
+        default: "workout"
+        }
+    }
+
+    static func sessionKind(_ kind: String) -> SessionKind {
+        switch kind {
+        case "walk": .walk
+        case "strength": .strength
+        default: .easy
+        }
+    }
+
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Logged a \(i.minutes)-minute workout" + Wording.when(i.start, ctx: ctx) + "."
+        "Logged a \(i.minutes)-minute \(noun(i.kind.lowercased()))" + Wording.when(i.start, ctx: ctx) + "."
     }
 
     public static func words(_ code: RefusalCode) -> String? {
