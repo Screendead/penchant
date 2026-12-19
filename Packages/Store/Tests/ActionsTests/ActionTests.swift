@@ -392,5 +392,5 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
         confirmed: true)
     let sessionID = try #require(s.refs.first?.id)
     let log = try #require(try await j.record(.trainingSessions, id: sessionID)?.sessionLog)
-    #expect(log.outcome == .done && log.plannedFor == "2026-12-18" && log.rest["minutes"] == .int(30))
+    #expect(log.outcome == .done && log.plannedFor == "2026-12-18" && log.served?.minutes == 30 && log.served?.key == "outside-run")
 }
