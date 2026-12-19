@@ -278,6 +278,8 @@ enum NutrientNames {
         case .seleniumUg: "Selenium"
         case .iodineUg: "Iodine"
         case .chlorideMg: "Chloride"
+        case .cholineMg: "Choline"
+        case .creatineG: "Creatine"
         }
     }
 }
