@@ -22,6 +22,7 @@ const letter = require('./letter.js');
 const analyst = require('./analyst.js');
 const coachTalk = require('./coach_talk.js');
 const coachTurn = require('./coach_turn/turn.js');
+const { eraseAllowance } = require('./coach_turn/erase.js');
 
 initializeApp();
 
@@ -559,4 +560,14 @@ exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: '512MiB' 
     unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
     log: (fields) => logger.info('coachTurn', fields),
   });
+});
+
+// Part of the Swift app's account erase, run after it deletes keys/{uid}
+// (coach_turn/erase.js). Logs only the outcome code.
+exports.eraseAllowance = onCall(CALLABLE, async (request) => {
+  const outcome = await eraseAllowance(request.auth?.uid, getFirestore());
+  logger.info('eraseAllowance', { outcome: outcome ?? 'ok' });
+  if (outcome === 'unauthenticated') throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (outcome === 'keyPresent') throw new HttpsError('failed-precondition', 'Delete the journal key first.');
+  return { ok: true };
 });

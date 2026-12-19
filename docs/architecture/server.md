@@ -61,6 +61,12 @@ On the device `habitSummaryProvider` (`lib/providers/habit_summary_provider.dart
 - Say it's "Far above your usual", shown when an amount is over three times the typical
   (`lib/say_it/entry_words_page.dart`).
 
+## eraseAllowance
+
+The Swift app's account erase calls it after deleting `keys/{uid}`; it deletes `allowances/{uid}`, which no client may
+delete, and refuses (`failed-precondition`) while the key still exists, so it cannot reset a day's allowance
+(`functions/coach_turn/erase.js`).
+
 ## dailyOrphanCleanup
 
 04:30 UTC (`functions/cleanup.js`). Finds the Firestore documents of guest Auth users that Firebase's
