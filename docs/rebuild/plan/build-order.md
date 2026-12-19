@@ -158,7 +158,12 @@ The order builds reach Jack:
 2. M3 and M4 as one build (Jack, 2026-12-18: the coach in the conversation and the Watch and widgets "can both come
    at the same time in the same build").
 3. **The switch build: M7a and M8 together.** With it the new app covers everything Jack named (section 1), so it is
-   the first build that can replace the old app on his phone. Backup and restore ship in it (M4's text).
+   the first build that can replace the old app on his phone. Backup and restore ship in it (M4's text). Screen Time
+   logging ships in it too (Jack, 2026-12-19): a permission page (the Family Controls ask, then the app and category
+   picker), a DeviceActivityMonitor extension that records each day's passed step (15, 30, 60, 90, 120, 180 minutes)
+   silently into the App Group, and the app sealing those into the journal; insights read them once the new
+   statistics arrive (`insights-and-models.md` section 3). The second phone's Ad Hoc builds carry it only after Apple
+   grants the Family Controls distribution entitlement (For Jack to do, `HANDOVER.md`).
 4. After the switch: M5, M7b, M6, M9. Patterns wait for the new statistics model.
 
 The label reader ships at M2 (section 7). Rows cut by `cut-list.md` appear in no milestone. Every build uses the real bundle id, and every build
@@ -206,8 +211,9 @@ On Jack's iPhone (2026-12-18, the probe app beside Penchant; code under `tools/p
    page (`insights-and-models.md` section 3).
 8. Background key read while locked: yes (second run, 2026-12-19). Start, then the side button: iOS announced the data
    lock within a second, and every background read of the AfterFirstUnlock key returned it until the background task
-   ended 26 s later, while the WhenUnlocked control item was refused (so the phone really was locked). A Watch or
-   widget answer that reaches the app while the phone is locked can be sealed and saved at once.
+   ended 26 s later, while the WhenUnlocked control item was refused (so the phone really was locked). So the key itself is
+   readable while locked: code that is running then can seal and save. Whether a Watch or widget answer wakes the app
+   to run is not shown here; that is M3 and M4's device run.
 9. Haptics: 8 of 10 good. Bad: the +1 log's `.increase` and Undo's `.decrease`. So a +1 uses `.impact(weight:
    .medium)` (rated good), and Undo uses `.impact(weight: .light)`, a single beat of the Neon press Jack rated good
    (Claude's choice, unfelt; Jack judges it on the first device build). The rest keep the probe's mapping

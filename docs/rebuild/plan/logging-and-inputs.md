@@ -16,7 +16,7 @@ Every input of more than one step is a **flow** (`themes-and-design.md` 4a; Jack
 1): the whole window, one question per page, Back, a way out, at most one primary. Leaving part-way writes nothing;
 the last required page's primary is the only write, and optional pages after it amend the record with their own
 Undo (exceptions in `themes-and-design.md` 4a). The prototype's `#log*`, `#label/*`, `#checkin/*` and `#first-run/*`
-routes show them: `#checkin/0` to `/2` is the urge, the mood field and the word list; `#label/0` and `/1` the shutter
+routes show them: `#checkin/0` to `/2` is the urge and the mood wheel; `#label/0` and `/1` the shutter
 and the confirm page.
 
 **The Log button**, on every screen, opens a full-window chooser, "What are you logging?". It lists the person's
@@ -193,7 +193,7 @@ Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked 
   a new word gets a new id. Each of the 118 already carries pleasantness and energy, so each has its place in the
   field with no mapping table; their old family stays stored for the frozen app and old findings. New words fill the
   wheel's thin minor feelings and grow the total to 172 words (`tracker-tools/mood-vocab/`, moved into the repo with
-  M1's mood page); each word, old or new, names its major feeling and minor feeling (new fields; the old family stays
+  M2's mood page); each word, old or new, names its major feeling and minor feeling (new fields; the old family stays
   stored as it is). Each word, old or new, carries a synonym list for
   the search; synonyms are never stored, only the word's id. A mood logged in Swift with a new id is safe in the frozen
   app, on a phone or the Mac (checked on `master`): its reader keeps any word id and any extra keys on a feeling and
