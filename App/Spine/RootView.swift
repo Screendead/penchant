@@ -20,14 +20,15 @@ struct RootView: View {
             case .firstRun:
                 if let journal = app.journal { FirstRunFlow().undoHost().session(app, journal) }
             case .ready:
-                if let journal = app.journal { Shell().session(app, journal) }
+                if let journal = app.journal { Shell().keepsCheckInsScheduled().session(app, journal) }
             }
         }
         .changes(on: app.phase)
+        .themed(following: app.settings)
         // Here, not in the shell, so first run can open a flow too.
         .fullScreenCover(item: $navigator.flow) { flow in
             if let journal = app.journal {
-                flow.page.undoHost().session(app, journal).themed(look.theme)
+                flow.page.undoHost().session(app, journal).themed(following: app.settings)
             }
         }
     }
