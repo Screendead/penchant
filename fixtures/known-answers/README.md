@@ -19,6 +19,8 @@ TZ=Europe/London flutter test test/known_answers_wire_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_parser_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_figures_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
 Without the define all four are skipped, so the normal suite writes nothing. The day vectors need the zone above,
@@ -78,6 +80,7 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `25-log-queue.json` | The widgets' and the Watch's log queue as the app reads it (`decodeQueuedLogs`), each refused entry, the `removeLogs` argument the app hands back, and `readyLogs` at a moment. |
 | `26-live-to-watch.json` | Today's sessions (`liveTodayWire`), a start (`liveBeginWire`) and cues (`liveCueWire`) as the exact text the app hands the native side for the Watch. |
 | `27-live-from-watch.json` | `liveEventFrom` over every kind the live channel forwards from the Watch, at and past each bound. |
+| `29-figure-registry.json` | The figure registry's Dart counterparts over two synthetic journals with prices, strengths and categories: range total, average and peak bucket, total in strength units (and entries without one), spend over the range and the last 7 days, hour profile, weekday grid, trigger shares, category totals, and the comparison line's two numbers (the reviewed week's total and the usual). The usual by now and the comparison band have no Dart counterpart. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
