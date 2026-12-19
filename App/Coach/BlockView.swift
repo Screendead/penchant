@@ -19,6 +19,7 @@ struct BlockView: View {
         case .planPreview(let weekStart): PlanPreviewCard(weekStart: weekStart)
         case .sessionPreview(let ref): SessionPreviewCard(ref: ref)
         case .progress: ProgressCard()
+        case .medal(let id, let detail): MedalCard(id: id, detail: detail)
         case .text(let words):
             TranscriptLine(words, role: .coach)
         case .receipt(let words, let undo, let refused):

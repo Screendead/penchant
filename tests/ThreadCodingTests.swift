@@ -50,6 +50,8 @@ import XCTest
             .planPreview(weekStart: day),
             .sessionPreview(ref: "2026-12-18#0"),
             .progress,
+            .medal(id: "pb-goblet-squat", detail: "Goblet squat, 12 reps at 20 kg"),
+            .medal(id: "sessions-10", detail: nil),
         ]
     }
 
@@ -58,7 +60,7 @@ import XCTest
             switch kind {
             case .text, .receipt, .review, .moodWheel, .confirm, .link, .stat, .replies, .flow, .checkIn, .day, .needs,
                 .guide, .notice, .consent, .gate, .clarify, .chart, .table, .note, .question, .meal, .aim, .planPreview,
-                .sessionPreview, .progress:
+                .sessionPreview, .progress, .medal:
                 break
             }
             let block = CoachBlock(kind, id: "b1", change: .route(.habit(id: "h1")))

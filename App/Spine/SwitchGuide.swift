@@ -11,7 +11,12 @@ enum SwitchGuide {
         [.meal(day: today), .foodEdit(id: nil), .foodAnswers, .trainingSetup, .startWeek, .player, .screenTimeSetup]
     }
 
-    static func entry(_ route: Route) -> GuideEntry? { nil }
+    static func entry(_ route: Route) -> GuideEntry? {
+        switch route {
+        case .trainingProgress: ProgressGuide.progress
+        default: nil
+        }
+    }
     static func entry(_ flow: FlowRoute) -> GuideEntry? {
         switch flow {
         case .meal:

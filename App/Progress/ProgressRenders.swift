@@ -21,6 +21,13 @@ enum ProgressRenders {
             RenderCase("training-progress-card", seed: .switchBuild, prepare: seed) { _ in
                 VStack { ProgressCard() }.padding(Space.gutter).frame(maxHeight: .infinity).ground()
             },
+            RenderCase("training-medal-card", seed: .switchBuild) { _ in
+                VStack(spacing: Space.l) {
+                    MedalCard(id: "pb-goblet-squat", detail: "Goblet squat, 14 reps at 22.5 kg")
+                    MedalCard(id: "sessions-10", detail: nil)
+                }
+                .padding(Space.gutter).frame(maxHeight: .infinity).ground()
+            },
         ]
     }
 

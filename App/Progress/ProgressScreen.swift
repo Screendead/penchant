@@ -19,13 +19,18 @@ extension JournalModel {
 
     /// A variant's name as the sessions that served it called it.
     func variantName(in logs: [SessionLog]) -> (String) -> String {
+        let names = variantNames(in: logs)
+        return { variantWords($0, names) }
+    }
+
+    func variantNames(in logs: [SessionLog]) -> [String: String] {
         var names: [String: String] = [:]
         for l in logs {
             for s in l.served?.spec.steps ?? [] where names[s.variant] == nil {
                 if let n = s.name { names[s.variant] = n }
             }
         }
-        return { v in names[v] ?? v.replacingOccurrences(of: "-", with: " ").capitalized }
+        return names
     }
 
     func sessionTitle(_ log: SessionLog) -> String { log.served?.spec.title ?? "Session" }
@@ -38,6 +43,10 @@ extension JournalModel {
     func kgWords(_ kg: Double) -> String {
         "\(kg.formatted(.number.precision(.fractionLength(0...1)).locale(locale))) kg"
     }
+}
+
+func variantWords(_ variant: String, _ names: [String: String]) -> String {
+    names[variant] ?? variant.replacingOccurrences(of: "-", with: " ").capitalized
 }
 
 /// One exercise across every session: its best set each time, by the Epley estimate where sets carry a load.
@@ -564,5 +573,34 @@ struct ProgressCard: View {
         .buttonStyle(.plain)
         .accessibilityHint("Opens Progress")
         .task { all = await journal.everySessionLog() }
+    }
+}
+
+/// A medal this phone stored, in the conversation: its name and, for a personal best, the lift. Opens Progress.
+struct MedalCard: View {
+    let id: String
+    let detail: String?
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let title = medalRule(id)?.title ?? "A medal"
+        Button {
+            navigator.open(.trainingProgress)
+        } label: {
+            CoachCard {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Medal").type(TypeScale.label, .muted)
+                    Text(title).type(TypeScale.displayM)
+                    if let detail { Text(detail).type(TypeScale.body, .muted) }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .transition(look.transition(.scale(scale: 0.96).combined(with: .opacity)))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(detail.map { "Medal: \(title), \($0)" } ?? "Medal: \(title)")
+        .accessibilityHint("Opens Progress")
     }
 }
