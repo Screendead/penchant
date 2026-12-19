@@ -1,7 +1,8 @@
 import XCTest
 
-/// The walkthrough, paced for a viewer: a new email account, first run, the conversation and the Needs' "Not now", Today, a log and its Undo, the Log flow,
-/// a habit's page and an earlier day. Needs the Auth and Firestore emulators on their `firebase.json` ports.
+/// The walkthrough, paced for a viewer: a new email account, first run, the conversation and the Needs' "Not now", a
+/// typed log with its receipts and one Undo, a mood on the wheel, an urge, Today, Settings › Reminders and back to the
+/// conversation. Needs the Auth and Firestore emulators on their `firebase.json` ports.
 @MainActor final class WalkthroughTests: XCTestCase {
     private let app = XCUIApplication()
     private let readable: TimeInterval = 1.2
@@ -46,66 +47,91 @@ import XCTest
 
         see(app.staticTexts["Add your habits"])
         for name in ["Coffee", "Wine", "Vape"] {
-            app.buttons[name].tap()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+            // The clip's Today needs all three; a tap during the page's push could miss.
+            let row = app.buttons[name]
+            see(row)
+            let deadline = Date().addingTimeInterval(5)
+            while !row.isSelected && Date() < deadline {
+                if row.isHittable { row.tap() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+            }
+            XCTAssertTrue(row.isSelected, "\(name) was never picked\n\(app.debugDescription)")
         }
         pause()
         tap(app.buttons["Continue"])
         see(app.staticTexts["You\u{2019}re all set!"])
         tap(app.buttons["Start"])
 
-        // From M2 the app opens in the conversation; the walk-through follows when a Need is due (a new email account
-        // has its email to verify), within the launch rule's patience.
+        // The app opens in the conversation; the walk-through follows when a Need is due (a new email account has its
+        // email to verify), within the launch rule's patience.
         let coach = app.buttons["bar.coach"]
         see(coach)
         XCTAssertTrue(coach.isSelected)
         let notNow = app.buttons["Not now"]
         if notNow.waitForExistence(timeout: 8) {
-            pause()
-            notNow.tap()
-            see(coach)
+            pause(2 * readable)
+            leave(notNow)
         }
-        tap(app.buttons["bar.today"])
 
-        let coffeeRow = app.buttons["today.row.Coffee"]
-        see(coffeeRow)
-        tap(app.buttons["Log one Coffee"])
-        let undo = app.buttons["Undo"]
-        see(undo)
-        XCTAssertTrue(coffeeRow.label.hasPrefix("Coffee, 1"), coffeeRow.label)
-        tap(undo)
-        see(app.buttons.matching(NSPredicate(format: "identifier == 'today.row.Coffee' AND label BEGINSWITH 'Coffee, 0'")).firstMatch)
-        tap(app.buttons["Log one Coffee"])
-        see(app.buttons["Undo"])
+        // The phone tier: one sentence, two receipts, and the mood taken back.
+        let input = app.textFields["coach.input"]
+        tap(input)
+        input.typeText("two coffees and a 7 for mood")
+        pause()
+        // Return sends (`onSubmit`) and puts the keyboard away; the keyboard's own key is also called "Send".
+        input.typeText("\n")
+        let coffeeUndo = app.buttons["coach.undo.Coffee"]
+        let moodUndo = app.buttons["coach.undo.Mood"]
+        see(coffeeUndo)
+        see(moodUndo)
+        dismissKeyboard()
+        pause(2 * readable)
+        moodUndo.tap()
+        gone(moodUndo)
+        XCTAssertTrue(coffeeUndo.exists)
+        pause(2 * readable)
 
+        // A mood on the wheel: a family, a feeling, a word, then its strength.
         tap(app.buttons["Log"])
         see(app.staticTexts["What are you logging?"])
-        tap(app.buttons["Wine"])
-        see(app.staticTexts["How much wine?"])
-        tap(app.buttons["More"])
-        let logTwo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Log 2'")).firstMatch
-        see(logTwo)
-        tap(logTwo)
-        see(app.staticTexts["What was going on?"])
-        tap(app.buttons["With dinner"])
-
-        let wineRow = app.buttons["today.row.Wine"]
-        see(wineRow)
-        XCTAssertTrue(wineRow.label.hasPrefix("Wine, 2"), wineRow.label)
-        pause(2 * readable)
-        tap(wineRow)
-        see(app.staticTexts["Wine"])
+        tap(app.buttons["Mood"])
+        see(app.staticTexts["How do you feel?"])
+        tap(app.buttons["Joy"])
+        tap(app.buttons["Happy"])
+        tap(app.buttons["Delighted"])
+        see(app.staticTexts["How strong?"])
+        tap(app.buttons["4 of 5"])
+        gone(app.staticTexts["How strong?"])
         pause()
-        tap(app.buttons["Back"])
 
-        let date = app.buttons["today.date"]
-        see(date)
-        let todayWords = date.label
-        tap(app.buttons["Day before"])
-        see(app.buttons.matching(NSPredicate(format: "identifier == 'today.date' AND label != %@", todayWords)).firstMatch)
-        pause()
+        // An urge, from Something else.
+        tap(app.buttons["Log"])
+        see(app.staticTexts["What are you logging?"])
+        tap(app.buttons["Something else"])
+        tap(app.buttons["An urge"])
+        see(app.staticTexts["Which habit?"])
+        tap(app.buttons["Vape"])
+        see(app.staticTexts["How strong is it?"])
+        tap(app.buttons["Strong"])
+        see(app.staticTexts["Did it pass?"])
+        tap(app.buttons["Passed"])
+        gone(app.staticTexts["Did it pass?"])
+
+        // Today: the dial and the counts the sentence logged.
         tap(app.buttons["bar.today"])
-        see(app.buttons.matching(NSPredicate(format: "identifier == 'today.date' AND label == %@", todayWords)).firstMatch)
+        let coffeeRow = app.buttons["today.row.Coffee"]
+        see(coffeeRow)
+        XCTAssertTrue(coffeeRow.label.hasPrefix("Coffee, 2"), coffeeRow.label)
+        pause(3 * readable)
+
+        // Settings › Reminders, then back to the conversation.
+        tap(app.buttons["Settings"])
+        see(app.staticTexts["Settings"])
+        tap(app.buttons["Reminders"])
+        see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn off all reminders'")).firstMatch)
+        pause(2 * readable)
+        tap(app.buttons["bar.coach"])
+        see(input)
         pause(2 * readable)
     }
 
@@ -119,7 +145,43 @@ import XCTest
     }
 
     private func see(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: patience), "never appeared: \(element)", file: file, line: line)
+        if !element.waitForExistence(timeout: patience) {
+            XCTFail("never appeared: \(element)\n\(app.debugDescription)", file: file, line: line)
+        }
+    }
+
+    /// A flow head's way out, in the status bar's row. The run before this one tapped "Not now" at its accessibility
+    /// frame's centre (y 26) and the walk-through never answered; each try is recorded, so the clip's result says
+    /// which touch reached it.
+    private func leave(_ button: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let tries: [(String, CGVector)] = [("centre", CGVector(dx: 0.5, dy: 0.5)), ("lower edge", CGVector(dx: 0.5, dy: 1.4))]
+        for (name, offset) in tries {
+            XCTContext.runActivity(named: "Not now: tap at its \(name), frame \(button.frame)") { _ in
+                button.coordinate(withNormalizedOffset: offset).tap()
+            }
+            let deadline = Date().addingTimeInterval(3)
+            while button.exists && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+            if !button.exists {
+                XCTContext.runActivity(named: "Not now answered the tap at its \(name)") { _ in }
+                return
+            }
+        }
+        XCTFail("Not now never answered\n\(app.debugDescription)", file: file, line: line)
+    }
+
+    /// Waits for the element to leave the screen.
+    private func gone(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(patience)
+        while element.exists && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        XCTAssertFalse(element.exists, "never left: \(element)\n\(app.debugDescription)", file: file, line: line)
+    }
+
+    /// Drags the thread down so the keyboard steps aside and the receipts show whole.
+    private func dismissKeyboard() {
+        guard app.keyboards.firstMatch.exists else { return }
+        let thread = app.scrollViews.firstMatch
+        thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
     }
 
     private func pause(_ seconds: TimeInterval? = nil) {
