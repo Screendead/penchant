@@ -1,0 +1,55 @@
+import SwiftUI
+import UIKit
+import XCTest
+
+@testable import Penchant
+
+/// Draws every case in `RenderCatalog` at 402x874 points (iPhone 18 Pro) in light and dark, at the default and the
+/// largest accessibility text size, as PNGs in `$RENDER_DIR`. Run it with `tools/render-screens.sh`.
+@MainActor final class RenderTests: XCTestCase {
+    static let size = CGSize(width: 402, height: 874)
+    static let insets = UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0)
+
+    func testRenderEveryScreen() async throws {
+        guard let path = ProcessInfo.processInfo.environment["RENDER_DIR"], !path.isEmpty else {
+            throw XCTSkip("RENDER_DIR is not set")
+        }
+        let only = ProcessInfo.processInfo.environment["RENDER_ONLY"].flatMap { $0.isEmpty ? nil : $0.split(separator: ",").map(String.init) }
+        let directory = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        XCTAssertTrue(RenderCatalog.facesRegistered, "the Red Hat faces are not registered")
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for item in RenderCatalog.all where only?.contains(where: { item.name.hasPrefix($0) }) ?? true {
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                for (suffix, text) in [("", DynamicTypeSize.large), ("-ax5", .accessibility5)] {
+                    let journal = await PreviewJournal.model(item.seed)
+                    await item.prepare?(journal)
+                    let view = RenderCatalog.host(item, journal: journal, text: text)
+                    let window = UIWindow(windowScene: scene)
+                    window.frame = CGRect(origin: .zero, size: Self.size)
+                    window.overrideUserInterfaceStyle = style
+                    let host = UIHostingController(rootView: view)
+                    window.rootViewController = host
+                    window.isHidden = false
+                    // The same insets whichever simulator hosts the window.
+                    host.additionalSafeAreaInsets = UIEdgeInsets(
+                        top: Self.insets.top - window.safeAreaInsets.top, left: 0,
+                        bottom: Self.insets.bottom - window.safeAreaInsets.bottom, right: 0)
+                    window.layoutIfNeeded()
+                    try await Task.sleep(for: .milliseconds(250))
+                    let format = UIGraphicsImageRendererFormat()
+                    format.scale = 2
+                    format.preferredRange = .standard
+                    format.opaque = true
+                    let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    let name = "\(item.name)-\(style == .dark ? "dark" : "light")\(suffix).png"
+                    try XCTUnwrap(image.pngData()).write(to: directory.appendingPathComponent(name))
+                    window.isHidden = true
+                    journal.close()
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,45 @@
+import Kit
+import SwiftUI
+
+/// One screen as the render run draws it: a seeded journal, a held session phase and the view.
+struct RenderCase {
+    let name: String
+    let seed: PreviewJournal.Seed
+    let phase: AppModel.Phase
+    /// Runs on the seeded journal before the view is drawn: log something, move the day.
+    let prepare: (@MainActor (JournalModel) async -> Void)?
+    let view: @MainActor (JournalModel) -> AnyView
+
+    init<V: View>(
+        _ name: String, seed: PreviewJournal.Seed = .threeHabits, phase: AppModel.Phase = .ready,
+        prepare: (@MainActor (JournalModel) async -> Void)? = nil,
+        @ViewBuilder view: @escaping @MainActor (JournalModel) -> V
+    ) {
+        self.name = name
+        self.seed = seed
+        self.phase = phase
+        self.prepare = prepare
+        self.view = { AnyView(view($0)) }
+    }
+}
+
+/// Every screen the render run draws. Each piece lists its own in its own `*Renders.swift`.
+enum RenderCatalog {
+    @MainActor static var all: [RenderCase] {
+        SpineRenders.cases + SignInRenders.cases + FirstRunRenders.cases + DialRenders.cases + TodayRenders.cases + LogRenders.cases
+            + HabitRenders.cases
+    }
+
+    /// Whether Paper's three families are registered; without them every render is in the system face.
+    static var facesRegistered: Bool { [Faces.display, Faces.text, Faces.mono].allSatisfy { FontProbe.isAvailable($0) } }
+
+    /// A case's view with everything a screen reads in its environment, at `text` size.
+    @MainActor static func host(_ item: RenderCase, journal: JournalModel, text: DynamicTypeSize) -> AnyView {
+        let app = AppModel(preview: item.phase, journal: journal)
+        return AnyView(
+            item.view(journal)
+                .environment(app).environment(app.navigator).environment(journal)
+                .themed()
+                .environment(\.dynamicTypeSize, text))
+    }
+}

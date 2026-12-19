@@ -1,0 +1,144 @@
+import CoreText
+import SwiftUI
+
+/// The text colours a screen may ask for by role.
+public enum Ink: Sendable { case text, muted, accent, onAccent, danger }
+
+/// What a view draws with: the theme, its palette for the scheme in force, the faces and whether motion is reduced.
+/// `themed()` puts one in the environment; views read `@Environment(\.look)`.
+public struct Look: Sendable {
+    public let theme: Theme
+    public let brightness: Brightness
+    public let faces: FaceSet
+    public let reduceMotion: Bool
+
+    public init(theme: Theme = .paper, brightness: Brightness = .light, faces: FaceSet = .redHat, reduceMotion: Bool = false) {
+        self.theme = theme
+        self.brightness = brightness
+        self.faces = faces
+        self.reduceMotion = reduceMotion
+    }
+
+    public var palette: Palette { theme.palette(brightness) }
+
+    public func font(_ style: TypeStyle) -> Font { .kit(style, faces: faces) }
+
+    public func corner(_ radius: CGFloat) -> CGFloat { theme.corner(radius) }
+
+    public func color(_ ink: Ink) -> Color {
+        switch ink {
+        case .text: palette.text.color
+        case .muted: palette.muted.color
+        case .accent: palette.accent.color
+        case .onAccent: palette.onAccent.color
+        case .danger: palette.danger.color
+        }
+    }
+
+    /// The animation for a change: `curve` over `milliseconds`, or one 150 ms fade under Reduce Motion.
+    public func change(_ curve: MotionCurve = Curves.enter, milliseconds: Int = Durations.fadeThrough) -> Animation {
+        curve.animation(milliseconds: milliseconds, reduceMotion: reduceMotion)
+    }
+
+    /// How something arrives or leaves: `moving` normally, a plain fade under Reduce Motion.
+    public func transition(_ moving: AnyTransition) -> AnyTransition { reduceMotion ? .opacity : moving }
+
+    /// A habit's fill by its place in creation order (archived habits counted). Slots past five reuse the hues.
+    public func habitFill(slot: Int) -> Color { palette.data[HabitMark.hue(slot: slot)].color }
+
+    /// A habit's hue as text and thin marks.
+    public func habitInk(slot: Int) -> Color { palette.dataInk[HabitMark.hue(slot: slot)].color }
+}
+
+extension EnvironmentValues {
+    @Entry public var look = Look()
+}
+
+struct Themed: ViewModifier {
+    let theme: Theme
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let look = Look(theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion)
+        content
+            .environment(\.look, look)
+            .foregroundStyle(look.palette.text.color)
+            .tint(look.palette.accent.color)
+            .background(look.palette.bg.color.ignoresSafeArea())
+    }
+}
+
+struct Typed: ViewModifier {
+    let style: TypeStyle
+    let ink: Ink
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content.font(look.font(style)).tracking(style.tracking).foregroundStyle(look.color(ink))
+    }
+}
+
+struct Changes<V: Equatable>: ViewModifier {
+    let value: V
+    let curve: MotionCurve
+    let milliseconds: Int
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content.animation(look.change(curve, milliseconds: milliseconds), value: value)
+    }
+}
+
+struct Felt<T: Equatable>: ViewModifier {
+    let haptic: Haptic
+    let trigger: T
+    @State private var echo = 0
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(haptic.feedback, trigger: trigger)
+            .sensoryFeedback(haptic.feedback, trigger: echo)
+            .onChange(of: trigger) {
+                guard haptic.count > 1 else { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(haptic.gap))
+                    echo += 1
+                }
+            }
+    }
+}
+
+extension View {
+    /// Draws this view and everything in it in `theme`, light or dark as the system says.
+    public func themed(_ theme: Theme = .paper) -> some View { modifier(Themed(theme: theme)) }
+
+    /// Sets text in a step of the type scale, in one of the ink roles.
+    public func type(_ style: TypeStyle, _ ink: Ink = .text) -> some View { modifier(Typed(style: style, ink: ink)) }
+
+    /// Animates a change of `value` with the theme's motion, or the 150 ms fade under Reduce Motion.
+    public func changes<V: Equatable>(
+        on value: V, _ curve: MotionCurve = Curves.enter, milliseconds: Int = Durations.fadeThrough
+    ) -> some View {
+        modifier(Changes(value: value, curve: curve, milliseconds: milliseconds))
+    }
+
+    /// Plays `haptic` each time `trigger` changes.
+    public func haptic<T: Equatable>(_ haptic: Haptic, trigger: T) -> some View {
+        modifier(Felt(haptic: haptic, trigger: trigger))
+    }
+}
+
+public enum HabitMark {
+    /// The hue index for a habit's place in creation order.
+    public static func hue(slot: Int) -> Int { ((slot % 5) + 5) % 5 }
+}
+
+public enum Fonts {
+    /// Registers every `.ttf` in `bundle` for this process. Call once at launch, before the first view.
+    public static func register(in bundle: Bundle) {
+        for url in bundle.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+}

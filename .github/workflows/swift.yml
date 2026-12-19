@@ -29,9 +29,12 @@ jobs:
           restore-keys: swiftpm-${{ runner.os }}-
       - run: brew install xcodegen
       - run: xcodegen generate
-      - name: Build for the iOS Simulator, unsigned
+      - name: Screens import no Firebase
         run: |
-          xcodebuild build -project Penchant.xcodeproj -scheme Penchant \
+          ! grep -rlE '^(@preconcurrency )?import (Firebase|StoreFirebase|ActionsFirebase)' App Renders --include='*.swift' | grep -v '^App/Live/'
+      - name: Build the app and the render tests for the iOS Simulator, unsigned
+        run: |
+          xcodebuild build-for-testing -project Penchant.xcodeproj -scheme Penchant \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO -quiet

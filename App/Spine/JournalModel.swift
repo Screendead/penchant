@@ -1,0 +1,257 @@
+import Actions
+import Engine
+import Foundation
+import Kit
+import Observation
+import Store
+
+/// What the Undo bar shows: a change that was made, or the words for one that was refused.
+struct UndoOffer: Identifiable, Equatable {
+    let id: String
+    let words: String
+    /// Nil for a refusal, or a change that keeps no undo.
+    let token: UndoToken?
+    let refused: Bool
+}
+
+/// The row that last changed, for its flash and rolling number.
+struct Flash: Equatable {
+    let habitID: String
+    let tick: Int
+}
+
+/// The signed-in person's journal as screens read it, and the one way they change it.
+@MainActor @Observable final class JournalModel {
+    let uid: String
+    let timeZone: TimeZone
+    let locale: Locale
+    @ObservationIgnored let clock: @Sendable () -> Date
+    @ObservationIgnored let runner: ActionRunner
+    @ObservationIgnored private let source: any JournalSource
+
+    /// Every habit, archived included, oldest first.
+    private(set) var habits: [Habit] = []
+    /// Entries from `windowStart` on, oldest first.
+    private(set) var entries: [Entry] = []
+    /// Ids of entries written on this phone and not yet on the server.
+    private(set) var pending: Set<String> = []
+    private(set) var loaded = false
+    private(set) var offer: UndoOffer?
+    private(set) var flash: Flash?
+    /// Counts Undo taps and refusals, for their haptics.
+    private(set) var undone = 0
+    private(set) var refusals = 0
+    /// The day Today shows. The Log flow starts on it.
+    var day: DayKey { didSet { widen() } }
+
+    @ObservationIgnored private var windowStart: DayKey
+    @ObservationIgnored private var habitsLoaded = false
+    @ObservationIgnored private var entriesLoaded = false
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var entriesTask: Task<Void, Never>?
+    @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var offerTask: Task<Void, Never>?
+
+    static let windowDays = 35
+
+    init(
+        source: any JournalSource, clock: @escaping @Sendable () -> Date = Date.init, timeZone: TimeZone = .current,
+        locale: Locale = .current
+    ) {
+        self.source = source
+        self.clock = clock
+        self.timeZone = timeZone
+        self.locale = locale
+        uid = source.uid
+        runner = ActionRunner(journal: source.journal, sealer: source.sealer)
+        let today = DayModel(timeZone: timeZone).day(containing: clock())
+        day = today
+        windowStart = today.adding(days: -Self.windowDays)
+        tasks.append(
+            Task { [weak self] in
+                for await snapshot in source.habits() {
+                    guard let self else { return }
+                    self.habits = snapshot.rows
+                    self.habitsLoaded = true
+                    self.settle()
+                }
+            })
+        listen()
+    }
+
+    /// Stops listening. The model is dropped after this.
+    func close() {
+        tasks.forEach { $0.cancel() }
+        entriesTask?.cancel()
+        offerTask?.cancel()
+    }
+
+    /// Returns once the first habits and entries have arrived.
+    func firstLoad() async {
+        if loaded { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    // MARK: Reads
+
+    var days: DayModel { DayModel(timeZone: timeZone) }
+    var today: DayKey { days.day(containing: clock()) }
+    /// Habits that can be logged, oldest first.
+    var activeHabits: [Habit] { habits.filter { !$0.archived } }
+
+    func habit(_ id: String) -> Habit? { habits.first { $0.id == id } }
+
+    func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
+
+    /// A habit's place in creation order, archived habits counted: its colour.
+    func slot(of habitID: String) -> Int { habits.firstIndex { $0.id == habitID } ?? 0 }
+
+    /// The day's entries, oldest first; one habit's when `habitID` is given.
+    func entries(on day: DayKey, habitID: String? = nil) -> [Entry] {
+        let model = days
+        return entries.filter {
+            model.day(containing: $0.createdAt.date) == day && (habitID == nil || $0.viceID == habitID)
+        }
+    }
+
+    func amount(of entry: Entry) -> Double { Measure(quantity: Int(entry.quantity), amount: entry.amount).value }
+
+    /// The day's total for a habit.
+    func count(of habitID: String, on day: DayKey) -> Double {
+        entries(on: day, habitID: habitID).reduce(0) { $0 + amount(of: $1) }
+    }
+
+    /// The day's entries as the dial takes them.
+    func beads(on day: DayKey) -> [DialBead] {
+        let model = days
+        return entries(on: day).map {
+            DialBead(
+                id: $0.id, minute: model.clockMinutes(of: $0.createdAt.date), slot: slot(of: $0.viceID),
+                pending: pending.contains($0.id))
+        }
+    }
+
+    /// "3", "1.5": a count in the person's number format.
+    func number(_ x: Double) -> String {
+        x.formatted(.number.precision(.fractionLength(0...3)).locale(locale))
+    }
+
+    /// "2 glasses", "1 cup": a count in the habit's own unit.
+    func amountWords(_ count: Double, of habit: Habit) -> String {
+        let one = habit.unitLabel.map { habit.unitSingular ?? $0 } ?? habit.unit.rawValue
+        let other = habit.unitLabel ?? habit.unit.rawValue + "s"
+        return "\(number(count)) \(count == 1 ? one : other)"
+    }
+
+    /// "09:12": a time of day, 24-hour.
+    func timeWords(_ date: Date) -> String {
+        let minutes = days.clockMinutes(of: date)
+        return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    }
+
+    /// "Thu 10 Dec": a day.
+    func dayWords(_ day: DayKey) -> String {
+        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.abbreviated).day().month(.abbreviated)
+        style.calendar = Calendar(identifier: .gregorian)
+        return days.start(of: day).addingTimeInterval(12 * 3600).formatted(style).replacingOccurrences(of: ",", with: "")
+    }
+
+    /// When a new entry on `day` is stamped unless the person picks a time: nil (now) today, else that day at the
+    /// present clock time.
+    func defaultTime(on day: DayKey) -> Date? {
+        if day == today { return nil }
+        return days.start(of: day).addingTimeInterval(Double(days.clockMinutes(of: clock())) * 60)
+    }
+
+    // MARK: Changes
+
+    func context(via: LoggedVia) -> ActionContext {
+        ActionContext(person: uid, locale: locale, timeZone: timeZone, now: clock(), via: via)
+    }
+
+    /// Runs an action and puts its receipt in the Undo bar: the change with Undo, or the refusal's words. A receipt
+    /// that needs a confirm is returned and shows nothing. Nil when the device could not save it.
+    @discardableResult
+    func run<A: Action>(_ action: A.Type, _ input: A.Input, via: LoggedVia = .sheet, confirmed: Bool = false) async
+        -> ActionReceipt?
+    {
+        guard let receipt = try? await runner.run(action, input, ctx: context(via: via), confirmed: confirmed) else {
+            show(UndoOffer(id: UUID().uuidString, words: "That wasn't saved. Try it again.", token: nil, refused: true))
+            return nil
+        }
+        switch receipt.outcome {
+        case .applied: show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false))
+        case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+        case .needsConfirm: break
+        }
+        return receipt
+    }
+
+    /// The row's +1: one of `habit` on the day shown.
+    @discardableResult
+    func logOne(_ habit: Habit) async -> ActionReceipt? {
+        let receipt = await run(
+            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap)
+        if receipt?.outcome == .applied { flash = Flash(habitID: habit.id, tick: (flash?.tick ?? 0) + 1) }
+        return receipt
+    }
+
+    /// Marks a row as just changed, for a flow that logged through `run`.
+    func flashRow(_ habitID: String) { flash = Flash(habitID: habitID, tick: (flash?.tick ?? 0) + 1) }
+
+    /// The Undo bar's Undo.
+    func takeBack() async {
+        guard let token = offer?.token else { return }
+        offer = nil
+        undone += 1
+        guard let receipt = try? await runner.undo(token, ctx: context(via: .sheet)) else { return }
+        if case .refused = receipt.outcome {
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+        }
+    }
+
+    func dismissOffer() {
+        offerTask?.cancel()
+        offer = nil
+    }
+
+    // MARK: Listening
+
+    private func show(_ next: UndoOffer) {
+        offerTask?.cancel()
+        offer = next
+        if next.refused { refusals += 1 }
+        offerTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(Durations.undoWindow))
+            guard !Task.isCancelled, let self, self.offer?.id == next.id else { return }
+            self.offer = nil
+        }
+    }
+
+    private func widen() {
+        guard day < windowStart else { return }
+        windowStart = day.adding(days: -Self.windowDays)
+        listen()
+    }
+
+    private func listen() {
+        entriesTask?.cancel()
+        let from = days.start(of: windowStart)
+        entriesTask = Task { [weak self, source] in
+            for await snapshot in source.entries(from: from, to: .distantFuture) {
+                guard let self, !Task.isCancelled else { return }
+                self.entries = snapshot.rows
+                self.pending = snapshot.pending
+                self.entriesLoaded = true
+                self.settle()
+            }
+        }
+    }
+
+    private func settle() {
+        guard habitsLoaded, entriesLoaded, !loaded else { return }
+        loaded = true
+        waiters.forEach { $0.resume() }
+        waiters = []
+    }
+}
