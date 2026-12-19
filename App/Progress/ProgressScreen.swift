@@ -103,12 +103,13 @@ struct ProgressScreen: View {
 
     @ViewBuilder private func header(_ logs: [SessionLog]) -> some View {
         let state = journal.coachState
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(state.block?.goal ?? "Progress").type(TypeScale.displayL).accessibilityAddTraits(.isHeader)
-            if let profile = journal.trainingProfile,
-                let h = planHeadline(profile: profile, state: state, logs: logs, now: journal.clock(), days: journal.days)
-            {
-                Text("Week \(h.week) of \(h.of)").type(TypeScale.bodyL, .muted)
+        let week = journal.trainingProfile
+            .flatMap { planHeadline(profile: $0, state: state, logs: logs, now: journal.clock(), days: journal.days) }
+            .map { "Week \($0.week) of \($0.of)" }
+        if let title = state.block?.goal ?? week {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(title).type(TypeScale.displayL).accessibilityAddTraits(.isHeader)
+                if state.block != nil, let week { Text(week).type(TypeScale.bodyL, .muted) }
             }
         }
     }
@@ -133,16 +134,18 @@ struct ProgressScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func weeks(_ report: RecordReport) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            RecordSection("Weeks kept")
-            RecordRow(
-                report.streak == 1 ? "1 week in a row" : "\(report.streak) weeks in a row",
-                value: report.longestStreak > report.streak ? "Longest \(report.longestStreak)" : nil)
-            ForEach(report.owed, id: \.ref) { e in
+    @ViewBuilder private func weeks(_ report: RecordReport) -> some View {
+        if !report.statuses.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                RecordSection("Weeks kept")
                 RecordRow(
-                    "Owed: \(e.snapshot?.spec.title ?? "a session")",
-                    value: DayKey(parsing: e.ref.day).map(journal.dayWords))
+                    report.streak == 1 ? "1 week in a row" : "\(report.streak) weeks in a row",
+                    value: report.longestStreak > report.streak ? "Longest \(report.longestStreak)" : nil)
+                ForEach(report.owed, id: \.ref) { e in
+                    RecordRow(
+                        "Owed: \(e.snapshot?.spec.title ?? "a session")",
+                        value: DayKey(parsing: e.ref.day).map(journal.dayWords))
+                }
             }
         }
     }

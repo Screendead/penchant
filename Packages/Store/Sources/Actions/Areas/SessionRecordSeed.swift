@@ -2,9 +2,12 @@ import Foundation
 import Store
 
 /// Five weeks of strength sessions on Monday, Wednesday and Friday, with the coach state's ledger, medals, two
-/// weekly grades and a block, in the frozen app's stored shapes: what the Progress renders draw.
+/// weekly grades and a block, in the frozen app's stored shapes: what the Progress renders draw. The logs are
+/// applied; the coach state's first write is returned for the caller's store to apply.
 public enum SessionRecordSeed {
-    public static func seed(_ runner: ActionRunner, uid: String, today: DayKey, now: Date, timeZone: TimeZone) async {
+    public static func seed(_ runner: ActionRunner, uid: String, today: DayKey, now: Date, timeZone: TimeZone) async
+        -> DocumentWrite?
+    {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         func at(_ day: DayKey, _ minute: Int) -> Date {
@@ -79,9 +82,7 @@ public enum SessionRecordSeed {
                         "phases": .array([]), "retests": .array([]), "setAt": .int(first),
                     ])),
                 ])))
-        guard let plaintext = try? state.encode(),
-            let write = try? Writes.coachState(uid: uid, plaintext: plaintext, rev: 1, createdAt: now, sealer: runner.sealer)
-        else { return }
-        try? await runner.journal.applyCoachState(write, basedOn: nil, action: "seed")
+        guard let plaintext = try? state.encode() else { return nil }
+        return try? Writes.coachState(uid: uid, plaintext: plaintext, rev: 1, createdAt: now, sealer: runner.sealer)
     }
 }
