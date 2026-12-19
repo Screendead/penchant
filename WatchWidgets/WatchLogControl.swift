@@ -8,7 +8,7 @@ struct WatchLogControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(kind: "WatchLogControl", provider: Provider()) { habit in
             ControlWidgetButton(action: habit.map(WatchLogIntent.init(habit:)) ?? WatchLogIntent()) {
-                Label(habit?.name ?? "Log", systemImage: "plus")
+                WatchLogControlLabel(name: habit?.name)
             }
         }
         .displayName("Log")

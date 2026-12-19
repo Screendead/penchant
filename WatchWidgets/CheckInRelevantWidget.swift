@@ -10,7 +10,7 @@ import Wire
 struct CheckInRelevantWidget: Widget {
     var body: some WidgetConfiguration {
         RelevanceConfiguration(kind: "CheckInDue", provider: CheckInRelevance()) { entry in
-            CheckInRelevantView(entry: entry)
+            CheckInRelevantView()
                 .dressed(Theme.named(entry.theme))
                 .containerBackground(.clear, for: .widget)
         }
@@ -52,13 +52,4 @@ struct CheckInRelevance: RelevanceEntriesProvider {
     }
 
     func placeholder(context: Context) -> CheckInEntry { CheckInEntry(date: Date(), theme: "paper") }
-}
-
-struct CheckInRelevantView: View {
-    let entry: CheckInEntry
-
-    var body: some View {
-        Text("Check-in due").type(TypeScale.label).widgetAccentable()
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }

@@ -30,15 +30,16 @@ import XCTest
         XCTAssertEqual(model.today(wine), 1)
     }
 
-    func testLogsTravelInMilliseconds() {
+    func testLogsTravelInMillisecondsOnce() {
         let sender = RecordingSender()
         let model = model(day: "2026-12-19", sender: sender)
         model.log(wine)
-        XCTAssertEqual(sender.sent.last?.at, now.timeIntervalSince1970 * 1000)
+        XCTAssertEqual(sender.sent.last?.dictionary["at"] as? Double, now.timeIntervalSince1970 * 1000)
+        XCTAssertEqual(sender.sent.last.flatMap { WatchMessage(dictionary: $0.dictionary) }?.at, now.timeIntervalSince1970)
         XCTAssertNotNil(model.undoable)
         model.undo()
         XCTAssertEqual(sender.sent.last?.op, .undo)
-        XCTAssertEqual(sender.sent.last?.at, now.timeIntervalSince1970 * 1000)
+        XCTAssertEqual(sender.sent.last?.dictionary["at"] as? Double, now.timeIntervalSince1970 * 1000)
     }
 
     func testACheckInIsNotShownBeforeItsMoment() {
