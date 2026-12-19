@@ -131,11 +131,10 @@ import Store
         ReviewItem(id: UUID().uuidString, kind: kind, ticked: true, line: line)
     }
 
-    /// "Porridge, 2 coffees · 08:10 · 520 kcal · 31 g protein".
+    /// "13:00 Soup and bread": a review row is one line, and the receipt after Save carries the protein.
     static func mealLine(_ input: MealLog.Input, journal: JournalModel) -> String {
         let words = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let figures = input.items.isEmpty ? nil : MealCard.figures(input.items, journal: journal)
-        return [words, input.time, figures].compactMap { $0 }.joined(separator: " · ")
+        return [input.time, words].compactMap { $0 }.joined(separator: " ")
     }
 
     // MARK: The reply as blocks
@@ -162,7 +161,7 @@ import Store
             case .applied(let words, let undo): out.append(CoachBlock(.receipt(words: words, undo: undo, refused: false)))
             case .confirm(let mealID, let label):
                 if journal.meals.contains(where: { $0.id == mealID }) { out.append(CoachBlock(.meal(id: mealID))) }
-                out.append(CoachBlock(.flow(label: label, route: .mealEdit(id: mealID))))
+                out.append(CoachBlock(.link(label: label, target: .flow(.mealEdit(id: mealID)), button: true)))
             case .refused(let words): out.append(CoachBlock(.receipt(words: words, undo: nil, refused: true)))
             case .review, .general: break
             }
