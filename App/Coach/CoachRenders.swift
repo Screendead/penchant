@@ -8,12 +8,18 @@ enum CoachRenders {
         [
             RenderCase("coach-empty") { _ in Shell() },
             RenderCase("coach-needs", seed: .needsDue) { _ in Shell() },
-            RenderCase("coach-coffees") { journal in
+            RenderCase("coach-coffees", prepare: logCoffee) { journal in
                 Seeded([
                     .person("had two coffees"),
                     .coach(
-                        .text("Logged."),
-                        .receipt(words: "Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups", undo: "seed", refused: false)),
+                        CoachBlock(.text("Logged.")),
+                        loggedReceipt("Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups")),
+                ]) { Shell() }
+            },
+            RenderCase("coach-undone") { journal in
+                Seeded([
+                    .person("had two coffees"),
+                    .coach(.receipt(words: "Undone: Coffee · 2 cups · \(clock(journal))", undo: nil, refused: false)),
                 ]) { Shell() }
             },
             RenderCase("coach-saved") { journal in
@@ -26,7 +32,7 @@ enum CoachRenders {
                     .person("had a glass of wine"),
                     .coach(
                         .text("Saved."),
-                        .receipt(words: "Wine · 1 glass · \(clock(journal))\nToday: 0 → 1 glass", undo: "seed", refused: false),
+                        .receipt(words: "Wine · 1 glass · \(clock(journal))\nToday: 0 → 1 glass", undo: nil, refused: false),
                         .link(label: "Wine", target: habitTarget(journal, 1), button: false)),
                 ]) { Shell() }
             },
@@ -69,6 +75,20 @@ enum CoachRenders {
         ]
     }
 
+    /// The coffee `coach-coffees` logs before it draws, so its receipt holds a live Undo token and an entry to change.
+    @MainActor private static var logged: ActionReceipt?
+
+    @MainActor private static func logCoffee(_ journal: JournalModel) async {
+        guard let coffee = journal.activeHabits.first else { return }
+        logged = await journal.run(EntryLog.self, .init(habitId: coffee.id, quantity: 2), via: .coach)
+    }
+
+    @MainActor private static func loggedReceipt(_ words: String) -> CoachBlock {
+        CoachBlock(
+            .receipt(words: words, undo: logged?.undo?.id, refused: false),
+            change: logged?.refs.first.map { .route(.entryEdit(id: $0.id)) })
+    }
+
     @MainActor private static func clock(_ journal: JournalModel) -> String { journal.timeWords(journal.clock()) }
 
     @MainActor private static func habitTarget(_ journal: JournalModel, _ index: Int) -> BlockTarget {
@@ -96,6 +116,7 @@ private struct SeedLine {
         SeedLine(from: .person, blocks: [CoachBlock(.text(words))], spoken: spoken)
     }
     static func coach(_ kinds: CoachBlock.Kind...) -> SeedLine { SeedLine(from: .coach, blocks: kinds.map { CoachBlock($0) }) }
+    static func coach(_ blocks: CoachBlock...) -> SeedLine { SeedLine(from: .coach, blocks: blocks) }
 }
 
 /// `content` with the conversation already holding `lines`.
