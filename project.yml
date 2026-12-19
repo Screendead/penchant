@@ -82,6 +82,8 @@ targets:
         product: FirebaseCore
       - package: Firebase
         product: FirebaseCrashlytics
+      - package: Firebase
+        product: FirebaseFunctions
       - package: Engine
       - package: CoachPhone
       - package: Kit

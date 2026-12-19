@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Kit
 import Store
 import SwiftUI
@@ -83,6 +84,25 @@ struct BlockView: View {
             }
         case .notice(let words):
             Text(words).type(TypeScale.bodyL)
+        case .consent:
+            ConsentCard()
+        case .gate(let notice):
+            switch notice {
+            case .verify: FailureCard(reason: .unverified, messageID: nil)
+            case .area(let areas, let messageID): AreaGateCard(areas: areas, messageID: messageID)
+            case .spent(let returns, let messageID): AllowanceCard(returns: returns, messageID: messageID)
+            case .failed(let reason, let messageID): FailureCard(reason: reason, messageID: messageID)
+            }
+        case .clarify(let question, let options, let messageID):
+            ClarifyCard(question: question, options: options, messageID: messageID)
+        case .chart(let spec):
+            ChartBlock(spec: spec)
+        case .table(let table):
+            AnswerTableView(table: table)
+        case .note(let note):
+            NoteQuote(note: note)
+        case .question(let followUp):
+            FollowUpCard(block: block, followUp: followUp)
         }
     }
 

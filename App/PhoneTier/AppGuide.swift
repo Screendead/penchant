@@ -18,14 +18,14 @@ enum AppGuide {
     /// One route of each kind, so the exhaustive switches below cover every case.
     static var routes: [Route] {
         [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
-            .settingsPrivacy, .settingsData, .settingsAbout]
+            .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout]
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
         [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .habitNew, .habitEdit(id: ""),
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
-            .label(.log(day: today)), .backup, .restore]
+            .label(.log(day: today)), .backup, .restore, .consent, .tagTidy]
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
