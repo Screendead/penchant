@@ -178,7 +178,7 @@ struct StillThereFlow: View {
             if let outcome = urge.content.outcome {
                 page(UrgeWords.answered(outcome), primary: FlowAction("Done", action: finish))
             } else {
-                page("Still there?", lead: UrgeWords.which(urge, in: journal)) {
+                page("Still there?", eyebrow: UrgeWords.which(urge, in: journal)) {
                     OutcomeRows(enabled: !saving) { outcome in Task { await resolve(urge, outcome) } }
                 }
             }
@@ -188,11 +188,11 @@ struct StillThereFlow: View {
     }
 
     private func page(
-        _ title: String, lead: String? = nil, primary: FlowAction? = nil,
+        _ title: String, eyebrow: String? = nil, primary: FlowAction? = nil,
         @ViewBuilder content: () -> some View = { EmptyView() }
     ) -> some View {
         FlowPage(
-            title, lead: lead, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back, leave: leave,
+            title, eyebrow: eyebrow, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back, leave: leave,
             primary: primary, content: content)
     }
 
@@ -255,14 +255,14 @@ private struct OutcomeRows: View {
         return passed == 0 ? "\(name): \(urges)." : "\(name): \(urges), \(passed) passed."
     }
 
-    /// "Vape at 14:20, very strong."
+    /// "Vape at 14:20, very strong": the page's context line, so no full stop.
     static func which(_ urge: Urge, in journal: JournalModel) -> String {
         let name = journal.habit(urge.viceID)?.name ?? "An urge"
         let time = journal.timeWords(urge.createdAt.date)
         let day = journal.days.day(containing: urge.createdAt.date)
         let when = day == journal.today ? time : "\(time) \u{00B7} \(journal.dayWords(day))"
-        guard let word = urge.content.strength.flatMap(UrgeLog.strengthWord) else { return "\(name) at \(when)." }
-        return "\(name) at \(when), \(word)."
+        guard let word = urge.content.strength.flatMap(UrgeLog.strengthWord) else { return "\(name) at \(when)" }
+        return "\(name) at \(when), \(word)"
     }
 
     static func answered(_ outcome: UrgeOutcome) -> String {
