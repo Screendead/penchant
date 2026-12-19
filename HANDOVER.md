@@ -81,6 +81,17 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     flow pages hide the status bar so Back and Close sit in its row; email sign-in is email then password (the
     prototype's link sign-in has no backend); Today keeps day arrows and a gear (no monogram: no name is stored);
     first run offers six presets with none ticked. Next: M2 (`build-order.md`).
+0e. **M2** [done 2026-12-19, all merged, CI green]: the app opens in Coach (bar: Coach, Today), or in the Needs
+    walk-through when something is due (refused changes, recovery key, verify email, yesterday's gaps with "Nothing"
+    saving a clean day under the new `dayStates` rules, #606); the phone tier answers typed or spoken logs offline with
+    Undo and a review card (82 of 100 test phrasings read whole); the mood wheel with "+ Mixed"; urges and "Still
+    there?"; the check-in with its notification and one daily budget of 6; day notes with tags, weight and workouts by
+    hand; the label reader (Vision, nothing kept); Settings, Reminders, What you track; NeedState in a sealed device
+    file. `tools/record-clip.sh` walks it end to end. Fixed on the way: flow pages had Back, Close and Not now in the
+    status bar's row, where iOS swallows taps; they now sit under the status bar. Open: notifications and Lock Screen
+    answers not yet seen arriving; Sign in with Apple untested; the "which one?" card for an unclear feeling word;
+    a rating on another scale than 10. Calls on the morning page (Waiting on Jack). Next: M3 and M4
+    (`build-order.md`).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -131,6 +142,13 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the rest are [local].
 
 ## Waiting on Jack
+
+**Morning page, 2026-12-19:** https://claude.ai/artifact/RpS4nF83ZFCw7H2Ce9VcTX (slug
+c8fabb63-cf05-4d58-944f-92795cd6c22e, `db_list` collection `answers`; builder `tracker-tools/rebuild-8/`). Calls:
+`mood-number-1` (how "a 7 for mood" is read; today it guesses Joy, Flat or Sadness from the number; recommended: ask
+which feeling with three one-tap feelings), `aliases-1` (other names for a habit, a new optional sealed field and a
+rules change; recommended: add), `logbutton-1` (the + in the bar everywhere, recommended, or beside Coach's message
+box as the prototype had it).
 
 **Answered on the Screen Time page** (https://claude.ai/artifact/6HL3Vio7qzuD1F5dsfAUuQ, 2026-12-19): `screentime-1`,
 **alarms from the switch, no report page** (`insights-and-models.md` section 3). Jack asked again why the app cannot
