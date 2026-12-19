@@ -14,6 +14,9 @@ public protocol Journal: Sendable {
     func record(_ collection: StoreCollection, id: String) async throws -> SealedRecord?
     /// Queues `write` and returns once it is durable on this device (the outbox's ledger line written).
     func apply(_ write: DocumentWrite, action: String) async throws
+    /// Requirements, not only extension methods, so an action holding `any Journal` reaches the conformer's own.
+    func coachState() async throws -> CoachStateCopy?
+    func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
 }
 
 /// The coach state as stored: the envelope's plaintext, kept whole so a rewrite keeps keys this build does not

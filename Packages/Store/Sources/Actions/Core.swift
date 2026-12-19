@@ -71,6 +71,8 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     /// A check-in answered after its window.
     case closed
     case unknownWord = "unknown_word"
+    /// A saved food that a habit's usual names.
+    case inUse = "in_use"
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
