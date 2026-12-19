@@ -108,7 +108,7 @@ test('food: the switch build gets the food tools, needs the food area, and a mea
   assert.equal(r.result.done.reason, 'ok');
   assert.equal(r.result.done.variant, 'food');
   const names = r.client.requests[1].tools.map((t) => t.name);
-  for (const n of ['log_meal', 'fix_meal', 'save_food', 'weight_log', 'show_block']) assert.ok(names.includes(n), n);
+  for (const n of ['log_meal', 'fix_meal', 'save_food', 'weight_log', 'set_area', 'show_block']) assert.ok(names.includes(n), n);
   assert.deepEqual(r.result.done.reply.actions, [{ tool: 'meal.log', input: meal }]);
   assert.deepEqual(r.result.done.reply.blocks, [{ type: 'aim', id: 'b1', alt: 'Your day against the aim' }]);
   assert.deepEqual(r.logs.at(-1).variant, 'food');

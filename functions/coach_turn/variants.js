@@ -23,6 +23,7 @@ const FOOD_ACTIONS = [
   ['food.edit', 'food_edit', null],
   ['food.delete', 'food_delete', null],
   ['weight.log', 'weight_log', 'log_weight'],
+  ['areas.set', 'set_area', null],
 ];
 
 const TRAIN_ACTIONS = [
@@ -67,6 +68,7 @@ const BREACH_ACTIONS = [
 // What a catalogued action is for, when its schema is the phone's.
 const WORDS = {
   'weight.log': 'Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape measurement, at (ISO date-time) when they weighed, left out for just now.',
+  'areas.set': 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.',
   'session.logWithoutPlayer': 'Log a session they did without the player: kind, start (ISO date-time), minutes, and distanceM and effort (6 to 20) when they say.',
 };
 const proposeWords = (id) => WORDS[id] ?? `Propose ${id}; the person confirms it on a card.`;

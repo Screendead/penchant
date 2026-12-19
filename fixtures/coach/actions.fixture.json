@@ -1210,6 +1210,26 @@
       },
       "stateless": null,
       "expect": "future"
+    },
+    {
+      "name": "food into the bar",
+      "tool": "areas.set",
+      "input": {
+        "area": "food",
+        "on": true
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "an area the bar does not have",
+      "tool": "areas.set",
+      "input": {
+        "area": "history",
+        "on": true
+      },
+      "stateless": "shape",
+      "expect": "shape"
     }
   ]
 }
