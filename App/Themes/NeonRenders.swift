@@ -13,9 +13,9 @@ enum NeonRenders {
             RenderCase("neon-today", theme: .neon, time: 2.3) { _ in Placed(.today) { RootView() } },
             RenderCase("neon-coach", theme: .neon, time: 2.3) { _ in RootView() },
             RenderCase("neon-flow-page", theme: .neon, time: 2.3) { _ in SpineRenders.flowPage },
-            RenderCase("neon-ground-a", theme: .neon, time: 0) { _ in Color.clear },
-            RenderCase("neon-ground-b", theme: .neon, time: 0.8) { _ in Color.clear },
-            RenderCase("neon-ground-c", theme: .neon, time: 7.1) { _ in Color.clear },
+            RenderCase("neon-ground-a", theme: .neon, time: 0) { _ in NeonBareGround() },
+            RenderCase("neon-ground-b", theme: .neon, time: 0.8) { _ in NeonBareGround() },
+            RenderCase("neon-ground-c", theme: .neon, time: 7.1) { _ in NeonBareGround() },
             RenderCase("neon-watch-habits", size: WatchRenders.size) { _ in
                 WatchFrame(model: .preview(theme: Theme.neon.id))
             },
@@ -62,4 +62,9 @@ private struct NeonWidgetFrame<Content: View>: View {
     var body: some View {
         content.padding(Space.l).background(Palette.neonDark.surface.color).environment(\.colorScheme, .dark)
     }
+}
+
+/// The ground and veil alone, for measuring the brightest backdrop text can sit on.
+private struct NeonBareGround: View {
+    var body: some View { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).ground().skinVeil() }
 }
