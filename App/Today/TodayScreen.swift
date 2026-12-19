@@ -19,7 +19,9 @@ struct TodayScreen: View {
                     if journal.day == journal.today, !journal.walkThrough.isEmpty {
                         NeedsCard().skinCard(.needCard).padding(.top, Space.xl)
                     }
-                    DayDial(beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter, now: now)
+                    DayDial(
+                        beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter, now: now,
+                        marks: journal.rimMarks(on: journal.day))
                         .frame(maxWidth: .infinity)
                         .padding(.top, Space.xxl)
                     if journal.activeHabits.isEmpty {

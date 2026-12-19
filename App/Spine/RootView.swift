@@ -151,7 +151,7 @@ struct AppBar: View {
             place("Coach", .coach, index: 0) { navigator.show(.coach) }
             place("Today", .today, index: 1) { app.home() }
             if journal.chosen.contains(.training) { place("Training", .training, index: 2) { navigator.show(.training) } }
-            if journal.chosen.contains(.food) {
+            if journal.chosen.contains(.food), FoodPlace.inBar {
                 place("Food", .food, index: journal.chosen.contains(.training) ? 3 : 2) { navigator.show(.food) }
             }
             Spacer()
