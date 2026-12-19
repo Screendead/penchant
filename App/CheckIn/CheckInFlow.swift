@@ -44,10 +44,16 @@ struct CheckInFlow: View {
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
                 scale(moment)
-                HStack {
-                    Text("none")
-                    Spacer()
-                    Text("strongest")
+                Group {
+                    if size.isAccessibilitySize {
+                        Text("0 is none, 5 the strongest.")
+                    } else {
+                        HStack {
+                            Text("none")
+                            Spacer()
+                            Text("strongest")
+                        }
+                    }
                 }
                 .type(TypeScale.body, .muted)
                 .accessibilityHidden(true)
@@ -105,11 +111,15 @@ private struct UrgeCircle: View {
     @Environment(\.look) private var look
     @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 44
 
+    /// Three to a row must fit the narrowest phone at the largest text size.
+    private var side: CGFloat { min(max(diameter, Sizes.hitTarget), 84) }
+
     var body: some View {
         Button(action: action) {
             Text("\(number)")
                 .type(TypeScale.monoM, on ? .onAccent : .text)
-                .frame(width: max(diameter, Sizes.hitTarget), height: max(diameter, Sizes.hitTarget))
+                .minimumScaleFactor(0.5)
+                .frame(width: side, height: side)
                 .background(on ? look.palette.accent.color : look.palette.surface.color, in: Circle())
                 .overlay(Circle().strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
                 .contentShape(Circle())
