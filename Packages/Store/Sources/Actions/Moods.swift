@@ -94,6 +94,7 @@ public enum MoodNew: Action {
         c["about"] = .array((i.about ?? []).map(JSONValue.string))
         c["via"] = .string(i.via ?? MoodVia.wheel.rawValue)
         c["prompted"] = .bool(false)
+        c["vocab"] = .int(ctx.moodVocabulary)
         if let entry = i.entryId { c["activity"] = .string(entry) }
         if let note = i.note, !note.isEmpty { c["note"] = .string(note) }
         c["zone"] = .string(ctx.timeZone.identifier)

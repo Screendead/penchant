@@ -23,8 +23,8 @@ enum Route: Hashable {
 enum LabelTarget: Hashable, Sendable {
     /// From the Log chooser's "Read a label": the person picks or makes the habit after the read.
     case log(day: DayKey)
-    /// From the habit form's strength line; nil for a habit not saved yet. The values return through
-    /// `Navigator.labelResult`.
+    /// From the habit form's strength line; nil for a habit not saved yet. The form shows `LabelFlow` as one of
+    /// its own pages and takes the values from its `done`.
     case habitStrength(habitID: String?)
     /// From the amount flow's More, for one entry of `habitID` on `day`.
     case amount(habitID: String, day: DayKey)
@@ -63,8 +63,6 @@ enum FlowRoute: Hashable, Identifiable {
     var place: Place = .coach
     var path: [Route] = []
     var flow: FlowRoute?
-    /// What the label reader last read for `.habitStrength`, for the habit form to take and clear.
-    var labelResult: LabelFields?
 
     /// The bar: shows a place with nothing pushed on it.
     func show(_ place: Place) {

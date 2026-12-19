@@ -348,9 +348,10 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     }
     _ = try await answer(1)
     let second = try await answer(4)
-    #expect(try await j.record(.checkIns, id: "p-9")?.checkIn?.strength == 4)
+    #expect(try await j.record(.checkIns, id: "uid-1_p-9")?.checkIn?.strength == 4)
     _ = try await run.undo(try #require(second.undo), ctx: World.ctx())
-    #expect(try await j.record(.checkIns, id: "p-9")?.checkIn?.strength == 1)
+    #expect(try await j.record(.checkIns, id: "uid-1_p-9")?.checkIn?.strength == 1)
+    #expect(CheckInAnswer.promptID(ofRecord: "uid-1_p-9", person: "uid-1") == "p-9")
 }
 
 @Test func aMoodIsLoggedEditedDeletedAndRestored() async throws {

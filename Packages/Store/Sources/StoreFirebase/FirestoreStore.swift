@@ -130,18 +130,20 @@ public actor FirestoreStore {
     }
 
     /// A born-sealed collection's records, oldest first. `from` bounds the listen where the collection has the
-    /// `ownerID, createdAt` index (`firestore.indexes.json`: urges, moods, sessions); the others are listened
-    /// whole by owner, as day notes, and cut here.
+    /// `ownerID` ascending, `createdAt` descending index (`firestore.indexes.json`: urges, moods, sessions), read
+    /// in the index's own order and turned round here; the others are listened whole by owner, as day notes, and
+    /// cut here.
     public nonisolated func records(_ c: StoreCollection, from: Date) -> AsyncStream<ReadState<SealedRecord>> {
         let sealer = sealer
         var q = db.collection(c.rawValue).whereField("ownerID", isEqualTo: uid)
         let indexed = [StoreCollection.urges, .moods, .trainingSessions].contains(c)
         if indexed {
-            q = q.whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from)).order(by: "createdAt")
+            q = q.whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from))
+                .order(by: "createdAt", descending: true)
         }
         return listen(q, c, { d, _ in SealedRecord(c, document: d, sealer: sealer) }) { rows in
             indexed
-                ? rows
+                ? rows.reversed()
                 : rows.filter { $0.value.createdAt.date >= from }.sorted {
                     ($0.value.createdAt.seconds, $0.id) < ($1.value.createdAt.seconds, $1.id)
                 }

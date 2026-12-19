@@ -94,6 +94,8 @@ public struct ActionContext: Sendable {
     public var loggedOn: @Sendable (_ day: DayKey) -> Set<String> = { _ in [] }
     /// Whether a mood family or word id is in the vocabulary this build ships.
     public var knownMoodID: @Sendable (_ id: String) -> Bool = { _ in true }
+    /// The version of that vocabulary, stamped on a new mood as `vocab`.
+    public var moodVocabulary: Int64 = 1
     /// Mints record ids once, at the tap, so a retry never makes a second record.
     public var newID: @Sendable () -> String
     /// Set by the runner.

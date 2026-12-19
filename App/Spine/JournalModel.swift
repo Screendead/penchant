@@ -54,6 +54,8 @@ struct Flash: Equatable {
     var urgeFollowUps: Set<String> = []
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
     @ObservationIgnored var knownMoodID: @Sendable (String) -> Bool = { _ in true }
+    /// The shipped vocabulary's version, stamped on each new mood; the mood owner sets it with `knownMoodID`.
+    @ObservationIgnored var moodVocabulary: Int64 = 1
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
@@ -254,14 +256,12 @@ struct Flash: Equatable {
 
     // MARK: Needs
 
-    /// Days a clean-day mark covers every habit of.
-    private var cleanDays: Set<DayKey> {
-        Set(dayStates.filter { $0.clean == nil }.compactMap { DayKey(parsing: $0.day) })
-    }
+    /// Days with a clean-day mark: the day has its answer, whichever habits the mark names.
+    private var cleanDays: Set<DayKey> { Set(dayStates.compactMap { DayKey(parsing: $0.day) }) }
 
     /// Today's Needs from the one engine: every surface reads this.
     var needs: NeedsResult {
-        let answered = Set(checkIns.map(\.id))
+        let answered = Set(checkIns.map { CheckInAnswer.promptID(ofRecord: $0.id, person: uid) })
         let checkIns = checkInFacts.map { facts in
             CheckInFacts(
                 windowStart: facts.windowStart, windowEnd: facts.windowEnd,
@@ -314,6 +314,7 @@ struct Flash: Equatable {
             Set(entries.filter { model.day(containing: $0.createdAt.date) == day }.map(\.viceID))
         }
         ctx.knownMoodID = knownMoodID
+        ctx.moodVocabulary = moodVocabulary
         return ctx
     }
 
