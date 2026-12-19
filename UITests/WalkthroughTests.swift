@@ -2,16 +2,13 @@ import XCTest
 
 /// The M1 walkthrough, paced for a viewer: a new email account, first run, Today, a log and its Undo, the Log flow,
 /// a habit's page and an earlier day. Needs the Auth and Firestore emulators on their `firebase.json` ports.
-final class WalkthroughTests: XCTestCase {
+@MainActor final class WalkthroughTests: XCTestCase {
     private let app = XCUIApplication()
     private let readable: TimeInterval = 1.2
     private let patience: TimeInterval = 20
 
-    override func setUp() {
+    func testWalkthrough() {
         continueAfterFailure = false
-    }
-
-    @MainActor func testWalkthrough() {
         let address = "clip-\(UUID().uuidString.prefix(8).lowercased())" + "@" + "example.com"
         let password = UUID().uuidString
 
@@ -21,6 +18,7 @@ final class WalkthroughTests: XCTestCase {
         let email = app.textFields["signin.email"]
         tap(email)
         email.typeText(address)
+        dismissKeyboardTip()
         pause()
         tap(app.buttons["Continue"])
 
@@ -113,6 +111,14 @@ final class WalkthroughTests: XCTestCase {
 
     private func pause(_ seconds: TimeInterval? = nil) {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds ?? readable))
+    }
+
+    /// The keyboard's first-use tip, in case the Simulator has not been told it was shown.
+    private func dismissKeyboardTip() {
+        let tip = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Speed up your typing'")).firstMatch
+        guard tip.exists else { return }
+        let continues = app.buttons.matching(identifier: "Continue")
+        continues.element(boundBy: continues.count - 1).tap()
     }
 
     /// iOS may offer to save the new password; the clip is not about that.

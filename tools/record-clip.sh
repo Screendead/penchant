@@ -60,7 +60,7 @@ for _ in $(seq 1 90); do
   kill -0 "$emulators" 2>/dev/null || { cat "$work/emulators.log" >&2; exit 1; }
   sleep 1
 done
-nc -z 127.0.0.1 8080 && nc -z 127.0.0.1 9099 || { echo "record-clip: emulators never came up" >&2; exit 1; }
+{ nc -z 127.0.0.1 8080 && nc -z 127.0.0.1 9099; } > /dev/null 2>&1 || { echo "record-clip: emulators never came up" >&2; exit 1; }
 
 device=${CLIP_DEVICE:-$(xcrun simctl list devices available | grep -F "    iPhone 18 Pro Max (" | head -1 |
   sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)}
@@ -73,6 +73,8 @@ xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi --wifi
 # A sign-in and journal key left from an earlier run would skip the walkthrough's first screens.
 xcrun simctl uninstall "$device" com.screendead.penchant 2>/dev/null || true
 xcrun simctl keychain "$device" reset
+# The keyboard's first-use tip covers the page and adds a second "Continue".
+xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 
 echo "record-clip: building" >&2
 xcodegen generate --quiet
@@ -87,11 +89,14 @@ for _ in $(seq 1 50); do grep -q "Recording started" "$work/recorder.log" && bre
 
 echo "record-clip: running the walkthrough" >&2
 status=0
+results=build/clip.xcresult
+rm -rf "$results"
 xcodebuild test-without-building "${build[@]}" -only-testing:PenchantUITests/WalkthroughTests/testWalkthrough \
-  -resultBundlePath "$work/result.xcresult" -quiet || status=$?
+  -resultBundlePath "$results" -quiet || status=$?
 
 kill -INT "$recorder" && wait "$recorder" || true
 recorder=""
 xcrun simctl status_bar "$device" clear
-[ "$status" -eq 0 ] && echo "record-clip: wrote $out" >&2 || echo "record-clip: the walkthrough failed ($status); partial clip at $out" >&2
+[ "$status" -eq 0 ] && echo "record-clip: wrote $out" >&2 ||
+  echo "record-clip: the walkthrough failed ($status); partial clip at $out, results in $results" >&2
 exit "$status"
