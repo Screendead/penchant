@@ -64,6 +64,15 @@ protocol JournalSource: AccountSource {
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>>
     /// A born-sealed collection's records with `createdAt >= from`, oldest first.
     func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>>
+    /// Every day note, listened whole.
+    func dayNotes() -> AsyncStream<Snapshot<DayNote>>
+    /// Where this journal's sealed device files live; sign-out deletes it. Nil keeps them in memory.
+    var deviceFiles: URL? { get }
+}
+
+extension JournalSource {
+    func dayNotes() -> AsyncStream<Snapshot<DayNote>> { AsyncStream { $0.finish() } }
+    var deviceFiles: URL? { nil }
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;

@@ -74,8 +74,11 @@ struct LiveBackend: Backend {
         Task { await store.reconcile() }
         return LiveSource(
             store: store, sealer: sealer, directory: FirestoreKeyDirectory(handles.firestore),
-            recoveryKeyText: key.recoveryKey.map { RecoveryKeyText.format($0.bytes) })
+            recoveryKeyText: key.recoveryKey.map { RecoveryKeyText.format($0.bytes) },
+            deviceFiles: deviceFiles(uid))
     }
+
+    private func deviceFiles(_ uid: String) -> URL { files.appending(path: "device").appending(path: uid) }
 
     func sendVerificationEmail() async -> Bool { (try? await auth.sendVerificationEmail()) != nil }
 
@@ -87,7 +90,7 @@ struct LiveBackend: Backend {
         if let live = source as? LiveSource {
             do {
                 try await live.store.signOut(
-                    deviceFiles: files.appending(path: "device").appending(path: live.uid),
+                    deviceFiles: deviceFiles(live.uid),
                     discardUnsynced: discardUnsynced)
             } catch {
                 switch error {
@@ -105,6 +108,7 @@ struct LiveSource: JournalSource {
     let sealer: Sealer
     let directory: FirestoreKeyDirectory
     let recoveryKeyText: String?
+    let deviceFiles: URL?
     let refusals = RefusalLedger()
 
     var uid: String { store.uid }
@@ -119,6 +123,8 @@ struct LiveSource: JournalSource {
     func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
         mapped(store.records(collection, from: from)) { Self.snapshot($0) }
     }
+
+    func dayNotes() -> AsyncStream<Snapshot<DayNote>> { mapped(store.dayNotes()) { Self.snapshot($0) } }
 
     func refusedChanges() -> AsyncStream<[RefusedChange]> {
         let ledger = refusals

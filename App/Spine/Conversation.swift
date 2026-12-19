@@ -33,12 +33,33 @@ struct ReviewItem: Equatable, Identifiable, Sendable {
     var line: String
 }
 
-/// A setting change waiting for its tap (`setting.set` by talk).
+/// A setting change waiting for its tap (`setting.set` by talk): one key, or several in one card.
 struct SettingProposal: Equatable, Sendable {
+    /// The first key, whose page the card's Change opens.
     let key: SettingKey
     let value: SettingValue
     /// "Check-ins: once a day → off".
     let line: String
+    /// Every key the tap sets, `key` included.
+    let changes: [SettingKey: SettingValue]
+
+    init(key: SettingKey, value: SettingValue, line: String) {
+        self.key = key
+        self.value = value
+        self.line = line
+        changes = [key: value]
+    }
+
+    /// Nil when `changes` is empty. `key` is the first in `SettingKey.allCases` order.
+    init?(changes: [SettingKey: SettingValue], line: String) {
+        guard let first = SettingKey.allCases.first(where: { changes[$0] != nil }), let value = changes[first] else {
+            return nil
+        }
+        key = first
+        self.value = value
+        self.line = line
+        self.changes = changes
+    }
 }
 
 struct CoachBlock: Equatable, Identifiable, Sendable {
@@ -70,10 +91,13 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
 
     let id: String
     var kind: Kind
+    /// A receipt's "Change": where the change it reports can be edited.
+    var change: BlockTarget?
 
-    init(_ kind: Kind, id: String = UUID().uuidString) {
+    init(_ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil) {
         self.id = id
         self.kind = kind
+        self.change = change
     }
 }
 
@@ -109,6 +133,9 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// What is typed or being heard in the input bar.
     var draft = ""
 
+    /// Advances when a receipt's Undo window closes, so `canUndo` is read again.
+    private var undoTick = 0
+
     @ObservationIgnored private let context: PhoneTierContext
     @ObservationIgnored var tier: any PhoneAnswering
 
@@ -129,19 +156,53 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         if !blocks.isEmpty { append(.coach, blocks) }
     }
 
+    /// The prototype's Clear: an empty thread.
+    func clear() { messages = [] }
+
     /// A receipt's Undo: takes the change back and marks the block.
     func undo(_ block: CoachBlock) async {
         guard case .receipt(let words, let token?, false) = block.kind,
             let held = context.journal.runner.shelf.token(token)
         else { return }
-        _ = try? await context.journal.runner.undo(held, ctx: context.journal.context(via: .coach))
-        replace(block.id, with: .receipt(words: "Undone: " + words, undo: nil, refused: false))
+        guard let receipt = await context.journal.undo(held, via: .coach) else { return }
+        if receipt.outcome == .applied {
+            replace(block.id, with: .receipt(words: "Undone: " + words, undo: nil, refused: false))
+        } else {
+            replace(block.id, with: .receipt(words: receipt.words, undo: nil, refused: true))
+        }
     }
 
-    /// A confirm card's button.
+    /// Whether a receipt's Undo still works: its token is held and its window open. Observed, so Undo hides when
+    /// the window closes.
+    func canUndo(_ block: CoachBlock) -> Bool {
+        _ = undoTick
+        _ = context.journal.undone
+        guard case .receipt(_, let id?, false) = block.kind, let token = context.journal.runner.shelf.token(id) else {
+            return false
+        }
+        return context.journal.clock() < token.expires
+    }
+
+    /// A review card's "Save ticked": logs the ticked rows and puts the receipts in place of the card.
+    func saveReview(_ block: CoachBlock, _ rows: [ReviewItem]) async {
+        let at = messages.firstIndex { $0.blocks.contains { $0.id == block.id } }
+        let spoken = at.flatMap { i in messages[..<i].last { $0.from == .person } }?.spoken ?? false
+        let blocks = await PhoneTier.save(rows, spoken: spoken, journal: context.journal)
+        guard !blocks.isEmpty else { return }
+        if let m = messages.firstIndex(where: { $0.blocks.contains { $0.id == block.id } }),
+            let b = messages[m].blocks.firstIndex(where: { $0.id == block.id })
+        {
+            messages[m].blocks.replaceSubrange(b...b, with: blocks)
+            watchExpiry(blocks)
+        } else {
+            append(.coach, blocks)
+        }
+    }
+
+    /// A confirm card's button. The change also shows in the Undo bar.
     func confirm(_ block: CoachBlock) {
         guard case .confirm(let proposal) = block.kind else { return }
-        context.settings.set(proposal.key, proposal.value)
+        context.settings.set(proposal.changes, words: proposal.line, offerIn: context.journal)
         replace(block.id, with: .receipt(words: proposal.line, undo: nil, refused: false))
     }
 
@@ -163,6 +224,22 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     func append(_ from: CoachMessage.Speaker, _ blocks: [CoachBlock], spoken: Bool = false) {
         messages.append(
             CoachMessage(id: UUID().uuidString, from: from, at: context.journal.clock(), blocks: blocks, spoken: spoken))
+        watchExpiry(blocks)
+    }
+
+    private func watchExpiry(_ blocks: [CoachBlock]) {
+        let shelf = context.journal.runner.shelf
+        let now = context.journal.clock()
+        for block in blocks {
+            guard case .receipt(_, let id?, false) = block.kind, let token = shelf.token(id), token.expires > now else {
+                continue
+            }
+            let wait = token.expires.timeIntervalSince(now)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                self?.undoTick += 1
+            }
+        }
     }
 
     func replace(_ blockID: String, with kind: CoachBlock.Kind) {
