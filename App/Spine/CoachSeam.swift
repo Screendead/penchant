@@ -11,11 +11,20 @@ import SwiftUI
 
 // MARK: Consent
 
-/// Where the consent record lives. It is switches, not journal content: plaintext, one per account. On this phone
-/// until `accountState` has rules; the server reads the same `{version, areas, at}` from there.
+/// Where the consent record lives. It is switches, not journal content: plaintext, one per account. The server reads
+/// `{version, areas, at}` from `accountState/{uid}.consent`; `AccountConsentStore` (App/Live) keeps it there.
 protocol ConsentStoring: Sendable {
     func load() -> ConsentRecord?
     func save(_ record: ConsentRecord?)
+    /// The record as the server holds it, each time it changes there: another phone, or the first read.
+    func changes() -> AsyncStream<ConsentRecord?>
+    /// Returns once the last save has reached the server, has failed, or has taken too long.
+    func settle() async
+}
+
+extension ConsentStoring {
+    func changes() -> AsyncStream<ConsentRecord?> { AsyncStream { $0.finish() } }
+    func settle() async {}
 }
 
 struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
@@ -39,18 +48,33 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
 /// change it through here.
 @MainActor @Observable final class ConsentModel {
     /// Nil: never given, or withdrawn.
-    private(set) var record: ConsentRecord?
+    private(set) var record: ConsentRecord? { didSet { changed?(record) } }
     /// "Not now" was tapped on this phone since launch.
     private(set) var putOff = false
 
+    /// Called with the record after every change, from this phone or the server.
+    @ObservationIgnored var changed: (@MainActor (ConsentRecord?) -> Void)?
     @ObservationIgnored private let store: any ConsentStoring
     @ObservationIgnored private let clock: @Sendable () -> Date
+    @ObservationIgnored nonisolated(unsafe) private var listener: Task<Void, Never>?
 
     init(store: any ConsentStoring, clock: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
         self.clock = clock
         record = store.load()
+        let changes = store.changes()
+        listener = Task { [weak self] in
+            for await next in changes {
+                guard let self else { return }
+                if self.record != next { self.record = next }
+            }
+        }
     }
+
+    deinit { listener?.cancel() }
+
+    /// Waits for the last change to reach the server, so a turn sent straight after Enable or Allow is not refused.
+    func settle() async { await store.settle() }
 
     var given: Bool { record != nil }
     func ticked(_ area: CoachArea) -> Bool { record?.areas.contains(area) ?? false }
@@ -220,11 +244,13 @@ struct ReadEntry: Codable, Equatable, Sendable, Identifiable {
     var line: ReadLine
 }
 
-/// A message kept for a connection, so a quit loses nothing typed.
+/// A message kept for a connection or the allowance, so a quit loses nothing typed.
 struct KeptMessage: Codable, Equatable, Sendable {
     var id: String
     var text: String
     var since: Date
+    /// Kept for the allowance: when it sends. Optional so files written before it still decode.
+    var until: Date?
 }
 
 @MainActor @Observable final class CoachCenter {
@@ -254,6 +280,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
         self.reach = reach
         self.consent = ConsentModel(store: consent, clock: journal.clock)
         client = CoachClient(transport: transport, refreshToken: refreshToken)
+        journal.account.consentGivenAt = Self.givenAt(self.consent.record) ?? journal.account.consentGivenAt
+        self.consent.changed = { [weak journal] record in journal?.account.consentGivenAt = Self.givenAt(record) }
         // Both hold journal content (what was typed, what was read), so both are sealed.
         readFile = journal.deviceFile("coach-read-lines")
         keptFile = journal.deviceFile("coach-waiting")
@@ -274,7 +302,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
     }
 
     func gate(needs: Set<CoachArea>) async -> Gate {
-        await client.gate(
+        await consent.settle()
+        return await client.gate(
             verified: journal.account.emailVerified, consent: consent.record, needs: needs, online: reach.online)
     }
 
@@ -298,7 +327,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
             let text = message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }
                 .joined(separator: " ")
             guard !text.isEmpty else { return nil }
-            let areas = thread.first { $0.answers == message.id }?.read?.areas ?? message.read?.areas ?? []
+            let areas = thread.first { $0.answers == message.id && $0.read != nil }?.read?.areas ?? message.read?.areas ?? []
             return CardTurn(who: message.from == .person ? .person : .coach, ability: claude, text: text, areas: areas)
         }
         let habits = journal.habits.enumerated().map { index, habit in
@@ -321,9 +350,24 @@ struct KeptMessage: Codable, Equatable, Sendable {
             guard let since = message.waitingSince else { return nil }
             let text = message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }
                 .joined(separator: "\n")
-            return KeptMessage(id: message.id, text: text, since: since)
+            return KeptMessage(id: message.id, text: text, since: message.keptSince ?? since, until: message.keptUntil)
         }
         keptFile?.write(kept)
+    }
+
+    /// Puts back the messages kept when the app last closed, with their times, into an empty thread.
+    func restoreKept(into conversation: ConversationModel) {
+        guard conversation.messages.isEmpty else { return }
+        for message in kept {
+            conversation.append(
+                .person, [CoachBlock(.text(message.text))], waitingSince: message.since, keptUntil: message.until,
+                id: message.id)
+        }
+    }
+
+    /// When consent was given, for the Needs: the record's time.
+    static func givenAt(_ record: ConsentRecord?) -> Date? {
+        record.map { Date(timeIntervalSince1970: TimeInterval($0.at) / 1000) }
     }
 
     /// Whether a kept message sends by itself when the connection returns.

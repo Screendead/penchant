@@ -7,6 +7,7 @@ struct ConversationScreen: View {
     @Environment(ConversationModel.self) private var conversation
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var conversation = conversation
@@ -22,6 +23,14 @@ struct ConversationScreen: View {
             .overlay(alignment: .top) { LineRule() }
         }
         .ground()
+        // The thread is seen whenever it is on screen with the app in front.
+        .onAppear { seen() }
+        .onChange(of: scenePhase) { seen() }
+        .onChange(of: conversation.unseenReply) { seen() }
+    }
+
+    private func seen() {
+        if conversation.unseenReply && scenePhase == .active { conversation.unseenReply = false }
     }
 
     private var header: some View {
@@ -90,7 +99,9 @@ private struct MessageView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")
-                if message.waitingSince != nil { WaitingLine(message: message) }
+                if message.waitingSince != nil {
+                    if let until = message.keptUntil { KeptLine(until: until) } else { WaitingLine(message: message) }
+                }
             }
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
@@ -109,6 +120,16 @@ private struct MessageView: View {
             return nil
         }
         .joined(separator: "\n")
+    }
+}
+
+/// Under a message kept for the allowance: when it sends. Discard is on the spent card.
+private struct KeptLine: View {
+    let until: Date
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        Text("Sends at \(journal.timeWords(until))").type(TypeScale.bodyS, .muted)
     }
 }
 

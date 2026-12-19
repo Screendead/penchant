@@ -3,8 +3,8 @@ import Testing
 import Engine
 import Store
 
-// Spend, group totals and the chart card have no Dart oracle (Trends draws measureOf alone); these cases are worked
-// by hand. The ported functions they call are pinned by 20-figures.json.
+// The chart card and the spec's wire shape, worked by hand. The figure functions under them are pinned by
+// 20-figures.json and 29-figure-registry.json.
 
 private let zone = TimeZone(identifier: "Europe/London")!
 private let model = DayModel(timeZone: zone)
@@ -74,4 +74,31 @@ private let book: FigureBook = {
     #expect(long.stepDays == 7 && long.starts.count == 17)
     let mood = ChartFigures(ChartSpec(series: [.init(.mood)]), book: book)
     #expect(mood.empty && mood.comparison == nil)
+}
+
+@Test func theSpecReadsTheWireAndTheStoredShapeAlike() throws {
+    func decode(_ json: String) throws -> ChartSpec { try JSONDecoder().decode(ChartSpec.self, from: Data(json.utf8)) }
+    let wire = try decode(#"{"series":[{"habit":"Wine"},{"category":"alcohol","measure":"spend"}],"range":"this month","compare":"previous month"}"#)
+    #expect(wire.series == [.init(.habit, id: "Wine"), .init(.category, id: "alcohol", measure: .spend)])
+    #expect(wire.span == .month && wire.comparePrevious && wire.compare == nil && wire.view == .line)
+    let stored = try decode(#"{"series":[{"kind":"habit","id":"Wine","measure":"count"}],"view":"hours","line":false}"#)
+    #expect(stored == ChartSpec(series: [.init(.habit, id: "Wine")], rangeDays: nil, view: .hours))
+    #expect(try decode(#"{"series":[{"habit":"Wine"}],"range":"1y","compare":{"mood":true}}"#).rangeDays == 365)
+    #expect(try decode(#"{"series":[{"habit":"Wine"}],"range":"all"}"#).rangeDays == nil)
+    #expect(throws: DecodingError.self) { try decode(#"{"series":[{"nutrient":"protein"}]}"#) }
+    var spec = wire
+    spec.snapshot = .init(figure: "56 glasses", values: [1, 2], at: 1_766_000_000_000)
+    #expect(try JSONDecoder().decode(ChartSpec.self, from: JSONEncoder().encode(spec)) == spec)
+}
+
+@Test func thePreviousSpanIsTheWholeMonthBeforeOrAsManyDaysBefore() {
+    let month = ChartSpec(series: [.init(.habit, id: "Wine")], span: .month, comparePrevious: true)
+    #expect(month.rangeDays(today: today) == 20)
+    #expect(month.previousRange(today: today)! == (DayKey(year: 2026, month: 2, day: 1)!, 28))
+    let card = ChartFigures(ChartSpec(series: [.init(.habit, id: "Wine")], rangeDays: 28, span: nil, comparePrevious: true), book: book)
+    #expect(card.series.count == 2 && card.series[1].previous)
+    #expect(card.series[1].values == [Double](repeating: 1, count: 28))
+    #expect(card.previousFigure == "28 glasses")
+    let snap = card.snapshot(at: Date(timeIntervalSince1970: 1))
+    #expect(!card.changed(since: snap) && snap.at == 1000)
 }

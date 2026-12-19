@@ -11,13 +11,21 @@ public struct HabitUse: Hashable, Sendable {
     public let triggers: [String]
     /// Logged for an earlier day: the day is what the person recalled, the time of day a guess.
     public let caughtUp: Bool
+    /// The entry's own strength, overriding the habit's.
+    public let abv: Double?
+    public let caffeineMg: Double?
 
-    public init(habitID: String, at: Date, measure: Double, triggers: [String] = [], caughtUp: Bool = false) {
+    public init(
+        habitID: String, at: Date, measure: Double, triggers: [String] = [], caughtUp: Bool = false,
+        abv: Double? = nil, caffeineMg: Double? = nil
+    ) {
         self.habitID = habitID
         self.at = at
         self.measure = measure
         self.triggers = triggers
         self.caughtUp = caughtUp
+        self.abv = abv
+        self.caffeineMg = caffeineMg
     }
 
     public init(entry: Entry) {
@@ -26,7 +34,8 @@ public struct HabitUse: Hashable, Sendable {
             at: entry.createdAt.date,
             measure: Measure(quantity: Int(entry.quantity), amount: entry.amount).value,
             triggers: entry.content.triggers,
-            caughtUp: entry.content.loggedVia == .caughtUp)
+            caughtUp: entry.content.loggedVia == .caughtUp,
+            abv: entry.content.abv, caffeineMg: entry.content.caffeineMg)
     }
 }
 

@@ -498,3 +498,32 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     _ = try await run.run(DayNoteSet.self, .init(day: "2026-12-17", text: "Longer.", tags: ["friends"]), ctx: World.ctx())
     #expect(try await j.dayNote(id: "uid-1_2026-12-17")?.triggers == ["friends"])
 }
+
+// MARK: Follow-ups
+
+@Test func aFollowUpAnswerIsStoredOnTheNoteAndUndone() async throws {
+    let (j, run) = try await World.journal()
+    let r = try await run.run(
+        NoteFollowUp.self,
+        .init(entryId: "e-1", question: "What made it hard?", quote: "After the meeting", answer: "The deadline moved."),
+        ctx: World.ctx())
+    applied(r)
+    var e = try #require(try await j.entry(id: "e-1"))
+    #expect(e.content.followUp == FollowUp(question: "What made it hard?", quote: "After the meeting", answer: "The deadline moved."))
+    #expect(e.content.note == "After the meeting" && e.content.triggers == ["work"], "the rest of the content stays")
+    applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
+    e = try #require(try await j.entry(id: "e-1"))
+    #expect(e.content.followUp == nil)
+
+    let id = DayNote.id(ownerID: World.person, day: DayKey(parsing: "2026-12-17")!)
+    let d = try await run.run(
+        NoteFollowUp.self, .init(day: "2026-12-17", question: "Long how?", quote: "", answer: "Up at five."), ctx: World.ctx())
+    applied(d)
+    #expect(d.words == "Saved your answer with the note for yesterday.")
+    var n = try #require(try await j.dayNote(id: id))
+    #expect(n.followUp == FollowUp(question: "Long how?", quote: nil, answer: "Up at five."))
+    #expect(n.text == "A long day." && n.triggers == ["work"])
+    applied(try await run.undo(try #require(d.undo), ctx: World.ctx()))
+    n = try #require(try await j.dayNote(id: id))
+    #expect(n.followUp == nil && n.text == "A long day.")
+}
