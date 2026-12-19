@@ -59,8 +59,8 @@ struct WatchWorkoutScreen: View {
         if let stopped = face.stopped {
             WatchStopScreen(bpm: face.bpm ?? stopped)
         } else {
-            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                let now = train.clock() > context.date ? train.clock() : context.date
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                let now = train.clock()
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         step(now)

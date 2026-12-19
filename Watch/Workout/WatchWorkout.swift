@@ -177,7 +177,7 @@ import Wire
                 return
             }
             link.sendMessage([LiveMessage.failedKey: payload], replyHandler: nil) { _ in
-                Task { @MainActor in WCSession.default.transferUserInfo([LiveMessage.failedKey: payload]) }
+                Task { @MainActor in _ = WCSession.default.transferUserInfo([LiveMessage.failedKey: payload]) }
             }
         }
     }
@@ -715,13 +715,18 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate, UNUserNotificatio
         UNUserNotificationCenter.current().delegate = self
     }
 
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
         let step = notification.request.content.threadIdentifier == "train-player"
-        let cueing = await MainActor.run { WatchWorkout.shared.cueing }
-        return step && cueing ? [] : [.banner, .sound, .list]
+        let reply = PresentBox(call: completionHandler)
+        Task { @MainActor in
+            reply.call(step && WatchWorkout.shared.cueing ? [] : [.banner, .sound, .list])
+        }
     }
+
+    private struct PresentBox: @unchecked Sendable { let call: (UNNotificationPresentationOptions) -> Void }
 
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         let box = ConfigurationBox(configuration: workoutConfiguration)
