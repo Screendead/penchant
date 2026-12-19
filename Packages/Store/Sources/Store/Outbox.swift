@@ -124,7 +124,7 @@ public final class Outbox: @unchecked Sendable {
     public func appendIntent(_ w: DocumentWrite, basedOn: Int64?, action: String, input: Data? = nil) throws
         -> CoachStateIntent
     {
-        guard w.collection == .coachState, case .value(.bytes(let sealed))? = w["sealed"],
+        guard w.collection.revChecked, case .value(.bytes(let sealed))? = w["sealed"],
             case .value(.int(let rev))? = w["rev"]
         else { throw WriteRefusal.badShape }
         var createdAt: Timestamp?
@@ -135,7 +135,7 @@ public final class Outbox: @unchecked Sendable {
             return n
         }
         let intent = CoachStateIntent(
-            sequence: sequence, id: w.id, action: action, basedOn: basedOn, rev: rev, sealed: sealed,
+            sequence: sequence, collection: w.collection, id: w.id, action: action, basedOn: basedOn, rev: rev, sealed: sealed,
             createdAt: createdAt, input: input)
         try writeWhole(sealer.sealFile(JSON.encode(intent.json), context: context(intentName(sequence))), name: intentName(sequence))
         return intent
@@ -165,11 +165,13 @@ public final class Outbox: @unchecked Sendable {
     }
 }
 
-/// A coach state write waiting to land: the write as built (its envelope, `rev` and first `createdAt`), the `rev` it
+/// A coach state or app state write waiting to land: the write as built (its envelope, `rev` and first `createdAt`), the `rev` it
 /// was based on (nil: no document yet) and the action that made it. Drained one at a time, in order; each is based
-/// on the one before it.
+/// on the one before it of the same collection.
 public struct CoachStateIntent: Equatable, Sendable {
     public let sequence: Int64
+    /// `coachState` or `appState`; an intent written before there were two is the coach state's.
+    public let collection: StoreCollection
     /// The document id, the person's uid.
     public let id: String
     public let action: String
@@ -185,7 +187,7 @@ public struct CoachStateIntent: Equatable, Sendable {
         guard basedOn != nil else {
             let at = createdAt ?? .epoch
             return DocumentWrite(
-                collection: .coachState, id: id, op: .create,
+                collection: collection, id: id, op: .create,
                 fields: [
                     ("sealed", .value(.bytes(sealed))), ("ownerID", .value(.string(id))),
                     ("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds))),
@@ -193,13 +195,13 @@ public struct CoachStateIntent: Equatable, Sendable {
                 ])
         }
         return DocumentWrite(
-            collection: .coachState, id: id, op: .update,
+            collection: collection, id: id, op: .update,
             fields: [("sealed", .value(.bytes(sealed))), ("rev", .value(.int(rev)))])
     }
 
     /// The line a refusal of this intent is reported under.
     public var line: LedgerLine {
-        LedgerLine(sequence: sequence, collection: .coachState, id: id, op: basedOn == nil ? .create : .update, action: action)
+        LedgerLine(sequence: sequence, collection: collection, id: id, op: basedOn == nil ? .create : .update, action: action)
     }
 
     var json: JSONValue {
@@ -207,6 +209,7 @@ public struct CoachStateIntent: Equatable, Sendable {
             "v": .int(1), "id": .string(id), "action": .string(action), "rev": .int(rev),
             "sealed": .string(sealed.base64EncodedString()),
         ])
+        if collection != .coachState { o["collection"] = .string(collection.rawValue) }
         if let basedOn { o["basedOn"] = .int(basedOn) }
         if let createdAt { o["createdAt"] = .array([.int(createdAt.seconds), .int(createdAt.nanoseconds)]) }
         if let input { o["input"] = .string(input.base64EncodedString()) }
@@ -214,10 +217,11 @@ public struct CoachStateIntent: Equatable, Sendable {
     }
 
     init(
-        sequence: Int64, id: String, action: String, basedOn: Int64?, rev: Int64, sealed: Data, createdAt: Timestamp?,
-        input: Data?
+        sequence: Int64, collection: StoreCollection = .coachState, id: String, action: String, basedOn: Int64?,
+        rev: Int64, sealed: Data, createdAt: Timestamp?, input: Data?
     ) {
         self.sequence = sequence
+        self.collection = collection
         self.id = id
         self.action = action
         self.basedOn = basedOn
@@ -237,8 +241,10 @@ public struct CoachStateIntent: Equatable, Sendable {
             createdAt = Timestamp(seconds: s, nanoseconds: n)
         }
         guard (basedOn == nil) == (createdAt != nil) else { return nil }
+        let raw = o["collection"]?.string ?? StoreCollection.coachState.rawValue
+        guard let collection = StoreCollection(rawValue: raw), collection.revChecked else { return nil }
         self.init(
-            sequence: sequence, id: id, action: o["action"]?.string ?? "", basedOn: basedOn, rev: rev, sealed: sealed,
+            sequence: sequence, collection: collection, id: id, action: o["action"]?.string ?? "", basedOn: basedOn, rev: rev, sealed: sealed,
             createdAt: createdAt, input: o["input"]?.string.flatMap { Data(base64Encoded: $0) })
     }
 }

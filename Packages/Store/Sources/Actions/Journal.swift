@@ -17,6 +17,8 @@ public protocol Journal: Sendable {
     /// Requirements, not only extension methods, so an action holding `any Journal` reaches the conformer's own.
     func coachState() async throws -> CoachStateCopy?
     func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
+    func appState() async throws -> AppStateCopy?
+    func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
 }
 
 /// The coach state as stored: the envelope's plaintext, kept whole so a rewrite keeps keys this build does not
@@ -31,6 +33,18 @@ public struct CoachStateCopy: Equatable, Sendable {
     public var state: CoachState { CoachState.decode(plaintext) }
 }
 
+/// The app state as stored, kept whole as the coach state is, and the `rev` it was read at.
+public struct AppStateCopy: Equatable, Sendable {
+    public let plaintext: Data
+    public let rev: Int64
+    public init(plaintext: Data, rev: Int64) {
+        self.plaintext = plaintext
+        self.rev = rev
+    }
+    public var state: AppState { AppState.decode(plaintext) }
+}
+
+/// Also thrown for the app state.
 public enum CoachStateWriteError: Error, Equatable, Sendable {
     /// Another device wrote first: read again and re-apply.
     case stale
@@ -46,6 +60,14 @@ extension Journal {
     /// Writes `write` (from `Writes.coachState`) only while the stored `rev` is still `basedOn` (nil: no document
     /// yet), and returns once that is durable on this device. Throws `CoachStateWriteError.stale` otherwise.
     public func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        throw CoachStateWriteError.unavailable
+    }
+
+    /// The person's `appState` document; nil when none exists.
+    public func appState() async throws -> AppStateCopy? { nil }
+
+    /// As `applyCoachState`, for a write from `Writes.appState`.
+    public func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
         throw CoachStateWriteError.unavailable
     }
 
@@ -74,12 +96,14 @@ enum Fingerprint {
 
     static func current(_ ref: RecordRef, in journal: Journal) async throws -> String? {
         switch ref.collection {
+        // The areas alone, read where writes land first: an intake answer in between leaves Undo of a choice open.
+        case .appState: try await journal.appState()?.state.areas.map { $0.sorted().joined(separator: ",") } ?? "-"
         case .vices: try await journal.habit(id: ref.id).map(of)
         case .activities: try await journal.entry(id: ref.id).map(of)
         case .dayNotes: try await journal.dayNote(id: ref.id).map(of)
         case .keys: nil
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates, .meals, .trainingProfiles,
-            .coachState, .coachThread:
+            .coachState, .coachThread, .screenDays:
             try await journal.record(ref.collection, id: ref.id).map(of)
         }
     }

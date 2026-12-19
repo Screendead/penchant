@@ -9,9 +9,9 @@ import Store
 /// hands it to the next handler.
 @MainActor struct FoodCoach: AbilityHandling {
     /// The action ids this handler applies; a reply holding one comes here whole. `weight.log` is on the food
-    /// variant's tool list.
+    /// variant's tool list; `areas.set` puts Food in the bar or takes it out.
     nonisolated static func applies(_ action: String) -> Bool {
-        action.hasPrefix("meal.") || action.hasPrefix("food.") || action == "weight.log"
+        action.hasPrefix("meal.") || action.hasPrefix("food.") || action == "weight.log" || action == AreasSet.id.rawValue
     }
 
     /// The part names this handler builds, as the server's `PART_AREAS` lists them under `food`.

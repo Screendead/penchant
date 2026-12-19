@@ -71,7 +71,7 @@ prefilled from Health's date of birth where readable); the coach switch and its 
 entirely ("Let the coach run my plan" is a Need, `today-and-needs.md` §2, and the one consent covers what is read;
 UAT theme 7). The cardio step's "run as on your Watch" wording shows only with a paired Watch.
 
-**The profile that grows** (training 23). The 120-question intake stays as data (`coachState.intake`, the same ids)
+**The profile that grows** (training 23). The 120-question intake stays as data (`appState.intake`, the same ids)
 but stops being a place people are sent. Three paths fill it:
 
 - the coach asks one question when a turn needs it (`coach.askQuestion`, rendered as a `question` block);

@@ -174,6 +174,7 @@ struct TrackingSettingsScreen: View {
                 LinkRow("Training") {
                     if journal.trainingProfile == nil { navigator.start(.trainingSetup) } else { navigator.open(.trainingSettings) }
                 }
+                SwitchRow("Food", on: food)
             }
             .padding(.top, Space.xxl)
             if !archived.isEmpty {
@@ -190,6 +191,12 @@ struct TrackingSettingsScreen: View {
 
     private func row(_ habit: Habit) -> some View {
         LinkRow(habit.name) { navigator.open(.habit(id: habit.id)) }
+    }
+
+    private var food: Binding<Bool> {
+        Binding(
+            get: { journal.chosen.contains(.food) },
+            set: { on in Task { await journal.run(AreasSet.self, .init(area: .food, on: on)) } })
     }
 }
 

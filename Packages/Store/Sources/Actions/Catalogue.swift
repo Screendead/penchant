@@ -16,7 +16,7 @@ public enum Catalogue {
     }
 
     /// The switch build's actions, each list in its owner's file so no two owners edit this one.
-    static var areas: [ActionArea] { [.meals, .foods, .nutrition, .training, .plan, .sessions, .thread, .screenTime] }
+    static var areas: [ActionArea] { [.meals, .foods, .nutrition, .training, .plan, .sessions, .thread, .screenTime, .chosenAreas] }
 
     public static func action(_ id: ActionID) -> (any Action.Type)? { all.first { $0.id == id } }
 

@@ -254,7 +254,7 @@ package enum Writes {
         return .value(.bytes(envelope))
     }
 
-    // MARK: The coach state
+    // MARK: The coach state and the app state
 
     /// `coachState/{uid}` written whole from `plaintext` (`CoachState.encode` or `.rewrite`). `rev` is the stored
     /// one plus 1, or 1 for the first write; the rules refuse any other, so this goes only through
@@ -262,19 +262,31 @@ package enum Writes {
     package static func coachState(uid: String, plaintext: Data, rev: Int64, createdAt: Date, sealer: Sealer)
         throws(WriteRefusal) -> DocumentWrite
     {
-        let envelope = try sealedFile(plaintext, .coachState, uid, cap: StoreCollection.coachState.fileCap!, sealer)
+        try revState(.coachState, uid: uid, plaintext: plaintext, rev: rev, createdAt: createdAt, sealer: sealer)
+    }
+
+    /// `appState/{uid}`, as `coachState` is written; goes only through `Journal.applyAppState`.
+    package static func appState(uid: String, plaintext: Data, rev: Int64, createdAt: Date, sealer: Sealer)
+        throws(WriteRefusal) -> DocumentWrite
+    {
+        try revState(.appState, uid: uid, plaintext: plaintext, rev: rev, createdAt: createdAt, sealer: sealer)
+    }
+
+    static func revState(
+        _ c: StoreCollection, uid: String, plaintext: Data, rev: Int64, createdAt: Date, sealer: Sealer
+    ) throws(WriteRefusal) -> DocumentWrite {
+        let envelope = try sealedFile(plaintext, c, uid, cap: c.fileCap!, sealer)
         guard rev > 1 else {
             let at = Timestamp(date: createdAt)
             return DocumentWrite(
-                collection: .coachState, id: uid, op: .create,
+                collection: c, id: uid, op: .create,
                 fields: [
                     ("sealed", envelope), ("ownerID", .value(.string(uid))),
                     ("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds))),
                     ("rev", .value(.int(1))),
                 ])
         }
-        return DocumentWrite(
-            collection: .coachState, id: uid, op: .update, fields: [("sealed", envelope), ("rev", .value(.int(rev)))])
+        return DocumentWrite(collection: c, id: uid, op: .update, fields: [("sealed", envelope), ("rev", .value(.int(rev)))])
     }
 
     // MARK: Deletes and the key record

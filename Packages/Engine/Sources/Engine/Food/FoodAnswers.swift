@@ -5,7 +5,7 @@ public enum NutritionGoal: String, CaseIterable, Sendable { case lose, loseSlowl
 
 public enum Feeding: String, Sendable { case only, partly, no }
 
-/// What the nutrition goals need to know about the person, read from the intake answers in `coachState` and the
+/// What the nutrition goals need to know about the person, read from the intake answers in `appState` and the
 /// weigh-ins, never from the training profile document itself.
 public struct FoodAnswers: Equatable, Sendable {
     /// The intake ids and choice words the frozen app stores (master `lib/train/coach/intake_bank.dart`); an answer
@@ -61,11 +61,11 @@ public struct FoodAnswers: Equatable, Sendable {
     /// `nutritionGoalOf` and the intake readers, each answer read only while its question applies (with no age, as
     /// the frozen readers do). `profileKg` and `birthYear` come from a training profile when one exists.
     public static func of(
-        _ state: CoachState, weighIns: [WeighIn], profileKg: Double? = nil, birthYear: Int? = nil, now: Date = Date(),
+        _ intake: CoachState.Intake, weighIns: [WeighIn], profileKg: Double? = nil, birthYear: Int? = nil, now: Date = Date(),
         calendar: Calendar = .current
     ) -> FoodAnswers {
         let given = Dictionary(
-            state.intake.answers.filter { !$0.answer.skipped }.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
+            intake.answers.filter { !$0.answer.skipped }.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
         func choices(_ id: String) -> [String] { given[id]?.choices ?? [] }
         func choice(_ id: String) -> String? { choices(id).first }
         func number(_ id: String) -> Double? { given[id]?.number?.number }

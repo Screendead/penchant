@@ -1,0 +1,54 @@
+import Foundation
+
+/// `appState/{uid}`: what only this app keeps for the person, apart from the frozen app's `coachState`. File
+/// envelope under the journal key; the document's `rev` is the one the rules check.
+public struct AppState: Equatable, Sendable {
+    /// The content version this build writes; a state with a higher one is shown but never written.
+    public static let version: Int64 = 1
+    public static let maxBytes = 240 * 1024
+
+    public var v: Int64 = AppState.version
+    /// The intake answers under the frozen app's question ids, with the same `answers`, `history` and `stale`.
+    public var intake = CoachState.Intake()
+    /// The areas whose places the person chose for the bar; nil until they ever chose, empty when they chose none.
+    public var areas: Set<String>?
+
+    public init() {}
+
+    public var writable: Bool { v <= Self.version }
+
+    /// Never throws: bytes that will not read read as a blank state.
+    public static func decode(_ bytes: Data) -> AppState {
+        guard let value = try? JSON.decode(bytes) else { return AppState() }
+        return read(value)
+    }
+
+    public static func read(_ value: JSONValue) -> AppState {
+        let m = CoachRead.map(value)
+        var s = AppState()
+        s.v = CoachRead.int(m["v"], 1, 1 << 20) ?? version
+        s.intake = CoachState.Intake.read(m["intake"])
+        if let list = m["areas"]?.array { s.areas = Set(list.compactMap(\.string)) }
+        return s
+    }
+
+    public enum Refusal: Error, Sendable {
+        /// Written by a later build.
+        case readOnly
+        case full
+    }
+
+    /// `stored` with `change` applied to its JSON, so keys this build does not know survive.
+    public static func rewrite(_ stored: Data?, _ change: (inout JSONObject) -> Void) throws(Refusal) -> Data {
+        var doc = stored.flatMap { (try? JSON.decode($0))?.object } ?? JSONObject()
+        guard (CoachRead.int(doc["v"], 1, 1 << 20) ?? version) <= version else { throw .readOnly }
+        change(&doc)
+        doc["v"] = .int(version)
+        let bytes = JSON.encode(.object(doc))
+        guard bytes.count <= maxBytes else { throw .full }
+        return bytes
+    }
+
+    /// The `areas` value as stored: sorted names.
+    public static func areasJSON(_ areas: Set<String>) -> JSONValue { .array(areas.sorted().map(JSONValue.string)) }
+}

@@ -23,7 +23,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
     let directory: FirestoreKeyDirectory
     let recoveryKeyText: String?
 
-    static let saved = BackupFile.oldAppCollections.sorted() + ["dayStates"]
+    static let saved = BackupFile.oldAppCollections.sorted() + ["dayStates", "screenDays", "appState"]
 
     func make() async -> Result<BackupDraft, BackupProblem> {
         if case .waiting(let n) = await store.state, n > 0 { return .failure(.unsynced(n)) }
@@ -60,9 +60,12 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                 counts: (collections + more).map { BackupCount(collection: $0.name, documents: $0.documents.count) }))
     }
 
+    /// Every account writes its own app state at launch, so it never counts as something already in the account.
+    static let restoredOver: Set<String> = ["appState"]
+
     func accountIsEmpty() async -> Bool? {
         do {
-            for name in Self.saved {
+            for name in Self.saved where !Self.restoredOver.contains(name) {
                 let q = db.collection(name).whereField("ownerID", isEqualTo: uid).limit(to: 1)
                 if try await !q.getDocuments(source: .server).documents.isEmpty { return false }
             }
@@ -87,7 +90,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
     /// enough to refuse on.
     func existingIDs() async throws -> [String: Set<String>] {
         var out: [String: Set<String>] = [:]
-        for name in Self.saved + Array(BackupFile.leftOut) {
+        for name in Self.saved + Array(BackupFile.leftOut) where !Self.restoredOver.contains(name) {
             let size = BackupFile.leftOut.contains(name) ? 1 : 500
             var ids = Set<String>()
             var page = db.collection(name).whereField("ownerID", isEqualTo: uid).order(by: FieldPath.documentID()).limit(to: size)
@@ -104,7 +107,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
 
     /// Run again with the same file after a quit or a lost connection, it writes only what the earlier run did not.
     func restore(_ backup: OpenedBackup) -> AsyncStream<RestoreEvent> {
-        let (uid, sealer, db) = (uid, sealer, db)
+        let (uid, sealer, db, store) = (uid, sealer, db, store)
         return AsyncStream { out in
             let task = Task {
                 guard BackupRestore.unsupported(backup).isEmpty else {
@@ -124,7 +127,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                     return out.finish()
                 }
                 var batches: [[RestoreWrite]] = []
-                for w in plan.writes {
+                for w in plan.writes where !Self.restoredOver.contains(w.collection) {
                     if let last = batches.last?.last, last.collection == w.collection,
                         batches[batches.count - 1].count < Self.batchSize(w.collection)
                     {
@@ -152,6 +155,22 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                         return out.finish()
                     }
                     done += writes.count
+                    out.yield(.progress(done: done, total: full.writes.count))
+                }
+                if let state = plan.writes.first(where: { $0.collection == "appState" }) {
+                    guard case .bytes(let sealed)? = state.fields.first(where: { $0.key == "sealed" })?.value,
+                        let plaintext = try? sealer.openFile(sealed, context: SealContext.document("appState", uid))
+                    else {
+                        out.yield(.failed(.failed))
+                        return out.finish()
+                    }
+                    do {
+                        try await store.replaceAppState(plaintext)
+                    } catch {
+                        out.yield(.failed(.offline))
+                        return out.finish()
+                    }
+                    done += 1
                     out.yield(.progress(done: done, total: full.writes.count))
                 }
                 var skipped: [String: Int] = [:]

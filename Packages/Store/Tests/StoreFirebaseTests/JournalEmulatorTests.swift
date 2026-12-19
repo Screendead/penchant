@@ -24,6 +24,7 @@ private struct Rig {
     let store: FirestoreStore
     let journal: FirestoreJournal
     let runner: ActionRunner
+    let sealer: Sealer
 
     static func make(_ label: String) async throws -> Rig {
         try await Emulators.warmUp()
@@ -33,7 +34,9 @@ private struct Rig {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("journal-outbox-\(UUID().uuidString)")
         let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: dir)
         let journal = FirestoreJournal(store)
-        return Rig(h: h, uid: uid, store: store, journal: journal, runner: ActionRunner(journal: journal, sealer: sealer))
+        return Rig(
+            h: h, uid: uid, store: store, journal: journal, runner: ActionRunner(journal: journal, sealer: sealer),
+            sealer: sealer)
     }
 
     func ctx() -> ActionContext { ActionContext(person: uid, timeZone: london, now: Date(), via: .sheet) }
@@ -197,5 +200,46 @@ private struct Rig {
         #expect(try await r.onServer(.activities, entry) == nil)
         #expect(try await r.onServer(.dayNotes, DayNote.id(ownerID: r.uid, day: r.ctx().today)) != nil)
         #expect(try await r.onServer(.vices, habit) != nil)
+    }
+
+    @Test func theAppStateAndScreenDaysLandUnderTheRules() async throws {
+        let rig = try await Rig.make("app-state")
+        try await rig.run(IntakeAnswerSave.self, .init(id: "body.height", number: 180))
+        let chose = try await rig.run(AreasSet.self, .init(area: .food, on: true))
+        try await rig.run(IntakeMarkStale.self, .init(ids: ["body.height"]))
+        let stored = try #require(try await rig.journal.appState())
+        #expect(stored.rev == 3 && stored.state.areas == ["food"])
+        try await rig.undo(chose)
+        #expect(try await rig.journal.appState()?.state.areas == nil)
+        #expect(try await rig.journal.coachState() == nil, "intake never reaches the coach state")
+
+        let day = DayKey(year: 2026, month: 12, day: 18)!
+        try await rig.run(ScreenDayKeep.self, .init(day: day.text, steps: [.init(step: 15, at: 1_766_000_000_000)]))
+        try await rig.run(ScreenDayKeep.self, .init(day: day.text, steps: [.init(step: 30, at: 1_766_000_100_000)]))
+        let id = ScreenDayKeep.recordID(person: rig.uid, day: day)
+        let snap = try await rig.h.firestore.collection("screenDays").document(id).getDocument(source: .server)
+        #expect(snap.exists && snap.get("ownerID") as? String == rig.uid)
+    }
+
+    @Test func anAppStateWriteFromAnOldRevIsStale() async throws {
+        let rig = try await Rig.make("app-stale")
+        try await rig.run(AreasSet.self, .init(area: .food, on: true))
+        let copy = try #require(try await rig.journal.appState())
+        let other = try Writes.appState(
+            uid: rig.uid, plaintext: copy.plaintext, rev: copy.rev + 1, createdAt: Date(), sealer: rig.sealer)
+        try await rig.h.firestore.collection("appState").document(rig.uid).updateData(FirestoreCoding.data(other))
+        let late = try Writes.appState(
+            uid: rig.uid, plaintext: copy.plaintext, rev: copy.rev + 1, createdAt: Date(), sealer: rig.sealer)
+        #expect(try await rig.store.applyRevState(late, basedOn: copy.rev, action: "areas.set") == .stale)
+        #expect(try await rig.store.appState()?.rev == copy.rev + 1, "a stale caller reads what beat it")
+    }
+
+    @Test func aRestoredAppStateIsWrittenOverTheOneTheAccountMadeAtLaunch() async throws {
+        let rig = try await Rig.make("app-restore")
+        try await rig.run(AreasFirstChoice.self, .init(food: false))
+        let backup = Data(#"{"v":1,"areas":["food"],"intake":{"answers":{"body.height":{"at":1,"number":170}}}}"#.utf8)
+        try await rig.store.replaceAppState(backup)
+        let stored = try #require(try await rig.journal.appState())
+        #expect(stored.rev == 2 && stored.plaintext == backup)
     }
 }

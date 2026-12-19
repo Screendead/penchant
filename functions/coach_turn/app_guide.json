@@ -66,9 +66,11 @@
         "what you track",
         "my habits",
         "archived habits",
-        "add a habit"
+        "add a habit",
+        "food tab",
+        "hide food"
       ],
-      "body" : "Each habit, archived ones included, and Add a habit.",
+      "body" : "Each habit, archived ones included, Add a habit, Training, and Food, which puts Food in the bar.",
       "route" : "settings.tracking",
       "title" : "What you track"
     },

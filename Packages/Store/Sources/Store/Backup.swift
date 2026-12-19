@@ -443,20 +443,20 @@ public struct RestoreNotEmpty: Error, Equatable, Sendable {
 /// never kept. Ids a document's content holds of other documents are renamed as those documents are.
 public enum BackupRestore {
     static let fileSealed: Set<String> = [
-        "coachState", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
+        "coachState", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents", "appState",
     ]
     public static let restorable = [
         "vices", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
         "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
     ]
     /// What this build restores from `more`, after everything the old app restores.
-    public static let restorableMore = ["dayStates"]
+    public static let restorableMore = ["dayStates", "screenDays", "appState"]
 
     /// The plaintext fields each collection's create rules take beside `sealed` and `ownerID`.
     static let structuralFields: [String: Set<String>] = [
         "vices": ["createdAt", "archived"], "activities": ["viceID", "quantity", "createdAt", "amount"],
         "dayNotes": ["day", "createdAt"], "urges": ["viceID", "createdAt"], "coachState": ["createdAt", "rev"],
-        "dayStates": ["day", "createdAt"],
+        "dayStates": ["day", "createdAt"], "appState": ["createdAt", "rev"],
     ]
 
     /// `contentFields` in `lib/data/sealed.dart` on master: what a legacy plaintext document's content is, in order.
@@ -693,7 +693,7 @@ public enum BackupRestore {
         case "dayStates":
             guard let day = doc["day"]?.string, isDayKey(day) else { throw .badDay }
             return [("day", .string(day)), ("createdAt", createdAt)]
-        case "coachState":
+        case "coachState", "appState":
             // The rules create a state only at rev 1.
             return [("createdAt", createdAt), ("rev", .int(1))]
         default:

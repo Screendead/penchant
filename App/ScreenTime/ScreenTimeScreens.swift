@@ -1,3 +1,4 @@
+import Actions
 import DeviceActivity
 import Engine
 import FamilyControls
@@ -225,25 +226,49 @@ private struct ScreenTimePicker: ViewModifier {
     }
 }
 
-/// Where sealed days are kept: the one place that knows. Whether they move into the journal (a sealed `screenDays`
-/// collection that syncs and is backed up) or stay on this phone is undecided; until then a sealed device file,
-/// which sign-out deletes with the journal's other files.
+/// Where sealed days are kept: `screenDays` in the journal, one record per local day, which syncs and is backed up.
 @MainActor enum ScreenDayStore {
-    static let fileName = "screen-days"
+    /// The sealed device file days were kept in before they moved into the journal.
+    static let oldFileName = "screen-days"
 
+    /// The window's days, by `yyyy-MM-dd`.
     static func days(_ journal: JournalModel) -> ScreenDays {
-        journal.deviceFile(fileName)?.read(ScreenDays.self) ?? ScreenDays()
+        var out = ScreenDays()
+        for record in journal.records[.screenDays] ?? [] {
+            guard let o = record.opened, let day = o["day"]?.string, let list = o["steps"]?.array else { continue }
+            let steps = list.compactMap { v -> ScreenStep? in
+                guard let s = v.object, let step = s["step"]?.int, let at = s["at"]?.int else { return nil }
+                return ScreenStep(step: Int32(clamping: step), at: at)
+            }
+            out.days[day] = ScreenDay(steps: steps)
+        }
+        return out
     }
 
-    /// False when the file could not be written, so the crossings stay in the App Group for the next try.
-    static func keep(_ crossings: [ScreenCrossing], in journal: JournalModel) -> Bool {
-        guard let file = journal.deviceFile(fileName) else { return false }
+    /// False unless every crossing's day is saved, so the crossings stay in the App Group for the next try.
+    static func keep(_ crossings: [ScreenCrossing], in journal: JournalModel) async -> Bool {
         let model = journal.days
-        let next = days(journal).adding(crossings) { ms in
+        let days = ScreenDays().adding(crossings) { ms in
             model.day(containing: Date(timeIntervalSince1970: Double(ms) / 1000)).text
         }
-        file.write(next)
-        return file.read(ScreenDays.self) == next
+        return await keep(days, in: journal)
+    }
+
+    private static func keep(_ days: ScreenDays, in journal: JournalModel) async -> Bool {
+        for (day, kept) in days.days.sorted(by: { $0.key < $1.key }) {
+            let input = ScreenDayKeep.Input(
+                day: day, steps: kept.steps.map { ScreenDayKeep.Step(step: Int64($0.step), at: $0.at) })
+            let receipt = try? await journal.runner.run(
+                ScreenDayKeep.self, input, ctx: journal.context(via: .sheet), confirmed: true)
+            guard receipt?.outcome == .applied else { return false }
+        }
+        return true
+    }
+
+    /// Moves the days an earlier build kept on this phone into the journal, then removes the file.
+    static func moveDeviceFile(_ journal: JournalModel) async {
+        guard let file = journal.deviceFile(oldFileName), let days = file.read(ScreenDays.self) else { return }
+        if await keep(days, in: journal) { file.delete() }
     }
 }
 
@@ -266,8 +291,9 @@ private struct ScreenTimePicker: ViewModifier {
         guard let journal, !draining else { return }
         draining = true
         defer { draining = false }
+        await ScreenDayStore.moveDeviceFile(journal)
         let crossings = await screenTime.crossings()
-        guard !crossings.isEmpty, ScreenDayStore.keep(crossings, in: journal) else { return }
+        guard !crossings.isEmpty, await ScreenDayStore.keep(crossings, in: journal) else { return }
         await screenTime.sealed(crossings.count)
     }
 }

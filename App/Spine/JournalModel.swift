@@ -73,6 +73,8 @@ struct Flash: Equatable {
     var day: DayKey { didSet { widen() } }
 
     @ObservationIgnored private var windowStart: DayKey
+    @ObservationIgnored private var heardFromServer: Set<StoreCollection> = []
+    @ObservationIgnored private var areasRecorded = false
     @ObservationIgnored private var habitsLoaded = false
     @ObservationIgnored private var entriesLoaded = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
@@ -137,9 +139,30 @@ struct Flash: Equatable {
                         guard let self else { return }
                         self.records[collection] = snapshot.rows
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
+                        if !snapshot.fromCache {
+                            self.heardFromServer.insert(collection)
+                            self.recordAreasOnce()
+                        }
                     }
                 })
         }
+    }
+
+    /// Before the person ever chose, writes today's rule as their choice, once, so an existing person who logs
+    /// meals keeps Food. Waits for the server's word on the app state, meals and coach state: a cached "none" would
+    /// record "chosen none".
+    private func recordAreasOnce() {
+        guard !areasRecorded, heardFromServer.isSuperset(of: [.appState, .meals, .coachState]),
+            records[.appState]?.first?.locked != true, appState.areas == nil
+        else { return }
+        areasRecorded = true
+        let food = foodInUse
+        tasks.append(
+            Task { [weak self] in
+                guard let self else { return }
+                _ = try? await self.runner.run(
+                    AreasFirstChoice.self, .init(food: food), ctx: self.context(via: .sheet), confirmed: true)
+            })
     }
 
     /// Returns once every born-sealed collection has reported once. Screens never wait on it; seeds and tests do.

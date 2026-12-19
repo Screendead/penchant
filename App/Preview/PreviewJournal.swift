@@ -55,17 +55,30 @@ actor PreviewStore: Journal {
         publish()
     }
 
-    func coachState() async throws -> CoachStateCopy? {
-        guard let (id, fields) = docs[.coachState]?.first else { return nil }
+    private func revState(_ c: StoreCollection) -> (plaintext: Data, rev: Int64)? {
+        guard let (id, fields) = docs[c]?.first else { return nil }
         let document = StoredDocument(id: id, data: fields)
         guard let envelope = document["sealed"]?.bytes, case .int(let rev)? = document["rev"],
-            let plaintext = try? sealer.openFile(envelope, context: SealContext.document("coachState", id))
+            let plaintext = try? sealer.openFile(envelope, context: SealContext.document(c.rawValue, id))
         else { return nil }
-        return CoachStateCopy(plaintext: plaintext, rev: rev)
+        return (plaintext, rev)
+    }
+
+    func coachState() async throws -> CoachStateCopy? {
+        revState(.coachState).map { CoachStateCopy(plaintext: $0.plaintext, rev: $0.rev) }
     }
 
     func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
-        guard try await coachState()?.rev == rev else { throw CoachStateWriteError.stale }
+        guard revState(.coachState)?.rev == rev else { throw CoachStateWriteError.stale }
+        try await apply(write, action: action)
+    }
+
+    func appState() async throws -> AppStateCopy? {
+        revState(.appState).map { AppStateCopy(plaintext: $0.plaintext, rev: $0.rev) }
+    }
+
+    func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        guard revState(.appState)?.rev == rev else { throw CoachStateWriteError.stale }
         try await apply(write, action: action)
     }
 

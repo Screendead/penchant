@@ -2609,6 +2609,170 @@ describe('coachThread', () => {
   });
 });
 
+describe('screenDays', () => {
+  const at = new Date('2026-12-19T21:00:00Z');
+  const newDay = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    createdAt: at,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'screenDays/aliceDay'), newDay());
+      await setDoc(doc(db, 'screenDays/bobDay'), newDay({ ownerID: BOB }));
+    });
+  });
+
+  it('allows the owner a sealed day', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), 'screenDays/new'), newDay()));
+  });
+
+  it('denies a day owned by someone else, or written signed out', async () => {
+    await assertFails(setDoc(doc(asAlice(), 'screenDays/new'), newDay({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asGuest(), 'screenDays/new'), newDay()));
+  });
+
+  it('denies plaintext steps, a missing, extra or mistyped field', async () => {
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, 'screenDays/new'), newDay({ steps: [15, 30] })));
+    await assertFails(setDoc(doc(db, 'screenDays/new'), newDay({ day: '2026-12-19' })));
+    await assertFails(setDoc(doc(db, 'screenDays/new'), { ...without(newDay(), 'sealed'), steps: [15] }));
+    for (const key of ['sealed', 'ownerID', 'createdAt']) {
+      await assertFails(setDoc(doc(db, 'screenDays/new'), without(newDay(), key)));
+    }
+    await assertFails(setDoc(doc(db, 'screenDays/new'), newDay({ createdAt: '2026-12-19' })));
+    await assertFails(setDoc(doc(db, 'screenDays/new'), newDay({ sealed: 'not bytes' })));
+    await assertFails(setDoc(doc(db, 'screenDays/new'), newDay({ sealed: bytesOf(4126) })));
+  });
+
+  it('lets the owner read their days and nobody else', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), 'screenDays/aliceDay')));
+    await assertSucceeds(
+      getDocs(query(collection(asAlice(), 'screenDays'), where('ownerID', '==', ALICE), orderBy('createdAt', 'desc'))),
+    );
+    await assertFails(getDoc(doc(asAlice(), 'screenDays/bobDay')));
+    await assertFails(getDoc(doc(asGuest(), 'screenDays/aliceDay')));
+    await assertFails(getDocs(collection(asAlice(), 'screenDays')));
+  });
+
+  it('lets the owner replace the envelope as steps are passed, and nothing else', async () => {
+    const db = asAlice();
+    await assertSucceeds(updateDoc(doc(db, 'screenDays/aliceDay'), { sealed: bytesOf(29 + 256, 2) }));
+    await assertFails(updateDoc(doc(db, 'screenDays/aliceDay'), { steps: [15, 30, 60] }));
+    await assertFails(updateDoc(doc(db, 'screenDays/aliceDay'), { ownerID: BOB }));
+    await assertFails(updateDoc(doc(db, 'screenDays/aliceDay'), { createdAt: new Date() }));
+    await assertFails(updateDoc(doc(db, 'screenDays/aliceDay'), { sealed: deleteField() }));
+    await assertFails(updateDoc(doc(db, 'screenDays/bobDay'), { sealed: envelope }));
+    await assertFails(updateDoc(doc(asGuest(), 'screenDays/aliceDay'), { sealed: envelope }));
+  });
+
+  it('lets the owner delete their day, and nobody else', async () => {
+    await assertFails(deleteDoc(doc(asBob(), 'screenDays/aliceDay')));
+    await assertFails(deleteDoc(doc(asAlice(), 'screenDays/bobDay')));
+    await assertSucceeds(deleteDoc(doc(asAlice(), 'screenDays/aliceDay')));
+  });
+});
+
+describe('appState', () => {
+  const at = new Date('2026-12-19T21:00:00Z');
+  const fileEnvelope = (bucket = 4096) => bytesOf(29 + bucket);
+  const newState = (overrides = {}) => ({
+    sealed: fileEnvelope(),
+    ownerID: ALICE,
+    createdAt: at,
+    rev: 1,
+    ...overrides,
+  });
+  const path = `appState/${ALICE}`;
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, path), newState());
+      await setDoc(doc(db, `appState/${BOB}`), newState({ ownerID: BOB }));
+    });
+  });
+
+  const clearAlice = () =>
+    testEnv.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), path)));
+
+  it('lets the owner get it by uid, existing or not, and list it by ownerID', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), path)));
+    await clearAlice();
+    await assertSucceeds(getDoc(doc(asAlice(), path)));
+    await assertSucceeds(getDocs(query(collection(asAlice(), 'appState'), where('ownerID', '==', ALICE), limit(1))));
+  });
+
+  it('denies anyone else reading it', async () => {
+    await assertFails(getDoc(doc(asBob(), path)));
+    await assertFails(getDoc(doc(asGuest(), path)));
+    await assertFails(getDocs(collection(asAlice(), 'appState')));
+  });
+
+  it('allows the owner to create it at rev 1 under their own uid', async () => {
+    await clearAlice();
+    await assertSucceeds(setDoc(doc(asAlice(), path), newState()));
+  });
+
+  it('denies a create at another rev, under another id, or for someone else', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, path), newState({ rev: 0 })));
+    await assertFails(setDoc(doc(db, path), newState({ rev: 2 })));
+    await assertFails(setDoc(doc(db, `appState/${BOB}`), newState({ ownerID: ALICE })));
+    await assertFails(setDoc(doc(db, 'appState/other'), newState()));
+    await assertFails(setDoc(doc(db, path), newState({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asGuest(), path), newState()));
+  });
+
+  it('denies plaintext content, a missing or extra field', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, path), newState({ areas: ['food'] })));
+    await assertFails(setDoc(doc(db, path), { ...without(newState(), 'sealed'), intake: {} }));
+    for (const key of ['sealed', 'ownerID', 'createdAt', 'rev']) {
+      await assertFails(setDoc(doc(db, path), without(newState(), key)));
+    }
+    await assertFails(setDoc(doc(db, path), newState({ createdAt: '2026-12-19' })));
+    await assertFails(setDoc(doc(db, path), newState({ sealed: 'not bytes' })));
+  });
+
+  it('takes the largest file envelope, and nothing bigger', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertSucceeds(setDoc(doc(db, path), newState({ sealed: fileEnvelope(262144) })));
+    await clearAlice();
+    await assertFails(setDoc(doc(db, path), newState({ sealed: bytesOf(29 + 262144 + 1) })));
+    await assertFails(setDoc(doc(db, path), newState({ sealed: bytesOf(29) })));
+  });
+
+  it('refuses a skipped rev, a replayed rev, or the envelope without a rev', async () => {
+    const db = asAlice();
+    await assertFails(updateDoc(doc(db, path), { sealed: fileEnvelope(), rev: 3 }));
+    await assertFails(updateDoc(doc(db, path), { sealed: fileEnvelope(), rev: 1 }));
+    await assertFails(updateDoc(doc(db, path), { sealed: fileEnvelope() }));
+    await assertSucceeds(updateDoc(doc(db, path), { sealed: fileEnvelope(8192), rev: 2 }));
+    await assertFails(updateDoc(doc(db, path), { sealed: fileEnvelope(), rev: 2 }));
+  });
+
+  it('refuses an update of anything else, or an oversize envelope', async () => {
+    const db = asAlice();
+    await assertFails(updateDoc(doc(db, path), { rev: 2, ownerID: BOB }));
+    await assertFails(updateDoc(doc(db, path), { rev: 2, createdAt: new Date() }));
+    await assertFails(updateDoc(doc(db, path), { rev: 2, areas: ['food'] }));
+    await assertFails(updateDoc(doc(db, path), { rev: 2, sealed: bytesOf(29 + 262144 + 1) }));
+  });
+
+  it('denies another user updating or deleting it', async () => {
+    await assertFails(updateDoc(doc(asBob(), path), { sealed: fileEnvelope(), rev: 2 }));
+    await assertFails(deleteDoc(doc(asBob(), path)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), path)));
+  });
+});
+
 // One per person: the plaintext consent the server reads, the contract level
 // and the sealed rest of the profile.
 describe('accountState', () => {

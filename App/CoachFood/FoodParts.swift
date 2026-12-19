@@ -110,7 +110,7 @@ import Store
 
     /// `{proteinG: {low, high}, rough}`; nil until the guide has an aim.
     static func aim(_ journal: JournalModel) -> AttachedPart? {
-        let answers = FoodAnswers.of(journal.coachState, weighIns: journal.weighIns.map(\.weighIn))
+        let answers = FoodAnswers.of(journal.appState.intake, weighIns: journal.weighIns.map(\.weighIn))
         guard let aim = ProteinAim.of(answers) else { return nil }
         let value = WireValue.object([
             "proteinG": .object(["low": .number(Double(aim.low)), "high": .number(Double(aim.high))]),

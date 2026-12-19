@@ -54,8 +54,10 @@ enum AppGuide {
                 body: "The theme and reduce motion.", target: .route(.settingsAppearance))
         case .settingsTracking:
             GuideEntry(
-                title: "What you track", asks: ["what you track", "my habits", "archived habits", "add a habit"],
-                body: "Each habit, archived ones included, and Add a habit.", target: .route(.settingsTracking))
+                title: "What you track",
+                asks: ["what you track", "my habits", "archived habits", "add a habit", "food tab", "hide food"],
+                body: "Each habit, archived ones included, Add a habit, Training, and Food, which puts Food in the bar.",
+                target: .route(.settingsTracking))
         case .settingsYou:
             GuideEntry(
                 title: "You", asks: ["you", "units", "pounds", "kilograms", "account"],
