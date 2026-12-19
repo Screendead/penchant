@@ -92,6 +92,18 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     answers not yet seen arriving; Sign in with Apple untested; the "which one?" card for an unclear feeling word;
     a rating on another scale than 10. Calls on the morning page (Waiting on Jack). Next: M3 and M4
     (`build-order.md`).
+0f. **M4** [built 2026-12-19, all merged, CI green]: the Watch app (habit list, one-tap log, Undo, complications,
+    the Log control, the check-in card; the wire keeps milliseconds as the frozen Watch does, proven by
+    `fixtures/known-answers/28-watch-context.json`), iPhone widgets (Log, Next, the control; the old kinds kept so
+    placed widgets survive), "Log wine in Penchant" with a snippet and Undo, check-in answers from the Lock Screen,
+    the Next widget and the Watch, Health reads with observer queries, Terminal and Neon with their press and moment
+    effects as skin hooks, backup and restore in format 2 (moods, meals, coachState, dayStates and households now
+    restore). Open: nothing in M4 has run beyond builds, unit tests and still renders: no Watch Simulator or device
+    run, no widget timeline or Siri run, no notification arriving (they need a signed build); Terminal's contact
+    sheet was not rebuilt after its last round; a check-in answer from the Watch or a widget is stored as
+    `notification` (the data contract allows only notification or sheet; changing it is a call); no Mark done
+    intent for the Next widget. Terminal and Neon wait on Jack's eye (contact sheets in
+    `docs/rebuild/plan/prototype/m4/`, `m4c/neon/`). Next: M3 (Claude in Coach), after the morning page.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
