@@ -267,6 +267,19 @@
     },
     {
       "asks" : [
+        "log a meal",
+        "log food",
+        "what i ate",
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "body" : "Tap Log, then Something else, then A meal. Type it, pick a recent one or read a label.",
+      "route" : "log.meal",
+      "title" : "Log a meal"
+    },
+    {
+      "asks" : [
         "units"
       ],
       "body" : "Units is in Settings › You.",
