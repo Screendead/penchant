@@ -36,11 +36,14 @@ public struct AmbientRates: Sendable, Hashable {
     public var backdrop: Double
     public var veil: Double
     public var dial: Double
+    /// Chrome and cards at rest: Terminal's cursor blink.
+    public var chrome: Double
 
-    public init(backdrop: Double = 0, veil: Double = 0, dial: Double = 0) {
+    public init(backdrop: Double = 0, veil: Double = 0, dial: Double = 0, chrome: Double = 0) {
         self.backdrop = backdrop
         self.veil = veil
         self.dial = dial
+        self.chrome = chrome
     }
 
     public static let still = AmbientRates()
@@ -72,6 +75,28 @@ public struct SkinBead: Sendable, Hashable {
     func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView?
     func transcript(_ role: TranscriptRole) -> TranscriptStyle
     var ambientRates: AmbientRates { get }
+
+    /// Seconds a press effect plays from the press; 0 has none. Under Reduce Motion no press effect plays.
+    func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval
+    /// Over a pressed part, in its bounds, for `pressSpan`: Terminal's particles and pane scan, Neon's bloom pulse,
+    /// streak and sparks. Under Dim Flashing Lights (`look.dimFlashingLights`) it draws nothing that flashes.
+    func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView?
+    /// The real control under a press, for `pressSpan`: Terminal's tear and colour guns, Neon's flicker power. Returns
+    /// `content` to leave it be.
+    func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView
+    /// Copies drawn behind a heading's text (the display steps).
+    func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow]
+    func chartLook(look: Look) -> ChartLook
+    /// Over a card, in its bounds, at `ambientRates.chrome`.
+    func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView?
+    /// Seconds a transition plays; 0 has none.
+    func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval
+    /// Over the changing page or place at `progress`, 0 to 1. The page under it is never wrapped (a shader on it
+    /// would blank its text fields), so a band distortion samples a still of the outgoing page drawn here.
+    func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView?
+    /// A moment that draws between places on screen, as Neon's Entry saved laser from the Log button to the ring.
+    /// By default the moment without anchors.
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView?
 }
 
 extension Skin {
@@ -89,6 +114,17 @@ extension Skin {
         }
     }
     public var ambientRates: AmbientRates { .still }
+    public func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval { 0 }
+    public func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView? { nil }
+    public func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView { content }
+    public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { [] }
+    public func chartLook(look: Look) -> ChartLook { .standard(look) }
+    public func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval { 0 }
+    public func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? { nil }
+    public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
+        self.moment(moment, look: look, progress: progress)
+    }
 }
 
 /// Paper: tokens only.
@@ -187,9 +223,10 @@ struct SkinChrome: ViewModifier {
     func body(content: Content) -> some View {
         let skin = look.skin
         content.overlay {
-            Ambient(rate: 0) { t in skin.chrome(part, pressed: pressed, look: look, t: t) }
+            Ambient(rate: skin.ambientRates.chrome) { t in skin.chrome(part, pressed: pressed, look: look, t: t) }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+                .animation(look.reduceMotion ? look.change() : nil, value: pressed)
         }
     }
 }
@@ -201,7 +238,7 @@ public struct SkinPress: ButtonStyle {
     public init(_ part: SkinPart) { self.part = part }
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(SkinChrome(part: part, pressed: configuration.isPressed))
+        SkinPressBody(part: part, label: configuration.label, pressed: configuration.isPressed)
     }
 }
 
@@ -260,9 +297,15 @@ struct SkinMomentOverlay: ViewModifier {
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
-        content.overlay {
-            if let moment, !look.reduceMotion, let view = look.skin.moment(moment, look: look, progress: progress) {
-                view.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        content.overlayPreferenceValue(SkinAnchorKey.self) { anchors in
+            if let moment, !look.reduceMotion {
+                GeometryReader { geo in
+                    let frames = SkinAnchors(anchors.mapValues { geo[$0] })
+                    look.skin.moment(moment, look: look, progress: progress, anchors: frames)
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
     }

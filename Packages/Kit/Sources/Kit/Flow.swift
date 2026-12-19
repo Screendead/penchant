@@ -103,6 +103,7 @@ public struct FlowPage<Content: View>: View {
             .ignoresSafeArea(.container, edges: .top)
         }
         .ground()
+        .skinTransition(.pageTurned, on: page)
         .haptic(.pageTurn, trigger: page)
     }
 
@@ -197,5 +198,6 @@ public struct Page<Trailing: View, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .ground()
+        .skinTransitionOnAppear(.pagePushed)
     }
 }

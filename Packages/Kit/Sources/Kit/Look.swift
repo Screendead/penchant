@@ -11,12 +11,18 @@ public struct Look: Sendable {
     public let brightness: Brightness
     public let faces: FaceSet
     public let reduceMotion: Bool
+    /// Dim Flashing Lights: skins drop every flash and flicker, even with motion on.
+    public let dimFlashingLights: Bool
 
-    public init(theme: Theme = .paper, brightness: Brightness = .light, faces: FaceSet = .redHat, reduceMotion: Bool = false) {
+    public init(
+        theme: Theme = .paper, brightness: Brightness = .light, faces: FaceSet = .redHat, reduceMotion: Bool = false,
+        dimFlashingLights: Bool = false
+    ) {
         self.theme = theme
         self.brightness = brightness
         self.faces = faces
         self.reduceMotion = reduceMotion
+        self.dimFlashingLights = dimFlashingLights
     }
 
     public var palette: Palette { theme.palette(brightness) }
@@ -58,9 +64,12 @@ struct Themed: ViewModifier {
     let theme: Theme
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityDimFlashingLights) private var dimFlashing
 
     func body(content: Content) -> some View {
-        let look = Look(theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion)
+        let look = Look(
+            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion,
+            dimFlashingLights: dimFlashing)
         content
             .environment(\.look, look)
             .foregroundStyle(look.palette.text.color)
@@ -76,9 +85,12 @@ struct Dressed: ViewModifier {
     let theme: Theme
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityDimFlashingLights) private var dimFlashing
 
     func body(content: Content) -> some View {
-        let look = Look(theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion)
+        let look = Look(
+            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion,
+            dimFlashingLights: dimFlashing)
         content.environment(\.look, look).foregroundStyle(look.palette.text.color).tint(look.palette.accent.color)
     }
 }
@@ -90,7 +102,10 @@ struct Typed: ViewModifier {
 
     func body(content: Content) -> some View {
         content.font(look.font(style)).tracking(style.tracking).foregroundStyle(look.color(ink))
+            .modifier(SkinGlow(glow: Self.headings.contains(style) ? look.skin.headingGlow(style, look: look) : []))
     }
+
+    static let headings: Set<TypeStyle> = [TypeScale.displayXL, TypeScale.displayL, TypeScale.displayM]
 }
 
 struct Changes<V: Equatable>: ViewModifier {

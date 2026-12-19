@@ -124,6 +124,7 @@ public struct LogButton: View {
                 .background(look.palette.accent.color, in: Circle())
         }
         .buttonStyle(SkinPress(.logButton))
+        .skinAnchor(.logButton)
         .accessibilityLabel("Log")
     }
 }

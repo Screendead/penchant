@@ -57,6 +57,7 @@ public struct DayDial: View {
                 .accessibilitySortPriority(1)
         }
         .frame(width: diameter, height: diameter)
+        .skinAnchor(.dialRing)
         .modifier(DialAccessibility(perBead: beads.contains { $0.label != nil }, summary: summary))
         .onAppear { shown = true }
     }
