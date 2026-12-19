@@ -6,7 +6,7 @@ import Observation
 import Store
 
 // The conversation's data: messages made of blocks (`coach-kit-and-actions.md` 5.2). The thread is held in memory;
-// the phone answers what it can and Claude the rest (`coach-brain.md`). The sealed `coachThread` waits on its rules.
+// the phone answers what it can and Claude the rest (`coach-brain.md`). `ThreadStore` keeps it in `coachThread`.
 
 /// Where a `link` or `flow` block goes.
 enum BlockTarget: Equatable, Sendable {
@@ -531,6 +531,18 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
                 keptSince: waitingSince))
         watchExpiry(blocks)
         return id
+    }
+
+    /// Messages read back from `coachThread` or kept from the last launch, put in time order among those already
+    /// here. An id already shown keeps its place and state.
+    func restore(_ stored: [CoachMessage]) {
+        let have = Set(messages.map(\.id))
+        let new = stored.filter { !have.contains($0.id) }
+        guard !new.isEmpty else { return }
+        messages = (messages + new).enumerated().sorted { a, b in
+            a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at
+        }.map(\.element)
+        for message in new { watchExpiry(message.blocks) }
     }
 
     /// A turn held mid-flight, for renders of the working row.
