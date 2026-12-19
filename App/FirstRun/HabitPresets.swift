@@ -1,8 +1,5 @@
-import Kit
-import Store
-import SwiftUI
-
 import Actions
+import Store
 
 /// A habit offered on "Add your habits".
 struct HabitPreset: Identifiable, Hashable {
