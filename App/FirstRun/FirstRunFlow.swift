@@ -3,25 +3,22 @@ import Kit
 import Store
 import SwiftUI
 
-/// "What do you want to track?", "Add your habits", "You're all set!". Ends with `AppModel.finishFirstRun()`.
+/// "What do you want to track?", "Add your habits", "You're all set!". Start ends it with
+/// `AppModel.finishFirstRun(areas:)`.
 struct FirstRunFlow: View {
-    enum Area: String, CaseIterable {
-        case habits = "Habits", food = "Food", training = "Training", mood = "Mood"
-    }
-
     @Environment(AppModel.self) private var app
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
     @State private var page: Int
-    @State private var areas: Set<Area>
+    @State private var areas: Set<TrackArea>
     @State private var picked: Set<HabitPreset>
     @State private var saving = false
 
     private static let pages = 3
 
-    init(page: Int = 0, areas: Set<Area> = Set(Area.allCases), picked: Set<HabitPreset> = []) {
+    init(page: Int = 0, areas: Set<TrackArea> = Set(TrackArea.allCases), picked: Set<HabitPreset> = []) {
         _page = State(initialValue: page)
         _areas = State(initialValue: areas)
         _picked = State(initialValue: picked)
@@ -49,8 +46,8 @@ struct FirstRunFlow: View {
             primary: FlowAction("Continue", enabled: !areas.isEmpty) { go(areas.contains(.habits) ? 1 : 2) }
         ) {
             VStack(spacing: ChoiceRow.gap) {
-                ForEach(Area.allCases, id: \.self) { area in
-                    ChoiceRow(area.rawValue, selected: areas.contains(area)) { areas.toggle(area) }
+                ForEach(TrackArea.allCases, id: \.self) { area in
+                    ChoiceRow(area.name, selected: areas.contains(area)) { areas.toggle(area) }
                 }
             }
         }
@@ -108,7 +105,7 @@ struct FirstRunFlow: View {
         }
         // Each create posted its own Undo; none of them belongs on a fresh Today.
         journal.dismissOffer()
-        app.finishFirstRun()
+        app.finishFirstRun(areas: areas)
     }
 }
 
@@ -131,6 +128,17 @@ private struct SomethingElseRow: View {
                         .strokeBorder(look.palette.line.color, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+extension TrackArea {
+    fileprivate var name: String {
+        switch self {
+        case .habits: "Habits"
+        case .food: "Food"
+        case .training: "Training"
+        case .mood: "Mood"
+        }
     }
 }
 

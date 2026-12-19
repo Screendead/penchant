@@ -101,11 +101,22 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Penchant
+  PenchantTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Penchant
 schemes:
   Penchant:
     build:
       targets:
         Penchant: all
         PenchantRenders: [test]
+        PenchantTests: [test]
     test:
-      targets: [PenchantRenders]
+      targets: [PenchantRenders, PenchantTests]
