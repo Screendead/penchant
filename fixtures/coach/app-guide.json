@@ -1,0 +1,357 @@
+{
+  "entries" : [
+    {
+      "asks" : [
+        "today",
+        "the dial",
+        "home"
+      ],
+      "body" : "The day's dial, a row per habit and the trends strip.",
+      "route" : "today",
+      "title" : "Today"
+    },
+    {
+      "asks" : [
+        "coach",
+        "chat"
+      ],
+      "body" : "Type or say what you had, ask a count, or change a setting.",
+      "route" : "coach",
+      "title" : "Coach"
+    },
+    {
+      "asks" : [
+        "habit page",
+        "a habit",
+        "habit history"
+      ],
+      "body" : "Tap a habit's row on Today. Its page has its totals, its line and its history.",
+      "route" : "today",
+      "title" : "A habit's page"
+    },
+    {
+      "asks" : [
+        "settings",
+        "preferences"
+      ],
+      "body" : "Settings has You, Privacy, Reminders, Appearance, What you track, Your data and About.",
+      "route" : "settings",
+      "title" : "Settings"
+    },
+    {
+      "asks" : [
+        "reminders",
+        "notifications",
+        "check-ins",
+        "bedtime",
+        "weigh-in day"
+      ],
+      "body" : "Check-ins, mood prompts, Still there? reminders, bedtime and the weigh-in day.",
+      "route" : "settings.reminders",
+      "title" : "Reminders"
+    },
+    {
+      "asks" : [
+        "appearance",
+        "theme",
+        "dark mode",
+        "reduce motion"
+      ],
+      "body" : "The theme and reduce motion.",
+      "route" : "settings.appearance",
+      "title" : "Appearance"
+    },
+    {
+      "asks" : [
+        "what you track",
+        "my habits",
+        "archived habits",
+        "add a habit"
+      ],
+      "body" : "Each habit, archived ones included, and Add a habit.",
+      "route" : "settings.tracking",
+      "title" : "What you track"
+    },
+    {
+      "asks" : [
+        "you",
+        "units",
+        "pounds",
+        "kilograms",
+        "account"
+      ],
+      "body" : "Your units and your account.",
+      "route" : "settings.you",
+      "title" : "You"
+    },
+    {
+      "asks" : [
+        "privacy",
+        "crash reports",
+        "what leaves my phone"
+      ],
+      "body" : "Crash reports, and what leaves the phone.",
+      "route" : "settings.privacy",
+      "title" : "Privacy"
+    },
+    {
+      "asks" : [
+        "what leaves the device",
+        "what does claude read",
+        "what is sent"
+      ],
+      "body" : "What your coach may read, and what it has read.",
+      "route" : "settings.leaves",
+      "title" : "What leaves the device"
+    },
+    {
+      "asks" : [
+        "data",
+        "backup",
+        "export",
+        "delete my data"
+      ],
+      "body" : "Backup, export and deleting your journal.",
+      "route" : "settings.data",
+      "title" : "Data"
+    },
+    {
+      "asks" : [
+        "about",
+        "version"
+      ],
+      "body" : "The version and build.",
+      "route" : "settings.about",
+      "title" : "About"
+    },
+    {
+      "asks" : [
+        "log",
+        "log something",
+        "add an entry",
+        "the log button"
+      ],
+      "body" : "Tap Log at the bottom, then a habit. Or type it here: “2 coffees”.",
+      "route" : "log",
+      "title" : "Log something"
+    },
+    {
+      "asks" : [
+        "add a habit",
+        "new habit",
+        "track something new",
+        "a new habit"
+      ],
+      "body" : "Give it a name and a unit. It joins Today and the Log button.",
+      "route" : null,
+      "title" : "Add a habit"
+    },
+    {
+      "asks" : [
+        "needs",
+        "today's things",
+        "what's due"
+      ],
+      "body" : "Check-ins, Still there? and days with gaps, one page each.",
+      "route" : null,
+      "title" : "Today's things"
+    },
+    {
+      "asks" : [
+        "mood",
+        "log a mood",
+        "a mood",
+        "feelings",
+        "the mood wheel"
+      ],
+      "body" : "Touch where you are on the wheel. Out from the middle is stronger.",
+      "route" : null,
+      "title" : "Log a mood"
+    },
+    {
+      "asks" : [
+        "urge",
+        "an urge",
+        "a craving",
+        "cravings",
+        "log an urge"
+      ],
+      "body" : "Pick the habit and how strong it was. Urges never count in your totals.",
+      "route" : null,
+      "title" : "Log an urge"
+    },
+    {
+      "asks" : [
+        "note",
+        "day note",
+        "a note",
+        "add a note"
+      ],
+      "body" : "One note per day, under the dial on Today.",
+      "route" : null,
+      "title" : "A note for the day"
+    },
+    {
+      "asks" : [
+        "weight",
+        "log weight",
+        "weigh in",
+        "my weight"
+      ],
+      "body" : "Type it here (“82.4 kg”) or use Log › Something else › Weight.",
+      "route" : null,
+      "title" : "Log your weight"
+    },
+    {
+      "asks" : [
+        "workout",
+        "log a workout",
+        "exercise",
+        "a workout"
+      ],
+      "body" : "The kind, when it started and how many minutes.",
+      "route" : null,
+      "title" : "Log a workout"
+    },
+    {
+      "asks" : [
+        "label",
+        "read a label",
+        "scan a label",
+        "scan a can"
+      ],
+      "body" : "Point the camera at a drink's label for its size and strength. Nothing is kept or sent.",
+      "route" : null,
+      "title" : "Read a label"
+    },
+    {
+      "asks" : [
+        "backup",
+        "save a backup",
+        "back up",
+        "back up my journal"
+      ],
+      "body" : "One sealed file of your journal. Keep it somewhere other than this phone.",
+      "route" : null,
+      "title" : "Save a backup"
+    },
+    {
+      "asks" : [
+        "restore",
+        "restore a backup",
+        "restore my journal"
+      ],
+      "body" : "Pick the file and type your recovery key. The account must be empty.",
+      "route" : null,
+      "title" : "Restore from a backup"
+    },
+    {
+      "asks" : [
+        "let the coach read",
+        "turn on claude",
+        "coach consent"
+      ],
+      "body" : "Choose what your coach may read.",
+      "route" : "consent",
+      "title" : "Let your coach read your journal"
+    },
+    {
+      "asks" : [
+        "tidy my tags",
+        "tidy tags",
+        "merge tags"
+      ],
+      "body" : "Merges tags that mean the same.",
+      "route" : "tagTidy",
+      "title" : "Tidy your tags"
+    },
+    {
+      "asks" : [
+        "units"
+      ],
+      "body" : "Units is in Settings › You.",
+      "route" : "settings.you",
+      "title" : "Units"
+    },
+    {
+      "asks" : [
+        "theme"
+      ],
+      "body" : "Theme is in Settings › Appearance.",
+      "route" : "settings.appearance",
+      "title" : "Theme"
+    },
+    {
+      "asks" : [
+        "reduce motion"
+      ],
+      "body" : "Reduce motion is in Settings › Appearance.",
+      "route" : "settings.appearance",
+      "title" : "Reduce motion"
+    },
+    {
+      "asks" : [
+        "bedtime"
+      ],
+      "body" : "Bedtime is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Bedtime"
+    },
+    {
+      "asks" : [
+        "check-ins"
+      ],
+      "body" : "Check-ins is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Check-ins"
+    },
+    {
+      "asks" : [
+        "check-ins from"
+      ],
+      "body" : "Check-ins from is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Check-ins from"
+    },
+    {
+      "asks" : [
+        "check-ins until"
+      ],
+      "body" : "Check-ins until is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Check-ins until"
+    },
+    {
+      "asks" : [
+        "mood prompts"
+      ],
+      "body" : "Mood prompts is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Mood prompts"
+    },
+    {
+      "asks" : [
+        "still there? reminders"
+      ],
+      "body" : "Still there? reminders is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Still there? reminders"
+    },
+    {
+      "asks" : [
+        "weigh-in day"
+      ],
+      "body" : "Weigh-in day is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Weigh-in day"
+    },
+    {
+      "asks" : [
+        "crash reports"
+      ],
+      "body" : "Crash reports is in Settings › Privacy.",
+      "route" : "settings.privacy",
+      "title" : "Crash reports"
+    }
+  ]
+}
