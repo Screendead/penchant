@@ -83,11 +83,10 @@ struct NeonPressLayer: View {
             if flash > 0 {
                 ZStack {
                     outline.shape.stroke(outline.ink.style, lineWidth: 3 * outline.width)
-                        .blur(radius: 6 + 2 * outline.width)
+                        .blur(radius: (6 + 2 * outline.width) * (1 + 4 * (NeonPress.bloom(t) - 1)))
                     outline.shape.stroke(Color.white, lineWidth: 0.7 * outline.width).opacity(0.6)
                 }
                 .opacity(flash)
-                .scaleEffect(NeonPress.bloom(t))
                 .blendMode(.plusLighter)
             }
             Canvas { context, size in
@@ -375,31 +374,35 @@ struct NeonTransitionWrap: View {
         let k = NeonTransitionProgress(progress: progress, fixed: fixed, still: still).value
         content.mask {
             Canvas { context, size in
-                guard k < 1 else {
-                    context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+                let pad = Self.reach
+                let all = CGRect(origin: .zero, size: size)
+                guard k < 1, transition == .pagePushed else {
+                    context.fill(Path(all), with: .color(.black))
                     return
                 }
-                switch transition {
-                case .pagePushed:
-                    for band in NeonTransition.edges(width: size.width, height: size.height, progress: k) {
-                        let x = max(0, band.x)
-                        context.fill(Path(CGRect(x: x, y: band.y, width: size.width - x, height: band.h)), with: .color(.black))
-                    }
-                case .placeSwitched:
-                    let y = NeonTransition.scanY(k, height: size.height)
-                    context.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: y)), with: .color(.black))
-                case .pageTurned:
-                    context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+                let inner = CGSize(width: size.width - 2 * pad, height: size.height - 2 * pad)
+                for band in NeonTransition.edges(width: inner.width, height: inner.height, progress: k) {
+                    let x = max(0, band.x)
+                    let top = band.y == 0 ? -pad : band.y
+                    let bottom = band.y + band.h >= inner.height ? inner.height + pad : band.y + band.h
+                    context.fill(
+                        Path(CGRect(x: pad + x, y: pad + top, width: size.width - pad - x, height: bottom - top)),
+                        with: .color(.black))
                 }
             }
+            .padding(-Self.reach)
         }
     }
+
+    /// The ground behind a page reaches under the safe areas, past the page's frame; the mask must cover it.
+    static let reach: CGFloat = 160
 }
 
 /// The VHS swipe's fringe, tape noise and the darkening of the page it covers; the scan line's beam.
 struct NeonTransitionLayer: View {
     let transition: SkinTransition
     let progress: Double
+    @Environment(\.look) private var look
     @Environment(\.ambientTime) private var fixed
     @Environment(\.neonTransitionStill) private var still
 
@@ -431,6 +434,7 @@ struct NeonTransitionLayer: View {
                 }
             case .placeSwitched:
                 let y = NeonTransition.scanY(k, height: size.height)
+                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: size.height - y)), with: .color(look.palette.bg.color))
                 let fade = k < 0.85 ? 1 : (1 - k) / 0.15
                 var beam = Path()
                 beam.move(to: CGPoint(x: 0, y: y))

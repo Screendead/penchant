@@ -18,7 +18,7 @@ enum NeonRenders {
             RenderCase("neon-ground-c", theme: .neon, time: 7.1) { _ in NeonBareGround() },
             RenderCase("neon-ground-star", theme: .neon, time: 1.053) { _ in NeonBareGround() },
             RenderCase("neon-press-flicker", theme: .neon, size: pressSize, time: 2.3) { _ in
-                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.05))
+                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.02))
             },
             RenderCase("neon-press-flash", theme: .neon, size: pressSize, time: 2.3) { _ in
                 NeonPressStill(phase: SkinPressPhase(sinceDown: 0.2))
