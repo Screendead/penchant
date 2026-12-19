@@ -20,6 +20,8 @@ public enum RefusalCode: String, Sendable, Equatable {
     case missing
     /// After the queue drained, a created document is not on the server: refused while this app was not running.
     case notLanded
+    /// A coach state change waited while another device changed the state first.
+    case conflict
 }
 
 public struct Refusal: Equatable, Sendable {
@@ -68,9 +70,13 @@ public final class Outbox: @unchecked Sendable {
                 "v": .int(1), "collection": .string(w.collection.rawValue), "id": .string(w.id),
                 "op": .string(w.op.rawValue), "action": .string(action),
             ]))
-        let sealed = sealer.sealFile(body, context: context(sequence))
-        let final = directory.appendingPathComponent(String(sequence))
-        let temporary = directory.appendingPathComponent(".\(sequence).tmp")
+        try writeWhole(sealer.sealFile(body, context: context(sequence)), name: String(sequence))
+        return line
+    }
+
+    func writeWhole(_ sealed: Data, name: String) throws {
+        let final = directory.appendingPathComponent(name)
+        let temporary = directory.appendingPathComponent(".\(name).tmp")
         #if os(iOS) || os(watchOS)
             let protection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
         #else
@@ -81,7 +87,6 @@ public final class Outbox: @unchecked Sendable {
         try handle.synchronize()
         try handle.close()
         guard rename(temporary.path, final.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
-        return line
     }
 
     public func remove(_ sequence: Int64) {
@@ -101,8 +106,139 @@ public final class Outbox: @unchecked Sendable {
         }
     }
 
+    // MARK: Intents
+
+    static let intentPrefix = "intent-"
+
+    static func intentSequences(in directory: URL) -> [Int64] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).compactMap {
+            $0.hasPrefix(intentPrefix) ? Int64($0.dropFirst(intentPrefix.count)) : nil
+        }
+    }
+
+    func intentName(_ sequence: Int64) -> String { "\(Self.intentPrefix)\(sequence)" }
+
+    /// Writes the intent for a coach state write durably, before the transaction is tried. Intent files have their
+    /// own names, so `lines()` and `reconcile()` never see them.
+    @discardableResult
+    public func appendIntent(_ w: DocumentWrite, basedOn: Int64?, action: String, input: Data? = nil) throws
+        -> CoachStateIntent
+    {
+        guard w.collection == .coachState, case .value(.bytes(let sealed))? = w["sealed"],
+            case .value(.int(let rev))? = w["rev"]
+        else { throw WriteRefusal.badShape }
+        var createdAt: Timestamp?
+        if case .value(.timestamp(let s, let n))? = w["createdAt"] { createdAt = Timestamp(seconds: s, nanoseconds: n) }
+        let sequence = lock.withLock { () -> Int64 in
+            let n = max(next, (Self.intentSequences(in: directory).max() ?? 0) + 1)
+            next = n + 1
+            return n
+        }
+        let intent = CoachStateIntent(
+            sequence: sequence, id: w.id, action: action, basedOn: basedOn, rev: rev, sealed: sealed,
+            createdAt: createdAt, input: input)
+        try writeWhole(sealer.sealFile(JSON.encode(intent.json), context: context(intentName(sequence))), name: intentName(sequence))
+        return intent
+    }
+
+    /// Every whole intent, oldest first.
+    public func intents() -> [CoachStateIntent] {
+        Self.intentSequences(in: directory).sorted().compactMap { sequence in
+            let name = intentName(sequence)
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+                let opened = try? sealer.openFile(data, context: context(name)),
+                let o = (try? JSON.decode(opened))?.object
+            else { return nil }
+            return CoachStateIntent(sequence: sequence, o)
+        }
+    }
+
+    public func removeIntent(_ sequence: Int64) {
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(intentName(sequence)))
+    }
+
+    func context(_ name: String) -> String { SealContext.deviceFile(uid: uid, name: "outbox/\(name)") }
+
     /// Sign-out and erase: nothing of the person's stays on the device.
     public func erase() throws {
         try FileManager.default.removeItem(at: directory)
+    }
+}
+
+/// A coach state write waiting to land: the write as built (its envelope, `rev` and first `createdAt`), the `rev` it
+/// was based on (nil: no document yet) and the action that made it. Drained one at a time, in order; each is based
+/// on the one before it.
+public struct CoachStateIntent: Equatable, Sendable {
+    public let sequence: Int64
+    /// The document id, the person's uid.
+    public let id: String
+    public let action: String
+    public let basedOn: Int64?
+    public let rev: Int64
+    public let sealed: Data
+    /// Set only on the first write, which creates the document.
+    public let createdAt: Timestamp?
+    /// The action's encoded input, when its caller passed one.
+    public let input: Data?
+
+    public var write: DocumentWrite {
+        guard basedOn != nil else {
+            let at = createdAt ?? .epoch
+            return DocumentWrite(
+                collection: .coachState, id: id, op: .create,
+                fields: [
+                    ("sealed", .value(.bytes(sealed))), ("ownerID", .value(.string(id))),
+                    ("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds))),
+                    ("rev", .value(.int(rev))),
+                ])
+        }
+        return DocumentWrite(
+            collection: .coachState, id: id, op: .update,
+            fields: [("sealed", .value(.bytes(sealed))), ("rev", .value(.int(rev)))])
+    }
+
+    /// The line a refusal of this intent is reported under.
+    public var line: LedgerLine {
+        LedgerLine(sequence: sequence, collection: .coachState, id: id, op: basedOn == nil ? .create : .update, action: action)
+    }
+
+    var json: JSONValue {
+        var o = JSONObject([
+            "v": .int(1), "id": .string(id), "action": .string(action), "rev": .int(rev),
+            "sealed": .string(sealed.base64EncodedString()),
+        ])
+        if let basedOn { o["basedOn"] = .int(basedOn) }
+        if let createdAt { o["createdAt"] = .array([.int(createdAt.seconds), .int(createdAt.nanoseconds)]) }
+        if let input { o["input"] = .string(input.base64EncodedString()) }
+        return .object(o)
+    }
+
+    init(
+        sequence: Int64, id: String, action: String, basedOn: Int64?, rev: Int64, sealed: Data, createdAt: Timestamp?,
+        input: Data?
+    ) {
+        self.sequence = sequence
+        self.id = id
+        self.action = action
+        self.basedOn = basedOn
+        self.rev = rev
+        self.sealed = sealed
+        self.createdAt = createdAt
+        self.input = input
+    }
+
+    init?(sequence: Int64, _ o: JSONObject) {
+        guard let id = o["id"]?.string, let rev = o["rev"]?.int,
+            let sealed = o["sealed"]?.string.flatMap({ Data(base64Encoded: $0) })
+        else { return nil }
+        let basedOn = o["basedOn"]?.int
+        var createdAt: Timestamp?
+        if case .array(let a)? = o["createdAt"], a.count == 2, let s = a[0].int, let n = a[1].int {
+            createdAt = Timestamp(seconds: s, nanoseconds: n)
+        }
+        guard (basedOn == nil) == (createdAt != nil) else { return nil }
+        self.init(
+            sequence: sequence, id: id, action: o["action"]?.string ?? "", basedOn: basedOn, rev: rev, sealed: sealed,
+            createdAt: createdAt, input: o["input"]?.string.flatMap { Data(base64Encoded: $0) })
     }
 }
