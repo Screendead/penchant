@@ -46,7 +46,20 @@ import SwiftUI
     }
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
-        blocks(outcome.reply, context: context)
+        await stamped(blocks(outcome.reply, context: context), context: context)
+    }
+
+    /// Each chart with the figures it showed when the reply was made, read as the card reads them.
+    func stamped(_ blocks: [CoachBlock], context: PhoneTierContext) async -> [CoachBlock] {
+        var out = blocks
+        for i in out.indices {
+            guard case .chart(var spec) = out[i].kind else { continue }
+            let units = context.settings.units
+            let history = await context.journal.chartHistory(spec, units: units)
+            spec.snapshot = context.journal.chartFigures(spec, history: history, units: units).snapshot(at: Date())
+            out[i].kind = .chart(spec)
+        }
+        return out
     }
 
     /// The reply drawn from the rows this turn's queries kept; they are dropped once drawn.
@@ -127,7 +140,7 @@ extension WireValue {
     func database(_ journal: JournalModel) async -> JournalQueryDB? {
         let signature = Self.signature(journal)
         if let built, built.journal == ObjectIdentifier(journal), built.signature == signature { return built.db }
-        let rows = Self.rows(journal)
+        let rows = await Self.rows(journal)
         guard let db = await Task.detached(operation: { try? JournalQueryDB(rows) }).value else { return nil }
         built = (ObjectIdentifier(journal), signature, db)
         return db
@@ -152,7 +165,7 @@ extension WireValue {
         ]
     }
 
-    private static func rows(_ journal: JournalModel) -> QueryJournal {
+    private static func rows(_ journal: JournalModel) async -> QueryJournal {
         let numbers = Dictionary(journal.habits.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { a, _ in a })
         let habits = journal.habits.enumerated().map { index, habit in
             QueryJournal.Habit(
@@ -160,7 +173,7 @@ extension WireValue {
                 unitOne: habit.unitLabel.map { habit.unitSingular ?? $0 } ?? habit.unit.rawValue,
                 archived: habit.archived, category: habit.category.rawValue)
         }
-        let entries = journal.entries.compactMap { entry -> QueryJournal.Entry? in
+        let entries = await journal.allEntries().compactMap { entry -> QueryJournal.Entry? in
             guard let n = numbers[entry.viceID] else { return nil }
             let content = entry.locked ? nil : entry.content
             return QueryJournal.Entry(
@@ -170,7 +183,7 @@ extension WireValue {
         let notes = journal.dayNotes.filter { !$0.locked }.map {
             QueryJournal.DayNote(day: $0.day, text: $0.text, tags: $0.triggers)
         }
-        let moods = (journal.records[.moods] ?? []).compactMap(\.mood).flatMap { mood -> [QueryJournal.Mood] in
+        let moods = await journal.allRecords(.moods).compactMap(\.mood).flatMap { mood -> [QueryJournal.Mood] in
             guard case .log(let log)? = mood.content else { return [] }
             return log.feelings.map {
                 QueryJournal.Mood(
