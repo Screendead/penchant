@@ -1,4 +1,7 @@
+import Actions
+import Engine
 import Foundation
+import Store
 
 /// One thing the app can do, as the guide answers it (`coach-brain.md` 3.4).
 struct GuideEntry: Equatable, Sendable {
@@ -12,7 +15,169 @@ struct GuideEntry: Equatable, Sendable {
 /// The app guide, generated from what the build has: every `Route` and `FlowRoute`, the `SettingKey` registry and
 /// the action catalogue's entry points, so it never describes a screen that is not there.
 enum AppGuide {
-    @MainActor static var entries: [GuideEntry] { [] }
+    /// One route of each kind, so the exhaustive switches below cover every case.
+    static var routes: [Route] {
+        [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsYou, .settingsPrivacy,
+            .settingsData, .settingsAbout]
+    }
 
-    @MainActor static func answer(_ question: String) -> GuideEntry? { nil }
+    static func flows(today: DayKey) -> [FlowRoute] {
+        [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .habitNew, .habitEdit(id: ""),
+            .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
+            .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
+            .label(.log(day: today))]
+    }
+
+    static func entry(_ route: Route) -> GuideEntry? {
+        switch route {
+        case .habit:
+            // A habit's page needs a habit; the guide points at Today, where each one opens.
+            GuideEntry(
+                title: "A habit's page", asks: ["habit page", "a habit", "habit history"],
+                body: "Tap a habit's row on Today. Its page has its totals, its line and its history.",
+                target: .place(.today))
+        case .settings:
+            GuideEntry(
+                title: "Settings", asks: ["settings", "preferences"],
+                body: "Settings has Reminders, Appearance, You, Privacy, Data and About.", target: .route(.settings))
+        case .settingsReminders:
+            GuideEntry(
+                title: "Reminders", asks: ["reminders", "notifications", "check-ins", "bedtime", "weigh-in day"],
+                body: "Check-ins, mood prompts, Still there? reminders, bedtime and the weigh-in day.",
+                target: .route(.settingsReminders))
+        case .settingsAppearance:
+            GuideEntry(
+                title: "Appearance", asks: ["appearance", "theme", "dark mode", "reduce motion"],
+                body: "The theme and reduce motion.", target: .route(.settingsAppearance))
+        case .settingsYou:
+            GuideEntry(
+                title: "You", asks: ["you", "units", "pounds", "kilograms", "account"],
+                body: "Your units and your account.", target: .route(.settingsYou))
+        case .settingsPrivacy:
+            GuideEntry(
+                title: "Privacy", asks: ["privacy", "crash reports", "what leaves my phone"],
+                body: "Crash reports, and what leaves the phone.", target: .route(.settingsPrivacy))
+        case .settingsData:
+            GuideEntry(
+                title: "Data", asks: ["data", "backup", "export", "delete my data"],
+                body: "Backup, export and deleting your journal.", target: .route(.settingsData))
+        case .settingsAbout:
+            GuideEntry(
+                title: "About", asks: ["about", "version"], body: "The version and build.",
+                target: .route(.settingsAbout))
+        }
+    }
+
+    static func entry(_ flow: FlowRoute) -> GuideEntry? {
+        switch flow {
+        case .log:
+            GuideEntry(
+                title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
+                body: "Tap Log at the bottom, then a habit. Or type it here: “2 coffees”.", target: .flow(flow))
+        case .logHabit, .entryEdit, .habitEdit, .habitLine, .moodEdit, .stillThere, .checkIn:
+            // Each opens from the thing it changes: a habit row, an entry, a mood, a reminder.
+            nil
+        case .habitNew:
+            GuideEntry(
+                title: "Add a habit", asks: ["add a habit", "new habit", "track something new", "a new habit"],
+                body: "Give it a name and a unit. It joins Today and the Log button.", target: .flow(flow))
+        case .needs:
+            GuideEntry(
+                title: "Today's things", asks: ["needs", "today's things", "what's due"],
+                body: "Check-ins, Still there? and days with gaps, one page each.", target: .flow(flow))
+        case .mood:
+            GuideEntry(
+                title: "Log a mood", asks: ["mood", "log a mood", "a mood", "feelings", "the mood wheel"],
+                body: "Touch where you are on the wheel. Out from the middle is stronger.", target: .flow(flow))
+        case .urge:
+            GuideEntry(
+                title: "Log an urge", asks: ["urge", "an urge", "a craving", "cravings", "log an urge"],
+                body: "Pick the habit and how strong it was. Urges never count in your totals.",
+                target: .flow(flow))
+        case .dayNote:
+            GuideEntry(
+                title: "A note for the day", asks: ["note", "day note", "a note", "add a note"],
+                body: "One note per day, under the dial on Today.", target: .flow(flow))
+        case .weight:
+            GuideEntry(
+                title: "Log your weight", asks: ["weight", "log weight", "weigh in", "my weight"],
+                body: "Type it here (“82.4 kg”) or use Log › Something else › Weight.", target: .flow(flow))
+        case .workout:
+            GuideEntry(
+                title: "Log a workout", asks: ["workout", "log a workout", "exercise", "a workout"],
+                body: "The kind, when it started and how many minutes.", target: .flow(flow))
+        case .label:
+            GuideEntry(
+                title: "Read a label", asks: ["label", "read a label", "scan a label", "scan a can"],
+                body: "Point the camera at a drink's label for its size and strength. Nothing is kept or sent.",
+                target: .flow(flow))
+        }
+    }
+
+    static func entry(_ key: SettingKey) -> GuideEntry {
+        let name = SettingWords.name(key)
+        let route = key.route
+        let page = entry(route)?.title ?? "Settings"
+        return GuideEntry(
+            title: name, asks: [name.lowercased()], body: "\(name) is in Settings › \(page).", target: .route(route))
+    }
+
+    static func places() -> [GuideEntry] {
+        [
+            GuideEntry(
+                title: "Today", asks: ["today", "the dial", "home"],
+                body: "The day's dial, a row per habit and the trends strip.", target: .place(.today)),
+            GuideEntry(
+                title: "Coach", asks: ["coach", "chat"],
+                body: "Type or say what you had, ask a count, or change a setting.", target: .place(.coach)),
+        ]
+    }
+
+    @MainActor static var entries: [GuideEntry] {
+        let today = DayModel(timeZone: .current).day(containing: Date())
+        var out = places() + routes.compactMap { entry($0) } + flows(today: today).compactMap { entry($0) }
+        let titles = Set(out.map(\.title))
+        out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
+        return out
+    }
+
+    /// Where each action a screen starts is explained: its catalogue route id and the guide entry that covers it.
+    static let entryPointTitles: [String: String] = [
+        "checkIn": "Today's things", "day.note": "A note for the day", "entry": "A habit's page",
+        "entry.delete": "A habit's page", "finding.setLine": "A habit's page", "firstRun.habits": "Add a habit",
+        "habit": "A habit's page", "habit.edit": "A habit's page", "habit.line": "A habit's page",
+        "log.chooser": "Log something", "log.habit.mood": "Log a mood", "log.mood": "Log a mood",
+        "log.somethingElse.note": "A note for the day", "log.urge": "Log an urge", "log.weight": "Log your weight",
+        "log.whatWasGoingOn": "Log something", "log.workout": "Log a workout", "mood.edit": "Log a mood",
+        "settings.habits": "Add a habit", "settings.habits.add": "Add a habit", "today.habitRow": "Today",
+        "undoBar": "Log something", "urge.row": "Log an urge",
+    ]
+
+    /// Catalogue route ids with no guide entry; the coverage test expects none.
+    @MainActor static var uncoveredEntryPoints: [String] {
+        let titles = Set(entries.map(\.title))
+        return Catalogue.infos.flatMap(\.entryPoints).compactMap {
+            guard case .route(let id) = $0 else { return nil }
+            return entryPointTitles[id].map(titles.contains) == true ? nil : id
+        }
+    }
+
+    static let leads = [
+        "how do i ", "how can i ", "where do i ", "where is ", "where are ", "where's ", "what is ", "what's ",
+        "what are ", "can i ", "how to ",
+    ]
+
+    /// "Where is / what is / how do I" plus a name the guide knows.
+    @MainActor static func answer(_ question: String) -> GuideEntry? {
+        let q = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard let lead = leads.first(where: q.hasPrefix) else { return nil }
+        var rest = String(q.dropFirst(lead.count))
+        for verb in ["turn off ", "turn on ", "change ", "find ", "see ", "open ", "use ", "set ", "the ", "my ", "a "]
+        where rest.hasPrefix(verb) {
+            rest = String(rest.dropFirst(verb.count))
+        }
+        let all = entries
+        return all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest }
+            ?? all.first { e in e.asks.contains { rest.contains($0) } }
+    }
 }

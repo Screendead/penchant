@@ -13,6 +13,8 @@ public struct LogLine: Sendable, Equatable {
     public var input: EntryLog.Input
     public var day: DayKey
     public var amountWords: String
+    /// Units per amount said: 60 for "an hour" of a habit counted in minutes.
+    public var scale: Double = 1
     /// Nil when no time was said: today means now; an earlier day takes noon and the confirm card.
     public var timeWords: String?
 }
@@ -36,6 +38,39 @@ public struct ParseHint: Sendable, Equatable {
     public var unread: [String] = []
     /// "Add a habit: gum?"
     public var addHabit: String?
+    /// Habits named with no amount ("had coffee"): nothing is invented, so they wait for the review card.
+    public var named: [String] = []
+}
+
+/// A feeling from the person's mood vocabulary, as `mood.log` takes it.
+public struct MoodWord: Sendable, Equatable {
+    public var family: String
+    public var word: String?
+    public init(family: String, word: String? = nil) {
+        self.family = family
+        self.word = word
+    }
+}
+
+public struct SaidWeight: Sendable, Equatable {
+    public var value: Double
+    public var unit: MassUnits
+    public var words: String
+}
+
+/// A craving said in words; its strength is never said, so it always goes to the review card.
+public struct SaidUrge: Sendable, Equatable {
+    public var habitId: String?
+    public var words: String
+}
+
+/// Everything read from a sentence: the entries' outcome, and the moods, weights and urges said beside them. The
+/// outcome is `handled` only when those too were read whole.
+public struct WordsResult: Sendable, Equatable {
+    public var outcome: PhoneOutcome
+    public var moods: [MoodWord] = []
+    public var weights: [SaidWeight] = []
+    public var urges: [SaidUrge] = []
 }
 
 public enum PhoneOutcome: Sendable, Equatable {
@@ -50,11 +85,18 @@ public struct WordsParser: Sendable {
     public var model: DayModel
     public var reachDays: Int
     public var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool
+    /// The person's mood words by what they say ("anxious", "on edge").
+    public var moodWords: [String: MoodWord]
+    /// A weight said without a unit is in these.
+    public var massUnit: MassUnits
 
     public init(
         habits: [WordsHabit], model: DayModel, reachDays: Int = EntryLimits.dart.catchUpReach,
+        moodWords: [String: MoodWord] = [:], massUnit: MassUnits = .kilograms,
         farAboveUsual: @escaping @Sendable (String, Double) -> Bool = { _, _ in false }
     ) {
+        self.moodWords = Dictionary(moodWords.map { (Self.tokens($0.key).map(\.word).joined(separator: " "), $0.value) }) { a, _ in a }
+        self.massUnit = massUnit
         self.habits = habits.filter { !$0.archived && !$0.locked && !DartString.trim($0.name).isEmpty }
         self.model = model
         self.reachDays = reachDays
@@ -64,10 +106,14 @@ public struct WordsParser: Sendable {
     /// The confirm card past this many entries.
     public static let confirmAbove = 3
 
-    public func parse(_ text: String, now: Date) -> PhoneOutcome {
+    public func parse(_ text: String, now: Date) -> PhoneOutcome { read(text, now: now).outcome }
+
+    public func read(_ text: String, now: Date) -> WordsResult {
         let tokens = Self.tokens(text)
-        guard !tokens.isEmpty else { return .notRoutine(hint: nil) }
-        if text.contains("?") || Self.questionWords.contains(tokens[0].word) { return .notRoutine(hint: nil) }
+        guard !tokens.isEmpty else { return WordsResult(outcome: .notRoutine(hint: nil)) }
+        if text.contains("?") || Self.questionWords.contains(tokens[0].word) {
+            return WordsResult(outcome: .notRoutine(hint: nil))
+        }
         return Reading(parser: self, tokens: tokens, now: now).run()
     }
 
@@ -83,9 +129,12 @@ public struct WordsParser: Sendable {
         let today = model.day(containing: now)
         return lines.allSatisfy { line in
             let a = Self.tokens(line.amountWords).map(\.word)
-            guard said(line.amountWords), case .number(let q, let n)? = Self.amount(a, 0), n == a.count,
-                q == line.input.quantity
-            else { return false }
+            guard said(line.amountWords) else { return false }
+            if case .number(let q, let n)? = Self.amount(a, 0), n == a.count, q * line.scale == line.input.quantity {
+            } else if a.count == 1, singularUnits.contains(a[0]), line.input.quantity == line.scale {
+            } else {
+                return false
+            }
             guard let tw = line.timeWords else { return true }
             let t = Self.tokens(tw).map(\.word)
             guard said(tw), let time = Self.time(t, 0), time.length == t.count else { return false }
@@ -110,8 +159,16 @@ public struct WordsParser: Sendable {
     static let separators: Set<String> = ["and", "then", "plus", "&"]
     static let fillers: Set<String> = [
         "had", "have", "i", "i've", "ive", "i'd", "just", "drank", "smoked", "ate", "about", "around", "roughly",
-        "also", "another's",
+        "also", "another's", "like", "maybe", "probably", "only", "so", "far", "log", "logged", "add", "put", "down",
+        "me", "my", "was", "did", "got", "took", "having", "drinking", "smoking", "drunk", "for", "too", "on", "more",
+        "already", "earlier", "felt", "feeling", "feel", "feels", "i'm", "im", "am", "mood", "please", "ok", "okay",
+        "oh", "um", "x", "in", "today's", "been",
     ]
+    static let mealHours: [String: Int] = ["breakfast": 8, "brunch": 11, "lunch": 13, "dinner": 19, "supper": 20]
+    static let kilograms: Set<String> = ["kg", "kgs", "kilo", "kilos", "kilograms", "kilogram"]
+    static let pounds: Set<String> = ["lb", "lbs", "pound", "pounds"]
+    /// Said of a habit counted in minutes, each is sixty of them.
+    static let hourWords: Set<String> = ["hour", "hours", "hr", "hrs"]
     static let numberWords: [String: Double] = [
         "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
         "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
@@ -144,7 +201,7 @@ public struct WordsParser: Sendable {
 
     // MARK: amounts
 
-    enum Amount { case number(Double, length: Int), couple(length: Int) }
+    enum Amount { case number(Double, length: Int), couple(length: Int), few(length: Int) }
 
     static func number(_ w: String) -> Double? {
         if let n = numberWords[w] { return n }
@@ -162,9 +219,17 @@ public struct WordsParser: Sendable {
             let n = w[i] == "couple" ? 1 : 2
             return .couple(length: n + (i + n < w.count && w[i + n] == "of" ? 1 : 0))
         }
+        if w[i] == "a", next == "few" { return .few(length: 2 + (i + 2 < w.count && w[i + 2] == "of" ? 1 : 0)) }
         if w[i] == "half", next == "a" || next == "an" { return .number(0.5, length: 2) }
         if ["a", "an", "another"].contains(w[i]) { return .number(1, length: 1) }
-        if let n = number(w[i]) { return .number(n, length: 1) }
+        if let n = ["once": 1.0, "twice": 2, "thrice": 3][w[i]] { return .number(n, length: 1) }
+        var word = w[i]
+        if word.count > 1, word.hasPrefix("x") { word.removeFirst() } else if word.count > 1, word.hasSuffix("x") { word.removeLast() }
+        if let n = number(word) {
+            // "3 times", "3 x"
+            let times = next == "times" || next == "time" || (next == "x" && word == w[i])
+            return .number(n, length: times ? 2 : 1)
+        }
         return nil
     }
 
@@ -201,7 +266,18 @@ public struct WordsParser: Sendable {
         case ("this", "afternoon"): return Time(kind: .fixed(hour: 15), length: 2)
         case ("this", "evening"): return Time(kind: .fixed(hour: 19), length: 2)
         case ("tonight", _): return Time(kind: .fixed(hour: 20), length: 1)
+        case ("night", _): return Time(kind: .fixed(hour: 21), length: 1)
         case ("last", "night"): return Time(kind: .fixed(hour: 21), dayBack: 1, length: 2)
+        case ("in", "the"):
+            switch at(2) {
+            case "morning": return Time(kind: .fixed(hour: 9), length: 3)
+            case "afternoon": return Time(kind: .fixed(hour: 15), length: 3)
+            case "evening": return Time(kind: .fixed(hour: 19), length: 3)
+            default: return nil
+            }
+        case ("after", "work"): return Time(kind: .fixed(hour: 18), length: 2)
+        case (let p?, let meal?) where ["with", "at", "after", "before", "for", "over"].contains(p) && mealHours[meal] != nil:
+            return Time(kind: .fixed(hour: mealHours[meal]!), length: 2)
         case ("at", "noon"): return Time(kind: .clock(hour: 12, minute: 0, meridiem: true), length: 2)
         case ("at", "midnight"): return Time(kind: .clock(hour: 0, minute: 0, meridiem: false), length: 2)
         case ("at", let c?):
@@ -314,11 +390,30 @@ public struct WordsParser: Sendable {
         }
         for h in habits {
             for n in [h.name] + h.aliases { add(n, h.id, unit: false) }
+            // "social" for Social media, while no other habit starts with it.
+            let first = Self.tokens(h.name).map(\.word)
+            if first.count > 1, !habits.contains(where: { $0.id != h.id && Self.tokens($0.name).first?.word == first[0] }) {
+                add(first[0], h.id, unit: false)
+            }
+            // "vaped", "vaping"
+            for n in [h.name] + h.aliases where !n.contains(" ") {
+                let w = n.lowercased()
+                let stem = w.hasSuffix("e") ? String(w.dropLast()) : w
+                for form in [stem + "ed", stem + "ing"] where form != w { add(form, h.id, unit: false) }
+            }
             for u in Set([h.plural.lowercased(), h.singular.lowercased()]) where !Self.genericUnits.contains(u) {
                 add(u, h.id, unit: true)
             }
+            if h.unit == .minute && h.unitLabel == nil {
+                for u in ["min", "mins"] + Self.hourWords { add(u, h.id, unit: true) }
+            }
         }
         return lex
+    }
+
+    /// Unit words that mean one by themselves ("pint at 7", "glass of wine").
+    var singularUnits: Set<String> {
+        Set(habits.filter { $0.unitLabel != nil }.map { $0.singular.lowercased() }).subtracting(Self.genericUnits)
     }
 
     func name(_ w: [String], _ i: Int, lexicon: [[String]: (names: [String], units: [String])]) -> Name? {
@@ -340,15 +435,69 @@ public struct WordsParser: Sendable {
         enum Item {
             case amount(Double, words: String)
             case couple
+            case few
             case name(Name, words: String)
             case time(Time, words: String)
             case day(Int)
             case of
             case unread(String)
             case clauseBreak
+            case mood(MoodWord)
+            case weight(SaidWeight)
+            case urge(SaidUrge)
         }
 
-        func run() -> PhoneOutcome {
+        func weight(_ w: [String], _ i: Int, words: (Int, Int) -> String) -> (SaidWeight, Int)? {
+            func at(_ k: Int) -> String? { i + k < w.count ? w[i + k] : nil }
+            var k = 0
+            let lead = ["weighed", "weigh", "weight", "weighing", "weighs"].contains(at(0) ?? "")
+            if lead {
+                k = 1
+                while let x = at(k), ["in", "at", "is", "was", "of"].contains(x) { k += 1 }
+            }
+            guard let raw = at(k) else { return nil }
+            var unit: MassUnits?
+            var digits = raw
+            for (set, u) in [(WordsParser.kilograms, MassUnits.kilograms), (WordsParser.pounds, .pounds)] {
+                if let suffix = set.sorted(by: { $0.count > $1.count }).first(where: { raw.hasSuffix($0) && raw.count > $0.count }) {
+                    digits = String(raw.dropLast(suffix.count))
+                    unit = u
+                }
+            }
+            guard let value = WordsParser.number(digits), value > 0 else { return nil }
+            var length = k + 1
+            if unit == nil, let u = at(k + 1) {
+                if WordsParser.kilograms.contains(u) { unit = .kilograms } else if WordsParser.pounds.contains(u) { unit = .pounds }
+                if unit != nil { length += 1 }
+            }
+            guard lead || unit != nil else { return nil }
+            return (SaidWeight(value: value, unit: unit ?? parser.massUnit, words: words(i, length)), length)
+        }
+
+        func mood(_ w: [String], _ i: Int) -> (MoodWord, Int)? {
+            for len in stride(from: min(3, w.count - i), through: 1, by: -1) {
+                if let m = parser.moodWords[w[i..<(i + len)].joined(separator: " ")] { return (m, len) }
+            }
+            return nil
+        }
+
+        func urge(_ w: [String], _ i: Int, lexicon: [[String]: (names: [String], units: [String])], words: (Int, Int) -> String)
+            -> (SaidUrge, Int)?
+        {
+            var k = i
+            if k < w.count, ["a", "an"].contains(w[k]) { k += 1 }
+            guard k < w.count, ["craving", "cravings", "urge", "urges", "craved"].contains(w[k]) else { return nil }
+            k += 1
+            if k < w.count, ["for", "to"].contains(w[k]) { k += 1 }
+            if k < w.count, ["a", "an"].contains(w[k]) { k += 1 }
+            if let n = parser.name(w, k, lexicon: lexicon), n.habitIds.count == 1 {
+                k += n.length
+                return (SaidUrge(habitId: n.habitIds[0], words: words(i, k - i)), k - i)
+            }
+            return (SaidUrge(habitId: nil, words: words(i, k - i)), k - i)
+        }
+
+        func run() -> WordsResult {
             let w = tokens.map(\.word)
             let today = parser.model.day(containing: now)
             let lexicon = parser.lexicon
@@ -366,6 +515,15 @@ public struct WordsParser: Sendable {
                 } else if let t = WordsParser.time(w, i) {
                     items.append(.time(t, words: words(i, t.length)))
                     i += t.length
+                } else if let (m, len) = weight(w, i, words: words) {
+                    items.append(.weight(m))
+                    i += len
+                } else if let (m, len) = mood(w, i) {
+                    items.append(.mood(m))
+                    i += len
+                } else if let (u, len) = urge(w, i, lexicon: lexicon, words: words) {
+                    items.append(.urge(u))
+                    i += len
                 } else if let n = parser.name(w, i, lexicon: lexicon) {
                     items.append(.name(n, words: words(i, n.length)))
                     i += n.length
@@ -373,6 +531,9 @@ public struct WordsParser: Sendable {
                     switch a {
                     case .number(let n, let len):
                         items.append(.amount(n, words: words(i, len)))
+                        i += len
+                    case .few(let len):
+                        items.append(.few)
                         i += len
                     case .couple(let len):
                         items.append(.couple)
@@ -389,7 +550,18 @@ public struct WordsParser: Sendable {
                 }
                 if tokens[i - 1].breakAfter, i > start { items.append(.clauseBreak) }
             }
-            return build(items, today: today)
+            var result = WordsResult(outcome: .notRoutine(hint: nil))
+            var rest: [Item] = []
+            for item in items {
+                switch item {
+                case .mood(let m): result.moods.append(m)
+                case .weight(let x): result.weights.append(x)
+                case .urge(let u): result.urges.append(u)
+                default: rest.append(item)
+                }
+            }
+            result.outcome = build(rest, today: today, besides: result)
+            return result
         }
 
         static func isSeparator(_ w: String) -> Bool { WordsParser.separators.contains(w) }
@@ -400,9 +572,10 @@ public struct WordsParser: Sendable {
             var habitIds: [String]?
             var unknown: [String] = []
             var clause: Int
+            var scale: Double = 1
         }
 
-        func build(_ items: [Item], today: DayKey) -> PhoneOutcome {
+        func build(_ items: [Item], today: DayKey, besides: WordsResult) -> PhoneOutcome {
             var drafts: [Draft] = []
             var unread: [String] = []
             var clauseTime: [Int: (Time, String)] = [:]
@@ -410,7 +583,15 @@ public struct WordsParser: Sendable {
             var clause = 0
             var current: Draft?
             var couple = false
+            var few = false
             var unitIds: [String]?
+            // A name said before its amount ("vaped twice", "coffee x2").
+            var pending: [String]?
+            var named: [String] = []
+            func flushPending() {
+                if let p = pending { named += p.prefix(1) }
+                pending = nil
+            }
             func close() {
                 if var d = current {
                     if d.habitIds == nil, let u = unitIds { d.habitIds = u }
@@ -423,10 +604,16 @@ public struct WordsParser: Sendable {
                 switch item {
                 case .clauseBreak:
                     close()
+                    flushPending()
                     clause += 1
                 case .amount(let n, let words):
                     close()
-                    current = Draft(amount: n, amountWords: words, clause: clause)
+                    current = Draft(amount: n, amountWords: words, habitIds: pending, clause: clause)
+                    pending = nil
+                case .few:
+                    close()
+                    couple = true
+                    few = true
                 case .couple:
                     close()
                     couple = true
@@ -436,16 +623,39 @@ public struct WordsParser: Sendable {
                     if let d = current, !d.unknown.isEmpty {
                         // "a bottle of wine": the words before the name are a container, not a habit to add.
                         unread += d.unknown + [words]
+                        named += n.habitIds.prefix(1)
                         current!.unknown = []
                         current!.habitIds = []
                         continue
                     }
+                    if let ids = current?.habitIds, !ids.isEmpty, unitIds == nil {
+                        // "vape 2 puffs": the unit after the amount; otherwise a new name starts the next one.
+                        if n.isUnit, n.habitIds.contains(where: ids.contains) { continue }
+                        close()
+                    }
+                    if current == nil, !couple, pending == nil, n.isUnit, n.length == 1,
+                        parser.singularUnits.contains(words.lowercased())
+                    {
+                        current = Draft(amount: 1, amountWords: words, clause: clause)
+                        unitIds = n.habitIds
+                        continue
+                    }
                     guard current != nil, current!.habitIds == nil else {
-                        if !couple { unread.append(words) }
+                        if couple {
+                        } else if pending == nil, !n.isUnit || n.habitIds.count == 1 {
+                            pending = n.habitIds
+                        } else {
+                            unread.append(words)
+                        }
                         continue
                     }
                     if n.isUnit {
                         if unitIds == nil { unitIds = n.habitIds } else { unread.append(words) }
+                        if WordsParser.hourWords.contains(words.lowercased()),
+                            parser.habits.contains(where: { n.habitIds.contains($0.id) && $0.unit == .minute })
+                        {
+                            current!.scale = 60
+                        }
                     } else {
                         let ids = unitIds.map { u in n.habitIds.filter(u.contains) } ?? n.habitIds
                         current!.habitIds = ids
@@ -459,14 +669,16 @@ public struct WordsParser: Sendable {
                     clauseDay[clause] = back
                 case .unread(let word):
                     if let d = current, d.habitIds == nil, unitIds == nil { current!.unknown.append(word) } else { unread.append(word) }
+                case .mood, .weight, .urge: break
                 }
             }
             close()
+            flushPending()
 
             if couple {
                 return .clarify(
-                    question: "How many is a couple?",
-                    chips: [Chip(label: "2", quantity: 2), Chip(label: "3", quantity: 3)])
+                    question: few ? "How many is a few?" : "How many is a couple?",
+                    chips: (few ? [3.0, 4] : [2.0, 3]).map { Chip(label: "\(Int($0))", quantity: $0) })
             }
             // A clause with no entry lends its time and day to the entries that said none.
             let entryClauses = Set(drafts.map(\.clause))
@@ -474,11 +686,17 @@ public struct WordsParser: Sendable {
             let sharedDay = clauseDay.filter { !entryClauses.contains($0.key) }.first?.value
 
             var lines: [LogLine] = []
-            var hint = ParseHint(reason: .unreadWords, unread: unread)
+            var hint = ParseHint(reason: .unreadWords, unread: unread, named: named)
+            let besidesRead = !besides.moods.isEmpty || !besides.weights.isEmpty
             for d in drafts {
                 if !d.unknown.isEmpty {
                     hint.reason = .unknownHabit
-                    hint.addHabit = d.unknown.joined(separator: " ").lowercased()
+                    // One habit to add per card; any other unknown words stay named as unread.
+                    if hint.addHabit == nil {
+                        hint.addHabit = d.unknown.joined(separator: " ").lowercased()
+                    } else {
+                        hint.unread += [d.amountWords] + d.unknown
+                    }
                     continue
                 }
                 let ids = d.habitIds ?? []
@@ -504,8 +722,8 @@ public struct WordsParser: Sendable {
                     let explicit = time != nil || back > 0
                     lines.append(
                         LogLine(
-                            input: EntryLog.Input(habitId: id, quantity: d.amount, at: explicit ? at : nil), day: day,
-                            amountWords: d.amountWords, timeWords: time?.1))
+                            input: EntryLog.Input(habitId: id, quantity: d.amount * d.scale, at: explicit ? at : nil),
+                            day: day, amountWords: d.amountWords, scale: d.scale, timeWords: time?.1))
                 case .ambiguous(let readings)?:
                     let f = DateFormatter()
                     f.timeZone = parser.model.timeZone
@@ -521,10 +739,15 @@ public struct WordsParser: Sendable {
                 }
             }
             hint.read = lines
-            guard hint.unread.isEmpty, hint.addHabit == nil, !lines.isEmpty,
+            guard hint.unread.isEmpty, hint.addHabit == nil, hint.named.isEmpty, besides.urges.isEmpty,
+                !lines.isEmpty || besidesRead,
                 lines.count == drafts.count, parser.anchored(lines, in: tokens.map(\.original).joined(separator: " "), now: now)
             else {
-                if lines.isEmpty && hint.addHabit == nil && hint.unread.isEmpty { return .notRoutine(hint: nil) }
+                if lines.isEmpty && hint.addHabit == nil && hint.unread.isEmpty && hint.named.isEmpty && !besidesRead
+                    && besides.urges.isEmpty
+                {
+                    return .notRoutine(hint: nil)
+                }
                 return .notRoutine(hint: hint)
             }
             var confirm = Set<ConfirmReason>()
