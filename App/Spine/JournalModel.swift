@@ -12,6 +12,11 @@ struct UndoOffer: Identifiable, Equatable {
     /// Nil for a refusal, or a change that keeps no undo.
     let token: UndoToken?
     let refused: Bool
+    /// A settings change, taken back by the Undo bar as an action's token is.
+    var setting: SettingChange? = nil
+
+    /// Whether the bar shows Undo.
+    var undoable: Bool { token != nil || setting != nil }
 }
 
 /// The row that last changed, for its flash and rolling number.
@@ -43,15 +48,18 @@ struct Flash: Equatable {
     private(set) var refusals = 0
     /// The born-sealed collections' records from `windowStart` on, oldest first.
     private(set) var records: [StoreCollection: [SealedRecord]] = [:]
-    /// The engine's only memory. The Needs owner keeps it in a sealed device file; until then it lasts as long as
-    /// the app runs.
-    var needState = NeedState()
+    /// The engine's only memory, kept in the sealed device file `need-state` for this sign-in.
+    var needState = NeedState() { didSet { needStateFile?.write(NeedStateFile(needState)) } }
     /// What the Needs read about the account; `AppModel` keeps the email half current.
     var account = AccountFacts()
     /// The check-in schedule, set by the check-in owner's scheduler; nil while check-ins are off.
     var checkInFacts: CheckInFacts?
     /// Urges whose "Ask me in 15 minutes?" was accepted on this phone.
     var urgeFollowUps: Set<String> = []
+    /// Every day note, from its own listener.
+    private(set) var dayNotes: [DayNote] = []
+    /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
+    @ObservationIgnored var notifier: any Notifying = PreviewNotifier()
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
     @ObservationIgnored var knownMoodID: @Sendable (String) -> Bool = { _ in true }
     /// The shipped vocabulary's version, stamped on each new mood; the mood owner sets it with `knownMoodID`.
@@ -69,6 +77,10 @@ struct Flash: Equatable {
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
+    @ObservationIgnored private let needStateFile: SealedDeviceFile?
+    /// The urge each live `urge.log` token made, so its Undo can drop the urge's "Still there?".
+    @ObservationIgnored private var urgeOfToken: [String: String] = [:]
+    @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
 
     /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
     static let windowDays = 57
@@ -86,6 +98,17 @@ struct Flash: Equatable {
         let today = DayModel(timeZone: timeZone).day(containing: clock())
         day = today
         windowStart = today.adding(days: -Self.windowDays)
+        needStateFile = source.deviceFiles.map {
+            SealedDeviceFile(directory: $0, uid: source.uid, name: "need-state", sealer: source.sealer)
+        }
+        if let saved = needStateFile?.read(NeedStateFile.self) { needState = saved.state }
+        tasks.append(
+            Task { [weak self] in
+                for await snapshot in source.dayNotes() {
+                    guard let self else { return }
+                    self.dayNotes = snapshot.rows
+                }
+            })
         tasks.append(
             Task { [weak self] in
                 for await snapshot in source.habits() {
@@ -248,6 +271,9 @@ struct Flash: Equatable {
     func urges(on day: DayKey) -> [Urge] { urges.filter { days.day(containing: $0.createdAt.date) == day } }
     func moods(on day: DayKey) -> [Mood] { moods.filter { days.day(containing: $0.createdAt.date) == day } }
 
+    /// The day's note, nil when it has none.
+    func dayNote(on day: DayKey) -> DayNote? { dayNotes.last { $0.day == day.text } }
+
     /// "82.4 kg", "181.7 lb": a stored weight in the person's units.
     func weightWords(kg: Double, units: MassUnits) -> String {
         let value = units == .pounds ? kg / 0.45359237 : kg
@@ -329,7 +355,13 @@ struct Flash: Equatable {
             return nil
         }
         switch receipt.outcome {
-        case .applied: show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false))
+        case .applied:
+            if receipt.action == UrgeLog.id, let token = receipt.undo,
+                let urge = receipt.refs.first(where: { $0.collection == .urges })
+            {
+                urgeOfToken[token.id] = urge.id
+            }
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
@@ -350,13 +382,40 @@ struct Flash: Equatable {
 
     /// The Undo bar's Undo.
     func takeBack() async {
-        guard let token = offer?.token else { return }
+        guard let current = offer else { return }
+        if current.setting != nil {
+            offer = nil
+            undone += 1
+            if let held = settingRestore, held.id == current.id { held.restore() }
+            settingRestore = nil
+            return
+        }
+        guard let token = current.token else { return }
         offer = nil
         undone += 1
-        guard let receipt = try? await runner.undo(token, ctx: context(via: .sheet)) else { return }
+        guard let receipt = await undo(token, via: .sheet) else { return }
         if case .refused = receipt.outcome {
             show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         }
+    }
+
+    /// The one way a change is taken back, from the Undo bar or a receipt in the conversation. Taking back an urge
+    /// also drops its pending "Still there?". Nil when the device could not run it.
+    @discardableResult
+    func undo(_ token: UndoToken, via: LoggedVia) async -> ActionReceipt? {
+        guard let receipt = try? await runner.undo(token, ctx: context(via: via)) else { return nil }
+        if receipt.outcome == .applied, let urgeID = urgeOfToken.removeValue(forKey: token.id) {
+            urgeFollowUps.remove(urgeID)
+            await notifier.cancel(ids: [urgeID])
+        }
+        return receipt
+    }
+
+    /// Puts a settings change in the Undo bar; its Undo calls `restore`.
+    func offer(_ change: SettingChange, words: String, restore: @escaping @MainActor () -> Void) {
+        let id = UUID().uuidString
+        settingRestore = (id, restore)
+        show(UndoOffer(id: id, words: words, token: nil, refused: false, setting: change))
     }
 
     func dismissOffer() {
@@ -409,5 +468,50 @@ struct Flash: Equatable {
         loaded = true
         waiters.forEach { $0.resume() }
         waiters = []
+    }
+}
+
+/// `NeedState` as the `need-state` file holds it.
+private struct NeedStateFile: Codable {
+    struct ID: Codable, Hashable {
+        let kind: String
+        let subject: String?
+        let day: String
+
+        init(_ id: NeedID) {
+            kind = id.kind.rawValue
+            subject = id.subject
+            day = id.day.text
+        }
+
+        var needID: NeedID? {
+            guard let kind = NeedKind(rawValue: kind), let day = DayKey(parsing: day) else { return nil }
+            return NeedID(kind: kind, subject: subject, day: day)
+        }
+    }
+
+    struct Away: Codable {
+        let id: ID
+        let until: Date
+    }
+
+    var putAway: [Away]
+    var notNowAt: Date?
+    var notNowClosing: [ID]
+    var setUpClosedAt: Date?
+
+    init(_ state: NeedState) {
+        putAway = state.putAway.map { Away(id: ID($0.key), until: $0.value) }
+        notNowAt = state.notNow?.at
+        notNowClosing = state.notNow.map { $0.closing.map(ID.init) } ?? []
+        setUpClosedAt = state.setUpClosedAt
+    }
+
+    var state: NeedState {
+        NeedState(
+            putAway: Dictionary(
+                putAway.compactMap { a in a.id.needID.map { ($0, a.until) } }, uniquingKeysWith: { _, last in last }),
+            notNow: notNowAt.map { NotNow(at: $0, closing: Set(notNowClosing.compactMap(\.needID))) },
+            setUpClosedAt: setUpClosedAt)
     }
 }

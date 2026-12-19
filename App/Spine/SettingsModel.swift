@@ -37,7 +37,8 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .theme: .name("paper")
         case .reduceMotion: .on(false)
         case .bedtime: .number(23 * 60)
-        case .checkInPace: .name(CheckInPace.once.rawValue)
+        // Never on unasked: the Needs' "Start check-ins" turns them on (`logging-and-inputs.md` 7).
+        case .checkInPace: .name(CheckInPace.off.rawValue)
         case .checkInWindowStart: .number(9 * 60)
         case .checkInWindowEnd: .number(21 * 60)
         case .moodPrompts: .name(MoodPromptPace.oneInThree.rawValue)
@@ -105,13 +106,25 @@ struct SettingChange: Equatable, Sendable {
 
     var units: MassUnits { MassUnits(rawValue: name(.units)) ?? .kilograms }
     var theme: Theme { Theme.named(name(.theme)) }
-    var checkInPace: CheckInPace { CheckInPace(rawValue: name(.checkInPace)) ?? .once }
+    var checkInPace: CheckInPace { CheckInPace(rawValue: name(.checkInPace)) ?? .off }
     var moodPrompts: MoodPromptPace { MoodPromptPace(rawValue: name(.moodPrompts)) ?? .oneInThree }
     var allRemindersOff: Bool { SettingKey.allCases.allSatisfy { $0.off == nil || self[$0] == $0.off } }
 
     /// `setting.set`: returns the change so the caller can offer Undo with `restore`.
     @discardableResult
     func set(_ key: SettingKey, _ value: SettingValue) -> SettingChange { apply([key: value]) }
+
+    /// Several keys in one change, with one Undo.
+    @discardableResult
+    func set(_ changes: [SettingKey: SettingValue]) -> SettingChange { apply(changes) }
+
+    /// A change made on a settings page or by talk, offered in the Undo bar as `words`.
+    @discardableResult
+    func set(_ changes: [SettingKey: SettingValue], words: String, offerIn journal: JournalModel) -> SettingChange {
+        let change = apply(changes)
+        journal.offer(change, words: words) { [weak self] in self?.restore(change) }
+        return change
+    }
 
     /// `reminders.allOff`.
     @discardableResult

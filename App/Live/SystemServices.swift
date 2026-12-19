@@ -1,4 +1,5 @@
 import Foundation
+import Store
 @preconcurrency import UserNotifications
 
 extension Services {
@@ -24,7 +25,32 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
 
     override private init() {
         super.init()
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.setNotificationCategories(Self.categories)
+    }
+
+    // MARK: Lock Screen actions
+
+    private static let answerPrefix = "answer."
+    private static let outcomePrefix = "outcome."
+
+    /// Foreground actions only: an answer is written by the app with the journal key, which a background action
+    /// would not have. Each carries no more than the notification's id.
+    static var categories: Set<UNNotificationCategory> {
+        let answers = (0...5).map {
+            UNNotificationAction(identifier: answerPrefix + "\($0)", title: "\($0)", options: [.foreground])
+        }
+        let outcomes: [(UrgeOutcome, String)] = [(.passed, "Passed"), (.stillThere, "Still there"), (.hadOne, "Had one")]
+        return [
+            UNNotificationCategory(
+                identifier: PlannedNotification.Kind.checkIn.rawValue, actions: answers, intentIdentifiers: []),
+            UNNotificationCategory(
+                identifier: PlannedNotification.Kind.stillThere.rawValue,
+                actions: outcomes.map {
+                    UNNotificationAction(identifier: outcomePrefix + $0.0.rawValue, title: $0.1, options: [.foreground])
+                }, intentIdentifiers: []),
+        ]
     }
 
     func permission() async -> NotifyPermission {
@@ -35,13 +61,16 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         }
     }
 
-    func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false }
+    /// No sound, ever (`today-and-needs.md` section 6).
+    func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert])) ?? false }
 
     func schedule(_ n: PlannedNotification) async {
         let content = UNMutableNotificationContent()
         content.title = n.title
         content.body = n.body
-        content.sound = .default
+        content.sound = nil
+        content.interruptionLevel = .active
+        content.categoryIdentifier = n.kind.rawValue
         content.userInfo = [Self.kindKey: n.kind.rawValue]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: n.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
@@ -67,6 +96,17 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         }
     }
 
+    func delivered() async -> [PlannedNotification] {
+        await center.deliveredNotifications().compactMap { note in
+            let request = note.request
+            guard let kind = (request.content.userInfo[Self.kindKey] as? String).flatMap(PlannedNotification.Kind.init)
+            else { return nil }
+            return PlannedNotification(
+                id: request.identifier, kind: kind, fireAt: note.date, title: request.content.title,
+                body: request.content.body)
+        }
+    }
+
     func taps() -> AsyncStream<NotificationTap> {
         AsyncStream { continuation in
             let id = UUID()
@@ -87,7 +127,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
     ) {
         let request = response.notification.request
         if let kind = (request.content.userInfo[Self.kindKey] as? String).flatMap(PlannedNotification.Kind.init) {
-            let tap = NotificationTap(id: request.identifier, kind: kind)
+            var tap = NotificationTap(id: request.identifier, kind: kind)
+            let action = response.actionIdentifier
+            if action.hasPrefix(Self.answerPrefix) { tap.answer = Int(action.dropFirst(Self.answerPrefix.count)) }
+            if action.hasPrefix(Self.outcomePrefix) {
+                tap.outcome = UrgeOutcome(rawValue: String(action.dropFirst(Self.outcomePrefix.count)))
+            }
             lock.withLock {
                 if sinks.isEmpty { waiting.append(tap) } else { sinks.values.forEach { $0.yield(tap) } }
             }
@@ -99,6 +144,6 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound])
+        completionHandler([.banner, .list])
     }
 }

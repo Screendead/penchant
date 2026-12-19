@@ -1,4 +1,5 @@
 import Engine
+import Store
 import Kit
 import SwiftUI
 
@@ -39,7 +40,7 @@ extension View {
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
         environment(app).environment(app.navigator).environment(journal).environment(app.settings)
-            .environment(app.conversation).services(app.services)
+            .environment(app.conversation).environment(\.accountFeed, app.accountFeed).services(app.services)
     }
 }
 
@@ -47,6 +48,7 @@ extension View {
 struct Shell: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(SettingsModel.self) private var settings
     @Environment(\.notifier) private var notifier
     @Environment(\.look) private var look
 
@@ -59,23 +61,45 @@ struct Shell: View {
                 case .today: TodayScreen()
                 }
             }
+            .barInset()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
-                route.page.toolbar(.hidden, for: .navigationBar)
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Space.xs) {
-                UndoSlot()
-                AppBar()
+                route.page.barInset().toolbar(.hidden, for: .navigationBar)
             }
         }
         .task {
-            for await tap in notifier.taps() {
-                switch tap.kind {
-                case .checkIn: navigator.start(.checkIn(promptID: tap.id))
-                case .stillThere: navigator.start(.stillThere(urgeID: tap.id))
-                }
+            for await tap in notifier.taps() { await open(tap) }
+        }
+        // However the switch goes off (Reminders, all off, by talk), every pending "Still there?" goes with it.
+        .onChange(of: settings.isOn(.stillThereReminders)) { _, on in
+            guard !on else { return }
+            journal.urgeFollowUps = []
+            Task { await notifier.cancelAll(of: .stillThere) }
+        }
+    }
+
+    private func open(_ tap: NotificationTap) async {
+        switch tap.kind {
+        case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
+        case .stillThere:
+            guard let outcome = tap.outcome, let urge = journal.urge(tap.id),
+                await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier)
+            else {
+                navigator.start(.stillThere(urgeID: tap.id), from: tap)
+                return
+            }
+            if outcome == .hadOne { navigator.start(.logHabit(id: urge.viceID, day: journal.today), from: tap) }
+        }
+    }
+}
+
+extension View {
+    /// The Undo slot and the bar under a place or a pushed page, so its foot sits above them.
+    fileprivate func barInset() -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Space.xs) {
+                UndoSlot()
+                AppBar()
             }
         }
     }
@@ -105,10 +129,14 @@ struct AppBar: View {
     private func place(_ name: String, _ place: Place, action: @escaping () -> Void) -> some View {
         let here = navigator.place == place
         return Button(action: action) {
+            // One line at every text size: a narrower word rather than "Coac/h".
             Text(name).type(TypeScale.label, here ? .text : .muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(.plain)
+        .layoutPriority(1)
         .accessibilityAddTraits(here ? .isSelected : [])
         .accessibilityIdentifier(place == .coach ? "bar.coach" : "bar.today")
     }
@@ -122,7 +150,7 @@ struct UndoSlot: View {
     var body: some View {
         ZStack {
             if let offer = journal.offer {
-                UndoBar(offer.words, undo: offer.token == nil ? nil : { Task { await journal.takeBack() } })
+                UndoBar(offer.words, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
                     .padding(.horizontal, Space.gutter)
                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
                     .id(offer.id)

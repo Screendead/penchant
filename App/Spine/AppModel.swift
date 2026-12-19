@@ -38,6 +38,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// This sign-in's settings and conversation; set with `journal`.
     private(set) var settings: SettingsModel?
     private(set) var conversation: ConversationModel?
+    /// Refused changes and the recovery key's state for the open journal; nil in previews.
+    private(set) var accountFeed: AccountFeed?
     let navigator = Navigator()
     let services: Services
 
@@ -70,6 +72,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             let settings = SettingsModel(uid: journal.uid, defaults: nil)
             self.settings = settings
             conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+            MoodVocabulary.shared.install(on: journal)
         }
     }
 
@@ -162,11 +165,35 @@ enum TrackArea: String, CaseIterable, Sendable {
         journal?.showToday()
     }
 
+    /// How long the launch rule waits for the records and the account to answer before deciding without them.
+    static let launchPatience: Duration = .seconds(3)
+
     /// The launch rule (`today-and-needs.md` section 4): the walk-through when a Need is due, else the
-    /// conversation. Runs once each time the shell appears for a sign-in.
+    /// conversation. Runs once each time the shell appears for a sign-in. The conversation shows at once; the
+    /// walk-through follows once the urges, check-ins and account have loaded, unless the person has moved on.
     private func enterShell() {
         navigator.show(.coach)
-        if journal?.opensInWalkThrough == true { navigator.start(.needs) }
+        guard let model = journal else { return }
+        let feed = accountFeed
+        Task { [weak self] in
+            await Self.settled(model, feed)
+            guard let self, self.journal === model, self.phase == .ready, self.navigator.flow == nil,
+                self.navigator.path.isEmpty, self.navigator.place == .coach, model.opensInWalkThrough
+            else { return }
+            self.navigator.start(.needs)
+        }
+    }
+
+    /// Returns once the records and the feed have answered, or after `launchPatience`: offline, the key record
+    /// never answers.
+    private static func settled(_ model: JournalModel, _ feed: AccountFeed?) async {
+        let deadline = ContinuousClock.now + launchPatience
+        while ContinuousClock.now < deadline {
+            let recordsIn = StoreCollection.allCases.allSatisfy { !$0.bornSealed || model.records[$0] != nil }
+            let accountIn = feed.map { $0.keyKnown && $0.refusedKnown } ?? true
+            if recordsIn && accountIn { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     // MARK: Verify email
@@ -199,6 +226,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         journal = nil
         settings = nil
         conversation = nil
+        accountFeed = nil
         source = nil
         record = nil
         person = next
@@ -235,8 +263,11 @@ enum TrackArea: String, CaseIterable, Sendable {
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
+        model.notifier = services.notifier
+        MoodVocabulary.shared.install(on: model)
         self.source = source
         journal = model
+        accountFeed = AccountFeed(source: source, journal: model)
         model.account.emailVerified = person?.emailVerified ?? true
         let settings = SettingsModel(uid: uid, defaults: defaults)
         self.settings = settings

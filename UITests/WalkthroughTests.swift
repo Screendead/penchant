@@ -1,6 +1,6 @@
 import XCTest
 
-/// The M1 walkthrough, paced for a viewer: a new email account, first run, Today, a log and its Undo, the Log flow,
+/// The walkthrough, paced for a viewer: a new email account, first run, the conversation and the Needs' "Not now", Today, a log and its Undo, the Log flow,
 /// a habit's page and an earlier day. Needs the Auth and Firestore emulators on their `firebase.json` ports.
 @MainActor final class WalkthroughTests: XCTestCase {
     private let app = XCUIApplication()
@@ -54,9 +54,17 @@ import XCTest
         see(app.staticTexts["You\u{2019}re all set!"])
         tap(app.buttons["Start"])
 
-        // From M2 the app opens in the walk-through or the conversation; this clip is Today's.
-        let close = app.buttons["Close"]
-        if close.waitForExistence(timeout: 3) { close.tap() }
+        // From M2 the app opens in the conversation; the walk-through follows when a Need is due (a new email account
+        // has its email to verify), within the launch rule's patience.
+        let coach = app.buttons["bar.coach"]
+        see(coach)
+        XCTAssertTrue(coach.isSelected)
+        let notNow = app.buttons["Not now"]
+        if notNow.waitForExistence(timeout: 8) {
+            pause()
+            notNow.tap()
+            see(coach)
+        }
         tap(app.buttons["bar.today"])
 
         let coffeeRow = app.buttons["today.row.Coffee"]

@@ -16,6 +16,8 @@ actor PreviewStore: Journal {
     private var recordWatchers:
         [UUID: (collection: StoreCollection, from: Date, sink: AsyncStream<Snapshot<SealedRecord>>.Continuation)] = [:]
 
+    private var noteWatchers: [UUID: AsyncStream<Snapshot<DayNote>>.Continuation] = [:]
+
     struct Rejected: Error {}
 
     init(sealer: Sealer, start: Date) {
@@ -86,6 +88,26 @@ actor PreviewStore: Journal {
         }
     }
 
+    func dayNotes() -> [DayNote] {
+        (docs[.dayNotes] ?? [:]).map { id, fields in
+            let d = StoredDocument(id: id, data: fields)
+            return DayNote(id: id, document: d, opened: opened(d, .dayNotes))
+        }.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
+    }
+
+    nonisolated func dayNoteStream() -> AsyncStream<Snapshot<DayNote>> {
+        let (stream, continuation) = AsyncStream<Snapshot<DayNote>>.makeStream()
+        let id = UUID()
+        Task { await watchNotes(id, continuation) }
+        continuation.onTermination = { _ in Task { await self.unwatch(id) } }
+        return stream
+    }
+
+    private func watchNotes(_ id: UUID, _ sink: AsyncStream<Snapshot<DayNote>>.Continuation) {
+        noteWatchers[id] = sink
+        sink.yield(Snapshot(rows: dayNotes()))
+    }
+
     func record(_ c: StoreCollection, id: String) async throws -> SealedRecord? {
         docs[c]?[id].map { SealedRecord(c, document: StoredDocument(id: id, data: $0), sealer: sealer) }
     }
@@ -141,6 +163,7 @@ actor PreviewStore: Journal {
         habitWatchers[id] = nil
         entryWatchers[id] = nil
         recordWatchers[id] = nil
+        noteWatchers[id] = nil
     }
 
     private func entries(_ from: Date, _ to: Date) -> [Entry] {
@@ -157,6 +180,10 @@ actor PreviewStore: Journal {
         for c in habitWatchers.values { c.yield(Snapshot(rows: all)) }
         for w in entryWatchers.values { w.sink.yield(Snapshot(rows: entries(w.from, w.to))) }
         for w in recordWatchers.values { w.sink.yield(Snapshot(rows: records(w.collection, w.from))) }
+        if !noteWatchers.isEmpty {
+            let notes = dayNotes()
+            for sink in noteWatchers.values { sink.yield(Snapshot(rows: notes)) }
+        }
     }
 }
 
@@ -164,6 +191,8 @@ struct PreviewSource: JournalSource {
     let uid: String
     let store: PreviewStore
     var account = PreviewAccount()
+    /// Nil keeps sealed device files in memory, as previews and renders want.
+    var deviceFiles: URL? = nil
 
     var journal: any Journal { store }
     var sealer: Sealer { store.sealer }
@@ -173,6 +202,7 @@ struct PreviewSource: JournalSource {
     func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
         store.recordStream(collection, from: from)
     }
+    func dayNotes() -> AsyncStream<Snapshot<DayNote>> { store.dayNoteStream() }
 
     func refusedChanges() -> AsyncStream<[RefusedChange]> { account.refusedChanges() }
     func dismiss(_ change: RefusedChange) async { await account.dismiss(change) }

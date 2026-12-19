@@ -63,6 +63,8 @@ enum FlowRoute: Hashable, Identifiable {
     var place: Place = .coach
     var path: [Route] = []
     var flow: FlowRoute?
+    /// The last notification tap, with any Lock Screen answer, for the flow it opened to read.
+    private(set) var lastTap: NotificationTap?
 
     /// The bar: shows a place with nothing pushed on it.
     func show(_ place: Place) {
@@ -76,6 +78,12 @@ enum FlowRoute: Hashable, Identifiable {
     func back() { if !path.isEmpty { path.removeLast() } }
 
     func start(_ flow: FlowRoute) { self.flow = flow }
+
+    /// Opens the flow a notification tap asks for; `lastTap` holds the tap.
+    func start(_ flow: FlowRoute, from tap: NotificationTap) {
+        lastTap = tap
+        self.flow = flow
+    }
 
     /// Closes the flow in the window; what it wrote already shows in the Undo bar.
     func endFlow() { flow = nil }

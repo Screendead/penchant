@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 import Store
 import SwiftUI
@@ -21,10 +22,29 @@ struct PlannedNotification: Equatable, Sendable, Identifiable {
     let body: String
 }
 
-/// A tap on a delivered notification.
+/// A tap on a delivered notification, or on one of its Lock Screen actions.
 struct NotificationTap: Equatable, Sendable {
     let id: String
     let kind: PlannedNotification.Kind
+    /// A check-in answered from the Lock Screen: 0 to 5.
+    var answer: Int? = nil
+    /// "Still there?" answered from the Lock Screen.
+    var outcome: UrgeOutcome? = nil
+}
+
+/// The day's ceiling on notifications (`today-and-needs.md`, Caps: 6 a day, Jack, 2026-12-18). Check-ins and
+/// "Still there?" draw from the same count: those pending for the local day plus those already delivered on it.
+enum NotificationBudget {
+    static let perDay = 6
+
+    /// How many more may fire on the local day holding `date`.
+    static func room(on date: Date, pending: [PlannedNotification], delivered: [PlannedNotification], days: DayModel)
+        -> Int
+    {
+        let day = days.day(containing: date)
+        let ids = Set((pending + delivered).filter { days.day(containing: $0.fireAt) == day }.map(\.id))
+        return max(0, perDay - ids.count)
+    }
 }
 
 protocol Notifying: Sendable {
@@ -36,8 +56,31 @@ protocol Notifying: Sendable {
     func cancel(ids: [String]) async
     func cancelAll(of kind: PlannedNotification.Kind) async
     func pending() async -> [PlannedNotification]
+    /// Notifications still shown in Notification Centre, `fireAt` being when each was delivered.
+    func delivered() async -> [PlannedNotification]
     /// Taps, each delivered once; the shell opens the flow for it.
     func taps() -> AsyncStream<NotificationTap>
+}
+
+extension Notifying {
+    func delivered() async -> [PlannedNotification] { [] }
+
+    /// Room left under the daily ceiling on the local day holding `date`.
+    func room(on date: Date, days: DayModel) async -> Int {
+        NotificationBudget.room(on: date, pending: await pending(), delivered: await delivered(), days: days)
+    }
+
+    /// Schedules `notification` only while its day has room; a notification already pending under its id is
+    /// replaced without counting twice. False when the day is full.
+    @discardableResult
+    func scheduleWithinBudget(_ notification: PlannedNotification, days: DayModel) async -> Bool {
+        let pending = await pending()
+        let others = pending.filter { $0.id != notification.id }
+        let room = NotificationBudget.room(on: notification.fireAt, pending: others, delivered: await delivered(), days: days)
+        guard room > 0 else { return false }
+        await schedule(notification)
+        return true
+    }
 }
 
 /// Keeps what was scheduled and delivers nothing.
