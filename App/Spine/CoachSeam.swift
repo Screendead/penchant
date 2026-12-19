@@ -51,16 +51,21 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
     private(set) var record: ConsentRecord? { didSet { changed?(record) } }
     /// "Not now" was tapped on this phone since launch.
     private(set) var putOff = false
+    /// The frozen app's switches a switch-off could not reach; tried again with the next change.
+    private(set) var frozenKept: FrozenShares = []
 
     /// Called with the record after every change, from this phone or the server.
     @ObservationIgnored var changed: (@MainActor (ConsentRecord?) -> Void)?
     @ObservationIgnored private let store: any ConsentStoring
     @ObservationIgnored private let clock: @Sendable () -> Date
     @ObservationIgnored nonisolated(unsafe) private var listener: Task<Void, Never>?
+    @ObservationIgnored var frozen: (any FrozenSwitching)?
+    @ObservationIgnored private var lastSwitchOff: Task<Void, Never>?
 
     init(store: any ConsentStoring, clock: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
         self.clock = clock
+        frozen = store as? any FrozenSwitching
         record = store.load()
         let changes = store.changes()
         listener = Task { [weak self] in
@@ -84,8 +89,10 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
 
     /// "Choose what" then Save, and each switch on the Privacy page.
     func save(_ areas: Set<CoachArea>) {
+        let before = record?.areas ?? []
         record = ConsentRecord(areas: areas, at: clock())
         store.save(record)
+        turnOffFrozen(FrozenShares(before.subtracting(areas)), keepingOn: FrozenShares(areas))
     }
 
     /// The area gate's "Allow": ticks it on the stored record. Nothing is sent one time only.
@@ -103,6 +110,19 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
     func withdraw() {
         record = nil
         store.save(nil)
+        turnOffFrozen(.all, keepingOn: [])
+    }
+
+    /// Never turns a frozen switch on. Findings shares the habits switch, so unticking it turns that off too.
+    private func turnOffFrozen(_ unticked: FrozenShares, keepingOn ticked: FrozenShares) {
+        let off = unticked.union(frozenKept).subtracting(ticked)
+        frozenKept = []
+        guard let frozen, !off.isEmpty else { return }
+        let before = lastSwitchOff
+        lastSwitchOff = Task { [weak self] in
+            await before?.value
+            do { try await frozen.turnOff(off) } catch { self?.frozenKept.formUnion(off) }
+        }
     }
 }
 
