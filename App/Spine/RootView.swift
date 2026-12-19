@@ -111,6 +111,9 @@ struct Shell: View {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
         case .replyReady: navigator.show(.coach)
+        case .sessionDue: navigator.start(.sessionPreview(ref: tap.id), from: tap)
+        case .sessionStep: navigator.start(.player, from: tap)
+        case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
         case .stillThere:
             guard let outcome = tap.outcome, let urge = journal.urge(tap.id),
                 await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier)
@@ -143,7 +146,8 @@ struct AppBar: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        HStack(spacing: Space.l) {
+        let crowded = journal.chosen.count > 0
+        return HStack(spacing: crowded ? Space.s : Space.l) {
             place("Coach", .coach, index: 0) { navigator.show(.coach) }
             place("Today", .today, index: 1) { app.home() }
             if journal.chosen.contains(.training) { place("Training", .training, index: 2) { navigator.show(.training) } }
@@ -159,6 +163,8 @@ struct AppBar: View {
         .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
         .skinned(.bar)
+        // Three or four names do not fit at the accessibility sizes; like the system's tab bar, the bar stops growing.
+        .dynamicTypeSize(...(crowded ? DynamicTypeSize.xxLarge : DynamicTypeSize.accessibility5))
     }
 
     private func place(_ name: String, _ place: Place, index: Int, action: @escaping () -> Void) -> some View {

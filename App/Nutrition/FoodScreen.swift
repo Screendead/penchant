@@ -25,3 +25,9 @@ struct FoodAnswersFlow: View {
 
     var body: some View { Stub(name: "About you", close: { navigator.endFlow() }) }
 }
+
+/// The protein aim in the conversation.
+struct AimCard: View {
+
+    var body: some View { EmptyView() }
+}

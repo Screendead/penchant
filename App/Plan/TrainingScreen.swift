@@ -20,3 +20,10 @@ struct TodaysSessionPage: View {
 
     var body: some View { Stub(name: need.title, close: done) }
 }
+
+/// A week of the plan in the conversation.
+struct PlanPreviewCard: View {
+    let weekStart: DayKey
+
+    var body: some View { EmptyView() }
+}

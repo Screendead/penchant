@@ -13,3 +13,9 @@ struct SessionLogScreen: View {
 
     var body: some View { Stub(name: "A session") }
 }
+
+/// Streaks, medals and owed sessions in the conversation.
+struct ProgressCard: View {
+
+    var body: some View { EmptyView() }
+}

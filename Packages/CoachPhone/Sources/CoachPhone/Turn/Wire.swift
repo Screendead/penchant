@@ -102,7 +102,9 @@ public enum CoachCaps {
         "settings.you", "settings.privacy", "settings.leaves", "settings.data", "settings.about", "log", "consent",
         "tagTidy",
     ]
-    public static var all: [String] { [family] + blocks.map { "block." + $0 } + routes.map { "route." + $0 } }
+    public static var all: [String] {
+        [family] + (blocks + switchBlocks).map { "block." + $0 } + (routes + switchRoutes).map { "route." + $0 }
+    }
 }
 
 public struct CardHabit: Codable, Equatable, Sendable {

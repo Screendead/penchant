@@ -32,3 +32,10 @@ struct MorningCheckFlow: View {
 
     var body: some View { Stub(name: "How do you feel today?", close: done ?? { navigator.endFlow() }) }
 }
+
+/// A session in the conversation, with Start.
+struct SessionPreviewCard: View {
+    let ref: String
+
+    var body: some View { EmptyView() }
+}

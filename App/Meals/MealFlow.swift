@@ -14,3 +14,10 @@ struct MealFlow: View {
 
     var body: some View { Stub(name: "A meal", close: { navigator.endFlow() }) }
 }
+
+/// A logged meal in the conversation.
+struct MealCard: View {
+    let mealID: String
+
+    var body: some View { EmptyView() }
+}

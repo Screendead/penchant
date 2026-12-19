@@ -1,0 +1,27 @@
+import Foundation
+
+/// What the Lock Screen player shows, pushed by the app as the run changes. Countdowns are end times, so the
+/// Lock Screen counts without the app running.
+public struct SessionActivityState: Codable, Hashable, Sendable {
+    public var title: String
+    public var step: String
+    public var stepIndex: Int32
+    public var steps: Int32
+    /// When the current step's countdown ends, milliseconds since 1970; nil for a step with no clock.
+    public var endsAtMs: Int64?
+    public var paused: Bool
+    public var bpm: Int32?
+
+    public init(
+        title: String, step: String, stepIndex: Int32, steps: Int32, endsAtMs: Int64? = nil, paused: Bool = false,
+        bpm: Int32? = nil
+    ) {
+        self.title = title
+        self.step = step
+        self.stepIndex = stepIndex
+        self.steps = steps
+        self.endsAtMs = endsAtMs
+        self.paused = paused
+        self.bpm = bpm
+    }
+}

@@ -232,7 +232,7 @@ struct Flash: Equatable {
         StatusLine.make(
             habits: habits.map(NeedsHabit.init(habit:)),
             days: JournalDays(dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:))),
-            sessionDoneToday: false, next: nil, now: clock())
+            sessionDoneToday: TrainingNeeds.doneToday(self), next: TrainingNeeds.next(self), now: clock())
     }
 
     /// Back to today, as the bar's Today does.
@@ -314,7 +314,7 @@ struct Flash: Equatable {
         }
         let input = NeedsInput(
             habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)), cleanDays: cleanDays,
-            checkIns: checkIns,
+            sessions: TrainingNeeds.sessions(self), checkIns: checkIns,
             urges: urges.map {
                 UrgeFact(
                     id: $0.id, at: $0.createdAt.date, followUpAccepted: urgeFollowUps.contains($0.id),
@@ -330,7 +330,9 @@ struct Flash: Equatable {
     ]
 
     /// The walk-through's pages, in the engine's order.
-    var walkThrough: [Need] { needs.walkThrough.filter { Self.builtKinds.contains($0.kind) } }
+    var walkThrough: [Need] {
+        needs.walkThrough.filter { Self.builtKinds.contains($0.kind) || TrainingNeeds.builtKinds.contains($0.kind) }
+    }
 
     /// Whether this launch opens in the walk-through, not the conversation.
     var opensInWalkThrough: Bool { !walkThrough.isEmpty && needs.opensAtLaunch(state: needState, now: clock()) }

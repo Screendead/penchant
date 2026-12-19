@@ -297,7 +297,8 @@ enum AppGuide {
     /// A wire route back to where it goes. `habit` needs its habit, so the caller resolves it.
     static func target(named name: String, today: DayKey) -> BlockTarget? {
         let candidates: [BlockTarget] =
-            [.place(.today), .place(.coach), .flow(.log(day: today)), .flow(.consent), .flow(.tagTidy)]
+            [.place(.today), .place(.coach), .place(.training), .place(.food), .flow(.log(day: today)), .flow(.consent),
+                .flow(.tagTidy)] + SwitchGuide.flows(today: today).map { .flow($0) }
             + routes.filter { if case .habit = $0 { false } else { true } }.map { .route($0) }
         return candidates.first { wireRoute($0) == name }
     }
