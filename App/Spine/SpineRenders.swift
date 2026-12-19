@@ -1,3 +1,4 @@
+import CoachPhone
 import Kit
 import SwiftUI
 
@@ -28,6 +29,17 @@ enum SpineRenders {
                 FlowPage("Day line", content: { Text(journal.dayLine).type(TypeScale.body) })
             },
             RenderCase("spine-flow-page") { _ in flowPage },
+            // A message kept for the allowance, under the spent card that kept it.
+            RenderCase("spine-kept") { journal in
+                Threaded(
+                    [
+                        .person(
+                            "why are my Thursdays so heavy?", waitingSince: journal.clock(),
+                            keptUntil: journal.clock().addingTimeInterval(5 * 3600)),
+                        .coach(.gate(.spent(returns: journal.clock().addingTimeInterval(5 * 3600), messageID: ""))),
+                    ], band: AllowanceBand(.spent, returnsAt: journal.clock().addingTimeInterval(5 * 3600))
+                ) { Shell() }
+            },
             // Today's Need slot with a put-off walk-through, in each theme.
             RenderCase("spine-today-need", seed: .needsDue) { _ in Placed(.today) { RootView() } },
             RenderCase("spine-today-need-terminal", seed: .needsDue, theme: .terminal, time: 2.3) { _ in
