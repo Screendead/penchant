@@ -46,7 +46,52 @@ import Store
                 locked: $0.locked)
         }
         let pounds = settings[.units] == .name("pounds")
-        return WordsParser(habits: habits, model: journal.days, massUnit: pounds ? .pounds : .kilograms)
+        return WordsParser(
+            habits: habits, model: journal.days, moodWords: moodWords, massUnit: pounds ? .pounds : .kilograms)
+    }
+
+    /// Every word, family and synonym in the mood vocabulary. A label beats a synonym; a synonym of two words is left
+    /// out, so it goes to the review card unread rather than to a guess.
+    static let moodWords: [String: MoodWord] = {
+        let vocabulary = MoodVocabulary.shared
+        var out: [String: MoodWord] = [:]
+        func key(_ s: String) -> String { s.lowercased().replacingOccurrences(of: "\u{2019}", with: "'") }
+        for w in vocabulary.words where out[key(w.label)] == nil {
+            out[key(w.label)] = MoodWord(family: w.family, word: w.id)
+        }
+        for f in vocabulary.families where out[key(f.label)] == nil { out[key(f.label)] = MoodWord(family: f.id) }
+        var synonyms: [String: Set<MoodWord>] = [:]
+        for w in vocabulary.words {
+            for s in w.synonyms { synonyms[key(s), default: []].insert(MoodWord(family: w.family, word: w.id)) }
+        }
+        for f in vocabulary.families {
+            for s in f.synonyms { synonyms[key(s), default: []].insert(MoodWord(family: f.id)) }
+        }
+        for (s, words) in synonyms where out[s] == nil && words.count == 1 { out[s] = words.first }
+        return out
+    }()
+
+    /// A number out of 10 said for mood, in the stored shape of a family and a strength from 1 to 5.
+    static func mood(_ rating: MoodRating) -> MoodNew.Input {
+        switch rating.said {
+        case 6...: MoodNew.Input(family: "joy", strength: Int64(rating.said - 5))
+        case 5: MoodNew.Input(family: "flat", strength: 1)
+        default: MoodNew.Input(family: "sadness", strength: Int64(6 - rating.said))
+        }
+    }
+
+    /// "Mood · Anxious", "Mood · Joy · 7 of 10"
+    static func moodLine(_ input: MoodNew.Input, rating: MoodRating? = nil) -> String {
+        let label = MoodVocabulary.shared.label(word: input.word, family: input.family)
+        guard let rating else { return "Mood · \(label)" }
+        return "Mood · \(label) · \(rating.said) of \(rating.outOf)"
+    }
+
+    static func moods(_ result: WordsResult) -> [(MoodNew.Input, String)] {
+        result.moods.map {
+            let input = MoodNew.Input(family: $0.family, word: $0.word)
+            return (input, moodLine(input))
+        } + result.ratings.map { (mood($0), moodLine(mood($0), rating: $0)) }
     }
 
     /// Runs each line and answers "Logged." with a receipt per change. The thread's receipt carries the Undo, so the
@@ -79,9 +124,8 @@ import Store
                     CoachBlock(.stat("\(day): \(journal.number(before)) → \(journal.amountWords(after, of: habit))")))
             }
         }
-        for mood in result.moods {
-            let receipt = await journal.run(MoodNew.self, MoodNew.Input(family: mood.family, word: mood.word), via: via)
-            add(receipt, "Mood · \(mood.word ?? mood.family)")
+        for (input, line) in moods(result) {
+            add(await journal.run(MoodNew.self, input, via: via), line)
         }
         for weight in result.weights {
             let receipt = await journal.run(
@@ -117,25 +161,28 @@ import Store
             guard let habit = journal.habit(id) else { continue }
             add(.entry(EntryLog.Input(habitId: id, quantity: 1)), ticked: false, "\(habit.name) · how many?")
         }
-        for mood in result.moods {
-            add(
-                .mood(MoodNew.Input(family: mood.family, word: mood.word)), ticked: true,
-                "Mood · \(mood.word ?? mood.family)")
-        }
+        for (input, line) in moods(result) { add(.mood(input), ticked: true, line) }
         for weight in result.weights {
             add(.weight(WeightLog.Input(value: weight.value, unit: weight.unit)), ticked: true, weightLine(weight, journal))
         }
         for urge in result.urges {
             guard let id = urge.habitId, let habit = journal.habit(id) else {
-                add(.unread(urge.words), ticked: false, "Not read: “\(urge.words)”")
+                add(.unread(urge.words), ticked: false, didntFollow([urge.words]))
                 continue
             }
             add(.urge(UrgeLog.Input(habitId: id, level: 3)), ticked: false, "Urge · \(habit.name) · 3 of 5")
         }
-        if let gum = hint?.addHabit { add(.unread(gum), ticked: false, "Add a habit: \(gum)?") }
-        let unread = (hint?.unread ?? []).filter { !$0.isEmpty }.joined(separator: " ")
-        if !unread.isEmpty { add(.unread(unread), ticked: false, "Not read: “\(unread)”") }
+        var heard = hint?.heard ?? []
+        if heard.isEmpty {
+            heard = ([hint?.addHabit].compactMap { $0 } + (hint?.unread ?? [])).filter { !$0.isEmpty }
+        }
+        if !heard.isEmpty { add(.unread(heard.joined(separator: " ")), ticked: false, didntFollow(heard)) }
         return items
+    }
+
+    /// "Didn't follow “an hour on tiktok”"
+    static func didntFollow(_ words: [String]) -> String {
+        "Didn't follow " + words.map { "“\($0)”" }.joined(separator: ", ")
     }
 
     /// Saves the rows ticked on a review card, as one "Logged." with a receipt each.
@@ -243,8 +290,13 @@ import Store
         let change = ["use ", "switch", "change"].contains(where: text.contains)
         if text.contains("all reminders") || text.contains("all notifications") {
             guard off else { return nil }
-            let blocks = SettingKey.allCases.filter(\.isReminder).compactMap { k in k.off.flatMap { propose(k, $0) } }
-            return blocks.isEmpty ? [CoachBlock(.text("Reminders: already off."))] : blocks
+            let keys = SettingKey.allCases.filter { $0.isReminder && $0.off != nil && settings[$0] != $0.off }
+            let line = keys.map { SettingWords.line($0, from: settings[$0], to: $0.off!) }.joined(separator: "\n")
+            let changes = Dictionary(uniqueKeysWithValues: keys.map { ($0, $0.off!) })
+            guard let proposal = SettingProposal(changes: changes, line: line) else {
+                return [CoachBlock(.text("Reminders: already off."))]
+            }
+            return [CoachBlock(.confirm(proposal))]
         }
         if change, text.contains("pounds") || text.hasSuffix(" lb") || text.hasSuffix(" lbs") {
             return [propose(.units, .name("pounds")) ?? already(.units)]
