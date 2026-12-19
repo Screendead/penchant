@@ -19,16 +19,14 @@ struct HabitPreset: Identifiable, Hashable {
         input = HabitCreate.Input(name: name, unit: unit.rawValue, category: category.rawValue)
     }
 
-    /// The Flutter app's starter list with its units and the category its name guesses, so a preset made here
-    /// reads the same there.
+    /// Units as the Flutter app's starter list has them, and the category its name guesses there; six, so the
+    /// list and "Something else" fit one window at the default text size.
     static let all: [HabitPreset] = [
         HabitPreset("Coffee", .drink, .caffeine),
-        HabitPreset("Alcohol", .drink, .alcohol),
+        HabitPreset("Wine", .drink, .alcohol),
         HabitPreset("Vape", .puff, .nicotine),
         HabitPreset("Cigarettes", .item, .nicotine),
         HabitPreset("Cannabis", .time, .cannabis),
-        HabitPreset("Energy drinks", .drink, .caffeine),
         HabitPreset("Sweets", .item, .food),
-        HabitPreset("Gambling", .time, .gambling),
     ]
 }
