@@ -118,6 +118,19 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     (they need a signed build); mood and weight proposals from the log ability; BGContinuedProcessingTask unprobed.
     Next: the remaining milestones in `build-order.md` (M5 History, M7a food logging and M8 training for the switch
     build).
+0h. **The switch build, M7a food logging and M8 training** [built 2026-12-19 on `rebuild`, all merged]: Screen Time
+    logging (the alarms, each day sealed in `screenDays`), the coach thread stored, coach state writes, meals, the
+    session engine and heart-rate judge, programme and start week, nutrition goals and the Food place, saved foods,
+    coach food and training abilities, training setup and About you, the plan and today's session, the player and
+    Lock Screen player, the Watch workout, progress; intake answers and chosen areas in `appState/{uid}` (never the old
+    app's `coachState`), the Food tab kept by choice (first run, Settings › What you track, or Coach's `areas.set`).
+    PRs #693, #699, #711 (eleven pieces), #713 on `rebuild`; server #694 and #714, rules #712 on master, all deployed.
+    Open: plan actions (move, skip, do today, add, setWeek and the rest) on the phone; streak and medal write-back; an
+    Undo step for coach-state edits; guide entries for foods, plan, progress and Food landing; meal guide items beyond
+    protein and the split; Dart vectors for the session engine and foods; the server's food variant still offers the
+    frozen meal and food tools (only `areas.set` comes from the catalogue); account deletion and the orphan sweep skip
+    `coachThread`, `dayStates`, `screenDays` and `appState`; a Food toggle waits for its transaction before the bar
+    changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed build).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
