@@ -8,16 +8,15 @@ import Wire
     /// Answered in this process since launch, before the journal's listener shows the record.
     private static var answeredHere: Set<String> = []
 
-    /// The check-in the Next widget and the Watch may show now, with its window; nil when none is open.
+    /// The open check-in with its window, else the next one to come, so a surface can switch at `promptedAt` and
+    /// `closesAt` without the app running; nil when none is open or drawn.
     static func due(journal: JournalModel, settings: SettingsModel) -> DueCheckIn? {
         guard settings.checkInPace != .off else { return nil }
         let now = journal.clock()
         let answered = answeredIDs(journal)
-        guard
-            let moment = CheckInSchedule.moments(journal)
-                .filter({ !$0.withdrawn && !answered.contains($0.id) && $0.at <= now && now < closes($0.at) })
-                .max(by: { $0.at < $1.at })
-        else { return nil }
+        let live = CheckInSchedule.moments(journal).filter { !$0.withdrawn && !answered.contains($0.id) }
+        let open = live.filter { $0.at <= now && now < closes($0.at) }.max(by: { $0.at < $1.at })
+        guard let moment = open ?? live.filter({ $0.at > now }).min(by: { $0.at < $1.at }) else { return nil }
         return DueCheckIn(
             id: moment.id, promptedAt: moment.at.timeIntervalSince1970, closesAt: closes(moment.at).timeIntervalSince1970)
     }
