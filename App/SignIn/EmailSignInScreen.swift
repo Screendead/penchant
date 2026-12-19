@@ -2,12 +2,83 @@ import Kit
 import Store
 import SwiftUI
 
-/// Email and password: sign in, or make the account.
+/// Email and password: sign in, or make the account. Two pages: the email, then the password.
 struct EmailSignInScreen: View {
     let back: () -> Void
     @Environment(AppModel.self) private var app
+    @State private var page: Int
+    @State private var email: String
+    @State private var password = ""
+    @State private var busy = false
+    @State private var problem: String?
+    @FocusState private var focused: Bool
 
-    init(back: @escaping () -> Void) { self.back = back }
+    init(back: @escaping () -> Void) { self.init(back: back, page: 0) }
 
-    var body: some View { Stub(name: "Your email") }
+    init(back: @escaping () -> Void, page: Int, email: String = "", problem: String? = nil) {
+        self.back = back
+        _page = State(initialValue: page)
+        _email = State(initialValue: email)
+        _problem = State(initialValue: problem)
+    }
+
+    private var trimmed: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        Group {
+            if page == 0 { emailPage } else { passwordPage }
+        }
+        .onAppear { focused = true }
+    }
+
+    private var emailPage: some View {
+        FlowPage(
+            "Your email", page: 0, of: 2, back: back, leave: FlowAction("Close", action: back),
+            primary: FlowAction("Continue", enabled: trimmed.contains("@")) { turn(to: 1) }
+        ) {
+            KitField("Email", text: $email)
+                .textContentType(.username)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.next)
+                .focused($focused)
+                .onSubmit { if trimmed.contains("@") { turn(to: 1) } }
+        }
+    }
+
+    private var passwordPage: some View {
+        FlowPage(
+            "Your password", page: 1, of: 2, back: { turn(to: 0) }, leave: FlowAction("Close", action: back),
+            primary: FlowAction("Sign in", enabled: !password.isEmpty && !busy) { submit(create: false) },
+            secondary: FlowAction("Create an account", enabled: !password.isEmpty && !busy) { submit(create: true) }
+        ) {
+            VStack(alignment: .leading, spacing: 0) {
+                PasswordField(prompt: "Password", text: $password, newPassword: false)
+                    .submitLabel(.go)
+                    .focused($focused)
+                    .onSubmit { if !password.isEmpty { submit(create: false) } }
+                ProblemLine(text: problem)
+            }
+        }
+    }
+
+    private func turn(to next: Int) {
+        problem = nil
+        page = next
+        focused = true
+    }
+
+    private func submit(create: Bool) {
+        busy = true
+        problem = nil
+        Task {
+            let failure =
+                create
+                ? await app.createAccount(email: trimmed, password: password)
+                : await app.signIn(email: trimmed, password: password)
+            busy = false
+            problem = failure?.words
+        }
+    }
 }
