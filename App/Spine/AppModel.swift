@@ -40,6 +40,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     private(set) var conversation: ConversationModel?
     /// Refused changes and the recovery key's state for the open journal; nil in previews.
     private(set) var accountFeed: AccountFeed?
+    /// Writes the App Group snapshot and the Watch's context while a journal is open.
+    @ObservationIgnored private(set) var surfaces: SurfaceFeed?
     let navigator = Navigator()
     let services: Services
 
@@ -222,6 +224,8 @@ enum TrackArea: String, CaseIterable, Sendable {
             return
         }
         keyTask?.cancel()
+        surfaces?.stop()
+        surfaces = nil
         journal?.close()
         journal = nil
         settings = nil
@@ -273,10 +277,14 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.settings = settings
         conversation = ConversationModel(journal: model, settings: settings, navigator: navigator)
         services.crash.setEnabled(settings.isOn(.crashReports))
+        let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
+        surfaces = feed
         phase = .starting
         Task {
             await model.firstLoad()
             guard journal === model else { return }
+            feed.start()
+            Task { await SurfaceHost.shared.drainHandoff() }
             if defaults.bool(forKey: Self.firstRunKey(uid)) {
                 phase = .ready
                 enterShell()

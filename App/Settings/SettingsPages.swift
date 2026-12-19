@@ -147,6 +147,10 @@ struct DataSettingsScreen: View {
                 } else {
                     LinkRow("Recovery key", value: "Not saved") { navigator.start(.needs) }
                 }
+                if journal.backups != nil {
+                    LinkRow("Save a backup") { navigator.start(.backup) }
+                    LinkRow("Restore from a backup") { navigator.start(.restore) }
+                }
             }
             .padding(.top, Space.xxl)
         }

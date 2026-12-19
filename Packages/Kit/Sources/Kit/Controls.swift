@@ -21,7 +21,7 @@ public struct PrimaryButton: View {
                 .padding(.horizontal, Space.l)
                 .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.primaryButton))
         .opacity(enabled ? 1 : 0.4)
         .disabled(!enabled)
     }
@@ -43,7 +43,7 @@ public struct QuietButton: View {
         Button(action: action) {
             Text(title).underline().type(TypeScale.body, ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.quietButton))
     }
 }
 
@@ -73,7 +73,7 @@ public struct RoundButton: View {
             .overlay(Circle().strokeBorder(look.palette.outline.color, lineWidth: 1))
             .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.roundButton))
         .accessibilityLabel(says)
     }
 }
@@ -123,7 +123,7 @@ public struct LogButton: View {
                 .frame(width: Sizes.logButton, height: Sizes.logButton)
                 .background(look.palette.accent.color, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.logButton))
         .accessibilityLabel("Log")
     }
 }
@@ -196,7 +196,7 @@ public struct ChoiceRow: View {
                     .strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: on ? 2 : 1))
             .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.choiceRow))
         .accessibilityAddTraits(on ? .isSelected : [])
         .changes(on: on)
     }
@@ -226,6 +226,7 @@ public struct KitField: View {
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
             .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .skinned(.field)
     }
 
     @ViewBuilder private var field: some View {
@@ -265,6 +266,7 @@ public struct Chip: View {
             .frame(minHeight: Sizes.chipHeight)
             .background(look.palette.surface.color, in: Capsule())
             .overlay(Capsule().strokeBorder(look.palette.line.color, lineWidth: 1.5))
+            .skinned(.chip)
     }
 }
 
@@ -311,7 +313,7 @@ public struct LinkRow: View {
             .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.linkRow))
         .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
     }
 }
@@ -359,6 +361,7 @@ public struct UndoBar: View {
         .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         .overlay(
             RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
+        .skinned(.undoBar)
         .accessibilityElement(children: .contain)
     }
 }
@@ -400,6 +403,7 @@ public struct AmountStepper: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .skinned(.stepper)
         .changes(on: value, Curves.enter, milliseconds: Durations.tallyRoll)
         .haptic(.pageTurn, trigger: value)
     }

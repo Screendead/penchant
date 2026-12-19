@@ -65,7 +65,21 @@ struct Themed: ViewModifier {
             .environment(\.look, look)
             .foregroundStyle(look.palette.text.color)
             .tint(look.palette.accent.color)
-            .background(look.palette.bg.color.ignoresSafeArea())
+            .ground()
+            .skinVeil()
+    }
+}
+
+/// The theme's colour, type and shape with no ground: for widgets, controls and the Watch, which draw on the
+/// system's own background.
+struct Dressed: ViewModifier {
+    let theme: Theme
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let look = Look(theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion)
+        content.environment(\.look, look).foregroundStyle(look.palette.text.color).tint(look.palette.accent.color)
     }
 }
 
@@ -113,6 +127,9 @@ extension View {
     /// Draws this view and everything in it in `theme`, light or dark as the system says.
     public func themed(_ theme: Theme = .paper) -> some View { modifier(Themed(theme: theme)) }
 
+    /// Sets `theme`'s colour, type and shape on this view without drawing a ground behind it.
+    public func dressed(_ theme: Theme = .paper) -> some View { modifier(Dressed(theme: theme)) }
+
     /// Sets text in a step of the type scale, in one of the ink roles.
     public func type(_ style: TypeStyle, _ ink: Ink = .text) -> some View { modifier(Typed(style: style, ink: ink)) }
 
@@ -135,10 +152,12 @@ public enum HabitMark {
 }
 
 public enum Fonts {
-    /// Registers every `.ttf` in `bundle` for this process. Call once at launch, before the first view.
+    /// Registers every `.ttf` and `.otf` in `bundle` for this process. Call once at launch, before the first view.
     public static func register(in bundle: Bundle) {
-        for url in bundle.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        for kind in ["ttf", "otf"] {
+            for url in bundle.urls(forResourcesWithExtension: kind, subdirectory: nil) ?? [] {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
         }
     }
 }

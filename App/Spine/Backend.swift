@@ -53,6 +53,46 @@ protocol AccountSource: Sendable {
     func markRecoveryKeySaved() async -> Bool
 }
 
+/// A backup file made from the server's copy and opened again with this phone's key before it is offered.
+struct BackupDraft: Equatable, Sendable {
+    let file: Data
+    let createdAt: Date
+    /// "Penchant backup 2026-12-19.penchant"
+    let fileName: String
+    /// How many documents each collection holds, for the page that says what is in it.
+    let counts: [BackupCount]
+}
+
+struct BackupCount: Equatable, Sendable, Identifiable {
+    let collection: String
+    let documents: Int
+    var id: String { collection }
+}
+
+enum BackupProblem: Error, Equatable, Sendable {
+    case offline
+    /// This many changes have not reached the server yet.
+    case unsynced(Int)
+    case noRecoveryKey
+    case failed
+}
+
+enum RestoreEvent: Equatable, Sendable {
+    case progress(done: Int, total: Int)
+    /// Documents restored, and how many were skipped for each reason, in words.
+    case finished(restored: Int, skipped: [String: Int])
+    case failed(BackupProblem)
+}
+
+/// Backup and restore in format 2 (`data-sync-and-sealing.md` section 10). Restore never adopts the backup's key.
+protocol BackupSource: Sendable {
+    func make() async -> Result<BackupDraft, BackupProblem>
+    /// Restore needs an empty account. Nil when the server could not be asked.
+    func accountIsEmpty() async -> Bool?
+    /// Reseals each document of `backup` under this account's key; resumes after a quit.
+    func restore(_ backup: OpenedBackup) -> AsyncStream<RestoreEvent>
+}
+
 /// One signed-in person's journal: the reads screens show and the `Journal` actions write through.
 protocol JournalSource: AccountSource {
     var uid: String { get }
@@ -68,11 +108,14 @@ protocol JournalSource: AccountSource {
     func dayNotes() -> AsyncStream<Snapshot<DayNote>>
     /// Where this journal's sealed device files live; sign-out deletes it. Nil keeps them in memory.
     var deviceFiles: URL? { get }
+    /// Nil where backups cannot be made.
+    var backups: (any BackupSource)? { get }
 }
 
 extension JournalSource {
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { AsyncStream { $0.finish() } }
     var deviceFiles: URL? { nil }
+    var backups: (any BackupSource)? { nil }
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;

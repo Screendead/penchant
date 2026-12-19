@@ -25,7 +25,7 @@ enum AppGuide {
         [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .habitNew, .habitEdit(id: ""),
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
-            .label(.log(day: today))]
+            .label(.log(day: today)), .backup, .restore]
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
@@ -115,6 +115,14 @@ enum AppGuide {
                 title: "Read a label", asks: ["label", "read a label", "scan a label", "scan a can"],
                 body: "Point the camera at a drink's label for its size and strength. Nothing is kept or sent.",
                 target: .flow(flow))
+        case .backup:
+            GuideEntry(
+                title: "Save a backup", asks: ["backup", "save a backup", "back up", "back up my journal"],
+                body: "One sealed file of your journal. Keep it somewhere other than this phone.", target: .flow(flow))
+        case .restore:
+            GuideEntry(
+                title: "Restore from a backup", asks: ["restore", "restore a backup", "restore my journal"],
+                body: "Pick the file and type your recovery key. The account must be empty.", target: .flow(flow))
         }
     }
 

@@ -7,9 +7,13 @@ struct PenchantApp: App {
 
     init() {
         Fonts.register(in: .main)
+        Themes.register()
         // Under the render tests the app is only a host: no backend, no window content.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        _app = State(initialValue: LiveBackend.emulators().map { AppModel(backend: $0, services: .live) })
+        let app = LiveBackend.emulators().map { AppModel(backend: $0, services: .live) }
+        _app = State(initialValue: app)
+        // Here, not in the window's task: an intent may launch the process with no window.
+        if let app { SurfaceHost.shared.attach(app) }
     }
 
     var body: some Scene {

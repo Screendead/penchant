@@ -27,20 +27,25 @@ enum SpineRenders {
             RenderCase("spine-day-line") { journal in
                 FlowPage("Day line", content: { Text(journal.dayLine).type(TypeScale.body) })
             },
-            RenderCase("spine-flow-page") { journal in
-                FlowPage(
-                    "How much wine?", page: 1, of: 3, back: {}, leave: FlowAction("Close") {},
-                    primary: FlowAction("Log 2 glasses") {}, secondary: FlowAction("Change the time") {}
-                ) {
-                    VStack(spacing: ChoiceRow.gap) {
-                        AmountStepper(value: .constant(2), unit: "glasses")
-                        ChoiceRow("Coffee", habitSlot: 0) {}
-                        ChoiceRow("Habits", selected: true) {}
-                        KitField("Email", text: .constant(""))
-                    }
-                }
-            },
+            RenderCase("spine-flow-page") { _ in flowPage },
         ]
+    }
+
+    /// A flow page holding every shared control, for each theme's renders.
+    @MainActor static var flowPage: some View {
+        FlowPage(
+            "How much wine?", page: 1, of: 3, back: {}, leave: FlowAction("Close") {},
+            primary: FlowAction("Log 2 glasses") {}, secondary: FlowAction("Change the time") {}
+        ) {
+            VStack(spacing: ChoiceRow.gap) {
+                AmountStepper(value: .constant(2), unit: "glasses")
+                ChoiceRow("Coffee", habitSlot: 0) {}
+                ChoiceRow("Habits", selected: true) {}
+                KitField("Email", text: .constant(""))
+                Chip("2 today")
+                UndoBar("Logged 1 coffee.", undo: {})
+            }
+        }
     }
 }
 

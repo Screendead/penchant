@@ -27,6 +27,9 @@ public struct DayDial: View {
         ZStack {
             Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color)
                 .accessibilityHidden(true)
+            SkinDialFace(diameter: diameter, beads: positions.compactMap { p in
+                byID[p.id].map { SkinBead(center: CGPoint(x: p.center.x * scale, y: p.center.y * scale), slot: $0.slot) }
+            })
             if let now {
                 Hand(minute: Double(now), scale: scale)
                     .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Face.stroke * scale, lineCap: .butt))
@@ -220,5 +223,20 @@ private struct Bead: View {
                 ripple = true
             }
         }
+    }
+}
+
+/// The skin's own face over the dial's, under the hand and the beads.
+struct SkinDialFace: View {
+    let diameter: CGFloat
+    let beads: [SkinBead]
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let skin = look.skin
+        Ambient(rate: skin.ambientRates.dial) { t in skin.dialFace(look: look, t: t, diameter: diameter, beads: beads) }
+            .frame(width: diameter, height: diameter)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
