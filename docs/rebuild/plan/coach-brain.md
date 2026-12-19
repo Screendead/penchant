@@ -260,6 +260,13 @@ it cannot be disabled and forced `tool_choice` is rejected (docs), so every tool
 the catalogue's (`coach-kit-and-actions.md` section 3; spine 3a, decision 9); the server's tool map holds today's names
 as aliases.
 
+Tool search (the API's deferred tool loading) was weighed on 2026-12-19, at Jack's question, and is not used for now.
+Today's coach sends 35 tools, 12,572 tokens (counted with the token-counting endpoint), already behind the cache
+breakpoint, so after the first call in a cache window they are read at a tenth of the input price. Splitting `talk`
+into variants with fixed tool lists (below) already cuts what each call carries, and keeps each variant cacheable;
+tool search would save part of the rest but adds a search round trip on most turns, since most coach turns call a
+tool. Revisit if a variant still carries more than about 30 tools once M3 is built, measured on real turns.
+
 | Ability (today's feature) | Purpose of its prompt | Model, effort | Tools it may call |
 | --- | --- | --- | --- |
 | `talk` (the training coach, `coachTalk`; now app-wide) | The coach itself: blunt, plain, acts only through actions. Three variants with fixed tool lists, `train`, `food`, `general`, so each caches. Works with no training profile (rule 4). | `claude-sonnet-5-5`, `medium`. Plan-writing turns (`weekStart`, `intakeDone`, a week of meals): `claude-opus-5-5`, `medium`. Breach turns: Sonnet, `low`, 25 s. | Every action in the catalogue that the variant covers; phone reads (`look_up` parts, `see_photos`); server reads (`open_guide`, `read_evidence`); `web_search` only while the buying guide is open, as today; `hand_off`. |
