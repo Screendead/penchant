@@ -135,6 +135,14 @@ public struct BackupHeader: Equatable, Sendable {
     public var keyID: String
     public var wrapped: Data
     public var bodyLength: Int
+
+    public init(createdAtMs: Int64, uid: String, keyID: String, wrapped: Data, bodyLength: Int) {
+        self.createdAtMs = createdAtMs
+        self.uid = uid
+        self.keyID = keyID
+        self.wrapped = wrapped
+        self.bodyLength = bodyLength
+    }
 }
 
 public struct HouseholdBackup: Equatable, Sendable {

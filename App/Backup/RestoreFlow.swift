@@ -81,7 +81,7 @@ struct RestoreFlow: View {
         case .running(let done, let total):
             FlowPage("Restoring", page: 3, of: 4) {
                 VStack(alignment: .leading, spacing: Space.s) {
-                    ProgressView(value: Double(done), total: Double(max(total, 1)))
+                    RestoreBar(fraction: Double(done) / Double(max(total, 1)))
                     Text("\(done.formatted()) of \(total.formatted())").type(TypeScale.body, .muted).monospacedDigit()
                 }
             }
@@ -181,5 +181,23 @@ enum RestoreStep: Equatable {
         case (.finished(let r1, let s1), .finished(let r2, let s2)): r1 == r2 && s1 == s2
         default: false
         }
+    }
+}
+
+/// Drawn, not a ProgressView: the render run's snapshot cannot draw UIKit-backed views.
+struct RestoreBar: View {
+    let fraction: Double
+    @Environment(\.look) private var look
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(look.palette.line.color)
+                Capsule().fill(look.palette.text.color).frame(width: g.size.width * min(max(fraction, 0), 1))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityElement()
+        .accessibilityValue("\(Int(fraction * 100)) percent")
     }
 }

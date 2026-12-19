@@ -25,7 +25,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
     static let saved = BackupFile.oldAppCollections.sorted() + ["dayStates"]
 
     func make() async -> Result<BackupDraft, BackupProblem> {
-        if case .waiting(let n) = store.state, n > 0 { return .failure(.unsynced(n)) }
+        if case .waiting(let n) = await store.state, n > 0 { return .failure(.unsynced(n)) }
         guard let text = recoveryKeyText, case .ok(let bytes) = RecoveryKeyText.parse(text),
             let recoveryKey = try? RecoveryKey(bytes)
         else { return .failure(.noRecoveryKey) }
