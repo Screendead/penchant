@@ -34,14 +34,30 @@ targets:
     sources:
       - path: App
         excludes: ["Penchant.entitlements"]
+      # Intents and widget views: in the app so intents run in its process and the render run can draw the widgets.
+      - path: Surfaces
+      # The Watch's screens, drawn by the render run.
+      - path: Watch/Screens
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
+      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
+      - path: assets/private_fonts
+        includes: ["*.otf"]
+        buildPhase: resources
+        optional: true
+    entitlements:
+      path: App/Penchant.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+        com.apple.security.application-groups: [group.com.screendead.penchant]
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
     settings:
       base:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
-        CODE_SIGN_ENTITLEMENTS: App/Penchant.entitlements
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads the Health data you connect on this iPhone. It stays on this iPhone.
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -71,7 +87,21 @@ targets:
   PenchantWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets]
+    sources:
+      - path: Widgets
+      - path: Surfaces
+      - path: assets/fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
+      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
+      - path: assets/private_fonts
+        includes: ["*.otf"]
+        buildPhase: resources
+        optional: true
+    entitlements:
+      path: Widgets/PenchantWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.screendead.penchant]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.widgets
@@ -82,10 +112,26 @@ targets:
       properties:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: Wire
+      - package: Kit
   PenchantWatch:
     type: application
     platform: watchOS
-    sources: [Watch]
+    sources:
+      - path: Watch
+      - path: assets/fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
+      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
+      - path: assets/private_fonts
+        includes: ["*.otf"]
+        buildPhase: resources
+        optional: true
+    entitlements:
+      path: Watch/PenchantWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.screendead.penchant]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.watchkitapp
@@ -95,6 +141,40 @@ targets:
         INFOPLIST_KEY_WKApplication: YES
     dependencies:
       - package: Wire
+      - package: Kit
+      - target: PenchantWatchWidgets
+  # Complications, the Watch's Log control and its relevant widget.
+  PenchantWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: WatchWidgets
+      - path: Watch/Shared
+      - path: assets/fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
+      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
+      - path: assets/private_fonts
+        includes: ["*.otf"]
+        buildPhase: resources
+        optional: true
+    entitlements:
+      path: WatchWidgets/PenchantWatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.screendead.penchant]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.watchkitapp.widgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Penchant
+    info:
+      path: WatchWidgets/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: Wire
+      - package: Kit
   # Draws every screen from the preview journal to PNGs; run it with tools/render-screens.sh.
   PenchantRenders:
     type: bundle.unit-test

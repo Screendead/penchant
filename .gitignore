@@ -25,6 +25,7 @@ migrate_working_dir/
 *.xcodeproj/
 *.xcworkspace/
 /Widgets/Info.plist
+/WatchWidgets/Info.plist
 DerivedData/
 /build/
 

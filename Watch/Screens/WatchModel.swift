@@ -1,0 +1,129 @@
+import Foundation
+import Observation
+import Wire
+
+/// How the Watch sends to the iPhone. The Watch holds no key, token or entry: it only asks.
+protocol WatchSending: Sendable {
+    /// Queued until the phone is reachable; delivered once.
+    func send(_ message: WatchMessage)
+    /// Sent only while the phone is reachable; false when it was not.
+    func send(_ answer: WatchCheckInAnswer) async -> Bool
+    /// Cancels a log still waiting to transfer. False when it had already gone.
+    func cancel(id: String) -> Bool
+}
+
+/// What the Watch's screens read: the phone's last context, and this watch's own logs the phone has not counted.
+@MainActor @Observable final class WatchModel {
+    /// Undo stays this long after a tap.
+    static let undoSeconds: TimeInterval = 8
+    /// A log the phone has not counted after this long shows as waiting.
+    static let waitingSeconds: TimeInterval = 20
+
+    private(set) var context: WatchContext?
+    private(set) var extras = WatchExtras()
+    /// Logs made here that the phone's context does not list as received, oldest first.
+    private(set) var uncounted: [WatchMessage] = []
+    /// The check-in answered here, so its row goes at once.
+    private(set) var answeredCheckIn: String?
+
+    @ObservationIgnored private let sender: any WatchSending
+    @ObservationIgnored let clock: @Sendable () -> Date
+
+    init(
+        context: WatchContext? = nil, extras: WatchExtras = WatchExtras(), sender: any WatchSending,
+        clock: @escaping @Sendable () -> Date = Date.init
+    ) {
+        self.context = context
+        self.extras = extras
+        self.sender = sender
+        self.clock = clock
+    }
+
+    var signedIn: Bool { context?.uid != nil }
+    var habits: [WatchContext.Habit] { Array((context?.habits ?? []).prefix(8)) }
+
+    /// A new application context from the phone. Anything but version 1 keeps the last one.
+    func take(_ dictionary: [String: Any]) {
+        guard let next = WatchContext(dictionary: dictionary) else { return }
+        context = next
+        extras = WatchExtras(dictionary: dictionary)
+        uncounted.removeAll { next.received.contains($0.id) }
+        if extras.checkIn?.id != answeredCheckIn { answeredCheckIn = nil }
+    }
+
+    /// Today's total for a row: the phone's count plus this watch's logs it has not counted.
+    func total(_ habit: WatchContext.Habit) -> Double {
+        habit.today + Double(uncounted.filter { $0.viceID == habit.id && $0.op == .log }.count)
+    }
+
+    func isWaiting(_ habit: WatchContext.Habit) -> Bool {
+        let now = clock().timeIntervalSince1970
+        return uncounted.contains { $0.viceID == habit.id && now - $0.at > Self.waitingSeconds }
+    }
+
+    /// The log Undo would take back, while its 8 s last.
+    var undoable: WatchMessage? {
+        guard let last = uncounted.last(where: { $0.op == .log }),
+            clock().timeIntervalSince1970 - last.at < Self.undoSeconds
+        else { return nil }
+        return last
+    }
+
+    func log(_ habit: WatchContext.Habit) {
+        guard let uid = context?.uid else { return }
+        let message = WatchMessage(
+            op: .log, id: ActionRequest.mintID(), uid: uid, viceID: habit.id, at: clock().timeIntervalSince1970)
+        uncounted.append(message)
+        sender.send(message)
+    }
+
+    /// Cancels the transfer if it has not gone, else sends an undo.
+    func undo() {
+        guard let last = undoable else { return }
+        uncounted.removeAll { $0.id == last.id }
+        if !sender.cancel(id: last.id) {
+            sender.send(WatchMessage(op: .undo, id: last.id, uid: last.uid, viceID: last.viceID, at: clock().timeIntervalSince1970))
+        }
+    }
+
+    /// The due check-in, only while the phone says it takes the answer and its window is open.
+    var checkIn: DueCheckIn? {
+        guard extras.caps.contains(WatchExtras.checkInCap), let due = extras.checkIn, due.id != answeredCheckIn,
+            due.open(at: clock())
+        else { return nil }
+        return due
+    }
+
+    /// False when the phone could not be reached: the row stays.
+    func answer(_ value: Int32) async -> Bool {
+        guard let due = checkIn, let uid = context?.uid else { return false }
+        let sent = await sender.send(
+            WatchCheckInAnswer(id: due.id, uid: uid, answer: value, at: clock().timeIntervalSince1970))
+        if sent { answeredCheckIn = due.id }
+        return sent
+    }
+}
+
+/// Sends nowhere; for previews and renders.
+struct PreviewWatchSender: WatchSending {
+    func send(_ message: WatchMessage) {}
+    func send(_ answer: WatchCheckInAnswer) async -> Bool { true }
+    func cancel(id: String) -> Bool { true }
+}
+
+extension WatchModel {
+    /// Coffee, Wine and Vape at the preview clock, with a check-in due when `checkIn`.
+    static func preview(checkIn: Bool = false, theme: String = "paper") -> WatchModel {
+        let now = Date(timeIntervalSince1970: 1_797_674_400)
+        let habits = [("coffee", "Coffee", "cup", "cups", 2.0), ("wine", "Wine", "glass", "glasses", 0), ("vape", "Vape", "puff", "puffs", 3)]
+            .enumerated().map { index, h in
+                WatchContext.Habit(
+                    id: h.0, name: h.1, unitOne: h.2, unitOther: h.3, slot: Int32(index), style: "filled", today: h.4)
+            }
+        let due = DueCheckIn(id: "preview-check-in", promptedAt: now.timeIntervalSince1970 - 600, closesAt: now.timeIntervalSince1970 + 3000)
+        return WatchModel(
+            context: WatchContext(uid: "preview", day: "2026-12-19", habits: habits, received: []),
+            extras: WatchExtras(caps: checkIn ? [WatchExtras.checkInCap] : [], checkIn: checkIn ? due : nil, theme: theme),
+            sender: PreviewWatchSender(), clock: { now })
+    }
+}

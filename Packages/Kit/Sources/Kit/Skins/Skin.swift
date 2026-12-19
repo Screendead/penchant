@@ -1,0 +1,254 @@
+import SwiftUI
+
+/// The parts of the kit a skin may draw chrome for.
+public enum SkinPart: String, Sendable, Hashable, CaseIterable {
+    case primaryButton, quietButton, roundButton, logButton, choiceRow, field, chip, linkRow, undoBar, stepper, bar
+}
+
+/// One-off overlays a skin may play.
+public enum SkinMoment: String, Sendable, Hashable, CaseIterable { case launch, themeChosen, entrySaved }
+
+public enum TranscriptRole: String, Sendable, Hashable, CaseIterable { case person, coach, working, action }
+
+/// How one kind of line in the coach's thread is set.
+public struct TranscriptStyle: Sendable, Hashable {
+    public enum Shape: Sendable, Hashable { case bubble, line, outline, glass }
+
+    public var shape: Shape
+    public var type: TypeStyle
+    public var ink: Ink
+    /// Set before each line: Terminal's prompt.
+    public var prefix: String
+    /// Milliseconds a character when a line is typed in; 0 shows it at once.
+    public var typedMs: Int
+
+    public init(shape: Shape = .bubble, type: TypeStyle = TypeScale.body, ink: Ink = .text, prefix: String = "", typedMs: Int = 0) {
+        self.shape = shape
+        self.type = type
+        self.ink = ink
+        self.prefix = prefix
+        self.typedMs = typedMs
+    }
+}
+
+/// Frames a second for each moving layer; 0 draws it once.
+public struct AmbientRates: Sendable, Hashable {
+    public var backdrop: Double
+    public var veil: Double
+    public var dial: Double
+
+    public init(backdrop: Double = 0, veil: Double = 0, dial: Double = 0) {
+        self.backdrop = backdrop
+        self.veil = veil
+        self.dial = dial
+    }
+
+    public static let still = AmbientRates()
+}
+
+/// A bead's place on the dial for a skin's face: its centre in the dial's own points from the middle, and its hue.
+public struct SkinBead: Sendable, Hashable {
+    public let center: CGPoint
+    public let slot: Int
+
+    public init(center: CGPoint, slot: Int) {
+        self.center = center
+        self.slot = slot
+    }
+}
+
+/// What a theme draws beyond its tokens. Every hook returns the same picture for the same `t`, keeps nothing
+/// between frames, and returns nil to draw nothing. Skins draw with `Canvas`, gradients and shapes here; a skin that
+/// needs a Metal shader lives in the app target, since `ShaderLibrary` is missing on watchOS.
+@MainActor public protocol Skin: Sendable {
+    /// Over a part, in the part's own bounds; it may draw past them. Never hit-testable.
+    func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView?
+    /// Behind every place and flow.
+    func backdrop(look: Look, t: TimeInterval) -> AnyView?
+    /// Over the window; never hit-testable.
+    func veil(look: Look, t: TimeInterval) -> AnyView?
+    /// Over the dial's face, under its beads, in a square of `diameter`.
+    func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView?
+    func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView?
+    func transcript(_ role: TranscriptRole) -> TranscriptStyle
+    var ambientRates: AmbientRates { get }
+}
+
+extension Skin {
+    public func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func backdrop(look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func veil(look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? { nil }
+    public func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView? { nil }
+    public func transcript(_ role: TranscriptRole) -> TranscriptStyle {
+        switch role {
+        case .person: TranscriptStyle(shape: .bubble)
+        case .coach: TranscriptStyle(shape: .line)
+        case .working: TranscriptStyle(shape: .line, ink: .muted)
+        case .action: TranscriptStyle(shape: .outline, type: TypeScale.label)
+        }
+    }
+    public var ambientRates: AmbientRates { .still }
+}
+
+/// Paper: tokens only.
+public struct PaperSkin: Skin {
+    public init() {}
+}
+
+/// The skin for each theme id. Terminal's and Neon's are registered by whichever target can draw them: the app
+/// registers the full ones at launch, widgets and the Watch keep the still ones here.
+@MainActor public enum Skins {
+    private static var table: [String: any Skin] = [
+        Theme.terminal.id: TerminalStill(), Theme.neon.id: NeonStill(),
+    ]
+
+    public static func register(_ skin: any Skin, for theme: Theme) { table[theme.id] = skin }
+
+    public static func skin(for theme: Theme) -> any Skin { table[theme.id] ?? PaperSkin() }
+}
+
+extension Look {
+    @MainActor public var skin: any Skin { Skins.skin(for: theme) }
+}
+
+// MARK: The ambient clock
+
+/// When the moving layers last had a reason to move. One for the process: every layer reads the same rest state.
+@MainActor @Observable public final class AmbientClock {
+    public static let shared = AmbientClock()
+
+    public private(set) var lastTouch = Date()
+    /// A flow, menu or dialog covers the place.
+    public var covered = false
+
+    /// A touch, a press, a place change or a page arriving.
+    public func touch() { lastTouch = Date() }
+
+    /// Frames a second for a layer whose own rate is `base` at `now`; 0 holds the frame.
+    public func rate(_ base: Double, now: Date = Date(), lowPower: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled,
+        thermal: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState) -> Double
+    {
+        Self.rate(base, idle: now.timeIntervalSince(lastTouch), covered: covered, lowPower: lowPower, thermal: thermal)
+    }
+
+    /// `themes-and-design.md` section 8: 8 fps after 10 s idle, still after 30 s; low power or a warm phone at most
+    /// 10 fps and still after 3 s; a hot phone, nothing.
+    public nonisolated static func rate(
+        _ base: Double, idle: TimeInterval, covered: Bool, lowPower: Bool, thermal: ProcessInfo.ThermalState
+    ) -> Double {
+        guard base > 0, !covered, thermal != .serious, thermal != .critical else { return 0 }
+        if lowPower || thermal == .fair { return idle >= 3 ? 0 : min(base, 10) }
+        if idle >= 30 { return 0 }
+        return idle >= 10 ? min(base, 8) : base
+    }
+}
+
+extension EnvironmentValues {
+    /// A fixed time for every moving layer: renders and contact sheets set it, so a frame can be drawn alone.
+    @Entry public var ambientTime: TimeInterval? = nil
+}
+
+/// Draws `content` at the ambient time: once under Reduce Motion or a fixed `ambientTime`, else at `rate` frames a
+/// second while the clock says to move.
+public struct Ambient<Content: View>: View {
+    let rate: Double
+    let content: (TimeInterval) -> Content
+    @Environment(\.look) private var look
+    @Environment(\.ambientTime) private var fixed
+    @Environment(\.scenePhase) private var phase
+
+    public init(rate: Double, @ViewBuilder content: @escaping (TimeInterval) -> Content) {
+        self.rate = rate
+        self.content = content
+    }
+
+    public var body: some View {
+        if let fixed {
+            content(fixed)
+        } else if look.reduceMotion || rate <= 0 {
+            content(0)
+        } else {
+            let now = AmbientClock.shared.rate(rate)
+            TimelineView(.animation(minimumInterval: 1 / max(now, 1), paused: now <= 0 || phase != .active)) { context in
+                content(context.date.timeIntervalSinceReferenceDate)
+            }
+        }
+    }
+}
+
+// MARK: Call sites
+
+struct SkinChrome: ViewModifier {
+    let part: SkinPart
+    let pressed: Bool
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        let skin = look.skin
+        content.overlay {
+            Ambient(rate: 0) { t in skin.chrome(part, pressed: pressed, look: look, t: t) }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A button style that tells the skin when its part is held down.
+public struct SkinPress: ButtonStyle {
+    let part: SkinPart
+
+    public init(_ part: SkinPart) { self.part = part }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(SkinChrome(part: part, pressed: configuration.isPressed))
+    }
+}
+
+struct SkinGround: ViewModifier {
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        let skin = look.skin
+        let rates = skin.ambientRates
+        content
+            .background {
+                Ambient(rate: rates.backdrop) { t in skin.backdrop(look: look, t: t) }
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+            .overlay {
+                Ambient(rate: rates.veil) { t in skin.veil(look: look, t: t) }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
+extension View {
+    /// The skin's chrome over a part that is not a button.
+    public func skinned(_ part: SkinPart) -> some View { modifier(SkinChrome(part: part, pressed: false)) }
+
+    /// The skin's backdrop behind this view and its veil over it: once per window.
+    public func skinGround() -> some View { modifier(SkinGround()) }
+
+    /// Plays the skin's overlay for `moment` at `progress`, 0 to 1.
+    public func skinMoment(_ moment: SkinMoment?, progress: Double) -> some View {
+        modifier(SkinMomentOverlay(moment: moment, progress: progress))
+    }
+}
+
+struct SkinMomentOverlay: ViewModifier {
+    let moment: SkinMoment?
+    let progress: Double
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if let moment, !look.reduceMotion, let view = look.skin.moment(moment, look: look, progress: progress) {
+                view.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+}
