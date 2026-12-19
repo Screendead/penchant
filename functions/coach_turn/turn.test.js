@@ -215,6 +215,21 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   assert.equal(second.db.store.get('allowances/u1').used, 2);
 });
 
+test('a later round with no ability takes the carry\'s, as the phone sends it', async () => {
+  const first = await run({ reqData: data({ ability: 'ask', text: 'more than last month?' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  const results = [{ id: 'q1', tool: 'run_queries', output: { a: { rows: [[3]] } }, areas: ['habits'], refused: null }];
+  const second = await run({
+    reqData: data({ round: 1, carry: first.result.carry, toolResults: results }),
+    replies: [text('Yes, a bit.')],
+  });
+  assert.equal(second.result.done.reason, 'ok');
+  assert.equal(second.client.requests.length, 1);
+  const forged = Buffer.from(JSON.stringify({ a: 'nope', m: [{ role: 'user', content: [] }] })).toString('base64');
+  assert.equal((await run({ reqData: data({ round: 1, carry: forged, toolResults: results }) })).result.done.reason, 'invalid');
+});
+
 test('a short question answered long is sent back once, then trimmed', async () => {
   const long = 'Yes. ' + 'word '.repeat(40);
   const r = await run({ replies: [routed('talk', { short: true }), text(long), text(long)] });

@@ -5,7 +5,7 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const { NEEDS_AREAS, ROUTER, SPECIALISTS } = require('./abilities.js');
-const { AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 
 const MAX_TEXT = 1500;
@@ -403,6 +403,11 @@ async function coachTurn(request, response, deps) {
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
   req = validRequest(request.data);
+  // The phone's need event carries no ability, so a later round may leave it to the carry.
+  if (req != null && req.round > 0 && req.ability === null) {
+    const a = decodeCarry(req.carry)?.a;
+    req = ABILITIES.includes(a) ? { ...req, ability: a } : null;
+  }
   if (req == null) return done('invalid');
   if (!req.caps.includes(CAPS_FAMILY)) return done('needsUpdate');
   if (ctx.client == null) return done('noKey');
