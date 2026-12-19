@@ -17,6 +17,12 @@ struct PlannedNotification: Equatable, Sendable, Identifiable {
         case checkIn, stillThere
         /// "Your reply is ready": names no habit and no content.
         case replyReady
+        /// A session is due: names its length, never what it is.
+        case sessionDue
+        /// A step changed while the phone is locked and no Watch cued it.
+        case sessionStep
+        /// "How do you feel today?", the morning after a session.
+        case morningCheck
     }
 
     /// The prompt id for a check-in, the urge id for "Still there?".
@@ -164,7 +170,15 @@ struct LabelFields: Equatable, Hashable, Sendable {
     /// Every line read, for the page that shows what was seen.
     var lines: [String] = []
 
-    var isEmpty: Bool { abv == nil && volumeMl == nil && caffeineMg == nil && nicotineMg == nil }
+    /// A nutrition panel's figures by `Nutrient` raw value, per 100 g or ml and per serving; only what was read.
+    var per100: [String: Double] = [:]
+    var perServing: [String: Double] = [:]
+    /// The serving the panel states, in grams or millilitres.
+    var servingAmount: Double?
+
+    var isEmpty: Bool {
+        abv == nil && volumeMl == nil && caffeineMg == nil && nicotineMg == nil && per100.isEmpty && perServing.isEmpty
+    }
 }
 
 /// Reads a label photo on the phone. The image is never kept or sent.
@@ -197,6 +211,9 @@ struct Services: Sendable {
     /// The coach's callables. The default plays a script: previews, renders and tests never reach Claude.
     var coach: any CoachTransport = ScriptedCoachTransport()
     var reach: any Reaching = FixedReach()
+    var workouts: any WorkoutRunning = PreviewWorkouts()
+    var watchWorkouts: any WatchWorkoutLinking = PreviewWatchWorkouts()
+    var screenTime: any ScreenTimeWatching = PreviewScreenTime()
 
     static let preview = Services(
         notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())
@@ -206,6 +223,8 @@ extension View {
     func services(_ s: Services) -> some View {
         environment(\.notifier, s.notifier).environment(\.dictation, s.dictation).environment(\.labelReader, s.labelReader)
             .environment(\.health, s.health).environment(\.watchLink, s.watch)
+            .environment(\.workouts, s.workouts).environment(\.watchWorkouts, s.watchWorkouts)
+            .environment(\.screenTime, s.screenTime)
     }
 }
 

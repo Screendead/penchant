@@ -8,7 +8,8 @@ extension Services {
         Services(
             notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
             crash: CrashReports(), health: HealthSource(), watch: PhoneWatchLink(), coach: LiveCoachCalls.emulators(),
-            reach: NetworkReach())
+            reach: NetworkReach(), workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
+            screenTime: ScreenTimeSource())
     }
 }
 

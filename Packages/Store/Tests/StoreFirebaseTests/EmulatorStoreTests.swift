@@ -103,7 +103,7 @@ private func collect<T: Sendable>(
     return box.snapshot
 }
 
-@Suite(.enabled(if: Emulators.enabled), .serialized, .timeLimit(.minutes(1))) struct EmulatorStore {
+@Suite(.enabled(if: Emulators.enabled), .serialized, .timeLimit(.minutes(3))) struct EmulatorStore {
     @Test func theRulesAcceptEveryWriteTheStoreMakes() async throws {
         try await Emulators.warmUp()
         let h = try Emulators.app("accept")

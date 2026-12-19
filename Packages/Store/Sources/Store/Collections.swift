@@ -5,17 +5,36 @@ public enum StoreCollection: String, CaseIterable, Sendable {
     case vices, activities, dayNotes, keys
     case urges, checkIns, moods, weighIns, trainingSessions
     case dayStates
+    case meals, trainingProfiles, coachState, coachThread
 
     /// Born sealed with nothing readable but owner, time and (urges) the habit: read as `SealedRecord`.
     public var bornSealed: Bool {
         switch self {
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates: true
+        case .meals, .trainingProfiles, .coachState, .coachThread: true
         case .vices, .activities, .dayNotes, .keys: false
         }
     }
 
     /// `Sealer.sealFile`'s envelope in `sealed`, not the field one.
-    public var fileEnvelope: Bool { self == .weighIns }
+    public var fileEnvelope: Bool { fileCap != nil }
+
+    /// The largest plaintext bucket the rules accept in a file envelope; nil for a field envelope.
+    public var fileCap: Int? {
+        switch self {
+        case .weighIns: 4096
+        case .meals, .coachThread: 16384
+        case .coachState: 262_144
+        default: nil
+        }
+    }
+
+    /// One document per person, under their uid.
+    public var perPerson: Bool { self == .trainingProfiles || self == .coachState || self == .keys }
+
+    /// Listened whole or by window for as long as the journal is open. The conversation is read in pages by its
+    /// own store instead.
+    public var listened: Bool { bornSealed && self != .coachThread }
 }
 
 /// What master's `firestore.rules` accept for one collection. The single source the writers, the table test and the
@@ -76,7 +95,18 @@ public enum CollectionTable {
             CollectionRule(
                 createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
                 updateAllowed: [], legacyContent: [], stamped: false, fieldEnvelope: true, ownedByField: true)
-        case .moods, .trainingSessions:
+        case .coachState:
+            // Written only through `Writes.coachState`: `rev` is 1 on create and rises by one on each update.
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt", "rev"],
+                createAllowed: ["sealed", "ownerID", "createdAt", "rev"],
+                updateAllowed: ["sealed", "rev"], legacyContent: [], stamped: false, fieldEnvelope: false,
+                ownedByField: true)
+        case .meals, .coachThread:
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: false, ownedByField: true)
+        case .moods, .trainingSessions, .trainingProfiles:
             CollectionRule(
                 createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
                 updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: true, ownedByField: true)

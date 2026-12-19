@@ -20,6 +20,8 @@ enum TrackArea: String, CaseIterable, Sendable {
 
 /// The session: who is signed in, whether their journal key is here, and the journal once it is open.
 @MainActor @Observable final class AppModel {
+    /// The one running session, outside every screen: a flow, a deep link or a notification never ends it.
+    let sessionHost = SessionHost()
     enum Phase: Equatable {
         case starting
         case signedOut
@@ -200,7 +202,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     private static func settled(_ model: JournalModel, _ feed: AccountFeed?) async {
         let deadline = ContinuousClock.now + launchPatience
         while ContinuousClock.now < deadline {
-            let recordsIn = StoreCollection.allCases.allSatisfy { !$0.bornSealed || model.records[$0] != nil }
+            let recordsIn = StoreCollection.allCases.allSatisfy { !$0.listened || model.records[$0] != nil }
             let accountIn = feed.map { $0.keyKnown && $0.refusedKnown } ?? true
             if recordsIn && accountIn { return }
             try? await Task.sleep(for: .milliseconds(50))
@@ -309,6 +311,9 @@ enum TrackArea: String, CaseIterable, Sendable {
         WaitingSends.attach(conversation, coach)
         KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
+        ThreadStore.attach(conversation, model)
+        ScreenTimeSealing.attach(model, services.screenTime)
+        sessionHost.attach(model, workouts: services.workouts, watch: services.watchWorkouts)
         services.crash.setEnabled(settings.isOn(.crashReports))
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed

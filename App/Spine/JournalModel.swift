@@ -67,6 +67,8 @@ struct Flash: Equatable {
     /// Whether one entry's amount is far above the habit's usual, for `entry.log`'s confirm. Set by whoever owns the
     /// usual single entry; until then nothing is far above.
     @ObservationIgnored var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool = { _, _ in false }
+    /// The `coachThread` messages of the last `windowDays` and their paging, for the stored conversation's owner.
+    func thread(from: Date) -> AsyncStream<Snapshot<SealedRecord>> { source.records(.coachThread, from: from) }
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
@@ -128,10 +130,10 @@ struct Flash: Equatable {
             })
         listen()
         let from = days.start(of: windowStart)
-        for collection in StoreCollection.allCases where collection.bornSealed {
+        for collection in StoreCollection.allCases where collection.listened {
             tasks.append(
                 Task { [weak self] in
-                    for await snapshot in source.records(collection, from: from) {
+                    for await snapshot in source.records(collection, from: collection.perPerson ? .distantPast : from) {
                         guard let self else { return }
                         self.records[collection] = snapshot.rows
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
@@ -142,7 +144,7 @@ struct Flash: Equatable {
 
     /// Returns once every born-sealed collection has reported once. Screens never wait on it; seeds and tests do.
     func recordsLoaded() async {
-        for collection in StoreCollection.allCases where collection.bornSealed && records[collection] == nil {
+        for collection in StoreCollection.allCases where collection.listened && records[collection] == nil {
             await withCheckedContinuation { recordWaiters[collection, default: []].append($0) }
         }
     }
@@ -230,7 +232,7 @@ struct Flash: Equatable {
         StatusLine.make(
             habits: habits.map(NeedsHabit.init(habit:)),
             days: JournalDays(dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:))),
-            sessionDoneToday: false, next: nil, now: clock())
+            sessionDoneToday: TrainingNeeds.doneToday(self), next: TrainingNeeds.next(self), now: clock())
     }
 
     /// Back to today, as the bar's Today does.
@@ -312,7 +314,7 @@ struct Flash: Equatable {
         }
         let input = NeedsInput(
             habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)), cleanDays: cleanDays,
-            checkIns: checkIns,
+            sessions: TrainingNeeds.sessions(self), checkIns: checkIns,
             urges: urges.map {
                 UrgeFact(
                     id: $0.id, at: $0.createdAt.date, followUpAccepted: urgeFollowUps.contains($0.id),
@@ -328,7 +330,9 @@ struct Flash: Equatable {
     ]
 
     /// The walk-through's pages, in the engine's order.
-    var walkThrough: [Need] { needs.walkThrough.filter { Self.builtKinds.contains($0.kind) } }
+    var walkThrough: [Need] {
+        needs.walkThrough.filter { Self.builtKinds.contains($0.kind) || TrainingNeeds.builtKinds.contains($0.kind) }
+    }
 
     /// Whether this launch opens in the walk-through, not the conversation.
     var opensInWalkThrough: Bool { !walkThrough.isEmpty && needs.opensAtLaunch(state: needState, now: clock()) }

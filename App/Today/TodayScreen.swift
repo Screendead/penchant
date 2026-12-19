@@ -27,6 +27,8 @@ struct TodayScreen: View {
                     } else {
                         rows
                     }
+                    if journal.chosen.contains(.food) { TodayProteinLine() }
+                    if journal.chosen.contains(.training) { TodaySessionCard() }
                 }
                 .padding(.horizontal, Self.margin)
                 .changes(on: journal.day)

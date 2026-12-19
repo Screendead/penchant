@@ -14,6 +14,11 @@ struct BlockView: View {
 
     var body: some View {
         switch block.kind {
+        case .meal(let id): MealCard(mealID: id)
+        case .aim: AimCard()
+        case .planPreview(let weekStart): PlanPreviewCard(weekStart: weekStart)
+        case .sessionPreview(let ref): SessionPreviewCard(ref: ref)
+        case .progress: ProgressCard()
         case .text(let words):
             TranscriptLine(words, role: .coach)
         case .receipt(let words, let undo, let refused):

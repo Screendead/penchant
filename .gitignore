@@ -45,3 +45,4 @@ DerivedData/
 penchant-debug-*.json
 *.debug.json
 functions/.env.local
+/ScreenTime/Info.plist

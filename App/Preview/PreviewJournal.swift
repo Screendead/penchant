@@ -55,6 +55,20 @@ actor PreviewStore: Journal {
         publish()
     }
 
+    func coachState() async throws -> CoachStateCopy? {
+        guard let (id, fields) = docs[.coachState]?.first else { return nil }
+        let document = StoredDocument(id: id, data: fields)
+        guard let envelope = document["sealed"]?.bytes, case .int(let rev)? = document["rev"],
+            let plaintext = try? sealer.openFile(envelope, context: SealContext.document("coachState", id))
+        else { return nil }
+        return CoachStateCopy(plaintext: plaintext, rev: rev)
+    }
+
+    func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        guard try await coachState()?.rev == rev else { throw CoachStateWriteError.stale }
+        try await apply(write, action: action)
+    }
+
     private func opened(_ d: StoredDocument, _ c: StoreCollection) -> JSONObject? {
         DocumentContent.open(d, collection: c.rawValue, sealer: sealer)
     }
@@ -306,7 +320,12 @@ enum PreviewJournal {
         case needsDue
         /// `threeHabits`, with today's mood, urge, weight, workout and note, and yesterday saved as clean.
         case fullDay
+        /// `threeHabits`, with a training profile (three mornings a week, entered at programme week 5) and a
+        /// breakfast logged: Training and Food are both in the bar.
+        case switchBuild
     }
+
+    static var today: DayKey { DayModel(timeZone: timeZone).day(containing: now) }
 
     /// The check-in the `needsDue` seed has open.
     static let checkInPromptID = "preview-check-in"
@@ -378,6 +397,11 @@ enum PreviewJournal {
                 ctx: ctx, confirmed: true)
             _ = try? await runner.run(DayNoteSet.self, .init(day: ctx.today.text, text: "Slept badly, early start."), ctx: ctx)
             _ = try? await runner.run(DayMarkClean.self, .init(day: ctx.today.adding(days: -1).text, habitIds: [ids["Coffee"] ?? ""]), ctx: ctx)
+        }
+        if seed == .switchBuild {
+            for write in SwitchSeed.writes(uid: uid, day: today, now: now, sealer: sealer) {
+                try? await store.apply(write, action: "seed")
+            }
         }
         let model = JournalModel(
             source: PreviewSource(uid: uid, store: store), clock: { now }, timeZone: timeZone, locale: locale)

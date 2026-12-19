@@ -108,6 +108,16 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case note(NoteRef)
         /// The one follow-up question about a note.
         case question(FollowUp)
+        /// A logged meal: its items, energy and protein, and Edit.
+        case meal(id: String)
+        /// The protein aim, with Why.
+        case aim
+        /// The week starting on `weekStart` as the plan page shows it.
+        case planPreview(weekStart: DayKey)
+        /// One session before it starts, with Start. `ref` is a `SessionRef`'s text.
+        case sessionPreview(ref: String)
+        /// Week streaks, medals and owed sessions.
+        case progress
     }
 
     let id: String

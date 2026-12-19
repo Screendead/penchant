@@ -46,6 +46,7 @@ extension View {
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
         environment(app).environment(app.navigator).environment(journal).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
+            .environment(app.sessionHost)
             .services(app.services)
     }
 }
@@ -65,6 +66,8 @@ struct Shell: View {
                 switch navigator.place {
                 case .coach: ConversationScreen()
                 case .today: TodayScreen()
+                case .training: TrainingScreen()
+                case .food: FoodScreen()
                 }
             }
             .skinTransition(.placeSwitched, on: navigator.place)
@@ -108,6 +111,9 @@ struct Shell: View {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
         case .replyReady: navigator.show(.coach)
+        case .sessionDue: navigator.start(.sessionPreview(ref: tap.id), from: tap)
+        case .sessionStep: navigator.start(.player, from: tap)
+        case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
         case .stillThere:
             guard let outcome = tap.outcome, let urge = journal.urge(tap.id),
                 await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier)
@@ -132,7 +138,7 @@ extension View {
     }
 }
 
-/// The bar: Coach, Today, and the Log button. History joins at M5.
+/// The bar: Coach, Today, Training and Food for people who chose them, and the Log button. History joins at M5.
 struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
@@ -140,9 +146,14 @@ struct AppBar: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        HStack(spacing: Space.l) {
+        let crowded = journal.chosen.count > 0
+        return HStack(spacing: crowded ? Space.s : Space.l) {
             place("Coach", .coach, index: 0) { navigator.show(.coach) }
             place("Today", .today, index: 1) { app.home() }
+            if journal.chosen.contains(.training) { place("Training", .training, index: 2) { navigator.show(.training) } }
+            if journal.chosen.contains(.food) {
+                place("Food", .food, index: journal.chosen.contains(.training) ? 3 : 2) { navigator.show(.food) }
+            }
             Spacer()
             LogButton { navigator.start(.log(day: journal.day)) }
         }
@@ -152,6 +163,8 @@ struct AppBar: View {
         .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
         .skinned(.bar)
+        // Three or four names do not fit at the accessibility sizes; like the system's tab bar, the bar stops growing.
+        .dynamicTypeSize(...(crowded ? DynamicTypeSize.xxLarge : DynamicTypeSize.accessibility5))
     }
 
     private func place(_ name: String, _ place: Place, index: Int, action: @escaping () -> Void) -> some View {
@@ -174,7 +187,7 @@ struct AppBar: View {
         .layoutPriority(1)
         .accessibilityLabel(name)
         .accessibilityAddTraits(here ? .isSelected : [])
-        .accessibilityIdentifier(place == .coach ? "bar.coach" : "bar.today")
+        .accessibilityIdentifier("bar.\(place.rawValue)")
     }
 }
 
@@ -219,6 +232,15 @@ extension Route {
         case .settingsLeaves: WhatLeavesScreen()
         case .settingsData: DataSettingsScreen()
         case .settingsAbout: AboutSettingsScreen()
+        case .settingsScreenTime: ScreenTimeSettingsScreen()
+        case .trainingPlan: PlanScreen()
+        case .trainingProgress: ProgressScreen()
+        case .trainingSettings: TrainingSettingsScreen()
+        case .trainingAbout: AboutYouScreen()
+        case .sessionLog(let id): SessionLogScreen(logID: id)
+        case .foodDay(let day): FoodDayScreen(day: day)
+        case .foods: FoodsScreen()
+        case .nutritionGoals: NutritionGoalsScreen()
         }
     }
 }
@@ -246,6 +268,17 @@ extension FlowRoute {
         case .restore: RestoreFlow()
         case .consent: ConsentFlow()
         case .tagTidy: TagTidyFlow()
+        case .meal(let day): MealFlow(day: day)
+        case .mealEdit(let id): MealFlow(editing: id)
+        case .foodEdit(let id): FoodEditFlow(foodID: id)
+        case .foodAnswers: FoodAnswersFlow()
+        case .trainingSetup: TrainingSetupFlow()
+        case .startWeek: StartWeekFlow()
+        case .sessionPreview(let ref): SessionPreviewFlow(ref: ref)
+        case .player: PlayerScreen()
+        case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID)
+        case .morningCheck(let logID): MorningCheckFlow(logID: logID)
+        case .screenTimeSetup: ScreenTimeSetupFlow()
         }
     }
 }
@@ -263,7 +296,10 @@ extension Need {
         case .verifyEmail: VerifyEmailPage(need: self, done: done)
         case .saveRecoveryKey: SaveRecoveryKeyPage(need: self, done: done)
         case .saveBackup: SaveBackupPage(need: self, done: done)
-        case .nextMorningCheck, .sessionFeedback, .todaysSession, .tonight, .weighIn, .guessThisWeek:
+        case .todaysSession: TodaysSessionPage(need: self, done: done)
+        case .sessionFeedback: SessionFeedbackFlow(logID: id.subject ?? "", done: done)
+        case .nextMorningCheck: MorningCheckFlow(logID: id.subject ?? "", done: done)
+        case .tonight, .weighIn, .guessThisWeek:
             Stub(name: title, close: done)
         }
     }
