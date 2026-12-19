@@ -33,7 +33,13 @@ struct WorkingRow: View {
         .onChange(of: turn.stages.count) { announce() }
     }
 
-    private var lines: [String] { turn.stages.isEmpty ? [WorkingWords.line(.routing)] : turn.stages.map(WorkingWords.line) }
+    private var lines: [String] {
+        guard !turn.stages.isEmpty else { return [WorkingWords.line(.routing)] }
+        return turn.stages.indices.map { i in
+            let detail = i < turn.details.count ? turn.details[i] : nil
+            return detail.flatMap { $0.isEmpty ? nil : $0 } ?? WorkingWords.line(turn.stages[i])
+        }
+    }
 
     private func announce() {
         let now = journal.clock()
