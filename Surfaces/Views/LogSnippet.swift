@@ -8,6 +8,14 @@ struct LogSnippet: View {
     let outcome: SurfaceOutcome
     let theme: Theme
 
+    var body: some View { Card(outcome: outcome).dressed(theme) }
+}
+
+/// Paints its own surface: Siri's backdrop is the system's, which a dark theme's ink cannot stand on.
+private struct Card: View {
+    let outcome: SurfaceOutcome
+    @Environment(\.look) private var look
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text(outcome.words)
@@ -22,6 +30,7 @@ struct LogSnippet: View {
             }
         }
         .padding(Space.l)
-        .dressed(theme)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(look.palette.surface.color)
     }
 }

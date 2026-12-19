@@ -16,7 +16,7 @@ enum IntentRenders {
             RenderCase("intent-log-snippet-undone", size: size) { _ in
                 LogSnippet(outcome: SurfaceOutcome(result: .done, words: "Took back 1 glass of wine.", request: nil), theme: .paper)
             },
-            RenderCase("intent-log-snippet-confirm", size: size) { _ in
+            RenderCase("intent-log-snippet-confirm", size: CGSize(width: 364, height: 220)) { _ in
                 LogSnippet(
                     outcome: SurfaceOutcome(result: .needsConfirm, words: "12 glasses of wine is far more than usual.", request: nil),
                     theme: .paper)
