@@ -402,6 +402,52 @@ service cloud.firestore {
         && validSealedThread(request.resource.data.get('sealed', null));
     }
 
+    // The Swift app's Screen Time day, one per person per day, born sealed:
+    // which steps (15 to 180 minutes) were passed exist only inside the
+    // envelope, so the Swift app is their only guard. The frozen app never
+    // reads it. `createdAt` is the device clock. Only the envelope changes:
+    // steps are added as the day goes on.
+    match /screenDays/{dayID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
+    // The Swift app's own state, one per person under their uid, born sealed
+    // with the file envelope: the nutrition and training intake answers and
+    // the areas the person chose exist only inside it, so the Swift app is
+    // their only guard. The frozen app never reads it. A get by uid is allowed
+    // whether or not the document exists, so a transaction can create it; the
+    // ownerID half lets export and deletion list it by query. `rev` rises by
+    // exactly one on each write, so a write from a stale copy fails rather
+    // than overwrite another device's.
+    match /appState/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || resource.data.ownerID == request.auth.uid);
+      allow delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt', 'rev'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt', 'rev'])
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.rev == 1
+        && validSealedLarge(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed', 'rev'])
+        && request.resource.data.rev is int
+        && request.resource.data.rev == resource.data.rev + 1
+        && validSealedLarge(request.resource.data.get('sealed', null));
+    }
+
     // One per person under their uid. `consent` is plaintext because coachTurn
     // reads it with the Admin SDK before it can open anything, and refuses a
     // request naming an area it does not tick; the area names must match

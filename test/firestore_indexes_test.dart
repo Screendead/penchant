@@ -54,6 +54,11 @@ final List<QueryShape> _swiftQueries = <QueryShape>[
     filters: <Filter>[_eq('ownerID')],
     orders: <Order>[_desc('createdAt')],
   ),
+  _shape(
+    collection: 'screenDays',
+    filters: <Filter>[_eq('ownerID')],
+    orders: <Order>[_desc('createdAt')],
+  ),
 ];
 
 void main() {
