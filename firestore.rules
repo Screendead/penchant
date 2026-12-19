@@ -218,6 +218,28 @@ service cloud.firestore {
         && validSealed(request.resource.data.get('sealed', null));
     }
 
+    // A saved clean day, one per person per day, born sealed: which habits
+    // had nothing and how it was saved exist only inside the envelope, so the
+    // Swift app's DayState is their only guard. `day` stays plaintext so the
+    // id can be checked, as a day note's. Read by an ownerID listener, never
+    // stamped: no delta read covers it. Only the envelope ever changes.
+    match /dayStates/{stateID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'day', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'day', 'createdAt'])
+        && request.resource.data.day is string
+        && request.resource.data.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && stateID == request.auth.uid + '_' + request.resource.data.day
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
     // An urge noted for a habit, born sealed: its strength, time zone and
     // outcome exist only inside the envelope, so lib/data/urge.dart is their
     // only guard. `createdAt` is the device clock, as an entry's is. Only the

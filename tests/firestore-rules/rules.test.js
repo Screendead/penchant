@@ -1565,6 +1565,172 @@ describe('dayNotes', () => {
   });
 });
 
+// data-sync-and-sealing.md section 8: a saved clean day, one per user per
+// local day under `{uid}_{day}`, born sealed. Which habits and how it was
+// saved live only inside the envelope; `day` is plaintext for the id check.
+// Never stamped: it is listened whole by ownerID, with no delta read.
+describe('dayStates', () => {
+  const DAY = '2026-11-15';
+  const aliceState = `dayStates/${ALICE}_${DAY}`;
+  const newDayState = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    day: DAY,
+    createdAt,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, `dayStates/${ALICE}_2026-11-14`), newDayState({ day: '2026-11-14' }));
+      await setDoc(doc(db, `dayStates/${BOB}_${DAY}`), newDayState({ ownerID: BOB }));
+    });
+  });
+
+  describe('create', () => {
+    it('allows the owner a sealed mark under its day\'s id, with a device or server time', async () => {
+      await assertSucceeds(setDoc(doc(asAlice(), aliceState), newDayState()));
+      await assertSucceeds(
+        setDoc(doc(asAlice(), `dayStates/${ALICE}_2026-11-16`), newDayState({ day: '2026-11-16', createdAt: serverTimestamp() })),
+      );
+    });
+
+    it('denies a mark under another id, another day\'s or another user\'s', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, 'dayStates/random'), newDayState()));
+      await assertFails(setDoc(doc(db, `dayStates/${ALICE}_2026-11-16`), newDayState()));
+      await assertFails(setDoc(doc(db, `dayStates/${BOB}_2026-11-16`), newDayState({ day: '2026-11-16' })));
+      await assertFails(setDoc(doc(db, `dayStates/${ALICE}${DAY}`), newDayState()));
+      await assertFails(addDoc(collection(db, 'dayStates'), newDayState()));
+    });
+
+    it('denies a mark owned by someone else, or written signed out', async () => {
+      await assertFails(
+        setDoc(doc(asAlice(), `dayStates/${BOB}_2026-11-16`), newDayState({ ownerID: BOB, day: '2026-11-16' })),
+      );
+      await assertFails(setDoc(doc(asGuest(), aliceState), newDayState()));
+    });
+
+    it('denies a mark without its envelope, or with content beside it', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, aliceState), without(newDayState(), 'sealed')));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ clean: ['h-gum'] })));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ clean: 'all' })));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ via: 'need' })));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ v: 1 })));
+      await assertFails(
+        setDoc(doc(db, aliceState), { ...without(newDayState(), 'sealed'), v: 1, clean: 'all', via: 'need' }),
+      );
+    });
+
+    it('denies a missing or extra field, an update stamp among them', async () => {
+      const db = asAlice();
+      for (const key of ['ownerID', 'day', 'createdAt']) {
+        await assertFails(setDoc(doc(db, aliceState), without(newDayState(), key)));
+      }
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ updatedAt: serverTimestamp() })));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ viceID: 'h-gum' })));
+    });
+
+    it('denies a mistyped or malformed field', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ createdAt: '2026-11-15' })));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ sealed: 'not bytes' })));
+      for (const day of ['2026-11-5', '15/11/2026', '2026-11-15T00:00', '']) {
+        await assertFails(setDoc(doc(db, `dayStates/${ALICE}_${day}`), newDayState({ day })));
+      }
+    });
+
+    it('bounds the envelope as the other collections do', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ sealed: bytesOf(29) })));
+      await assertFails(setDoc(doc(db, aliceState), newDayState({ sealed: bytesOf(4126) })));
+      await assertSucceeds(setDoc(doc(db, aliceState), newDayState({ sealed: bytesOf(4125) })));
+    });
+  });
+
+  describe('read', () => {
+    it('lets the owner listen to their marks by ownerID', async () => {
+      const snapshot = await assertSucceeds(
+        getDocs(query(collection(asAlice(), 'dayStates'), where('ownerID', '==', ALICE))),
+      );
+      assert.deepEqual(snapshot.docs.map((d) => d.id), [`${ALICE}_2026-11-14`]);
+      await assertSucceeds(getDoc(doc(asAlice(), `dayStates/${ALICE}_2026-11-14`)));
+    });
+
+    it('denies reading another user\'s mark, a missing one, or listing them all', async () => {
+      await assertFails(getDoc(doc(asAlice(), `dayStates/${BOB}_${DAY}`)));
+      await assertFails(getDoc(doc(asGuest(), `dayStates/${ALICE}_2026-11-14`)));
+      await assertFails(getDoc(doc(asAlice(), aliceState)));
+      await assertFails(getDocs(collection(asAlice(), 'dayStates')));
+      await assertFails(getDocs(query(collection(asAlice(), 'dayStates'), where('ownerID', '==', BOB))));
+      await assertFails(getDocs(query(collection(asGuest(), 'dayStates'), where('ownerID', '==', ALICE))));
+    });
+  });
+
+  describe('update', () => {
+    const existing = `dayStates/${ALICE}_2026-11-14`;
+
+    it('lets the owner replace the envelope', async () => {
+      await assertSucceeds(updateDoc(doc(asAlice(), existing), { sealed: bytesOf(29 + 256, 2) }));
+    });
+
+    it('denies an update stamp, alone or beside the envelope', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, existing), { sealed: envelope, updatedAt: serverTimestamp() }));
+      await assertFails(updateDoc(doc(db, existing), { updatedAt: serverTimestamp() }));
+    });
+
+    it('denies changing the owner, day or creation time', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, existing), { ownerID: BOB }));
+      await assertFails(updateDoc(doc(db, existing), { day: DAY }));
+      await assertFails(updateDoc(doc(db, existing), { createdAt: serverTimestamp() }));
+      // A whole new mark over the old one is an update that moves createdAt.
+      await assertFails(
+        setDoc(doc(db, existing), newDayState({ day: '2026-11-14', createdAt: Timestamp.fromDate(new Date()) })),
+      );
+    });
+
+    it('denies plaintext content, removing the envelope, or an envelope out of bounds', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, existing), { clean: ['h-gum'] }));
+      await assertFails(updateDoc(doc(db, existing), { via: 'need' }));
+      await assertFails(updateDoc(doc(db, existing), { sealed: deleteField() }));
+      await assertFails(updateDoc(doc(db, existing), { sealed: bytesOf(29) }));
+      await assertFails(updateDoc(doc(db, existing), { sealed: bytesOf(4126) }));
+      await assertFails(updateDoc(doc(db, existing), { sealed: 'not bytes' }));
+    });
+
+    it('denies changing another user\'s mark', async () => {
+      await assertFails(updateDoc(doc(asAlice(), `dayStates/${BOB}_${DAY}`), { sealed: envelope }));
+      await assertFails(updateDoc(doc(asBob(), existing), { sealed: envelope }));
+      await assertFails(updateDoc(doc(asGuest(), existing), { sealed: envelope }));
+    });
+  });
+
+  describe('delete', () => {
+    it('lets the owner delete their mark (Undo), and nobody else', async () => {
+      await assertFails(deleteDoc(doc(asBob(), `dayStates/${ALICE}_2026-11-14`)));
+      await assertFails(deleteDoc(doc(asGuest(), `dayStates/${ALICE}_2026-11-14`)));
+      await assertFails(deleteDoc(doc(asAlice(), `dayStates/${BOB}_${DAY}`)));
+      await assertSucceeds(deleteDoc(doc(asAlice(), `dayStates/${ALICE}_2026-11-14`)));
+    });
+
+    it('allows the account deletion sweep over the owner\'s marks', async () => {
+      const db = asAlice();
+      const snapshot = await assertSucceeds(
+        getDocs(query(collection(db, 'dayStates'), where('ownerID', '==', ALICE), limit(500))),
+      );
+      const batch = writeBatch(db);
+      snapshot.docs.forEach((d) => batch.delete(d.ref));
+      await assertSucceeds(batch.commit());
+      assert.equal((await getDocs(query(collection(db, 'dayStates'), where('ownerID', '==', ALICE)))).size, 0);
+    });
+  });
+});
+
 // lib/data/urge.dart: an urge noted for a habit, born sealed. Strength and
 // outcome live only inside the envelope; only the envelope ever changes.
 describe('urges', () => {
