@@ -1,14 +1,27 @@
 import CoachPhone
 import Foundation
 
-// Owner 4. The phone's side of routing: name the ability when the entry already knows it, so the server's router
-// is skipped; say which areas a request cannot be answered without.
+// Owner 4. The phone's side of routing (`coach-brain.md` 5.1): name the ability when the entry already knows it, so
+// the server's router is skipped; say which areas a request cannot be answered without. Anything else goes to the
+// server's router with no parts, since nothing of the journal may reach it.
 
 @MainActor struct CoachRouter: CoachRouting {
     func plan(_ ask: CoachAsk, ability: Ability?, context: PhoneTierContext) -> RoutePlan {
-        if let ability { return RoutePlan(ability: ability) }
+        if let ability = ability ?? Self.named(by: ask.trigger) {
+            return RoutePlan(ability: ability, needs: ability == .log ? [.habits] : [])
+        }
         // Logging with leftovers: the parser read part of it, so the words are entries.
         if let hint = ask.hint, !hint.read.isEmpty { return RoutePlan(ability: .log, needs: [.habits]) }
         return RoutePlan(ability: nil)
+    }
+
+    /// A background trigger always names its ability.
+    static func named(by trigger: Trigger) -> Ability? {
+        switch trigger {
+        case .note, .olderNotes: .notes
+        case .tidyTags: .tags
+        case .habitNames: .names
+        case .message, .retry, .notWhatIMeant: nil
+        }
     }
 }
