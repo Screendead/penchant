@@ -114,8 +114,8 @@ function validRequest(raw) {
   const toolResults = d.toolResults.map(validToolResult);
   if (toolResults.some((t) => t == null)) return null;
   if (JSON.stringify([d.parts, toolResults, card.hint]).length > MAX_PAYLOAD_CHARS) return null;
-  // A later round continues a turn the server already routed.
-  if (d.round > 0 && (d.ability === null || d.carry === null || toolResults.length === 0)) return null;
+  // A later round continues a turn the server already routed; with no ability named, the carry's is used.
+  if (d.round > 0 && (d.carry === null || toolResults.length === 0)) return null;
   if (d.round === 0 && (d.carry !== null || toolResults.length > 0)) return null;
   if (d.trigger === 'habitNames' && d.ability !== null && d.ability !== 'names') return null;
   if ((d.ability === 'names' || d.trigger === 'habitNames') && !validHabitPart(d.parts)) return null;

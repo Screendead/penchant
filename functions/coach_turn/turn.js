@@ -7,7 +7,7 @@ const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
 const { NEEDS_AREAS, ROUTER, SPECIALISTS, logSpec, settingValue } = require('./abilities.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -60,6 +60,18 @@ function numeralsFromSent(text, sent) {
 }
 
 const encodeCarry = (c) => Buffer.from(JSON.stringify(c), 'utf8').toString('base64');
+// The phone's refusal codes for run_queries, whole call or per query: codes and counts only.
+function countQueries(stats, toolResults) {
+  for (const t of toolResults) {
+    if (t.tool !== 'run_queries') continue;
+    const each = Array.isArray(t.output?.results) ? t.output.results : [];
+    const codes = t.refused ? [t.refused] : each.filter((r) => r && r.refused).map((r) => r.refused);
+    stats.queriesRun = (stats.queriesRun ?? 0) + each.length;
+    stats.queriesRefused = (stats.queriesRefused ?? 0) + codes.length;
+    if (codes.length > 0 && stats.queryRefusal === undefined) stats.queryRefusal = String(codes[0]);
+  }
+}
+
 function decodeCarry(s) {
   try {
     const c = JSON.parse(Buffer.from(s, 'base64').toString('utf8'));
@@ -249,6 +261,7 @@ async function runTools(ctx, req, ability, short) {
     const pending = last.role === 'assistant' ? last.content.filter((b) => b && b.type === 'tool_use') : [];
     if (pending.length === 0) return { reason: 'invalid' };
     const results = new Map(req.toolResults.map((t) => [t.id, t]));
+    countQueries(ctx.stats, req.toolResults);
     messages.push({
       role: 'user',
       content: pending.map((call) => {
@@ -282,6 +295,7 @@ async function runTools(ctx, req, ability, short) {
         return {
           need: {
             type: 'need',
+            ability,
             tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.input })),
             carry: encodeCarry({ a: ability, s: short, n: req.round + 1, m: messages }),
           },
@@ -471,6 +485,11 @@ async function coachTurn(request, response, deps) {
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
   req = validRequest(request.data);
+  // A phone that predates the need event's ability sends none on later rounds; the carry names it.
+  if (req != null && req.round > 0 && req.ability === null) {
+    const a = decodeCarry(req.carry)?.a;
+    req = ABILITIES.includes(a) ? { ...req, ability: a } : null;
+  }
   if (req == null) return done('invalid');
   if (!req.caps.includes(CAPS_FAMILY)) return done('needsUpdate');
   if (ctx.client == null) return done('noKey');
