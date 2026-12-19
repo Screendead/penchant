@@ -691,7 +691,12 @@ public struct WordsParser: Sendable {
             for d in drafts {
                 if !d.unknown.isEmpty {
                     hint.reason = .unknownHabit
-                    hint.addHabit = d.unknown.joined(separator: " ").lowercased()
+                    // One habit to add per card; any other unknown words stay named as unread.
+                    if hint.addHabit == nil {
+                        hint.addHabit = d.unknown.joined(separator: " ").lowercased()
+                    } else {
+                        hint.unread += [d.amountWords] + d.unknown
+                    }
                     continue
                 }
                 let ids = d.habitIds ?? []
