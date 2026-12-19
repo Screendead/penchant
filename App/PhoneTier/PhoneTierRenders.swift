@@ -6,10 +6,12 @@ enum PhoneTierRenders {
         [
             review("phone-review-zoe", "had 2 coffees this morning and like 3 cigs, plus maybe an hour on tiktok"),
             review("phone-review-earlier", "2 glasses of wine last night"),
-            review("phone-review-mood", "two coffees and a 7 for mood"),
+            thread("phone-demo", "two coffees and a 7 for mood"),
             thread("phone-coffees", "had two coffees"),
+            thread("phone-feeling", "feeling anxious, 3 cigs"),
             thread("phone-unknown", "plan dinners for the week"),
-            thread("phone-setting", "turn off check-ins"),
+            thread("phone-setting", "check in with me twice a day"),
+            thread("phone-reminders", "turn off all reminders"),
             thread("phone-guide", "how do I add a habit?"),
         ]
     }
