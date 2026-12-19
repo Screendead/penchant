@@ -762,6 +762,41 @@
         "additionalProperties": false
       }
     },
+    "note.followUp": {
+      "policy": "now",
+      "refusals": ["gone","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "question": {
+            "type": "string",
+            "x-maxUtf16": 140,
+            "x-refusal": "long"
+          },
+          "quote": {
+            "type": "string",
+            "x-maxUtf16": 120,
+            "x-refusal": "long"
+          },
+          "answer": {
+            "type": "string",
+            "x-maxUtf16": 500,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["question","quote","answer"],
+        "additionalProperties": false
+      }
+    },
     "session.logWithoutPlayer": {
       "policy": "confirm",
       "refusals": ["amount","future","shape"],

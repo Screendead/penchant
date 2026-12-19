@@ -9,6 +9,7 @@ const { NEEDS_AREAS, ROUTER, SPECIALISTS, logSpec, settingValue } = require('./a
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
 const { AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
+const { chartSpec } = require('./chart.js');
 
 const MAX_TEXT = 1500;
 const MAX_BLOCKS = 12;
@@ -333,10 +334,16 @@ async function runTools(ctx, req, ability, short) {
         }
         if (c.name === 'show_result') {
           const kind = ['table', 'stat', 'chart'].includes(c.input?.as) ? c.input.as : 'table';
-          if (!req.caps.includes(`block.${kind}`) || typeof c.input?.query !== 'string') {
-            return refuse('needs_update: this app cannot show that');
+          if (!req.caps.includes(`block.${kind}`)) return refuse('needs_update: this app cannot show that');
+          const alt = plainText(c.input?.alt || '').slice(0, 200);
+          if (kind === 'chart' && c.input?.spec !== undefined) {
+            const spec = chartSpec(c.input.spec, req.card);
+            if (spec == null) return refuse('invalid: not a chart spec this app draws');
+            blocks.push({ type: kind, id, alt, spec });
+            return res('shown');
           }
-          const block = { type: kind, id, alt: plainText(c.input.alt || '').slice(0, 200), query: c.input.query };
+          if (typeof c.input?.query !== 'string') return refuse('invalid: name a query');
+          const block = { type: kind, id, alt, query: c.input.query };
           if (kind === 'table') {
             block.maxRows = 20;
             const columns = Array.isArray(c.input.columns) ? c.input.columns : [];

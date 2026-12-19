@@ -384,6 +384,30 @@ test('ask: at most three queries reach the phone; stat, columns and escalate', a
   assert.match(SPECIALISTS.ask.system.join('\n'), /entries\(id, habit, at/);
 });
 
+test('ask: a chart spec reaches the phone in its own shape; a snapshot is refused', async () => {
+  const caps = ['coach1', 'block.chart'];
+  const habits = [{ n: 2, name: 'Wine', unit: 'glass', archived: false }];
+  const reqData = data({ ability: 'ask', caps });
+  reqData.card.habits = habits;
+  const r = await run({
+    reqData,
+    replies: [
+      { stop_reason: 'tool_use', content: [
+        { type: 'tool_use', id: 'c1', name: 'show_result', input: { as: 'chart', alt: 'Wine this month', spec: { series: [{ habit: 2 }], range: 'this month', compare: 'previous' } } },
+        { type: 'tool_use', id: 'c2', name: 'show_result', input: { as: 'chart', alt: 'Wine', spec: { series: [{ habit: 2 }], snapshot: { figure: '', values: [], at: 1 } } } },
+        { type: 'tool_use', id: 'c3', name: 'show_result', input: { as: 'chart', alt: 'Wine' } },
+      ] },
+      text('Here it is.'),
+    ],
+  });
+  assert.deepEqual(r.result.done.reply.blocks, [{
+    type: 'chart', id: 'b1', alt: 'Wine this month',
+    spec: { series: [{ habit: '2', measure: 'count' }], range: 'this month', view: 'line', compare: 'previous' },
+  }]);
+  const results = r.client.requests[1].messages.at(-1).content;
+  assert.deepEqual(results.map((x) => x.is_error === true), [false, true, true]);
+});
+
 test('tags: labels are Notes; tags.merge names its target as to', async () => {
   const reqData = data({ ability: 'tags', trigger: 'tidyTags', text: undefined, parts: { labels: ['stressed', 'stress', 'tired'] } });
   const r = await run({ reqData, replies: [json({ suggestions: [{ from: ['stressed', 'stress'], path: '', label: 'stress' }, { from: ['tired'], path: 'body/tired', label: '' }] })] });

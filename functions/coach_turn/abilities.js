@@ -182,8 +182,12 @@ const SHOW_RESULT = {
   name: 'show_result',
   description:
     'Show a query\'s rows under the reply. table: up to 20 rows, columns optionally renamed in order. stat: the ' +
-    'first cell of the first row, with label after it ("cups this week"). chart: the rows drawn as a chart. The ' +
-    'phone draws every figure; alt is a plain sentence without numbers for when it cannot.',
+    'first cell of the first row, with label after it ("cups this week"). chart: the rows drawn as a chart, or ' +
+    'instead of query a spec the phone fills from its own figures: series [{habit: its number in the card} | ' +
+    '{category: name} | {mood: true} | {weight: true}, each with measure count, units or spend], range "30d", ' +
+    '"12w", "6m", "1y", "this week", "this month", "this year" or "all", view line, hours or weekdays, compare a ' +
+    'series or "previous" for the span before, line true for the habit\'s own line. The phone draws every figure; ' +
+    'alt is a plain sentence without numbers for when it cannot.',
   input_schema: {
     type: 'object',
     properties: {
@@ -192,8 +196,9 @@ const SHOW_RESULT = {
       alt: { type: 'string' },
       label: { type: 'string' },
       columns: { type: 'array', items: { type: 'string' } },
+      spec: { type: 'object' },
     },
-    required: ['query', 'as', 'alt'],
+    required: ['as', 'alt'],
     additionalProperties: false,
   },
 };

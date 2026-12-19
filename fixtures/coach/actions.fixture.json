@@ -863,6 +863,126 @@
       "expect": "too_many_tags"
     },
     {
+      "name": "answer a follow-up on an entry",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-1",
+        "question": "What made the meeting hard?",
+        "quote": "After the meeting",
+        "answer": "The deadline moved again."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "answer a follow-up on a day's note",
+      "tool": "note.followUp",
+      "input": {
+        "day": "2026-12-17",
+        "question": "Long how?",
+        "quote": "",
+        "answer": "Up at five."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a follow-up on a day with no note",
+      "tool": "note.followUp",
+      "input": {
+        "day": "2026-12-10",
+        "question": "Long how?",
+        "quote": "",
+        "answer": "Up at five."
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a follow-up on an entry that is gone",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-missing",
+        "question": "Why?",
+        "quote": "",
+        "answer": "Tired."
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a follow-up naming an entry and a day",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-1",
+        "day": "2026-12-17",
+        "question": "Why?",
+        "quote": "",
+        "answer": "Tired."
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a follow-up naming neither",
+      "tool": "note.followUp",
+      "input": {
+        "question": "Why?",
+        "quote": "",
+        "answer": "Tired."
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a blank follow-up answer",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-1",
+        "question": "Why?",
+        "quote": "",
+        "answer": "   "
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "an empty follow-up answer",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-1",
+        "question": "Why?",
+        "quote": "",
+        "answer": ""
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a 501-unit follow-up answer",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-1",
+        "question": "Why?",
+        "quote": "",
+        "answer": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "a 141-unit follow-up question",
+      "tool": "note.followUp",
+      "input": {
+        "entryId": "e-1",
+        "question": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "quote": "",
+        "answer": "Tired."
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
       "name": "undo an unknown token",
       "tool": "undo",
       "input": {
