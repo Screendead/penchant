@@ -1,7 +1,122 @@
+import Actions
+import Kit
 import SwiftUI
 
+/// The conversation as the prototype's `#coach` routes show it, then every block kind the phone draws.
 enum CoachRenders {
     @MainActor static var cases: [RenderCase] {
-        [RenderCase("coach") { _ in ConversationScreen() }]
+        [
+            RenderCase("coach-empty") { _ in Shell() },
+            RenderCase("coach-needs", seed: .needsDue) { _ in Shell() },
+            RenderCase("coach-coffees") { journal in
+                Seeded([
+                    .person("had two coffees"),
+                    .coach(
+                        .text("Logged."),
+                        .receipt(words: "Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups", undo: "seed", refused: false)),
+                ]) { Shell() }
+            },
+            RenderCase("coach-saved") { journal in
+                Seeded([
+                    .person("turn off check-ins"),
+                    .coach(
+                        .confirm(
+                            SettingProposal(
+                                key: .checkInPace, value: .name(CheckInPace.off.rawValue), line: "Check-ins: once a day → off"))),
+                    .person("had a glass of wine"),
+                    .coach(
+                        .text("Saved."),
+                        .receipt(words: "Wine · 1 glass · \(clock(journal))\nToday: 0 → 1 glass", undo: "seed", refused: false),
+                        .link(label: "Wine", target: habitTarget(journal, 1), button: false)),
+                ]) { Shell() }
+            },
+            RenderCase("coach-unknown") { _ in
+                Seeded([
+                    .person("plan dinners for the week"),
+                    .coach(.notice("Meal plans aren't on this iPhone yet."), .replies(["what's next today?", "had a coffee"])),
+                ]) { Shell() }
+            },
+            RenderCase("coach-why") { journal in
+                Seeded([
+                    .person("how many vapes today?"),
+                    .coach(
+                        .stat("3 vapes today\nUsually 4 by now."),
+                        .link(label: "Open Vape", target: habitTarget(journal, 2), button: true)),
+                ]) { Shell() }
+            },
+            RenderCase("coach-blocks-a") { journal in
+                Seeded([
+                    .person("two coffees and a 7 for mood", spoken: true),
+                    .coach(.review(heard: "two coffees and a 7 for mood", items: reviewRows(journal))),
+                    .person("delete every habit"),
+                    .coach(.receipt(words: "Deleting habits is on the habit's page.", undo: nil, refused: true)),
+                    .coach(
+                        .checkIn(promptID: "seed", closesAt: journal.clock().addingTimeInterval(3600)),
+                        .checkIn(promptID: "seed-old", closesAt: journal.clock().addingTimeInterval(-3600))),
+                ]) { Shell() }
+            },
+            RenderCase("coach-blocks-b") { journal in
+                Seeded([
+                    .person("how do I change wine's strength?"),
+                    .coach(
+                        .guide(
+                            title: "Wine's strength", body: "Open Wine, then Edit, then Strength.",
+                            target: habitTarget(journal, 1)),
+                        .flow(label: "Log how you feel.", route: .mood(entryID: nil))),
+                    .coach(.day(journal.today), .needs),
+                ]) { Shell() }
+            },
+        ]
+    }
+
+    @MainActor private static func clock(_ journal: JournalModel) -> String { journal.timeWords(journal.clock()) }
+
+    @MainActor private static func habitTarget(_ journal: JournalModel, _ index: Int) -> BlockTarget {
+        let habits = journal.activeHabits
+        guard habits.indices.contains(index) else { return .place(.today) }
+        return .route(.habit(id: habits[index].id))
+    }
+
+    @MainActor private static func reviewRows(_ journal: JournalModel) -> [ReviewItem] {
+        guard let coffee = journal.activeHabits.first else { return [] }
+        return [
+            ReviewItem(id: "a", kind: .entry(.init(habitId: coffee.id, quantity: 2)), ticked: true, line: "2 cups of Coffee"),
+            ReviewItem(id: "b", kind: .unread("a 7 for mood"), ticked: false, line: "a 7 for mood"),
+        ]
+    }
+}
+
+/// One message for a seeded thread.
+private struct SeedLine {
+    let from: CoachMessage.Speaker
+    let blocks: [CoachBlock]
+    var spoken = false
+
+    static func person(_ words: String, spoken: Bool = false) -> SeedLine {
+        SeedLine(from: .person, blocks: [CoachBlock(.text(words))], spoken: spoken)
+    }
+    static func coach(_ kinds: CoachBlock.Kind...) -> SeedLine { SeedLine(from: .coach, blocks: kinds.map { CoachBlock($0) }) }
+}
+
+/// `content` with the conversation already holding `lines`.
+private struct Seeded<Content: View>: View {
+    let lines: [SeedLine]
+    let content: Content
+    @Environment(ConversationModel.self) private var conversation
+
+    init(_ lines: [SeedLine], @ViewBuilder content: () -> Content) {
+        self.lines = lines
+        self.content = content()
+    }
+
+    var body: some View {
+        content.onAppear {
+            guard conversation.messages.isEmpty else { return }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                for line in lines { conversation.append(line.from, line.blocks, spoken: line.spoken) }
+            }
+        }
     }
 }
