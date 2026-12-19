@@ -157,6 +157,8 @@ struct WorkingTurn: Equatable, Sendable {
     var stages: [Stage] = []
     /// `talk`'s prose so far; dropped if the turn fails.
     var prose = ""
+    /// Each status line's detail, by the index of its stage in `stages`; nil where the server sent none.
+    var details: [String?] = []
 }
 
 /// What the phone tier made of a message. `handOff` set: the request is not routine, and `blocks` is what the
@@ -192,6 +194,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     var waitingSince: Date?
     /// The person's message a reply answers.
     var answers: String?
+    /// A message kept for the allowance: when it sends. Nil while it waits for a connection, or is not kept.
+    var keptUntil: Date?
+    /// When the message was first kept. A failed automatic send keeps it, so the ten-minute rule counts from here.
+    var keptSince: Date?
 }
 
 /// What the phone tier reads to answer. Everything is on the phone; nothing here reaches a server.
@@ -245,7 +251,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let reply = await tier.answer(words, spoken: spoken, context: context)
         answering = false
         guard let handOff = reply.handOff, coach != nil else {
-            if !reply.blocks.isEmpty { append(.coach, reply.blocks) }
+            if !reply.blocks.isEmpty { append(.coach, reply.blocks, answers: id) }
             return
         }
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
@@ -266,7 +272,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let needs = plan.needs.union(handler.needs(ask, context: context))
         // A review card of what the phone read stays useful whatever the gate says; its plain fallback line does not.
         let kept = fallback.filter { if case .review = $0.kind { true } else { false } }
-        switch await coach.gate(needs: needs) {
+        let gate = await coach.gate(needs: needs)
+        // A gate that answers ends the wait; only offline keeps the message.
+        if gate != .open && gate != .offline { forget(messageID) }
+        switch gate {
         case .verify: return reply([CoachBlock(.gate(.verify))] + kept, to: messageID)
         case .consent: return reply([CoachBlock(.consent)] + kept, to: messageID)
         case .area(let missing): return reply([CoachBlock(.gate(.area(missing, messageID: messageID)))] + kept, to: messageID)
@@ -279,6 +288,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         case .open: break
         }
         guard let consent = coach.consent.record else { return }
+        // `keptSince` stays, so a send that goes offline again keeps the first time the message was kept.
         setWaiting(messageID, nil)
         working = WorkingTurn(messageID: messageID, startedAt: context.journal.clock())
         let input = TurnInput(
@@ -289,7 +299,9 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let task = Task { [weak self] () -> TurnOutcome? in
             for await update in stream {
                 switch update {
-                case .status(let stage, _): self?.working?.stages.append(stage)
+                case .status(let stage, let detail):
+                    self?.working?.stages.append(stage)
+                    self?.working?.details.append(detail)
                 case .text(let prose): self?.working?.prose = prose
                 case .finished(let outcome): return outcome
                 }
@@ -303,6 +315,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         // Stop: the call is dropped, nothing is applied and nothing is said.
         guard let outcome, outcome.reason != .stopped else { return }
         coach.allowance.band = outcome.band
+        if outcome.reason != .offline { forget(messageID) }
         switch outcome.reason {
         case .ok:
             let answered = coach.handler(for: outcome.ability ?? plan.ability)
@@ -329,27 +342,70 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// Stop: cancels the call. A turn that never reached its end is not charged.
     func stop() { turn?.cancel() }
 
-    /// "Send now" on a message kept for a connection, and the automatic send when one returns.
+    /// "Send now" on a message kept for a connection, and the automatic send when one returns. A message kept for
+    /// the allowance waits for its time.
     func sendWaiting(_ messageID: String) async {
-        guard messages.contains(where: { $0.id == messageID && $0.waitingSince != nil }) else { return }
+        guard let message = messages.first(where: { $0.id == messageID && $0.waitingSince != nil }) else { return }
+        if let until = message.keptUntil, until > context.journal.clock() { return }
         await askClaude(messageID, trigger: .retry)
     }
 
-    /// Messages kept for a connection, oldest first.
+    /// Messages kept for a connection or the allowance, oldest first.
     var waiting: [CoachMessage] { messages.filter { $0.waitingSince != nil } }
 
+    /// "Keep it for tomorrow" on the spent card: the message sends by itself at `until` (`KeptSends`).
+    func keep(_ messageID: String, until: Date) {
+        guard let m = messages.firstIndex(where: { $0.id == messageID && $0.from == .person }) else { return }
+        let now = context.journal.clock()
+        messages[m].waitingSince = now
+        messages[m].keptSince = messages[m].keptSince ?? now
+        messages[m].keptUntil = until
+        coach?.keepWaiting(waiting)
+    }
+
     /// Drops a kept message's wait: "Discard" on the allowance card, or the person gave up on it.
-    func discardWaiting(_ messageID: String) { setWaiting(messageID, nil) }
+    func discardWaiting(_ messageID: String) { forget(messageID) }
+
+    /// The earliest time a message kept for the allowance sends.
+    var nextKept: Date? { messages.compactMap { $0.waitingSince == nil ? nil : $0.keptUntil }.min() }
+
+    /// Whether a message kept for the allowance is due.
+    var keptDue: Bool { nextKept.map { $0 <= context.journal.clock() } ?? false }
+
+    /// Sends each message kept for the allowance whose time has come, earliest first.
+    func sendKept() async {
+        let now = context.journal.clock()
+        let due = messages.filter { m in m.waitingSince != nil && m.keptUntil.map { $0 <= now } == true }
+            .sorted { ($0.keptUntil ?? now) < ($1.keptUntil ?? now) }
+        for message in due {
+            while working != nil {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+            }
+            await askClaude(message.id, trigger: .retry)
+        }
+    }
 
     private func wait(_ messageID: String) {
-        guard let m = messages.firstIndex(where: { $0.id == messageID }), messages[m].waitingSince == nil else { return }
-        setWaiting(messageID, context.journal.clock())
+        guard let m = messages.firstIndex(where: { $0.id == messageID }) else { return }
+        let since = messages[m].keptSince ?? messages[m].waitingSince ?? context.journal.clock()
+        messages[m].keptSince = since
+        messages[m].keptUntil = nil
+        setWaiting(messageID, since)
     }
 
     private func setWaiting(_ messageID: String, _ since: Date?) {
         guard let m = messages.firstIndex(where: { $0.id == messageID }) else { return }
         messages[m].waitingSince = since
         coach?.keepWaiting(waiting)
+    }
+
+    /// The message is no longer kept for anything.
+    private func forget(_ messageID: String) {
+        guard let m = messages.firstIndex(where: { $0.id == messageID }) else { return }
+        messages[m].keptSince = nil
+        messages[m].keptUntil = nil
+        setWaiting(messageID, nil)
     }
 
     private func reply(_ blocks: [CoachBlock], to messageID: String) {
@@ -451,13 +507,14 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     @discardableResult
     func append(
         _ from: CoachMessage.Speaker, _ blocks: [CoachBlock], spoken: Bool = false,
-        answeredBy: CoachMessage.Answerer = .phone, read: ReadLine? = nil, waitingSince: Date? = nil, answers: String? = nil
+        answeredBy: CoachMessage.Answerer = .phone, read: ReadLine? = nil, waitingSince: Date? = nil, answers: String? = nil,
+        keptUntil: Date? = nil, id: String = UUID().uuidString
     ) -> String {
-        let id = UUID().uuidString
         messages.append(
             CoachMessage(
                 id: id, from: from, at: context.journal.clock(), blocks: blocks, spoken: spoken, answeredBy: answeredBy,
-                read: read, waitingSince: waitingSince, answers: answers))
+                read: read, waitingSince: waitingSince, answers: answers, keptUntil: keptUntil,
+                keptSince: waitingSince))
         watchExpiry(blocks)
         return id
     }
@@ -484,6 +541,22 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         for m in messages.indices {
             for b in messages[m].blocks.indices where messages[m].blocks[b].id == blockID {
                 messages[m].blocks[b].kind = kind
+            }
+        }
+    }
+}
+
+/// Sends messages kept for the allowance once their time comes, whether or not Coach is on screen.
+@MainActor enum KeptSends {
+    /// The allowance returns at a day's turn, so a check this often is on time enough.
+    static let every: Duration = .seconds(15)
+
+    static func attach(_ conversation: ConversationModel) {
+        Task { [weak conversation] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: every)
+                guard let model = conversation else { return }
+                if model.keptDue { await model.sendKept() }
             }
         }
     }

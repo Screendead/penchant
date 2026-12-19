@@ -296,14 +296,18 @@ enum TrackArea: String, CaseIterable, Sendable {
         let conversation = ConversationModel(journal: model, settings: settings, navigator: navigator)
         self.conversation = conversation
         let backend = backend
+        let onPhone = DeviceConsentStore(uid: uid, defaults: defaults)
         let coach = CoachCenter(
             journal: model, transport: services.coach, reach: services.reach,
-            consent: DeviceConsentStore(uid: uid, defaults: defaults),
+            consent: source.consentStore(over: onPhone) ?? onPhone,
             refreshToken: { await backend.reloadPerson() != nil })
         self.coach = coach
         conversation.coach = coach
         ReplyReady.attach(conversation, notifier: services.notifier)
+        // Before WaitingSends, which puts back only what an empty thread lacks and without the allowance's time.
+        coach.restoreKept(into: conversation)
         WaitingSends.attach(conversation, coach)
+        KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
         services.crash.setEnabled(settings.isOn(.crashReports))
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
