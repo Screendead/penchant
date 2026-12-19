@@ -16,7 +16,9 @@ struct LiveBackend: Backend {
     static func emulators(host: String = "127.0.0.1") -> LiveBackend? {
         let options = FirebaseOptions(googleAppID: "1:123456789012:ios:0123456789abcdef", gcmSenderID: "123456789012")
         options.projectID = "demo-tracker"
-        options.apiKey = "demo-api-key-for-emulators-only-0000000"
+        // Not a real key. Firebase Installations, which Crashlytics starts, aborts on a key that does not look like
+        // one (39 characters starting with A).
+        options.apiKey = "AdemoKeyForTheLocalEmulatorsOnly0000000"
         guard
             let handles = try? FirebaseSetup.configure(
                 .emulators(host: host, firestorePort: 8080, authPort: 9099), options: options)
