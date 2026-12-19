@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -25,6 +26,9 @@ struct RootView: View {
             }
         }
         .changes(on: app.phase)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { app.foregrounded() }
+        }
         .modifier(MomentHost())
         .themed(following: app.settings)
         // Here, not in the shell, so first run can open a flow too.

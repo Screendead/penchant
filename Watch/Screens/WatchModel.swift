@@ -21,13 +21,18 @@ protocol WatchSending: Sendable {
 
     private(set) var context: WatchContext?
     private(set) var extras = WatchExtras()
-    /// Logs made here that the phone's context does not list as received, oldest first.
+    /// Logs made here that the phone's context does not list as received, oldest first. Their `at` is in seconds
+    /// here; the copy sent to the phone carries milliseconds, as the wire and the old Watch app do.
     private(set) var uncounted: [WatchMessage] = []
+    /// The habit a complication was tapped for, so the list can scroll to it.
+    var focus: String?
     /// The check-in answered here, so its row goes at once.
     private(set) var answeredCheckIn: String?
 
     @ObservationIgnored private let sender: any WatchSending
     @ObservationIgnored let clock: @Sendable () -> Date
+    /// The Watch's local days, for the phone's `day`.
+    @ObservationIgnored var calendar = Calendar.current
 
     init(
         context: WatchContext? = nil, extras: WatchExtras = WatchExtras(), sender: any WatchSending,
@@ -51,9 +56,30 @@ protocol WatchSending: Sendable {
         if extras.checkIn?.id != answeredCheckIn { answeredCheckIn = nil }
     }
 
-    /// Today's total for a row: the phone's count plus this watch's logs it has not counted.
+    /// The phone's count, whatever its day, plus this watch's logs it has not counted; `today(_:)` applies the day rule.
     func total(_ habit: WatchContext.Habit) -> Double {
         habit.today + Double(uncounted.filter { $0.viceID == habit.id && $0.op == .log }.count)
+    }
+
+    /// The phone's totals are for a day other than today here, so they count for nothing.
+    var phoneDayIsStale: Bool {
+        guard let day = context?.day else { return false }
+        return day != dayKey(clock())
+    }
+
+    /// Today's total for a row: the phone's count while it is for today, plus this watch's logs made today that
+    /// it has not counted. On a day the phone has not reported, only this watch's logs.
+    func today(_ habit: WatchContext.Habit) -> Double {
+        let key = dayKey(clock())
+        let mine = uncounted.filter {
+            $0.viceID == habit.id && $0.op == .log && dayKey(Date(timeIntervalSince1970: $0.at)) == key
+        }.count
+        return (phoneDayIsStale ? 0 : habit.today) + Double(mine)
+    }
+
+    func dayKey(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     func isWaiting(_ habit: WatchContext.Habit) -> Bool {
@@ -74,7 +100,7 @@ protocol WatchSending: Sendable {
         let message = WatchMessage(
             op: .log, id: ActionRequest.mintID(), uid: uid, viceID: habit.id, at: clock().timeIntervalSince1970)
         uncounted.append(message)
-        sender.send(message)
+        sender.send(Self.onWire(message))
     }
 
     /// Cancels the transfer if it has not gone, else sends an undo.
@@ -82,14 +108,21 @@ protocol WatchSending: Sendable {
         guard let last = undoable else { return }
         uncounted.removeAll { $0.id == last.id }
         if !sender.cancel(id: last.id) {
-            sender.send(WatchMessage(op: .undo, id: last.id, uid: last.uid, viceID: last.viceID, at: clock().timeIntervalSince1970))
+            sender.send(
+                Self.onWire(WatchMessage(op: .undo, id: last.id, uid: last.uid, viceID: last.viceID, at: clock().timeIntervalSince1970)))
         }
+    }
+
+    static func onWire(_ message: WatchMessage) -> WatchMessage {
+        var sent = message
+        sent.at = (message.at * 1000).rounded()
+        return sent
     }
 
     /// The due check-in, only while the phone says it takes the answer and its window is open.
     var checkIn: DueCheckIn? {
         guard extras.caps.contains(WatchExtras.checkInCap), let due = extras.checkIn, due.id != answeredCheckIn,
-            due.open(at: clock())
+            due.promptedAt <= clock().timeIntervalSince1970, due.open(at: clock())
         else { return nil }
         return due
     }

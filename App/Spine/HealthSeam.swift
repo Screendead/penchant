@@ -45,6 +45,13 @@ protocol HealthReading: Sendable {
     func latestBodyMass(in files: HealthFiles) async -> BodyMassReading?
     /// Brings the sealed `health-daily` device file up to date for every connected topic.
     func refresh(_ files: HealthFiles) async
+    /// Registers background delivery for the connected topics, calling `refresh` when Health has new samples.
+    /// Called once each time a journal opens.
+    func observe(_ files: HealthFiles) async
+}
+
+extension HealthReading {
+    func observe(_ files: HealthFiles) async {}
 }
 
 /// Answers as if every topic in `connected` had been asked.

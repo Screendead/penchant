@@ -264,6 +264,14 @@ enum TrackArea: String, CaseIterable, Sendable {
         }
     }
 
+    /// The app came to the foreground: Health and the surfaces catch up with what changed while it was away.
+    func foregrounded() {
+        guard let journal, journal.loaded else { return }
+        surfaces?.write()
+        let health = services.health, files = journal.healthFiles
+        Task { await health.refresh(files) }
+    }
+
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
@@ -285,6 +293,11 @@ enum TrackArea: String, CaseIterable, Sendable {
             guard journal === model else { return }
             feed.start()
             Task { await SurfaceHost.shared.drainHandoff() }
+            let health = services.health, files = model.healthFiles
+            Task {
+                await health.refresh(files)
+                await health.observe(files)
+            }
             if defaults.bool(forKey: Self.firstRunKey(uid)) {
                 phase = .ready
                 enterShell()
