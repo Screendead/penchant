@@ -343,6 +343,9 @@ struct ScreenTimeSource: ScreenTimeWatching {
     /// One daily activity with one event per step. Past use that day counts, so starting mid-day loses nothing; a
     /// restart can fire steps already passed today again, which the day fold ignores.
     @MainActor private static func schedule() {
+        let center = DeviceActivityCenter()
+        let activity = DeviceActivityName(ScreenLadder.activity)
+        center.stopMonitoring([activity])
         guard status() == .allowed, let selection = saved(), counts(selection) else { return }
         var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
         for step in ScreenLadder.steps {
@@ -354,9 +357,6 @@ struct ScreenTimeSource: ScreenTimeWatching {
         let day = DeviceActivitySchedule(
             intervalStart: DateComponents(hour: 0, minute: 0), intervalEnd: DateComponents(hour: 23, minute: 59),
             repeats: true)
-        let center = DeviceActivityCenter()
-        let activity = DeviceActivityName(ScreenLadder.activity)
-        center.stopMonitoring([activity])
         try? center.startMonitoring(activity, during: day, events: events)
     }
 
