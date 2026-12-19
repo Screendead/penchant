@@ -155,15 +155,27 @@ private struct WatchUndoBar: View {
     let habit: WatchContext.Habit
     let undo: () -> Void
     @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: undo) {
-            HStack(spacing: Space.xs) {
-                Text("+1 \(habit.name)").type(TypeScale.bodyS).lineLimit(1)
-                Spacer(minLength: Space.xxs)
-                Text("Undo").type(TypeScale.label, .accent)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("+1 \(habit.name)").type(TypeScale.bodyS).lineLimit(2)
+                        Text("Undo").type(TypeScale.label, .accent).fixedSize()
+                    }
+                } else {
+                    HStack(spacing: Space.xs) {
+                        Text("+1 \(habit.name)").type(TypeScale.bodyS).lineLimit(1)
+                        Spacer(minLength: Space.xxs)
+                        Text("Undo").type(TypeScale.label, .accent).fixedSize()
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Space.xs)
+            .padding(.vertical, Space.xxs)
             .frame(maxWidth: .infinity, minHeight: 36)
             .background(
                 RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
