@@ -9,28 +9,51 @@ struct WorkingRow: View {
     let turn: WorkingTurn
     @Environment(ConversationModel.self) private var conversation
     @Environment(JournalModel.self) private var journal
+    @State private var announcedAt: Date?
+
+    /// VoiceOver hears a new line at most this often.
+    static let announceEvery: TimeInterval = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element).type(TypeScale.bodyL, .muted) }
+            if lines.count >= 2 {
+                TimelineView(.periodic(from: turn.startedAt, by: 1)) { _ in
+                    let seconds = WorkingWords.seconds(since: turn.startedAt, now: journal.clock())
+                    Text("\(seconds) s").type(TypeScale.bodyS, .muted).monospacedDigit()
+                        .accessibilityLabel("\(seconds) seconds")
+                }
+            }
             if !turn.prose.isEmpty { TranscriptLine(turn.prose, role: .coach) }
             QuietButton("Stop") { conversation.stop() }.accessibilityIdentifier("coach.stop")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The reply takes the row's place at once: a fade would leave the row over the reply's text.
+        .transition(.identity)
+        .onChange(of: turn.stages.count) { announce() }
     }
 
     private var lines: [String] { turn.stages.isEmpty ? [WorkingWords.line(.routing)] : turn.stages.map(WorkingWords.line) }
+
+    private func announce() {
+        let now = journal.clock()
+        if let announcedAt, now.timeIntervalSince(announcedAt) < Self.announceEvery { return }
+        announcedAt = now
+        AccessibilityNotification.Announcement(lines.last ?? "").post()
+    }
 }
 
 enum WorkingWords {
     static func line(_ stage: Stage) -> String {
         switch stage {
-        case .routing: "Reading your question"
+        case .routing: "Working out who should answer"
         case .reading: "Reading"
         case .counting: "Counting"
         case .writing: "Writing"
         }
     }
+
+    static func seconds(since start: Date, now: Date) -> Int { max(0, Int(now.timeIntervalSince(start))) }
 
     /// Words for every reason a turn can end on. `.other` is only for the truly unknown.
     static func failure(_ reason: Reason) -> String {
@@ -42,14 +65,15 @@ enum WorkingWords {
         case .offline: "Waiting for a connection."
         case .timeout: "That took too long."
         case .busy: "Claude is busy."
-        case .full: "That was too much to send."
+        case .full: "That's too much to send at once."
         case .noKey, .apiError, .appCheck: "Claude can't be reached."
-        case .enough: "That's today's Claude time."
+        case .enough: "You've used today's Claude time."
         case .refusal, .unsafe: "Claude won't answer that."
         case .notAboutJournalOrApp: "That isn't about your journal or the app."
-        case .unclear: "I didn't follow that."
+        case .unclear: "Claude didn't follow that."
         case .needsUpdate: "Update Penchant to do that."
-        case .invalid, .other: "That didn't work."
+        case .invalid: "That message can't be sent."
+        case .other: "That didn't work."
         }
     }
 
@@ -67,12 +91,18 @@ struct WaitingLine: View {
     let message: CoachMessage
     @Environment(CoachCenter.self) private var coach
     @Environment(ConversationModel.self) private var conversation
+    @State private var online: Bool?
 
     var body: some View {
         HStack(spacing: Space.m) {
             Text("Waiting for a connection").type(TypeScale.bodyS, .muted)
-            if coach.reach.online { QuietButton("Send now") { Task { await conversation.sendWaiting(message.id) } } }
+            if online ?? coach.reach.online {
+                QuietButton("Send now") { Task { await conversation.sendWaiting(message.id) } }
+                    .accessibilityIdentifier("coach.sendNow")
+            }
         }
+        // `reach` is not observable, so its changes are read here.
+        .task { for await now in coach.reach.changes() { online = now } }
     }
 }
 
