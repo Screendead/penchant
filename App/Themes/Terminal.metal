@@ -10,7 +10,7 @@ static float termHash(float2 p) {
     return fract(p.x * p.y);
 }
 
-[[ stitchable ]] half4 terminalBackdrop(float2 position, half4 color, float2 size, float scale, float t) {
+[[ stitchable ]] half4 terminalBackdrop(float2 position, float2 size, float scale, float t) {
     float2 cell = float2(9.0, 15.0);
     float2 c = floor(position / cell);
     float2 inCell = fract(position / cell);

@@ -14,7 +14,7 @@ struct BlockView: View {
     var body: some View {
         switch block.kind {
         case .text(let words):
-            Text(words).type(TypeScale.bodyL)
+            TranscriptLine(words, role: .coach)
         case .receipt(let words, let undo, let refused):
             receipt(words, undo: undo, refused: refused)
         case .review(let heard, let items):

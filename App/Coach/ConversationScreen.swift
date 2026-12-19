@@ -20,7 +20,7 @@ struct ConversationScreen: View {
             .padding(.vertical, Space.s)
             .overlay(alignment: .top) { LineRule() }
         }
-        .background(look.palette.bg.color.ignoresSafeArea())
+        .ground()
     }
 
     private var header: some View {
@@ -80,11 +80,7 @@ private struct MessageView: View {
         case .person:
             HStack {
                 Spacer(minLength: Space.xxxl)
-                Text(words)
-                    .type(TypeScale.bodyL)
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, Space.s)
-                    .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.card)))
+                TranscriptLine(words, role: .person)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")

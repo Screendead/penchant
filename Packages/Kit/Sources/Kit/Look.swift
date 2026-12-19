@@ -65,8 +65,8 @@ struct Themed: ViewModifier {
             .environment(\.look, look)
             .foregroundStyle(look.palette.text.color)
             .tint(look.palette.accent.color)
-            .skinGround()
-            .background(look.palette.bg.color.ignoresSafeArea())
+            .ground()
+            .skinVeil()
     }
 }
 

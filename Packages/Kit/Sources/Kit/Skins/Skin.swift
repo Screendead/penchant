@@ -22,7 +22,7 @@ public struct TranscriptStyle: Sendable, Hashable {
     /// Milliseconds a character when a line is typed in; 0 shows it at once.
     public var typedMs: Int
 
-    public init(shape: Shape = .bubble, type: TypeStyle = TypeScale.body, ink: Ink = .text, prefix: String = "", typedMs: Int = 0) {
+    public init(shape: Shape = .bubble, type: TypeStyle = TypeScale.bodyL, ink: Ink = .text, prefix: String = "", typedMs: Int = 0) {
         self.shape = shape
         self.type = type
         self.ink = ink
@@ -205,24 +205,35 @@ public struct SkinPress: ButtonStyle {
     }
 }
 
+/// The ground a window, a place or a page stands on: the theme's `bg`, then the skin's backdrop over it. A page that
+/// covers another paints its own, the same picture at the same time, so nothing shows through.
 struct SkinGround: ViewModifier {
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
         let skin = look.skin
-        let rates = skin.ambientRates
-        content
-            .background {
-                Ambient(rate: rates.backdrop) { t in skin.backdrop(look: look, t: t) }
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
+        content.background {
+            ZStack {
+                look.palette.bg.color
+                Ambient(rate: skin.ambientRates.backdrop) { t in skin.backdrop(look: look, t: t) }
             }
-            .overlay {
-                Ambient(rate: rates.veil) { t in skin.veil(look: look, t: t) }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+struct SkinVeil: ViewModifier {
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        let skin = look.skin
+        content.overlay {
+            Ambient(rate: skin.ambientRates.veil) { t in skin.veil(look: look, t: t) }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -230,8 +241,12 @@ extension View {
     /// The skin's chrome over a part that is not a button.
     public func skinned(_ part: SkinPart) -> some View { modifier(SkinChrome(part: part, pressed: false)) }
 
-    /// The skin's backdrop behind this view and its veil over it: once per window.
-    public func skinGround() -> some View { modifier(SkinGround()) }
+    /// The theme's ground behind this view: `bg` and the skin's backdrop. Every place and page uses this, never
+    /// `palette.bg` itself.
+    public func ground() -> some View { modifier(SkinGround()) }
+
+    /// The skin's veil over this view: once per window.
+    public func skinVeil() -> some View { modifier(SkinVeil()) }
 
     /// Plays the skin's overlay for `moment` at `progress`, 0 to 1.
     public func skinMoment(_ moment: SkinMoment?, progress: Double) -> some View {

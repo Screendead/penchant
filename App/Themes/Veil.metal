@@ -3,7 +3,7 @@ using namespace metal;
 
 // Scanlines every `pitch` points, a vignette, and a refresh band when `band` is 1. Returns premultiplied black at
 // the alpha that darkens, or a faint light for the band, so it sits over the window as a plain fill.
-[[ stitchable ]] half4 themeVeil(float2 position, half4 color, float2 size, float scale, float t, float pitch, float band) {
+[[ stitchable ]] half4 themeVeil(float2 position, float2 size, float scale, float t, float pitch, float band) {
     float line = 0.82 + 0.18 * smoothstep(0.0, 1.0, abs(fmod(position.y, pitch) - pitch * 0.5) / (pitch * 0.5));
     float2 uv = position / size - 0.5;
     float vig = 1.0 - 0.9 * dot(uv, uv);

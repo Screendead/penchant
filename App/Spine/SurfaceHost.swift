@@ -70,6 +70,10 @@ import Wire
         let outcome: SurfaceOutcome
         switch request.kind {
         case .log:
+            // A second create on the same id would be an update, which the rules may refuse.
+            if journal.entry(request.requestId) != nil {
+                return SurfaceOutcome(result: .done, words: "Already logged.", request: request)
+            }
             let at = min(Date(timeIntervalSince1970: request.madeAt), Date())
             let receipt = await journal.run(
                 EntryLog.self, .init(habitId: request.habitId, quantity: request.quantity, at: at), via: via,

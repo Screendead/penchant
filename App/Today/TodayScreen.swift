@@ -32,7 +32,7 @@ struct TodayScreen: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .simultaneousGesture(swipe)
-        .background(look.palette.bg.color.ignoresSafeArea())
+        .ground()
     }
 
     private var rows: some View {

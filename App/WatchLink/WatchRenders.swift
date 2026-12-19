@@ -24,6 +24,7 @@ struct WatchFrame: View {
             .padding(Space.xs)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black)
+            .scrollEdgeEffectHidden(true, for: .all)
             .environment(\.colorScheme, .dark)
     }
 }

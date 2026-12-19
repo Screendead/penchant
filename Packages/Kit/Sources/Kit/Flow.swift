@@ -102,7 +102,7 @@ public struct FlowPage<Content: View>: View {
             }
             .ignoresSafeArea(.container, edges: .top)
         }
-        .background(look.palette.bg.color.ignoresSafeArea())
+        .ground()
         #if os(iOS)
             .statusBarHidden()
         #endif
@@ -201,6 +201,6 @@ public struct Page<Trailing: View, Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(look.palette.bg.color.ignoresSafeArea())
+        .ground()
     }
 }

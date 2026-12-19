@@ -25,6 +25,7 @@ struct RootView: View {
             }
         }
         .changes(on: app.phase)
+        .modifier(MomentHost())
         .themed(following: app.settings)
         // Here, not in the shell, so first run can open a flow too.
         .fullScreenCover(item: $navigator.flow) { flow in

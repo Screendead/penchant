@@ -10,7 +10,7 @@ static float neonHash(float2 p) {
     return fract(p.x * p.y);
 }
 
-[[ stitchable ]] half4 neonBackdrop(float2 position, half4 color, float2 size, float scale, float t) {
+[[ stitchable ]] half4 neonBackdrop(float2 position, float2 size, float scale, float t) {
     float2 uv = position / size;
     float aspect = size.x / size.y;
     float horizon = 0.56;
