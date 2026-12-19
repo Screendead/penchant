@@ -32,6 +32,29 @@ enum WordsRenders {
                         ])], read: ReadLine(areas: [.habits])),
                 ]) { Shell() }
             },
+            RenderCase("words-claude-review-block") { journal in
+                let said = "had 2 coffees about an hour ago"
+                let n = (journal.habits.firstIndex { $0.name == "Coffee" } ?? -1) + 1
+                let at = (journal.clock().timeIntervalSince1970 - 3600) * 1000
+                let proposal = WireValue.object([
+                    "tool": .string("entry.log"),
+                    "input": .object([
+                        "habit": .number(Double(n)), "quantity": .number(2), "at": .number(at.rounded()),
+                        "via": .string("coach"),
+                    ]),
+                ])
+                let reply = Reply(
+                    text: "Is this right?",
+                    blocks: [
+                        WireBlock(
+                            type: "review", id: "b1", alt: "1 to save.",
+                            fields: .object(["proposals": .array([proposal]), "ticked": .array([.number(0)])]))
+                    ])
+                return Threaded([
+                    .person(said),
+                    .claude("", blocks: [review(said, journal, WordsToEntries.proposals(reply))], read: ReadLine(areas: [.habits])),
+                ]) { Shell() }
+            },
         ]
     }
 
