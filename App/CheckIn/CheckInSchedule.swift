@@ -1,5 +1,8 @@
+import Actions
 import Engine
 import Foundation
+import Store
+import SwiftUI
 
 /// The check-in's moments: when the next comes, inside the window and the day's budget from Settings
 /// (`checkInPace`, `checkInWindowStart`, `checkInWindowEnd`, `bedtime`). It schedules each as a `.checkIn`
@@ -8,8 +11,164 @@ import Foundation
     let journal: JournalModel
     let settings: SettingsModel
     let notifier: any Notifying
+    var defaults: UserDefaults = .standard
+
+    /// 7 days at three a day keeps check-ins to 21 of iOS's 64 pending requests.
+    static let daysAhead = 7
+    /// How long an answer counts as a check-in.
+    static let counts: TimeInterval = 60 * 60
+    /// The day's ceiling for every notification (Jack, 2026-12-18); check-ins never take more than half.
+    static let dailyCeiling = 6
+    /// The shortest window Settings allows, in minutes.
+    static let shortestWindow = 180
+
+    /// Never a habit, an amount or a feeling.
+    static let title = "Check-in"
+    static let body = "Any urge right now?"
 
     /// Brings notifications and `journal.checkInFacts` into line with the settings. Call on launch and whenever
     /// `settings.revision` changes.
-    func refresh() async {}
+    func refresh() async {
+        let now = journal.clock()
+        let days = journal.days
+        let today = journal.today
+        var file = load()
+        let plan = Plan(settings)
+
+        // Only a new pace or window redraws: a moment redrawn on app open would no longer be a fair sample.
+        if file.plan != plan {
+            for i in file.moments.indices where file.moments[i].at > now { file.moments[i].withdrawn = true }
+            file.plan = plan
+            file.drawn = []
+        }
+        file.moments.removeAll { $0.at < days.start(of: today.adding(days: -2)) }
+        if plan.perDay > 0 {
+            for offset in 0..<Self.daysAhead {
+                let day = today.adding(days: offset)
+                guard !file.drawn.contains(day.text) else { continue }
+                file.moments += Self.draw(day: day, plan: plan, days: days).filter { $0.at > now }
+                file.drawn.insert(day.text)
+            }
+        }
+        file.drawn = file.drawn.filter { (DayKey(parsing: $0) ?? today) >= today }
+        save(file)
+
+        let answered = Set(journal.checkIns.map { CheckInAnswer.promptID(ofRecord: $0.id, person: journal.uid) })
+        let due = file.moments.filter { !$0.withdrawn && !answered.contains($0.id) && $0.at > now }
+        let allowed = await notifier.permission() == .allowed
+        let wanted = allowed ? Set(due.map(\.id)) : []
+        let stale = await notifier.pending().filter { $0.kind == .checkIn && !wanted.contains($0.id) }.map(\.id)
+        if !stale.isEmpty { await notifier.cancel(ids: stale) }
+        if allowed {
+            for moment in due {
+                await notifier.schedule(
+                    PlannedNotification(id: moment.id, kind: .checkIn, fireAt: moment.at, title: Self.title, body: Self.body))
+            }
+        }
+
+        journal.checkInFacts =
+            plan.perDay == 0
+            ? nil
+            : CheckInFacts(
+                windowStart: plan.start, windowEnd: plan.end,
+                moments: file.moments.map {
+                    CheckInMoment(id: $0.id, at: $0.at, answered: answered.contains($0.id), withdrawn: $0.withdrawn)
+                })
+    }
+
+    // MARK: Drawing
+
+    /// What a drawn day depends on; a change to any of it withdraws and redraws.
+    struct Plan: Codable, Equatable {
+        var perDay: Int
+        var start: Int
+        var end: Int
+
+        @MainActor init(_ settings: SettingsModel) {
+            let pace =
+                switch settings.checkInPace {
+                case .off: 0
+                case .once: 1
+                case .twice: 2
+                case .three: 3
+                }
+            perDay = min(pace, CheckInSchedule.dailyCeiling / 2)
+            start = settings.number(.checkInWindowStart)
+            let end = settings.number(.checkInWindowEnd)
+            // Bedtime clips the window while 3 hours are left.
+            let bedtime = settings.number(.bedtime)
+            self.end = bedtime >= start + CheckInSchedule.shortestWindow && bedtime < end ? bedtime : end
+        }
+    }
+
+    /// One uniform moment in each equal block of the window, from the system's secure random source.
+    static func draw(day: DayKey, plan: Plan, days: DayModel) -> [Moment] {
+        guard plan.perDay > 0, plan.end > plan.start else { return [] }
+        var random = SystemRandomNumberGenerator()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = days.timeZone
+        let midnight = days.start(of: day)
+        let block = Double(plan.end - plan.start) * 60 / Double(plan.perDay)
+        return (0..<plan.perDay).compactMap { i in
+            let second = Int(Double(plan.start) * 60 + block * Double(i) + Double.random(in: 0..<block, using: &random))
+            // By wall clock, so a day that changes to or from summer time keeps the window.
+            guard
+                let at = calendar.date(
+                    bySettingHour: second / 3600, minute: second / 60 % 60, second: second % 60, of: midnight)
+            else { return nil }
+            let tag = String(UInt32.random(in: .min ... .max, using: &random), radix: 36)
+            return Moment(id: "ci-\(day.text.replacingOccurrences(of: "-", with: ""))-\(i)-\(tag)", at: at)
+        }
+    }
+
+    // MARK: The prompt file
+
+    struct Moment: Codable, Equatable {
+        let id: String
+        let at: Date
+        var withdrawn = false
+    }
+
+    struct File: Codable {
+        var plan: Plan?
+        var moments: [Moment] = []
+        /// Days drawn under `plan`, so a day whose moments have all passed is not drawn again.
+        var drawn: Set<String> = []
+    }
+
+    private var key: String { "checkIn.prompts.\(journal.uid)" }
+
+    private func load() -> File {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(File.self, from: $0) } ?? File()
+    }
+
+    private func save(_ file: File) {
+        if let data = try? JSONEncoder().encode(file) { defaults.set(data, forKey: key) }
+    }
+}
+
+extension View {
+    /// Keeps the check-in's moments and notifications in line with Settings: on launch, on any settings change, after
+    /// an answer and whenever the app comes to the front. Previews and renders keep their seed's moments.
+    func keepsCheckInsScheduled() -> some View { modifier(KeepsCheckInsScheduled()) }
+}
+
+private struct KeepsCheckInsScheduled: ViewModifier {
+    @Environment(JournalModel.self) private var journal
+    @Environment(SettingsModel.self) private var settings
+    @Environment(\.notifier) private var notifier
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content.task(id: Key(revision: settings.revision, active: phase == .active, answered: journal.checkIns.count)) {
+            guard phase == .active, !(notifier is PreviewNotifier) else { return }
+            await CheckInSchedule(journal: journal, settings: settings, notifier: notifier).refresh()
+        }
+    }
+
+    private struct Key: Equatable {
+        let revision: Int
+        let active: Bool
+        let answered: Int
+    }
 }
