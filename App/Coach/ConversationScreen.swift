@@ -11,10 +11,7 @@ struct ConversationScreen: View {
     var body: some View {
         @Bindable var conversation = conversation
         VStack(spacing: 0) {
-            Text("Coach")
-                .type(TypeScale.body, .muted)
-                .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
-                .accessibilityAddTraits(.isHeader)
+            header
             thread
             InputBar(text: $conversation.draft) { words, spoken in
                 Task { await conversation.send(words, spoken: spoken) }
@@ -24,6 +21,20 @@ struct ConversationScreen: View {
             .overlay(alignment: .top) { LineRule() }
         }
         .background(look.palette.bg.color.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        Text("Coach")
+            .type(TypeScale.body, .muted)
+            .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
+            .accessibilityAddTraits(.isHeader)
+            .overlay(alignment: .trailing) {
+                if !conversation.messages.isEmpty {
+                    QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
+                        .padding(.trailing, Space.gutter)
+                        .accessibilityIdentifier("coach.clear")
+                }
+            }
     }
 
     private var thread: some View {
