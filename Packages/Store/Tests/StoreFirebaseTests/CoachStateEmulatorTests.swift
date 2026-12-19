@@ -111,7 +111,7 @@ struct CoachStateEmulatorTests {
         #expect(try await store.applyCoachState(write(uid, second, rev: 2, sealer), basedOn: 1, action: "food.save") == .waiting)
         #expect(try await store.coachState() == CoachStateRead(plaintext: second, rev: 2), "the waiting edit reads back")
         #expect(try await store.applyCoachState(write(uid, third, rev: 3, sealer), basedOn: 2, action: "food.edit") == .waiting)
-        #expect(try await store.applyCoachState(write(uid, third, rev: 3, sealer), basedOn: 1, action: "food.edit") == .stale)
+        #expect(try await store.applyCoachState(write(uid, third, rev: 2, sealer), basedOn: 1, action: "food.edit") == .stale)
         try await h.firestore.terminate()
 
         let reopened = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
