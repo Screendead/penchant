@@ -103,6 +103,20 @@
       ]
     },
     {
+      "collectionGroup": "coachThread",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "ownerID",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "mealPlans",
       "queryScope": "COLLECTION",
       "fields": [

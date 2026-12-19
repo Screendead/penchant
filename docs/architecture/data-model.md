@@ -222,6 +222,17 @@ changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeA
 `ticks` (a second file envelope, at most 64 KiB) change alone in a plain update that leaves `rev` as it is, so a tick
 queues offline (`coach-kitchen.md`, "Ticks").
 
+**The Swift rebuild's collections** (no reader in `lib/`; `docs/rebuild/plan/data-sync-and-sealing.md` section 8 on
+`rebuild`). `coachThread`: the Swift conversation, born sealed in the file envelope at most 16 KiB, plaintext `ownerID`
+and `createdAt` only, an update changing `sealed` alone, read by `ownerID` with a `createdAt` window newest first
+(index `ownerID` asc, `createdAt` desc, listed in `test/firestore_indexes_test.dart`'s Swift queries). `accountState/{uid}`:
+`ownerID` and `createdAt`, and optionally the file envelope (at most 256 KiB), `level` (an integer from 1 that never
+falls) and the plaintext `consent` map `{version, areas, at}` (`version` an integer from 1, `areas` each of habits,
+food, training, mood, notes, health, calendar, findings at most once, `at` integer milliseconds), which `coachTurn`
+reads with the Admin SDK; only the owner writes, removing `consent` withdraws it, and a get by uid is allowed whether
+or not it exists. `allowances/{uid}`: plaintext `{day, used}`, written only by the server, which bypasses the rules;
+the owner may get it, and every client write, delete included, is refused.
+
 **Mood** (round 32; `mood.md`). `moods` holds one mood log or one unanswered prompt a document, born sealed in the
 field envelope with plaintext `ownerID` and `createdAt` only (the device clock); an update changes `sealed` alone.
 Read by `ownerID` and a `createdAt` window newest first (index as `urges`).
