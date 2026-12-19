@@ -3,11 +3,11 @@ import SwiftUI
 /// Terminal without motion or shaders: what widgets, the Lock Screen and the Watch draw, and the app's fallback
 /// until its full skin registers. The app's `TerminalSkin` draws the same chrome and scope, and adds the rain, the
 /// glass, the moving beam and the moments.
-public struct TerminalStill: Skin {
+public struct TerminalStill: Skin, TranscriptMarks {
     public init() {}
 
     public func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? {
-        TerminalArt.chrome(part, pressed: pressed && !look.reduceMotion)
+        TerminalArt.chrome(part, pressed: pressed)
     }
 
     public func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? {
@@ -15,6 +15,16 @@ public struct TerminalStill: Skin {
     }
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { TerminalArt.transcript(role) }
+
+    public func spinner(look: Look) -> (frames: [String], ms: Int) { TerminalArt.spinner(look: look) }
+
+    public func statusTag(_ status: TranscriptStatus, look: Look) -> (text: String, color: Color)? {
+        TerminalArt.statusTag(status)
+    }
+
+    public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { TerminalArt.glow(style, look: look) }
+
+    public func chartLook(look: Look) -> ChartLook { TerminalArt.chartLook(look) }
 }
 
 /// The pieces of Terminal both skins draw.
@@ -31,10 +41,43 @@ public enum TerminalArt {
         }
     }
 
-    @MainActor public static func chrome(_ part: SkinPart, pressed: Bool) -> AnyView? {
+    /// The working line's spinner: `|/-\` every 100 ms, every 250 ms under Dim Flashing Lights.
+    public static func spinner(look: Look) -> (frames: [String], ms: Int) {
+        (["|", "/", "-", "\\"], look.dimFlashingLights ? 250 : 100)
+    }
+
+    public static func statusTag(_ status: TranscriptStatus) -> (text: String, color: Color) {
+        switch status {
+        case .ok: ("[ ok ]", TermAnsi.green.color)
+        case .warn: ("[warn]", TermAnsi.yellow.color)
+        case .fail: ("[fail]", TermAnsi.red.color)
+        }
+    }
+
+    /// Glow text: red and blue copies 0.6 pt either side and the ink blurred over 0.45 of the size.
+    public static func glow(_ style: TypeStyle, look: Look) -> [SkinShadow] {
+        [
+            SkinShadow(TermInk.red.color.opacity(0.22), radius: 0, x: -0.6),
+            SkinShadow(TermInk.blue.color.opacity(0.22), radius: 0, x: 0.6),
+            SkinShadow(look.palette.text.color.opacity(0.55), radius: 0.45 * style.size / 2),
+        ]
+    }
+
+    public static func chartLook(_ look: Look) -> ChartLook {
+        var chart = ChartLook.terminal(look)
+        chart.glow = [SkinShadow(look.palette.accent.color.opacity(0.35), radius: 3)]
+        return chart
+    }
+
+    /// Whether the primary button's block cursor shows at `t`: the first half of each second.
+    public static func cursorOn(_ t: TimeInterval) -> Bool {
+        t.truncatingRemainder(dividingBy: 1) < 0.5
+    }
+
+    @MainActor public static func chrome(_ part: SkinPart, pressed: Bool, cursor: Bool = true) -> AnyView? {
         switch part {
         case .primaryButton:
-            AnyView(TermBrackets(stroke: 2, out: 3, serif: nil, glow: true, cursor: true, pressed: pressed))
+            AnyView(TermBrackets(stroke: 2, out: 3, serif: nil, glow: true, cursor: cursor, pressed: pressed))
         case .roundButton, .chip:
             AnyView(TermBrackets(stroke: 1.5, out: 2, serif: 5, glow: false, cursor: false, pressed: pressed))
         case .quietButton, .linkRow:
