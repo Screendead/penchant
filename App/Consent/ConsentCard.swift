@@ -4,38 +4,60 @@ import SwiftUI
 
 // Owner 1. The consent in the thread: the card where a request first needs Claude, and the card for one missing area.
 
-/// The consent card. Jack's sentence is the page's; the card only opens it.
+/// The consent card. Jack's sentence is the page's; the card only opens it. Once the consent is given (here or
+/// anywhere else) its buttons go, so an old card cannot send anything.
 struct ConsentCard: View {
     @Environment(CoachCenter.self) private var coach
     @Environment(Navigator.self) private var navigator
+    @State private var declined = false
 
     var body: some View {
         CoachCard {
-            Text("Let your coach read your journal?").type(TypeScale.rowTitle)
-            AdaptiveRow(spacing: Space.l) {
-                Pill("See what's sent", filled: true) { navigator.start(.consent) }
-                QuietButton("Not now") { coach.consent.notNow() }
+            if coach.consent.given {
+                Text("Your coach can read your journal.").type(TypeScale.body, .muted)
+            } else if declined {
+                Text("Your coach can't read your journal.").type(TypeScale.body, .muted)
+                Pill("Turn on", filled: false) { navigator.start(.consent) }
+            } else {
+                Text("Let your coach read your journal?").type(TypeScale.rowTitle)
+                AdaptiveRow(spacing: Space.l) {
+                    Pill("Turn on", filled: true) { navigator.start(.consent) }
+                    QuietButton("Not now") {
+                        coach.consent.notNow()
+                        declined = true
+                    }
+                }
             }
         }
     }
 }
 
-/// "That needs your notes." Allow ticks the area on the stored consent and sends the message again.
+/// "That needs your notes." Allow ticks the area on the stored consent and sends the message again. Once every
+/// area is ticked the buttons go, so a second tap cannot send a second turn.
 struct AreaGateCard: View {
     let areas: Set<CoachArea>
     let messageID: String
     @Environment(CoachCenter.self) private var coach
     @Environment(ConversationModel.self) private var conversation
+    @State private var declined = false
+
+    private var missing: Set<CoachArea> { areas.filter { !coach.consent.ticked($0) } }
 
     var body: some View {
         CoachCard {
-            Text("That needs your \(ConsentWords.list(areas)).").type(TypeScale.rowTitle)
-            AdaptiveRow(spacing: Space.l) {
-                Pill("Allow \(ConsentWords.list(areas))", filled: true) {
-                    coach.consent.allow(areas)
-                    Task { await conversation.askClaude(messageID, trigger: .retry) }
+            if missing.isEmpty {
+                Text("Allowed your \(ConsentWords.list(areas)).").type(TypeScale.body, .muted)
+            } else if declined {
+                Text("That needs your \(ConsentWords.list(missing)).").type(TypeScale.body, .muted)
+            } else {
+                Text("That needs your \(ConsentWords.list(missing)).").type(TypeScale.rowTitle)
+                AdaptiveRow(spacing: Space.l) {
+                    Pill("Allow \(ConsentWords.list(missing))", filled: true) {
+                        coach.consent.allow(missing)
+                        Task { await conversation.askClaude(messageID, trigger: .retry) }
+                    }
+                    QuietButton("Not now") { declined = true }
                 }
-                QuietButton("Not now") {}
             }
         }
     }
@@ -56,6 +78,20 @@ enum ConsentWords {
         case .health: "Health: daily summaries (sleep, steps, heart rate, workouts)"
         case .calendar: "Calendar: busy times only, never titles"
         case .findings: "Findings: what Patterns has found"
+        }
+    }
+
+    /// One more sentence and an example of what is sent, under a row once it is opened.
+    static func example(_ area: CoachArea) -> String {
+        switch area {
+        case .habits: "Each entry and urge with its time. \"Coffee, 3 cups, 08:10\""
+        case .food: "Meals, what is in the kitchen, the week's plan. \"Lunch: chicken wrap, 540 kcal\""
+        case .training: "The plan and each session's sets. \"Squat 3×5 at 80 kg, felt easy\""
+        case .mood: "Each check-in's words and time. \"Low, tired at 21:00\""
+        case .notes: "Notes as you wrote them. \"Long day, skipped lunch\""
+        case .health: "One summary a day, never single readings. \"Slept 6 h 40, 8,200 steps\""
+        case .calendar: "When you are busy, never who or what. Adds the meal blocks you choose. \"Busy 09:00 to 12:30\""
+        case .findings: "What Patterns found. \"Coffee is higher after under 7 h of sleep\""
         }
     }
 

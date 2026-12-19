@@ -1,15 +1,59 @@
 import CoachPhone
 import SwiftUI
 
+/// Claude's `log` replies as the review card, built through `WordsToEntries.review` so the drawn rows are the ones
+/// the checks let through.
 enum WordsRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            RenderCase("words-claude-review") { _ in
-                Threaded([
-                    .person("couple of flat whites after the gym and a smoke"),
-                    .claude("", blocks: [.review(heard: "couple of flat whites after the gym and a smoke", items: [])], read: ReadLine(areas: [.habits])),
+            RenderCase("words-claude-review") { journal in
+                let said = "couple of flat whites after the gym, 2 glasses of red with dinner last night, bit drained"
+                return Threaded([
+                    .person(said),
+                    .claude(
+                        "", blocks: [review(said, journal, [
+                            entry(journal, "Coffee", 2, minutesAgo: 50, note: "after the gym"),
+                            entry(journal, "Wine", 2, daysAgo: 1, time: "19:40", note: "with dinner"),
+                            ProposedAction(tool: "mood.log", input: .object(["family": .string("flat"), "word": .string("drained")])),
+                        ])], read: ReadLine(areas: [.habits])),
                 ]) { Shell() }
-            }
+            },
+            RenderCase("words-claude-left-out") { journal in
+                let said = "3 vapes on the walk home and a nicotine pouch, weighed 81.4 this morning"
+                return Threaded([
+                    .person(said),
+                    .claude(
+                        "", blocks: [review(said, journal, [
+                            entry(journal, "Vape", 3, minutesAgo: 25, note: "on the walk home"),
+                            // No habit 9, and a note never said: both are left out.
+                            ProposedAction(tool: "entry.log", input: .object(["habit": .number(9), "amount": .number(1)])),
+                            entry(journal, "Vape", 1, minutesAgo: 25, note: "stressed at work"),
+                            ProposedAction(tool: "weight.log", input: .object(["value": .number(81.4), "unit": .string("kg")])),
+                        ])], read: ReadLine(areas: [.habits])),
+                ]) { Shell() }
+            },
         ]
+    }
+
+    @MainActor private static func review(_ said: String, _ journal: JournalModel, _ actions: [ProposedAction])
+        -> CoachBlock.Kind
+    {
+        .review(heard: said, items: WordsToEntries.review(actions, text: said, journal: journal))
+    }
+
+    /// An `entry.log` proposal as the server sends it: the habit by the card's number, the day and clock time.
+    @MainActor private static func entry(
+        _ journal: JournalModel, _ name: String, _ amount: Double, daysAgo: Int = 0, minutesAgo: Double = 0,
+        time: String? = nil, note: String = ""
+    ) -> ProposedAction {
+        let n = (journal.habits.firstIndex { $0.name == name } ?? -1) + 1
+        let at = journal.clock().addingTimeInterval(-minutesAgo * 60)
+        return ProposedAction(
+            tool: "entry.log",
+            input: .object([
+                "habit": .number(Double(n)), "amount": .number(amount),
+                "date": .string(journal.today.adding(days: -daysAgo).text),
+                "time": .string(time ?? journal.timeWords(at)), "note": .string(note), "tags": .array([]),
+            ]))
     }
 }
