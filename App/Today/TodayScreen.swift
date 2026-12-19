@@ -9,20 +9,20 @@ struct TodayScreen: View {
     @Environment(\.look) private var look
 
     static let margin: CGFloat = 28
-    static let dialDiameter: CGFloat = 196
+    static let dialDiameter: CGFloat = 233
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader()
                 VStack(alignment: .leading, spacing: 0) {
-                    DayDial(beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter)
+                    DayDial(beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter, now: now)
                         .frame(maxWidth: .infinity)
                         .padding(.top, Space.xxl)
                     if journal.activeHabits.isEmpty {
                         noHabits.padding(.top, Space.xxl)
                     } else {
-                        rows.padding(.top, Space.s)
+                        rows
                     }
                 }
                 .padding(.horizontal, Self.margin)
@@ -54,11 +54,12 @@ struct TodayScreen: View {
     /// The hub's line: how many entries the day holds.
     private var centre: String {
         let n = journal.entries(on: journal.day).count
-        switch n {
-        case 0: return journal.day == journal.today ? "A clear day so far" : "A clear day"
-        case 1: return "1 entry"
-        default: return "\(n) entries"
-        }
+        return n == 1 ? "1 entry" : "\(n) entries"
+    }
+
+    /// The hand, on today only: a past day has no now.
+    private var now: Int? {
+        journal.day == journal.today ? journal.days.clockMinutes(of: journal.clock()) : nil
     }
 
     /// A sideways swipe: to the right for the day before, to the left for the day after, never past today.

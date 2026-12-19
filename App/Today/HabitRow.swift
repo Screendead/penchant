@@ -38,7 +38,10 @@ struct HabitRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(habit.name), \(journal.amountWords(count, of: habit))")
             .accessibilityAddTraits(.isButton)
+            // Past AX1 the label outgrows the fixed circle; the large content viewer shows it full size.
             RoundButton("+1", says: "Log one \(habit.name)") { Task { await journal.logOne(habit) } }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityShowsLargeContentViewer { Text("+1") }
         }
         .padding(.vertical, 10)
         .frame(minHeight: 64)
