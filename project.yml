@@ -33,6 +33,7 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes: ["Penchant.entitlements"]
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
@@ -40,6 +41,7 @@ targets:
       base:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
+        CODE_SIGN_ENTITLEMENTS: App/Penchant.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
