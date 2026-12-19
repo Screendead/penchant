@@ -2532,6 +2532,268 @@ describe('coachMessages', () => {
   });
 });
 
+// The Swift app's conversation: sealed messages read in a createdAt window.
+describe('coachThread', () => {
+  const at = new Date('2026-12-19T09:10:00Z');
+  const threadEnvelope = (bucket = 4096) => bytesOf(29 + bucket);
+  const newMessage = (overrides = {}) => ({ sealed: threadEnvelope(), ownerID: ALICE, createdAt: at, ...overrides });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'coachThread/alice1'), newMessage());
+      await setDoc(doc(db, 'coachThread/alice2'), newMessage({ createdAt: new Date('2026-12-19T09:20:00Z') }));
+      await setDoc(doc(db, 'coachThread/bob1'), newMessage({ ownerID: BOB }));
+    });
+  });
+
+  it('allows the owner to write and read a window of their messages, newest first', async () => {
+    const db = asAlice();
+    await assertSucceeds(addDoc(collection(db, 'coachThread'), newMessage()));
+    const window = query(collection(db, 'coachThread'), where('ownerID', '==', ALICE), orderBy('createdAt', 'desc'));
+    const first = await assertSucceeds(getDocs(query(window, limit(2))));
+    assert.equal(first.size, 2);
+    await assertSucceeds(getDocs(query(window, startAfter(first.docs[1]), limit(2))));
+    await assertSucceeds(getDoc(doc(db, 'coachThread/alice1')));
+  });
+
+  it('denies reading another person\'s messages or listing without the owner', async () => {
+    await assertFails(getDoc(doc(asAlice(), 'coachThread/bob1')));
+    await assertFails(getDocs(collection(asAlice(), 'coachThread')));
+    await assertFails(getDocs(query(collection(asAlice(), 'coachThread'), where('ownerID', '==', BOB))));
+    await assertFails(getDoc(doc(asGuest(), 'coachThread/alice1')));
+  });
+
+  it('denies plaintext, a missing or extra field, or someone else as owner', async () => {
+    const db = asAlice();
+    const add = (data) => addDoc(collection(db, 'coachThread'), data);
+    await assertFails(add(newMessage({ text: 'Logged 2 coffees.' })));
+    await assertFails(add(newMessage({ answeredBy: 'phone' })));
+    await assertFails(add(newMessage({ ownerID: BOB })));
+    await assertFails(addDoc(collection(asGuest(), 'coachThread'), newMessage()));
+    for (const key of ['sealed', 'ownerID', 'createdAt']) {
+      await assertFails(add(without(newMessage(), key)));
+    }
+    await assertFails(add(newMessage({ createdAt: '2026-12-19' })));
+    await assertFails(add(newMessage({ sealed: 'not bytes' })));
+  });
+
+  it('takes the 16 KiB file envelope, and nothing bigger', async () => {
+    const db = asAlice();
+    await assertSucceeds(addDoc(collection(db, 'coachThread'), newMessage({ sealed: threadEnvelope(16384) })));
+    await assertFails(addDoc(collection(db, 'coachThread'), newMessage({ sealed: bytesOf(29 + 16384 + 1) })));
+    await assertFails(addDoc(collection(db, 'coachThread'), newMessage({ sealed: bytesOf(29) })));
+  });
+
+  it('lets the owner replace only the envelope', async () => {
+    const db = asAlice();
+    const ref = doc(db, 'coachThread/alice1');
+    await assertSucceeds(updateDoc(ref, { sealed: threadEnvelope(8192) }));
+    await assertFails(updateDoc(ref, { sealed: bytesOf(29 + 16384 + 1) }));
+    await assertFails(updateDoc(ref, { sealed: deleteField() }));
+    await assertFails(updateDoc(ref, { ownerID: BOB }));
+    await assertFails(updateDoc(ref, { createdAt: new Date() }));
+    await assertFails(updateDoc(ref, { text: 'hi' }));
+    await assertFails(updateDoc(doc(asBob(), 'coachThread/alice1'), { sealed: threadEnvelope() }));
+  });
+
+  it('lets only the owner delete, and sweep by ownerID', async () => {
+    await assertFails(deleteDoc(doc(asBob(), 'coachThread/alice1')));
+    const db = asAlice();
+    const owned = query(collection(db, 'coachThread'), where('ownerID', '==', ALICE));
+    const snapshot = await assertSucceeds(getDocs(query(owned, limit(500))));
+    const batch = writeBatch(db);
+    snapshot.docs.forEach((d) => batch.delete(d.ref));
+    await assertSucceeds(batch.commit());
+    assert.equal((await getDocs(owned)).size, 0);
+  });
+});
+
+// One per person: the plaintext consent the server reads, the contract level
+// and the sealed rest of the profile.
+describe('accountState', () => {
+  const at = new Date('2026-12-19T09:10:00Z');
+  const path = `accountState/${ALICE}`;
+  const consent = (overrides = {}) => ({ version: 1, areas: ['habits', 'notes'], at: 1766135400000, ...overrides });
+  const newState = (overrides = {}) => ({
+    ownerID: ALICE,
+    createdAt: at,
+    sealed: bytesOf(29 + 4096),
+    level: 1,
+    consent: consent(),
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, path), newState());
+      await setDoc(doc(db, `accountState/${BOB}`), newState({ ownerID: BOB }));
+    });
+  });
+
+  const clearAlice = () =>
+    testEnv.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), path)));
+
+  it('lets the owner get it by uid, existing or not, and list it by ownerID', async () => {
+    const snapshot = await assertSucceeds(getDoc(doc(asAlice(), path)));
+    assert.deepEqual(snapshot.get('consent.areas'), ['habits', 'notes']);
+    await clearAlice();
+    await assertSucceeds(getDoc(doc(asAlice(), path)));
+    await assertSucceeds(getDocs(query(collection(asAlice(), 'accountState'), where('ownerID', '==', ALICE), limit(1))));
+  });
+
+  it('denies anyone else reading it', async () => {
+    await assertFails(getDoc(doc(asBob(), path)));
+    await assertFails(getDoc(doc(asGuest(), path)));
+    await assertFails(getDocs(collection(asAlice(), 'accountState')));
+  });
+
+  it('allows a create with the full record, or with only ownerID and createdAt', async () => {
+    await clearAlice();
+    await assertSucceeds(setDoc(doc(asAlice(), path), newState()));
+    await clearAlice();
+    await assertSucceeds(setDoc(doc(asAlice(), path), { ownerID: ALICE, createdAt: at }));
+    await clearAlice();
+    await assertSucceeds(setDoc(doc(asAlice(), path), newState({ consent: consent({ areas: [] }) })));
+    await clearAlice();
+    const every = ['habits', 'food', 'training', 'mood', 'notes', 'health', 'calendar', 'findings'];
+    await assertSucceeds(setDoc(doc(asAlice(), path), newState({ consent: consent({ areas: every, version: 2 }) })));
+  });
+
+  it('denies a create under another id, for someone else, or signed out', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, 'accountState/other'), newState()));
+    await assertFails(setDoc(doc(db, path), newState({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asGuest(), path), newState()));
+    await assertFails(setDoc(doc(asBob(), path), newState()));
+  });
+
+  it('denies a missing or extra field, plaintext profile or a mistyped field', async () => {
+    await clearAlice();
+    const db = asAlice();
+    for (const key of ['ownerID', 'createdAt']) {
+      await assertFails(setDoc(doc(db, path), without(newState(), key)));
+    }
+    await assertFails(setDoc(doc(db, path), newState({ buyingLevel: 2 })));
+    await assertFails(setDoc(doc(db, path), newState({ consentVersion: 1 })));
+    await assertFails(setDoc(doc(db, path), newState({ createdAt: '2026-12-19' })));
+    await assertFails(setDoc(doc(db, path), newState({ sealed: 'not bytes' })));
+    await assertFails(setDoc(doc(db, path), newState({ sealed: bytesOf(29) })));
+    await assertFails(setDoc(doc(db, path), newState({ sealed: bytesOf(29 + 262144 + 1) })));
+    await assertFails(setDoc(doc(db, path), newState({ level: 0 })));
+    await assertFails(setDoc(doc(db, path), newState({ level: 1.5 })));
+    await assertFails(setDoc(doc(db, path), newState({ level: '1' })));
+  });
+
+  it('holds the consent to {version, areas, at} with known areas, each once', async () => {
+    await clearAlice();
+    const db = asAlice();
+    const bad = [
+      'all',
+      { version: 1, areas: ['habits'] },
+      consent({ extra: true }),
+      consent({ version: 0 }),
+      consent({ version: '1' }),
+      consent({ version: 1.5 }),
+      consent({ areas: 'habits' }),
+      consent({ areas: ['habits', 'urges'] }),
+      consent({ areas: ['habits', 'habits'] }),
+      consent({ areas: [1] }),
+      consent({ at: 0 }),
+      consent({ at: '2026-12-19' }),
+      consent({ at: at }),
+      consent({ at: 1766135400000.5 }),
+    ];
+    for (const value of bad) {
+      await assertFails(setDoc(doc(db, path), newState({ consent: value })));
+    }
+  });
+
+  it('lets the owner tick and untick areas, withdraw consent, and replace the envelope', async () => {
+    const db = asAlice();
+    const ref = doc(db, path);
+    await assertSucceeds(updateDoc(ref, { consent: consent({ areas: ['habits', 'notes', 'mood'], at: 1766135500000 }) }));
+    await assertSucceeds(updateDoc(ref, { 'consent.areas': ['notes'] }));
+    await assertSucceeds(updateDoc(ref, { sealed: bytesOf(29 + 8192) }));
+    await assertSucceeds(updateDoc(ref, { consent: deleteField() }));
+    await assertSucceeds(updateDoc(ref, { consent: consent() }));
+  });
+
+  it('refuses an update into a bad consent, or of anything else', async () => {
+    const db = asAlice();
+    const ref = doc(db, path);
+    await assertFails(updateDoc(ref, { 'consent.areas': ['habits', 'urges'] }));
+    await assertFails(updateDoc(ref, { 'consent.version': deleteField() }));
+    await assertFails(updateDoc(ref, { 'consent.extra': 1 }));
+    await assertFails(updateDoc(ref, { sealed: deleteField() }));
+    await assertFails(updateDoc(ref, { sealed: bytesOf(29 + 262144 + 1) }));
+    await assertFails(updateDoc(ref, { ownerID: BOB }));
+    await assertFails(updateDoc(ref, { createdAt: new Date() }));
+    await assertFails(updateDoc(ref, { buyingLevel: 2 }));
+  });
+
+  it('lets the level rise, never fall or vanish', async () => {
+    const db = asAlice();
+    const ref = doc(db, path);
+    await assertFails(updateDoc(ref, { level: 0 }));
+    await assertFails(updateDoc(ref, { level: deleteField() }));
+    await assertSucceeds(updateDoc(ref, { level: 2 }));
+    await assertFails(updateDoc(ref, { level: 1 }));
+    await assertSucceeds(updateDoc(ref, { level: 2 }));
+    await clearAlice();
+    await assertSucceeds(setDoc(ref, { ownerID: ALICE, createdAt: at }));
+    await assertSucceeds(updateDoc(ref, { level: 1 }));
+    await clearAlice();
+    await assertSucceeds(setDoc(ref, { ownerID: ALICE, createdAt: at }));
+    await assertSucceeds(updateDoc(ref, { level: 2 }));
+  });
+
+  it('denies another user updating or deleting it; the owner may delete', async () => {
+    await assertFails(updateDoc(doc(asBob(), path), { consent: consent({ areas: [] }) }));
+    await assertFails(deleteDoc(doc(asBob(), path)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), path)));
+  });
+});
+
+// The coach's daily allowance: counted only by the server.
+describe('allowances', () => {
+  const allowance = { day: '2026-12-19', used: 12 };
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, `allowances/${ALICE}`), allowance);
+      await setDoc(doc(db, `allowances/${BOB}`), { ...allowance, used: 0 });
+    });
+  });
+
+  it('lets the owner get their allowance, written or not', async () => {
+    const snapshot = await assertSucceeds(getDoc(doc(asAlice(), `allowances/${ALICE}`)));
+    assert.equal(snapshot.get('used'), 12);
+    await testEnv.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), `allowances/${ALICE}`)));
+    const missing = await assertSucceeds(getDoc(doc(asAlice(), `allowances/${ALICE}`)));
+    assert.equal(missing.exists(), false);
+  });
+
+  it('denies reading another user\'s allowance, signed in or not, and listing', async () => {
+    await assertFails(getDoc(doc(asAlice(), `allowances/${BOB}`)));
+    await assertFails(getDoc(doc(asGuest(), `allowances/${ALICE}`)));
+    await assertFails(getDocs(collection(asAlice(), 'allowances')));
+  });
+
+  it('denies the owner creating, changing or deleting their allowance', async () => {
+    const db = asAlice();
+    const ref = doc(db, `allowances/${ALICE}`);
+    await assertFails(updateDoc(ref, { used: 0 }));
+    await assertFails(setDoc(ref, { day: '2026-12-19', used: 0 }));
+    await assertFails(deleteDoc(ref));
+    await testEnv.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), `allowances/${ALICE}`)));
+    await assertFails(setDoc(ref, { day: '2026-12-19', used: 0 }));
+  });
+});
+
 // Train's food log, weigh-ins, food shops, kitchen, meal plans, the children
 // a household cooks for and the photos sent to its coach: the file envelope at
 // five sizes; all may be replaced but a photo.

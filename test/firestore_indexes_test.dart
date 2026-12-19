@@ -9,9 +9,9 @@ import 'firestore_index_coverage.dart';
 // lacks passes every other check and fails in production with
 // failed-precondition.
 
-final Map<String, dynamic> _indexFile =
-    jsonDecode(File('firestore.indexes.json').readAsStringSync())
-        as Map<String, dynamic>;
+final Map<String, dynamic> _indexFile = jsonDecode(
+  File('firestore.indexes.json').readAsStringSync(),
+) as Map<String, dynamic>;
 
 final List<Map<String, dynamic>> _indexes =
     (_indexFile['indexes'] as List<dynamic>).cast<Map<String, dynamic>>();
@@ -46,9 +46,23 @@ Filter _contains(String field) => (field: field, kind: FilterKind.contains);
 Order _asc(String field) => (field: field, descending: false);
 Order _desc(String field) => (field: field, descending: true);
 
+// Queries the Swift rebuild makes that lib/ never does, so the scan cannot
+// find them; each index here deploys from master before that build ships.
+final List<QueryShape> _swiftQueries = <QueryShape>[
+  _shape(
+    collection: 'coachThread',
+    filters: <Filter>[_eq('ownerID')],
+    orders: <Order>[_desc('createdAt')],
+  ),
+];
+
 void main() {
-  group('lib/ against firestore.indexes.json', () {
+  group('lib/ and the Swift app against firestore.indexes.json', () {
     final QueryScan scan = scanQueries(Directory('lib'));
+    final List<QueryShape> shapes = <QueryShape>[
+      ...scan.shapes,
+      ..._swiftQueries,
+    ];
 
     test('the scan reads every query clause', () {
       expect(scan.unreadable, isEmpty);
@@ -73,15 +87,15 @@ void main() {
     });
 
     test('every composite query has an index', () {
-      expect(uncoveredQueries(scan.shapes, _indexes), isEmpty);
+      expect(uncoveredQueries(shapes, _indexes), isEmpty);
     });
 
     // functions/ is not scanned: its one composite query (monthlySummaries,
     // activities by ownerID and a createdAt range, sorted desc) rides the
     // activities (ownerID, createdAt DESC) entry lib/ also uses.
-    test('every index serves a query in lib/', () {
+    test('every index serves a query in lib/ or the Swift app', () {
       for (final Map<String, dynamic> index in _indexes) {
-        final bool used = scan.shapes.any((QueryShape shape) {
+        final bool used = shapes.any((QueryShape shape) {
           final CompositeNeed? need = compositeNeed(shape);
           return need != null &&
               shape.collection != null &&
@@ -98,7 +112,7 @@ void main() {
           ..._indexes.sublist(0, i),
           ..._indexes.sublist(i + 1),
         ];
-        final bool used = scan.shapes.any((QueryShape shape) {
+        final bool used = shapes.any((QueryShape shape) {
           final CompositeNeed? need = compositeNeed(shape);
           return need != null &&
               shape.collection != null &&
@@ -106,7 +120,7 @@ void main() {
         });
         if (used) {
           expect(
-            uncoveredQueries(scan.shapes, without),
+            uncoveredQueries(shapes, without),
             isNotEmpty,
             reason: 'index $i serves a query',
           );

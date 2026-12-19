@@ -379,6 +379,85 @@ service cloud.firestore {
         && validSealed(request.resource.data.sealed);
     }
 
+    // The Swift app's whole-app conversation, one message each, born sealed
+    // with the file envelope at most 16 KiB; the Swift app's message envelope
+    // is the only guard of what is inside. The frozen app never reads it. Read
+    // in an ownerID and createdAt window, which firestore.indexes.json serves.
+    // `createdAt` is the device clock. Only the envelope ever changes.
+    match /coachThread/{messageID} {
+      function validSealedThread(sealed) {
+        return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+      }
+
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedThread(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedThread(request.resource.data.get('sealed', null));
+    }
+
+    // One per person under their uid. `consent` is plaintext because coachTurn
+    // reads it with the Admin SDK before it can open anything, and refuses a
+    // request naming an area it does not tick; the area names must match
+    // CoachArea in the Swift app and the server's list. `level` is the data
+    // contract level and never falls. The file envelope holds the rest of the
+    // profile, so the Swift app is its only guard. A get by uid is allowed
+    // whether or not the document exists; the ownerID half lets export and
+    // deletion list it by query.
+    match /accountState/{uid} {
+      function validConsent(consent) {
+        return consent is map
+          && consent.keys().hasAll(['version', 'areas', 'at'])
+          && consent.keys().hasOnly(['version', 'areas', 'at'])
+          && consent.version is int
+          && consent.version >= 1
+          && consent.areas is list
+          && consent.areas.size() <= 8
+          && consent.areas.hasOnly(['habits', 'food', 'training', 'mood', 'notes', 'health', 'calendar', 'findings'])
+          && consent.areas.toSet().size() == consent.areas.size()
+          && consent.at is int
+          && consent.at > 0;
+      }
+
+      function validOptional(data) {
+        return (!('sealed' in data) || validSealedLarge(data.sealed))
+          && (!('consent' in data) || validConsent(data.consent))
+          && (!('level' in data) || (data.level is int && data.level >= 1));
+      }
+
+      allow read: if signedIn() && (request.auth.uid == uid || resource.data.ownerID == request.auth.uid);
+      allow delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerID', 'createdAt', 'sealed', 'consent', 'level'])
+        && request.resource.data.createdAt is timestamp
+        && validOptional(request.resource.data);
+
+      // Withdrawing consent removes the field; the envelope and level stay.
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed', 'consent', 'level'])
+        && (!('sealed' in changedKeys()) || 'sealed' in request.resource.data)
+        && (!('level' in changedKeys())
+          || request.resource.data.get('level', 0) >= resource.data.get('level', 1))
+        && validOptional(request.resource.data);
+    }
+
+    // The coach's daily allowance, `{day, used}`, counted by coachTurn in a
+    // transaction with the Admin SDK, which bypasses these rules. A client
+    // delete would reset its own allowance, so only eraseAllowance removes it.
+    match /allowances/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Train's food log: one meal each, born sealed with the file envelope, at
     // most 16 KiB; lib/train/food/meal.dart is the only guard of what is
     // inside. A change replaces the envelope and nothing else.
