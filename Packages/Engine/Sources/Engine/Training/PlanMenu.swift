@@ -1,0 +1,35 @@
+import Foundation
+import Store
+
+/// One exercise the plan can serve with the person's kit: what the plan and session actions check a session
+/// against, and what a swap offers.
+public struct MenuExercise: Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// Exercises of one class stand in for each other: the variants of one table exercise, or the cardio moves.
+    public let variantClass: String
+    public let strength: Bool
+    public let perSide: Bool
+}
+
+/// The cardio and mobility moves, as `variantForFigure` names them.
+private let cardioMoves: [(id: String, name: String)] = [
+    ("walk", "Walk"), ("brisk-walk", "Brisk walk"), ("run", "Run"), ("cycle", "Ride"), ("row-erg", "Row"),
+    ("elliptical", "Cross-trainer"), ("stairs", "Stairs"), ("mobility", "Breathe and stretch"), ("warm-up", "Warm-up"),
+]
+
+/// The menu item `id`, or nil when the menu has no such exercise or `kit` cannot do it.
+public func menuExercise(_ id: String, kit: Set<Equipment>) -> MenuExercise? {
+    if let c = cardioMoves.first(where: { $0.id == id }) {
+        return MenuExercise(id: c.id, name: c.name, variantClass: "cardio", strength: false, perSide: false)
+    }
+    guard let (v, e) = tableVariant(id), v.needs.isSubset(of: kit) else { return nil }
+    return MenuExercise(
+        id: v.id, name: v.name, variantClass: e.variants[0].id, strength: true, perSide: v.perSide ?? e.perSide)
+}
+
+/// The exercises that stand in for `id` with `kit`, itself left out.
+public func menuAlternatives(_ id: String, kit: Set<Equipment>) -> [MenuExercise] {
+    guard let (_, e) = tableVariant(id) else { return [] }
+    return e.variants.compactMap { menuExercise($0.id, kit: kit) }.filter { $0.id != id }
+}

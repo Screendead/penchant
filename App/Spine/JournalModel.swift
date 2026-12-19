@@ -384,6 +384,7 @@ struct Flash: Equatable {
         ctx.knownMoodID = knownMoodID
         ctx.moodVocabulary = moodVocabulary
         ctx.farAboveUsual = farAboveUsual
+        planContext(&ctx)
         return ctx
     }
 
