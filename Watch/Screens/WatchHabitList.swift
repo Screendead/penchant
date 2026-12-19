@@ -87,25 +87,51 @@ private struct WatchHabitRow: View {
     let waiting: Bool
     @Environment(\.look) private var look
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: Space.xs) {
-            WatchMark(slot: Int(habit.slot), style: habit.style).frame(width: 12, height: 12)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(habit.name).type(TypeScale.label).lineLimit(2).minimumScaleFactor(0.85)
-                Text(waiting ? "Waiting for iPhone" : habit.unit(total)).type(TypeScale.bodyS, .muted).lineLimit(1)
+        Group {
+            if typeSize.isAccessibilitySize {
+                // The figure takes its own line, so a name is never broken inside a word.
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: Space.xs) {
+                        mark
+                        figure
+                    }
+                    words
+                }
+            } else {
+                HStack(spacing: Space.xs) {
+                    mark
+                    words
+                    Spacer(minLength: Space.xxs)
+                    figure
+                }
             }
-            Spacer(minLength: Space.xxs)
-            Text(WatchHabitList.count(total))
-                .font(look.font(TypeScale.monoL))
-                .foregroundStyle(total > 0 ? look.habitInk(slot: Int(habit.slot)) : look.color(.muted))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.xs)
         .padding(.vertical, Space.xxs)
         .frame(maxWidth: .infinity, minHeight: 48)
         .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         .contentShape(Rectangle())
+    }
+
+    private var mark: some View { WatchMark(slot: Int(habit.slot), style: habit.style).frame(width: 12, height: 12) }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(habit.name).type(TypeScale.label).lineLimit(3)
+            Text(waiting ? "Waiting for iPhone" : habit.unit(total)).type(TypeScale.bodyS, .muted).lineLimit(2)
+        }
+    }
+
+    private var figure: some View {
+        Text(WatchHabitList.count(total))
+            .font(look.font(TypeScale.monoL))
+            .foregroundStyle(total > 0 ? look.habitInk(slot: Int(habit.slot)) : look.color(.muted))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 
