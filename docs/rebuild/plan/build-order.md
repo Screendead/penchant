@@ -214,7 +214,7 @@ On Jack's iPhone (2026-12-18, the probe app beside Penchant; code under `tools/p
    (`themes-and-design.md` section 5).
 10. "Your reply is ready" background time: as in the Simulator. A 20 s reply arrived in the background at +21 s and
     notified (28 s offered, 24 s granted from leaving the screen); a 60 s reply did not (29 s offered). So a reply that
-    lands within the granted time notifies; a longer one waits as a strip line on Today (`coach-brain.md` section 9).
+    lands within the granted time notifies; a longer one waits as a strip line on Today (`coach-brain.md`, the working state).
     iOS 26's `BGContinuedProcessingTask` could keep a long reply alive with system progress UI; it is probed when the
     coach is built (M3), not before.
 
