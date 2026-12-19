@@ -16,6 +16,36 @@ enum NeonRenders {
             RenderCase("neon-ground-a", theme: .neon, time: 0) { _ in NeonBareGround() },
             RenderCase("neon-ground-b", theme: .neon, time: 0.8) { _ in NeonBareGround() },
             RenderCase("neon-ground-c", theme: .neon, time: 7.1) { _ in NeonBareGround() },
+            RenderCase("neon-ground-star", theme: .neon, time: 1.053) { _ in NeonBareGround() },
+            RenderCase("neon-press-flicker", theme: .neon, size: pressSize, time: 2.3) { _ in
+                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.05))
+            },
+            RenderCase("neon-press-flash", theme: .neon, size: pressSize, time: 2.3) { _ in
+                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.2))
+            },
+            RenderCase("neon-press-release", theme: .neon, size: pressSize, time: 2.3) { _ in
+                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.42, sinceUp: 0.2))
+            },
+            RenderCase("neon-press-dim", theme: .neon, size: pressSize, time: 2.3) { _ in
+                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.2), dim: true)
+            },
+            RenderCase("neon-press-reduce-motion", theme: .neon, size: pressSize, time: 2.3) { _ in
+                NeonPressStill(phase: SkinPressPhase(sinceDown: 0.2), reduce: true)
+            },
+            RenderCase("neon-moment-saved-a", theme: .neon, time: 2.3) { _ in
+                Placed(.today) { RootView() }.skinMoment(.entrySaved, progress: 0.3)
+            },
+            RenderCase("neon-moment-saved-b", theme: .neon, time: 2.3) { _ in
+                Placed(.today) { RootView() }.skinMoment(.entrySaved, progress: 0.5)
+            },
+            RenderCase("neon-push", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pagePushed, progress: 0.45).environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-place-switch", theme: .neon, time: 2.3) { _ in
+                Placed(.today) { RootView() }.skinTransitionFrame(.placeSwitched, progress: 0.55)
+                    .environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-chart", theme: .neon, size: pressSize, time: 2.3) { _ in NeonChartStill() },
             RenderCase("neon-watch-habits", size: WatchRenders.size) { _ in
                 WatchFrame(model: .preview(theme: Theme.neon.id))
             },
@@ -52,6 +82,64 @@ enum NeonRenders {
                 })
         }
         return cases
+    }
+}
+
+private let pressSize = CGSize(width: 402, height: 340)
+
+/// Kit's pressable parts at one press phase, on the ground.
+private struct NeonPressStill: View {
+    let phase: SkinPressPhase
+    var dim = false
+    var reduce = false
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(spacing: Space.xl) {
+            PrimaryButton("Save") {}
+            HStack(spacing: 48) {
+                LogButton {}
+                RoundButton("+", says: "More") {}
+            }
+            ChoiceRow("Wine", habitSlot: 0) {}
+        }
+        .padding(Space.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ground()
+        .environment(\.skinPressPhase, phase)
+        .environment(
+            \.look, Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: reduce, dimFlashingLights: dim))
+    }
+}
+
+/// A line over a grid in Neon's `ChartLook`.
+private struct NeonChartStill: View {
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let chart = look.chartLook
+        let pad = chart.glow + Array(repeating: SkinShadow(.clear, radius: 0), count: max(0, 1 - chart.glow.count))
+        Canvas { context, size in
+            var grid = Path()
+            for y in stride(from: 40.0, to: size.height, by: 50) {
+                grid.move(to: CGPoint(x: 24, y: y))
+                grid.addLine(to: CGPoint(x: size.width - 24, y: y))
+            }
+            context.stroke(grid, with: .color(chart.grid), style: chart.gridStroke)
+            let points = [0.3, 0.55, 0.42, 0.78, 0.6, 0.7].enumerated().map {
+                CGPoint(x: 40 + Double($0.offset) * (size.width - 80) / 5, y: size.height * (1 - $0.element))
+            }
+            var line = Path()
+            line.addLines(points)
+            context.stroke(line, with: .color(chart.line), lineWidth: chart.lineWidth)
+            for p in points {
+                let r = chart.pointSize / 2
+                context.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(chart.line))
+            }
+        }
+        .shadow(color: pad[0].color, radius: pad[0].radius)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ground()
     }
 }
 
