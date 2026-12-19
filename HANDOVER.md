@@ -57,11 +57,18 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 that break on the phones, and installs, only.** Start no item below except 0a to 0c, 1 and 9, and no `tech-debt/`
 work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
-0a. **Known-answer vectors** [local], a PR to `master`: the Dart generators in `tools/rebuild/` and the twelve sets
-    under `fixtures/` (`docs/rebuild/plan/data-sync-and-sealing.md` section 6). The first PR of the rebuild.
-0b. **The `rebuild` branch skeleton and CI** [local]: Flutter code deleted, the Swift packages and the three thin
-    targets at the root, `swift-checks.yml`, `swift-after-merge.yml` and `swift-calibration.yml`, a `CLAUDE.md` for
-    the Swift app (`build-order.md` sections 2 and 3). PRs into `rebuild`.
+0a. **Known-answer vectors** [done 2026-12-18]: 27 files under `fixtures/known-answers/` (about 1,400 cases),
+    made by the real Dart (generators in `test/known_answers_*.dart`, skipped unless `KNOWN_ANSWERS_DIR` is set;
+    `test/known_answers_reverse_test.dart` checks every file in CI). Not pinned yet: statistics beyond the figures,
+    the heavy-day test, Call it scores, chapters; populated nested training-session parts (README "Not here yet").
+0b. **`rebuild`: skeleton and M1's logic** [done 2026-12-18, all merged, CI green]: Flutter deleted, XcodeGen at the
+    root, `swift.yml` and the optional `store-emulators.yml`. Store (sealing, keys, recovery text, backup, every
+    reader to the vectors, the Firestore layer with outbox, auth, key handover, sign-out, Start a new journal),
+    Actions inside the Store package (only it writes; M1's actions with undo; `fixtures/actions/`), ActionsFirebase
+    (the journal glue, emulator-tested under master's rules), Engine (days, figures, usualByNow, the training
+    engine, the Needs engine and status line), CoachPhone (entry checks and the words parser), Wire (Watch and
+    App Group models), Kit (tokens for Paper, Terminal, Neon). Every call on Jack's pages is answered (2026-12-19).
+    Next: M1's screens (sign-in, first run, Today, the Log flow, a habit's page) to the prototype.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -70,9 +77,9 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     without thinking blocks), recorded in `docs/rebuild/plan/build-order.md` (M0). The three that need hardware (the
     background key read, haptics, shader cost) run on Jack's iPhone in a throwaway probe app with its own bundle id, a
     few minutes per check, deleted after (Jack, 2026-12-18). After each probe session, check that Penchant is still
-    installed and opens; reinstall it if not (his note). On his phone the same night: shader cost yes, Screen Time records
-    reach the app yes; the locked key read, haptics and reply-ready background time wait on a re-run of the fixed
-    probe app, already installed (build-order.md M0, items 6-10).
+    installed and opens; reinstall it if not (his note). On his phone: shader cost yes, Screen Time records reach the
+    app yes (2026-12-18); the background key read yes, haptics 8 of 10 good, reply-ready about 24 s of background time
+    (2026-12-19; build-order.md M0, items 6-10). Done; Probe stays on his phone until he deletes it.
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -113,18 +120,17 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Morning page, 2026-12-18:** https://claude.ai/artifact/1J2Ma5Lt8gGYZ4LLaoPjko (slug
-02607a9b-1125-4d97-8563-12b3e4e89904, `db_list` collection `answers`; builder `tracker-tools/rebuild-6/`). Calls:
-`mood-1` (carried over from the page below; wheel recommended), `screentime-1` (use Screen Time: log threshold
-crossings from the switch build, insights with the new statistics; recommended; the second phone's Ad Hoc builds
-need Jack to request Apple's Family Controls distribution entitlement), `probe-2` (reinstall the fixed probe app for
-the locked key read, haptics and reply-ready time; recommended).
+**Answered on the Screen Time page** (https://claude.ai/artifact/6HL3Vio7qzuD1F5dsfAUuQ, 2026-12-19): `screentime-1`,
+**alarms from the switch, no report page** (`insights-and-models.md` section 3). Jack asked again why the app cannot
+just read Screen Time data; answered in chat (Apple offers no API that returns the figures to any app). Jack still has
+to request Apple's Family Controls distribution approval before the second phone's Ad Hoc builds can carry it.
 
-**Open: which mood picker** (`mood-1`), pitched 2026-12-18 on https://claude.ai/artifact/CkTLpSQD1DAbfXBeqKfKt4
-(slug 5f25bdb2-f318-4eca-9c7e-37313f0bed69, `db_list` collection `answers`; builder `tracker-tools/rebuild-5/`). Options:
-the wheel (7 families, then a feeling, then its words; recommended), the live field (nearest words follow the finger),
-or neither. Both are in the prototype (`#mood-field`, `#mood-wheel`) over a 172-word vocabulary that keeps every old
-id (`tracker-tools/mood-vocab/`). If nothing is decided: the wheel.
+**Answered on the morning page** (https://claude.ai/artifact/1J2Ma5Lt8gGYZ4LLaoPjko, 2026-12-18):
+- `mood-1`: **the wheel** (Jack: "The options on the wheel are better than the current app's"). The live field is
+  dropped; `logging-and-inputs.md` section 5 is the wheel.
+- `probe-2`: **Yes, install it.** Probe was reinstalled on Jack's iPhone the same day for checks 1, 2 and 5
+  (`tools/probes/m0-hardware/README.md`, re-run script); results go into `build-order.md`'s M0 block.
+- `screentime-1`: not answered there; answered on the Screen Time page above.
 
 Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
 `answers`). Jack answered all 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step
@@ -180,6 +186,9 @@ Pitched on the second rebuild page as `orphans-1`:
   nothing is done: data of deleted guest accounts stays in Firestore, at little cost.
 ## For Jack to do
 
+- **Request Apple's Family Controls distribution entitlement** for Penchant and its Screen Time extension, on the
+  Apple developer site. Without it the second phone's Ad Hoc builds cannot carry Screen Time logging (Jack's phone,
+  on development builds, does not need it). Approval can take days to weeks.
 - **Sign in to Xcode's developer account again** (Xcode shows "No Accounts"). Then Claude can install the Ad Hoc
   build on the second person's iPhone.
 - **Send a Full debug bundle** from Diagnostics, once Mood has a few weeks of data. Mood stage 3's replay needs it.

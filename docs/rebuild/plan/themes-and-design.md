@@ -220,7 +220,10 @@ Jack's design direction (spine section 1), as rules a test or a reviewer can che
   fadeThrough 320, beadTravel 520, daySweep 600, reducedFade 150, Train's press 110 through complete 1600. Curves map to
   SwiftUI: travel = ease-in-out cubic, enter = ease-out cubic, exit = ease-in cubic, landing and sheet snap =
   `.spring(mass: 1, stiffness: 220, damping: 22)`. Haptics through `sensoryFeedback` (iOS 17+, watchOS 10+), mapped from
-  `tokens.json` `haptics`.
+  `tokens.json` `haptics` (a new key), as tested on Jack's iPhone (2026-12-19, `build-order.md` M0 item 9): +1 log
+  `.impact(weight: .medium)`; Undo `.impact(weight: .light)` (unfelt; `.decrease` was rated bad); Confirm `.success`;
+  flow page turn `.selection`; Check this `.warning`; Error `.error`; Terminal press `.selection` twice 55 ms apart;
+  Neon press `.impact(weight: .light)` twice 65 ms apart; Neon row press `.selection` twice 65 ms apart.
 - **Reduce Motion** (`accessibilityReduceMotion`). One rule, as today: resting decoration stays and is drawn still;
   nothing travels, sweeps or springs; a change is one 150 ms fade. Per theme, today's tables carry over exactly
   (`keep-themes.md` 4.9 and 5.10): rain frozen at t 0 at opacity 0.7, glass static, beam held at two o'clock, cursor
