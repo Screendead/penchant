@@ -18,6 +18,9 @@ public struct SkinPressPhase: Sendable, Hashable {
     }
 
     public var held: Bool { sinceUp == nil }
+
+    /// No press: long past.
+    public static let rest = SkinPressPhase(sinceDown: .infinity, sinceUp: .infinity)
 }
 
 extension EnvironmentValues {
@@ -98,6 +101,14 @@ public struct ChartLook: Sendable, Hashable {
             barCorner: look.corner(4))
     }
 
+    /// Terminal's, from `themes-and-design.md` section 7: straight runs, square points, a dashed `[1, 3]` grid.
+    public static func terminal(_ look: Look) -> ChartLook {
+        ChartLook(
+            join: .straight, point: .square, lineWidth: 1.5, line: look.palette.accent.color,
+            grid: look.palette.line.color, gridDash: [1, 3], axis: TypeScale.monoS, axisInk: look.palette.muted.color,
+            barCorner: 0)
+    }
+
     public var gridStroke: StrokeStyle { StrokeStyle(lineWidth: 1, dash: gridDash) }
 }
 
@@ -155,9 +166,10 @@ extension View {
 
 // MARK: Call sites
 
-/// A press as the skin dresses it: the part's chrome, then for `pressSpan` after the press the skin's time-driven
-/// effect over the part and its wrap of the real control. Under Reduce Motion the chrome's change is one fade and no
-/// press effect plays.
+/// A press as the skin dresses it: the part's chrome, and while held and for `pressSpan` after the release the
+/// skin's time-driven effect over the part and its wrap of the real control. A skin with a span always draws through
+/// the same timeline, paused at rest, so the label keeps its identity across a press. Under Reduce Motion the
+/// chrome's change is one fade and no press effect plays.
 struct SkinPressBody<Label: View>: View {
     let part: SkinPart
     let label: Label
@@ -173,11 +185,13 @@ struct SkinPressBody<Label: View>: View {
         Group {
             if let fixed, !look.reduceMotion {
                 dressed(skin, fixed)
-            } else if span > 0, !look.reduceMotion, let downAt {
-                TimelineView(.animation) { context in
-                    dressed(skin, SkinPressPhase(
-                        sinceDown: context.date.timeIntervalSince(downAt),
-                        sinceUp: upAt.map { context.date.timeIntervalSince($0) }))
+            } else if span > 0, !look.reduceMotion {
+                TimelineView(.animation(paused: downAt == nil)) { context in
+                    dressed(skin, downAt.map { down in
+                        SkinPressPhase(
+                            sinceDown: context.date.timeIntervalSince(down),
+                            sinceUp: upAt.map { context.date.timeIntervalSince($0) })
+                    } ?? .rest)
                 }
             } else {
                 label.modifier(SkinChrome(part: part, pressed: pressed))
@@ -200,7 +214,7 @@ struct SkinPressBody<Label: View>: View {
     }
 
     private func dressed(_ skin: any Skin, _ phase: SkinPressPhase) -> some View {
-        skin.pressWrap(part, phase: phase, look: look, content: AnyView(label.modifier(SkinChrome(part: part, pressed: phase.held))))
+        skin.pressWrap(part, phase: phase, look: look, content: AnyView(label.modifier(SkinChrome(part: part, pressed: pressed || phase.held))))
             .overlay {
                 skin.press(part, phase: phase, look: look)
                     .allowsHitTesting(false)
@@ -223,9 +237,10 @@ struct SkinCardChrome: ViewModifier {
     }
 }
 
-/// Plays the skin's dress of `transition` over the view when `trigger` changes, for the skin's span. The view itself
-/// is never wrapped, so a page keeps its scroll and focus. Under Reduce Motion nothing plays: the screen's own 150 ms
-/// fade is the change.
+/// Plays the skin's dress of `transition` when `trigger` changes, for the skin's span: its wrap of the view and its
+/// layer over it. A skin with a span always wraps through the same timeline, paused at progress 1 between
+/// transitions, so a page keeps its scroll and focus. Under Reduce Motion nothing plays: the screen's own 150 ms fade
+/// is the change.
 struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
     let transition: SkinTransition
     let trigger: T
@@ -236,15 +251,17 @@ struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
     func body(content: Content) -> some View {
         let skin = look.skin
         let span = skin.transitionSpan(transition, look: look)
-        content
-            .overlay {
-                if let startedAt, span > 0, !look.reduceMotion {
-                    TimelineView(.animation) { context in
-                        SkinTransitionLayer(
-                            transition: transition, progress: min(1, context.date.timeIntervalSince(startedAt) / span))
-                    }
+        Group {
+            if span > 0, !look.reduceMotion {
+                TimelineView(.animation(paused: startedAt == nil)) { context in
+                    let progress = startedAt.map { min(1, context.date.timeIntervalSince($0) / span) } ?? 1
+                    skin.transitionWrap(transition, progress: progress, look: look, content: AnyView(content))
+                        .overlay { if startedAt != nil { SkinTransitionLayer(transition: transition, progress: progress) } }
                 }
+            } else {
+                content
             }
+        }
             .onChange(of: trigger) { start(span) }
             .onAppear { if onAppear { start(span) } }
             .task(id: startedAt) {
@@ -272,6 +289,21 @@ struct SkinTransitionLayer: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+struct SkinTransitionStill: ViewModifier {
+    let transition: SkinTransition
+    let progress: Double
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        if look.reduceMotion {
+            content
+        } else {
+            look.skin.transitionWrap(transition, progress: progress, look: look, content: AnyView(content))
+                .overlay { SkinTransitionLayer(transition: transition, progress: progress) }
         }
     }
 }
@@ -308,7 +340,7 @@ extension View {
 
     /// One frame of the skin's `transition` at `progress`, 0 to 1: for renders.
     public func skinTransitionFrame(_ transition: SkinTransition, progress: Double) -> some View {
-        overlay { SkinTransitionLayer(transition: transition, progress: progress) }
+        modifier(SkinTransitionStill(transition: transition, progress: progress))
     }
 }
 

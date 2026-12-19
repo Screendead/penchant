@@ -69,13 +69,28 @@ public struct RoundButton: View {
             CircleFit(diameter: diameter) {
                 Text(label).type(TypeScale.label).lineLimit(1).fixedSize().padding(Space.xs)
             }
-            .background(look.palette.surface.color, in: Circle())
-            .overlay(Circle().strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .background(look.palette.surface.color, in: ring)
+            .overlay(ring.strokeBorder(look.palette.outline.color, lineWidth: 1))
             .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(SkinPress(.roundButton))
         .accessibilityLabel(says)
     }
+
+    private var ring: RoundOrSquare { RoundOrSquare(square: look.theme.square) }
+}
+
+/// A circle, or a square in a square theme.
+struct RoundOrSquare: InsettableShape {
+    let square: Bool
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        return square ? Path(r) : Circle().path(in: r)
+    }
+
+    func inset(by amount: CGFloat) -> RoundOrSquare { RoundOrSquare(square: square, inset: inset + amount) }
 }
 
 /// Back at a page's top left: a bare chevron.

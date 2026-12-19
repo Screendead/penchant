@@ -77,7 +77,10 @@ public struct FlowPage<Content: View>: View {
                                 .multilineTextAlignment(centered ? .center : .leading)
                                 .accessibilityAddTraits(.isHeader)
                             if let lead {
-                                Text(lead).type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+                                Text(lead)
+                                    .type(TypeScale.bodyL, .muted)
+                                    .multilineTextAlignment(centered ? .center : .leading)
+                                    .padding(.top, Space.s)
                             }
                             if Content.self != EmptyView.self { content.padding(.top, Self.slotGap) }
                             if centered { Spacer(minLength: Space.xxxl) }

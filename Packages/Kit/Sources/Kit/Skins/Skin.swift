@@ -76,13 +76,15 @@ public struct SkinBead: Sendable, Hashable {
     func transcript(_ role: TranscriptRole) -> TranscriptStyle
     var ambientRates: AmbientRates { get }
 
-    /// Seconds a press effect plays from the press; 0 has none. Under Reduce Motion no press effect plays.
+    /// Seconds a press effect plays after the release (it plays while held too); 0 has none. Under Reduce Motion no
+    /// press effect plays.
     func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval
-    /// Over a pressed part, in its bounds, for `pressSpan`: Terminal's particles and pane scan, Neon's bloom pulse,
+    /// Over a pressed part, in its bounds, held and for `pressSpan` after (`SkinPressPhase.rest` between presses): Terminal's particles and pane scan, Neon's bloom pulse,
     /// streak and sparks. Under Dim Flashing Lights (`look.dimFlashingLights`) it draws nothing that flashes.
     func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView?
-    /// The real control under a press, for `pressSpan`: Terminal's tear and colour guns, Neon's flicker power. Returns
-    /// `content` to leave it be.
+    /// The real control, through every press and at rest: Terminal's tear and colour guns, Neon's flicker power.
+    /// Return the same view type for every phase, or the label is rebuilt mid-press; return `content` to leave it be.
+    /// Parts holding a text field are not torn: a `layerEffect` blanks them.
     func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView
     /// Copies drawn behind a heading's text (the display steps).
     func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow]
@@ -91,9 +93,12 @@ public struct SkinBead: Sendable, Hashable {
     func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView?
     /// Seconds a transition plays; 0 has none.
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval
-    /// Over the changing page or place at `progress`, 0 to 1. The page under it is never wrapped (a shader on it
-    /// would blank its text fields), so a band distortion samples a still of the outgoing page drawn here.
+    /// Over the changing page or place at `progress`, 0 to 1, while it plays.
     func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView?
+    /// The page or place itself, at `progress` while a transition plays and at 1 between: Neon's band distortion,
+    /// Terminal's line-by-line reveal. Return the same view type for every progress, or the page loses its scroll and
+    /// focus; a `layerEffect` here blanks text fields. Return `content` to leave it be.
+    func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView
     /// A moment that draws between places on screen, as Neon's Entry saved laser from the Log button to the ring.
     /// By default the moment without anchors.
     func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView?
@@ -122,6 +127,9 @@ extension Skin {
     public func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView? { nil }
     public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval { 0 }
     public func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? { nil }
+    public func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView {
+        content
+    }
     public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
         self.moment(moment, look: look, progress: progress)
     }

@@ -64,9 +64,11 @@ private struct ProbeSkin: Skin {
 private let probe = Theme(
     id: "probe", name: "Probe", palettes: Theme.paper.palettes, train: Theme.paper.train, square: true, terminalFace: false)
 
-@MainActor private func still(_ name: String, _ size: CGSize, reduceMotion: Bool = false, @ViewBuilder _ view: () -> some View) {
+@MainActor private func still(
+    _ name: String, _ size: CGSize, reduceMotion: Bool = false, dimFlashing: Bool = false, @ViewBuilder _ view: () -> some View
+) {
     guard let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] else { return }
-    let look = Look(theme: probe, brightness: .light, reduceMotion: reduceMotion)
+    let look = Look(theme: probe, brightness: .light, reduceMotion: reduceMotion, dimFlashingLights: dimFlashing)
     let renderer = ImageRenderer(content: view().frame(width: size.width, height: size.height)
         .background(Color.white).environment(\.look, look))
     renderer.scale = 2
@@ -89,6 +91,7 @@ private let probe = Theme(
         #expect(paper.chartLook(look: look) == ChartLook.standard(look))
         #expect(paper.card(.pane, look: look, t: 0) == nil)
         #expect(paper.transitionSpan(.placeSwitched, look: look) == 0)
+        #expect(ChartLook.terminal(look).gridDash == [1, 3])
         #expect(paper.moment(.entrySaved, look: look, progress: 0.5, anchors: SkinAnchors()) == nil)
         #expect(AmbientRates.still.chrome == 0)
         #expect(!look.dimFlashingLights)
@@ -110,6 +113,9 @@ private let probe = Theme(
             PrimaryButton("Save") {}.padding(Space.xl).environment(\.skinPressPhase, SkinPressPhase(sinceDown: 0.12))
         }
         still("press-reduce-motion", wide, reduceMotion: true) {
+            PrimaryButton("Save") {}.padding(Space.xl).environment(\.skinPressPhase, SkinPressPhase(sinceDown: 0.12))
+        }
+        still("press-dim-flashing", wide, dimFlashing: true) {
             PrimaryButton("Save") {}.padding(Space.xl).environment(\.skinPressPhase, SkinPressPhase(sinceDown: 0.12))
         }
         still("heading-glow", wide) { Text("Today").type(TypeScale.displayXL).padding(Space.xl) }
