@@ -39,6 +39,8 @@ public func isLighterWeek(_ week: Int) -> Bool { weekSpec(max(week, 1)).stage ==
 /// Weeks whose sessions are daily by the evidence (Salman's first two phases) rather than on the chosen days.
 public func isDailyWeek(_ week: Int) -> Bool { weekSpec(max(week, 1)).daily }
 
+func programmeStage(_ week: Int) -> Stage { weekSpec(max(week, 1)).stage }
+
 /// The programme week a session key was made for, or nil for a key this table does not make.
 public func sessionKeyWeek(_ key: String) -> Int? {
     guard key.hasPrefix("n-w") else { return nil }
@@ -871,6 +873,16 @@ private func blockMoves(_ moves: [(String, Int)]) -> [BlockMove] {
     moves.map { BlockMove(variant: $0.0, seconds: $0.1) }
 }
 
+/// A table variant and its exercise by menu id, for a coach's step that names one.
+func tableVariant(_ id: String) -> (Variant, Exercise)? {
+    for (_, list) in exercises {
+        for e in list {
+            if let v = e.variants.first(where: { $0.id == id }) { return (v, e) }
+        }
+    }
+    return nil
+}
+
 private func variantFor(_ e: Exercise, _ kit: Set<Equipment>, _ bodyweight: Bool) -> Variant {
     bodyweight ? e.variants.last! : e.variants.first { $0.needs.isSubset(of: kit) }!
 }
@@ -956,6 +968,63 @@ private func movesOf(_ b: Block, _ seconds: Int) -> [MoveSpec] {
         moves.count >= minMoves && moves.count <= maxMoves && moves.allSatisfy { (10...600).contains($0.seconds) }
         && moves.reduce(0) { $0 + $1.seconds } == seconds
     return reads ? moves : []
+}
+
+/// A coach's session as the player, the plan and the Watch read it. Port of `planFromSnapshot` and `blockForStep`
+/// over the table's variants; the frozen app's gym lifts and timed-move figures are not ported, so their steps show
+/// the coach's own name and no figure.
+public func planFromSnapshot(_ snapshot: SessionSnapshot) -> SessionPlan {
+    let spec = snapshot.spec
+    return SessionPlan(
+        key: snapshot.key, kind: spec.kind, title: spec.title, minutes: snapshot.minutes,
+        warmup: spec.warmup.map(blockForStep),
+        groups: spec.groups.map { BlockGroup(blocks: $0.steps.map(blockForStep), iterations: $0.rounds) },
+        cooldown: spec.cooldown.map(blockForStep), why: spec.why, hrStop: spec.hrStop)
+}
+
+private func blockForStep(_ step: StepSpec) -> Block {
+    let lift = tableVariant(step.variant)
+    let name = lift?.0.name ?? step.name ?? "Step"
+    let figure = lift?.0.figure ?? cardioFigureFor(step.variant)
+    if let seconds = step.seconds {
+        return Block(
+            name: name + zoneWord(step.zone), seconds: seconds, target: target(step.zone), cue: step.cue ?? lift?.0.cue,
+            figure: figure, howTo: lift?.0.howTo ?? [], variant: step.variant,
+            moves: step.moves.map { BlockMove(variant: $0.id, seconds: $0.seconds) })
+    }
+    let perSide = lift.map { $0.0.perSide ?? $0.1.perSide } ?? false
+    let reps = step.reps ?? ""
+    return Block(
+        name: strengthBlockName(name, step.sets ?? 1, reps), sets: step.sets, reps: perSide ? "\(reps) each side" : reps,
+        restSeconds: step.restSec ?? lift.map { $0.1.compound ? 120 : 60 } ?? 60, target: target(step.zone),
+        needs: lift?.0.needs ?? [], cue: step.cue ?? lift?.0.cue, figure: figure, howTo: lift?.0.howTo ?? [],
+        variant: step.variant, kg: step.kg, load: lift?.0.load)
+}
+
+private func cardioFigureFor(_ variant: String) -> String? {
+    let figures = [
+        "walk": "walk", "brisk-walk": "briskWalk", "run": "run", "cycle": "cycle", "row-erg": "rowErg",
+        "elliptical": "elliptical", "stairs": "stairs", "mobility": "stretch",
+    ]
+    return figures[variant]
+}
+
+private func target(_ z: Zone?) -> Target {
+    guard let z else { return .none }
+    switch z.type {
+    case .hr: return Target(.hrPctMax, Double(z.low) / 100, Double(z.high) / 100)
+    case .rpe: return Target(.rpe, Double(z.low), Double(z.high))
+    case .rir: return Target(.rir, Double(z.low), Double(z.high))
+    }
+}
+
+private func zoneWord(_ z: Zone?) -> String {
+    guard let z else { return "" }
+    switch z.type {
+    case .hr: return " · \(z.low)–\(z.high) % of max"
+    case .rpe: return " · effort \(z.low)–\(z.high)"
+    case .rir: return ""
+    }
 }
 
 /// Any served plan as the snapshot a log and a ledger entry keep. A snack or a session without groups has none.

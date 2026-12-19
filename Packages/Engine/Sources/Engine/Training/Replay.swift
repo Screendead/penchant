@@ -4,7 +4,7 @@ import Store
 // Where the person is in the programme, and which session falls on which day. Port of the frozen app's
 // `lib/train/plan.dart`; fixtures/known-answers/15 pins it. The week is replayed from the logs from the week the
 // person chose: advance after a clean week with most sessions done, drop back a week after a bad check-in. Nothing
-// advances on the calendar alone. The coach's authored weeks are not ported yet: this serves the table only.
+// advances on the calendar alone. A day inside one of the coach's authored weeks serves that week's sessions.
 
 public enum CheckInVerdict: String, Sendable { case carryOn, dropBack }
 
@@ -48,9 +48,11 @@ public func trainState(profile: TrainingProfile, logs: [SessionLog], now: Date, 
 /// The main sessions of the next `count` days from today, at the profile's time, leaving out any already logged.
 /// Days past the current week repeat it: the next week is earned, not scheduled. `readiness` changes today's
 /// sessions only. Snacks are never here. None until the person has chosen where to start.
+/// A day inside one of the coach's `authored` weeks serves that week's sessions instead of the table's; while
+/// `coachRuns`, readiness leaves them alone, since the coach was sent the readiness to write them.
 public func upcoming(
     profile: TrainingProfile, logs: [SessionLog], readiness: Readiness = .unknown, now: Date, count: Int = 7,
-    days: DayModel
+    days: DayModel, authored: [CoachState.AuthoredWeek] = [], coachRuns: Bool = false
 ) -> [ScheduledSession] {
     guard profile.startWeek != nil else { return [] }
     let p = position(profile, logs, now, days)
@@ -66,18 +68,33 @@ public func upcoming(
         let d = today.adding(days: i)
         // A check-in today that drops back starts tomorrow: nothing more today.
         if d < p.since { continue }
-        let plans: [SessionPlan] =
-            daily ? [week[floorMod(p.since.days(to: d), week.count)]] : layout[days.weekday(d)] ?? []
-        for (k, plan) in plans.enumerated() {
+        let written = authoredWeek(for: d, in: authored)
+        let plans: [(String, SessionPlan)]
+        if let written {
+            plans = written.sessions.filter { $0.ref.day == d.text }.map { ("\($0.ref)", planFromSnapshot($0.snapshot)) }
+        } else {
+            let table = daily ? [week[floorMod(p.since.days(to: d), week.count)]] : layout[days.weekday(d)] ?? []
+            plans = table.enumerated().map { ("\(d.text)/\($0.offset + 1)", $0.element) }
+        }
+        for (ref, plan) in plans {
             if logged.contains(loggedKey(d, plan.key)) { continue }
-            let shown = i == 0 ? applyReadiness(plan, readiness) : plan
+            let shown = i == 0 && !(coachRuns && written != nil) ? applyReadiness(plan, readiness) : plan
             out.append(
                 ScheduledSession(
                     plan: shown, at: days.instant(d, minute: minute), swappedFrom: shown == plan ? nil : plan,
-                    ref: "\(d.text)/\(k + 1)"))
+                    ref: ref))
         }
     }
     return out
+}
+
+/// The coach's week holding `day`, if it wrote one.
+public func authoredWeek(for day: DayKey, in weeks: [CoachState.AuthoredWeek]) -> CoachState.AuthoredWeek? {
+    weeks.first { w in
+        guard let start = DayKey(parsing: w.weekStart) else { return false }
+        let offset = start.days(to: day)
+        return offset >= 0 && offset < 7
+    }
 }
 
 private func floorMod(_ a: Int, _ n: Int) -> Int { ((a % n) + n) % n }
