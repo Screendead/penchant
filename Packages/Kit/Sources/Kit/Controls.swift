@@ -27,7 +27,7 @@ public struct PrimaryButton: View {
     }
 }
 
-/// A text-only button: a page's one secondary, Back, a way out.
+/// An underlined text button: a page's one secondary, a way out, Undo.
 public struct QuietButton: View {
     let title: String
     let ink: Ink
@@ -41,13 +41,14 @@ public struct QuietButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Text(title).type(TypeScale.label, ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+            Text(title).underline().type(TypeScale.body, ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(.plain)
     }
 }
 
-/// An outlined circle holding a short label: +1, Back, Settings.
+/// An outlined circle holding a short label: +1, Settings. At the accessibility text sizes the circle grows to hold
+/// its label.
 public struct RoundButton: View {
     let label: String
     let says: String
@@ -65,15 +66,45 @@ public struct RoundButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Text(label)
-                .type(TypeScale.label)
-                .frame(width: diameter, height: diameter)
-                .background(look.palette.surface.color, in: Circle())
-                .overlay(Circle().strokeBorder(look.palette.outline.color, lineWidth: 1))
-                .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+            CircleFit(diameter: diameter) {
+                Text(label).type(TypeScale.label).lineLimit(1).fixedSize().padding(Space.xs)
+            }
+            .background(look.palette.surface.color, in: Circle())
+            .overlay(Circle().strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(says)
+    }
+}
+
+/// Back at a page's top left: a bare chevron.
+public struct BackButton: View {
+    let action: () -> Void
+
+    public init(action: @escaping () -> Void) { self.action = action }
+
+    public var body: some View {
+        Button(action: action) {
+            Text("\u{2039}").type(TypeScale.monoL, .muted).frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+    }
+}
+
+/// A square no smaller than `diameter` and no smaller than its one child, the child centred.
+struct CircleFit: Layout {
+    let diameter: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let fit = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        let side = max(diameter, fit.width, fit.height)
+        return CGSize(width: side, height: side)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified)
     }
 }
 
@@ -401,16 +432,4 @@ public struct AmountStepper: View {
         }
         .disabled(value >= range.upperBound)
     }
-}
-
-extension TypeScale {
-    /// Choice and link row titles
-    public static let rowTitle = TypeStyle(
-        face: .text, weight: 700, size: 17, line: 22, tracking: 0, relativeTo: .body, grows: true)
-    /// The stepper's figure
-    public static let stepperFigure = TypeStyle(
-        face: .mono, weight: 700, size: 64, line: 64, tracking: -1.9, relativeTo: .largeTitle, grows: true)
-    /// A page's headline count, as a habit's count today
-    public static let countXL = TypeStyle(
-        face: .display, weight: 900, size: 56, line: 56, tracking: -1.5, relativeTo: .largeTitle, grows: true)
 }

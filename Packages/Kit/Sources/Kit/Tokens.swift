@@ -247,9 +247,13 @@ public enum TypeScale {
     public static let dialNumeral = TypeStyle(
         face: .display, weight: 700, size: 12, line: 12,
         tracking: 0.6, relativeTo: .caption2, grows: false)
-    /// Row names, tally names
+    /// Habit names on Today, choice and link row titles
+    public static let rowTitle = TypeStyle(
+        face: .text, weight: 700, size: 17, line: 22,
+        tracking: 0, relativeTo: .body, grows: true)
+    /// A flow page's lead, field text, a stepper's unit
     public static let bodyL = TypeStyle(
-        face: .text, weight: 500, size: 16, line: 22,
+        face: .text, weight: 400, size: 17, line: 24,
         tracking: 0, relativeTo: .body, grows: true)
     /// Copy
     public static let body = TypeStyle(
@@ -263,6 +267,14 @@ public enum TypeScale {
     public static let label = TypeStyle(
         face: .text, weight: 600, size: 15, line: 20,
         tracking: 0, relativeTo: .subheadline, grows: true)
+    /// The stepper's figure
+    public static let stepperFigure = TypeStyle(
+        face: .mono, weight: 700, size: 64, line: 64,
+        tracking: -1.9, relativeTo: .largeTitle, grows: true)
+    /// A page's headline count, as a habit's count today
+    public static let countXL = TypeStyle(
+        face: .display, weight: 900, size: 56, line: 56,
+        tracking: -1.5, relativeTo: .largeTitle, grows: true)
     /// Stepper amount
     public static let monoXL = TypeStyle(
         face: .mono, weight: 500, size: 40, line: 44,

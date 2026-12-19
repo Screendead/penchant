@@ -17,8 +17,8 @@ public struct FlowAction {
 }
 
 /// One page of a flow: the whole window, one question, a dash per page at the top, Back at top left, the way out
-/// at top right, the answer slot, and at most one primary and one quiet secondary pinned at the foot. A page whose
-/// answer is a choice passes no primary: tapping the answer advances.
+/// at top right, the answer slot, and at most one primary and one quiet secondary at the foot, pinned except at the
+/// accessibility text sizes. A page whose answer is a choice passes no primary: tapping the answer advances.
 public struct FlowPage<Content: View>: View {
     let title: String
     let lead: String?
@@ -54,76 +54,100 @@ public struct FlowPage<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            head
-            GeometryReader { window in
-                ScrollView {
-                    VStack(alignment: centered ? .center : .leading, spacing: 0) {
-                        if centered { Spacer(minLength: Space.xxxl) }
-                        Text(title)
-                            .type(TypeScale.displayXL)
-                            .multilineTextAlignment(centered ? .center : .leading)
-                            .accessibilityAddTraits(.isHeader)
-                        if let lead {
-                            Text(lead).type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+        GeometryReader { screen in
+            let inset = screen.safeAreaInsets.top
+            VStack(spacing: 0) {
+                head(inset: inset)
+                GeometryReader { window in
+                    ScrollView {
+                        VStack(alignment: centered ? .center : .leading, spacing: 0) {
+                            if centered { Spacer(minLength: Space.xxxl) }
+                            Text(title)
+                                .type(TypeScale.displayXL)
+                                .multilineTextAlignment(centered ? .center : .leading)
+                                .accessibilityAddTraits(.isHeader)
+                            if let lead {
+                                Text(lead).type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+                            }
+                            if Content.self != EmptyView.self { content.padding(.top, Self.slotGap) }
+                            if centered { Spacer(minLength: Space.xxxl) }
+                            if footScrolls && hasFoot { buttons.padding(.top, Self.slotGap) }
                         }
-                        if Content.self != EmptyView.self { content.padding(.top, Space.xxxl) }
-                        if centered { Spacer(minLength: Space.xxxl) }
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: centered ? max(0, window.size.height - Self.top - Self.bottom) : nil,
+                            alignment: centered ? .center : .leading
+                        )
+                        .padding(.horizontal, Self.margin)
+                        .padding(.top, max(Self.top, Self.markY(inset) + Space.xl - Self.headHeight(inset)))
+                        .padding(.bottom, footScrolls ? Space.m : Self.bottom)
                     }
-                    .frame(
-                        maxWidth: .infinity,
-                        minHeight: centered ? max(0, window.size.height - Self.top - Self.bottom) : nil,
-                        alignment: centered ? .center : .leading
-                    )
-                    .padding(.horizontal, Self.margin)
-                    .padding(.top, Self.top)
-                    .padding(.bottom, Self.bottom)
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                if !footScrolls && hasFoot {
+                    buttons.padding(.horizontal, Self.margin).padding(.top, Space.s).padding(.bottom, Space.m)
+                }
             }
-            foot
+            .ignoresSafeArea(.container, edges: .top)
         }
         .background(look.palette.bg.color.ignoresSafeArea())
+        #if os(iOS)
+            .statusBarHidden()
+        #endif
         .haptic(.pageTurn, trigger: page)
     }
 
-    private static var top: CGFloat { Space.m }
-    private static var bottom: CGFloat { Space.xl }
+    @Environment(\.dynamicTypeSize) private var size
 
-    private var head: some View {
-        ZStack {
+    /// At the accessibility sizes a pinned foot would take much of the window, so it scrolls with the page.
+    private var footScrolls: Bool { size.isAccessibilitySize }
+    private var hasFoot: Bool { primary != nil || secondary != nil }
+
+    private static var top: CGFloat { 36 }
+    private static var bottom: CGFloat { Space.s }
+    private static var slotGap: CGFloat { 36 }
+    private static var rowHeight: CGFloat { 52 }
+
+    /// Back and the way out sit in the status bar's row, either side of the camera, which the status bar hidden
+    /// leaves clear; on a screen inset deeper than a Dynamic Island the row drops by the difference.
+    private static func rowTop(_ inset: CGFloat) -> CGFloat { max(0, inset - 62) }
+    private static func headHeight(_ inset: CGFloat) -> CGFloat { rowTop(inset) + rowHeight }
+    /// The progress mark's centre: in the row on a screen with no cutout, else just under the cutout, since a
+    /// Dynamic Island or notch covers the middle of the row.
+    private static func markY(_ inset: CGFloat) -> CGFloat { inset > 30 ? inset - 6 : rowTop(inset) + rowHeight / 2 }
+
+    private func head(inset: CGFloat) -> some View {
+        HStack {
+            if let back { BackButton(action: back) } else { Color.clear.frame(width: Sizes.hitTarget, height: 1) }
+            Spacer()
+            if let leave { QuietButton(leave.title, ink: leave.ink, action: leave.action).disabled(!leave.enabled) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(minHeight: Self.rowHeight)
+        .overlay {
             if pages > 1 {
-                HStack(spacing: Space.xxs) {
+                HStack(spacing: 5) {
                     ForEach(0..<pages, id: \.self) { i in
                         Capsule()
                             .fill(i <= page ? look.palette.text.color : look.palette.line.color)
                             .frame(width: 18, height: 3)
                     }
                 }
+                .offset(y: Self.markY(inset) - Self.rowTop(inset) - Self.rowHeight / 2)
                 .accessibilityElement()
                 .accessibilityLabel("Page \(page + 1) of \(pages)")
             }
-            HStack {
-                if let back { RoundButton("\u{2039}", says: "Back", diameter: Sizes.circleButton, action: back) }
-                Spacer()
-                if let leave { QuietButton(leave.title, ink: leave.ink, action: leave.action).disabled(!leave.enabled) }
-            }
         }
-        .frame(minHeight: Sizes.hitTarget)
         .padding(.horizontal, Space.gutter)
-        .padding(.top, Space.xs)
+        .padding(.top, Self.rowTop(inset))
     }
 
-    @ViewBuilder private var foot: some View {
-        if primary != nil || secondary != nil {
-            VStack(spacing: Space.xs) {
-                if let primary { PrimaryButton(primary.title, enabled: primary.enabled, action: primary.action) }
-                if let secondary {
-                    QuietButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
-                }
+    private var buttons: some View {
+        VStack(spacing: 6) {
+            if let primary { PrimaryButton(primary.title, enabled: primary.enabled, action: primary.action) }
+            if let secondary {
+                QuietButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
             }
-            .padding(.horizontal, Self.margin)
-            .padding(.bottom, Space.m)
         }
     }
 }
@@ -149,7 +173,7 @@ public struct Page<Trailing: View, Content: View>: View {
     public var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.s) {
-                RoundButton("\u{2039}", says: "Back", diameter: Sizes.circleButton, action: back)
+                BackButton(action: back)
                 Text(eyebrow).type(TypeScale.label, .muted)
                 Spacer()
                 trailing
