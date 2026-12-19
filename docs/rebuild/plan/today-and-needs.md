@@ -313,7 +313,8 @@ away. It is pushed inside Today, so the bar stays live.
 
 ### The bar
 
-One bar on every place: up to five tabs, and the Log button above them.
+One bar on every place: up to five tabs, and the Log button above them. The Log button stays in the bar on every place,
+Coach included, not beside Coach's message box (Jack, 2026-12-19, `logbutton-1`).
 
 - **Coach**: everyone, first in the bar. It is the conversation, and the place the app opens on (section 1).
 - **Today** and **History**: everyone.

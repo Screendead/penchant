@@ -21,6 +21,7 @@ const { verifiedCaller } = require('./caller.js');
 const letter = require('./letter.js');
 const analyst = require('./analyst.js');
 const coachTalk = require('./coach_talk.js');
+const coachTurn = require('./coach_turn/turn.js');
 
 initializeApp();
 
@@ -539,4 +540,19 @@ exports.readEntries = onCall({ ...CALLABLE, timeoutSeconds: 50 }, async (request
   const { entries, dropped, reason } = await entryReader.readEntries(client, input);
   logger.info('readEntries', { mode: input.mode, reason, entries: entries.length, dropped });
   return { entries, dropped, reason };
+});
+
+// The Swift app's coach: one streaming turn, routed then answered, gated by
+// consent and the daily allowance (coach_turn/). The frozen app never calls it.
+// Logs only codes, counts and booleans (coach_turn/log.js).
+const COACH_TURN_SDK_TIMEOUT_MS = 100000;
+exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: '512MiB' }, async (request, response) => {
+  const client = anthropicClient(COACH_TURN_SDK_TIMEOUT_MS);
+  return coachTurn.coachTurn(request, response, {
+    db: getFirestore(),
+    client: client && UAT_KEY ? uat.metered(client, 'coachTurn', uatMeter) : client,
+    requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+    unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
+    log: (fields) => logger.info('coachTurn', fields),
+  });
 });

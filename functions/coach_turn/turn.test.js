@@ -1,0 +1,277 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { coachTurn, decodeCarry, plainText, numeralsFromSent } = require('./turn.js');
+const allowance = require('./allowance.js');
+const { logFields } = require('./log.js');
+const { SPECIALISTS, ROUTER } = require('./abilities.js');
+
+const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
+const TURN = '0b9a3c1e-5f2d-4c7a-9e1b-2d3f4a5b6c7d';
+
+function fakeDb(docs = {}) {
+  const store = new Map(Object.entries(docs));
+  const docRef = (key) => ({
+    key,
+    async get() {
+      const data = store.get(key);
+      return { exists: data !== undefined, data: () => data, get: (f) => data?.[f] };
+    },
+  });
+  return {
+    store,
+    collection: (c) => ({ doc: (id) => docRef(`${c}/${id}`) }),
+    async runTransaction(fn) {
+      return fn({ get: (ref) => ref.get(), set: (ref, data) => store.set(ref.key, data) });
+    },
+  };
+}
+
+// A client whose replies come from a queue; records every request.
+function fakeClient(replies) {
+  const requests = [];
+  return {
+    requests,
+    messages: {
+      stream(req) {
+        requests.push(structuredClone(req));
+        const next = replies.shift();
+        const handlers = {};
+        return {
+          on(ev, fn) { handlers[ev] = fn; return this; },
+          async finalMessage() {
+            if (next instanceof Error) throw next;
+            const text = (next.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+            if (handlers.text && text) handlers.text(text);
+            return { usage: { input_tokens: 10, output_tokens: 5 }, ...next };
+          },
+        };
+      },
+    },
+  };
+}
+
+const text = (t, stop = 'end_turn') => ({ stop_reason: stop, content: [{ type: 'text', text: t }] });
+const json = (o) => text(JSON.stringify(o));
+const routed = (ability, extra = {}) =>
+  json({ ability, domain: 'general', sure: 'yes', short: false, clarify: [], clarifyQuestion: '', why_none: '', ...extra });
+
+function card(extra = {}) {
+  return {
+    now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'metric', country: 'GB',
+    areas: ['habits', 'notes'], has: { training: false }, habits: [{ n: 1, name: 'Coffee', unit: 'cups', archived: false }],
+    needs: [], recent: [], hint: null, ...extra,
+  };
+}
+
+function data(extra = {}) {
+  return {
+    v: 1, caps: ['coach1', 'block.review', 'block.link', 'route.settings.privacy', 'block.table'], turnId: TURN, round: 0,
+    ability: null, trigger: 'message', text: 'had 2 coffees', card: card(), parts: {}, carry: null, toolResults: [], ...extra,
+  };
+}
+
+const verified = { uid: 'u1', token: { email_verified: true, firebase: { sign_in_provider: 'password' } } };
+const consent = { 'accountState/u1': { consent: { version: 1, areas: ['habits', 'notes'], at: NOW } } };
+
+async function run({ reqData = data(), replies = [], docs = consent, auth = verified, app = {}, signal, streaming = true } = {}) {
+  const db = fakeDb(docs);
+  const client = replies === null ? null : fakeClient(replies);
+  const chunks = [];
+  const logs = [];
+  const result = await coachTurn(
+    { auth, app, data: reqData, acceptsStreaming: streaming },
+    { sendChunk: async (c) => chunks.push(c), signal },
+    { db, client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: (f) => logs.push(f) },
+  );
+  return { result, db, client, chunks, logs };
+}
+
+test('gates in order', async () => {
+  assert.equal((await run({ app: null })).result.done.reason, 'appCheck');
+  await assert.rejects(run({ auth: null }), /unauthenticated/);
+  const guest = { uid: 'u1', token: { firebase: { sign_in_provider: 'anonymous' } } };
+  assert.equal((await run({ auth: guest })).result.done.reason, 'guest');
+  assert.equal((await run({ auth: { uid: 'u1', token: { email_verified: false, firebase: {} } } })).result.done.reason, 'unverified');
+  assert.equal((await run({ reqData: { ...data(), v: 2 } })).result.done.reason, 'invalid');
+  assert.equal((await run({ reqData: data({ caps: [] }) })).result.done.reason, 'needsUpdate');
+  assert.equal((await run({ replies: null })).result.done.reason, 'noKey');
+  assert.equal((await run({ docs: {} })).result.done.reason, 'noConsent');
+  const noNotes = { 'accountState/u1': { consent: { version: 1, areas: ['habits'], at: NOW } } };
+  const withNote = data({ ability: 'notes', trigger: 'note', parts: { note: { id: 'n1', text: 'at the pub' } } });
+  assert.equal((await run({ reqData: withNote, docs: noNotes })).result.done.reason, 'areaMissing');
+  const spent = { ...consent, 'allowances/u1': { day: '2026-12-19', used: 200, turns: [] } };
+  const r = await run({ docs: spent });
+  assert.equal(r.result.done.reason, 'enough');
+  assert.equal(r.result.done.left.level, 'spent');
+  assert.equal(r.result.done.left.returnsAt, Date.UTC(2026, 11, 20));
+});
+
+test('routes a log to haiku and charges once per turnId', async () => {
+  const replies = [routed('log'), json({ entries: [{ habit: 1, quantity: 2, minutesAgo: 0, note: '' }], question: false })];
+  const { result, db, client, chunks } = await run({ replies });
+  assert.equal(result.done.reason, 'ok');
+  assert.equal(result.done.ability, 'log');
+  assert.equal(result.done.reply.blocks[0].type, 'review');
+  assert.deepEqual(result.done.reply.blocks[0].proposals[0], { tool: 'entry.log', input: { habit: 1, quantity: 2, at: NOW, via: 'coach' } });
+  assert.equal(client.requests[0].model, ROUTER.model);
+  assert.equal(client.requests[0].output_config.effort, 'low');
+  assert.equal(client.requests[1].model, 'claude-haiku-5-5');
+  assert.deepEqual(db.store.get('allowances/u1'), { day: '2026-12-19', used: 2, turns: [TURN] });
+  assert.equal(chunks[0].type, 'status');
+  const again = await allowance.charge(db, 'u1', TURN, 2, NOW);
+  assert.equal(again.used, 2);
+});
+
+test('a clarify, a refusal and a failure are not charged', async () => {
+  const unsure = await run({ replies: [routed('log', { sure: 'no', clarify: ['log', 'ask'], clarifyQuestion: 'Log it or ask?' })] });
+  assert.equal(unsure.result.done.reason, 'clarify');
+  assert.deepEqual(unsure.result.done.clarify, { question: 'Log it or ask?', options: ['log', 'ask'] });
+  assert.equal(unsure.db.store.get('allowances/u1'), undefined);
+  const refused = await run({ reqData: data({ ability: 'talk' }), replies: [{ stop_reason: 'refusal', content: [] }] });
+  assert.equal(refused.result.done.reason, 'refusal');
+  assert.equal(refused.db.store.get('allowances/u1'), undefined);
+  const failed = await run({ reqData: data({ ability: 'talk' }), replies: [Object.assign(new Error('x'), { status: 529 })] });
+  assert.equal(failed.result.done.reason, 'apiError');
+  assert.equal(failed.db.store.get('allowances/u1'), undefined);
+});
+
+test('a stopped turn is not charged', async () => {
+  const ac = new AbortController();
+  ac.abort();
+  const r = await run({ reqData: data({ ability: 'talk' }), replies: [text('Hi.')], signal: ac.signal });
+  assert.equal(r.result.done.reason, 'stopped');
+  assert.equal(r.db.store.get('allowances/u1'), undefined);
+});
+
+test('router none maps to its reason', async () => {
+  const r = await run({ replies: [routed('none', { why_none: 'not_about_journal_or_app' })] });
+  assert.equal(r.result.done.reason, 'notAboutJournalOrApp');
+});
+
+test('talk streams prose, caches tools and system, and never forces a tool', async () => {
+  const r = await run({ reqData: data({ ability: 'talk', text: 'how do I stop the coach reading notes' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'show_link', input: { route: 'settings.privacy', label: 'Privacy', style: 'chip' } }] },
+    text('Settings, Privacy.'),
+  ] });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.equal(r.result.done.reply.blocks[0].type, 'link');
+  assert.ok(r.chunks.some((c) => c.type === 'text' && c.text === 'Settings, Privacy.'));
+  const req = r.client.requests[0];
+  assert.equal(req.model, 'claude-sonnet-5-5');
+  assert.equal(req.output_config.effort, 'medium');
+  assert.deepEqual(req.thinking, { type: 'adaptive' });
+  assert.ok(!('tool_choice' in req));
+  assert.deepEqual(req.system.at(-1).cache_control, { type: 'ephemeral' });
+  assert.match(req.system.at(-1).text, /App guide/);
+});
+
+test('a link to a place this build lacks is refused to the model as needs_update', async () => {
+  const r = await run({ reqData: data({ ability: 'talk' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'show_link', input: { route: 'trends', label: 'Trends', style: 'chip' } }] },
+    text('Not yet.'),
+  ] });
+  const result = r.client.requests[1].messages.at(-1).content[0];
+  assert.equal(result.is_error, true);
+  assert.match(result.content, /^needs_update/);
+  assert.equal(r.result.done.reply.blocks.length, 0);
+});
+
+test('ask asks the phone for queries, then answers from the carry', async () => {
+  const first = await run({ reqData: data({ ability: 'ask', text: 'how many coffees this week' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'thinking', thinking: 'x', signature: 's' }, { type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  assert.equal(first.result.type, 'need');
+  assert.equal(first.result.tools[0].tool, 'run_queries');
+  assert.equal(first.db.store.get('allowances/u1'), undefined);
+  const carried = decodeCarry(first.result.carry);
+  assert.equal(carried.m.at(-1).content[0].type, 'thinking');
+  const second = await run({
+    reqData: data({ ability: 'ask', round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output: { a: { rows: [[14]] } }, areas: ['habits'], refused: null }] }),
+    replies: [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'table', alt: 'Coffees this week' } }] },
+      text('14 this week, 99 last.'),
+    ],
+  });
+  assert.equal(second.result.done.reason, 'ok');
+  // 99 was never sent, so the prose goes.
+  assert.equal(second.result.done.reply.text, 'Here it is.');
+  assert.equal(second.result.done.reply.blocks[0].type, 'table');
+  assert.equal(second.client.requests[0].messages.at(-1).content[0].tool_use_id, 'q1');
+  assert.equal(second.db.store.get('allowances/u1').used, 2);
+});
+
+test('a short question answered long is sent back once, then trimmed', async () => {
+  const long = 'Yes. ' + 'word '.repeat(40);
+  const r = await run({ replies: [routed('talk', { short: true }), text(long), text(long)] });
+  assert.equal(r.result.done.reply.text, 'Yes.');
+  assert.equal(r.client.requests[2].messages.at(-1).content[0].text, 'Shorter.');
+});
+
+test('names: router skipped, lowercase, at most ten, never its own name, weight 1', async () => {
+  const names = ['Coffee', 'Flat White', 'latte', 'espresso', 'brew', 'joe', 'java', 'cuppa', 'americano', 'mocha', 'cortado', 'macchiato'];
+  const reqData = data({ ability: null, trigger: 'habitNames', text: null, card: card({ habits: null }), parts: { habit: { name: 'Coffee', unit: 'cups' } } });
+  const r = await run({ reqData, replies: [json({ names })] });
+  assert.equal(r.result.done.reason, 'ok');
+  const out = r.result.done.reply.actions[0];
+  assert.equal(out.tool, 'habit.names');
+  assert.equal(out.input.names.length, 10);
+  assert.ok(!out.input.names.includes('coffee'));
+  assert.ok(out.input.names.every((n) => n === n.toLowerCase()));
+  assert.equal(r.client.requests.length, 1);
+  assert.equal(r.db.store.get('allowances/u1').used, 1);
+  const extra = data({ trigger: 'habitNames', ability: null, text: null, parts: { habit: { name: 'Coffee', unit: 'cups' }, notes: [] } });
+  assert.equal((await run({ reqData: extra })).result.done.reason, 'invalid');
+});
+
+test('notes keeps the frozen reader checks', async () => {
+  const reqData = data({ ability: 'notes', trigger: 'note', text: null, parts: { note: { id: 'n1', text: 'at the pub with friends' } } });
+  const r = await run({ reqData, replies: [json({ tags: [{ path: 'social/friends', quote: 'with friends' }, { path: 'made/up', quote: 'x' }], question: 'Who suggested the pub?', quote: 'at the pub' })] });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.deepEqual(r.result.done.reply.actions.map((a) => a.tool), ['tags.apply', 'ask_follow_up']);
+  assert.deepEqual(r.result.done.reply.actions[0].input.tags, ['social/friends']);
+  assert.equal(r.db.store.get('allowances/u1').used, 1);
+});
+
+test('a retry trigger is not charged', async () => {
+  const r = await run({ reqData: data({ ability: 'talk', trigger: 'retry' }), replies: [text('Hi.')] });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.equal(r.db.store.get('allowances/u1'), undefined);
+});
+
+test('allowance bands', () => {
+  assert.deepEqual(allowance.band(0, NOW), { level: 'plenty', returnsAt: null });
+  assert.equal(allowance.band(161, NOW).level, 'low');
+  assert.equal(allowance.band(200, NOW).level, 'spent');
+  assert.deepEqual(allowance.today({ day: '2026-12-18', used: 150, turns: ['x'] }, NOW), { day: '2026-12-19', used: 0, turns: [] });
+});
+
+test('reply text is plain', () => {
+  assert.equal(plainText('**Yes**, see https://x.y [here](http://z)'), 'Yes, see here');
+  assert.ok(plainText('a. '.repeat(1000)).length <= 1500);
+  assert.equal(numeralsFromSent('14 cups', '[14]'), true);
+  assert.equal(numeralsFromSent('15 cups', '[14]'), false);
+});
+
+test('each specialist prefix is byte-stable', () => {
+  for (const spec of [ROUTER, ...Object.values(SPECIALISTS)]) {
+    assert.equal(JSON.stringify(spec), JSON.stringify(spec));
+    for (const s of [].concat(spec.system)) assert.doesNotMatch(s, /20\d\d-\d\d-\d\d/);
+  }
+});
+
+test('logs hold codes, counts and booleans only', async () => {
+  const r = await run({ replies: [routed('log'), json({ entries: [{ habit: 1, quantity: 2, minutesAgo: 0, note: 'secret words' }], question: false })] });
+  const line = JSON.stringify(r.logs);
+  assert.doesNotMatch(line, /secret|coffee|u1/i);
+  assert.deepEqual(logFields({ reason: 'ok', text: 'hi', uid: 'u1', ability: 'made up', modelCalls: 2 }), { reason: 'ok', modelCalls: 2 });
+  const dir = __dirname;
+  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js'))) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.doesNotMatch(src, /logger\.|console\./, `${f} logs outside log.js`);
+    for (const call of src.match(/deps\.log\?\.\(([^;]*)/g) || []) assert.match(call, /^deps\.log\?\.\(logFields\(/, f);
+  }
+});
