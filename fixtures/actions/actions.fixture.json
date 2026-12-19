@@ -1210,6 +1210,57 @@
       },
       "stateless": null,
       "expect": "future"
+    },
+    {
+      "name": "save a food: figures in ounces",
+      "tool": "food.save",
+      "input": {
+        "name": "Oats",
+        "figures": {
+          "unit": "oz",
+          "basis": 1,
+          "nutrients": {
+            "kcal": 100
+          }
+        }
+      },
+      "stateless": "unit",
+      "expect": "unit"
+    },
+    {
+      "name": "save a food: more protein than the food weighs",
+      "tool": "food.save",
+      "input": {
+        "name": "Bar",
+        "figures": {
+          "unit": "g",
+          "basis": 30,
+          "nutrients": {
+            "proteinG": 40
+          }
+        }
+      },
+      "stateless": null,
+      "expect": "amount"
+    },
+    {
+      "name": "change a food that isn't saved",
+      "tool": "food.edit",
+      "input": {
+        "food": "Oats",
+        "serving": 40
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "delete a food that isn't saved",
+      "tool": "food.delete",
+      "input": {
+        "food": "Oats"
+      },
+      "stateless": null,
+      "expect": "gone"
     }
   ]
 }
