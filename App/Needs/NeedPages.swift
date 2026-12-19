@@ -76,7 +76,7 @@ struct RefusedChangesPage: View {
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(changes) { change in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    AdaptiveRow(spacing: Space.s) {
                         Text(change.words).type(TypeScale.bodyL).frame(maxWidth: .infinity, alignment: .leading)
                         if changes.count > 1 {
                             QuietButton("Dismiss") { Task { await account?.dismiss(change) } }
