@@ -29,6 +29,9 @@ protocol WatchSending: Sendable {
     /// The check-in answered here, so its row goes at once.
     private(set) var answeredCheckIn: String?
 
+    /// Moved when the check-in's window opens or closes, since the clock is not observed.
+    private var edges = 0
+    @ObservationIgnored private var edgeTask: Task<Void, Never>?
     @ObservationIgnored private let sender: any WatchSending
     @ObservationIgnored let clock: @Sendable () -> Date
     /// The Watch's local days, for the phone's `day`.
@@ -42,6 +45,7 @@ protocol WatchSending: Sendable {
         self.extras = extras
         self.sender = sender
         self.clock = clock
+        scheduleEdge()
     }
 
     var signedIn: Bool { context?.uid != nil }
@@ -54,6 +58,21 @@ protocol WatchSending: Sendable {
         extras = WatchExtras(dictionary: dictionary)
         uncounted.removeAll { next.received.contains($0.id) }
         if extras.checkIn?.id != answeredCheckIn { answeredCheckIn = nil }
+        scheduleEdge()
+    }
+
+    private func scheduleEdge() {
+        edgeTask?.cancel()
+        edgeTask = nil
+        guard let due = extras.checkIn else { return }
+        let now = clock().timeIntervalSince1970
+        guard let at = [due.promptedAt, due.closesAt].filter({ $0 > now }).min() else { return }
+        edgeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(at - now + 0.05))
+            guard !Task.isCancelled, let self else { return }
+            self.edges += 1
+            self.scheduleEdge()
+        }
     }
 
     /// The phone's count, whatever its day, plus this watch's logs it has not counted; `today(_:)` applies the day rule.
@@ -121,6 +140,11 @@ protocol WatchSending: Sendable {
 
     /// The due check-in, only while the phone says it takes the answer and its window is open.
     var checkIn: DueCheckIn? {
+        _ = edges
+        return checkInNow
+    }
+
+    private var checkInNow: DueCheckIn? {
         guard extras.caps.contains(WatchExtras.checkInCap), let due = extras.checkIn, due.id != answeredCheckIn,
             due.promptedAt <= clock().timeIntervalSince1970, due.open(at: clock())
         else { return nil }

@@ -23,6 +23,7 @@ struct PenchantWatchApp: App {
                     .onChange(of: model.focus, initial: true) { _, id in
                         guard let id else { return }
                         withAnimation { proxy.scrollTo(id, anchor: .center) }
+                        model.focus = nil
                     }
             }
         }
