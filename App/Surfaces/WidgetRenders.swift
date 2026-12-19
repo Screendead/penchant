@@ -11,17 +11,18 @@ enum WidgetRenders {
 
     @MainActor static var cases: [RenderCase] {
         let snapshot = SurfacePreview.snapshot
+        let eight = eightHabits
         let now = SurfacePreview.now
-        var asking = SurfacePreview.state(justLogged: true)
-        asking.lastLog?.at = now.timeIntervalSince1970 - 60
-        let terminal = SurfacePreview.state(theme: Theme.terminal.id, justLogged: true)
+        let justLogged = logged("vape", secondsAgo: 2)
+        let asking = logged("vape", secondsAgo: 60)
+        let terminal = logged("coffee", secondsAgo: 2, theme: Theme.terminal.id)
         return [
             RenderCase("widget-log-small", size: small) { _ in
                 WidgetFrame { LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(), size: .small, now: now) }
             },
             RenderCase("widget-log-small-undo", size: small) { _ in
                 WidgetFrame {
-                    LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(justLogged: true), size: .small, now: now)
+                    LogWidgetView(snapshot: snapshot, state: justLogged, size: .small, now: now)
                 }
             },
             RenderCase("widget-log-medium", size: medium) { _ in
@@ -32,6 +33,9 @@ enum WidgetRenders {
             },
             RenderCase("widget-log-large", size: large) { _ in
                 WidgetFrame { LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(), size: .large, now: now) }
+            },
+            RenderCase("widget-log-large-eight", size: large) { _ in
+                WidgetFrame { LogWidgetView(snapshot: eight, state: justLogged, size: .large, now: now) }
             },
             RenderCase("widget-log-large-terminal", theme: .terminal, size: large) { _ in
                 WidgetFrame(state: terminal) { LogWidgetView(snapshot: snapshot, state: terminal, size: .large, now: now) }
@@ -53,8 +57,35 @@ enum WidgetRenders {
             },
             RenderCase("widget-next-lock", size: lock) { _ in
                 NextWidgetView(state: SurfacePreview.state(), size: .lock, now: now).padding(Space.xxs)
+                    .background(WidgetGround(state: nil))
             },
         ]
+    }
+
+    private static func logged(_ habit: String, secondsAgo: Double, theme: String = Theme.paper.id) -> SurfaceState {
+        var state = SurfacePreview.state(theme: theme)
+        state.lastLog = LastLog(
+            requestId: "AAAAAAAAAAAAAAAAAAAA", habitId: habit, at: SurfacePreview.now.timeIntervalSince1970 - secondsAgo)
+        return state
+    }
+
+    /// A full large widget: eight habits, so every slot and all three shapes show.
+    private static var eightHabits: WidgetSnapshot {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        let now = SurfacePreview.now
+        let names = ["Vape", "Coffee", "Wine", "Beer", "Sugar", "Phone", "Snus", "Takeaway"]
+        let habits = names.enumerated().map { index, name in
+            WidgetSnapshot.Source(
+                id: name.lowercased(), name: name, unitOne: "one", unitOther: "ones",
+                createdAt: now.addingTimeInterval(Double(index) - 9e6), archived: false, locked: false)
+        }
+        let entries = names.enumerated().flatMap { index, name in
+            (0..<(8 - index)).map {
+                WidgetSnapshot.Entry(viceID: name.lowercased(), measure: 1, at: now.addingTimeInterval(Double(-600 * ($0 + 1))))
+            }
+        }
+        return WidgetSnapshot.build(uid: "preview", habits: habits, entries: entries, today: now, calendar: calendar)
     }
 }
 

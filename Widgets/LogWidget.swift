@@ -41,10 +41,13 @@ struct LogProvider: AppIntentTimelineProvider {
     func timeline(for configuration: LogWidgetIntent, in context: Context) async -> Timeline<LogEntry> {
         let chosen = ids(configuration)
         let surface = await withCheckedContinuation { done in
-            SurfaceProvider().getTimeline(in: context) { done.resume(returning: $0) }
-        }
+            SurfaceProvider().getTimeline(in: context) { done.resume(returning: HandedOver(timeline: $0)) }
+        }.timeline
         return Timeline(entries: surface.entries.map { LogEntry(surface: $0, chosen: chosen) }, policy: surface.policy)
     }
+
+    /// WidgetKit's `Timeline` is not `Sendable`; this one is made, handed across once and never touched again.
+    private struct HandedOver: @unchecked Sendable { let timeline: Timeline<SurfaceEntry> }
 
     private func ids(_ configuration: LogWidgetIntent) -> [String] { (configuration.habits ?? []).map(\.id) }
 }

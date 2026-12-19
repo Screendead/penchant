@@ -19,6 +19,7 @@ struct LogWidgetView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .surfaceLook(state)
     }
 
@@ -35,11 +36,11 @@ struct LogWidgetView: View {
         }
     }
 
-    @ViewBuilder private func face(hero: Tally, rest: [Tally]) -> some View {
+    @ViewBuilder private func face(hero: LogTally, rest: [LogTally]) -> some View {
         switch size {
         case .small:
             VStack(alignment: .leading, spacing: Space.xxs) {
-                HabitName(tally: hero, style: TypeScale.label)
+                TallyName(tally: hero, style: TypeScale.label)
                 HeroButton(tally: hero, undo: undo(hero)).frame(maxWidth: .infinity, maxHeight: .infinity)
                 noteLink
             }
@@ -47,8 +48,8 @@ struct LogWidgetView: View {
             HStack(spacing: Space.m) {
                 HeroButton(tally: hero, undo: undo(hero))
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    HabitName(tally: hero, style: TypeScale.rowTitle)
-                    ForEach(rest) { HabitRow(tally: $0, undo: undo($0)) }
+                    TallyName(tally: hero, style: TypeScale.rowTitle)
+                    ForEach(rest) { TallyRow(tally: $0, undo: undo($0)) }
                     Spacer(minLength: 0)
                     noteLink
                 }
@@ -58,14 +59,14 @@ struct LogWidgetView: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(spacing: Space.m) {
                     HeroButton(tally: hero, undo: undo(hero)).frame(height: 116)
-                    HabitName(tally: hero, style: TypeScale.displayM)
+                    TallyName(tally: hero, style: TypeScale.displayM)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 LazyVGrid(
                     columns: [GridItem(.flexible(), spacing: Space.xs), GridItem(.flexible(), spacing: Space.xs)],
                     spacing: Space.xs
                 ) {
-                    ForEach(rest) { HabitRow(tally: $0, undo: undo($0)) }
+                    ForEach(rest) { TallyRow(tally: $0, undo: undo($0)) }
                 }
                 Spacer(minLength: 0)
                 noteLink
@@ -81,7 +82,7 @@ struct LogWidgetView: View {
         return last
     }
 
-    private func undo(_ tally: Tally) -> LastLog? {
+    private func undo(_ tally: LogTally) -> LastLog? {
         guard let last = shownLog, last.habitId == tally.id, last.canUndo(at: now) else { return nil }
         return last
     }
@@ -95,9 +96,9 @@ struct LogWidgetView: View {
         }
     }
 
-    private func tally(_ habit: WidgetSnapshot.Habit, _ snapshot: WidgetSnapshot) -> Tally {
+    private func tally(_ habit: WidgetSnapshot.Habit, _ snapshot: WidgetSnapshot) -> LogTally {
         let index = snapshot.days.firstIndex(of: wireDayKey(now, .current))
-        return Tally(habit: habit, today: index.map { habit.week.indices.contains($0) ? habit.week[$0] : 0 } ?? 0)
+        return LogTally(habit: habit, today: index.map { habit.week.indices.contains($0) ? habit.week[$0] : 0 } ?? 0)
     }
 }
 
@@ -120,7 +121,7 @@ extension LogWidgetView.Size {
 }
 
 /// A shown habit and its amount today.
-struct Tally: Identifiable {
+struct LogTally: Identifiable {
     let habit: WidgetSnapshot.Habit
     let today: Double
 
@@ -133,7 +134,7 @@ struct Tally: Identifiable {
 
 /// A tap logs one of the habit; while `undo` is set the same place takes it back.
 private struct TallyButton<Label: View>: View {
-    let tally: Tally
+    let tally: LogTally
     let undo: LastLog?
     @ViewBuilder let label: () -> Label
 
@@ -150,13 +151,13 @@ private struct TallyButton<Label: View>: View {
     }
 }
 
-private struct HabitName: View {
-    let tally: Tally
+private struct TallyName: View {
+    let tally: LogTally
     let style: TypeStyle
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            HabitShape(habit: tally.habit, diameter: 10)
+            WidgetHabitShape(habit: tally.habit, diameter: 10)
             Text(tally.habit.name).type(style).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
@@ -164,7 +165,7 @@ private struct HabitName: View {
 
 /// A disc ringed in the habit's colour, today's amount at its centre and a + on its edge.
 private struct HeroButton: View {
-    let tally: Tally
+    let tally: LogTally
     let undo: LastLog?
     @Environment(\.look) private var look
 
@@ -201,15 +202,15 @@ private struct HeroButton: View {
 }
 
 /// One habit as a row: its shape, name, today's amount and a +.
-private struct HabitRow: View {
-    let tally: Tally
+private struct TallyRow: View {
+    let tally: LogTally
     let undo: LastLog?
     @Environment(\.look) private var look
 
     var body: some View {
         TallyButton(tally: tally, undo: undo) {
             HStack(spacing: Space.xs) {
-                HabitShape(habit: tally.habit, diameter: 10)
+                WidgetHabitShape(habit: tally.habit, diameter: 10)
                 Text(tally.habit.name).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: Space.xxs)
                 if undo != nil {
@@ -246,7 +247,7 @@ private struct PlusBadge: View {
 
 /// The habit's mark: filled, ring or dotted ring in its hue. The shape still tells habits apart where the system
 /// draws the widget without colour.
-struct HabitShape: View {
+struct WidgetHabitShape: View {
     let habit: WidgetSnapshot.Habit
     let diameter: CGFloat
     @Environment(\.look) private var look

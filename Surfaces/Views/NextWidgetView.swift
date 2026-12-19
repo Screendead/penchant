@@ -17,13 +17,14 @@ struct NextWidgetView: View {
             if size == .lock { lock } else { home }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .widgetURL(SurfaceLink.needs.url)
         .surfaceLook(state)
     }
 
     private var home: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Next").type(TypeScale.eyebrow, .muted)
+            Text("Next").type(TypeScale.label, .muted)
             if let next = state?.next {
                 Text(next.words).type(size == .small ? TypeScale.displayM : TypeScale.displayL)
                     .lineLimit(2).minimumScaleFactor(0.7)
