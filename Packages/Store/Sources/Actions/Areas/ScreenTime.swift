@@ -104,7 +104,7 @@ public enum ScreenDayKeep: Action {
         switch code {
         case .shape: "That isn't a day of screen time."
         case .locked: "That day's screen time can't be opened on this phone yet."
-        default: nil
+        default: TrainingWords.common(code)
         }
     }
 }

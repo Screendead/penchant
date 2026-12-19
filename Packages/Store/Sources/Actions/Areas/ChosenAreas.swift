@@ -73,7 +73,7 @@ public enum AreasSet: Action {
         switch code {
         case .shape: "That isn't a place for the bar."
         case .locked: "A newer version of Penchant wrote your bar. Update Penchant to change it."
-        default: nil
+        default: TrainingWords.common(code)
         }
     }
 }
