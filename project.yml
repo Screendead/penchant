@@ -38,6 +38,10 @@ targets:
       - path: Surfaces
       # The Watch's screens, drawn by the render run.
       - path: Watch/Screens
+      # The complication, control and relevant-widget faces, drawn by the render run: plain SwiftUI, no watchOS-only
+      # API, no Widget or AppIntent types (those would join the iPhone app's Shortcuts).
+      - path: WatchWidgets/Faces
+        optional: true
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
@@ -57,7 +61,7 @@ targets:
       base:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
-        INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads the Health data you connect on this iPhone. It stays on this iPhone.
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads the Health data you connect to find patterns in your days and plan your training.
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

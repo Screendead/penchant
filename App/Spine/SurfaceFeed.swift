@@ -1,4 +1,5 @@
 import Engine
+import AppIntents
 import Foundation
 import Kit
 import Observation
@@ -15,13 +16,18 @@ import Wire
     private let host: SurfaceHost
     private let watch: any WatchLinking
     private let reload: @MainActor () -> Void
+    private let habitNamesChanged: @MainActor () -> Void
     private var running = false
     private var lastPushed: (WatchContext, WatchExtras)?
+    /// Writes again at midnight and when a check-in's window opens or closes, which no journal change marks.
+    private var boundary: Task<Void, Never>?
 
     init(
         journal: JournalModel, settings: SettingsModel, host: SurfaceHost = .shared, watch: any WatchLinking,
-        reload: @escaping @MainActor () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
+        reload: @escaping @MainActor () -> Void = { WidgetCenter.shared.reloadAllTimelines() },
+        habitNamesChanged: @escaping @MainActor () -> Void = { PenchantShortcuts.updateAppShortcutParameters() }
     ) {
+        self.habitNamesChanged = habitNamesChanged
         self.journal = journal
         self.settings = settings
         self.host = host
@@ -38,6 +44,8 @@ import Wire
     /// Sign-out: nothing of this person stays in the App Group or on the Watch.
     func stop() {
         running = false
+        boundary?.cancel()
+        boundary = nil
         host.files.clear()
         reload()
         let watch = watch
@@ -58,8 +66,12 @@ import Wire
         guard running, journal.loaded else { return }
         let snapshot = Self.snapshot(journal)
         let state = Self.state(journal, settings, lastLog: host.lastLog)
-        let changed = [host.files.write(snapshot), host.files.write(state)].contains(true)
-        if changed { reload() }
+        let snapshotChanged = host.files.write(snapshot)
+        let stateChanged = host.files.write(state)
+        if snapshotChanged || stateChanged { reload() }
+        // Siri's "Log {habit}" phrases are built from the snapshot's names.
+        if snapshotChanged { habitNamesChanged() }
+        scheduleBoundary(state.checkIn)
         let context = Self.watchContext(journal, snapshot: snapshot, received: host.receivedFromWatch)
         let extras = WatchExtras(
             caps: [WatchExtras.checkInCap], checkIn: state.checkIn, theme: state.theme)
@@ -68,6 +80,31 @@ import Wire
             let watch = watch
             Task { await watch.push(context, extras: extras) }
         }
+    }
+
+    private func scheduleBoundary(_ due: DueCheckIn?) {
+        boundary?.cancel()
+        boundary = nil
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = journal.timeZone
+        let now = journal.clock()
+        let midnight = calendar.nextDate(
+            after: now, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime)
+        guard let at = [Self.nextBoundary(due, now: now), midnight].compactMap({ $0 }).min() else { return }
+        boundary = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, at.timeIntervalSince(now)) + 0.5))
+            guard !Task.isCancelled else { return }
+            self?.write()
+        }
+    }
+
+    /// The check-in's next edge after `now`: when it is prompted, else when it closes.
+    static func nextBoundary(_ due: DueCheckIn?, now: Date) -> Date? {
+        guard let due else { return nil }
+        let t = now.timeIntervalSince1970
+        if due.promptedAt > t { return Date(timeIntervalSince1970: due.promptedAt) }
+        if due.closesAt > t { return Date(timeIntervalSince1970: due.closesAt) }
+        return nil
     }
 
     static func snapshot(_ journal: JournalModel) -> WidgetSnapshot {

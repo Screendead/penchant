@@ -78,7 +78,8 @@ public struct WatchMessage: Equatable, Sendable {
     /// The account the Watch showed when the log was made: the iPhone writes it for that account or not at all.
     public var uid: String
     public var viceID: String
-    /// The tap, in milliseconds since the epoch.
+    /// The tap, in seconds since 1970. On the wire it travels as whole milliseconds, as the frozen Watch app sends
+    /// it and reads it; `dictionary` and `init?(dictionary:)` convert.
     public var at: Double
 
     public init(op: Op, id: String, uid: String, viceID: String, at: Double) {
@@ -89,8 +90,10 @@ public struct WatchMessage: Equatable, Sendable {
         self.at = at
     }
 
+    public var date: Date { Date(timeIntervalSince1970: at) }
+
     public var dictionary: [String: Any] {
-        ["op": op.rawValue, "id": id, "uid": uid, "viceID": viceID, "at": at]
+        ["op": op.rawValue, "id": id, "uid": uid, "viceID": viceID, "at": (at * 1000).rounded()]
     }
 
     public init?(dictionary: [String: Any]) {
@@ -98,9 +101,9 @@ public struct WatchMessage: Equatable, Sendable {
             let id = dictionary["id"] as? String, Self.validID(id),
             let uid = dictionary["uid"] as? String, (1...128).contains(uid.count),
             let viceID = dictionary["viceID"] as? String, (1...128).contains(viceID.count), !viceID.contains("/"),
-            let at = dictionary["at"] as? Double, at.isFinite, at > 0
+            let ms = dictionary["at"] as? Double, ms.isFinite, ms > 0
         else { return nil }
-        self.init(op: op, id: id, uid: uid, viceID: viceID, at: at)
+        self.init(op: op, id: id, uid: uid, viceID: viceID, at: ms / 1000)
     }
 
     /// Firestore's auto-id alphabet and length.

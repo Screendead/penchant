@@ -410,20 +410,31 @@ public struct RestorePlan: Sendable {
     public var skipped: [RestoreSkip: Int]
 }
 
-/// The old app's restore (`lib/backup/restore.dart` on master) for the collections whose documents name no other
-/// document inside their sealed content. Each document is opened with the backup's key at its old path and sealed
-/// again with this account's key at its new one; the backup's key is never kept.
+/// The old app's restore (`lib/backup/restore.dart` on master), and `dayStates` from `more`. Each document is opened
+/// with the backup's key at its old path and sealed again with this account's key at its new one; the backup's key is
+/// never kept. Ids a document's content holds of other documents are renamed as those documents are.
 public enum BackupRestore {
-    static let fieldSealed = ["vices", "activities", "dayNotes", "urges", "checkIns", "trainingProfiles", "trainingSessions", "coachMessages"]
-    static let fileSealed = ["weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents"]
-    /// The old app's order, less what this build cannot restore yet.
-    public static let restorable = fieldSealed + fileSealed
+    static let fieldSealed: Set<String> = [
+        "vices", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
+        "coachMessages", "dayStates",
+    ]
+    static let fileSealed: Set<String> = [
+        "coachState", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
+    ]
+    /// The old app's order: habits first, since the rules check an entry's habit and cannot see one written in the
+    /// same batch.
+    public static let restorable = [
+        "vices", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
+        "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
+    ]
+    /// What this build restores from `more`, after everything the old app restores.
+    public static let restorableMore = ["dayStates"]
 
     /// What in `backup` this build cannot restore yet, by collection name ("households" for a household's shelves).
     /// A restore refuses the whole file while this is not empty, so nothing is dropped unseen.
     public static func unsupported(_ backup: OpenedBackup) -> [String] {
         var out = backup.collections.filter { !$0.documents.isEmpty && !restorable.contains($0.name) }.map(\.name)
-        out += backup.more.filter { !$0.documents.isEmpty }.map(\.name)
+        out += backup.more.filter { !$0.documents.isEmpty && !restorableMore.contains($0.name) }.map(\.name)
         if backup.households.contains(where: { $0.shelves.contains { !$0.documents.isEmpty } }) { out.append("households") }
         return out
     }
@@ -431,24 +442,43 @@ public enum BackupRestore {
     public static func plan(_ backup: OpenedBackup, destinationUid: String, destination: Sealer) -> RestorePlan {
         let sourceUid = backup.header.uid
         let source = backup.journalKey.sealer
+        let renames = RestoreRenames(sourceUid: sourceUid, destinationUid: destinationUid)
         var habitIDs: [String: String] = [:]
         var writes: [RestoreWrite] = []
         var skipped: [RestoreSkip: Int] = [:]
-        for name in restorable {
-            for doc in backup.collections.first(where: { $0.name == name })?.documents ?? [] {
+        let queue = restorable.map { name in (name, backup.collections.first { $0.name == name }?.documents ?? []) }
+            + restorableMore.map { name in (name, backup.more.first { $0.name == name }?.documents ?? []) }
+        for (name, documents) in queue {
+            for doc in documents {
                 do throws(RestoreSkip) {
-                    let day = doc["day"]?.string
-                    let id = RestoreID.of(collection: name, docID: doc.id, day: day, sourceUid: sourceUid, destinationUid: destinationUid)
-                    var fields = try structural(name, doc, habitIDs)
-                    fields.append(("ownerID", .string(destinationUid)))
-                    let context = SealContext.document(name, id)
+                    var file: Data?
+                    var from = name
                     if fileSealed.contains(name) {
                         guard let envelope = doc["sealed"]?.bytes,
                             let bytes = try? source.openFile(envelope, context: SealContext.document(name, doc.id))
                         else { throw .earlierKey }
+                        file = bytes
+                        // A tap's meal has its entry's id.
+                        if name == "meals", RestoreRenames.isTap(try? JSON.decode(bytes)) { from = "activities" }
+                    }
+                    let id = RestoreID.of(
+                        collection: from, docID: doc.id, day: doc["day"]?.string, sourceUid: sourceUid,
+                        destinationUid: destinationUid)
+                    var fields = try structural(name, doc, habitIDs)
+                    fields.append(("ownerID", .string(destinationUid)))
+                    let context = SealContext.document(name, id)
+                    if let file {
+                        let bytes =
+                            switch name {
+                            case "coachState": renames.stateBytes(file)
+                            case "meals": renames.mealBytes(file)
+                            default: file
+                            }
                         fields.append(("sealed", .bytes(destination.sealFile(bytes, context: context))))
                     } else {
-                        let content = try content(name, doc, source)
+                        var content = try content(name, doc, source)
+                        if name == "moods" { content = renames.mood(content) }
+                        if name == "dayStates" { content = renames.dayState(content) }
                         guard let sealed = try? destination.sealFields(content, context: context) else { throw .tooLong }
                         fields.append(("sealed", .bytes(sealed)))
                     }
@@ -486,6 +516,12 @@ public enum BackupRestore {
             return [("day", .string(day)), ("createdAt", createdAt)]
         case "urges":
             return [("viceID", try habit()), ("createdAt", createdAt)]
+        case "dayStates":
+            guard let day = doc["day"]?.string, isDayKey(day) else { throw .badDay }
+            return [("day", .string(day)), ("createdAt", createdAt)]
+        case "coachState":
+            // The rules create a state only at rev 1.
+            return [("createdAt", createdAt), ("rev", .int(1))]
         default:
             return [("createdAt", createdAt)]
         }

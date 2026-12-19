@@ -190,7 +190,7 @@ public enum RestoreID {
     public static func of(
         collection: String, docID: String, day: String? = nil, sourceUid: String, destinationUid: String
     ) -> String {
-        if collection == "dayNotes" { return "\(destinationUid)_\(day ?? "null")" }
+        if collection == "dayNotes" || collection == "dayStates" { return "\(destinationUid)_\(day ?? "null")" }
         if collection == "trainingProfiles" || collection == "coachState" { return destinationUid }
         let digest = Array(SHA256.hash(data: Data("penchant:v1:restore-id:\(sourceUid)\n\(collection)\n\(docID)\n\(destinationUid)".utf8)))
         let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")

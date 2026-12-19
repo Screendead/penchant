@@ -1,0 +1,145 @@
+{
+  "cases" : [
+    {
+      "frozenWatchReads" : {
+        "day" : "2026-01-20",
+        "habits" : [
+          {
+            "id" : "wine",
+            "name" : "Wine",
+            "slot" : 1,
+            "style" : "ring",
+            "today" : 2,
+            "unitOne" : "glass",
+            "unitOther" : "glasses"
+          },
+          {
+            "id" : "coffee",
+            "name" : "Coffee",
+            "slot" : 0,
+            "style" : "filled",
+            "today" : 0.5,
+            "unitOne" : "cup",
+            "unitOther" : "cups"
+          }
+        ],
+        "received" : [
+          "AbCdEfGhIjKlMnOpQrSt"
+        ],
+        "uid" : "owner-uid"
+      },
+      "keys" : [
+        "caps",
+        "checkin",
+        "context",
+        "theme"
+      ],
+      "kind" : "context",
+      "name" : "phone context with the new keys",
+      "plistB64" : "YnBsaXN0MDDUAQIDBAUGDQ5VdGhlbWVXY2hlY2tpbldjb250ZXh0VGNhcHNYdGVybWluYWzTBwgJCgsMVmNsb3Nlc1JpZFJhdCNB2lvccQAAAFljaGVja2luLTEjQdpb1WkAAABPEQEweyJ2ZXJzaW9uIjoxLCJ1aWQiOiJvd25lci11aWQiLCJkYXkiOiIyMDI2LTAxLTIwIiwicmVjZWl2ZWQiOlsiQWJDZEVmR2hJaktsTW5PcFFyU3QiXSwiaGFiaXRzIjpbeyJzdHlsZSI6InJpbmciLCJ1bml0T25lIjoiZ2xhc3MiLCJpZCI6IndpbmUiLCJ1bml0T3RoZXIiOiJnbGFzc2VzIiwibmFtZSI6IldpbmUiLCJ0b2RheSI6Miwic2xvdCI6MX0seyJzdHlsZSI6ImZpbGxlZCIsInRvZGF5IjowLjUsIm5hbWUiOiJDb2ZmZWUiLCJ1bml0T25lIjoiY3VwIiwidW5pdE90aGVyIjoiY3VwcyIsInNsb3QiOjAsImlkIjoiY29mZmVlIn1dfaECAAgAEQAXAB8AJwAsADUAPABDAEYASQBSAFwAZQGZAAAAAAAAAgEAAAAAAAAADwAAAAAAAAAAAAAAAAAAAZs="
+    },
+    {
+      "frozenWatchReads" : {
+        "day" : "2026-01-20",
+        "habits" : [
+          {
+            "id" : "wine",
+            "name" : "Wine",
+            "slot" : 1,
+            "style" : "ring",
+            "today" : 2,
+            "unitOne" : "glass",
+            "unitOther" : "glasses"
+          },
+          {
+            "id" : "coffee",
+            "name" : "Coffee",
+            "slot" : 0,
+            "style" : "filled",
+            "today" : 0.5,
+            "unitOne" : "cup",
+            "unitOther" : "cups"
+          }
+        ],
+        "received" : [
+          "AbCdEfGhIjKlMnOpQrSt"
+        ],
+        "uid" : "owner-uid"
+      },
+      "keys" : [
+        "context"
+      ],
+      "kind" : "context",
+      "name" : "phone context with no new keys",
+      "plistB64" : "YnBsaXN0MDDRAQJXY29udGV4dE8RATB7InVpZCI6Im93bmVyLXVpZCIsImRheSI6IjIwMjYtMDEtMjAiLCJoYWJpdHMiOlt7InVuaXRPbmUiOiJnbGFzcyIsInVuaXRPdGhlciI6ImdsYXNzZXMiLCJzdHlsZSI6InJpbmciLCJ0b2RheSI6MiwiaWQiOiJ3aW5lIiwic2xvdCI6MSwibmFtZSI6IldpbmUifSx7InNsb3QiOjAsInVuaXRPbmUiOiJjdXAiLCJuYW1lIjoiQ29mZmVlIiwiaWQiOiJjb2ZmZWUiLCJzdHlsZSI6ImZpbGxlZCIsInVuaXRPdGhlciI6ImN1cHMiLCJ0b2RheSI6MC41fV0sInJlY2VpdmVkIjpbIkFiQ2RFZkdoSWpLbE1uT3BRclN0Il0sInZlcnNpb24iOjF9AAgACwATAAAAAAAAAgEAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAUc="
+    },
+    {
+      "contextB64" : "eyJyZWNlaXZlZCI6W10sInVpZCI6Im93bmVyLXVpZCIsImRheSI6IjIwMjYtMDEtMjAiLCJoYWJpdHMiOlt7InVuaXRPdGhlciI6ImdsYXNzZXMiLCJ0b2RheSI6Miwic3R5bGUiOiJyaW5nIiwibmFtZSI6IldpbmUiLCJpZCI6IndpbmUiLCJ1bml0T25lIjoiZ2xhc3MiLCJzbG90IjoxfV0sInZlcnNpb24iOjF9",
+      "frozenWatchReads" : {
+        "day" : "2026-01-20",
+        "habits" : [
+          {
+            "id" : "wine",
+            "name" : "Wine",
+            "slot" : 1,
+            "style" : "ring",
+            "today" : 2,
+            "unitOne" : "glass",
+            "unitOther" : "glasses"
+          }
+        ],
+        "received" : [
+
+        ],
+        "uid" : "owner-uid"
+      },
+      "kind" : "frozenContext",
+      "name" : "frozen phone's context"
+    },
+    {
+      "frozenPhoneReads" : {
+        "atMs" : 1768904100250,
+        "id" : "AbCdEfGhIjKlMnOpQrSt",
+        "op" : "log",
+        "uid" : "owner-uid",
+        "viceID" : "wine"
+      },
+      "kind" : "frozenMessage",
+      "name" : "frozen watch's log",
+      "plistB64" : "YnBsaXN0MDDVAQIDBAUGBwgJClN1aWRSYXRSb3BWdmljZUlEUmlkWW93bmVyLXVpZCNCeb2uaJmgAFNsb2dUd2luZV8QFEFiQ2RFZkdoSWpLbE1uT3BRclN0CBMXGh0kJzE6PkMAAAAAAAABAQAAAAAAAAALAAAAAAAAAAAAAAAAAAAAWg=="
+    },
+    {
+      "frozenPhoneReads" : {
+        "atMs" : 1768904100250,
+        "id" : "AbCdEfGhIjKlMnOpQrSt",
+        "op" : "undo",
+        "uid" : "owner-uid",
+        "viceID" : "wine"
+      },
+      "kind" : "frozenMessage",
+      "name" : "frozen watch's undo",
+      "plistB64" : "YnBsaXN0MDDVAQIDBAUGBwgJClJpZFN1aWRWdmljZUlEUm9wUmF0XxAUQWJDZEVmR2hJaktsTW5PcFFyU3RZb3duZXItdWlkVHdpbmVUdW5kbyNCeb2uaJmgAAgTFhohJCc+SE1SAAAAAAAAAQEAAAAAAAAACwAAAAAAAAAAAAAAAAAAAFs="
+    },
+    {
+      "frozenPhoneReads" : {
+        "atMs" : 1768904100250,
+        "id" : "AbCdEfGhIjKlMnOpQrSt",
+        "op" : "log",
+        "uid" : "owner-uid",
+        "viceID" : "wine"
+      },
+      "kind" : "message",
+      "name" : "rebuild watch's log",
+      "plistB64" : "YnBsaXN0MDDVAQIDBAUGBwgJClN1aWRSYXRSaWRWdmljZUlEUm9wWW93bmVyLXVpZCNCeb2uaJmgAF8QFEFiQ2RFZkdoSWpLbE1uT3BRclN0VHdpbmVTbG9nCBMXGh0kJzE6UVYAAAAAAAABAQAAAAAAAAALAAAAAAAAAAAAAAAAAAAAWg=="
+    },
+    {
+      "frozenPhoneReads" : null,
+      "kind" : "message",
+      "name" : "rebuild watch's check-in answer",
+      "plistB64" : "YnBsaXN0MDDVAQIDBAUGBwgJClN1aWRSb3BSaWRWYW5zd2VyUmF0WW93bmVyLXVpZFdjaGVja2luWWNoZWNraW4tMRADI0HaW9WCAAAACBMXGh0kJzE5Q0UAAAAAAAABAQAAAAAAAAALAAAAAAAAAAAAAAAAAAAATg=="
+    }
+  ],
+  "frozen" : "origin\/master:ios\/PenchantWatch\/WatchModel.swift, compiled as is",
+  "generator" : "tools\/known-answers-watch\/generate.sh",
+  "pins" : "The iPhone-Watch contract across the frozen app and the rebuild: what the frozen Watch reads from the context the rebuild's phone sends (new keys beside context v1), what the frozen Watch sends (at in milliseconds), and what the frozen phone makes of the rebuild Watch's messages. Plists are binary, base64."
+}
