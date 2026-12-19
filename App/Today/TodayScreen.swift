@@ -6,6 +6,74 @@ import SwiftUI
 struct TodayScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
 
-    var body: some View { Stub(name: "Today") }
+    static let margin: CGFloat = 28
+    static let dialDiameter: CGFloat = 196
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                DayHeader()
+                VStack(alignment: .leading, spacing: 0) {
+                    DayDial(beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Space.xxl)
+                    if journal.activeHabits.isEmpty {
+                        noHabits.padding(.top, Space.xxl)
+                    } else {
+                        rows.padding(.top, Space.s)
+                    }
+                }
+                .padding(.horizontal, Self.margin)
+                .changes(on: journal.day)
+            }
+            .padding(.bottom, Space.xl)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .simultaneousGesture(swipe)
+        .background(look.palette.bg.color.ignoresSafeArea())
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(journal.activeHabits.enumerated()), id: \.element.id) { index, habit in
+                if index > 0 { look.palette.line.color.frame(height: 1) }
+                HabitRow(habit: habit)
+            }
+        }
+    }
+
+    private var noHabits: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            Text("No habits.").type(TypeScale.bodyL, .muted)
+            PrimaryButton("Add a habit") { navigator.start(.habitNew) }
+        }
+    }
+
+    /// The hub's line: how many entries the day holds.
+    private var centre: String {
+        let n = journal.entries(on: journal.day).count
+        switch n {
+        case 0: return journal.day == journal.today ? "A clear day so far" : "A clear day"
+        case 1: return "1 entry"
+        default: return "\(n) entries"
+        }
+    }
+
+    /// A sideways swipe: to the right for the day before, to the left for the day after, never past today.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { drag in
+            let dx = drag.translation.width
+            guard abs(dx) > 60, abs(dx) > abs(drag.translation.height) * 1.5 else { return }
+            showDay(journal, by: dx > 0 ? -1 : 1, look: look)
+        }
+    }
+}
+
+/// Moves the day Today shows by `offset` days, refusing any day after today.
+@MainActor func showDay(_ journal: JournalModel, by offset: Int, look: Look) {
+    let next = journal.day.adding(days: offset)
+    guard next <= journal.today, next != journal.day else { return }
+    withAnimation(look.change()) { journal.day = next }
 }

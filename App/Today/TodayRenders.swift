@@ -1,3 +1,4 @@
+import Store
 import SwiftUI
 
 enum TodayRenders {
@@ -5,6 +6,13 @@ enum TodayRenders {
         [
             RenderCase("today") { _ in RootView() },
             RenderCase("today-empty", seed: .emptyDay) { _ in RootView() },
+            RenderCase("today-logged", prepare: { journal in
+                if let coffee = journal.activeHabits.first { await journal.logOne(coffee) }
+            }) { _ in RootView() },
+            RenderCase("today-earlier", prepare: { journal in
+                journal.day = journal.today.adding(days: -1)
+            }) { _ in RootView() },
+            RenderCase("today-no-habits", seed: .firstRun) { _ in RootView() },
         ]
     }
 }
