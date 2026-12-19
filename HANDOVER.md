@@ -67,8 +67,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     Actions inside the Store package (only it writes; M1's actions with undo; `fixtures/actions/`), ActionsFirebase
     (the journal glue, emulator-tested under master's rules), Engine (days, figures, usualByNow, the training
     engine, the Needs engine and status line), CoachPhone (entry checks and the words parser), Wire (Watch and
-    App Group models), Kit (tokens for Paper, Terminal, Neon). No screens yet: they start after Jack's morning
-    page. Next: M1's screens (sign-in, first run, Today, the Log flow, a habit's page) to the prototype.
+    App Group models), Kit (tokens for Paper, Terminal, Neon). Every call on Jack's pages is answered (2026-12-19).
+    Next: M1's screens (sign-in, first run, Today, the Log flow, a habit's page) to the prototype.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -77,9 +77,9 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     without thinking blocks), recorded in `docs/rebuild/plan/build-order.md` (M0). The three that need hardware (the
     background key read, haptics, shader cost) run on Jack's iPhone in a throwaway probe app with its own bundle id, a
     few minutes per check, deleted after (Jack, 2026-12-18). After each probe session, check that Penchant is still
-    installed and opens; reinstall it if not (his note). On his phone the same night: shader cost yes, Screen Time records
-    reach the app yes; the locked key read, haptics and reply-ready background time wait on a re-run of the fixed
-    probe app, already installed (build-order.md M0, items 6-10).
+    installed and opens; reinstall it if not (his note). On his phone: shader cost yes, Screen Time records reach the
+    app yes (2026-12-18); the background key read yes, haptics 8 of 10 good, reply-ready about 24 s of background time
+    (2026-12-19; build-order.md M0, items 6-10). Done; Probe stays on his phone until he deletes it.
 
 1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
    Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
@@ -186,6 +186,9 @@ Pitched on the second rebuild page as `orphans-1`:
   nothing is done: data of deleted guest accounts stays in Firestore, at little cost.
 ## For Jack to do
 
+- **Request Apple's Family Controls distribution entitlement** for Penchant and its Screen Time extension, on the
+  Apple developer site. Without it the second phone's Ad Hoc builds cannot carry Screen Time logging (Jack's phone,
+  on development builds, does not need it). Approval can take days to weeks.
 - **Sign in to Xcode's developer account again** (Xcode shows "No Accounts"). Then Claude can install the Ad Hoc
   build on the second person's iPhone.
 - **Send a Full debug bundle** from Diagnostics, once Mood has a few weeks of data. Mood stage 3's replay needs it.
