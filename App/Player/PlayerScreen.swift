@@ -1,5 +1,6 @@
 import Engine
 import Kit
+import Actions
 import Store
 import SwiftUI
 
@@ -39,9 +40,9 @@ struct PlayerScreen: View {
     private func header(_ run: SessionRun) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(run.plan.title).type(.rowTitle)
+                Text(run.plan.title).type(TypeScale.rowTitle)
                 if !run.finished {
-                    Text("Step \(min(run.step + 1, run.steps.count)) of \(run.steps.count)").type(.label, .muted)
+                    Text("Step \(min(run.step + 1, run.steps.count)) of \(run.steps.count)").type(TypeScale.label, .muted)
                 }
             }
             Spacer()
@@ -55,19 +56,19 @@ struct PlayerScreen: View {
 
     @ViewBuilder private func step(_ run: SessionRun, now: Date) -> some View {
         if run.finished {
-            Text("Done").type(.displayXL)
+            Text("Done").type(TypeScale.displayXL)
         } else if let cue = run.cue(at: now) {
             VStack(alignment: .leading, spacing: Space.s) {
-                if let label = cue.label { Text(label).type(.label, .muted) }
-                Text(cue.title).type(.displayL).fixedSize(horizontal: false, vertical: true)
-                if let set = cue.set, let sets = cue.sets { Text("Set \(set) of \(sets)").type(.bodyL, .muted) }
+                if let label = cue.label { Text(label).type(TypeScale.label, .muted) }
+                Text(cue.title).type(TypeScale.displayL).fixedSize(horizontal: false, vertical: true)
+                if let set = cue.set, let sets = cue.sets { Text("Set \(set) of \(sets)").type(TypeScale.bodyL, .muted) }
                 if let left = run.remaining(at: now) {
-                    Text(clock(left)).type(.countXL).monospacedDigit()
+                    Text(clock(left)).type(TypeScale.countXL).monospacedDigit()
                         .accessibilityLabel("\(Int(left.rounded(.up))) seconds left")
                 } else if run.phase == .over {
-                    Text("Over time").type(.bodyL, .muted)
+                    Text("Over time").type(TypeScale.bodyL, .muted)
                 }
-                if let next = cue.next { Text("Next: \(next)").type(.body, .muted) }
+                if let next = cue.next { Text("Next: \(next)").type(TypeScale.body, .muted) }
                 if run.phase == .waiting, run.current?.recordable == true, run.current?.kind == .set {
                     setEntry(run)
                 }
@@ -77,9 +78,9 @@ struct PlayerScreen: View {
 
     private func setEntry(_ run: SessionRun) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Stepper("\(reps) reps", value: $reps, in: 0...100).type(.bodyL)
+            Stepper("\(reps) reps", value: $reps, in: 0...100).type(TypeScale.bodyL)
             if run.current?.block.kg != nil || kg > 0 {
-                Stepper(String(format: "%g kg", kg), value: $kg, in: 0...300, step: 1).type(.bodyL)
+                Stepper(String(format: "%g kg", kg), value: $kg, in: 0...300, step: 1).type(TypeScale.bodyL)
             }
         }
         .padding(.top, Space.m)
@@ -106,7 +107,7 @@ struct PlayerScreen: View {
                 Spacer()
                 Button("End", role: .destructive) { ending = true }
             }
-            .type(.bodyL, .accent)
+            .type(TypeScale.bodyL, .accent)
             .frame(minHeight: 44)
         }
     }

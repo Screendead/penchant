@@ -1,6 +1,7 @@
 import ActivityKit
 import Engine
 import Foundation
+import Actions
 import Store
 import Wire
 
@@ -17,7 +18,6 @@ import Wire
     private static var last: SessionRun?
     private static var lastWrite = Date.distantPast
     private static var ticker: Task<Void, Never>?
-    private static var activity: Activity<SessionActivityAttributes>?
 
     static func resume(_ host: SessionHost, journal: JournalModel) {
         self.host = host
@@ -82,8 +82,7 @@ import Wire
         end.save = save
         _ = await watch.send(end)
         await workouts.end(save: save)
-        await activity?.end(nil, dismissalPolicy: .immediate)
-        activity = nil
+        await endActivities()
         journal.deviceFile(fileName)?.delete()
         tape = nil
         last = nil
@@ -116,14 +115,20 @@ import Wire
 
     private static func startActivity(_ run: SessionRun, at now: Date) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, let state = activityState(run, at: now) else { return }
-        activity = try? Activity.request(
+        _ = try? Activity.request(
             attributes: SessionActivityAttributes(sessionID: run.id),
             content: .init(state: state, staleDate: nil))
     }
 
     private static func updateActivity(_ run: SessionRun, at now: Date) {
-        guard let activity, let state = activityState(run, at: now) else { return }
-        Task { await activity.update(.init(state: state, staleDate: nil)) }
+        guard let state = activityState(run, at: now) else { return }
+        Task.detached {
+            for a in Activity<SessionActivityAttributes>.activities { await a.update(.init(state: state, staleDate: nil)) }
+        }
+    }
+
+    nonisolated private static func endActivities() async {
+        for a in Activity<SessionActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
     }
 
     static func activityState(_ run: SessionRun, at now: Date) -> SessionActivityState? {
