@@ -68,19 +68,7 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     (the journal glue, emulator-tested under master's rules), Engine (days, figures, usualByNow, the training
     engine, the Needs engine and status line), CoachPhone (entry checks and the words parser), Wire (Watch and
     App Group models), Kit (tokens for Paper, Terminal, Neon). Every call on Jack's pages is answered (2026-12-19).
-0d. **M1's screens** [done 2026-12-19, all merged, CI green]: the spine (app model, journal model, one route type,
-    the preview journal, `tools/render-screens.sh`), sign-in and the key pages, first run with six presets, Today
-    (Day Dial, rows with +1, the day line "3 vapes. Usually 4 by now.", day arrows, Undo), the Log flow (chooser,
-    amount, time, "What was going on?", edit, delete), a habit's page (entries, Your line, Edit, Archive), Kit's
-    shared controls and tokens, the live backend over the emulators, an app test target, and
-    `tools/record-clip.sh` (a UI-test walkthrough recorded in the Simulator against the emulators; the clip is not
-    committed). Renders per piece under `docs/rebuild/plan/prototype/m1/`. Open, none blocking M2: Sign in with
-    Apple untested (needs a signed build and the capability on the App ID); a new phone offline with an empty cache
-    not tried; "Start a new journal" from the recovery-key page not walked live; pending beads and all motion seen
-    only in stills; habit edit lacks category, price and strength. Deviations from the prototype for Jack's eye:
-    flow pages hide the status bar so Back and Close sit in its row; email sign-in is email then password (the
-    prototype's link sign-in has no backend); Today keeps day arrows and a gear (no monogram: no name is stored);
-    first run offers six presets with none ticked. Next: M2 (`build-order.md`).
+    Next: M1's screens (sign-in, first run, Today, the Log flow, a habit's page) to the prototype.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
