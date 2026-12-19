@@ -383,10 +383,9 @@ struct FoodAnswersFlow: View {
             let asked = Set(pages.map(\.id))
             let given = answers.filter { asked.contains($0.key) }
             let cm = Double(height)
-            Task {
-                await FoodAnswersSaving.save(choices: given, heightCm: cm, journal: journal)
-                navigator.endFlow()
-            }
+            // Offline each answer waits for its write to be kept, so the flow does not wait with them.
+            Task { await FoodAnswersSaving.save(choices: given, heightCm: cm, journal: journal) }
+            navigator.endFlow()
         }
     }
 }

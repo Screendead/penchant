@@ -233,4 +233,13 @@ private struct Rig {
         #expect(try await rig.store.applyRevState(late, basedOn: copy.rev, action: "areas.set") == .stale)
         #expect(try await rig.store.appState()?.rev == copy.rev + 1, "a stale caller reads what beat it")
     }
+
+    @Test func aRestoredAppStateIsWrittenOverTheOneTheAccountMadeAtLaunch() async throws {
+        let rig = try await Rig.make("app-restore")
+        try await rig.run(AreasFirstChoice.self, .init(food: false))
+        let backup = Data(#"{"v":1,"areas":["food"],"intake":{"answers":{"body.height":{"at":1,"number":170}}}}"#.utf8)
+        try await rig.store.replaceAppState(backup)
+        let stored = try #require(try await rig.journal.appState())
+        #expect(stored.rev == 2 && stored.plaintext == backup)
+    }
 }

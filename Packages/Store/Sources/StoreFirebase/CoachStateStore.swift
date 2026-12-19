@@ -159,6 +159,21 @@ extension FirestoreStore {
         return outcome
     }
 
+    /// A restore's app state, written over whatever this account holds at the next `rev`: every account writes its
+    /// own at launch, so a restore never finds none.
+    public func replaceAppState(_ plaintext: Data) async throws {
+        for attempt in 0..<2 {
+            let current = try await revState(.appState)
+            let write = try Writes.appState(
+                uid: uid, plaintext: plaintext, rev: (current?.rev ?? 0) + 1, createdAt: Date(), sealer: sealer)
+            switch try await applyRevState(write, basedOn: current?.rev, action: "restore") {
+            case .landed, .waiting: return
+            case .stale where attempt == 0: continue
+            case .stale, .refused: throw WriteRefusal.badShape
+            }
+        }
+    }
+
     func giveUp(_ sequence: Int64, _ claim: Claim) {
         if callers[sequence] === claim { callers[sequence] = nil }
         claim.resume(.waiting)
