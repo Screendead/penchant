@@ -7,10 +7,10 @@ enum AnswerRenders {
         let now = SurfacePreview.now
         return [
             RenderCase("answer-next-small", size: WidgetRenders.small) { _ in
-                WidgetFrame { NextWidgetView(state: SurfacePreview.state(), now: now) }
+                WidgetFrame { NextWidgetView(state: SurfacePreview.state(), size: .small, now: now) }
             },
             RenderCase("answer-next-medium", size: WidgetRenders.medium) { _ in
-                WidgetFrame { NextWidgetView(state: SurfacePreview.state(), now: now) }
+                WidgetFrame { NextWidgetView(state: SurfacePreview.state(), size: .medium, now: now) }
             },
             RenderCase("answer-watch", size: WatchRenders.size) { _ in WatchFrame(model: .preview(checkIn: true)) },
             RenderCase("answer-watch-unreachable", size: WatchRenders.size) { _ in Unreachable() },

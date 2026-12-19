@@ -23,16 +23,16 @@ enum NeonRenders {
                 WatchFrame(model: .preview(checkIn: true, theme: Theme.neon.id))
             },
             RenderCase("neon-widget-log-small", size: WidgetRenders.small) { _ in
-                NeonWidgetFrame { LogWidgetView(snapshot: snapshot, state: neonState(false), count: 1, now: now) }
+                NeonWidgetFrame { LogWidgetView(snapshot: snapshot, state: neonState(false), size: .small, now: now) }
             },
             RenderCase("neon-widget-log-medium", size: WidgetRenders.medium) { _ in
-                NeonWidgetFrame { LogWidgetView(snapshot: snapshot, state: neonState(true), count: 3, now: now) }
+                NeonWidgetFrame { LogWidgetView(snapshot: snapshot, state: neonState(true), size: .medium, now: now) }
             },
             RenderCase("neon-widget-next-small", size: WidgetRenders.small) { _ in
-                NeonWidgetFrame { NextWidgetView(state: neonState(false), now: now) }
+                NeonWidgetFrame { NextWidgetView(state: neonState(false), size: .small, now: now) }
             },
             RenderCase("neon-widget-next-medium", size: WidgetRenders.medium) { _ in
-                NeonWidgetFrame { NextWidgetView(state: neonState(false), now: now) }
+                NeonWidgetFrame { NextWidgetView(state: neonState(false), size: .medium, now: now) }
             },
         ]
         let borrowed: [(String, String)] = [

@@ -56,21 +56,21 @@ enum TerminalRenders {
         let id = Theme.terminal.id
         return [
             RenderCase("terminal-widget-log-small", theme: .terminal, size: WidgetRenders.small) { _ in
-                WidgetFrame { LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(theme: id), count: 1, now: now) }
+                WidgetFrame { LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(theme: id), size: .small, now: now) }
             },
             RenderCase("terminal-widget-log-medium", theme: .terminal, size: WidgetRenders.medium) { _ in
                 WidgetFrame {
-                    LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(theme: id, justLogged: true), count: 3, now: now)
+                    LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(theme: id, justLogged: true), size: .medium, now: now)
                 }
             },
             RenderCase("terminal-widget-log-large", theme: .terminal, size: WidgetRenders.large) { _ in
-                WidgetFrame { LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(theme: id), count: 8, now: now) }
+                WidgetFrame { LogWidgetView(snapshot: snapshot, state: SurfacePreview.state(theme: id), size: .large, now: now) }
             },
             RenderCase("terminal-widget-next-small", theme: .terminal, size: WidgetRenders.small) { _ in
-                WidgetFrame { NextWidgetView(state: SurfacePreview.state(theme: id), now: now) }
+                WidgetFrame { NextWidgetView(state: SurfacePreview.state(theme: id), size: .small, now: now) }
             },
             RenderCase("terminal-widget-next-medium", theme: .terminal, size: WidgetRenders.medium) { _ in
-                WidgetFrame { NextWidgetView(state: SurfacePreview.state(theme: id), now: now) }
+                WidgetFrame { NextWidgetView(state: SurfacePreview.state(theme: id), size: .medium, now: now) }
             },
         ]
     }
