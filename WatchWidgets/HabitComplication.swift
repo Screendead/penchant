@@ -59,6 +59,9 @@ struct WatchContextProvider: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> WatchContextEntry { Self.entry(nil, at: Date()) }
 
+    /// None: on watchOS 26 the person configures the complication on the face.
+    func recommendations() -> [AppIntentRecommendation<HabitTodayIntent>] { [] }
+
     func snapshot(for configuration: HabitTodayIntent, in context: Context) async -> WatchContextEntry {
         Self.entry(configuration.habit?.id, at: Date())
     }

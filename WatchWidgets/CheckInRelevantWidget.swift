@@ -1,3 +1,4 @@
+import AppIntents
 import Kit
 import RelevanceKit
 import SwiftUI
@@ -18,11 +19,17 @@ struct CheckInRelevantWidget: Widget {
     }
 }
 
-struct CheckInDue: Hashable, Sendable {
-    let id: String
+struct CheckInDue: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Check-in"
+
+    @Parameter(title: "Check-in") var id: String?
+
+    init() {}
+
+    init(id: String) { self.id = id }
 }
 
-struct CheckInEntry: TimelineEntry {
+struct CheckInEntry: RelevanceEntry {
     let date: Date
     let theme: String
 }

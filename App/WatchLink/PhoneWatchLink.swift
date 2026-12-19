@@ -85,12 +85,12 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
     }
 
     private func activated(within patience: Duration) async {
-        guard let session, session.activationState != .activated else { return }
+        guard session?.activationState != .activated else { return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { [self] in
                 await withCheckedContinuation { continuation in
                     let now = lock.withLock { () -> Bool in
-                        if session.activationState == .activated { return true }
+                        if self.session?.activationState == .activated { return true }
                         activationWaiters.append(continuation)
                         return false
                     }
