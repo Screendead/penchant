@@ -100,7 +100,7 @@ import Store
         guard !adds.isEmpty || !changes.isEmpty else { return }
         let previous = writing
         // In order, so a message's change never reaches the store before its create.
-        writing = Task { [weak journal] in
+        writing = Task { [adds, changes, weak journal] in
             await previous?.value
             guard let journal else { return }
             for i in adds { _ = try? await journal.runner.run(ThreadAdd.self, i, ctx: journal.context(via: .coach)) }

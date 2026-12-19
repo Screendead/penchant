@@ -67,7 +67,6 @@ enum ThreadCoding {
         switch b.kind {
         case .text(let s):
             (type, alt) = ("text", s)
-            f["text"] = .string(s)
         case .receipt(let words, let undo, let refused):
             (type, alt) = ("receipt", words)
             f["words"] = .string(words)
@@ -170,7 +169,7 @@ enum ThreadCoding {
         func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change) }
         let kind: CoachBlock.Kind? =
             switch b.type {
-            case "text": f["text"]?.string.map { .text($0) }
+            case "text": .text(f["text"]?.string ?? b.alt)
             case "receipt":
                 f["words"]?.string.map { .receipt(words: $0, undo: f["undo"]?.string, refused: f["refused"]?.bool ?? false) }
             case "review":

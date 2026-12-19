@@ -103,3 +103,33 @@ import XCTest
         XCTAssertEqual(conversation.words(of: now), "now")
     }
 }
+
+@MainActor final class ThreadStoreTests: XCTestCase {
+    private func until(_ done: () async -> Bool) async {
+        for _ in 0..<100 where !(await done()) { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    func testTheConversationIsBackAfterARelaunch() async throws {
+        let journal = await PreviewJournal.model()
+        func open() -> ConversationModel {
+            let c = ConversationModel(journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+            ThreadStore.attach(c, journal)
+            return c
+        }
+        let first = open()
+        try? await Task.sleep(for: .milliseconds(300))
+        let asked = first.append(.person, [CoachBlock(.text("had two coffees"))])
+        let receipt = CoachBlock(.receipt(words: "Logged 2 coffees.", undo: nil, refused: false))
+        first.append(.coach, [receipt], answers: asked)
+        await until { (try? await journal.runner.journal.record(.coachThread, id: asked)) != nil }
+        first.replace(receipt.id, with: .receipt(words: "Undone: Logged 2 coffees.", undo: nil, refused: false))
+        try? await Task.sleep(for: .milliseconds(300))
+
+        let second = open()
+        await until { second.messages.count == 2 }
+        XCTAssertEqual(second.messages.map(\.id), first.messages.map(\.id))
+        XCTAssertEqual(second.words(of: asked), "had two coffees")
+        XCTAssertEqual(second.messages.last?.blocks.first?.kind, .receipt(words: "Undone: Logged 2 coffees.", undo: nil, refused: false))
+        XCTAssertEqual(second.messages.last?.answers, asked)
+    }
+}
