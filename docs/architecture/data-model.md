@@ -231,7 +231,11 @@ falls) and the plaintext `consent` map `{version, areas, at}` (`version` an inte
 food, training, mood, notes, health, calendar, findings at most once, `at` integer milliseconds), which `coachTurn`
 reads with the Admin SDK; only the owner writes, removing `consent` withdraws it, and a get by uid is allowed whether
 or not it exists. `allowances/{uid}`: plaintext `{day, used}`, written only by the server, which bypasses the rules;
-the owner may get it, and every client write, delete included, is refused.
+the owner may get it, and every client write, delete included, is refused. `screenDays`: one a day, which Screen Time
+steps (15 to 180 minutes) were passed, born sealed in the field envelope with plaintext `ownerID` and `createdAt` only,
+an update changing `sealed` alone as steps are added (index as `coachThread`). `appState/{uid}`: the Swift app's own
+intake answers and chosen areas, shaped as `coachState` (file envelope, plaintext `rev` raised by one on each write, a
+get by uid allowed whether or not it exists).
 
 **Mood** (round 32; `mood.md`). `moods` holds one mood log or one unanswered prompt a document, born sealed in the
 field envelope with plaintext `ownerID` and `createdAt` only (the device clock); an update changes `sealed` alone.
