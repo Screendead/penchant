@@ -231,7 +231,10 @@ public struct SurfaceFiles: Sendable {
 
     @discardableResult
     public func write(_ state: SurfaceState) -> Bool {
-        guard let data = try? JSONEncoder().encode(state) else { return false }
+        // Sorted keys: an unchanged state must encode to the same bytes, or every write counts as a change.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(state) else { return false }
         return write(data, to: Self.stateName)
     }
 
