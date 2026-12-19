@@ -128,6 +128,17 @@
     },
     {
       "asks" : [
+        "training plan",
+        "my plan",
+        "this week's sessions",
+        "next week"
+      ],
+      "body" : "Training › This week. A day a row, this week and next. Tap a session to move it, skip it or change it.",
+      "route" : "training.plan",
+      "title" : "Your training plan"
+    },
+    {
+      "asks" : [
         "log",
         "log something",
         "add an entry",
@@ -279,6 +290,30 @@
       "body" : "Tap Log, then Something else, then A meal. Type it, pick a recent one or read a label.",
       "route" : "log.meal",
       "title" : "Log a meal"
+    },
+    {
+      "asks" : [
+        "today's session",
+        "my session",
+        "move a session",
+        "skip a session",
+        "swap an exercise",
+        "do it today"
+      ],
+      "body" : "Tap the session on Today or Training to start it. Its page has Move it, Skip it, Do it today, Swap an exercise and Change a step.",
+      "route" : null,
+      "title" : "Today's session"
+    },
+    {
+      "asks" : [
+        "add a session",
+        "add a walk",
+        "add a run",
+        "add a stretch"
+      ],
+      "body" : "Training › This week › Add a session. A walk, a run or a stretch on any of the next seven days.",
+      "route" : null,
+      "title" : "Add a session"
     },
     {
       "asks" : [
