@@ -295,6 +295,7 @@ async function runTools(ctx, req, ability, short) {
         return {
           need: {
             type: 'need',
+            ability,
             tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.input })),
             carry: encodeCarry({ a: ability, s: short, n: req.round + 1, m: messages }),
           },
@@ -484,7 +485,7 @@ async function coachTurn(request, response, deps) {
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
   req = validRequest(request.data);
-  // The phone's need event carries no ability, so a later round may leave it to the carry.
+  // A phone that predates the need event's ability sends none on later rounds; the carry names it.
   if (req != null && req.round > 0 && req.ability === null) {
     const a = decodeCarry(req.carry)?.a;
     req = ABILITIES.includes(a) ? { ...req, ability: a } : null;
