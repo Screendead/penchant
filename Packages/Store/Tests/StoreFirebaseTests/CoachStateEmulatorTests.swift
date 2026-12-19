@@ -105,6 +105,7 @@ struct CoachStateEmulatorTests {
         #expect(try await store.applyCoachState(write(uid, input, rev: 1, sealer), basedOn: nil, action: "food.save") == .landed)
 
         try await h.firestore.disableNetwork()
+        await store.holdCoachStateDrain(true)
         let second = try CoachState.rewrite(input)
         let third = try CoachState.rewrite(second)
         #expect(try await store.applyCoachState(write(uid, second, rev: 2, sealer), basedOn: 1, action: "food.save") == .waiting)
@@ -134,6 +135,7 @@ struct CoachStateEmulatorTests {
         #expect(try await store.applyCoachState(write(uid, input, rev: 1, sealer), basedOn: nil, action: "food.save") == .landed)
 
         try await h.firestore.disableNetwork()
+        await store.holdCoachStateDrain(true)
         let mine = try CoachState.rewrite(input) { $0.seesHabits = true }
         let mineThen = try CoachState.rewrite(mine)
         #expect(try await store.applyCoachState(write(uid, mine, rev: 2, sealer), basedOn: 1, action: "food.save") == .waiting)
@@ -144,6 +146,7 @@ struct CoachStateEmulatorTests {
         try await other.firestore.collection("coachState").document(uid)
             .updateData(FirestoreCoding.data(write(uid, rewritten, rev: 2, sealer)))
 
+        await store.holdCoachStateDrain(false)
         try await h.firestore.enableNetwork()
         await store.drainCoachState()
         guard case .refused(let refusals) = await store.state else {

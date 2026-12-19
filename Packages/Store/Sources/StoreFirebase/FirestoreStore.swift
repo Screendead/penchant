@@ -100,6 +100,9 @@ public actor FirestoreStore {
     /// Coach state callers still waiting on their intent, by its sequence (CoachStateStore.swift).
     var callers: [Int64: Claim] = [:]
     var drain: Task<Void, Never>?
+    var drainHeld = false
+    var reconnectWatch: Registration?
+    var landedLast: CoachStateRead?
 
     public init(handles: FirebaseHandles, uid: String, sealer: Sealer, outboxDirectory: URL) throws {
         self.uid = uid
@@ -329,6 +332,9 @@ public actor FirestoreStore {
             }
         }
         streams.close()
+        reconnectWatch?.registration.remove()
+        reconnectWatch = nil
+        landedLast = nil
         for c in observers.values { c.finish() }
         observers = [:]
         try? auth.signOut()

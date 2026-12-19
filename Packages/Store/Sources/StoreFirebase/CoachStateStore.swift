@@ -89,10 +89,21 @@ extension FirestoreStore {
             guard let plaintext = try? sealer.openFile(tip.sealed, context: context) else { throw WriteRefusal.locked }
             return CoachStateRead(plaintext: plaintext, rev: tip.rev)
         }
-        let snapshot = try await coachStateDoc.getDocument(source: .default)
+        let read: CoachStateRead?
+        do {
+            let snapshot = try await coachStateDoc.getDocument(source: .default)
+            read = snapshot.exists ? try Self.open(FirestoreCoding.document(snapshot), uid: uid, sealer: sealer) : nil
+        } catch let refusal as WriteRefusal {
+            throw refusal
+        } catch {
+            // Offline with nothing cached: what this store last landed, if anything.
+            guard let landedLast else { throw error }
+            read = landedLast
+        }
         guard auth.currentUser?.uid == uid else { throw StoreClosed() }
-        guard snapshot.exists else { return nil }
-        return try Self.open(FirestoreCoding.document(snapshot), uid: uid, sealer: sealer)
+        // A cached copy can be older than a transaction this store committed.
+        if let landedLast, landedLast.rev > read?.rev ?? 0 { return landedLast }
+        return read
     }
 
     nonisolated static func open(_ d: StoredDocument, uid: String, sealer: Sealer) throws -> CoachStateRead {
@@ -115,8 +126,10 @@ extension FirestoreStore {
             owned(write), case .value(.int(let rev))? = write["rev"], rev == (basedOn ?? 0) + 1,
             (write.op == .create) == (basedOn == nil)
         else { throw WriteRefusal.badShape }
-        guard try await coachState()?.rev == basedOn else { return .stale }
+        // While intents wait, the newest is the state; otherwise the transaction checks the server.
+        if let tip = outbox.intents().last, tip.rev != basedOn { return .stale }
         let intent = try outbox.appendIntent(write, basedOn: basedOn, action: action, input: input)
+        guard !drainHeld else { return .waiting }
         let outcome = await withCheckedContinuation { (c: CheckedContinuation<CoachStateLanding, Never>) in
             let claim = Claim(c)
             callers[intent.sequence] = claim
@@ -135,8 +148,31 @@ extension FirestoreStore {
     }
 
     func kickDrain() {
-        guard drain == nil else { return }
+        guard drain == nil, !drainHeld else { return }
         drain = Task { await self.runDrain() }
+    }
+
+    /// Tests only: holds the drain, since a transaction may still reach the emulator after `disableNetwork()`.
+    package func holdCoachStateDrain(_ held: Bool) { drainHeld = held }
+
+    /// Lands the waiting intents once the coach state document is heard from the server again.
+    func watchForReconnect() {
+        guard reconnectWatch == nil, !outbox.intents().isEmpty else { return }
+        let registration = coachStateDoc.addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, _ in
+            guard let snapshot, !snapshot.metadata.isFromCache else { return }
+            Task { await self?.reconnected() }
+        }
+        reconnectWatch = Registration(registration)
+    }
+
+    func reconnected() {
+        reconnectWatch?.registration.remove()
+        reconnectWatch = nil
+        // Heard from the server while a transaction still fails: retry, but not in a tight loop.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            self.kickDrain()
+        }
     }
 
     /// At launch and on reconnect: lands each waiting intent in order and stops at the first the server cannot
@@ -154,6 +190,11 @@ extension FirestoreStore {
             let step = await land(head)
             switch step {
             case .landed, .already:
+                if let plaintext = try? sealer.openFile(
+                    head.sealed, context: SealContext.document(StoreCollection.coachState.rawValue, uid))
+                {
+                    landedLast = CoachStateRead(plaintext: plaintext, rev: head.rev)
+                }
                 outbox.removeIntent(head.sequence)
                 settle(head, .landed)
             case .conflict, .refused:
@@ -162,6 +203,7 @@ extension FirestoreStore {
                     settle(intent, step == .refused && intent == head ? .refused : .stale)
                 }
             case .unreachable:
+                watchForReconnect()
                 return
             }
         }
