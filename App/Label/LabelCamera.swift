@@ -29,7 +29,8 @@ import UIKit
     func stop() {
         guard running else { return }
         running = false
-        let session = session
+        // AVCaptureSession is thread-safe to start and stop; Apple asks for it off the main thread.
+        nonisolated(unsafe) let session = session
         Task.detached { session.stopRunning() }
     }
 
@@ -59,7 +60,7 @@ import UIKit
             configured = true
         }
         running = true
-        let session = session
+        nonisolated(unsafe) let session = session
         Task.detached { session.startRunning() }
     }
 }

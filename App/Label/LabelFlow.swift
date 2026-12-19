@@ -125,7 +125,7 @@ struct LabelFlow: View {
                         .foregroundStyle(.white).multilineTextAlignment(.center).padding(Space.xxl)
                 }
             }
-            .aspectRatio(0.55, contentMode: .fit)
+            .aspectRatio(0.7, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .accessibilityElement()
             .accessibilityLabel(camera.usable ? "Camera" : "No camera")
@@ -375,7 +375,8 @@ private struct ChipWrap: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let rows = arrange(width: bounds.width, subviews)
         for (i, p) in rows.points.enumerated() {
-            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .unspecified)
+            subviews[i].place(
+                at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .init(width: bounds.width, height: nil))
         }
     }
 
@@ -383,7 +384,8 @@ private struct ChipWrap: Layout {
         var points: [CGPoint] = []
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.init(width: width, height: nil))
+            var size = view.sizeThatFits(.init(width: width, height: nil))
+            size.width = min(size.width, width)
             if x > 0, x + size.width > width {
                 x = 0
                 y += line + gap
