@@ -71,4 +71,20 @@ import XCTest
         XCTAssertTrue(conversation.messages.contains { $0.answers == fresh })
         XCTAssertFalse(conversation.messages.contains { $0.answers == stale })
     }
+
+    func testAMessageKeptForTheAllowanceWaitsForItsTime() async throws {
+        let journal = await PreviewJournal.model()
+        let app = AppModel(preview: .ready, journal: journal)
+        let conversation = try XCTUnwrap(app.conversation)
+        let coach = try XCTUnwrap(app.coach)
+        coach.consent.enable()
+        let now = journal.clock()
+        let kept = conversation.append(.person, [CoachBlock(.text("what should I eat now?"))])
+        conversation.keep(kept, until: now.addingTimeInterval(3600))
+
+        await WaitingSends.sendDue(conversation, coach)
+
+        XCTAssertEqual(conversation.waiting.map(\.id), [kept])
+        XCTAssertFalse(conversation.messages.contains { $0.answers == kept })
+    }
 }
