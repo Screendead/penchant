@@ -2,7 +2,7 @@ import Kit
 import Store
 import SwiftUI
 
-/// Today: the date and Settings, the day line, the Day Dial, the habit rows.
+/// Today: the date and Settings, the day line, the put-off walk-through's card, the Day Dial, the habit rows.
 struct TodayScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -16,6 +16,9 @@ struct TodayScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader()
                 VStack(alignment: .leading, spacing: 0) {
+                    if journal.day == journal.today, !journal.walkThrough.isEmpty {
+                        NeedsCard().skinCard(.needCard).padding(.top, Space.xl)
+                    }
                     DayDial(beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter, now: now)
                         .frame(maxWidth: .infinity)
                         .padding(.top, Space.xxl)
