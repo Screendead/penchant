@@ -6,7 +6,7 @@ import SwiftUI
 #endif
 
 /// Settings › Reminders: check-ins (pace, window, bedtime), mood prompts, "Still there?", and "Turn off all
-/// reminders" (`settings.turnOffAllReminders()`, undone with `settings.restore`).
+/// reminders". Every change is offered in the Undo bar.
 struct RemindersScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings
@@ -48,7 +48,9 @@ struct RemindersScreen: View {
                 SwitchRow(
                     "\u{201C}Still there?\u{201D} after an urge",
                     value: settings.isOn(.stillThereReminders) ? "15 minutes later" : "Off",
-                    on: Binding(get: { settings.isOn(.stillThereReminders) }, set: { settings.set(.stillThereReminders, .on($0)) }))
+                    on: Binding(
+                        get: { settings.isOn(.stillThereReminders) },
+                        set: { change([.stillThereReminders: .on($0)], $0 ? "\u{201C}Still there?\u{201D} on." : "\u{201C}Still there?\u{201D} off.") }))
                 LinkRow("Weigh-in", value: weighInWords) { editing = .weighIn }
                 LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
                 LinkRow("Bedtime", value: clock(settings.number(.bedtime))) { editing = .bedtime }
@@ -59,8 +61,10 @@ struct RemindersScreen: View {
 
     // MARK: Words
 
-    private var paceWords: String {
-        switch settings.checkInPace {
+    private var paceWords: String { paceWords(settings.checkInPace) }
+
+    private func paceWords(_ pace: CheckInPace) -> String {
+        switch pace {
         case .off: "Off"
         case .once: "Once a day"
         case .twice: "Twice a day"
@@ -96,10 +100,15 @@ struct RemindersScreen: View {
     @ViewBuilder private func page(_ editing: Editing) -> some View {
         switch editing {
         case .pace: pacePage
-        case .window: WindowPage(settings: settings, close: { self.editing = nil })
+        case .window:
+            WindowPage(settings: settings, close: { self.editing = nil }) { start, end in
+                change(
+                    [.checkInWindowStart: .number(start), .checkInWindowEnd: .number(end)],
+                    "Check-ins \(clock(start)) to \(clock(end)).")
+            }
         case .bedtime:
             TimePage(title: "Bedtime", minutes: settings.number(.bedtime), close: { self.editing = nil }) {
-                settings.set(.bedtime, .number($0))
+                change([.bedtime: .number($0)], "Bedtime \(clock($0)).")
             }
         case .moodPrompts:
             choices(
@@ -111,14 +120,20 @@ struct RemindersScreen: View {
                         case .oneInThree: "1 in 3 logs"
                         case .always: "Every log"
                         }
-                    return (words, settings.moodPrompts == pace, { settings.set(.moodPrompts, .name(pace.rawValue)) })
+                    return (
+                        words, settings.moodPrompts == pace,
+                        { change([.moodPrompts: .name(pace.rawValue)], "Ask how you feel: \(words.lowercased()).") }
+                    )
                 })
         case .weighIn:
             choices(
                 "Weigh-in reminder",
-                [("Off", settings.number(.weighInDay) == 0, { settings.set(.weighInDay, .number(0)) })]
+                [("Off", settings.number(.weighInDay) == 0, { change([.weighInDay: .number(0)], "Weigh-in off.") })]
                     + Self.weekdays.enumerated().map { i, day in
-                        ("\(day)s, 08:00", settings.number(.weighInDay) == i + 1, { settings.set(.weighInDay, .number(i + 1)) })
+                        (
+                            "\(day)s, 08:00", settings.number(.weighInDay) == i + 1,
+                            { change([.weighInDay: .number(i + 1)], "Weigh-in \(day)s, 08:00.") }
+                        )
                     })
         }
     }
@@ -129,24 +144,11 @@ struct RemindersScreen: View {
         let offered = [CheckInPace.off, .once] + (current == .twice || current == .three ? [current] : [])
         return choices(
             "Check-ins on this iPhone",
-            lead: "A few quick questions at random times. They let Penchant compare how you feel when you use a habit "
-                + "with how you feel the rest of the day.",
-            offered.map { pace in
-                let words =
-                    switch pace {
-                    case .off: "Off"
-                    case .once: "Once a day"
-                    case .twice: "Twice a day"
-                    case .three: "3 times a day"
-                    }
-                return (words, current == pace, { setPace(pace) })
-            })
+            offered.map { pace in (paceWords(pace), current == pace, { setPace(pace) }) })
     }
 
-    private func choices(
-        _ title: String, lead: String? = nil, _ rows: [(String, Bool, () -> Void)]
-    ) -> some View {
-        FlowPage(title, lead: lead, back: { editing = nil }) {
+    private func choices(_ title: String, _ rows: [(String, Bool, () -> Void)]) -> some View {
+        FlowPage(title, back: { editing = nil }) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(rows.indices, id: \.self) { i in
                     ChoiceRow(rows[i].0, selected: rows[i].1) {
@@ -160,9 +162,14 @@ struct RemindersScreen: View {
 
     // MARK: Changes
 
+    /// Every change here goes through the Undo bar.
+    private func change(_ changes: [SettingKey: SettingValue], _ words: String) {
+        settings.set(changes, words: words, offerIn: journal)
+    }
+
     private func setPace(_ pace: CheckInPace) {
         let wasOff = settings.checkInPace == .off
-        settings.set(.checkInPace, .name(pace.rawValue))
+        change([.checkInPace: .name(pace.rawValue)], pace == .off ? "Check-ins off." : "Check-ins \(paceWords(pace).lowercased()).")
         // Permission is asked at the first yes, never at launch.
         if wasOff && pace != .off && permission == .notAsked {
             Task {
@@ -178,8 +185,9 @@ struct RemindersScreen: View {
     /// On: everything off, the earlier choices kept on this phone. Off: exactly those choices back.
     private func turnOffAll(_ on: Bool) {
         if on {
-            let change = settings.turnOffAllReminders()
-            let kept = Dictionary(uniqueKeysWithValues: change.previous.map { ($0.key.rawValue, $0.value) })
+            let offs = Dictionary(uniqueKeysWithValues: SettingKey.allCases.compactMap { key in key.off.map { (key, $0) } })
+            let made = settings.set(offs, words: "All reminders off.", offerIn: journal)
+            let kept = Dictionary(uniqueKeysWithValues: made.previous.map { ($0.key.rawValue, $0.value) })
             if let data = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(data, forKey: beforeKey) }
             Task {
                 await notifier.cancelAll(of: .checkIn)
@@ -193,7 +201,7 @@ struct RemindersScreen: View {
             for key in SettingKey.allCases where key.isReminder {
                 previous[key] = kept[key.rawValue].flatMap { $0 == key.off ? nil : $0 } ?? key.initial
             }
-            settings.restore(SettingChange(changes: [:], previous: previous))
+            change(previous, "Reminders back on.")
             UserDefaults.standard.removeObject(forKey: beforeKey)
         }
     }
@@ -207,14 +215,14 @@ struct RemindersScreen: View {
 
 /// The check-in window: from and to, at least 3 hours apart.
 private struct WindowPage: View {
-    let settings: SettingsModel
     let close: () -> Void
+    let save: (Int, Int) -> Void
     @State private var start: Int
     @State private var end: Int
 
-    init(settings: SettingsModel, close: @escaping () -> Void) {
-        self.settings = settings
+    init(settings: SettingsModel, close: @escaping () -> Void, save: @escaping (Int, Int) -> Void) {
         self.close = close
+        self.save = save
         _start = State(initialValue: settings.number(.checkInWindowStart))
         _end = State(initialValue: settings.number(.checkInWindowEnd))
     }
@@ -225,8 +233,7 @@ private struct WindowPage: View {
         FlowPage(
             "Check-in window", back: close,
             primary: FlowAction("Save", enabled: long) {
-                settings.set(.checkInWindowStart, .number(start))
-                settings.set(.checkInWindowEnd, .number(end))
+                save(start, end)
                 close()
             }
         ) {

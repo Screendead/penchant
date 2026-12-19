@@ -4,6 +4,9 @@ enum CheckInRenders {
     @MainActor static var cases: [RenderCase] {
         [
             RenderCase("check-in", seed: .needsDue) { _ in CheckInFlow(promptID: PreviewJournal.checkInPromptID) },
+            RenderCase("check-in-mood", seed: .needsDue) { _ in
+                CheckInFlow(promptID: PreviewJournal.checkInPromptID, answered: true)
+            },
             RenderCase("check-in-closed") { _ in CheckInFlow(promptID: PreviewJournal.checkInPromptID) },
             RenderCase("settings-reminders") { _ in RemindersScreen() },
             RenderCase("settings-reminders-all-off", prepare: { _ in }) { _ in AllOff() },

@@ -7,18 +7,21 @@ import SwiftUI
 
 struct AppearanceSettingsScreen: View {
     @Environment(SettingsModel.self) private var settings
+    @Environment(JournalModel.self) private var journal
 
     var body: some View {
         SettingsPage(title: "Appearance") {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(Theme.all) { theme in
                     ChoiceRow(theme.name, selected: settings.theme.id == theme.id) {
-                        settings.set(.theme, .name(theme.id))
+                        settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
                     }
                 }
             }
             .padding(.top, Space.xxl)
-            SwitchRow("Reduce motion", on: settings.binding(.reduceMotion))
+            SwitchRow(
+                "Reduce motion",
+                on: settings.binding(.reduceMotion, offerIn: journal) { $0 ? "Reduce motion on." : "Reduce motion off." })
                 .padding(.top, Space.xl)
         }
     }
@@ -28,6 +31,7 @@ struct AppearanceSettingsScreen: View {
 struct YouSettingsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(SettingsModel.self) private var settings
+    @Environment(JournalModel.self) private var journal
     @State private var unsynced: Int?
     @State private var busy = false
     @State private var problem: String?
@@ -66,7 +70,8 @@ struct YouSettingsScreen: View {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach([MassUnits.kilograms, .pounds], id: \.self) { unit in
                     ChoiceRow(unit == .pounds ? "Pounds" : "Kilograms", selected: settings.units == unit) {
-                        settings.set(.units, .name(unit.rawValue))
+                        let words = unit == .pounds ? "Weights in pounds." : "Weights in kilograms."
+                        settings.set([.units: .name(unit.rawValue)], words: words, offerIn: journal)
                         choosingUnits = false
                     }
                 }
@@ -103,6 +108,7 @@ struct YouSettingsScreen: View {
 struct PrivacySettingsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(SettingsModel.self) private var settings
+    @Environment(JournalModel.self) private var journal
 
     var body: some View {
         SettingsPage(title: "Privacy") {
@@ -111,9 +117,14 @@ struct PrivacySettingsScreen: View {
                     "Send crash reports",
                     on: Binding(
                         get: { settings.isOn(.crashReports) },
-                        set: {
-                            settings.set(.crashReports, .on($0))
-                            app.services.crash.setEnabled($0)
+                        set: { on in
+                            let crash = app.services.crash
+                            let change = settings.set([.crashReports: .on(on)])
+                            crash.setEnabled(on)
+                            journal.offer(change, words: on ? "Crash reports on." : "Crash reports off.") {
+                                settings.restore(change)
+                                crash.setEnabled(!on)
+                            }
                         }))
                 Text("The error's type and where it happened in the app. Never what you typed or logged.")
                     .type(TypeScale.body, .muted)
@@ -139,6 +150,36 @@ struct DataSettingsScreen: View {
             }
             .padding(.top, Space.xxl)
         }
+    }
+}
+
+/// What you track: each habit (its page), Add a habit, then the archived ones.
+struct TrackingSettingsScreen: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let archived = journal.habits.filter(\.archived)
+        SettingsPage(title: "What you track") {
+            VStack(spacing: 0) {
+                ForEach(journal.activeHabits, id: \.id) { row($0) }
+                LinkRow("Add a habit") { navigator.start(.habitNew) }
+            }
+            .padding(.top, Space.xxl)
+            if !archived.isEmpty {
+                Text("Archived").type(TypeScale.label, .muted)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, Space.xxl)
+                VStack(spacing: 0) {
+                    ForEach(archived, id: \.id) { row($0) }
+                }
+                .padding(.top, Space.s)
+            }
+        }
+    }
+
+    private func row(_ habit: Habit) -> some View {
+        LinkRow(habit.name) { navigator.open(.habit(id: habit.id)) }
     }
 }
 
@@ -202,9 +243,9 @@ struct SwitchRow: View {
 }
 
 extension SettingsModel {
-    /// A switch's binding to an on-or-off key.
-    func binding(_ key: SettingKey) -> Binding<Bool> {
-        Binding(get: { self.isOn(key) }, set: { self.set(key, .on($0)) })
+    /// A switch's binding to an on-or-off key; each flip is offered in the Undo bar as `words(on)`.
+    func binding(_ key: SettingKey, offerIn journal: JournalModel, words: @escaping (Bool) -> String) -> Binding<Bool> {
+        Binding(get: { self.isOn(key) }, set: { self.set([key: .on($0)], words: words($0), offerIn: journal) })
     }
 }
 
