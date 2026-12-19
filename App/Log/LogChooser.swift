@@ -8,6 +8,7 @@ struct LogChooser: View {
     @State private var more: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(AppModel.self) private var app
     @Environment(\.look) private var look
 
     static let perPage = 6
@@ -21,21 +22,26 @@ struct LogChooser: View {
     /// A locked habit takes no entries, so it is not offered.
     private var habits: [Habit] { journal.activeHabits.filter { !$0.locked } }
 
+    /// Mood joins the first page only when the person chose it at first run.
+    private var moodFirst: Bool { app.trackedAreas?.contains(.mood) ?? false }
+
+    /// The first page holds the habits, Read a label and Mood if chosen, six rows at most.
+    private var habitSlots: Int { Self.perPage - 1 - (moodFirst ? 1 : 0) }
+
     var body: some View {
         let all = habits
-        let overflow = all.count > Self.perPage
+        let overflow = all.count > habitSlots
         ZStack {
             if more {
                 FlowPage("Something else", back: { more = false }, leave: FlowAction("Close") { navigator.endFlow() }) {
                     VStack(spacing: ChoiceRow.gap) {
-                        if overflow { rows(Array(all.dropFirst(Self.perPage - 1))) }
+                        if overflow { rows(Array(all.dropFirst(habitSlots))) }
                         // Each row's flow belongs to its own owner; the chooser only routes.
-                        ChoiceRow("Mood") { navigator.start(.mood(entryID: nil)) }
-                        ChoiceRow("Urge") { navigator.start(.urge(habitID: nil)) }
+                        ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }
+                        ChoiceRow("A note") { navigator.start(.dayNote(day: day)) }
+                        ChoiceRow("A workout") { navigator.start(.workout) }
                         ChoiceRow("Weight") { navigator.start(.weight) }
-                        ChoiceRow("Workout") { navigator.start(.workout) }
-                        ChoiceRow("Note") { navigator.start(.dayNote(day: day)) }
-                        ChoiceRow("Read a label") { navigator.start(.label(.log(day: day))) }
+                        if !moodFirst { ChoiceRow("Mood") { navigator.start(.mood(entryID: nil)) } }
                     }
                 }
                 .transition(look.transition(.move(edge: .trailing)))
@@ -44,10 +50,14 @@ struct LogChooser: View {
                     "What are you logging?", leave: FlowAction("Close") { navigator.endFlow() },
                     secondary: FlowAction("Something else") { more = true }
                 ) {
-                    if all.isEmpty {
-                        ChoiceRow("Add a habit") { navigator.start(.habitNew) }
-                    } else {
-                        rows(overflow ? Array(all.prefix(Self.perPage - 1)) : all)
+                    VStack(spacing: ChoiceRow.gap) {
+                        if all.isEmpty {
+                            ChoiceRow("Add a habit") { navigator.start(.habitNew) }
+                        } else {
+                            rows(Array(all.prefix(habitSlots)))
+                        }
+                        ChoiceRow("Read a label") { navigator.start(.label(.log(day: day))) }
+                        if moodFirst { ChoiceRow("Mood") { navigator.start(.mood(entryID: nil)) } }
                     }
                 }
                 .transition(look.transition(.move(edge: .leading)))
