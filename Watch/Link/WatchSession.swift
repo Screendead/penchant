@@ -86,7 +86,12 @@ final class WatchSession: NSObject, WatchSending, @unchecked Sendable {
     private func received(_ dictionary: [String: Any]) {
         guard let context = WatchContext(dictionary: dictionary) else { return }
         let extras = WatchExtras(dictionary: dictionary)
-        Task { @MainActor in self.take(context, extras) }
+        // No `train` key means no sessions; a signed-out context carries none.
+        let today = context.uid == nil ? nil : TrainToday(dictionary: dictionary)
+        Task { @MainActor in
+            self.take(context, extras)
+            WatchWorkout.shared.take(today)
+        }
     }
 }
 
@@ -99,6 +104,12 @@ extension WatchSession: WCSessionDelegate {
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         received(applicationContext)
+    }
+
+    /// The phone's cue by the second road, for when the mirrored session is down.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let data = message[LiveMessage.cueKey] as? Data, let cue = LiveMessage(data: data) else { return }
+        Task { @MainActor in WatchWorkout.shared.took(linked: cue) }
     }
 }
 

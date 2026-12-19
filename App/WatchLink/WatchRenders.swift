@@ -22,6 +22,20 @@ enum WatchRenders {
             },
             RenderCase("watch-habits-no-phone", size: size) { _ in WatchFrame(model: WatchModel(sender: PreviewWatchSender())) },
             RenderCase("watch-habits-focus", size: size) { _ in WatchFrame(model: focused()) },
+            RenderCase("watch-train-list", size: size) { _ in WatchFrame(model: .preview(), train: train(), page: .train) },
+            RenderCase("watch-train-empty", size: size) { _ in
+                WatchFrame(model: .preview(), train: train(sessions: []), page: .train)
+            },
+            RenderCase("watch-train-health", size: size) { _ in
+                WatchFrame(model: .preview(), train: train(problem: .health), page: .train)
+            },
+            RenderCase("watch-train-running", size: size) { _ in WatchFrame(model: .preview(), train: running(.timed)) },
+            RenderCase("watch-train-set", size: size) { _ in WatchFrame(model: .preview(), train: running(.set)) },
+            RenderCase("watch-train-paused", size: size) { _ in WatchFrame(model: .preview(), train: running(.paused)) },
+            RenderCase("watch-train-starting", size: size) { _ in WatchFrame(model: .preview(), train: running(.starting)) },
+            RenderCase("watch-train-stop", size: size) { _ in WatchFrame(model: .preview(), train: running(.stop)) },
+            RenderCase("watch-train-saved", size: size) { _ in WatchFrame(model: .preview(), train: summary(.saved)) },
+            RenderCase("watch-train-short", size: size) { _ in WatchFrame(model: .preview(), train: summary(.short)) },
             RenderCase("watch-faces", size: size) { _ in WatchFaces(model: .preview()) },
             RenderCase("watch-faces-terminal", size: size) { _ in WatchFaces(model: .preview(theme: Theme.terminal.id)) },
             RenderCase("watch-faces-signed-out", size: size) { _ in
@@ -31,6 +45,59 @@ enum WatchRenders {
     }
 
     private static let now = Date(timeIntervalSince1970: 1_797_674_400)
+
+    private static let sessions = [
+        TrainToday.Session(
+            id: "s1", title: "Brisk walk", kind: "walk", activity: "walking", minutes: 30, at: 7 * 60 + 30, stop: 165),
+        TrainToday.Session(id: "s2", title: "Strength A", kind: "strength", activity: nil, minutes: 40, at: 18 * 60, stop: nil),
+    ]
+
+    @MainActor private static func train(
+        sessions: [TrainToday.Session] = sessions, problem: WatchTrainModel.Problem? = nil
+    ) -> WatchTrainModel {
+        let model = WatchTrainModel(today: TrainToday(day: "2026-12-19", max: 185, sessions: sessions)) { now }
+        model.problem = problem
+        return model
+    }
+
+    private enum Moment { case timed, set, paused, starting, stop }
+
+    @MainActor private static func running(_ moment: Moment) -> WatchTrainModel {
+        let model = train()
+        var face = TrainFace(
+            phase: .running, title: "Brisk walk", kind: "walk", started: now.addingTimeInterval(-754), bpm: 128,
+            kcal: 61, max: 185, ceiling: 165, linked: true)
+        switch moment {
+        case .timed:
+            face.cue = TrainCue.make(
+                n: 1, title: "Brisk walk", label: "Interval 2 of 4", endsAtMs: Int64((now.timeIntervalSince1970 + 107) * 1000),
+                totalSeconds: 180, bpmLow: 110, bpmHigh: 140, next: "Easy walk", step: "3.0")
+        case .set:
+            face.title = "Strength A"
+            face.kind = "strength"
+            face.bpm = 104
+            face.cue = TrainCue.make(n: 1, title: "Goblet squat", label: "12 reps · 16 kg", set: 2, sets: 3, next: "Rest", step: "4.1")
+        case .paused:
+            face.phase = .paused
+            face.held = 754
+            face.cue = TrainCue.make(n: 1, title: "Brisk walk", secondsLeft: 107, totalSeconds: 180, next: "Easy walk", paused: true, step: "3.0")
+        case .starting:
+            face = TrainFace(phase: .starting, title: "Brisk walk", kind: "walk", max: 185, ceiling: 165)
+        case .stop:
+            face.bpm = 168
+            face.stopped = 167
+        }
+        model.face = face
+        return model
+    }
+
+    @MainActor private static func summary(_ outcome: TrainSummary.Outcome) -> WatchTrainModel {
+        let model = train()
+        model.summary = TrainSummary(
+            title: "Brisk walk", outcome: outcome, seconds: outcome == .short ? 42 : 1_812, avg: outcome == .short ? nil : 131,
+            peak: outcome == .short ? nil : 152, kcal: outcome == .short ? nil : 164)
+        return model
+    }
 
     /// A tap on Coffee just now, or 30 s ago and not yet counted by the phone.
     @MainActor private static func logged(waiting: Bool) -> WatchModel {
@@ -82,10 +149,13 @@ enum WatchRenders {
 /// A Watch screen on the Watch's black.
 struct WatchFrame: View {
     let model: WatchModel
+    var train = WatchTrainModel()
+    var page = WatchRoot.Page.habits
 
     var body: some View {
-        WatchRoot()
+        WatchRoot(page: page)
             .environment(model)
+            .environment(train)
             .padding(Space.xs)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black)
