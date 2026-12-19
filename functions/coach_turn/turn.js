@@ -59,6 +59,13 @@ function numeralsFromSent(text, sent) {
   return nums.every((n) => sent.includes(n));
 }
 
+// For ask: a sentence that points at a place on the screen (the phone lays blocks out, not the model) is dropped.
+const PLACE = /\b(above|below|beneath|underneath)\b/i;
+function withoutPlaceWords(text) {
+  const sentences = text.match(/[^.?!]+(?:[.?!]+|$)/g) || [];
+  return sentences.filter((s) => !PLACE.test(s)).join('').trim();
+}
+
 const encodeCarry = (c) => Buffer.from(JSON.stringify(c), 'utf8').toString('base64');
 // The phone's refusal codes for run_queries, whole call or per query: codes and counts only.
 function countQueries(stats, toolResults) {
@@ -388,8 +395,13 @@ async function runTools(ctx, req, ability, short) {
     }
     if (ability === 'ask') {
       const sent = JSON.stringify([req.text, req.toolResults.map((t) => t.output), messages.filter((m) => m.role === 'user')]);
-      if (!numeralsFromSent(text, sent)) text = blocks.length > 0 ? 'Here it is.' : 'I can\'t answer that from your journal.';
-      for (const b of blocks) if (!numeralsFromSent(b.alt, sent)) b.alt = 'Your results.';
+      const placed = withoutPlaceWords(text);
+      if (!numeralsFromSent(text, sent) || (placed === '' && text !== '')) text = blocks.length > 0 ? 'Here it is.' : 'I can\'t answer that from your journal.';
+      else text = placed;
+      for (const b of blocks) {
+        const alt = withoutPlaceWords(b.alt);
+        b.alt = !numeralsFromSent(b.alt, sent) || (alt === '' && b.alt !== '') ? 'Your results.' : alt;
+      }
     }
     if (text === '') text = blocks.length > 0 ? blocks[0].alt || 'Here it is.' : '';
     if (text === '' && actions.length > 0) text = actions.some((a) => a.tool === 'escalate') ? 'That needs a longer look.' : 'Change this?';
@@ -541,4 +553,4 @@ async function coachTurn(request, response, deps) {
   }
 }
 
-module.exports = { coachTurn, decodeCarry, encodeCarry, firstSentence, modelRequest, numeralsFromSent, plainText, readConsent };
+module.exports = { coachTurn, decodeCarry, encodeCarry, firstSentence, modelRequest, numeralsFromSent, plainText, readConsent, withoutPlaceWords };
