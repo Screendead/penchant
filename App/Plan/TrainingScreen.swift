@@ -15,7 +15,7 @@ struct TrainingScreen: View {
         let today = journal.today
         VStack(spacing: 0) {
             HStack {
-                Text(journal.planHeadline.map { "Training · \($0.title.lowercased())" } ?? "Training")
+                Text("Training")
                     .type(TypeScale.label, .muted)
                 Spacer()
             }
@@ -51,7 +51,7 @@ struct TrainingScreen: View {
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         if journal.trainingProfile != nil {
-                            LinkRow("This week", value: journal.planHeadline?.title) { navigator.open(.trainingPlan) }
+                            LinkRow("This week", value: journal.trainingHeadline?.title) { navigator.open(.trainingPlan) }
                             LinkRow("Progress") { navigator.open(.trainingProgress) }
                         }
                         LinkRow("Training settings") { navigator.open(.trainingSettings) }
@@ -109,7 +109,7 @@ struct PlanScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        let headline = journal.planHeadline
+        let headline = journal.trainingHeadline
         let monday = journal.today.monday
         let scheduled = journal.scheduled(count: journal.today.days(to: monday.adding(days: 14)))
         Page("Plan", back: navigator.back) {
@@ -151,7 +151,7 @@ struct PlanScreen: View {
     /// A day's sessions with their state; none before the plan started.
     private func rows(on day: DayKey, scheduled: [ScheduledSession]) -> [PlanDayRow.Item] {
         guard let profile = journal.trainingProfile else { return [] }
-        if day < journal.days.day(containing: profile.weekSetAt) { return [] }
+        if day < journal.days.day(containing: Date(timeIntervalSince1970: Double(profile.weekSetAtMs) / 1000)) { return [] }
         var out: [PlanDayRow.Item] = []
         for log in journal.sessionLogs where log.plannedFor == day.text && log.outcome != .skipped {
             let title = log.served?.spec.title ?? "Session"

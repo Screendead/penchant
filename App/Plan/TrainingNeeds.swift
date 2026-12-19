@@ -48,9 +48,9 @@ extension JournalModel {
             authored: state.weeks, coachRuns: state.runsPlan)
     }
 
-    var planHeadline: PlanHeadline? {
+    var trainingHeadline: PlanHeadline? {
         trainingProfile.flatMap {
-            Engine.planHeadline(profile: $0, state: coachState, logs: sessionLogs, now: clock(), days: days)
+            planHeadline(profile: $0, state: coachState, logs: sessionLogs, now: clock(), days: days)
         }
     }
 
