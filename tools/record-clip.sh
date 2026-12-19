@@ -68,7 +68,7 @@ device=${CLIP_DEVICE:-$(xcrun simctl list devices available | grep -F "    iPhon
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl ui "$device" appearance light
-xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+xcrun simctl status_bar "$device" override --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 # A sign-in and journal key left from an earlier run would skip the walkthrough's first screens.
 xcrun simctl uninstall "$device" com.screendead.penchant 2>/dev/null || true
