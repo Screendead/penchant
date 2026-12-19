@@ -105,8 +105,9 @@ struct LiveSource: JournalSource {
 
     /// A failed listen keeps the last rows on screen.
     static func snapshot<T: Sendable>(_ state: ReadState<T>) -> Snapshot<T>? {
-        guard case .rows(let rows, _) = state else { return nil }
-        return Snapshot(rows: rows.map(\.value), pending: Set(rows.filter(\.pending).map(\.id)))
+        guard case .rows(let rows, let fromCache) = state else { return nil }
+        return Snapshot(
+            rows: rows.map(\.value), pending: Set(rows.filter(\.pending).map(\.id)), fromCache: fromCache)
     }
 }
 

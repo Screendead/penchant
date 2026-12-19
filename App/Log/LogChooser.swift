@@ -5,10 +5,55 @@ import SwiftUI
 /// "What are you logging?"
 struct LogChooser: View {
     let day: DayKey
+    @State private var more: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
 
-    init(day: DayKey) { self.day = day }
+    static let perPage = 6
 
-    var body: some View { Stub(name: "What are you logging?", close: { navigator.endFlow() }) }
+    /// `more` opens on the second page, for renders.
+    init(day: DayKey, more: Bool = false) {
+        self.day = day
+        _more = State(initialValue: more)
+    }
+
+    /// A locked habit takes no entries, so it is not offered.
+    private var habits: [Habit] { journal.activeHabits.filter { !$0.locked } }
+
+    var body: some View {
+        let all = habits
+        let overflow = all.count > Self.perPage
+        ZStack {
+            if more && overflow {
+                FlowPage("More habits", back: { more = false }, leave: FlowAction("Close") { navigator.endFlow() }) {
+                    rows(Array(all.dropFirst(Self.perPage - 1)))
+                }
+                .transition(look.transition(.move(edge: .trailing)))
+            } else {
+                FlowPage(
+                    "What are you logging?", leave: FlowAction("Close") { navigator.endFlow() },
+                    secondary: overflow ? FlowAction("More") { more = true } : nil
+                ) {
+                    if all.isEmpty {
+                        ChoiceRow("Add a habit") { navigator.start(.habitNew) }
+                    } else {
+                        rows(overflow ? Array(all.prefix(Self.perPage - 1)) : all)
+                    }
+                }
+                .transition(look.transition(.move(edge: .leading)))
+            }
+        }
+        .changes(on: more)
+    }
+
+    private func rows(_ list: [Habit]) -> some View {
+        VStack(spacing: ChoiceRow.gap) {
+            ForEach(list, id: \.id) { habit in
+                ChoiceRow(habit.name, habitSlot: journal.slot(of: habit.id)) {
+                    navigator.start(.logHabit(id: habit.id, day: day))
+                }
+            }
+        }
+    }
 }

@@ -17,7 +17,7 @@ struct RootView: View {
             case .needsRecoveryKey(let otherKeyHere): RecoveryKeyScreen(otherKeyHere: otherKeyHere)
             case .secondAccount: SecondAccountScreen()
             case .firstRun:
-                if let journal = app.journal { FirstRunFlow().environment(journal).undoHost() }
+                if let journal = app.journal { FirstRunFlow().undoHost().environment(journal) }
             case .ready:
                 if let journal = app.journal { Shell().environment(journal) }
             }
@@ -26,7 +26,7 @@ struct RootView: View {
         // Here, not in the shell, so first run can open a flow too.
         .fullScreenCover(item: $navigator.flow) { flow in
             if let journal = app.journal {
-                flow.page.environment(journal).environment(navigator).environment(app).undoHost().themed(look.theme)
+                flow.page.undoHost().environment(journal).environment(navigator).environment(app).themed(look.theme)
             }
         }
     }
