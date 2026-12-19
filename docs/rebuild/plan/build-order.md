@@ -204,13 +204,19 @@ On Jack's iPhone (2026-12-18, the probe app beside Penchant; code under `tools/p
    minutes of the chosen app) to both an App Group file and App Group defaults, each on the minute. The system's
    permission sheet took about a minute to appear. Jack, 2026-12-19: logging ships in the switch build, with no report
    page (`insights-and-models.md` section 3).
-8. Background key read while locked: not answered. The first design needed a tap on a locked phone's notification,
-   which iOS does not allow without unlocking (notification previews default to "When Unlocked"). Redesigned to need
-   no tap: Start, lock, and a background task reads the AfterFirstUnlock key once a second; waits on a re-run.
-9. Haptics: not answered; the page stopped redrawing votes after the first (fixed, waits on a re-run).
-10. "Your reply is ready" background time: added to the probe app, waits on a run. In the Simulator a background task
-    got about 27 s: a 20 s reply notified, a 60 s reply did not. If the phone matches, long replies cannot notify
-    without iOS 26's `BGContinuedProcessingTask` (one more probe) or a server push.
+8. Background key read while locked: yes (second run, 2026-12-19). Start, then the side button: iOS announced the data
+   lock within a second, and every background read of the AfterFirstUnlock key returned it until the background task
+   ended 26 s later, while the WhenUnlocked control item was refused (so the phone really was locked). A Watch or
+   widget answer that reaches the app while the phone is locked can be sealed and saved at once.
+9. Haptics: 8 of 10 good. Bad: the +1 log's `.increase` and Undo's `.decrease`. So a +1 uses `.impact(weight:
+   .medium)` (rated good), and Undo uses `.impact(weight: .light)`, a single beat of the Neon press Jack rated good
+   (Claude's choice, unfelt; Jack judges it on the first device build). The rest keep the probe's mapping
+   (`themes-and-design.md` section 5).
+10. "Your reply is ready" background time: as in the Simulator. A 20 s reply arrived in the background at +21 s and
+    notified (28 s offered, 24 s granted from leaving the screen); a 60 s reply did not (29 s offered). So a reply that
+    lands within the granted time notifies; a longer one waits as a strip line on Today (`coach-brain.md` section 9).
+    iOS 26's `BGContinuedProcessingTask` could keep a long reply alive with system progress UI; it is probed when the
+    coach is built (M3), not before.
 
 **M1. The journal, and logging a habit.** Sign in (Apple and email), the journal key arriving or the recovery key
 typed, "Start a new journal", the second-empty-account warning; the handover from the old app's keychain item; first
