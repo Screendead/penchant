@@ -144,7 +144,7 @@ struct ChartBlock: View {
                 if !figures.figure.isEmpty {
                     Text(figures.figure).type(TypeScale.displayM)
                 }
-                if let before = figures.previousFigure, let name = figures.series.last(where: \.previous)?.name {
+                if let before = figures.previousFigure, let name = figures.previousLabel {
                     Text("\(name): \(before)").type(TypeScale.bodyL, .muted)
                 }
                 if let line = figures.comparison?.line {
@@ -175,7 +175,7 @@ struct TrendsChart: View {
 }
 
 /// Bars for each bucket, hour or weekday of the first series with its average as a line over them; a compared
-/// series as a dashed line in its own ink, and the span before as a dashed line in the muted ink. Mood and weight
+/// series as a line in its own ink, and the span before, over the same days, as a dashed line in the muted ink. Mood and weight
 /// draw as a line through the buckets that have a value; one on a chart of another scale is drawn to fit that
 /// scale's height.
 struct ChartMarks: View {
@@ -231,7 +231,7 @@ struct ChartMarks: View {
                     x: .value("When", mark.x), y: .value("Amount", mark.average ?? mark.value),
                     series: .value("Line", "\(mark.series)"))
                     .foregroundStyle(ink(mark.series))
-                    .lineStyle(StrokeStyle(lineWidth: chart.lineWidth, dash: mark.series == 0 ? [] : [4, 3]))
+                    .lineStyle(StrokeStyle(lineWidth: chart.lineWidth, dash: figures.series[mark.series].previous ? [4, 3] : []))
                     .interpolationMethod(chart.interpolation)
                 if scale(mark.series) != .count {
                     PointMark(x: .value("When", mark.x), y: .value("Amount", mark.value))

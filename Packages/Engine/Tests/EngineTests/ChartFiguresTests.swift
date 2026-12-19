@@ -127,3 +127,32 @@ private let book: FigureBook = {
     let one = ChartFigures(ChartSpec(series: [.init(.habit, id: "Beer")], rangeDays: 1), book: book)
     #expect(one.figure == "1 glass")
 }
+
+@Test func aMonthSoFarIsSetAgainstTheSameDaysOfTheMonthBefore() {
+    let card = ChartFigures(ChartSpec(series: [.init(.habit, id: "Wine")], span: .month, comparePrevious: true), book: book)
+    #expect(card.figure == "40 glasses")
+    #expect(card.previousLabel == "Same days last month" && card.previousFigure == "20 glasses")
+    #expect(card.series[1].previous && card.series[1].values.count == 20)
+    let whole = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Wine")], rangeDays: 28, span: nil, comparePrevious: true), book: book)
+    #expect(whole.previousLabel == "28 days before" && whole.previousFigure == "28 glasses")
+}
+
+@Test func labelsThatDifferTotalUnderTheirSharedBaseUnitAndOtherwiseNotAtAll() {
+    func based(_ h: FigureHabit, _ base: String) -> FigureHabit {
+        FigureHabit(
+            info: h.info, name: h.name, category: h.category, unitLabel: h.unitLabel, unitSingular: h.unitSingular,
+            baseUnit: base)
+    }
+    let mixed = [
+        based(habit("Wine", "alcohol"), "drink"), based(habit("Beer", "alcohol", unit: "drinks", one: "drink"), "drink"),
+        based(habit("Coffee", "caffeine", unit: "cups", one: "cup"), "item"),
+    ]
+    let drinksBook = FigureBook(days: book.days, habits: mixed, today: today)
+    let drinks = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Beer"), .init(.habit, id: "Wine")], rangeDays: 1), book: drinksBook)
+    #expect(drinks.figure == "3 drinks")
+    let none = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Wine"), .init(.habit, id: "Coffee")], rangeDays: 1), book: drinksBook)
+    #expect(none.figure.isEmpty)
+}

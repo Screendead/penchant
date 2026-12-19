@@ -12,12 +12,15 @@ public struct FigureHabit: Hashable, Sendable {
     public let unitLabel: String
     /// The unit label for one: "glass" beside "glasses".
     public let unitSingular: String
+    /// The unit underneath the label ("drink" under "glasses"); habits whose labels differ total under it.
+    public let baseUnit: String?
     /// What the `units` measure counts; without one, `units` counts as `count` does.
     public let strength: FigureStrength?
 
     public init(
         info: HabitInfo, name: String, category: String, costPerUnit: Double? = nil, currency: String? = nil,
-        unitLabel: String, unitSingular: String? = nil, strength: FigureStrength? = nil
+        unitLabel: String, unitSingular: String? = nil, baseUnit: String? = nil,
+        strength: FigureStrength? = nil
     ) {
         self.info = info
         self.name = name
@@ -26,6 +29,7 @@ public struct FigureHabit: Hashable, Sendable {
         self.currency = currency
         self.unitLabel = unitLabel
         self.unitSingular = unitSingular ?? unitLabel
+        self.baseUnit = baseUnit
         self.strength = strength
     }
 
@@ -33,7 +37,7 @@ public struct FigureHabit: Hashable, Sendable {
         self.init(
             info: HabitInfo(habit: habit), name: habit.name, category: habit.category.rawValue,
             costPerUnit: habit.costPerUnit, currency: habit.currency, unitLabel: habit.unitLabel ?? habit.unit.rawValue + "s",
-            unitSingular: habit.unitLabel.map { habit.unitSingular ?? $0 } ?? habit.unit.rawValue,
+            unitSingular: habit.unitLabel.map { habit.unitSingular ?? $0 } ?? habit.unit.rawValue, baseUnit: habit.unit.rawValue,
             strength: habit.strength.map(FigureStrength.init))
     }
 

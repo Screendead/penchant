@@ -133,12 +133,17 @@ enum ChartRenders {
         }
     }
 
-    /// The drinks above plus Beer, counted in glasses as Wine is, a glass on most weekend evenings.
+    /// The drinks above, Wine a drink counted in glasses, plus Beer counted in drinks, a glass on most weekend evenings.
     @MainActor private static func seedBeerAndWine(_ journal: JournalModel) async {
         await seedDrinks(journal)
         let ctx = journal.context(via: .sheet)
+        if let wine = id("Wine", journal) {
+            var edit = HabitEdit.Input(habitId: wine)
+            edit.unit = "drink"
+            _ = try? await journal.runner.run(HabitEdit.self, edit, ctx: ctx, confirmed: true)
+        }
         _ = try? await journal.runner.run(
-            HabitCreate.self, .init(name: "Beer", unit: "drink", unitLabel: "glasses", unitSingular: "glass",
+            HabitCreate.self, .init(name: "Beer", unit: "drink", unitLabel: "drinks", unitSingular: "drink",
                                     category: "alcohol"), ctx: ctx, confirmed: true)
         for _ in 0..<40 where id("Beer", journal) == nil { try? await Task.sleep(for: .milliseconds(50)) }
         guard let beer = id("Beer", journal) else { return }

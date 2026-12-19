@@ -46,6 +46,8 @@ public struct ChartFigures: Hashable, Sendable {
     public let summary: String
     /// The previous span's total in the first series' measure; nil unless the spec compares the span before.
     public let previousFigure: String?
+    /// What `previousFigure` covers: "Last month", or "Same days last month" while the span is still running.
+    public let previousLabel: String?
 
     /// True when nothing in any series was logged in the range.
     public var empty: Bool {
@@ -81,11 +83,13 @@ public struct ChartFigures: Hashable, Sendable {
             ?? (rangeDays == nil ? "since \(Self.dayWords(range.start))" : "last \(range.days) days")
         // Several counted series speak as one total when they share a unit, and as none when they do not.
         let counted = book.distinct(drawn.filter { $0.kind != .mood && $0.kind != .weight && !book.habitIDs($0).isEmpty })
-        let units = counted.map { Self.words($0, book) }
+        let unitWords = Set(counted.map(\.measure)).count == 1
+            ? Self.words(counted.flatMap { s in book.habits.filter { book.habitIDs(s).contains($0.id) } }, counted[0].measure)
+            : nil
         let headline: [ChartSpec.Series]
         let name: String?
         if counted.count > 1 {
-            if units[0] != nil, Set(units).count == 1 {
+            if unitWords != nil {
                 headline = counted
                 let categories = Set(counted.flatMap { s in book.habits.filter { book.habitIDs(s).contains($0.id) } }.map(\.category))
                 if categories.count == 1, categories.first != "other" {
@@ -102,13 +106,19 @@ public struct ChartFigures: Hashable, Sendable {
             headline = first.map { book.habitIDs($0).isEmpty ? [] : [$0] } ?? []
             name = first.map { Self.name($0, book) }
         }
+        let words = counted.count > 1 ? unitWords : first.map { Self.words($0, book) } ?? nil
         var previousFigure: String?
+        var previousWords: String?
         if spec.comparePrevious, let first, let before = spec.previousRange(today: book.today) {
+            // A span still running is set against the same days of the span before, never its whole.
+            let sameDays = spec.span == nil ? before.days : min(before.days, range.days)
             let previous = UsageRange(
-                today: before.start.adding(days: before.days - 1), rangeDays: before.days,
+                today: before.start.adding(days: sameDays - 1), rangeDays: sameDays,
                 stepDays: before.days > FigureBook.dailyStepMaxDays ? 7 : 1)
+            let partName = Self.previousWords(spec, days: before.days)
+            previousWords = sameDays < before.days ? "Same days \(partName.lowercased())" : partName
             let parts = (headline.isEmpty ? [first] : headline).map {
-                Self.series($0, previous, spec.view, book, name: Self.previousWords(spec, days: before.days), previous: true)
+                Self.series($0, previous, spec.view, book, name: partName, previous: true)
             }
             series.append(
                 parts.count == 1
@@ -124,20 +134,21 @@ public struct ChartFigures: Hashable, Sendable {
                         ? book.spend(previous, s)
                         : Figures.usageStats(previous, book.figures.bucketTotals(previous, book.uses(s))).total)
                 }
-                previousFigure = Self.amount(total, Self.words(headline[0], book), locale: locale)
+                previousFigure = Self.amount(total, words, locale: locale)
             }
         }
         self.series = series
         self.previousFigure = previousFigure
-        let words = [name, rangeWords].compactMap { $0 }.joined(separator: ", ")
-        label = words.prefix(1).uppercased() + words.dropFirst()
+        self.previousLabel = previousFigure == nil ? nil : previousWords
+        let labelWords = [name, rangeWords].compactMap { $0 }.joined(separator: ", ")
+        label = labelWords.prefix(1).uppercased() + labelWords.dropFirst()
         if !headline.isEmpty {
             let total = headline.reduce(0.0) { sum, s in
                 guard case .amount(let t) = book.value(s.measure == .spend ? .spend : .rangeTotal, s, rangeDays: rangeDays, at: .now)
                 else { return sum }
                 return sum + t
             }
-            figure = Self.amount(total, Self.words(headline[0], book), locale: locale)
+            figure = Self.amount(total, words, locale: locale)
             comparison = headline.count == 1
                 ? {
                     if case .comparison(let c) = book.value(.comparison, headline[0], rangeDays: rangeDays, at: .now) { return c }
@@ -205,8 +216,12 @@ public struct ChartFigures: Hashable, Sendable {
     /// The words a series' total is counted in, for one and for more; for spend the currency code as both. Nil where
     /// its habits count in different words.
     static func words(_ s: ChartSpec.Series, _ book: FigureBook) -> Words? {
-        let habits = book.habits.filter { book.habitIDs(s).contains($0.id) }
-        switch s.measure {
+        words(book.habits.filter { book.habitIDs(s).contains($0.id) }, s.measure)
+    }
+
+    /// The words habits counted together are counted in: their shared label, else their shared base unit ("drinks").
+    static func words(_ habits: [FigureHabit], _ measure: ChartSpec.Series.Measure) -> Words? {
+        switch measure {
         case .spend:
             let codes = Set(habits.compactMap(\.currency))
             return codes.count == 1 ? Words(one: codes.first!, other: codes.first!, currency: true) : nil
@@ -221,7 +236,10 @@ public struct ChartFigures: Hashable, Sendable {
             }
         case .count, .units:
             let all = Set(habits.map { Words(one: $0.unitSingular, other: $0.unitLabel) })
-            return all.count == 1 ? all.first! : nil
+            if all.count == 1 { return all.first! }
+            let bases = Set(habits.map(\.baseUnit))
+            guard bases.count == 1, let base = bases.first!, !base.isEmpty else { return nil }
+            return Words(one: base, other: base + "s")
         }
     }
 
