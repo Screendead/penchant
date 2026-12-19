@@ -54,7 +54,7 @@ struct EmailSignInScreen: View {
             secondary: FlowAction("Create an account", enabled: !password.isEmpty && !busy) { submit(create: true) }
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                PasswordField(prompt: "Password", text: $password, newPassword: false)
+                KitField("Password", text: $password, kind: .password)
                     .submitLabel(.go)
                     .focused($focused)
                     .onSubmit { if !password.isEmpty { submit(create: false) } }

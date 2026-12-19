@@ -122,7 +122,7 @@ struct EntryPages: View {
         let secondary =
             editing == nil
             ? FlowAction("Change the time") { openTime() }
-            : FlowAction("Delete", enabled: !saving) { Task { await delete() } }
+            : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
         return FlowPage(
             "How much \(habit.name.lowercased())?", page: 0, of: 2,
             leave: FlowAction("Close") { navigator.endFlow() }, primary: primary, secondary: secondary
@@ -131,8 +131,6 @@ struct EntryPages: View {
                 AmountStepper(
                     value: $amount, unit: unitWord(amount, of: habit), in: min(1, amount)...max(99, amount),
                     text: { journal.number($0) })
-                // Kit's stepper wraps its figure and unit past this size.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Button { openTime() } label: {
                     Text(timeLine).type(TypeScale.body, .muted).multilineTextAlignment(.center)
                         .frame(minHeight: Sizes.hitTarget)
@@ -153,7 +151,6 @@ struct EntryPages: View {
             AmountStepper(
                 value: $minutes, unit: dayName, in: 0...latestMinute, step: 15,
                 text: { Self.clock(Int($0)) })
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 

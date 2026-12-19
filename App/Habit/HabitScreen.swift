@@ -36,7 +36,7 @@ struct HabitScreen: View {
         AdaptiveRow(spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(journal.number(count))
-                    .type(TrainType.numeralL)
+                    .type(TypeScale.countXL)
                     .contentTransition(.numericText())
                 Text(countWords(count, of: habit, on: day)).type(TypeScale.bodyL, .muted)
             }
@@ -121,69 +121,5 @@ extension JournalModel {
     /// "glasses", "glass": the habit's unit word for `count`, as `amountWords` says it.
     func unitWord(_ count: Double, of habit: Habit) -> String {
         String(amountWords(count, of: habit).dropFirst(number(count).count + 1))
-    }
-}
-
-/// One row leading on: a bold title, an optional value, a chevron, a hairline under it.
-private struct LinkRow: View {
-    let title: String
-    let lead: String?
-    let value: String?
-    let ink: Ink
-    let chevron: Bool
-    let action: () -> Void
-    @Environment(\.look) private var look
-
-    init(
-        _ title: String, lead: String? = nil, value: String? = nil, ink: Ink = .text, chevron: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.title = title
-        self.lead = lead
-        self.value = value
-        self.ink = ink
-        self.chevron = chevron
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.s) {
-                AdaptiveRow(spacing: Space.s) {
-                    if let lead { Text(lead).type(TypeScale.monoM, .muted) }
-                    Text(title).type(TypeScale.displayM, ink).multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    if let value { Text(value).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
-                }
-                if chevron {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(look.palette.muted.color)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
-    }
-}
-
-/// A figure in a rounded outline.
-private struct Chip: View {
-    let words: String
-    @Environment(\.look) private var look
-
-    init(_ words: String) { self.words = words }
-
-    var body: some View {
-        Text(words)
-            .type(TypeScale.label)
-            .padding(.horizontal, Space.m)
-            .frame(minHeight: Sizes.chipHeight)
-            .background(look.palette.surface.color, in: Capsule())
-            .overlay(Capsule().strokeBorder(look.palette.line.color, lineWidth: 1))
     }
 }
