@@ -4,11 +4,14 @@ import SwiftUI
 public struct FlowAction {
     public let title: String
     public let enabled: Bool
+    public let ink: Ink
     public let action: () -> Void
 
-    public init(_ title: String, enabled: Bool = true, action: @escaping () -> Void) {
+    /// `ink` colours a quiet secondary or way out: `.danger` for one that deletes.
+    public init(_ title: String, enabled: Bool = true, ink: Ink = .muted, action: @escaping () -> Void) {
         self.title = title
         self.enabled = enabled
+        self.ink = ink
         self.action = action
     }
 }
@@ -53,29 +56,39 @@ public struct FlowPage<Content: View>: View {
     public var body: some View {
         VStack(spacing: 0) {
             head
-            ScrollView {
-                VStack(alignment: centered ? .center : .leading, spacing: 0) {
-                    if centered { Spacer(minLength: 160) }
-                    Text(title)
-                        .type(TypeScale.displayXL)
-                        .multilineTextAlignment(centered ? .center : .leading)
-                        .accessibilityAddTraits(.isHeader)
-                    if let lead {
-                        Text(lead).type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+            GeometryReader { window in
+                ScrollView {
+                    VStack(alignment: centered ? .center : .leading, spacing: 0) {
+                        if centered { Spacer(minLength: Space.xxxl) }
+                        Text(title)
+                            .type(TypeScale.displayXL)
+                            .multilineTextAlignment(centered ? .center : .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        if let lead {
+                            Text(lead).type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+                        }
+                        if Content.self != EmptyView.self { content.padding(.top, Space.xxxl) }
+                        if centered { Spacer(minLength: Space.xxxl) }
                     }
-                    content.padding(.top, Space.xxxl)
+                    .frame(
+                        maxWidth: .infinity,
+                        minHeight: centered ? max(0, window.size.height - Self.top - Self.bottom) : nil,
+                        alignment: centered ? .center : .leading
+                    )
+                    .padding(.horizontal, Self.margin)
+                    .padding(.top, Self.top)
+                    .padding(.bottom, Self.bottom)
                 }
-                .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
-                .padding(.horizontal, Self.margin)
-                .padding(.top, Space.m)
-                .padding(.bottom, Space.xl)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
             foot
         }
         .background(look.palette.bg.color.ignoresSafeArea())
         .haptic(.pageTurn, trigger: page)
     }
+
+    private static var top: CGFloat { Space.m }
+    private static var bottom: CGFloat { Space.xl }
 
     private var head: some View {
         ZStack {
@@ -93,7 +106,7 @@ public struct FlowPage<Content: View>: View {
             HStack {
                 if let back { RoundButton("\u{2039}", says: "Back", diameter: Sizes.circleButton, action: back) }
                 Spacer()
-                if let leave { QuietButton(leave.title, action: leave.action) }
+                if let leave { QuietButton(leave.title, ink: leave.ink, action: leave.action).disabled(!leave.enabled) }
             }
         }
         .frame(minHeight: Sizes.hitTarget)
@@ -105,7 +118,9 @@ public struct FlowPage<Content: View>: View {
         if primary != nil || secondary != nil {
             VStack(spacing: Space.xs) {
                 if let primary { PrimaryButton(primary.title, enabled: primary.enabled, action: primary.action) }
-                if let secondary { QuietButton(secondary.title, action: secondary.action).disabled(!secondary.enabled) }
+                if let secondary {
+                    QuietButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
+                }
             }
             .padding(.horizontal, Self.margin)
             .padding(.bottom, Space.m)

@@ -62,7 +62,7 @@ struct WhatWasGoingOn: View {
                             }
                             .disabled(saving)
                         }
-                        ChoiceRow(Self.nothing) { Task { await answer(nil) } }.disabled(saving)
+                        ChoiceRow(Self.nothing, quiet: true) { Task { await answer(nil) } }.disabled(saving)
                     }
                 }
                 .transition(look.transition(.move(edge: .leading)))

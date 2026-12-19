@@ -23,15 +23,9 @@ struct SettingsScreen: View {
     private var settings: some View {
         Page("Today", back: { navigator.back() }) {
             Text("Settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-            Button { signOut(discarding: false) } label: {
-                Text("Sign out").type(TypeScale.bodyL)
-                    .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(busy)
-            .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
-            .padding(.top, Space.xxxl)
+            LinkRow("Sign out", chevron: false) { signOut(discarding: false) }
+                .disabled(busy)
+                .padding(.top, Space.xxxl)
             ProblemLine(text: problem)
         }
     }

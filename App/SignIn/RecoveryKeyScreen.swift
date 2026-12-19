@@ -33,7 +33,7 @@ struct RecoveryKeyScreen: View {
                 secondary: FlowAction("I've lost it") { lost = true }
             ) {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecoveryKeyField(text: $text)
+                    KitField("Recovery key", text: $text, kind: .code)
                         .submitLabel(.go)
                         .focused($focused)
                         .onSubmit { if !text.isEmpty { unlock() } }
