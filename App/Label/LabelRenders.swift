@@ -25,6 +25,9 @@ enum LabelRenders {
                 LabelFlow(target: .habitStrength(habitID: id("Wine", journal)), back: {}, start: .result, fields: rioja)
             },
             RenderCase("label-amount") { journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day) },
+            RenderCase("label-amount-used") { journal in
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, read: rioja)
+            },
             RenderCase("label-amount-read") { journal in
                 LabelFlow(
                     target: .amount(habitID: id("Wine", journal), day: journal.day), back: {}, start: .result,
