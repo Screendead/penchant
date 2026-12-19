@@ -10,6 +10,8 @@ struct WatchHabitList: View {
     @State private var tick = 0
     @State private var logs = 0
     @State private var undos = 0
+    /// The habit a complication opened on, held after the app clears `model.focus`.
+    @State private var lit: String?
 
     var body: some View {
         let _ = tick
@@ -23,7 +25,7 @@ struct WatchHabitList: View {
                         undos += 1
                     }
                 }
-                if stale {
+                if model.phoneDayIsStale {
                     Text("Your iPhone hasn't sent today's totals yet.").type(TypeScale.bodyS, .muted)
                 }
                 ForEach(model.habits) { habit in
@@ -31,16 +33,26 @@ struct WatchHabitList: View {
                         model.log(habit)
                         logs += 1
                     } label: {
-                        WatchHabitRow(habit: habit, total: shownTotal(habit), waiting: model.isWaiting(habit))
+                        WatchHabitRow(
+                            habit: habit, total: model.today(habit), waiting: model.isWaiting(habit),
+                            focused: habit.id == (lit ?? model.focus))
                     }
                     .buttonStyle(WatchRowPress())
-                    .accessibilityLabel("\(habit.name), \(Self.count(shownTotal(habit))) \(habit.unit(shownTotal(habit))) today")
+                    .accessibilityLabel("\(habit.name), \(Self.count(model.today(habit))) \(habit.unit(model.today(habit))) today")
                     .accessibilityHint("Logs 1 \(habit.unitOne)")
                 }
             }
         }
         .haptic(.log, trigger: logs)
         .haptic(.undo, trigger: undos)
+        .onChange(of: model.focus, initial: true) { _, id in
+            if let id { lit = id }
+        }
+        .task(id: lit) {
+            guard lit != nil else { return }
+            try? await Task.sleep(for: .seconds(3))
+            lit = nil
+        }
         .task(id: nextChange) {
             guard let nextChange else { return }
             try? await Task.sleep(for: .seconds(max(0, nextChange.timeIntervalSince(model.clock())) + 0.05))
@@ -55,27 +67,12 @@ struct WatchHabitList: View {
         return nil
     }
 
-    /// The phone's totals are for another day: rows count only this watch's logs.
-    private var stale: Bool {
-        guard let day = model.context?.day else { return false }
-        return day != Self.dayKey(model.clock())
-    }
-
-    private func shownTotal(_ habit: WatchContext.Habit) -> Double {
-        stale ? model.total(habit) - habit.today : model.total(habit)
-    }
-
     /// When Undo goes or the next log turns waiting.
     private var nextChange: Date? {
         let now = model.clock().timeIntervalSince1970
         var times = model.uncounted.map { $0.at + WatchModel.waitingSeconds }.filter { $0 > now }
         if let last = model.undoable { times.append(last.at + WatchModel.undoSeconds) }
         return times.min().map { Date(timeIntervalSince1970: $0) }
-    }
-
-    static func dayKey(_ date: Date) -> String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     static func count(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
@@ -85,8 +82,8 @@ private struct WatchHabitRow: View {
     let habit: WatchContext.Habit
     let total: Double
     let waiting: Bool
+    let focused: Bool
     @Environment(\.look) private var look
-
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -114,6 +111,11 @@ private struct WatchHabitRow: View {
         .padding(.vertical, Space.xxs)
         .frame(maxWidth: .infinity, minHeight: 48)
         .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+        .overlay {
+            if focused {
+                RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.accent.color, lineWidth: 2)
+            }
+        }
         .contentShape(Rectangle())
     }
 

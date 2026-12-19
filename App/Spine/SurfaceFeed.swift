@@ -126,8 +126,12 @@ import Wire
     static func state(_ journal: JournalModel, _ settings: SettingsModel, lastLog: LastLog?) -> SurfaceState {
         let list = journal.walkThrough
         let next = list.first.map {
-            NextNeed(kind: $0.kind.rawValue, words: $0.lockScreenWords, more: Int32(max(0, list.count - 1) + journal.needs.more))
+            NextNeed(
+                kind: $0.kind.rawValue, words: $0.lockScreenWords, more: Int32(max(0, list.count - 1) + journal.needs.more),
+                subject: $0.id.subject, day: $0.id.day.text,
+                tap: $0.kind == .todaysSession ? "session.logWithoutPlayer" : nil)
         }
+        // weekStreak and owed stay nil (no plan) until the journal reads coachState's ledger.
         return SurfaceState(
             theme: settings.theme.id, next: next,
             checkIn: CheckInAnswers.due(journal: journal, settings: settings), lastLog: lastLog)

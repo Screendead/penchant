@@ -11,7 +11,12 @@ struct NeonSkin: Skin {
     }
 
     func backdrop(look: Look, t: TimeInterval) -> AnyView? {
-        AnyView(ShaderBackdrop(shader: { ShaderLibrary.neonBackdrop($0, $1, $2) }, t: look.reduceMotion ? 0 : t))
+        let t = look.reduceMotion ? 0 : t
+        return AnyView(
+            ZStack {
+                ShaderBackdrop(shader: { ShaderLibrary.neonBackdrop($0, $1, $2) }, t: t)
+                NeonShootingStar(t: t)
+            })
     }
 
     func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(ThemeVeil(t: 0, pitch: 3)) }
@@ -29,7 +34,51 @@ struct NeonSkin: Skin {
         }
     }
 
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
+        guard moment == .entrySaved else { return self.moment(moment, look: look, progress: progress) }
+        guard anchors[.logButton] != nil || anchors[.dialRing] != nil else { return nil }
+        return AnyView(
+            NeonLaser(progress: progress, source: anchors[.logButton], ring: anchors[.dialRing], dim: look.dimFlashingLights))
+    }
+
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
+
+    func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval {
+        NeonParts.outline(part, look: look) == nil ? 0 : NeonPress.span
+    }
+
+    func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView? {
+        guard phase.sinceDown.isFinite, phase.sinceDown < NeonPress.span + 0.6,
+            let outline = NeonParts.outline(part, look: look)
+        else { return nil }
+        return AnyView(NeonPressLayer(part: part, phase: phase, look: look, outline: outline))
+    }
+
+    func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView {
+        AnyView(NeonPressWrap(part: part, phase: phase, look: look, content: content))
+    }
+
+    func chartLook(look: Look) -> ChartLook {
+        var chart = ChartLook.standard(look)
+        chart.glow = [SkinShadow(look.palette.accent.color.opacity(0.55), radius: 4)]
+        return chart
+    }
+
+    func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval {
+        switch transition {
+        case .pagePushed: 0.42
+        case .placeSwitched: 0.3
+        case .pageTurned: 0
+        }
+    }
+
+    func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? {
+        AnyView(NeonTransitionLayer(transition: transition, progress: progress))
+    }
+
+    func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView {
+        AnyView(NeonTransitionWrap(transition: transition, progress: progress, content: content))
+    }
 }
 
 /// Theme chosen (3.0 s): dark in 0.27 s, `NEON` strikes letter by letter in pink and cyan, an underline, then the

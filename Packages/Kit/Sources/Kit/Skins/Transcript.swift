@@ -1,18 +1,34 @@
 import SwiftUI
 
+/// How a done action turned out, for the status tag a skin may set before it.
+public enum TranscriptStatus: String, Sendable, Hashable, CaseIterable { case ok, warn, fail }
+
+/// What a skin adds to the thread beyond `TranscriptStyle`: the working line's spinner and the tags before a done
+/// action. A skin that does not conform adds neither.
+@MainActor public protocol TranscriptMarks {
+    /// Frames the working line's spinner steps through, one every `spinnerMs` (calmer under Dim Flashing Lights);
+    /// empty draws none.
+    func spinner(look: Look) -> (frames: [String], ms: Int)
+    /// The tag set before a line that reports `status`, and its colour; nil sets none.
+    func statusTag(_ status: TranscriptStatus, look: Look) -> (text: String, color: Color)?
+}
+
 /// One line of the coach's thread, set as the theme's skin sets that role: Paper's bubble and plain lines,
 /// Terminal's prompt lines, Neon's outline and glass. A style with `typedMs` types the line in the first time these
 /// words are shown in this process, between 240 ms and 1 s; Reduce Motion and fixed-time renders show it at once.
+/// A working line steps the skin's spinner before it; a line with a `status` carries the skin's tag.
 public struct TranscriptLine: View {
     let words: String
     let role: TranscriptRole
+    let status: TranscriptStatus?
     @Environment(\.look) private var look
     @Environment(\.ambientTime) private var fixed
     @State private var typedFrom: Date?
 
-    public init(_ words: String, role: TranscriptRole) {
+    public init(_ words: String, role: TranscriptRole, status: TranscriptStatus? = nil) {
         self.words = words
         self.role = role
+        self.status = status
     }
 
     public var body: some View {
@@ -35,7 +51,7 @@ public struct TranscriptLine: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words)
+        .accessibilityLabel(spokenStatus.map { "\($0), \(words)" } ?? words)
         .onAppear {
             guard style.typedMs > 0, fixed == nil, !look.reduceMotion, TypedWords.first(words) else { return }
             typedFrom = Date()
@@ -56,10 +72,47 @@ public struct TranscriptLine: View {
         }
     }
 
-    private func line(_ style: TranscriptStyle, count: Int) -> some View {
+    private var marks: (any TranscriptMarks)? { look.skin as? any TranscriptMarks }
+
+    private var spokenStatus: String? {
+        guard let status, marks?.statusTag(status, look: look) != nil else { return nil }
+        return switch status {
+        case .ok: String(localized: "Done")
+        case .warn: String(localized: "Warning")
+        case .fail: String(localized: "Failed")
+        }
+    }
+
+    @ViewBuilder private func line(_ style: TranscriptStyle, count: Int) -> some View {
+        let spinner = role == .working ? marks?.spinner(look: look) : nil
+        if let spinner, !spinner.frames.isEmpty {
+            let step = Double(max(spinner.ms, 16)) / 1000
+            if let fixed {
+                said(style, count: count, lead: spinner.frames[Self.frame(fixed, step: step, count: spinner.frames.count)])
+            } else if look.reduceMotion {
+                said(style, count: count, lead: spinner.frames[0])
+            } else {
+                TimelineView(.periodic(from: .distantPast, by: step)) { context in
+                    let t = context.date.timeIntervalSinceReferenceDate
+                    said(style, count: count, lead: spinner.frames[Self.frame(t, step: step, count: spinner.frames.count)])
+                }
+            }
+        } else {
+            said(style, count: count, lead: nil)
+        }
+    }
+
+    static func frame(_ t: TimeInterval, step: Double, count: Int) -> Int {
+        Int((t / step).rounded(.down)) % count
+    }
+
+    private func said(_ style: TranscriptStyle, count: Int, lead: String?) -> some View {
+        let tag = status.flatMap { marks?.statusTag($0, look: look) }
         let prompt = Text(verbatim: style.prefix).foregroundStyle(look.palette.accent.color)
+        let spin = Text(verbatim: lead.map { $0 + " " } ?? "").foregroundStyle(look.palette.accent.color)
+        let mark = Text(verbatim: tag.map { $0.text + " " } ?? "").foregroundStyle(tag?.color ?? .clear)
         let said = Text(verbatim: String(words.prefix(count)))
-        return Text("\(prompt)\(said)").type(style.type, style.ink)
+        return Text("\(prompt)\(spin)\(mark)\(said)").type(style.type, style.ink)
     }
 }
 

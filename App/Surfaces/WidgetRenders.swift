@@ -52,6 +52,15 @@ enum WidgetRenders {
             RenderCase("widget-next-medium-terminal", theme: .terminal, size: medium) { _ in
                 WidgetFrame(state: terminal) { NextWidgetView(state: terminal, size: .medium, now: now) }
             },
+            RenderCase("widget-next-medium-plan", size: medium) { _ in
+                WidgetFrame { NextWidgetView(state: plan(checkIn: false), size: .medium, now: now) }
+            },
+            RenderCase("widget-next-medium-plan-check-in", size: medium) { _ in
+                WidgetFrame { NextWidgetView(state: plan(checkIn: true), size: .medium, now: now) }
+            },
+            RenderCase("widget-next-small-upcoming", size: small) { _ in
+                WidgetFrame { NextWidgetView(state: upcoming, size: .small, now: now) }
+            },
             RenderCase("widget-next-small-empty", size: small) { _ in
                 WidgetFrame { NextWidgetView(state: SurfaceState(), size: .small, now: now) }
             },
@@ -60,6 +69,25 @@ enum WidgetRenders {
                     .background(WidgetGround(state: nil))
             },
         ]
+    }
+
+    /// A plan in its fourth week with two sessions still owed; the Need is the next session.
+    private static func plan(checkIn: Bool) -> SurfaceState {
+        var state = SurfacePreview.state()
+        state.next = NextNeed(kind: "todaysSession", words: "Session today", more: 1)
+        state.weekStreak = 3
+        state.owed = 2
+        if !checkIn { state.checkIn = nil }
+        return state
+    }
+
+    /// A check-in asked for in ten minutes: no answers yet.
+    private static var upcoming: SurfaceState {
+        var state = SurfacePreview.state()
+        let at = SurfacePreview.now.timeIntervalSince1970 + 600
+        state.checkIn = DueCheckIn(id: "preview-check-in", promptedAt: at, closesAt: at + 3600)
+        state.next = NextNeed(kind: "todaysSession", words: "Session today", more: 0)
+        return state
     }
 
     private static func logged(_ habit: String, secondsAgo: Double, theme: String = Theme.paper.id) -> SurfaceState {

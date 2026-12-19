@@ -21,8 +21,7 @@ protocol WatchSending: Sendable {
 
     private(set) var context: WatchContext?
     private(set) var extras = WatchExtras()
-    /// Logs made here that the phone's context does not list as received, oldest first. Their `at` is in seconds
-    /// here; the copy sent to the phone carries milliseconds, as the wire and the old Watch app do.
+    /// Logs made here that the phone's context does not list as received, oldest first.
     private(set) var uncounted: [WatchMessage] = []
     /// The habit a complication was tapped for, so the list can scroll to it.
     var focus: String?
@@ -119,7 +118,7 @@ protocol WatchSending: Sendable {
         let message = WatchMessage(
             op: .log, id: ActionRequest.mintID(), uid: uid, viceID: habit.id, at: clock().timeIntervalSince1970)
         uncounted.append(message)
-        sender.send(Self.onWire(message))
+        sender.send(message)
     }
 
     /// Cancels the transfer if it has not gone, else sends an undo.
@@ -127,15 +126,8 @@ protocol WatchSending: Sendable {
         guard let last = undoable else { return }
         uncounted.removeAll { $0.id == last.id }
         if !sender.cancel(id: last.id) {
-            sender.send(
-                Self.onWire(WatchMessage(op: .undo, id: last.id, uid: last.uid, viceID: last.viceID, at: clock().timeIntervalSince1970)))
+            sender.send(WatchMessage(op: .undo, id: last.id, uid: last.uid, viceID: last.viceID, at: clock().timeIntervalSince1970))
         }
-    }
-
-    static func onWire(_ message: WatchMessage) -> WatchMessage {
-        var sent = message
-        sent.at = (message.at * 1000).rounded()
-        return sent
     }
 
     /// The due check-in, only while the phone says it takes the answer and its window is open.

@@ -86,7 +86,7 @@ public struct NeonTube<S: Shape>: View {
 public enum NeonTubeInk: Sendable {
     case pink, cyan, dusk, ring
 
-    var style: AnyShapeStyle {
+    public var style: AnyShapeStyle {
         switch self {
         case .pink: AnyShapeStyle(NeonInk.pink.color)
         case .cyan: AnyShapeStyle(NeonInk.cyan.color)
@@ -129,7 +129,7 @@ private func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
 public enum NeonParts {
     /// `t` turns the Log button's glint; nil holds it off.
     @MainActor public static func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval?, glow: NeonGlow) -> AnyView? {
-        let held = pressed ? 1.4 : 1
+        let held = capped(pressed ? heldPower(part) : 1, look)
         switch part {
         case .primaryButton:
             return AnyView(
@@ -148,22 +148,49 @@ public enum NeonParts {
             return AnyView(NeonTube(Capsule().inset(by: 0.5), ink: .cyan, width: 2, power: 1, glow: glow))
         case .choiceRow:
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
-            return AnyView(NeonTube(shape, ink: .dusk, width: 1.5, power: pressed ? 1.2 : 0.62, glow: glow))
+            return AnyView(NeonTube(shape, ink: .dusk, width: 1.5, power: pressed ? held : 0.62, glow: glow))
         case .linkRow:
             guard pressed else { return nil }
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)
-            return AnyView(NeonTube(shape, ink: .cyan, width: 1.5, power: 1.2, glow: glow))
+            return AnyView(NeonTube(shape, ink: .cyan, width: 1.5, power: held, glow: glow))
         case .undoBar:
             return AnyView(NeonTube(RoundedRectangle(cornerRadius: 16), ink: .cyan, width: 1.6, power: 1, glow: glow))
         case .quietButton:
             guard pressed else { return nil }
-            return AnyView(NeonTube(Underline(), ink: .pink, width: 1.6, power: 1.4, glow: glow, glass: false))
+            return AnyView(NeonTube(Underline(), ink: .pink, width: 1.6, power: held, glow: glow, glass: false))
         case .logButton:
             return AnyView(NeonLogRings(power: held, t: look.reduceMotion ? nil : t, glow: glow))
         case .bar:
             return AnyView(NeonTube(TopEdge(), ink: .pink, width: 1.2, power: 0.6, glow: glow, glass: false))
         case .chip, .stepper:
             return nil
+        }
+    }
+
+    /// Under Dim Flashing Lights nothing passes power 1.
+    public static func capped(_ power: Double, _ look: Look) -> Double {
+        look.dimFlashingLights ? min(power, 1) : power
+    }
+
+    /// The least power while the finger is down: rows and tiles 1.2, the rest 1.4.
+    public static func heldPower(_ part: SkinPart) -> Double {
+        switch part {
+        case .choiceRow, .linkRow: 1.2
+        default: 1.4
+        }
+    }
+
+    /// The tube a part's press lights, and its ink; nil for parts with no tube.
+    @MainActor public static func outline(_ part: SkinPart, look: Look) -> (shape: AnyShape, ink: NeonTubeInk, width: CGFloat)? {
+        switch part {
+        case .primaryButton: (AnyShape(Capsule()), .pink, 2)
+        case .roundButton: (AnyShape(Circle().inset(by: 1)), .cyan, 2)
+        case .logButton: (AnyShape(Circle().inset(by: -1)), .pink, 2.2)
+        case .choiceRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .dusk, 1.5)
+        case .linkRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)), .cyan, 1.5)
+        case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: 16)), .cyan, 1.6)
+        case .quietButton: (AnyShape(Underline()), .pink, 1.6)
+        case .field, .bar, .chip, .stepper: nil
         }
     }
 

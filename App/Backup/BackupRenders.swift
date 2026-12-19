@@ -22,8 +22,10 @@ enum BackupRenders {
             RenderCase("backup-restore-not-empty") { _ in RestoreFlow(start: .notEmpty) },
             RenderCase("backup-restore-progress") { _ in RestoreFlow(start: .running(done: 120, total: 443)) },
             RenderCase("backup-restore-finished") { _ in
-                RestoreFlow(start: .finished(restored: 441, skipped: [RestoreSkip.habitMissing.words: 2]))
+                RestoreFlow(
+                    start: .finished(restored: 441, skipped: [RestoreSkip.habitMissing.words: 2, RestoreFlow.trimmedKey: 5]))
             },
+            RenderCase("backup-restore-stopped") { _ in RestoreFlow(start: .failed(.offline)) },
             RenderCase("backup-settings-data") { _ in DataSettingsScreen() },
         ]
     }

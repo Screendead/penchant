@@ -405,24 +405,46 @@ public enum RestoreSkip: String, Error, CaseIterable, Sendable {
 }
 
 public struct RestorePlan: Sendable {
-    /// Habits first: the rules check an entry's habit, and cannot see a habit written in the same batch.
+    /// In `BackupRestore.restorable` order, then `restorableMore`: habits first, since the rules check an entry's habit
+    /// and cannot see a habit written in the same batch.
     public var writes: [RestoreWrite]
     public var skipped: [RestoreSkip: Int]
+    /// Documents written without fields today's rules have no place for.
+    public var trimmed: Int = 0
+
+    public func ids(_ collection: String) -> Set<String> {
+        Set(writes.lazy.filter { $0.collection == collection }.map(\.id))
+    }
+
+    /// What a run still has to write after `existing`, the ids the account already holds per collection: those of an
+    /// earlier run of this plan, cut short, are left as they are. Throws when any other document is there.
+    public func checked(against existing: [String: Set<String>]) throws(RestoreNotEmpty)
+        -> (plan: RestorePlan, alreadyThere: Int)
+    {
+        var foreign: [String: Int] = [:]
+        for (collection, there) in existing {
+            let mine = ids(collection)
+            let others = there.filter { !mine.contains($0) }.count
+            if others > 0 { foreign[collection] = others }
+        }
+        guard foreign.isEmpty else { throw RestoreNotEmpty(counts: foreign) }
+        let remaining = writes.filter { !(existing[$0.collection]?.contains($0.id) ?? false) }
+        return (RestorePlan(writes: remaining, skipped: skipped, trimmed: trimmed), writes.count - remaining.count)
+    }
+}
+
+/// The account holds documents that are not this backup's. `counts` is per collection.
+public struct RestoreNotEmpty: Error, Equatable, Sendable {
+    public var counts: [String: Int]
 }
 
 /// The old app's restore (`lib/backup/restore.dart` on master), and `dayStates` from `more`. Each document is opened
 /// with the backup's key at its old path and sealed again with this account's key at its new one; the backup's key is
 /// never kept. Ids a document's content holds of other documents are renamed as those documents are.
 public enum BackupRestore {
-    static let fieldSealed: Set<String> = [
-        "vices", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
-        "coachMessages", "dayStates",
-    ]
     static let fileSealed: Set<String> = [
         "coachState", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
     ]
-    /// The old app's order: habits first, since the rules check an entry's habit and cannot see one written in the
-    /// same batch.
     public static let restorable = [
         "vices", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
         "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
@@ -430,22 +452,75 @@ public enum BackupRestore {
     /// What this build restores from `more`, after everything the old app restores.
     public static let restorableMore = ["dayStates"]
 
-    /// What in `backup` this build cannot restore yet, by collection name ("households" for a household's shelves).
-    /// A restore refuses the whole file while this is not empty, so nothing is dropped unseen.
+    /// The plaintext fields each collection's create rules take beside `sealed` and `ownerID`.
+    static let structuralFields: [String: Set<String>] = [
+        "vices": ["createdAt", "archived"], "activities": ["viceID", "quantity", "createdAt", "amount"],
+        "dayNotes": ["day", "createdAt"], "urges": ["viceID", "createdAt"], "coachState": ["createdAt", "rev"],
+        "dayStates": ["day", "createdAt"],
+    ]
+
+    /// `contentFields` in `lib/data/sealed.dart` on master: what a legacy plaintext document's content is, in order.
+    static let contentFields: [String: [String]] = [
+        "vices": [
+            "name", "unit", "category", "unitLabel", "unitSingular", "costPerUnit", "currency", "lineAmount",
+            "linePeriod", "strengthUnit", "servingMl", "abv", "drinkGrams", "caffeineMg",
+        ],
+        "activities": [
+            "triggers", "urge", "note", "zone", "writtenAt", "loggedVia", "followUpQuestion", "followUpQuote",
+            "followUpAnswer", "abv", "caffeineMg",
+        ],
+        "dayNotes": ["text", "triggers", "followUpQuestion", "followUpQuote", "followUpAnswer"],
+        "urges": ["strength", "zone", "outcome", "outcomeAt"],
+        "checkIns": ["strength", "promptedAt", "zone", "answeredVia"],
+        "moods": [
+            "kind", "feelings", "cantSay", "span", "day", "about", "via", "prompted", "promptKind", "promptedAt", "odds",
+            "activity", "vocab", "note", "zone",
+        ],
+        "trainingProfiles": [
+            "gate", "screenedAt", "startedOn", "birthYear", "restingHr", "bodyKg", "trainAtMinute", "weekdays",
+            "equipment", "cardio", "notify", "coachSeesHealth", "pacingFrom", "pacingSeen", "startWeek",
+            "coachHealthSeen", "liftsInPounds", "kit",
+        ],
+        "trainingSessions": [
+            "sessionKey", "plannedFor", "outcome", "loggedAt", "effort", "feltAfter", "feltNextDay", "feltNextDayAt",
+            "note", "zone", "served", "ref", "makesUp", "results", "hr", "fb", "br", "t0", "tl",
+        ],
+    ]
+
+    /// `HouseholdShelf` on master, in its order, with the own collection each lands in. Batches join the coach
+    /// state's foods; settings stay with the household.
+    static let shelves: [(shelf: String, collection: String?)] = [
+        ("kitchenItems", "kitchenItems"), ("mealPlans", "mealPlans"), ("dependents", "dependents"),
+        ("batches", nil), ("settings", nil),
+    ]
+
+    /// What in `backup` this build cannot restore, by collection name. A restore refuses the whole file while this is
+    /// not empty, so nothing is dropped unseen.
     public static func unsupported(_ backup: OpenedBackup) -> [String] {
-        var out = backup.collections.filter { !$0.documents.isEmpty && !restorable.contains($0.name) }.map(\.name)
-        out += backup.more.filter { !$0.documents.isEmpty && !restorableMore.contains($0.name) }.map(\.name)
-        if backup.households.contains(where: { $0.shelves.contains { !$0.documents.isEmpty } }) { out.append("households") }
-        return out
+        backup.collections.filter { !$0.documents.isEmpty && !restorable.contains($0.name) }.map(\.name)
+            + backup.more.filter { !$0.documents.isEmpty && !restorableMore.contains($0.name) }.map(\.name)
     }
 
     public static func plan(_ backup: OpenedBackup, destinationUid: String, destination: Sealer) -> RestorePlan {
         let sourceUid = backup.header.uid
         let source = backup.journalKey.sealer
         let renames = RestoreRenames(sourceUid: sourceUid, destinationUid: destinationUid)
+        func restoredID(_ collection: String, _ docID: String, day: String? = nil) -> String {
+            RestoreID.of(collection: collection, docID: docID, day: day, sourceUid: sourceUid, destinationUid: destinationUid)
+        }
+        func reseal(_ collection: String, _ bytes: Data, id: String) -> StoredValue {
+            let renamed =
+                switch collection {
+                case "coachState": renames.stateBytes(bytes)
+                case "meals": renames.mealBytes(bytes)
+                default: bytes
+                }
+            return .bytes(destination.sealFile(renamed, context: SealContext.document(collection, id)))
+        }
         var habitIDs: [String: String] = [:]
-        var writes: [RestoreWrite] = []
+        var writes: [String: [RestoreWrite]] = [:]
         var skipped: [RestoreSkip: Int] = [:]
+        var trimmed = 0
         let queue = restorable.map { name in (name, backup.collections.first { $0.name == name }?.documents ?? []) }
             + restorableMore.map { name in (name, backup.more.first { $0.name == name }?.documents ?? []) }
         for (name, documents) in queue {
@@ -454,42 +529,141 @@ public enum BackupRestore {
                     var file: Data?
                     var from = name
                     if fileSealed.contains(name) {
-                        guard let envelope = doc["sealed"]?.bytes,
-                            let bytes = try? source.openFile(envelope, context: SealContext.document(name, doc.id))
-                        else { throw .earlierKey }
-                        file = bytes
+                        file = try openFile(doc, context: SealContext.document(name, doc.id), source)
                         // A tap's meal has its entry's id.
-                        if name == "meals", RestoreRenames.isTap(try? JSON.decode(bytes)) { from = "activities" }
+                        if name == "meals", RestoreRenames.isTap(try? JSON.decode(file!)) { from = "activities" }
                     }
-                    let id = RestoreID.of(
-                        collection: from, docID: doc.id, day: doc["day"]?.string, sourceUid: sourceUid,
-                        destinationUid: destinationUid)
+                    let id = restoredID(from, doc.id, day: doc["day"]?.string)
                     var fields = try structural(name, doc, habitIDs)
                     fields.append(("ownerID", .string(destinationUid)))
-                    let context = SealContext.document(name, id)
                     if let file {
-                        let bytes =
-                            switch name {
-                            case "coachState": renames.stateBytes(file)
-                            case "meals": renames.mealBytes(file)
-                            default: file
-                            }
-                        fields.append(("sealed", .bytes(destination.sealFile(bytes, context: context))))
+                        fields.append(("sealed", reseal(name, file, id: id)))
                     } else {
                         var content = try content(name, doc, source)
                         if name == "moods" { content = renames.mood(content) }
                         if name == "dayStates" { content = renames.dayState(content) }
-                        guard let sealed = try? destination.sealFields(content, context: context) else { throw .tooLong }
+                        guard let sealed = try? destination.sealFields(content, context: SealContext.document(name, id))
+                        else { throw .tooLong }
                         fields.append(("sealed", .bytes(sealed)))
                     }
-                    writes.append(RestoreWrite(collection: name, id: id, fields: fields))
+                    let known = Set(["ownerID", "sealed", "updatedAt"]).union(structuralFields[name] ?? ["createdAt"])
+                        .union(contentFields[name] ?? [])
+                    if doc.data.contains(where: { !known.contains($0.key) }) { trimmed += 1 }
+                    writes[name, default: []].append(RestoreWrite(collection: name, id: id, fields: fields))
                     if name == "vices" { habitIDs[doc.id] = id }
                 } catch {
                     skipped[error, default: 0] += 1
                 }
             }
         }
-        return RestorePlan(writes: writes, skipped: skipped)
+
+        // The household's kitchen and plans land in this account's own, never back in the household: the uid is new
+        // and the other member's copy is newer. A move keeps every id, so the first household's copy of one wins.
+        // What the member brought in lands over the own document it came from, and once their bring-in finished an
+        // own kitchen item the household no longer holds is left out, as a copy out on leaving does.
+        var landed = Set<String>()
+        var own: [String: StoredDocument] = [:]
+        for shelf in ["kitchenItems", "dependents"] {
+            for doc in backup.collections.first(where: { $0.name == shelf })?.documents ?? [] {
+                own["\(shelf)/\(HouseholdIDs.broughtIn(uid: sourceUid, shelf: shelf, sourceID: doc.id))"] = doc
+            }
+        }
+        var heldItems = Set<String>()
+        var batches: [JSONValue] = []
+        var broughtIn = false
+        for h in backup.households {
+            let household = openHousehold(h, backup)
+            if let household, Self.broughtIn(h, household, sourceUid: sourceUid) { broughtIn = true }
+            for (shelf, collection) in shelves {
+                let documents = h.shelves.first { $0.name == shelf }?.documents ?? []
+                for doc in documents where !landed.contains("\(shelf)/\(doc.id)") {
+                    do throws(RestoreSkip) {
+                        if shelf == "batches" {
+                            guard let household else { throw .earlierKey }
+                            let bytes = try openFile(
+                                doc, context: SealContext.householdDocument(hid: h.hid, shelf: shelf, id: doc.id), household)
+                            if let food = try? JSON.decode(bytes), food.object != nil { batches.append(food) }
+                            landed.insert("\(shelf)/\(doc.id)")
+                            continue
+                        }
+                        guard let collection else { continue }
+                        guard let household else { throw .earlierKey }
+                        guard let createdAt = doc["createdAt"], case .timestamp = createdAt else { throw .noTime }
+                        let file = try openFile(
+                            doc, context: SealContext.householdDocument(hid: h.hid, shelf: shelf, id: doc.id), household)
+                        let from = own["\(shelf)/\(doc.id)"]
+                        let id = from.map { restoredID(collection, $0.id) } ?? restoredID("households/\(shelf)", doc.id)
+                        if from != nil {
+                            writes[collection]?.removeAll { $0.id == id }
+                            if shelf == "kitchenItems" { heldItems.insert(id) }
+                        }
+                        writes[collection, default: []].append(
+                            RestoreWrite(
+                                collection: collection, id: id,
+                                fields: [
+                                    ("createdAt", createdAt), ("ownerID", .string(destinationUid)),
+                                    ("sealed", reseal(collection, file, id: id)),
+                                ]))
+                        landed.insert("\(shelf)/\(doc.id)")
+                    } catch {
+                        skipped[error, default: 0] += 1
+                    }
+                }
+            }
+        }
+        if broughtIn {
+            let ownItems = Set(own.filter { $0.key.hasPrefix("kitchenItems/") }.values.map { restoredID("kitchenItems", $0.id) })
+            writes["kitchenItems"]?.removeAll { ownItems.contains($0.id) && !heldItems.contains($0.id) }
+        }
+
+        // The household's batches join the restored account's saved foods, first, as the most recently used: a
+        // state holding the most foods keeps the first it reads and drops the rest.
+        if !batches.isEmpty, let stateDoc = backup.collections.first(where: { $0.name == "coachState" })?.documents.first,
+            let state = writes["coachState"]?.first,
+            let bytes = try? openFile(stateDoc, context: SealContext.document("coachState", stateDoc.id), source),
+            var json = (try? JSON.decode(bytes))?.object
+        {
+            func nameOf(_ food: JSONValue) -> String {
+                food.object?["name"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+            }
+            let shared = Set(batches.map(nameOf))
+            json["foods"] = .array(batches + (json["foods"]?.array ?? []).filter { !shared.contains(nameOf($0)) })
+            var fields = state.fields
+            if let i = fields.firstIndex(where: { $0.key == "sealed" }) {
+                fields[i].value = reseal("coachState", JSON.encode(json), id: state.id)
+            }
+            writes["coachState"]![0] = RestoreWrite(collection: state.collection, id: state.id, fields: fields)
+        }
+        return RestorePlan(
+            writes: (restorable + restorableMore).flatMap { writes[$0] ?? [] }, skipped: skipped, trimmed: trimmed)
+    }
+
+    static func openFile(_ doc: StoredDocument, context: String, _ key: Sealer) throws(RestoreSkip) -> Data {
+        guard let envelope = doc["sealed"]?.bytes, let bytes = try? key.openFile(envelope, context: context) else {
+            throw .earlierKey
+        }
+        return bytes
+    }
+
+    /// The household key from the member's wrap, opened with the backup's journal key; nil when it will not open or is
+    /// not the household's.
+    static func openHousehold(_ h: HouseholdBackup, _ backup: OpenedBackup) -> Sealer? {
+        guard let key = try? HouseholdKey.unwrap(h.wrapped, journalKey: backup.journalKey, hid: h.hid, uid: backup.header.uid),
+            key.keyID == h.keyID
+        else { return nil }
+        return key.sealer
+    }
+
+    /// Whether the backed-up household lists `sourceUid` in `settings/broughtIn`.
+    static func broughtIn(_ h: HouseholdBackup, _ household: Sealer, sourceUid: String) -> Bool {
+        guard let doc = h.shelves.first(where: { $0.name == "settings" })?.documents.first(where: { $0.id == "broughtIn" })
+        else { return false }
+        guard let envelope = doc["sealed"]?.bytes,
+            let bytes = try? household.openFile(
+                envelope, context: SealContext.householdDocument(hid: h.hid, shelf: "settings", id: doc.id)),
+            let members = (try? JSON.decode(bytes))?.object?["members"]?.array
+        else { return false }
+        return members.contains(.string(sourceUid))
     }
 
     static func structural(_ c: String, _ doc: StoredDocument, _ habitIDs: [String: String]) throws(RestoreSkip) -> StoredFields {
@@ -512,7 +686,7 @@ public enum BackupRestore {
             }
             return out
         case "dayNotes":
-            guard let day = doc["day"]?.string, day.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil else { throw .badDay }
+            guard let day = doc["day"]?.string, day.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil else { throw .badDay }
             return [("day", .string(day)), ("createdAt", createdAt)]
         case "urges":
             return [("viceID", try habit()), ("createdAt", createdAt)]
@@ -528,14 +702,76 @@ public enum BackupRestore {
     }
 
     /// A sealed document's content passed on whole, so fields this build does not know survive; a legacy plaintext
-    /// one's content fields as stored.
+    /// one's content fields, with the category the old app's first-launch migrator would guess for a habit.
     static func content(_ c: String, _ doc: StoredDocument, _ source: Sealer) throws(RestoreSkip) -> JSONObject {
-        if let envelope = doc["sealed"] {
-            guard let bytes = envelope.bytes, let opened = try? source.openFields(bytes, context: SealContext.document(c, doc.id))
-            else { throw .earlierKey }
+        if let envelope = doc["sealed"]?.bytes {
+            guard let opened = try? source.openFields(envelope, context: SealContext.document(c, doc.id)) else {
+                throw .earlierKey
+            }
             return opened
         }
-        let legacy = StoreCollection(rawValue: c).map { CollectionTable.rule($0).legacyContent } ?? []
-        return BackupTags.encode(doc.data.filter { legacy.contains($0.key) })
+        var out = JSONObject()
+        for field in contentFields[c] ?? [] {
+            guard let value = doc[field] else { continue }
+            // Dart's jsonEncode refuses a timestamp or bytes, and the old app skips the document.
+            guard let json = plain(value) else { throw .tooLong }
+            out[field] = json
+        }
+        if c == "vices", doc["category"] == nil, let name = doc["name"]?.string {
+            out["category"] = .string(guessCategory(name).rawValue)
+        }
+        return out
+    }
+
+    static func plain(_ v: StoredValue) -> JSONValue? {
+        switch v {
+        case .null: return .null
+        case .bool(let b): return .bool(b)
+        case .int(let i): return .int(i)
+        case .double(let d): return .double(d)
+        case .string(let s): return .string(s)
+        case .timestamp, .bytes: return nil
+        case .array(let a):
+            var out = [JSONValue]()
+            for x in a {
+                guard let j = plain(x) else { return nil }
+                out.append(j)
+            }
+            return .array(out)
+        case .map(let m):
+            var out = JSONObject()
+            for (k, x) in m {
+                guard let j = plain(x) else { return nil }
+                out[k] = j
+            }
+            return .object(out)
+        }
+    }
+
+    /// `guessCategory` in `lib/data/category.dart` on master: matched at the start of a word of the name, ignoring
+    /// case, first hit wins. A word character is Dart's non-unicode `\w`, [A-Za-z0-9_], counted in UTF-16 units.
+    static let categoryKeywords: [(String, HabitCategory)] = [
+        ("alcohol", .alcohol), ("booze", .alcohol), ("beer", .alcohol), ("wine", .alcohol), ("spirit", .alcohol),
+        ("cocktail", .alcohol), ("coffee", .caffeine), ("espresso", .caffeine), ("caffeine", .caffeine),
+        ("energy", .caffeine), ("tea", .caffeine), ("cigar", .nicotine), ("nicotine", .nicotine), ("vape", .nicotine),
+        ("smok", .nicotine), ("tobacco", .nicotine), ("snus", .nicotine), ("cannabis", .cannabis),
+        ("marijuana", .cannabis), ("weed", .cannabis), ("joint", .cannabis), ("sweet", .food), ("sugar", .food),
+        ("snack", .food), ("junk food", .food), ("takeaway", .food), ("chocolate", .food), ("gambl", .gambling),
+        ("betting", .gambling), ("casino", .gambling), ("lottery", .gambling),
+    ]
+
+    public static func guessCategory(_ name: String) -> HabitCategory {
+        let lower = Array(name.lowercased().utf16)
+        func isWord(_ u: UInt16) -> Bool {
+            (u >= 0x30 && u <= 0x39) || (u >= 0x41 && u <= 0x5A) || (u >= 0x61 && u <= 0x7A) || u == 0x5F
+        }
+        for (keyword, category) in categoryKeywords {
+            let k = Array(keyword.utf16)
+            guard lower.count >= k.count else { continue }
+            for i in 0...(lower.count - k.count) where i == 0 || !isWord(lower[i - 1]) {
+                if Array(lower[i..<i + k.count]) == k { return category }
+            }
+        }
+        return .other
     }
 }

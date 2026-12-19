@@ -1,5 +1,6 @@
 import Kit
 import SwiftUI
+import WidgetKit
 import Wire
 
 /// The Watch's screens at 46 mm, drawn by the iPhone render run from `WatchModel.preview`.
@@ -20,6 +21,12 @@ enum WatchRenders {
                 WatchFrame(model: WatchModel(context: .signedOut(day: "2026-12-19"), sender: PreviewWatchSender()))
             },
             RenderCase("watch-habits-no-phone", size: size) { _ in WatchFrame(model: WatchModel(sender: PreviewWatchSender())) },
+            RenderCase("watch-habits-focus", size: size) { _ in WatchFrame(model: focused()) },
+            RenderCase("watch-faces", size: size) { _ in WatchFaces(model: .preview()) },
+            RenderCase("watch-faces-terminal", size: size) { _ in WatchFaces(model: .preview(theme: Theme.terminal.id)) },
+            RenderCase("watch-faces-signed-out", size: size) { _ in
+                WatchFaces(model: WatchModel(context: .signedOut(day: "2026-12-19"), sender: PreviewWatchSender()))
+            },
         ]
     }
 
@@ -32,6 +39,13 @@ enum WatchRenders {
         let model = WatchModel(context: preview.context, extras: preview.extras, sender: PreviewWatchSender()) { clock.now }
         if let coffee = model.habits.first { model.log(coffee) }
         clock.now = now
+        return model
+    }
+
+    /// Opened from Vape's complication.
+    @MainActor private static func focused() -> WatchModel {
+        let model = WatchModel.preview()
+        model.focus = "vape"
         return model
     }
 
@@ -77,5 +91,37 @@ struct WatchFrame: View {
             .background(Color.black)
             .scrollEdgeEffectHidden(true, for: .all)
             .environment(\.colorScheme, .dark)
+    }
+}
+
+/// The complication in its three iPhone-drawable families, the Log control and the Smart Stack card. The corner
+/// family is watchOS only.
+private struct WatchFaces: View {
+    let model: WatchModel
+
+    var body: some View {
+        let habit = model.signedIn ? model.habits.first : nil
+        let entry = WatchContextEntry(
+            date: model.clock(), context: model.context, extras: model.extras, habit: habit)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HabitComplicationView(entry: entry, family: .accessoryRectangular).frame(height: 50)
+            HStack(spacing: Space.s) {
+                HabitComplicationView(entry: entry, family: .accessoryCircular).frame(width: 50, height: 50)
+                WatchLogControlLabel(name: habit?.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .padding(.horizontal, Space.s)
+                    .frame(height: 44)
+                    .background(Color.white.opacity(0.18), in: Capsule())
+            }
+            HabitComplicationView(entry: entry, family: .accessoryInline).font(.system(size: 15, weight: .semibold))
+            CheckInRelevantView()
+                .padding(Space.s)
+                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 20))
+        }
+        .dressed(Theme.named(model.extras.theme))
+        .padding(Space.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.black)
+        .environment(\.colorScheme, .dark)
     }
 }

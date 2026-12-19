@@ -30,6 +30,7 @@ struct WatchCheckInRow: View {
 
     private func circle(_ value: Int32) -> some View {
         let on = sending == value
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
         return Button {
             send(value)
         } label: {
@@ -37,9 +38,8 @@ struct WatchCheckInRow: View {
                 .type(TypeScale.monoM, on ? .onAccent : .text)
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
-                .background(on ? look.palette.accent.color : .clear, in: Circle())
-                .overlay(Circle().strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
-                .contentShape(Circle())
+                .background(on ? look.palette.accent.color : look.palette.surface2.color, in: shape)
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
         .disabled(sending != nil)

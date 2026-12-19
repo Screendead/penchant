@@ -12,7 +12,8 @@ extension LiveSource {
 }
 
 /// Backups from the server's copy: every owned collection the old app saves, plus this app's under `more`. A
-/// household's shelves are not read yet, so a member's file holds only their own documents.
+/// household's shelves are not read yet, so a member's file holds only their own documents; a file the old app made
+/// restores them.
 struct LiveBackups: BackupSource, @unchecked Sendable {
     let uid: String
     let store: FirestoreStore
@@ -71,6 +72,37 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
         }
     }
 
+    /// `_batchSize` in `lib/backup/restore.dart` on master. The rules allow 20 document reads in a batch and each entry
+    /// or urge reads its habit once; a meal is up to 16 KiB and a meal plan up to 256 KiB under a request's 10 MiB.
+    static func batchSize(_ collection: String) -> Int {
+        switch collection {
+        case "activities", "urges": 20
+        case "meals": 200
+        case "mealPlans": 30
+        default: 400
+        }
+    }
+
+    /// Every document this account owns may be a cut-short run's; none of the account's photos ever is, so one is
+    /// enough to refuse on.
+    func existingIDs() async throws -> [String: Set<String>] {
+        var out: [String: Set<String>] = [:]
+        for name in Self.saved + Array(BackupFile.leftOut) {
+            let size = BackupFile.leftOut.contains(name) ? 1 : 500
+            var ids = Set<String>()
+            var page = db.collection(name).whereField("ownerID", isEqualTo: uid).order(by: FieldPath.documentID()).limit(to: size)
+            while true {
+                let snapshot = try await page.getDocuments(source: .server)
+                ids.formUnion(snapshot.documents.map(\.documentID))
+                guard size > 1, snapshot.documents.count == size, let last = snapshot.documents.last else { break }
+                page = page.start(afterDocument: last)
+            }
+            out[name] = ids
+        }
+        return out
+    }
+
+    /// Run again with the same file after a quit or a lost connection, it writes only what the earlier run did not.
     func restore(_ backup: OpenedBackup) -> AsyncStream<RestoreEvent> {
         let (uid, sealer, db) = (uid, sealer, db)
         return AsyncStream { out in
@@ -79,16 +111,39 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                     out.yield(.failed(.failed))
                     return out.finish()
                 }
-                let plan = BackupRestore.plan(backup, destinationUid: uid, destination: sealer)
-                let habits = plan.writes.filter { $0.collection == "vices" }
-                let rest = plan.writes.filter { $0.collection != "vices" }
-                var batches = stride(from: 0, to: habits.count, by: 400).map { Array(habits[$0..<min($0 + 400, habits.count)]) }
-                batches += stride(from: 0, to: rest.count, by: 20).map { Array(rest[$0..<min($0 + 20, rest.count)]) }
-                var done = 0
+                let full = BackupRestore.plan(backup, destinationUid: uid, destination: sealer)
+                let existing: [String: Set<String>]
+                do {
+                    existing = try await existingIDs()
+                } catch {
+                    out.yield(.failed(.offline))
+                    return out.finish()
+                }
+                guard let (plan, alreadyThere) = try? full.checked(against: existing) else {
+                    out.yield(.failed(.failed))
+                    return out.finish()
+                }
+                var batches: [[RestoreWrite]] = []
+                for w in plan.writes {
+                    if let last = batches.last?.last, last.collection == w.collection,
+                        batches[batches.count - 1].count < Self.batchSize(w.collection)
+                    {
+                        batches[batches.count - 1].append(w)
+                    } else {
+                        batches.append([w])
+                    }
+                }
+                var done = alreadyThere
+                out.yield(.progress(done: done, total: full.writes.count))
                 for writes in batches {
                     let batch = db.batch()
                     for w in writes {
-                        batch.setData(Self.firestore(w.fields), forDocument: db.collection(w.collection).document(w.id))
+                        var data = Self.firestore(w.fields)
+                        // The delta read's cursor; `stampedCollections` on master.
+                        if w.collection == "activities" || w.collection == "dayNotes" {
+                            data["updatedAt"] = FieldValue.serverTimestamp()
+                        }
+                        batch.setData(data, forDocument: db.collection(w.collection).document(w.id))
                     }
                     do {
                         try await batch.commit()
@@ -97,11 +152,12 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                         return out.finish()
                     }
                     done += writes.count
-                    out.yield(.progress(done: done, total: plan.writes.count))
+                    out.yield(.progress(done: done, total: full.writes.count))
                 }
                 var skipped: [String: Int] = [:]
                 for (reason, n) in plan.skipped { skipped[reason.words] = n }
-                out.yield(.finished(restored: plan.writes.count, skipped: skipped))
+                if plan.trimmed > 0 { skipped[RestoreFlow.trimmedKey] = plan.trimmed }
+                out.yield(.finished(restored: full.writes.count, skipped: skipped))
                 out.finish()
             }
             out.onTermination = { _ in task.cancel() }

@@ -56,9 +56,6 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
     func requests() -> AsyncStream<ActionRequest> { requestStream }
     func checkInAnswers() -> AsyncStream<WatchCheckInAnswer> { answerStream }
 
-    /// The frozen app's Watch sent milliseconds; this one sends seconds. No tap is before 1973 or after 5138.
-    static func seconds(_ at: Double) -> Double { at > 100_000_000_000 ? at / 1000 : at }
-
     /// The application context: `context` under its version 1 key, the extras under keys an older Watch ignores.
     static func dictionary(_ context: WatchContext, _ extras: WatchExtras) -> [String: Any] {
         context.dictionary.merging(extras.dictionary) { kept, _ in kept }
@@ -69,7 +66,7 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
         guard let uid, uid == message.uid else { return nil }
         return ActionRequest(
             kind: message.op == .log ? .log : .undo, requestId: message.id, habitId: message.viceID,
-            madeAt: seconds(message.at), via: .watch)
+            madeAt: message.at, via: .watch)
     }
 
     private func send() {
