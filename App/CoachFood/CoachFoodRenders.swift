@@ -86,7 +86,8 @@ private struct FoodReplied<Content: View>: View {
             withTransaction(still) {
                 coach.consent.enable()
                 let asked = conversation.append(.person, [CoachBlock(.text(words))])
-                let blocks = FoodCoach.blocks(reply, done: done, messageID: asked, journal: journal, settings: settings)
+                let blocks = FoodCoach.blocks(
+                    reply, done: done, heard: words, messageID: asked, journal: journal, settings: settings)
                 conversation.append(
                     .coach, blocks, answeredBy: .claude(.talk), read: CoachFoodRenders.read, answers: asked)
             }

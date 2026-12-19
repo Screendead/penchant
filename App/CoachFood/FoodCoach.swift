@@ -8,9 +8,10 @@ import Store
 /// and its proposed meal actions checked and run. A tool call it does not know is refused `unknown_tool`, which
 /// hands it to the next handler.
 @MainActor struct FoodCoach: AbilityHandling {
-    /// The action ids this handler applies; a reply holding one comes here whole.
+    /// The action ids this handler applies; a reply holding one comes here whole. `weight.log` is on the food
+    /// variant's tool list.
     nonisolated static func applies(_ action: String) -> Bool {
-        action.hasPrefix("meal.") || action.hasPrefix("food.")
+        action.hasPrefix("meal.") || action.hasPrefix("food.") || action == "weight.log"
     }
 
     /// The part names this handler builds, as the server's `PART_AREAS` lists them under `food`.
@@ -45,7 +46,8 @@ import Store
             done.append(await Self.dispose(action, journal: journal))
         }
         return Self.blocks(
-            outcome.reply, done: done, messageID: ask.messageID ?? "", journal: journal, settings: context.settings)
+            outcome.reply, done: done, heard: ask.text, messageID: ask.messageID ?? "", journal: journal,
+            settings: context.settings)
     }
 
     // MARK: Parts
@@ -87,7 +89,7 @@ import Store
         case review(ReviewItem)
         /// Ran: its receipt, with Undo.
         case applied(words: String, undo: String?)
-        /// Checked and waiting on the person: the meal's own page, where Save or Delete is the write.
+        /// Passed its checks and needs a confirm: no card can hold the change yet, so the meal's own page opens.
         case confirm(mealID: String, label: String)
         case refused(String)
         /// Not food's: the general coach decides it.
@@ -99,9 +101,8 @@ import Store
             guard let input = decode(MealLog.Input.self, action.input) else { return .refused(notMade) }
             return .review(review(.meal(input), line: mealLine(input, journal: journal)))
         }
-        // `weight.log` is on the food variant's list. Saved foods' actions are not in this build's catalogue yet; the
-        // runner refuses them in its own words.
-        guard applies(action.tool) || action.tool == WeightLog.id.rawValue else { return .general(action) }
+        // Saved foods' actions are not in this build's catalogue yet; the runner refuses them in its own words.
+        guard applies(action.tool) else { return .general(action) }
         return await run(action, journal: journal)
     }
 
@@ -142,7 +143,8 @@ import Store
     /// Never empty: a reply with nothing drawable becomes the failure card. A meal block the journal does not hold
     /// falls back to its `alt`; whatever is not food's goes through the general coach.
     static func blocks(
-        _ reply: Reply?, done: [ProposedOutcome], messageID: String, journal: JournalModel, settings: SettingsModel
+        _ reply: Reply?, done: [ProposedOutcome], heard: String, messageID: String, journal: JournalModel,
+        settings: SettingsModel
     ) -> [CoachBlock] {
         guard let reply else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         var out: [CoachBlock] = []
@@ -154,16 +156,15 @@ import Store
             if let block = block(wire, journal: journal) { out.append(block) }
         }
         let rows = done.compactMap { if case .review(let item) = $0 { item } else { nil } }
-        if !rows.isEmpty { out.append(CoachBlock(.review(heard: "", items: rows))) }
+        if !rows.isEmpty { out.append(CoachBlock(.review(heard: heard, items: rows))) }
         for outcome in done {
             switch outcome {
             case .applied(let words, let undo): out.append(CoachBlock(.receipt(words: words, undo: undo, refused: false)))
             case .confirm(let mealID, let label):
                 if journal.meals.contains(where: { $0.id == mealID }) { out.append(CoachBlock(.meal(id: mealID))) }
                 out.append(CoachBlock(.flow(label: label, route: .mealEdit(id: mealID))))
-            case .refused(let words) where !refusedAll:
-                out.append(CoachBlock(.receipt(words: words, undo: nil, refused: true)))
-            case .review, .refused, .general: break
+            case .refused(let words): out.append(CoachBlock(.receipt(words: words, undo: nil, refused: true)))
+            case .review, .general: break
             }
         }
         let general = done.compactMap { if case .general(let action) = $0 { action } else { nil } }
