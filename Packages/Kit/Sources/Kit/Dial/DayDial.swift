@@ -26,15 +26,18 @@ public struct DayDial: View {
         let byID = Dictionary(beads.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ZStack {
             Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color)
+                .accessibilityHidden(true)
             if let now {
                 Hand(minute: Double(now), scale: scale)
                     .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Face.stroke * scale, lineCap: .butt))
                     .changes(on: now, Curves.travel, milliseconds: Durations.beadTravel)
+                    .accessibilityHidden(true)
             }
             ZStack {
                 ForEach(positions) { position in
                     if let bead = byID[position.id] {
                         Bead(bead: bead, scale: scale, lands: shown)
+                            .beadAccessibility(bead.label)
                             .offset(x: position.center.x * scale, y: position.center.y * scale)
                             .transition(look.transition(.scale(scale: 0.2).combined(with: .opacity)))
                     }
@@ -44,11 +47,14 @@ public struct DayDial: View {
             Circle()
                 .fill(look.palette.bg.color)
                 .frame(width: 2 * Face.hub * scale, height: 2 * Face.hub * scale)
+                .accessibilityHidden(true)
             hub
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(summary)
+                .accessibilitySortPriority(1)
         }
         .frame(width: diameter, height: diameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
+        .modifier(DialAccessibility(perBead: beads.contains { $0.label != nil }, summary: summary))
         .onAppear { shown = true }
     }
 
@@ -75,6 +81,30 @@ public struct DayDial: View {
         let count = beads.count == 0 ? "No entries" : beads.count == 1 ? "1 entry" : "\(beads.count) entries"
         guard let now else { return count }
         return count + ", " + String(format: "%02d:%02d", now / 60, now % 60)
+    }
+}
+
+/// One element with the summary, or, when beads carry labels, the summary first and then each bead on its own.
+private struct DialAccessibility: ViewModifier {
+    let perBead: Bool
+    let summary: String
+
+    func body(content: Content) -> some View {
+        if perBead {
+            content.accessibilityElement(children: .contain)
+        } else {
+            content.accessibilityElement(children: .ignore).accessibilityLabel(summary)
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder fileprivate func beadAccessibility(_ label: String?) -> some View {
+        if let label {
+            accessibilityElement(children: .ignore).accessibilityLabel(label)
+        } else {
+            accessibilityHidden(true)
+        }
     }
 }
 
