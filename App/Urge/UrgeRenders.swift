@@ -13,6 +13,10 @@ enum UrgeRenders {
             RenderCase("urge-still-there", seed: .needsDue) { journal in
                 StillThereFlow(urgeID: journal.urges.last?.id ?? "")
             },
+            RenderCase("urge-still-there-needs", seed: .needsDue) { journal in
+                StillThereFlow(urgeID: journal.urges.last?.id ?? "", done: {})
+                    .environment(\.walkThroughStep, WalkThroughStep(page: 1, pages: 3, back: {}, notNow: {}))
+            },
         ]
     }
 
