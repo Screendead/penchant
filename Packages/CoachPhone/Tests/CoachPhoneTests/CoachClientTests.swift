@@ -1,0 +1,148 @@
+import Foundation
+import Testing
+
+@testable import CoachPhone
+
+private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+private func card(recent: [CardTurn] = []) -> ContextCard {
+    ContextCard(
+        now: now, timeZone: "Europe/London", locale: "en_GB", units: "kilograms", areas: [],
+        habits: [CardHabit(n: 1, name: "Coffee", unit: "cup", archived: false)], recent: recent)
+}
+
+private func outcome(_ stream: AsyncStream<TurnUpdate>) async -> TurnOutcome? {
+    var last: TurnOutcome?
+    for await update in stream { if case .finished(let o) = update { last = o } }
+    return last
+}
+
+private struct Rows: PhoneTools {
+    var areas: [ConsentArea]
+    func run(_ call: ToolCall, areas: Set<ConsentArea>) async -> ToolResult {
+        ToolResult(id: call.id, tool: call.tool, output: .array([.number(9)]), areas: self.areas)
+    }
+}
+
+@Test func gatesFailInThePlansOrder() {
+    let all = ConsentRecord(areas: Set(ConsentArea.allCases), at: now)
+    let some = ConsentRecord(areas: [.habits], at: now)
+    let spent = AllowanceBand(.spent, returnsAt: Date().addingTimeInterval(3600))
+    #expect(Gate.check(verified: false, consent: nil, needs: [.notes], online: false, band: spent) == .verify)
+    #expect(Gate.check(verified: true, consent: nil, needs: [.notes], online: false, band: spent) == .consent)
+    #expect(Gate.check(verified: true, consent: some, needs: [.notes], online: false, band: spent) == .area([.notes]))
+    #expect(Gate.check(verified: true, consent: all, needs: [.notes], online: false, band: spent) == .offline)
+    #expect(Gate.check(verified: true, consent: all, needs: [.notes], online: true, band: spent) == .spent(returns: spent.returns))
+    #expect(Gate.check(verified: true, consent: all, needs: [.notes], online: true, band: .plenty) == .open)
+    let returned = AllowanceBand(.spent, returnsAt: Date().addingTimeInterval(-60))
+    #expect(Gate.check(verified: true, consent: all, needs: [], online: true, band: returned) == .open)
+}
+
+@Test func anUntickedAreaNeverLeaves() async {
+    let transport = ScriptedCoachTransport()
+    let client = CoachClient(transport: transport)
+    let consent = ConsentRecord(areas: [.mood], at: now)
+    let input = TurnInput(
+        ability: .talk, text: "why are Thursdays heavy?",
+        card: card(recent: [
+            CardTurn(who: .coach, text: "About notes", areas: [.notes]), CardTurn(who: .coach, text: "About mood", areas: [.mood]),
+        ]),
+        parts: [
+            "notes": AttachedPart(.notes, .array([.string("long day")]), count: "3 notes"),
+            "mood": AttachedPart(.mood, .array([.number(4)]), count: "14 days of mood"),
+        ])
+    let result = await outcome(client.run(input, consent: consent))
+    let sent = transport.requests[0]
+    #expect(Array(sent.parts.keys) == ["mood"])
+    #expect(sent.card.habits == nil)
+    #expect(sent.card.recent.map(\.text) == ["About mood"])
+    #expect(sent.card.areas == [.mood])
+    #expect(sent.caps.contains("coach1"))
+    #expect(result?.read.words == "Claude · read: mood")
+    #expect(result?.read.counts == [ReadCount(.mood, "14 days of mood")])
+    #expect(result?.reply?.text == "Yes, a bit.")
+}
+
+@Test func aQuestionAloneReadsAsTheQuestionAndHabitNames() async {
+    let client = CoachClient(transport: ScriptedCoachTransport())
+    let consent = ConsentRecord(areas: [.habits], at: now)
+    let result = await outcome(client.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))
+    #expect(result?.read.words == "Claude · read: your question, habit names")
+}
+
+@Test func aToolRoundCallsAgainWithTheCarryAndCountsWhatItSent() async {
+    let transport = ScriptedCoachTransport()
+    let client = CoachClient(transport: transport)
+    let consent = ConsentRecord(areas: [.habits], at: now)
+    let input = TurnInput(ability: .ask, text: "how many coffees this week?", card: card())
+    let result = await outcome(client.run(input, consent: consent, tools: Rows(areas: [.habits])))
+    #expect(transport.requests.map(\.round) == [0, 1])
+    #expect(transport.requests[1].carry == "c1")
+    #expect(transport.requests[1].turnId == transport.requests[0].turnId)
+    #expect(transport.requests[1].toolResults.first?.output == .array([.number(9)]))
+    #expect(result?.read.areas == [.habits])
+    #expect(result?.reply?.blocks.first?.type == "table")
+}
+
+@Test func aToolResultOutsideTheConsentIsRefused() async {
+    let transport = ScriptedCoachTransport()
+    let client = CoachClient(transport: transport)
+    let consent = ConsentRecord(areas: [.habits], at: now)
+    let input = TurnInput(ability: .ask, text: "what do my notes say?", card: card())
+    let result = await outcome(client.run(input, consent: consent, tools: Rows(areas: [.notes])))
+    #expect(transport.requests[1].toolResults.first?.refused == "area")
+    #expect(transport.requests[1].toolResults.first?.output == .null)
+    #expect(result?.read.areas == [])
+}
+
+@Test func aRetryKeepsTheTurnId() async {
+    let transport = ScriptedCoachTransport(failures: [.unavailable])
+    let client = CoachClient(transport: transport)
+    let consent = ConsentRecord(areas: [], at: now)
+    let result = await outcome(client.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))
+    #expect(transport.requests.count == 2)
+    #expect(transport.requests[0].turnId == transport.requests[1].turnId)
+    #expect(result?.reason == .ok)
+}
+
+@Test func failuresMapToTheirOwnReasons() async {
+    let consent = ConsentRecord(areas: [], at: now)
+    for (failure, reason) in [(TransportError.offline, Reason.offline), (.deadline, .timeout), (.resourceExhausted, .enough)] {
+        let client = CoachClient(transport: ScriptedCoachTransport(failures: [failure]))
+        let result = await outcome(client.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))
+        #expect(result?.reason == reason)
+        #expect(result?.reply == nil)
+    }
+    let twice = CoachClient(transport: ScriptedCoachTransport(failures: [.unavailable, .unavailable]))
+    #expect(await outcome(twice.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))?.reason == .busy)
+}
+
+@Test func theServersBandIsKeptAndGatesTheNextTurn() async {
+    let spent = AllowanceBand(.spent, returnsAt: Date().addingTimeInterval(3600))
+    let transport = ScriptedCoachTransport(scripts: [.talk: { _ in [.done(TurnDone(reason: .enough, left: spent))] }])
+    let client = CoachClient(transport: transport)
+    let consent = ConsentRecord(areas: [], at: now)
+    let result = await outcome(client.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))
+    #expect(result?.reason == .enough)
+    #expect(await client.gate(verified: true, consent: consent, needs: [], online: true) == .spent(returns: spent.returns))
+}
+
+@Test func aBlockIsFlatOnTheWire() throws {
+    let json = #"{"type":"chart","id":"b1","alt":"Wine, two months.","spec":{"view":"line"}}"#
+    let block = try JSONDecoder().decode(WireBlock.self, from: Data(json.utf8))
+    #expect(block.type == "chart")
+    #expect(block.fields["spec"]?["view"]?.string == "line")
+    let again = try JSONDecoder().decode(WireBlock.self, from: JSONEncoder().encode(block))
+    #expect(again == block)
+}
+
+@Test func anEventRoundTripsThroughItsWireShape() throws {
+    let events: [TurnEvent] = [
+        .status(.counting, detail: nil), .text("Yes"), .need(tools: [ToolCall(id: "1", tool: "look_up", input: .null)], carry: "c"),
+        .done(TurnDone(reply: Reply(text: "Yes, a bit."), ability: .talk, left: AllowanceBand(.low))),
+    ]
+    for event in events {
+        let data = try JSONEncoder().encode(WireEvent(event))
+        #expect(try JSONDecoder().decode(WireEvent.self, from: data).event == event)
+    }
+}

@@ -1,0 +1,396 @@
+import Foundation
+
+// The Claude tier's wire (`coach-brain.md` section 6): what the phone sends to `coachTurn` and what streams back.
+// The same shapes are the server's; `fixtures/coach/` pins them for both sides.
+
+public enum WireValue: Codable, Sendable, Equatable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([WireValue])
+    case object([String: WireValue])
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() {
+            self = .null
+        } else if let b = try? c.decode(Bool.self) {
+            self = .bool(b)
+        } else if let n = try? c.decode(Double.self) {
+            self = .number(n)
+        } else if let s = try? c.decode(String.self) {
+            self = .string(s)
+        } else if let a = try? c.decode([WireValue].self) {
+            self = .array(a)
+        } else {
+            self = .object(try c.decode([String: WireValue].self))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): try c.encode(n)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+
+    public subscript(key: String) -> WireValue? { if case .object(let o) = self { o[key] } else { nil } }
+    public var string: String? { if case .string(let s) = self { s } else { nil } }
+    public var number: Double? { if case .number(let n) = self { n } else { nil } }
+    public var array: [WireValue]? { if case .array(let a) = self { a } else { nil } }
+}
+
+/// The consent's areas (`coach-brain.md` section 9), in the order the page lists them.
+public enum ConsentArea: String, Codable, CaseIterable, Sendable {
+    case habits, food, training, mood, notes, health, calendar, findings
+}
+
+/// `{version, areas, at}`: switches, not journal content.
+public struct ConsentRecord: Codable, Equatable, Sendable {
+    public static let currentVersion = 1
+
+    public var version: Int
+    public var areas: Set<ConsentArea>
+    /// Milliseconds since 1970.
+    public var at: Int64
+
+    public init(version: Int = ConsentRecord.currentVersion, areas: Set<ConsentArea>, at: Date) {
+        self.version = version
+        self.areas = areas
+        self.at = Int64(at.timeIntervalSince1970 * 1000)
+    }
+}
+
+/// The server's specialists. M3 builds answer `talk` (general), `log`, `ask`, `notes`, `tags` and `names`.
+public enum Ability: String, Codable, CaseIterable, Sendable {
+    case talk, log, ask, look, letter, week, notes, tags, names, none
+
+    /// Phone-tool rounds a turn may take (`coach-brain.md` section 6).
+    public var rounds: Int {
+        switch self {
+        case .talk, .ask: 3
+        case .look: 6
+        default: 0
+        }
+    }
+}
+
+public enum Trigger: String, Codable, Sendable {
+    case message, note, retry, notWhatIMeant, olderNotes, tidyTags, habitNames
+}
+
+public enum CoachCallable: String, Sendable { case coachTurn, coachLong }
+
+/// What this build can apply and draw. The server refuses the model anything not listed here.
+public enum CoachCaps {
+    public static let version = 1
+    public static let family = "coach1"
+    /// Block types this build draws. `chart` has no tap target until Trends exists.
+    public static let blocks = [
+        "text", "receipt", "confirm", "review", "link", "stat", "replies", "flow", "checkIn", "day", "needs", "notice",
+        "consent", "chart", "table", "note", "question",
+    ]
+    /// Route constants a `link` or `flow` block may name.
+    public static let routes = [
+        "today", "coach", "habit", "settings", "settings.reminders", "settings.appearance", "settings.tracking",
+        "settings.you", "settings.privacy", "settings.leaves", "settings.data", "settings.about", "log", "consent",
+        "tagTidy",
+    ]
+    public static var all: [String] { [family] + blocks.map { "block." + $0 } + routes.map { "route." + $0 } }
+}
+
+public struct CardHabit: Codable, Equatable, Sendable {
+    public var n: Int
+    public var name: String
+    public var unit: String
+    public var archived: Bool
+
+    public init(n: Int, name: String, unit: String, archived: Bool) {
+        self.n = n
+        self.name = name
+        self.unit = unit
+        self.archived = archived
+    }
+}
+
+public struct CardTurn: Codable, Equatable, Sendable {
+    public enum Who: String, Codable, Sendable { case person, coach }
+    public var who: Who
+    public var ability: Ability?
+    public var text: String
+    /// The areas the stored turn drew on; a turn with an unticked one is left off the card.
+    public var areas: [ConsentArea]
+
+    public init(who: Who, ability: Ability? = nil, text: String, areas: [ConsentArea] = []) {
+        self.who = who
+        self.ability = ability
+        self.text = text
+        self.areas = areas
+    }
+}
+
+/// The small context sent on every call (`coach-brain.md` section 10).
+public struct ContextCard: Codable, Equatable, Sendable {
+    /// Milliseconds since 1970.
+    public var now: Int64
+    public var timeZone: String
+    public var locale: String
+    public var units: String
+    public var country: String?
+    public var areas: [ConsentArea]
+    /// "training", "food", "mood", "session", "notes": what exists in this journal.
+    public var has: [String: Bool]
+    /// Only while Habits is ticked.
+    public var habits: [CardHabit]?
+    /// Today's Needs as kinds.
+    public var needs: [String]
+    /// The last six Claude turns, never a phone-tier one.
+    public var recent: [CardTurn]
+    public var hint: WireValue?
+
+    public init(
+        now: Date, timeZone: String, locale: String, units: String, country: String? = nil, areas: [ConsentArea],
+        has: [String: Bool] = [:], habits: [CardHabit]? = nil, needs: [String] = [], recent: [CardTurn] = [],
+        hint: WireValue? = nil
+    ) {
+        self.now = Int64(now.timeIntervalSince1970 * 1000)
+        self.timeZone = timeZone
+        self.locale = locale
+        self.units = units
+        self.country = country
+        self.areas = areas
+        self.has = has
+        self.habits = habits
+        self.needs = needs
+        self.recent = recent
+        self.hint = hint
+    }
+}
+
+public struct ToolCall: Codable, Equatable, Sendable {
+    public var id: String
+    /// "run_queries", "look_up".
+    public var tool: String
+    public var input: WireValue
+
+    public init(id: String, tool: String, input: WireValue) {
+        self.id = id
+        self.tool = tool
+        self.input = input
+    }
+}
+
+public struct ToolResult: Codable, Equatable, Sendable {
+    public var id: String
+    public var tool: String
+    public var output: WireValue
+    /// The areas the output holds; counted in the "what I read" line.
+    public var areas: [ConsentArea]
+    /// A code when the phone would not run it: "area", "unknown_tool", "too_slow", "too_big", "not_read_only".
+    public var refused: String?
+
+    public init(id: String, tool: String, output: WireValue = .null, areas: [ConsentArea] = [], refused: String? = nil) {
+        self.id = id
+        self.tool = tool
+        self.output = output
+        self.areas = areas
+        self.refused = refused
+    }
+}
+
+public struct TurnRequest: Codable, Equatable, Sendable {
+    public var v: Int
+    public var caps: [String]
+    /// A retry with the same id is not charged twice.
+    public var turnId: String
+    public var round: Int
+    /// Nil lets the router choose.
+    public var ability: Ability?
+    public var trigger: Trigger
+    public var text: String?
+    public var card: ContextCard
+    /// Data attached for this round, by part name; each part's area is ticked.
+    public var parts: [String: WireValue]
+    /// The server's transcript for this turn, returned untouched.
+    public var carry: String?
+    public var toolResults: [ToolResult]
+}
+
+public enum Stage: String, Codable, Sendable { case routing, reading, counting, writing }
+
+public struct AllowanceBand: Codable, Equatable, Sendable {
+    public enum Level: String, Codable, Sendable { case plenty, low, spent }
+    public var level: Level
+    /// When a spent allowance returns, milliseconds since 1970.
+    public var returnsAt: Int64?
+
+    public init(_ level: Level, returnsAt: Date? = nil) {
+        self.level = level
+        self.returnsAt = returnsAt.map { Int64($0.timeIntervalSince1970 * 1000) }
+    }
+
+    public static let plenty = AllowanceBand(.plenty)
+    public var returns: Date? { returnsAt.map { Date(timeIntervalSince1970: Double($0) / 1000) } }
+}
+
+/// Why a turn ended. Every case has words in the app; a known reason never shows the generic failure.
+public enum Reason: String, Codable, CaseIterable, Sendable {
+    case ok
+    /// The router was unsure; `clarify` holds the question. Not charged.
+    case clarify
+    case stopped
+    case unverified, guest, noConsent, areaMissing
+    case offline, timeout, busy, full, noKey
+    /// The day's allowance is spent.
+    case enough
+    case refusal, notAboutJournalOrApp, unsafe, unclear
+    case needsUpdate, invalid, apiError, appCheck
+    case other
+}
+
+public struct Clarify: Codable, Equatable, Sendable {
+    public var question: String
+    public var options: [Ability]
+
+    public init(question: String, options: [Ability]) {
+        self.question = question
+        self.options = options
+    }
+}
+
+/// One block as the server sends it: `type`, `id`, `alt`, and the type's own fields.
+public struct WireBlock: Codable, Equatable, Sendable {
+    public var type: String
+    public var id: String
+    /// One plain sentence, shown when the build cannot draw the block.
+    public var alt: String
+    public var fields: WireValue
+
+    public init(type: String, id: String, alt: String, fields: WireValue = .object([:])) {
+        self.type = type
+        self.id = id
+        self.alt = alt
+        self.fields = fields
+    }
+
+    // On the wire a block is flat: its own fields sit beside `type`, `id` and `alt`.
+    public init(from decoder: Decoder) throws {
+        var all = try decoder.singleValueContainer().decode([String: WireValue].self)
+        type = all.removeValue(forKey: "type")?.string ?? ""
+        id = all.removeValue(forKey: "id")?.string ?? ""
+        alt = all.removeValue(forKey: "alt")?.string ?? ""
+        fields = .object(all)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var all: [String: WireValue] = [:]
+        if case .object(let o) = fields { all = o }
+        all["type"] = .string(type)
+        all["id"] = .string(id)
+        all["alt"] = .string(alt)
+        var c = encoder.singleValueContainer()
+        try c.encode(all)
+    }
+}
+
+public struct ProposedAction: Codable, Equatable, Sendable {
+    /// A catalogue id: "entry.log".
+    public var tool: String
+    public var input: WireValue
+
+    public init(tool: String, input: WireValue) {
+        self.tool = tool
+        self.input = input
+    }
+}
+
+/// The reply envelope (`coach-kit-and-actions.md` 5.1).
+public struct Reply: Codable, Equatable, Sendable {
+    public var v: Int
+    public var text: String
+    public var blocks: [WireBlock]
+    public var actions: [ProposedAction]
+
+    public init(v: Int = 1, text: String, blocks: [WireBlock] = [], actions: [ProposedAction] = []) {
+        self.v = v
+        self.text = text
+        self.blocks = blocks
+        self.actions = actions
+    }
+}
+
+public struct TurnDone: Codable, Equatable, Sendable {
+    public var reason: Reason
+    public var reply: Reply?
+    /// The specialist that answered.
+    public var ability: Ability?
+    public var clarify: Clarify?
+    public var left: AllowanceBand
+
+    public init(
+        reason: Reason = .ok, reply: Reply? = nil, ability: Ability? = nil, clarify: Clarify? = nil,
+        left: AllowanceBand = .plenty
+    ) {
+        self.reason = reason
+        self.reply = reply
+        self.ability = ability
+        self.clarify = clarify
+        self.left = left
+    }
+}
+
+public enum TurnEvent: Equatable, Sendable {
+    case status(Stage, detail: String?)
+    /// A prose delta; `talk` only.
+    case text(String)
+    /// Run these on the phone and call again with the results.
+    case need(tools: [ToolCall], carry: String)
+    case done(TurnDone)
+}
+
+/// A streamed chunk or the final result as JSON: `type` is "status", "text", "need" or "done".
+public struct WireEvent: Codable, Sendable {
+    public var type: String
+    public var stage: Stage?
+    public var detail: String?
+    public var text: String?
+    public var tools: [ToolCall]?
+    public var carry: String?
+    public var done: TurnDone?
+
+    public init(_ event: TurnEvent) {
+        switch event {
+        case .status(let stage, let detail):
+            type = "status"
+            self.stage = stage
+            self.detail = detail
+        case .text(let words):
+            type = "text"
+            text = words
+        case .need(let tools, let carry):
+            type = "need"
+            self.tools = tools
+            self.carry = carry
+        case .done(let done):
+            type = "done"
+            self.done = done
+        }
+    }
+
+    /// Nil for a type this build does not know; the client skips it.
+    public var event: TurnEvent? {
+        switch type {
+        case "status": stage.map { .status($0, detail: detail) }
+        case "text": text.map { .text($0) }
+        case "need": tools.map { .need(tools: $0, carry: carry ?? "") }
+        case "done": done.map { .done($0) }
+        default: nil
+        }
+    }
+}

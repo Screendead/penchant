@@ -8,36 +8,45 @@ import Store
 /// when a phrase is not read whole), open a page, counts, "what's next", settings by talk (a confirm card), and
 /// questions about the app from `AppGuide`.
 @MainActor struct PhoneTier: PhoneAnswering {
-    func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> [CoachBlock] {
+    func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> PhoneReply {
         let journal = context.journal
         let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        if let blocks = Self.settings(lower, context.settings) { return blocks }
-        if let blocks = Self.next(lower, journal) { return blocks }
-        if let blocks = Self.count(lower, journal) { return blocks }
-        if let blocks = Self.open(lower) { return blocks }
+        if let blocks = Self.settings(lower, context.settings) { return PhoneReply(blocks) }
+        if let blocks = Self.next(lower, journal) { return PhoneReply(blocks) }
+        if let blocks = Self.count(lower, journal) { return PhoneReply(blocks) }
+        if let blocks = Self.open(lower) { return PhoneReply(blocks) }
         if let entry = AppGuide.answer(lower) {
-            return [CoachBlock(.guide(title: entry.title, body: entry.body, target: entry.target))]
+            return PhoneReply([CoachBlock(.guide(title: entry.title, body: entry.body, target: entry.target))])
         }
 
         let result = Self.parser(journal, context.settings).read(text, now: journal.clock())
         let wheels = Self.wheels(result)
+        var hint: ParseHint?
         switch result.outcome {
         case .handled(let lines, let confirm) where confirm.isEmpty:
             let blocks = await Self.apply(lines, result, spoken: spoken, journal: journal) + wheels
-            if !blocks.isEmpty { return blocks }
+            if !blocks.isEmpty { return PhoneReply(blocks) }
         case .handled(let lines, _):
             let items = Self.items(lines, result, hint: nil, journal: journal)
-            return [CoachBlock(.review(heard: text, items: items))] + wheels
+            return PhoneReply([CoachBlock(.review(heard: text, items: items))] + wheels)
         case .clarify(let question, let chips):
-            return [CoachBlock(.text(question)), CoachBlock(.replies(Array(Self.replies(text, chips, journal).prefix(2))))]
-        case .notRoutine(let hint):
-            let items = Self.items(hint?.read ?? [], result, hint: hint, journal: journal)
+            return PhoneReply([
+                CoachBlock(.text(question)), CoachBlock(.replies(Array(Self.replies(text, chips, journal).prefix(2)))),
+            ])
+        case .notRoutine(let read):
+            hint = read
+            let handOff = PhoneReply.HandOff(hint: read)
+            let items = Self.items(read?.read ?? [], result, hint: read, journal: journal)
             if items.contains(where: { if case .unread = $0.kind { false } else { true } }) {
-                return [CoachBlock(.review(heard: text, items: items))] + wheels
+                return PhoneReply([CoachBlock(.review(heard: text, items: items))] + wheels, handOff: handOff)
             }
-            if !wheels.isEmpty { return (items.isEmpty ? [] : [CoachBlock(.review(heard: text, items: items))]) + wheels }
+            if !wheels.isEmpty {
+                return PhoneReply((items.isEmpty ? [] : [CoachBlock(.review(heard: text, items: items))]) + wheels)
+            }
         }
-        return [CoachBlock(.notice("I didn't follow that.")), CoachBlock(.replies(["2 coffees", "What's next?"]))]
+        return PhoneReply(
+            [CoachBlock(.notice("I didn't follow that.")), CoachBlock(.replies(["2 coffees", "What's next?"]))],
+            handOff: PhoneReply.HandOff(hint: hint))
     }
 
     // MARK: Log by words
