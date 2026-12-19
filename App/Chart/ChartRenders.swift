@@ -52,6 +52,26 @@ enum ChartRenders {
                     .claude("", blocks: [.chart(spec)], read: ReadLine(areas: [.habits])),
                 ]) { Shell() }
             },
+            RenderCase("chart-drinks", prepare: seedBeerAndWine) { journal in
+                let spec = ChartSpec(
+                    series: [.init(.habit, id: id("Beer", journal)), .init(.habit, id: id("Wine", journal))],
+                    span: .month, comparePrevious: true)
+                Threaded([
+                    .person("am I drinking more than last month?"),
+                    .claude(
+                        journal.chartFigures(spec).comparison?.answer ?? "", blocks: [.chart(spec)],
+                        read: ReadLine(areas: [.habits])),
+                ]) { Shell() }
+            },
+            RenderCase("chart-mixed-units", prepare: seedDrinks) { journal in
+                let spec = ChartSpec(
+                    series: [.init(.habit, id: id("Wine", journal)), .init(.habit, id: id("Coffee", journal))],
+                    rangeDays: 28)
+                Threaded([
+                    .person("wine and coffee this month"),
+                    .claude("", blocks: [.chart(spec)], read: ReadLine(areas: [.habits])),
+                ]) { Shell() }
+            },
             RenderCase("chart-mood", prepare: seedLevels) { journal in
                 Threaded([
                     .person("how has my mood been?"),
@@ -111,6 +131,31 @@ enum ChartRenders {
         for _ in 0..<40 where (journal.records[.weighIns] ?? []).count < 9 {
             try? await Task.sleep(for: .milliseconds(50))
         }
+    }
+
+    /// The drinks above, Wine a drink counted in glasses, plus Beer counted in drinks, a glass on most weekend evenings.
+    @MainActor private static func seedBeerAndWine(_ journal: JournalModel) async {
+        await seedDrinks(journal)
+        let ctx = journal.context(via: .sheet)
+        if let wine = id("Wine", journal) {
+            var edit = HabitEdit.Input(habitId: wine)
+            edit.unit = "drink"
+            _ = try? await journal.runner.run(HabitEdit.self, edit, ctx: ctx, confirmed: true)
+        }
+        _ = try? await journal.runner.run(
+            HabitCreate.self, .init(name: "Beer", unit: "drink", unitLabel: "drinks", unitSingular: "drink",
+                                    category: "alcohol"), ctx: ctx, confirmed: true)
+        for _ in 0..<40 where id("Beer", journal) == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let beer = id("Beer", journal) else { return }
+        let now = journal.clock()
+        let backs = (1...55).filter { $0 % 7 < 2 }
+        let expected = journal.entries.count + backs.count
+        for back in backs {
+            _ = try? await journal.runner.run(
+                EntryLog.self, .init(habitId: beer, quantity: 1, at: now.addingTimeInterval(-Double(back) * 86400 + 9 * 3600)),
+                ctx: ctx, confirmed: true)
+        }
+        for _ in 0..<40 where journal.entries.count < expected { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     /// Wine most evenings over the last eight weeks, more in the last four, and a coffee each morning.

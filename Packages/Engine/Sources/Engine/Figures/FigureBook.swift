@@ -10,12 +10,17 @@ public struct FigureHabit: Hashable, Sendable {
     public let currency: String?
     /// The plural unit label, as the habit's tiles show it.
     public let unitLabel: String
+    /// The unit label for one: "glass" beside "glasses".
+    public let unitSingular: String
+    /// The unit underneath the label ("drink" under "glasses"); habits whose labels differ total under it.
+    public let baseUnit: String?
     /// What the `units` measure counts; without one, `units` counts as `count` does.
     public let strength: FigureStrength?
 
     public init(
         info: HabitInfo, name: String, category: String, costPerUnit: Double? = nil, currency: String? = nil,
-        unitLabel: String, strength: FigureStrength? = nil
+        unitLabel: String, unitSingular: String? = nil, baseUnit: String? = nil,
+        strength: FigureStrength? = nil
     ) {
         self.info = info
         self.name = name
@@ -23,13 +28,16 @@ public struct FigureHabit: Hashable, Sendable {
         self.costPerUnit = costPerUnit
         self.currency = currency
         self.unitLabel = unitLabel
+        self.unitSingular = unitSingular ?? unitLabel
+        self.baseUnit = baseUnit
         self.strength = strength
     }
 
     public init(habit: Habit) {
         self.init(
             info: HabitInfo(habit: habit), name: habit.name, category: habit.category.rawValue,
-            costPerUnit: habit.costPerUnit, currency: habit.currency, unitLabel: habit.unitLabel ?? habit.unit.rawValue,
+            costPerUnit: habit.costPerUnit, currency: habit.currency, unitLabel: habit.unitLabel ?? habit.unit.rawValue + "s",
+            unitSingular: habit.unitLabel.map { habit.unitSingular ?? $0 } ?? habit.unit.rawValue, baseUnit: habit.unit.rawValue,
             strength: habit.strength.map(FigureStrength.init))
     }
 
@@ -197,6 +205,32 @@ public struct FigureBook: Sendable {
     }
 
     static let mergedID = "~series"
+
+    /// The series less any whose habits the ones before it already hold, so a habit is not counted twice.
+    func distinct(_ series: [ChartSpec.Series]) -> [ChartSpec.Series] {
+        var seen = Set<String>()
+        var picked: [ChartSpec.Series] = []
+        for s in series where !Set(habitIDs(s)).isSubset(of: seen) {
+            seen.formUnion(habitIDs(s))
+            picked.append(s)
+        }
+        return picked
+    }
+
+    /// The series' total over the range read against their usual, as though they were one habit.
+    public func comparison(_ series: [ChartSpec.Series], rangeDays: Int?) -> Comparison {
+        let range = range(rangeDays, series)
+        let picked = distinct(series)
+        let ids = Set(picked.flatMap(habitIDs))
+        let created = habits.filter { ids.contains($0.id) }.map(\.info.createdAt).min() ?? .distantFuture
+        let merged = JournalDays(
+            dayModel: days.dayModel, habits: [HabitInfo(id: Self.mergedID, createdAt: created, archived: false)],
+            uses: picked.flatMap(uses).sorted { $0.at < $1.at }.map {
+                HabitUse(habitID: Self.mergedID, at: $0.at, measure: $0.measure, triggers: $0.triggers,
+                         caughtUp: $0.caughtUp, abv: $0.abv, caffeineMg: $0.caffeineMg)
+            })
+        return merged.plainComparison(Self.mergedID, span: range.start...today)
+    }
 
     public func value(_ id: FigureID, _ series: ChartSpec.Series, rangeDays: Int?, at now: Date) -> FigureValue {
         let range = range(rangeDays, [series])

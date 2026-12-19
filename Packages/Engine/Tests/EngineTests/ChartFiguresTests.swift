@@ -16,13 +16,16 @@ private func at(_ day: DayKey, _ hour: Int) -> Date {
     return calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour))!
 }
 
-private func habit(_ id: String, _ category: String, price: Double? = nil, unit: String = "glasses") -> FigureHabit {
+private func habit(
+    _ id: String, _ category: String, price: Double? = nil, unit: String = "glasses", one: String = "glass"
+) -> FigureHabit {
     FigureHabit(
         info: HabitInfo(id: id, createdAt: at(DayKey(year: 2025, month: 6, day: 1)!, 12), archived: false), name: id,
-        category: category, costPerUnit: price, currency: price == nil ? nil : "GBP", unitLabel: unit)
+        category: category, costPerUnit: price, currency: price == nil ? nil : "GBP", unitLabel: unit,
+        unitSingular: one)
 }
 
-private let habits = [habit("Wine", "alcohol", price: 6.5), habit("Beer", "alcohol"), habit("Coffee", "caffeine", unit: "cups")]
+private let habits = [habit("Wine", "alcohol", price: 6.5), habit("Beer", "alcohol"), habit("Coffee", "caffeine", unit: "cups", one: "cup")]
 
 /// Wine 2 a day for the last 28 days and 1 a day the 28 before; Beer 1 on each of the last 3 days; Coffee 3 today.
 private let book: FigureBook = {
@@ -62,8 +65,9 @@ private let book: FigureBook = {
     let card = ChartFigures(
         ChartSpec(series: [.init(.category, id: "alcohol")], rangeDays: 7, compare: .init(.habit, id: "Coffee")),
         book: book)
-    #expect(card.label == "Alcohol, last 7 days")
-    #expect(card.figure == "17")
+    #expect(card.label == "Last 7 days" && card.figure.isEmpty)
+    let alone = ChartFigures(ChartSpec(series: [.init(.category, id: "alcohol")], rangeDays: 7), book: book)
+    #expect(alone.label == "Alcohol, last 7 days" && alone.figure == "17 glasses")
     #expect(card.series.map(\.name) == ["Alcohol", "Coffee"])
     #expect(card.series[0].values == [2, 2, 2, 2, 3, 3, 3])
     #expect(card.series[1].values == [0, 0, 0, 0, 0, 0, 3])
@@ -101,4 +105,54 @@ private let book: FigureBook = {
     #expect(card.previousFigure == "28 glasses")
     let snap = card.snapshot(at: Date(timeIntervalSince1970: 1))
     #expect(!card.changed(since: snap) && snap.at == 1000)
+}
+
+@Test func severalSeriesInOneUnitHeadlineTheirTotalAndMixedUnitsHeadlineNone() {
+    let drinks = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Beer"), .init(.habit, id: "Wine")], rangeDays: 28, span: nil, comparePrevious: true),
+        book: book)
+    #expect(drinks.label == "Alcohol, last 28 days")
+    #expect(drinks.figure == "59 glasses")
+    #expect(drinks.previousFigure == "28 glasses")
+    #expect(drinks.series.last!.values == [Double](repeating: 1, count: 28))
+    #expect(drinks.comparison?.perDay == 59.0 / 28)
+    let mixed = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Wine")], rangeDays: 28, compare: .init(.habit, id: "Coffee")), book: book)
+    #expect(mixed.label == "Last 28 days" && mixed.figure.isEmpty && mixed.comparison == nil)
+    #expect(mixed.series.map(\.name) == ["Wine", "Coffee"])
+    let spread = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Wine"), .init(.habit, id: "Tea")], rangeDays: 1),
+        book: FigureBook(days: book.days, habits: habits + [habit("Tea", "caffeine")], today: today))
+    #expect(spread.label == "Wine and Tea, last 1 days" && spread.figure == "2 glasses")
+    let one = ChartFigures(ChartSpec(series: [.init(.habit, id: "Beer")], rangeDays: 1), book: book)
+    #expect(one.figure == "1 glass")
+}
+
+@Test func aMonthSoFarIsSetAgainstTheSameDaysOfTheMonthBefore() {
+    let card = ChartFigures(ChartSpec(series: [.init(.habit, id: "Wine")], span: .month, comparePrevious: true), book: book)
+    #expect(card.figure == "40 glasses")
+    #expect(card.previousLabel == "Same days last month" && card.previousFigure == "20 glasses")
+    #expect(card.series[1].previous && card.series[1].values.count == 20)
+    let whole = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Wine")], rangeDays: 28, span: nil, comparePrevious: true), book: book)
+    #expect(whole.previousLabel == "28 days before" && whole.previousFigure == "28 glasses")
+}
+
+@Test func labelsThatDifferTotalUnderTheirSharedBaseUnitAndOtherwiseNotAtAll() {
+    func based(_ h: FigureHabit, _ base: String) -> FigureHabit {
+        FigureHabit(
+            info: h.info, name: h.name, category: h.category, unitLabel: h.unitLabel, unitSingular: h.unitSingular,
+            baseUnit: base)
+    }
+    let mixed = [
+        based(habit("Wine", "alcohol"), "drink"), based(habit("Beer", "alcohol", unit: "drinks", one: "drink"), "drink"),
+        based(habit("Coffee", "caffeine", unit: "cups", one: "cup"), "item"),
+    ]
+    let drinksBook = FigureBook(days: book.days, habits: mixed, today: today)
+    let drinks = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Beer"), .init(.habit, id: "Wine")], rangeDays: 1), book: drinksBook)
+    #expect(drinks.figure == "3 drinks")
+    let none = ChartFigures(
+        ChartSpec(series: [.init(.habit, id: "Wine"), .init(.habit, id: "Coffee")], rangeDays: 1), book: drinksBook)
+    #expect(none.figure.isEmpty)
 }
