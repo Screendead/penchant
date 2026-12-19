@@ -24,8 +24,6 @@ enum SignInRenders {
                 StartNewJournalScreen(back: {})
             },
             RenderCase("second-account", phase: .secondAccount) { _ in RootView() },
-            RenderCase("settings") { _ in SettingsScreen() },
-            RenderCase("settings-unsynced") { _ in SettingsScreen(unsynced: 3) },
         ]
     }
 }

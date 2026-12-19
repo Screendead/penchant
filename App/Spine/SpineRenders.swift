@@ -7,7 +7,22 @@ enum SpineRenders {
         [
             RenderCase("spine-undo-bar", prepare: { journal in
                 if let coffee = journal.activeHabits.first { await journal.logOne(coffee) }
-            }) { _ in RootView() },
+            }) { _ in Placed(.today) { RootView() } },
+            // The launch with nothing due: the conversation, Coach first in the bar.
+            RenderCase("spine-shell-coach") { _ in RootView() },
+            RenderCase("spine-shell-today") { _ in Placed(.today) { RootView() } },
+            // The engine's list for the needs-due seed: what the walk-through opens with.
+            RenderCase("spine-needs", seed: .needsDue) { journal in
+                FlowPage(
+                    journal.needs.cover ?? "Needs",
+                    content: {
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            ForEach(journal.walkThrough) { need in
+                                Text("\(need.kind.rawValue): \(need.title)").type(TypeScale.body)
+                            }
+                        }
+                    })
+            },
             // The day line Today reads, alone, at the preview clock.
             RenderCase("spine-day-line") { journal in
                 FlowPage("Day line", content: { Text(journal.dayLine).type(TypeScale.body) })
@@ -27,4 +42,18 @@ enum SpineRenders {
             },
         ]
     }
+}
+
+/// Shows `content` with the bar on `place`, for renders of the shell.
+struct Placed<Content: View>: View {
+    let place: Place
+    let content: Content
+    @Environment(Navigator.self) private var navigator
+
+    init(_ place: Place, @ViewBuilder content: () -> Content) {
+        self.place = place
+        self.content = content()
+    }
+
+    var body: some View { content.onAppear { navigator.show(place) } }
 }

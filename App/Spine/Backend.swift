@@ -35,6 +35,8 @@ protocol JournalSource: Sendable {
     func habits() -> AsyncStream<Snapshot<Habit>>
     /// Entries with `from <= createdAt < to`, oldest first.
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>>
+    /// A born-sealed collection's records with `createdAt >= from`, oldest first.
+    func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>>
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;
@@ -50,6 +52,10 @@ protocol Backend: Sendable {
     func startNewJournal(uid: String, replacing record: KeyRecord) async throws -> StoredKey
     func open(uid: String, key: StoredKey) throws -> any JournalSource
     func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure?
+    /// "Send the link again". False when it could not be sent.
+    func sendVerificationEmail() async -> Bool
+    /// The signed-in person as the server has them now; nil when it could not be asked.
+    func reloadPerson() async -> Person?
 }
 
 func mapped<T: Sendable, U: Sendable>(_ stream: AsyncStream<T>, _ transform: @escaping @Sendable (T) -> U?) -> AsyncStream<U> {

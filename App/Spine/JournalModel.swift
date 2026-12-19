@@ -41,6 +41,19 @@ struct Flash: Equatable {
     /// Counts Undo taps and refusals, for their haptics.
     private(set) var undone = 0
     private(set) var refusals = 0
+    /// The born-sealed collections' records from `windowStart` on, oldest first.
+    private(set) var records: [StoreCollection: [SealedRecord]] = [:]
+    /// The engine's only memory. The Needs owner keeps it in a sealed device file; until then it lasts as long as
+    /// the app runs.
+    var needState = NeedState()
+    /// What the Needs read about the account; `AppModel` keeps the email half current.
+    var account = AccountFacts()
+    /// The check-in schedule, set by the check-in owner's scheduler; nil while check-ins are off.
+    var checkInFacts: CheckInFacts?
+    /// Urges whose "Ask me in 15 minutes?" was accepted on this phone.
+    var urgeFollowUps: Set<String> = []
+    /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
+    @ObservationIgnored var knownMoodID: @Sendable (String) -> Bool = { _ in true }
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
@@ -53,6 +66,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var habitsConfirmed = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
+    @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
 
     /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
     static let windowDays = 57
@@ -81,6 +95,24 @@ struct Flash: Equatable {
                 }
             })
         listen()
+        let from = days.start(of: windowStart)
+        for collection in StoreCollection.allCases where collection.bornSealed {
+            tasks.append(
+                Task { [weak self] in
+                    for await snapshot in source.records(collection, from: from) {
+                        guard let self else { return }
+                        self.records[collection] = snapshot.rows
+                        self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
+                    }
+                })
+        }
+    }
+
+    /// Returns once every born-sealed collection has reported once. Screens never wait on it; seeds and tests do.
+    func recordsLoaded() async {
+        for collection in StoreCollection.allCases where collection.bornSealed && records[collection] == nil {
+            await withCheckedContinuation { recordWaiters[collection, default: []].append($0) }
+        }
     }
 
     /// Stops listening. The model is dropped after this.
@@ -90,6 +122,8 @@ struct Flash: Equatable {
         offerTask?.cancel()
         confirmWaiters.forEach { $0.resume() }
         confirmWaiters = []
+        recordWaiters.values.joined().forEach { $0.resume() }
+        recordWaiters = [:]
     }
 
     /// Returns once the first habits and entries have arrived.
@@ -194,10 +228,93 @@ struct Flash: Equatable {
         return days.start(of: day).addingTimeInterval(Double(days.clockMinutes(of: clock())) * 60)
     }
 
+    // MARK: M2's records
+
+    var urges: [Urge] { (records[.urges] ?? []).compactMap(\.urge) }
+    var moods: [Mood] { (records[.moods] ?? []).compactMap(\.mood) }
+    /// Answered check-ins; a record's id is its prompt's.
+    var checkIns: [SealedRecord] { records[.checkIns] ?? [] }
+    var weighIns: [(id: String, weighIn: WeighIn)] {
+        (records[.weighIns] ?? []).compactMap { r in r.weighIn.map { (r.id, $0) } }
+    }
+    var sessionLogs: [SessionLog] { (records[.trainingSessions] ?? []).compactMap(\.sessionLog) }
+    var dayStates: [DayState] { (records[.dayStates] ?? []).compactMap(\.dayState) }
+
+    func urge(_ id: String) -> Urge? { urges.first { $0.id == id } }
+    func mood(_ id: String) -> Mood? { moods.first { $0.id == id } }
+
+    func urges(on day: DayKey) -> [Urge] { urges.filter { days.day(containing: $0.createdAt.date) == day } }
+    func moods(on day: DayKey) -> [Mood] { moods.filter { days.day(containing: $0.createdAt.date) == day } }
+
+    /// "82.4 kg", "181.7 lb": a stored weight in the person's units.
+    func weightWords(kg: Double, units: MassUnits) -> String {
+        let value = units == .pounds ? kg / 0.45359237 : kg
+        return "\(number((value * 10).rounded() / 10)) \(units == .pounds ? "lb" : "kg")"
+    }
+
+    // MARK: Needs
+
+    /// Days a clean-day mark covers every habit of.
+    private var cleanDays: Set<DayKey> {
+        Set(dayStates.filter { $0.clean == nil }.compactMap { DayKey(parsing: $0.day) })
+    }
+
+    /// Today's Needs from the one engine: every surface reads this.
+    var needs: NeedsResult {
+        let answered = Set(checkIns.map(\.id))
+        let checkIns = checkInFacts.map { facts in
+            CheckInFacts(
+                windowStart: facts.windowStart, windowEnd: facts.windowEnd,
+                moments: facts.moments.map {
+                    CheckInMoment(id: $0.id, at: $0.at, answered: $0.answered || answered.contains($0.id), withdrawn: $0.withdrawn)
+                })
+        }
+        let input = NeedsInput(
+            habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)), cleanDays: cleanDays,
+            checkIns: checkIns,
+            urges: urges.map {
+                UrgeFact(
+                    id: $0.id, at: $0.createdAt.date, followUpAccepted: urgeFollowUps.contains($0.id),
+                    outcomeSaved: $0.content.outcome != nil)
+            },
+            account: account)
+        return Needs.needs(input, state: needState, now: clock(), dayModel: days)
+    }
+
+    /// The Need kinds M2 has pages for; the engine's others wait for their milestone.
+    static let builtKinds: Set<NeedKind> = [
+        .checkIn, .stillThere, .yesterdaysGaps, .refusedChanges, .logFirstOne, .verifyEmail, .saveRecoveryKey,
+    ]
+
+    /// The walk-through's pages, in the engine's order.
+    var walkThrough: [Need] { needs.walkThrough.filter { Self.builtKinds.contains($0.kind) } }
+
+    /// Whether this launch opens in the walk-through, not the conversation.
+    var opensInWalkThrough: Bool { !walkThrough.isEmpty && needs.opensAtLaunch(state: needState, now: clock()) }
+
+    /// The walk-through's "Not now".
+    func notNow() {
+        let closing = Set(needs.needs.filter { $0.tier == .closing }.map(\.id))
+        needState.notNow = NotNow(at: clock(), closing: closing)
+    }
+
+    /// `need.putAway`: until tomorrow, or for good where the kind allows (`until` nil).
+    func putAway(_ need: Need, until: Date?) {
+        needState.putAway[need.id] = until ?? .distantFuture
+        if need.tier == .setUp { needState.setUpClosedAt = clock() }
+    }
+
     // MARK: Changes
 
     func context(via: LoggedVia) -> ActionContext {
-        ActionContext(person: uid, locale: locale, timeZone: timeZone, now: clock(), via: via)
+        var ctx = ActionContext(person: uid, locale: locale, timeZone: timeZone, now: clock(), via: via)
+        let model = days
+        let entries = entries
+        ctx.loggedOn = { day in
+            Set(entries.filter { model.day(containing: $0.createdAt.date) == day }.map(\.viceID))
+        }
+        ctx.knownMoodID = knownMoodID
+        return ctx
     }
 
     /// Runs an action and puts its receipt in the Undo bar: the change with Undo, or the refusal's words. A receipt

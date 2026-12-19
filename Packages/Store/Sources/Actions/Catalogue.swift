@@ -9,7 +9,7 @@ public enum Catalogue {
             EntryLog.self, EntryEdit.self, EntryDelete.self, EntrySetContext.self,
             DayNoteSet.self, DayMarkClean.self,
             UrgeLog.self, UrgeResolve.self, CheckInAnswer.self,
-            MoodLog.self, MoodEdit.self, MoodDelete.self,
+            MoodNew.self, MoodEdit.self, MoodDelete.self,
             WeightLog.self, WorkoutLog.self,
             UndoAction.self,
         ]
@@ -61,7 +61,7 @@ public enum Catalogue {
         UrgeLog.id: "An urge",
         UrgeResolve.id: "How an urge went",
         CheckInAnswer.id: "A check-in",
-        MoodLog.id: "A mood",
+        MoodNew.id: "A mood",
         MoodEdit.id: "A change to a mood",
         MoodDelete.id: "Deleting a mood",
         WeightLog.id: "A weight",

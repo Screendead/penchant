@@ -1,4 +1,5 @@
 import Actions
+import Engine
 import Foundation
 import Store
 import SwiftUI
@@ -11,6 +12,9 @@ actor PreviewStore: Journal {
     private var docs: [StoreCollection: [String: StoredFields]] = [:]
     private var habitWatchers: [UUID: AsyncStream<Snapshot<Habit>>.Continuation] = [:]
     private var entryWatchers: [UUID: (from: Date, to: Date, sink: AsyncStream<Snapshot<Entry>>.Continuation)] = [:]
+
+    private var recordWatchers:
+        [UUID: (collection: StoreCollection, from: Date, sink: AsyncStream<Snapshot<SealedRecord>>.Continuation)] = [:]
 
     struct Rejected: Error {}
 
@@ -82,6 +86,29 @@ actor PreviewStore: Journal {
         }
     }
 
+    func record(_ c: StoreCollection, id: String) async throws -> SealedRecord? {
+        docs[c]?[id].map { SealedRecord(c, document: StoredDocument(id: id, data: $0), sealer: sealer) }
+    }
+
+    func records(_ c: StoreCollection, _ from: Date) -> [SealedRecord] {
+        (docs[c] ?? [:]).map { SealedRecord(c, document: StoredDocument(id: $0.key, data: $0.value), sealer: sealer) }
+            .filter { $0.createdAt.date >= from }
+            .sorted { ($0.createdAt.seconds, $0.createdAt.nanoseconds, $0.id) < ($1.createdAt.seconds, $1.createdAt.nanoseconds, $1.id) }
+    }
+
+    nonisolated func recordStream(_ c: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
+        let (stream, continuation) = AsyncStream<Snapshot<SealedRecord>>.makeStream()
+        let id = UUID()
+        Task { await watch(id, c, from, continuation) }
+        continuation.onTermination = { _ in Task { await self.unwatch(id) } }
+        return stream
+    }
+
+    private func watch(_ id: UUID, _ c: StoreCollection, _ from: Date, _ sink: AsyncStream<Snapshot<SealedRecord>>.Continuation) {
+        recordWatchers[id] = (c, from, sink)
+        sink.yield(Snapshot(rows: records(c, from)))
+    }
+
     // MARK: Listeners
 
     nonisolated func habitStream() -> AsyncStream<Snapshot<Habit>> {
@@ -113,6 +140,7 @@ actor PreviewStore: Journal {
     private func unwatch(_ id: UUID) {
         habitWatchers[id] = nil
         entryWatchers[id] = nil
+        recordWatchers[id] = nil
     }
 
     private func entries(_ from: Date, _ to: Date) -> [Entry] {
@@ -128,6 +156,7 @@ actor PreviewStore: Journal {
         }
         for c in habitWatchers.values { c.yield(Snapshot(rows: all)) }
         for w in entryWatchers.values { w.sink.yield(Snapshot(rows: entries(w.from, w.to))) }
+        for w in recordWatchers.values { w.sink.yield(Snapshot(rows: records(w.collection, w.from))) }
     }
 }
 
@@ -140,6 +169,9 @@ struct PreviewSource: JournalSource {
 
     func habits() -> AsyncStream<Snapshot<Habit>> { store.habitStream() }
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> { store.entryStream(from: from, to: to) }
+    func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
+        store.recordStream(collection, from: from)
+    }
 }
 
 /// A backend that never signs anyone in: for `AppModel(preview:journal:)`.
@@ -157,6 +189,8 @@ struct PreviewBackend: Backend {
     }
     func open(uid: String, key: StoredKey) throws -> any JournalSource { throw KeyDirectoryError.unavailable }
     func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? { nil }
+    func sendVerificationEmail() async -> Bool { true }
+    func reloadPerson() async -> Person? { nil }
 }
 
 /// The journals previews and renders draw from. The same seed gives the same journal every time: Thursday
@@ -170,7 +204,16 @@ enum PreviewJournal {
         case emptyDay
         /// No habits yet.
         case firstRun
+        /// `threeHabits`, with a vape on each of the 7 days before yesterday and none yesterday (yesterday's gap),
+        /// an urge 20 minutes old whose "Ask me in 15 minutes?" was accepted, a check-in open since 08:50, an
+        /// unverified email and no saved recovery key: the walk-through is due.
+        case needsDue
+        /// `threeHabits`, with today's mood, urge, weight, workout and note, and yesterday saved as clean.
+        case fullDay
     }
+
+    /// The check-in the `needsDue` seed has open.
+    static let checkInPromptID = "preview-check-in"
 
     static let uid = "preview-person"
     static let timeZone = TimeZone(identifier: "Europe/London")!
@@ -193,7 +236,7 @@ enum PreviewJournal {
             let ids = Dictionary(
                 uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
             var logs: [(String, Double, Date)] = [("Wine", 2, now.addingTimeInterval(-12.2 * 3600))]
-            if seed == .threeHabits {
+            if seed != .emptyDay {
                 var calendar = Calendar(identifier: .gregorian)
                 calendar.timeZone = timeZone
                 // By wall clock, since October's Thursdays are in summer time.
@@ -216,9 +259,42 @@ enum PreviewJournal {
                 assert(logged?.outcome == .applied, "preview seed: \(name) \(String(describing: logged))")
             }
         }
+        if seed == .needsDue {
+            let ids = Dictionary(uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
+            for day in 2...8 {
+                _ = try? await runner.run(
+                    EntryLog.self, .init(habitId: ids["Vape"] ?? "", quantity: 1, at: now.addingTimeInterval(-Double(day) * 86400)),
+                    ctx: ctx, confirmed: true)
+            }
+            _ = try? await runner.run(
+                UrgeLog.self, .init(habitId: ids["Vape"] ?? "", level: 4, at: now.addingTimeInterval(-20 * 60)), ctx: ctx)
+        }
+        if seed == .fullDay {
+            let ids = Dictionary(uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
+            _ = try? await runner.run(
+                MoodNew.self, .init(family: "joy", word: "content", strength: 4, at: now.addingTimeInterval(-50 * 60)), ctx: ctx)
+            _ = try? await runner.run(
+                UrgeLog.self, .init(habitId: ids["Vape"] ?? "", level: 3, at: now.addingTimeInterval(-70 * 60)), ctx: ctx)
+            _ = try? await runner.run(WeightLog.self, .init(value: 82.4, unit: .kilograms, at: now.addingTimeInterval(-110 * 60)), ctx: ctx)
+            _ = try? await runner.run(
+                WorkoutLog.self, .init(kind: "run", start: now.addingTimeInterval(-150 * 60), minutes: 30, distanceM: 5000),
+                ctx: ctx, confirmed: true)
+            _ = try? await runner.run(DayNoteSet.self, .init(day: ctx.today.text, text: "Slept badly, early start."), ctx: ctx)
+            _ = try? await runner.run(DayMarkClean.self, .init(day: ctx.today.adding(days: -1).text, habitIds: [ids["Coffee"] ?? ""]), ctx: ctx)
+        }
         let model = JournalModel(
             source: PreviewSource(uid: uid, store: store), clock: { now }, timeZone: timeZone, locale: locale)
+        if seed == .needsDue {
+            model.account = AccountFacts(emailVerified: false)
+            model.checkInFacts = CheckInFacts(moments: [CheckInMoment(id: checkInPromptID, at: now.addingTimeInterval(-22 * 60))])
+        } else {
+            model.account = AccountFacts(
+                emailVerified: true, recoveryKeySavedAt: now.addingTimeInterval(-30 * 86400),
+                lastBackupAt: now.addingTimeInterval(-86400))
+        }
         await model.firstLoad()
+        await model.recordsLoaded()
+        if seed == .needsDue { model.urgeFollowUps = Set(model.urges.map(\.id)) }
         return model
     }
 }
@@ -240,7 +316,7 @@ struct Previewed<Content: View>: View {
     var body: some View {
         ZStack {
             if let app, let journal = app.journal {
-                content().environment(app).environment(app.navigator).environment(journal)
+                content().session(app, journal)
             }
         }
         .themed()

@@ -1,3 +1,4 @@
+import Engine
 import Kit
 import SwiftUI
 
@@ -17,35 +18,50 @@ struct RootView: View {
             case .needsRecoveryKey(let otherKeyHere): RecoveryKeyScreen(otherKeyHere: otherKeyHere)
             case .secondAccount: SecondAccountScreen()
             case .firstRun:
-                if let journal = app.journal { FirstRunFlow().undoHost().environment(journal) }
+                if let journal = app.journal { FirstRunFlow().undoHost().session(app, journal) }
             case .ready:
-                if let journal = app.journal { Shell().environment(journal) }
+                if let journal = app.journal { Shell().session(app, journal) }
             }
         }
         .changes(on: app.phase)
         // Here, not in the shell, so first run can open a flow too.
         .fullScreenCover(item: $navigator.flow) { flow in
             if let journal = app.journal {
-                flow.page.undoHost().environment(journal).environment(navigator).environment(app).themed(look.theme)
+                flow.page.undoHost().session(app, journal).themed(look.theme)
             }
         }
     }
 }
 
-/// Today, the pages pushed inside it and the bar under them; a flow covers all of it.
+extension View {
+    /// Everything a signed-in screen reads: the session, its navigator, the journal, the settings, the
+    /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
+    @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
+        environment(app).environment(app.navigator).environment(journal).environment(app.settings)
+            .environment(app.conversation).services(app.services)
+    }
+}
+
+/// The place shown, the pages pushed inside it and the bar under them; a flow covers all of it.
 struct Shell: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(\.notifier) private var notifier
     @Environment(\.look) private var look
 
     var body: some View {
         @Bindable var navigator = navigator
         NavigationStack(path: $navigator.path) {
-            TodayScreen()
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { route in
-                    route.page.toolbar(.hidden, for: .navigationBar)
+            ZStack {
+                switch navigator.place {
+                case .coach: ConversationScreen()
+                case .today: TodayScreen()
                 }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { route in
+                route.page.toolbar(.hidden, for: .navigationBar)
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Space.xs) {
@@ -53,10 +69,18 @@ struct Shell: View {
                 AppBar()
             }
         }
+        .task {
+            for await tap in notifier.taps() {
+                switch tap.kind {
+                case .checkIn: navigator.start(.checkIn(promptID: tap.id))
+                case .stillThere: navigator.start(.stillThere(urgeID: tap.id))
+                }
+            }
+        }
     }
 }
 
-/// M1's bar: Today, and the Log button.
+/// The bar: Coach, Today, and the Log button. History joins at M5.
 struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
@@ -64,13 +88,9 @@ struct AppBar: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        HStack {
-            Button { app.home() } label: {
-                Text("Today").type(TypeScale.label).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isSelected)
-            .accessibilityIdentifier("bar.today")
+        HStack(spacing: Space.l) {
+            place("Coach", .coach) { navigator.show(.coach) }
+            place("Today", .today) { app.home() }
             Spacer()
             LogButton { navigator.start(.log(day: journal.day)) }
         }
@@ -79,6 +99,17 @@ struct AppBar: View {
         .padding(.bottom, Space.xxs)
         .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
+    }
+
+    private func place(_ name: String, _ place: Place, action: @escaping () -> Void) -> some View {
+        let here = navigator.place == place
+        return Button(action: action) {
+            Text(name).type(TypeScale.label, here ? .text : .muted)
+                .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(here ? .isSelected : [])
+        .accessibilityIdentifier(place == .coach ? "bar.coach" : "bar.today")
     }
 }
 
@@ -115,6 +146,12 @@ extension Route {
         switch self {
         case .habit(let id): HabitScreen(habitID: id)
         case .settings: SettingsScreen()
+        case .settingsReminders: RemindersScreen()
+        case .settingsAppearance: AppearanceSettingsScreen()
+        case .settingsYou: YouSettingsScreen()
+        case .settingsPrivacy: PrivacySettingsScreen()
+        case .settingsData: DataSettingsScreen()
+        case .settingsAbout: AboutSettingsScreen()
         }
     }
 }
@@ -128,6 +165,34 @@ extension FlowRoute {
         case .habitNew: HabitEditFlow(habitID: nil)
         case .habitEdit(let id): HabitEditFlow(habitID: id)
         case .habitLine(let id): HabitLineFlow(habitID: id)
+        case .needs: NeedsWalkThrough()
+        case .mood(let entryID): MoodFlow(entryID: entryID)
+        case .moodEdit(let id): MoodFlow(editing: id)
+        case .urge(let habitID): UrgeFlow(habitID: habitID)
+        case .stillThere(let urgeID): StillThereFlow(urgeID: urgeID)
+        case .checkIn(let promptID): CheckInFlow(promptID: promptID)
+        case .dayNote(let day): DayNoteFlow(day: day)
+        case .weight: WeightFlow()
+        case .workout: WorkoutFlow()
+        case .label(let target): LabelFlow(target: target)
+        }
+    }
+}
+
+extension Need {
+    /// One Need's page inside the walk-through. `done` moves to the next page; "Not now" and the page count are
+    /// the walk-through's. Each kind's page belongs to the owner of what it asks.
+    @MainActor @ViewBuilder func page(done: @escaping () -> Void) -> some View {
+        switch kind {
+        case .checkIn: CheckInFlow(promptID: id.subject ?? "", done: done)
+        case .stillThere: StillThereFlow(urgeID: id.subject ?? "", done: done)
+        case .yesterdaysGaps: YesterdaysGapsPage(need: self, done: done)
+        case .refusedChanges: RefusedChangesPage(need: self, done: done)
+        case .logFirstOne: LogFirstOnePage(need: self, done: done)
+        case .verifyEmail: VerifyEmailPage(need: self, done: done)
+        case .saveRecoveryKey: SaveRecoveryKeyPage(need: self, done: done)
+        case .nextMorningCheck, .sessionFeedback, .todaysSession, .tonight, .weighIn, .guessThisWeek, .saveBackup:
+            Stub(name: title, close: done)
         }
     }
 }

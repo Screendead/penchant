@@ -35,7 +35,11 @@ enum TrackArea: String, CaseIterable, Sendable {
     private(set) var phase: Phase = .starting
     private(set) var person: Person?
     private(set) var journal: JournalModel?
+    /// This sign-in's settings and conversation; set with `journal`.
+    private(set) var settings: SettingsModel?
+    private(set) var conversation: ConversationModel?
     let navigator = Navigator()
+    let services: Services
 
     @ObservationIgnored private let backend: any Backend
     @ObservationIgnored private let clock: @Sendable () -> Date
@@ -47,10 +51,11 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private var keyTask: Task<Void, Never>?
 
     init(
-        backend: any Backend, clock: @escaping @Sendable () -> Date = Date.init, timeZone: TimeZone = .current,
-        defaults: UserDefaults = .standard
+        backend: any Backend, services: Services = .preview, clock: @escaping @Sendable () -> Date = Date.init,
+        timeZone: TimeZone = .current, defaults: UserDefaults = .standard
     ) {
         self.backend = backend
+        self.services = services
         self.clock = clock
         self.timeZone = timeZone
         self.defaults = defaults
@@ -61,6 +66,11 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.init(backend: PreviewBackend())
         self.phase = phase
         self.journal = journal
+        if let journal {
+            let settings = SettingsModel(uid: journal.uid, defaults: nil)
+            self.settings = settings
+            conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        }
     }
 
     func start() {
@@ -129,6 +139,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         guard let person else { return }
         defaults.set(true, forKey: Self.firstRunKey(person.uid))
         phase = .ready
+        enterShell()
     }
 
     /// Ends first run, keeping what the person chose to track on this phone for this sign-in.
@@ -147,7 +158,29 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// The bar's Today: closes every page and flow and shows today.
     func home() {
         navigator.home()
+        navigator.show(.today)
         journal?.showToday()
+    }
+
+    /// The launch rule (`today-and-needs.md` section 4): the walk-through when a Need is due, else the
+    /// conversation. Runs once each time the shell appears for a sign-in.
+    private func enterShell() {
+        navigator.show(.coach)
+        if journal?.opensInWalkThrough == true { navigator.start(.needs) }
+    }
+
+    // MARK: Verify email
+
+    /// The verify-email Need's "Send the link again".
+    func sendVerificationEmail() async -> Bool { await backend.sendVerificationEmail() }
+
+    /// Asks the server whether the email is verified now; the Need clears when it is.
+    @discardableResult
+    func checkEmailVerified() async -> Bool {
+        guard let next = await backend.reloadPerson(), next.uid == person?.uid else { return person?.emailVerified ?? false }
+        person = next
+        journal?.account.emailVerified = next.emailVerified
+        return next.emailVerified
     }
 
     // MARK: State
@@ -158,11 +191,14 @@ enum TrackArea: String, CaseIterable, Sendable {
     private func changed(to next: Person?) {
         if let next, next.uid == person?.uid {
             person = next
+            journal?.account.emailVerified = next.emailVerified
             return
         }
         keyTask?.cancel()
         journal?.close()
         journal = nil
+        settings = nil
+        conversation = nil
         source = nil
         record = nil
         person = next
@@ -201,12 +237,18 @@ enum TrackArea: String, CaseIterable, Sendable {
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         self.source = source
         journal = model
+        model.account.emailVerified = person?.emailVerified ?? true
+        let settings = SettingsModel(uid: uid, defaults: defaults)
+        self.settings = settings
+        conversation = ConversationModel(journal: model, settings: settings, navigator: navigator)
+        services.crash.setEnabled(settings.isOn(.crashReports))
         phase = .starting
         Task {
             await model.firstLoad()
             guard journal === model else { return }
             if defaults.bool(forKey: Self.firstRunKey(uid)) {
                 phase = .ready
+                enterShell()
                 return
             }
             // First run is decided only on habits the server confirmed, so a returning person on a new phone whose
@@ -214,6 +256,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             await model.habitsSettled()
             guard journal === model else { return }
             phase = model.habits.isEmpty ? .firstRun : .ready
+            if phase == .ready { enterShell() }
         }
     }
 }

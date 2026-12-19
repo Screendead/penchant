@@ -71,4 +71,6 @@ private struct PeopleBackend: Backend {
     }
     func open(uid: String, key: StoredKey) throws -> any JournalSource { throw KeyDirectoryError.unavailable }
     func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? { nil }
+    func sendVerificationEmail() async -> Bool { true }
+    func reloadPerson() async -> Person? { nil }
 }

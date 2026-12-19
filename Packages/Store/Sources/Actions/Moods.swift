@@ -30,7 +30,7 @@ enum MoodRules {
 }
 
 /// `mood.log`: one feeling from the wheel (a family, perhaps a word and a strength), or "can't say".
-public enum MoodLog: Action {
+public enum MoodNew: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var family: String?
         public var word: String?

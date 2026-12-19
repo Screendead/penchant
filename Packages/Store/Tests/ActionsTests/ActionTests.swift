@@ -355,7 +355,7 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
 
 @Test func aMoodIsLoggedEditedDeletedAndRestored() async throws {
     let (j, run) = try await World.journal()
-    let logged = try await run.run(MoodLog.self, .init(family: "joy", word: "content", strength: 3), ctx: World.ctx())
+    let logged = try await run.run(MoodNew.self, .init(family: "joy", word: "content", strength: 3), ctx: World.ctx())
     let id = try #require(logged.refs.first?.id)
     _ = try await run.run(MoodEdit.self, .init(moodId: id, strength: .set(5), note: .set("Sun out")), ctx: World.ctx(), confirmed: true)
     guard case .log(let log)? = try await j.record(.moods, id: id)?.mood?.content else {
