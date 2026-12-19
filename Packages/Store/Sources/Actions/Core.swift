@@ -65,6 +65,8 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case archived
     case tooManyTags = "too_many_tags"
     case long
+    /// A set's figures out of what a session log keeps, or a log grown past its sealed size.
+    case fits
     case changed
     case expired
     case hasEntries = "has_entries"
