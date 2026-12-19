@@ -12,6 +12,11 @@ enum UnlockResult: Equatable {
     case failed
 }
 
+/// What first run's "What do you want to track?" offers.
+enum TrackArea: String, CaseIterable, Sendable {
+    case habits, food, training, mood
+}
+
 /// The session: who is signed in, whether their journal key is here, and the journal once it is open.
 @MainActor @Observable final class AppModel {
     enum Phase: Equatable {
@@ -126,9 +131,29 @@ enum UnlockResult: Equatable {
         phase = .ready
     }
 
+    /// Ends first run, keeping what the person chose to track on this phone for this sign-in.
+    func finishFirstRun(areas: Set<TrackArea>) {
+        guard let person else { return }
+        defaults.set(areas.map(\.rawValue).sorted(), forKey: Self.areasKey(person.uid))
+        finishFirstRun()
+    }
+
+    /// What the person chose in first run; nil when they never chose here.
+    var trackedAreas: Set<TrackArea>? {
+        guard let person, let raw = defaults.stringArray(forKey: Self.areasKey(person.uid)) else { return nil }
+        return Set(raw.compactMap(TrackArea.init(rawValue:)))
+    }
+
+    /// The bar's Today: closes every page and flow and shows today.
+    func home() {
+        navigator.home()
+        journal?.showToday()
+    }
+
     // MARK: State
 
     private static func firstRunKey(_ uid: String) -> String { "firstRunDone.\(uid)" }
+    private static func areasKey(_ uid: String) -> String { "trackedAreas.\(uid)" }
 
     private func changed(to next: Person?) {
         if let next, next.uid == person?.uid {

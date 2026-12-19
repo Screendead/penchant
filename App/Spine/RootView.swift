@@ -58,13 +58,14 @@ struct Shell: View {
 
 /// M1's bar: Today, and the Log button.
 struct AppBar: View {
+    @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
     var body: some View {
         HStack {
-            Button { navigator.home() } label: {
+            Button { app.home() } label: {
                 Text("Today").type(TypeScale.label).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
             }
             .buttonStyle(.plain)
