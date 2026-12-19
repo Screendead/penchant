@@ -7,7 +7,10 @@ public enum Catalogue {
         [
             HabitCreate.self, HabitEdit.self, HabitArchive.self, HabitUnarchive.self, HabitSetLine.self,
             EntryLog.self, EntryEdit.self, EntryDelete.self, EntrySetContext.self,
-            DayNoteSet.self,
+            DayNoteSet.self, DayMarkClean.self,
+            UrgeLog.self, UrgeResolve.self, CheckInAnswer.self,
+            MoodLog.self, MoodEdit.self, MoodDelete.self,
+            WeightLog.self, WorkoutLog.self,
             UndoAction.self,
         ]
     }
@@ -54,6 +57,15 @@ public enum Catalogue {
         EntryDelete.id: "Deleting an entry",
         EntrySetContext.id: "What was going on for an entry",
         DayNoteSet.id: "A day's note",
+        DayMarkClean.id: "A clean day",
+        UrgeLog.id: "An urge",
+        UrgeResolve.id: "How an urge went",
+        CheckInAnswer.id: "A check-in",
+        MoodLog.id: "A mood",
+        MoodEdit.id: "A change to a mood",
+        MoodDelete.id: "Deleting a mood",
+        WeightLog.id: "A weight",
+        WorkoutLog.id: "A workout",
         UndoAction.id: "An undo",
     ]
 

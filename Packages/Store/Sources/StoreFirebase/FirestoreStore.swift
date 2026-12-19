@@ -129,8 +129,28 @@ public actor FirestoreStore {
         return listen(q, .dayNotes) { DayNote(id: $0.id, document: $0, opened: $1) }
     }
 
+    /// A born-sealed collection's records, oldest first. `from` bounds the listen where the collection has the
+    /// `ownerID, createdAt` index (`firestore.indexes.json`: urges, moods, sessions); the others are listened
+    /// whole by owner, as day notes, and cut here.
+    public nonisolated func records(_ c: StoreCollection, from: Date) -> AsyncStream<ReadState<SealedRecord>> {
+        let sealer = sealer
+        var q = db.collection(c.rawValue).whereField("ownerID", isEqualTo: uid)
+        let indexed = [StoreCollection.urges, .moods, .trainingSessions].contains(c)
+        if indexed {
+            q = q.whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from)).order(by: "createdAt")
+        }
+        return listen(q, c, { d, _ in SealedRecord(c, document: d, sealer: sealer) }) { rows in
+            indexed
+                ? rows
+                : rows.filter { $0.value.createdAt.date >= from }.sorted {
+                    ($0.value.createdAt.seconds, $0.id) < ($1.value.createdAt.seconds, $1.id)
+                }
+        }
+    }
+
     nonisolated func listen<T: Sendable>(
-        _ query: Query, _ c: StoreCollection, _ make: @escaping @Sendable (StoredDocument, JSONObject?) -> T
+        _ query: Query, _ c: StoreCollection, _ make: @escaping @Sendable (StoredDocument, JSONObject?) -> T,
+        cut: @escaping @Sendable ([Row<T>]) -> [Row<T>] = { $0 }
     ) -> AsyncStream<ReadState<T>> {
         let uid = uid
         let sealer = sealer
@@ -153,10 +173,11 @@ public actor FirestoreStore {
                 }
                 let rows = snapshot.documents.map { doc -> Row<T> in
                     let stored = FirestoreCoding.document(doc)
-                    let opened = DocumentContent.open(stored, collection: c.rawValue, sealer: sealer)
+                    // A born-sealed record opens its own envelope (`SealedRecord`).
+                    let opened = c.bornSealed ? nil : DocumentContent.open(stored, collection: c.rawValue, sealer: sealer)
                     return Row(id: doc.documentID, value: make(stored, opened), pending: doc.metadata.hasPendingWrites)
                 }
-                continuation.yield(.rows(rows, fromCache: snapshot.metadata.isFromCache))
+                continuation.yield(.rows(cut(rows), fromCache: snapshot.metadata.isFromCache))
             }
             let box = Registration(registration)
             continuation.onTermination = { _ in

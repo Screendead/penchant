@@ -323,3 +323,73 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let unknown = try await tool.run(tool: "entry.explode", input: Data("{}".utf8), ctx: World.ctx())
     #expect(unknown.outcome == .refused([.shape]))
 }
+
+// MARK: M2's born-sealed records
+
+@Test func anUrgeIsLoggedResolvedAndUndone() async throws {
+    let (j, run) = try await World.journal()
+    let logged = try await run.run(UrgeLog.self, .init(habitId: "h-wine", level: 4), ctx: World.ctx())
+    let id = try #require(logged.refs.first?.id)
+    let urge = try #require(try await j.record(.urges, id: id)?.urge)
+    #expect(urge.viceID == "h-wine" && urge.content.strength == 4 && urge.content.zone == "Europe/London")
+    let resolved = try await run.run(UrgeResolve.self, .init(urgeId: id, outcome: .passed), ctx: World.ctx())
+    #expect(try await j.record(.urges, id: id)?.urge?.content.outcome == .passed)
+    _ = try await run.undo(try #require(resolved.undo), ctx: World.ctx())
+    #expect(try await j.record(.urges, id: id)?.urge?.content.outcome == nil)
+}
+
+@Test func aSecondCheckInAnswerReplacesTheFirstAndUndoPutsItBack() async throws {
+    let (j, run) = try await World.journal()
+    let at = World.now.addingTimeInterval(-600)
+    func answer(_ urge: Int64) async throws -> ActionReceipt {
+        try await run.run(
+            CheckInAnswer.self, .init(promptId: "p-9", promptedAt: at, closesAt: at.addingTimeInterval(3600), urge: urge),
+            ctx: World.ctx())
+    }
+    _ = try await answer(1)
+    let second = try await answer(4)
+    #expect(try await j.record(.checkIns, id: "p-9")?.checkIn?.strength == 4)
+    _ = try await run.undo(try #require(second.undo), ctx: World.ctx())
+    #expect(try await j.record(.checkIns, id: "p-9")?.checkIn?.strength == 1)
+}
+
+@Test func aMoodIsLoggedEditedDeletedAndRestored() async throws {
+    let (j, run) = try await World.journal()
+    let logged = try await run.run(MoodLog.self, .init(family: "joy", word: "content", strength: 3), ctx: World.ctx())
+    let id = try #require(logged.refs.first?.id)
+    _ = try await run.run(MoodEdit.self, .init(moodId: id, strength: .set(5), note: .set("Sun out")), ctx: World.ctx(), confirmed: true)
+    guard case .log(let log)? = try await j.record(.moods, id: id)?.mood?.content else {
+        Issue.record("no mood")
+        return
+    }
+    #expect(log.feelings.first?.strength == 5 && log.feelings.first?.word == "content" && log.note == "Sun out")
+    let deleted = try await run.run(MoodDelete.self, .init(moodId: id), ctx: World.ctx(), confirmed: true)
+    #expect(try await j.record(.moods, id: id) == nil)
+    _ = try await run.undo(try #require(deleted.undo), ctx: World.ctx())
+    #expect(try await j.record(.moods, id: id)?.mood?.content == .log(log))
+}
+
+@Test func aCleanDayIsRefusedWhereAnEntryIs() async throws {
+    let (j, run) = try await World.journal()
+    var ctx = World.ctx()
+    ctx.loggedOn = { $0.text == "2026-12-18" ? ["h-wine"] : [] }
+    let today = try await run.run(DayMarkClean.self, .init(day: "2026-12-18"), ctx: ctx)
+    #expect(today.outcome == .refused([.hasEntries]))
+    let yesterday = try await run.run(DayMarkClean.self, .init(day: "2026-12-17"), ctx: ctx)
+    #expect(yesterday.outcome == .applied)
+    let state = try #require(try await j.record(.dayStates, id: "uid-1_2026-12-17")?.dayState)
+    #expect(state.day == "2026-12-17" && state.clean == nil && state.covers("h-wine"))
+}
+
+@Test func aWeightAndAWorkoutReadBackThroughTheirReaders() async throws {
+    let (j, run) = try await World.journal()
+    let w = try await run.run(WeightLog.self, .init(value: 181, unit: .pounds), ctx: World.ctx())
+    let weighInID = try #require(w.refs.first?.id)
+    #expect(try await j.record(.weighIns, id: weighInID)?.weighIn?.kg == 82.1)
+    let s = try await run.run(
+        WorkoutLog.self, .init(kind: "run", start: World.now.addingTimeInterval(-3600), minutes: 30), ctx: World.ctx(),
+        confirmed: true)
+    let sessionID = try #require(s.refs.first?.id)
+    let log = try #require(try await j.record(.trainingSessions, id: sessionID)?.sessionLog)
+    #expect(log.outcome == .done && log.plannedFor == "2026-12-18" && log.rest["minutes"] == .int(30))
+}

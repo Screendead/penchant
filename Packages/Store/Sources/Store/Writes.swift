@@ -205,6 +205,49 @@ package enum Writes {
             collection: .dayNotes, id: id, op: replacing ? .update : .create, fields: fields + stamp(.dayNotes))
     }
 
+    // MARK: Born-sealed records
+
+    /// A new urge, check-in, mood, weigh-in or session: the envelope, the owner, the device's time and `plain`
+    /// (an urge's `viceID`).
+    package static func createRecord(
+        _ c: StoreCollection, id: String, ownerID: String, createdAt: Date, content: JSONObject,
+        plain: [(name: String, value: WriteValue)] = [], sealer: Sealer
+    ) throws(WriteRefusal) -> DocumentWrite {
+        let at = Timestamp(date: createdAt)
+        return DocumentWrite(
+            collection: c, id: id, op: .create,
+            fields: [("sealed", try sealedRecord(content, c, id, sealer)), ("ownerID", .value(.string(ownerID)))] + plain
+                + [("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds)))] + stamp(c))
+    }
+
+    /// The envelope alone: the rules fix every other field.
+    package static func updateRecord(_ c: StoreCollection, id: String, content: JSONObject, sealer: Sealer)
+        throws(WriteRefusal) -> DocumentWrite
+    {
+        DocumentWrite(collection: c, id: id, op: .update, fields: [("sealed", try sealedRecord(content, c, id, sealer))] + stamp(c))
+    }
+
+    /// A record as it was, made again under its id with its first `createdAt` and plaintext fields.
+    package static func recreateRecord(_ r: SealedRecord, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
+        guard let content = r.opened else { throw .locked }
+        let plain: [(name: String, value: WriteValue)] = ["viceID", "day"].compactMap { name in
+            r.document[name].map { (name, .value($0)) }
+        }
+        return try createRecord(
+            r.collection, id: r.id, ownerID: r.ownerID, createdAt: r.createdAt.date, content: content, plain: plain,
+            sealer: sealer)
+    }
+
+    static func sealedRecord(_ content: JSONObject, _ c: StoreCollection, _ id: String, _ sealer: Sealer)
+        throws(WriteRefusal) -> WriteValue
+    {
+        guard c.fileEnvelope else { return try sealed(content, c, id, sealer) }
+        let envelope = sealer.sealFile(JSON.encode(content), context: SealContext.document(c.rawValue, id))
+        // The rules cap a weigh-in at one 4 KiB bucket.
+        guard envelope.count <= 4096 + 29 else { throw .tooLarge }
+        return .value(.bytes(envelope))
+    }
+
     // MARK: Deletes and the key record
 
     package static func delete(_ c: StoreCollection, id: String) -> DocumentWrite {

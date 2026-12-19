@@ -186,6 +186,14 @@ public struct MoodFeeling: Equatable, Sendable {
     public var touch: MoodTouch?
     public var rest: JSONObject
 
+    public init(family: String, strength: Int64? = nil, word: String? = nil, touch: MoodTouch? = nil, rest: JSONObject = JSONObject()) {
+        self.family = family
+        self.strength = strength
+        self.word = word
+        self.touch = touch
+        self.rest = rest
+    }
+
     static func read(_ v: JSONValue) -> MoodFeeling? {
         guard let o = v.object, let family = moodID(o["family"]) else { return nil }
         var strength: Int64?

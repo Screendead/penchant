@@ -88,6 +88,13 @@ public struct AccountAuth: @unchecked Sendable {
         do { try await user.sendEmailVerification() } catch { throw AuthFailure(error) }
     }
 
+    /// Asks the server again who is signed in, so a verified email shows without signing out.
+    public func reload() async throws(AuthFailure) -> SignedIn {
+        guard let user = auth.currentUser else { throw .noAccount }
+        do { try await user.reload() } catch { throw AuthFailure(error) }
+        return Self.signedIn(auth.currentUser ?? user)
+    }
+
     public func signOut() throws(AuthFailure) {
         do { try auth.signOut() } catch { throw AuthFailure(error) }
     }

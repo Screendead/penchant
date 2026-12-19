@@ -68,6 +68,9 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case changed
     case expired
     case hasEntries = "has_entries"
+    /// A check-in answered after its window.
+    case closed
+    case unknownWord = "unknown_word"
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
@@ -87,6 +90,10 @@ public struct ActionContext: Sendable {
     /// Whether `amount` is far above this habit's usual single entry. The "usual" is the insights engine's one
     /// function; actions never compute it.
     public var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool
+    /// The habits with an entry on a day, from the journal the screen already holds; `day.markClean` reads it.
+    public var loggedOn: @Sendable (_ day: DayKey) -> Set<String> = { _ in [] }
+    /// Whether a mood family or word id is in the vocabulary this build ships.
+    public var knownMoodID: @Sendable (_ id: String) -> Bool = { _ in true }
     /// Mints record ids once, at the tap, so a retry never makes a second record.
     public var newID: @Sendable () -> String
     /// Set by the runner.
