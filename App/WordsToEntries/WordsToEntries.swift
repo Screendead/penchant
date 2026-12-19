@@ -5,5 +5,5 @@ import Foundation
 // card. One entry per amount said, notes only as quoted; nothing is saved before "Save ticked".
 
 @MainActor struct WordsToEntries: AbilityHandling {
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<ConsentArea> { [.habits] }
+    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { [.habits] }
 }

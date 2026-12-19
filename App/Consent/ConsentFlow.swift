@@ -8,7 +8,7 @@ struct ConsentFlow: View {
     @Environment(CoachCenter.self) private var coach
     @Environment(Navigator.self) private var navigator
     @State private var choosing = false
-    @State private var areas = Set(ConsentArea.allCases)
+    @State private var areas = Set(CoachArea.allCases)
 
     /// `choosing`: opens on the areas page, for renders.
     init(choosing: Bool = false) { _choosing = State(initialValue: choosing) }
@@ -23,7 +23,7 @@ struct ConsentFlow: View {
                 }
             ) {
                 VStack(spacing: 0) {
-                    ForEach(ConsentArea.allCases, id: \.self) { area in
+                    ForEach(CoachArea.allCases, id: \.self) { area in
                         SwitchRow(
                             ConsentWords.row(area),
                             on: Binding(

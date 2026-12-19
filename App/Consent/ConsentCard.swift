@@ -22,7 +22,7 @@ struct ConsentCard: View {
 
 /// "That needs your notes." Allow ticks the area on the stored consent and sends the message again.
 struct AreaGateCard: View {
-    let areas: Set<ConsentArea>
+    let areas: Set<CoachArea>
     let messageID: String
     @Environment(CoachCenter.self) private var coach
     @Environment(ConversationModel.self) private var conversation
@@ -43,10 +43,10 @@ struct AreaGateCard: View {
 
 /// The areas' words, in one place for the card, the flow, the Privacy page and the footer's list.
 enum ConsentWords {
-    static func name(_ area: ConsentArea) -> String { area.rawValue }
+    static func name(_ area: CoachArea) -> String { area.rawValue }
 
     /// The areas page's row: "Habits and urges: names, amounts, times".
-    static func row(_ area: ConsentArea) -> String {
+    static func row(_ area: CoachArea) -> String {
         switch area {
         case .habits: "Habits and urges: names, amounts, times"
         case .food: "Food: meals, kitchen, plan"
@@ -59,7 +59,7 @@ enum ConsentWords {
         }
     }
 
-    static func list(_ areas: Set<ConsentArea>) -> String {
-        ConsentArea.allCases.filter(areas.contains).map(name).formatted(.list(type: .and))
+    static func list(_ areas: Set<CoachArea>) -> String {
+        CoachArea.allCases.filter(areas.contains).map(name).formatted(.list(type: .and))
     }
 }

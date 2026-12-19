@@ -19,11 +19,11 @@ public protocol CoachTransport: Sendable {
 
 /// A part ready to attach: its area, the data, and its line for the "what I read" list.
 public struct AttachedPart: Sendable, Equatable {
-    public var area: ConsentArea
+    public var area: CoachArea
     public var value: WireValue
     public var count: String
 
-    public init(_ area: ConsentArea, _ value: WireValue, count: String) {
+    public init(_ area: CoachArea, _ value: WireValue, count: String) {
         self.area = area
         self.value = value
         self.count = count
@@ -32,12 +32,12 @@ public struct AttachedPart: Sendable, Equatable {
 
 /// Runs the tools a specialist asks the phone for. `areas` is the consent now; a tool reads nothing outside it.
 public protocol PhoneTools: Sendable {
-    func run(_ call: ToolCall, areas: Set<ConsentArea>) async -> ToolResult
+    func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult
 }
 
 public struct NoPhoneTools: PhoneTools {
     public init() {}
-    public func run(_ call: ToolCall, areas: Set<ConsentArea>) async -> ToolResult {
+    public func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult {
         ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool")
     }
 }
@@ -95,7 +95,7 @@ public actor CoachClient {
         self.refreshToken = refreshToken
     }
 
-    public func gate(verified: Bool, consent: ConsentRecord?, needs: Set<ConsentArea>, online: Bool) -> Gate {
+    public func gate(verified: Bool, consent: ConsentRecord?, needs: Set<CoachArea>, online: Bool) -> Gate {
         Gate.check(verified: verified, consent: consent, needs: needs, online: online, band: band)
     }
 
@@ -117,7 +117,7 @@ public actor CoachClient {
         // A part or stored turn whose area is not ticked never leaves, whoever attached it.
         let parts = input.parts.filter { consent.areas.contains($0.value.area) }
         var card = input.card
-        card.areas = ConsentArea.allCases.filter(consent.areas.contains)
+        card.areas = CoachArea.allCases.filter(consent.areas.contains)
         card.recent = card.recent.filter { Set($0.areas).isSubset(of: consent.areas) }
         if !consent.areas.contains(.habits) { card.habits = nil }
 

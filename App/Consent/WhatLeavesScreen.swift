@@ -11,7 +11,7 @@ struct WhatLeavesScreen: View {
     var body: some View {
         SettingsPage(title: "What leaves the device") {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(ConsentArea.allCases, id: \.self) { area in
+                ForEach(CoachArea.allCases, id: \.self) { area in
                     SwitchRow(
                         ConsentWords.row(area),
                         on: Binding(get: { coach.consent.ticked(area) }, set: { coach.consent.set(area, $0) }))

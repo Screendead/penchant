@@ -7,12 +7,12 @@ public enum Gate: Equatable, Sendable {
     /// Never asked, or declined.
     case consent
     /// The request needs areas the consent does not tick.
-    case area(Set<ConsentArea>)
+    case area(Set<CoachArea>)
     case offline
     case spent(returns: Date?)
 
     public static func check(
-        verified: Bool, consent: ConsentRecord?, needs: Set<ConsentArea>, online: Bool, band: AllowanceBand
+        verified: Bool, consent: ConsentRecord?, needs: Set<CoachArea>, online: Bool, band: AllowanceBand
     ) -> Gate {
         guard verified else { return .verify }
         guard let consent else { return .consent }
@@ -26,10 +26,10 @@ public enum Gate: Equatable, Sendable {
 
 /// One line of what a reply read, in counts: "42 days of habit totals".
 public struct ReadCount: Codable, Equatable, Sendable {
-    public var area: ConsentArea
+    public var area: CoachArea
     public var words: String
 
-    public init(_ area: ConsentArea, _ words: String) {
+    public init(_ area: CoachArea, _ words: String) {
         self.area = area
         self.words = words
     }
@@ -37,14 +37,14 @@ public struct ReadCount: Codable, Equatable, Sendable {
 
 /// The "what I read" line. Built by the client from what it sent, never by the model or an ability.
 public struct ReadLine: Codable, Equatable, Sendable {
-    /// In `ConsentArea.allCases` order.
-    public var areas: [ConsentArea]
+    /// In `CoachArea.allCases` order.
+    public var areas: [CoachArea]
     /// Habit names went on the card and nothing else of Habits did.
     public var habitNames: Bool
     public var counts: [ReadCount]
 
-    public init(areas: Set<ConsentArea> = [], habitNames: Bool = false, counts: [ReadCount] = []) {
-        self.areas = ConsentArea.allCases.filter(areas.contains)
+    public init(areas: Set<CoachArea> = [], habitNames: Bool = false, counts: [ReadCount] = []) {
+        self.areas = CoachArea.allCases.filter(areas.contains)
         self.habitNames = habitNames
         self.counts = counts
     }

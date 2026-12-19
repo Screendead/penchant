@@ -6,17 +6,17 @@ import SwiftUI
 // draws every figure from the cells, so no row leaves the device.
 
 @MainActor struct QuickQuestions: AbilityHandling {
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<ConsentArea> { [.habits] }
+    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { [.habits] }
 }
 
 /// The on-device query database (`insights-and-models.md` 2a): read-only, one statement, the columns of ticked
 /// areas only, 250 ms, 500 rows, 256 KB.
 protocol JournalQuerying: Sendable {
-    func run(_ sql: String, areas: Set<ConsentArea>) async -> QueryOutcome
+    func run(_ sql: String, areas: Set<CoachArea>) async -> QueryOutcome
 }
 
 enum QueryOutcome: Equatable, Sendable {
-    case rows(AnswerTable, areas: Set<ConsentArea>)
+    case rows(AnswerTable, areas: Set<CoachArea>)
     /// "not_read_only", "area", "too_slow", "too_big", "syntax".
     case refused(String)
 }

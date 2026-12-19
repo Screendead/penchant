@@ -125,7 +125,7 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
 /// Why Claude did not answer, for the card that says so. `messageID`: the person's message it is about.
 enum GateNotice: Equatable, Sendable {
     case verify
-    case area(Set<ConsentArea>, messageID: String)
+    case area(Set<CoachArea>, messageID: String)
     case spent(returns: Date?, messageID: String)
     case failed(Reason, messageID: String)
 }

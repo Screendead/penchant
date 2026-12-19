@@ -61,6 +61,10 @@ enum AppGuide {
             GuideEntry(
                 title: "Privacy", asks: ["privacy", "crash reports", "what leaves my phone"],
                 body: "Crash reports, and what leaves the phone.", target: .route(.settingsPrivacy))
+        case .settingsLeaves:
+            GuideEntry(
+                title: "What leaves the device", asks: ["what leaves the device", "what does claude read", "what is sent"],
+                body: "What your coach may read, and what it has read.", target: .route(.settingsLeaves))
         case .settingsData:
             GuideEntry(
                 title: "Data", asks: ["data", "backup", "export", "delete my data"],
@@ -123,6 +127,14 @@ enum AppGuide {
             GuideEntry(
                 title: "Restore from a backup", asks: ["restore", "restore a backup", "restore my journal"],
                 body: "Pick the file and type your recovery key. The account must be empty.", target: .flow(flow))
+        case .consent:
+            GuideEntry(
+                title: "Let your coach read your journal", asks: ["let the coach read", "turn on claude", "coach consent"],
+                body: "Choose what your coach may read.", target: .flow(flow))
+        case .tagTidy:
+            GuideEntry(
+                title: "Tidy your tags", asks: ["tidy my tags", "tidy tags", "merge tags"],
+                body: "Merges tags that mean the same.", target: .flow(flow))
         }
     }
 

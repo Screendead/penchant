@@ -47,7 +47,7 @@ public enum WireValue: Codable, Sendable, Equatable {
 }
 
 /// The consent's areas (`coach-brain.md` section 9), in the order the page lists them.
-public enum ConsentArea: String, Codable, CaseIterable, Sendable {
+public enum CoachArea: String, Codable, CaseIterable, Sendable {
     case habits, food, training, mood, notes, health, calendar, findings
 }
 
@@ -56,11 +56,11 @@ public struct ConsentRecord: Codable, Equatable, Sendable {
     public static let currentVersion = 1
 
     public var version: Int
-    public var areas: Set<ConsentArea>
+    public var areas: Set<CoachArea>
     /// Milliseconds since 1970.
     public var at: Int64
 
-    public init(version: Int = ConsentRecord.currentVersion, areas: Set<ConsentArea>, at: Date) {
+    public init(version: Int = ConsentRecord.currentVersion, areas: Set<CoachArea>, at: Date) {
         self.version = version
         self.areas = areas
         self.at = Int64(at.timeIntervalSince1970 * 1000)
@@ -125,9 +125,9 @@ public struct CardTurn: Codable, Equatable, Sendable {
     public var ability: Ability?
     public var text: String
     /// The areas the stored turn drew on; a turn with an unticked one is left off the card.
-    public var areas: [ConsentArea]
+    public var areas: [CoachArea]
 
-    public init(who: Who, ability: Ability? = nil, text: String, areas: [ConsentArea] = []) {
+    public init(who: Who, ability: Ability? = nil, text: String, areas: [CoachArea] = []) {
         self.who = who
         self.ability = ability
         self.text = text
@@ -143,7 +143,7 @@ public struct ContextCard: Codable, Equatable, Sendable {
     public var locale: String
     public var units: String
     public var country: String?
-    public var areas: [ConsentArea]
+    public var areas: [CoachArea]
     /// "training", "food", "mood", "session", "notes": what exists in this journal.
     public var has: [String: Bool]
     /// Only while Habits is ticked.
@@ -155,7 +155,7 @@ public struct ContextCard: Codable, Equatable, Sendable {
     public var hint: WireValue?
 
     public init(
-        now: Date, timeZone: String, locale: String, units: String, country: String? = nil, areas: [ConsentArea],
+        now: Date, timeZone: String, locale: String, units: String, country: String? = nil, areas: [CoachArea],
         has: [String: Bool] = [:], habits: [CardHabit]? = nil, needs: [String] = [], recent: [CardTurn] = [],
         hint: WireValue? = nil
     ) {
@@ -191,11 +191,11 @@ public struct ToolResult: Codable, Equatable, Sendable {
     public var tool: String
     public var output: WireValue
     /// The areas the output holds; counted in the "what I read" line.
-    public var areas: [ConsentArea]
+    public var areas: [CoachArea]
     /// A code when the phone would not run it: "area", "unknown_tool", "too_slow", "too_big", "not_read_only".
     public var refused: String?
 
-    public init(id: String, tool: String, output: WireValue = .null, areas: [ConsentArea] = [], refused: String? = nil) {
+    public init(id: String, tool: String, output: WireValue = .null, areas: [CoachArea] = [], refused: String? = nil) {
         self.id = id
         self.tool = tool
         self.output = output

@@ -6,11 +6,11 @@ import SwiftUI
 // question, older notes as a background batch, and tidying the person's own tags.
 
 @MainActor struct NoteTags: AbilityHandling {
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<ConsentArea> { [.notes] }
+    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { [.notes] }
 }
 
 @MainActor struct TagTidy: AbilityHandling {
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<ConsentArea> { [.notes] }
+    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { [.notes] }
 }
 
 struct NoteQuote: View {

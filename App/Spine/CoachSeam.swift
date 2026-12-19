@@ -53,21 +53,21 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
     }
 
     var given: Bool { record != nil }
-    func ticked(_ area: ConsentArea) -> Bool { record?.areas.contains(area) ?? false }
+    func ticked(_ area: CoachArea) -> Bool { record?.areas.contains(area) ?? false }
 
     /// Enable: every area.
-    func enable() { save(Set(ConsentArea.allCases)) }
+    func enable() { save(Set(CoachArea.allCases)) }
 
     /// "Choose what" then Save, and each switch on the Privacy page.
-    func save(_ areas: Set<ConsentArea>) {
+    func save(_ areas: Set<CoachArea>) {
         record = ConsentRecord(areas: areas, at: clock())
         store.save(record)
     }
 
     /// The area gate's "Allow": ticks it on the stored record. Nothing is sent one time only.
-    func allow(_ areas: Set<ConsentArea>) { save((record?.areas ?? []).union(areas)) }
+    func allow(_ areas: Set<CoachArea>) { save((record?.areas ?? []).union(areas)) }
 
-    func set(_ area: ConsentArea, _ on: Bool) {
+    func set(_ area: CoachArea, _ on: Bool) {
         var areas = record?.areas ?? []
         if on { areas.insert(area) } else { areas.remove(area) }
         save(areas)
@@ -161,7 +161,7 @@ struct CoachAsk: Sendable {
 struct RoutePlan: Sendable {
     var ability: Ability?
     /// Areas the request cannot be answered without; the area gate asks for any unticked.
-    var needs: Set<ConsentArea> = []
+    var needs: Set<CoachArea> = []
     /// Part names to attach up front.
     var parts: [String] = []
 }
@@ -173,21 +173,21 @@ struct RoutePlan: Sendable {
 
 /// One ability's phone side: what it attaches, the tools it runs, and the blocks its reply becomes. The client
 /// drops any part or tool result outside the consent and writes the "what I read" line; an ability does neither.
-@MainActor protocol AbilityHandling {
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<ConsentArea>
+@MainActor protocol AbilityHandling: Sendable {
+    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea>
     /// The parts for round 0, by name. `attach`: the names the router asked for.
     func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart]
     /// A tool the specialist asked the phone to run. `areas`: the consent now.
-    func tool(_ call: ToolCall, areas: Set<ConsentArea>, context: PhoneTierContext) async -> ToolResult
+    func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult
     /// The reply as blocks. Proposed actions are checked and run here, through `context.journal.run`; a change
     /// shows only as the receipt of an action that ran.
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock]
 }
 
 extension AbilityHandling {
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<ConsentArea> { [] }
+    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { [] }
     func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart] { [:] }
-    func tool(_ call: ToolCall, areas: Set<ConsentArea>, context: PhoneTierContext) async -> ToolResult {
+    func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
         ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool")
     }
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
@@ -206,9 +206,9 @@ enum ReplyBlocks {
 
 /// Bridges an ability's main-actor tool runner to the client.
 struct HandlerTools: PhoneTools {
-    let body: @Sendable (ToolCall, Set<ConsentArea>) async -> ToolResult
-    init(_ body: @escaping @Sendable (ToolCall, Set<ConsentArea>) async -> ToolResult) { self.body = body }
-    func run(_ call: ToolCall, areas: Set<ConsentArea>) async -> ToolResult { await body(call, areas) }
+    let body: @Sendable (ToolCall, Set<CoachArea>) async -> ToolResult
+    init(_ body: @escaping @Sendable (ToolCall, Set<CoachArea>) async -> ToolResult) { self.body = body }
+    func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult { await body(call, areas) }
 }
 
 // MARK: The centre
@@ -273,7 +273,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
         }
     }
 
-    func gate(needs: Set<ConsentArea>) async -> Gate {
+    func gate(needs: Set<CoachArea>) async -> Gate {
         await client.gate(
             verified: journal.account.emailVerified, consent: consent.record, needs: needs, online: reach.online)
     }

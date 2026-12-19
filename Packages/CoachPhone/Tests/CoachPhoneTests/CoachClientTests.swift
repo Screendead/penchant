@@ -18,14 +18,14 @@ private func outcome(_ stream: AsyncStream<TurnUpdate>) async -> TurnOutcome? {
 }
 
 private struct Rows: PhoneTools {
-    var areas: [ConsentArea]
-    func run(_ call: ToolCall, areas: Set<ConsentArea>) async -> ToolResult {
+    var areas: [CoachArea]
+    func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult {
         ToolResult(id: call.id, tool: call.tool, output: .array([.number(9)]), areas: self.areas)
     }
 }
 
 @Test func gatesFailInThePlansOrder() {
-    let all = ConsentRecord(areas: Set(ConsentArea.allCases), at: now)
+    let all = ConsentRecord(areas: Set(CoachArea.allCases), at: now)
     let some = ConsentRecord(areas: [.habits], at: now)
     let spent = AllowanceBand(.spent, returnsAt: Date().addingTimeInterval(3600))
     #expect(Gate.check(verified: false, consent: nil, needs: [.notes], online: false, band: spent) == .verify)
