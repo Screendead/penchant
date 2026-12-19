@@ -25,15 +25,24 @@ struct LogChooser: View {
         let all = habits
         let overflow = all.count > Self.perPage
         ZStack {
-            if more && overflow {
-                FlowPage("More habits", back: { more = false }, leave: FlowAction("Close") { navigator.endFlow() }) {
-                    rows(Array(all.dropFirst(Self.perPage - 1)))
+            if more {
+                FlowPage("Something else", back: { more = false }, leave: FlowAction("Close") { navigator.endFlow() }) {
+                    VStack(spacing: ChoiceRow.gap) {
+                        if overflow { rows(Array(all.dropFirst(Self.perPage - 1))) }
+                        // Each row's flow belongs to its own owner; the chooser only routes.
+                        ChoiceRow("Mood") { navigator.start(.mood(entryID: nil)) }
+                        ChoiceRow("Urge") { navigator.start(.urge(habitID: nil)) }
+                        ChoiceRow("Weight") { navigator.start(.weight) }
+                        ChoiceRow("Workout") { navigator.start(.workout) }
+                        ChoiceRow("Note") { navigator.start(.dayNote(day: day)) }
+                        ChoiceRow("Read a label") { navigator.start(.label(.log(day: day))) }
+                    }
                 }
                 .transition(look.transition(.move(edge: .trailing)))
             } else {
                 FlowPage(
                     "What are you logging?", leave: FlowAction("Close") { navigator.endFlow() },
-                    secondary: overflow ? FlowAction("More") { more = true } : nil
+                    secondary: FlowAction("Something else") { more = true }
                 ) {
                     if all.isEmpty {
                         ChoiceRow("Add a habit") { navigator.start(.habitNew) }

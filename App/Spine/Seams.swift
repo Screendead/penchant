@@ -1,0 +1,171 @@
+import Foundation
+import Store
+import SwiftUI
+
+// The system services M2's screens reach, each behind a protocol with a fake for previews and renders. Screens read
+// them from the environment (`\.notifier`, `\.dictation`, `\.labelReader`) and never import the framework behind.
+
+// MARK: Notifications
+
+enum NotifyPermission: Sendable { case notAsked, allowed, denied }
+
+/// One local notification. The words never name a habit or an amount.
+struct PlannedNotification: Equatable, Sendable, Identifiable {
+    enum Kind: String, Sendable { case checkIn, stillThere }
+
+    /// The prompt id for a check-in, the urge id for "Still there?".
+    let id: String
+    let kind: Kind
+    let fireAt: Date
+    let title: String
+    let body: String
+}
+
+/// A tap on a delivered notification.
+struct NotificationTap: Equatable, Sendable {
+    let id: String
+    let kind: PlannedNotification.Kind
+}
+
+protocol Notifying: Sendable {
+    func permission() async -> NotifyPermission
+    /// Asks once; false when refused.
+    func ask() async -> Bool
+    /// Replaces any pending notification with the same id.
+    func schedule(_ notification: PlannedNotification) async
+    func cancel(ids: [String]) async
+    func cancelAll(of kind: PlannedNotification.Kind) async
+    func pending() async -> [PlannedNotification]
+    /// Taps, each delivered once; the shell opens the flow for it.
+    func taps() -> AsyncStream<NotificationTap>
+}
+
+/// Keeps what was scheduled and delivers nothing.
+actor PreviewNotifier: Notifying {
+    private var planned: [PlannedNotification]
+    private let allowed: Bool
+
+    init(planned: [PlannedNotification] = [], allowed: Bool = true) {
+        self.planned = planned
+        self.allowed = allowed
+    }
+
+    func permission() -> NotifyPermission { allowed ? .allowed : .denied }
+    func ask() -> Bool { allowed }
+    func schedule(_ notification: PlannedNotification) {
+        planned.removeAll { $0.id == notification.id }
+        planned.append(notification)
+    }
+    func cancel(ids: [String]) { planned.removeAll { ids.contains($0.id) } }
+    func cancelAll(of kind: PlannedNotification.Kind) { planned.removeAll { $0.kind == kind } }
+    func pending() -> [PlannedNotification] { planned }
+    nonisolated func taps() -> AsyncStream<NotificationTap> { AsyncStream { $0.finish() } }
+}
+
+// MARK: Speech
+
+enum DictationEvent: Equatable, Sendable {
+    /// The words heard so far; each replaces the last.
+    case heard(String)
+    case finished(String)
+    case failed(DictationFailure)
+}
+
+enum DictationFailure: Equatable, Sendable { case denied, unavailable, nothingHeard }
+
+/// On-device speech to text for "type or say it". Nothing heard leaves the phone.
+protocol Dictating: Sendable {
+    /// False where on-device recognition is missing for `locale`: the bar then shows no microphone.
+    func available(for locale: Locale) -> Bool
+    /// Starts listening; the stream ends after `.finished` or `.failed`. Asks for permission on first use.
+    func listen(locale: Locale) -> AsyncStream<DictationEvent>
+    func stop() async
+}
+
+/// Says a fixed phrase, a word at a time.
+struct PreviewDictation: Dictating {
+    var phrase = "two coffees and a 7 for mood"
+
+    func available(for locale: Locale) -> Bool { true }
+    func listen(locale: Locale) -> AsyncStream<DictationEvent> {
+        AsyncStream { continuation in
+            var said: [Substring] = []
+            for word in phrase.split(separator: " ") {
+                said.append(word)
+                continuation.yield(.heard(said.joined(separator: " ")))
+            }
+            continuation.yield(.finished(phrase))
+            continuation.finish()
+        }
+    }
+    func stop() async {}
+}
+
+// MARK: Label reading
+
+/// What Vision read from a label, each value only when the label showed it.
+struct LabelFields: Equatable, Hashable, Sendable {
+    /// Alcohol by volume, percent.
+    var abv: Double?
+    /// The container's volume in millilitres.
+    var volumeMl: Double?
+    var caffeineMg: Double?
+    var nicotineMg: Double?
+    /// The product's name as printed, when one line stood out.
+    var name: String?
+    /// Every line read, for the page that shows what was seen.
+    var lines: [String] = []
+
+    var isEmpty: Bool { abv == nil && volumeMl == nil && caffeineMg == nil && nicotineMg == nil }
+}
+
+/// Reads a label photo on the phone. The image is never kept or sent.
+protocol LabelReading: Sendable {
+    /// `image`: JPEG or PNG bytes from the camera or the photo picker.
+    func read(image: Data) async -> LabelFields
+}
+
+struct PreviewLabelReader: LabelReading {
+    var fields = LabelFields(abv: 13.5, volumeMl: 750, name: "Rioja Crianza", lines: ["RIOJA CRIANZA", "13.5% vol", "75 cl"])
+    func read(image: Data) async -> LabelFields { fields }
+}
+
+// MARK: Environment
+
+extension EnvironmentValues {
+    @Entry var notifier: any Notifying = PreviewNotifier()
+    @Entry var dictation: any Dictating = PreviewDictation()
+    @Entry var labelReader: any LabelReading = PreviewLabelReader()
+}
+
+/// The live services, made once in `PenchantApp`. Renders and previews keep the environment's fakes.
+struct Services: Sendable {
+    var notifier: any Notifying
+    var dictation: any Dictating
+    var labelReader: any LabelReading
+    var crash: any CrashReporting
+
+    static let preview = Services(
+        notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())
+}
+
+extension View {
+    func services(_ s: Services) -> some View {
+        environment(\.notifier, s.notifier).environment(\.dictation, s.dictation).environment(\.labelReader, s.labelReader)
+    }
+}
+
+// MARK: Crash reporting
+
+/// Crash reports carry the error's type and where it happened, never what the person typed.
+protocol CrashReporting: Sendable {
+    /// Follows Settings: off sends nothing.
+    func setEnabled(_ on: Bool)
+    /// A fixed code and numbers only.
+    func record(_ code: String, _ values: [String: Int])
+}
+
+struct NoCrashReports: CrashReporting {
+    func setEnabled(_ on: Bool) {}
+    func record(_ code: String, _ values: [String: Int]) {}
+}

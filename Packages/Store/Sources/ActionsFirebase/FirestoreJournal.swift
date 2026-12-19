@@ -18,6 +18,10 @@ public struct FirestoreJournal: Journal {
 
     public func dayNote(id: String) async throws -> DayNote? { try await store.currentDayNote(id: id) }
 
+    public func record(_ collection: StoreCollection, id: String) async throws -> SealedRecord? {
+        try await store.currentRecord(collection, id: id)
+    }
+
     public func apply(_ write: DocumentWrite, action: String) async throws {
         try await store.apply(write, action: action)
     }

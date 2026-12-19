@@ -1,8 +1,22 @@
 import Foundation
 
-/// The collections the store writes in M1. Stored names keep "vice" (`vices`, `activities`).
+/// The collections the store writes. Stored names keep "vice" (`vices`, `activities`).
 public enum StoreCollection: String, CaseIterable, Sendable {
     case vices, activities, dayNotes, keys
+    case urges, checkIns, moods, weighIns, trainingSessions
+    /// Not in `firestore.rules` yet: its block merges with its reader (`build-order.md`, S0).
+    case dayStates
+
+    /// Born sealed with nothing readable but owner, time and (urges) the habit: read as `SealedRecord`.
+    public var bornSealed: Bool {
+        switch self {
+        case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates: true
+        case .vices, .activities, .dayNotes, .keys: false
+        }
+    }
+
+    /// `Sealer.sealFile`'s envelope in `sealed`, not the field one.
+    public var fileEnvelope: Bool { self == .weighIns }
 }
 
 /// What master's `firestore.rules` accept for one collection. The single source the writers, the table test and the
@@ -53,6 +67,31 @@ public enum CollectionTable {
                 updateAllowed: ["sealed", "updatedAt"],
                 legacyContent: [],
                 stamped: true, fieldEnvelope: true, ownedByField: true)
+        case .urges:
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "viceID", "createdAt"],
+                createAllowed: ["sealed", "ownerID", "viceID", "createdAt"],
+                updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: true, ownedByField: true)
+        case .checkIns:
+            // Never changed once written: a re-answer deletes and creates.
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: [], legacyContent: [], stamped: false, fieldEnvelope: true, ownedByField: true)
+        case .moods, .trainingSessions:
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: true, ownedByField: true)
+        case .weighIns:
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: false, ownedByField: true)
+        case .dayStates:
+            // `data-sync-and-sealing.md` section 8: the common set plus plaintext `day`, as day notes.
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "day", "createdAt"],
+                createAllowed: ["sealed", "ownerID", "day", "createdAt", "updatedAt"],
+                updateAllowed: ["sealed", "updatedAt"],
+                legacyContent: [], stamped: true, fieldEnvelope: true, ownedByField: true)
         case .keys:
             CollectionRule(
                 createRequired: ["keyID", "wrapped", "createdAt", "saved", "cardDismissed"],

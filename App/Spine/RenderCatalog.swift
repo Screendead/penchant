@@ -26,8 +26,13 @@ struct RenderCase {
 /// Every screen the render run draws. Each piece lists its own in its own `*Renders.swift`.
 enum RenderCatalog {
     @MainActor static var all: [RenderCase] {
-        SpineRenders.cases + SignInRenders.cases + FirstRunRenders.cases + DialRenders.cases + TodayRenders.cases + LogRenders.cases
-            + HabitRenders.cases
+        let m1 =
+            SpineRenders.cases + SignInRenders.cases + FirstRunRenders.cases + DialRenders.cases + TodayRenders.cases
+            + LogRenders.cases + HabitRenders.cases
+        let m2 =
+            NeedsRenders.cases + CoachRenders.cases + PhoneTierRenders.cases + SayRenders.cases + MoodRenders.cases
+            + UrgeRenders.cases + CheckInRenders.cases + ByHandRenders.cases + LabelRenders.cases + SettingsRenders.cases
+        return m1 + m2
     }
 
     /// Whether Paper's three families are registered; without them every render is in the system face.
@@ -38,7 +43,7 @@ enum RenderCatalog {
         let app = AppModel(preview: item.phase, journal: journal)
         return AnyView(
             item.view(journal)
-                .environment(app).environment(app.navigator).environment(journal)
+                .session(app, journal)
                 .themed()
                 .environment(\.dynamicTypeSize, text))
     }

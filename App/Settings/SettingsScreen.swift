@@ -2,7 +2,7 @@ import Kit
 import Store
 import SwiftUI
 
-/// M1's Settings: Sign out, asking first when changes have not reached the server.
+/// Settings: a row per page, and Sign out, asking first when changes have not reached the server.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
@@ -23,9 +23,18 @@ struct SettingsScreen: View {
     private var settings: some View {
         Page("Today", back: { navigator.back() }) {
             Text("Settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                LinkRow("Reminders") { navigator.open(.settingsReminders) }
+                LinkRow("Appearance") { navigator.open(.settingsAppearance) }
+                LinkRow("You") { navigator.open(.settingsYou) }
+                LinkRow("Privacy") { navigator.open(.settingsPrivacy) }
+                LinkRow("Your data") { navigator.open(.settingsData) }
+                LinkRow("About") { navigator.open(.settingsAbout) }
+            }
+            .padding(.top, Space.xxl)
             LinkRow("Sign out", chevron: false) { signOut(discarding: false) }
                 .disabled(busy)
-                .padding(.top, Space.xxxl)
+                .padding(.top, Space.xl)
             ProblemLine(text: problem)
         }
     }

@@ -777,6 +777,182 @@
       "input": {},
       "stateless": "shape",
       "expect": "shape"
+    },
+    {
+      "name": "an urge",
+      "tool": "urge.log",
+      "input": {
+        "habitId": "h-wine",
+        "level": 3
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "an urge above the scale",
+      "tool": "urge.log",
+      "input": {
+        "habitId": "h-wine",
+        "level": 6
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "an urge for an archived habit",
+      "tool": "urge.log",
+      "input": {
+        "habitId": "h-gum",
+        "level": 2
+      },
+      "stateless": null,
+      "expect": "archived"
+    },
+    {
+      "name": "an urge that is not there",
+      "tool": "urge.resolve",
+      "input": {
+        "urgeId": "nope",
+        "outcome": "passed"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a check-in in its window",
+      "tool": "checkIn.answer",
+      "input": {
+        "promptId": "p-1",
+        "promptedAt": "2026-12-18T11:30:00Z",
+        "closesAt": "2026-12-18T12:30:00Z",
+        "urge": 0
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a check-in after its window",
+      "tool": "checkIn.answer",
+      "input": {
+        "promptId": "p-1",
+        "promptedAt": "2026-12-18T09:00:00Z",
+        "closesAt": "2026-12-18T10:00:00Z",
+        "urge": 2
+      },
+      "stateless": null,
+      "expect": "closed"
+    },
+    {
+      "name": "a mood from the wheel",
+      "tool": "mood.log",
+      "input": {
+        "family": "joy",
+        "word": "content",
+        "strength": 4,
+        "note": "Slept well."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a mood nobody can name",
+      "tool": "mood.log",
+      "input": {},
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a word with no family",
+      "tool": "mood.log",
+      "input": {
+        "word": "content"
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a mood that is not there",
+      "tool": "mood.edit",
+      "input": {
+        "moodId": "nope",
+        "strength": 2
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "delete a mood that is not there",
+      "tool": "mood.delete",
+      "input": {
+        "moodId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a clean day yesterday for one habit",
+      "tool": "day.markClean",
+      "input": {
+        "day": "2026-12-17",
+        "habitIds": [
+          "h-gum"
+        ]
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a clean day tomorrow",
+      "tool": "day.markClean",
+      "input": {
+        "day": "2026-12-19"
+      },
+      "stateless": null,
+      "expect": "future"
+    },
+    {
+      "name": "a weight in pounds",
+      "tool": "weight.log",
+      "input": {
+        "value": 181,
+        "unit": "lb"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a weight no scale shows",
+      "tool": "weight.log",
+      "input": {
+        "value": 5,
+        "unit": "kg"
+      },
+      "stateless": null,
+      "expect": "amount"
+    },
+    {
+      "name": "a run by hand",
+      "tool": "session.logWithoutPlayer",
+      "input": {
+        "kind": "run",
+        "start": "2026-12-18T07:00:00Z",
+        "minutes": 30,
+        "distanceM": 5000,
+        "effort": 13
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a workout tomorrow",
+      "tool": "session.logWithoutPlayer",
+      "input": {
+        "kind": "run",
+        "start": "2026-12-19T07:00:00Z",
+        "minutes": 30
+      },
+      "stateless": null,
+      "expect": "future"
     }
   ]
 }

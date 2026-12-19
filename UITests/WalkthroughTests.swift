@@ -54,6 +54,11 @@ import XCTest
         see(app.staticTexts["You\u{2019}re all set!"])
         tap(app.buttons["Start"])
 
+        // From M2 the app opens in the walk-through or the conversation; this clip is Today's.
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 3) { close.tap() }
+        tap(app.buttons["bar.today"])
+
         let coffeeRow = app.buttons["today.row.Coffee"]
         see(coffeeRow)
         tap(app.buttons["Log one Coffee"])

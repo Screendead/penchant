@@ -29,6 +29,11 @@ extension FirestoreStore {
         }.first
     }
 
+    package nonisolated func currentRecord(_ c: StoreCollection, id: String) async throws -> SealedRecord? {
+        let sealer = sealer
+        return try await read(one(c, id), c, onMiss: .default) { d, _ in SealedRecord(c, document: d, sealer: sealer) }.first
+    }
+
     /// A miss goes to the server and throws when it cannot answer: a wrong "none" lets Undo delete a habit whose
     /// entries this device never cached.
     package nonisolated func anyEntry(habitID: String) async throws -> Bool {

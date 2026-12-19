@@ -2,6 +2,60 @@
   "v": 1,
   "about": "Generated from the Swift action types (Packages/Store, target Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape.",
   "actions": {
+    "checkIn.answer": {
+      "policy": "now",
+      "refusals": ["closed","future","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "promptId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 100
+          },
+          "promptedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "urge": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          }
+        },
+        "required": ["promptId","promptedAt","closesAt","urge"],
+        "additionalProperties": false
+      }
+    },
+    "day.markClean": {
+      "policy": "now",
+      "refusals": ["future","has_entries","locked","shape","unknown_habit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "habitIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 1500
+            },
+            "maxItems": 100
+          }
+        },
+        "required": ["day"],
+        "additionalProperties": false
+      }
+    },
     "day.note": {
       "policy": "now",
       "refusals": ["future","gone","locked","long","shape"],
@@ -430,6 +484,190 @@
         "additionalProperties": false
       }
     },
+    "mood.delete": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "moodId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["moodId"],
+        "additionalProperties": false
+      }
+    },
+    "mood.edit": {
+      "policy": "confirm",
+      "refusals": ["gone","locked","long","shape","unknown_word"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "moodId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "family": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "unknown_word"
+          },
+          "word": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 60,
+                "x-refusal": "unknown_word"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "about": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60,
+              "x-refusal": "unknown_word"
+            },
+            "maxItems": 12
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-maxUtf16": 500,
+                "x-refusal": "long"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["moodId"],
+        "additionalProperties": false
+      }
+    },
+    "mood.log": {
+      "policy": "now",
+      "refusals": ["future","long","shape","unknown_word"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "unknown_word"
+          },
+          "word": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "unknown_word"
+          },
+          "strength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "span": {
+            "type": "string",
+            "enum": ["now","today"]
+          },
+          "about": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60,
+              "x-refusal": "unknown_word"
+            },
+            "maxItems": 12
+          },
+          "note": {
+            "type": "string",
+            "x-maxUtf16": 500,
+            "x-refusal": "long"
+          },
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "via": {
+            "type": "string",
+            "enum": ["wheel","entrySheet","checkIn","coachAsked","sayItLater"]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    "session.logWithoutPlayer": {
+      "policy": "confirm",
+      "refusals": ["amount","future","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9-]*$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "x-refusal": "amount"
+          },
+          "distanceM": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "x-refusal": "amount"
+          },
+          "effort": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 20,
+            "x-refusal": "amount"
+          }
+        },
+        "required": ["kind","start","minutes"],
+        "additionalProperties": false
+      }
+    },
     "undo": {
       "policy": "now",
       "refusals": ["changed","expired","gone","has_entries","shape"],
@@ -442,6 +680,94 @@
           }
         },
         "required": ["token"],
+        "additionalProperties": false
+      }
+    },
+    "urge.log": {
+      "policy": "now",
+      "refusals": ["archived","future","shape","unknown_habit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["habitId","level"],
+        "additionalProperties": false
+      }
+    },
+    "urge.resolve": {
+      "policy": "now",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "urgeId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["passed","stillThere","hadOne"]
+          }
+        },
+        "required": ["urgeId","outcome"],
+        "additionalProperties": false
+      }
+    },
+    "weight.log": {
+      "policy": "now",
+      "refusals": ["amount","future","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 900.0,
+            "x-refusal": "amount"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["kg","lb"]
+          },
+          "waistCm": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 250.0,
+            "x-refusal": "amount"
+          },
+          "neckCm": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 250.0,
+            "x-refusal": "amount"
+          },
+          "hipsCm": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 250.0,
+            "x-refusal": "amount"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["value","unit"],
         "additionalProperties": false
       }
     }

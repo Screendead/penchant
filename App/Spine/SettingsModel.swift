@@ -1,0 +1,134 @@
+import Actions
+import Foundation
+import Kit
+import Observation
+
+/// Every non-security setting: the registry Settings rows, `setting.set` by talk and the app guide share. Each key
+/// names the page its row is on.
+enum SettingKey: String, CaseIterable, Sendable {
+    case units, theme, reduceMotion, bedtime
+    case checkInPace, checkInWindowStart, checkInWindowEnd
+    case moodPrompts, stillThereReminders, weighInDay
+    case crashReports
+
+    var route: Route {
+        switch self {
+        case .units: .settingsYou
+        case .theme, .reduceMotion: .settingsAppearance
+        case .bedtime, .checkInPace, .checkInWindowStart, .checkInWindowEnd, .moodPrompts, .stillThereReminders,
+            .weighInDay:
+            .settingsReminders
+        case .crashReports: .settingsPrivacy
+        }
+    }
+
+    /// Whether "Turn off all reminders" turns it off.
+    var isReminder: Bool {
+        switch self {
+        case .checkInPace, .moodPrompts, .stillThereReminders, .weighInDay: true
+        default: false
+        }
+    }
+
+    /// What a new account has. Minutes are local clock minutes.
+    var initial: SettingValue {
+        switch self {
+        case .units: .name("kilograms")
+        case .theme: .name("paper")
+        case .reduceMotion: .on(false)
+        case .bedtime: .number(23 * 60)
+        case .checkInPace: .name(CheckInPace.once.rawValue)
+        case .checkInWindowStart: .number(9 * 60)
+        case .checkInWindowEnd: .number(21 * 60)
+        case .moodPrompts: .name(MoodPromptPace.oneInThree.rawValue)
+        case .stillThereReminders: .on(true)
+        case .weighInDay: .number(0)
+        case .crashReports: .on(true)
+        }
+    }
+
+    /// The value "Turn off all reminders" sets; nil for a key it leaves.
+    var off: SettingValue? {
+        switch self {
+        case .checkInPace: .name(CheckInPace.off.rawValue)
+        case .moodPrompts: .name(MoodPromptPace.never.rawValue)
+        case .stillThereReminders: .on(false)
+        // 0: no weigh-in day.
+        case .weighInDay: .number(0)
+        default: nil
+        }
+    }
+}
+
+enum CheckInPace: String, CaseIterable, Sendable { case off, once, twice, three }
+enum MoodPromptPace: String, CaseIterable, Sendable { case never, oneInThree, always }
+
+enum SettingValue: Equatable, Sendable, Codable {
+    case on(Bool)
+    case number(Int)
+    case name(String)
+}
+
+/// One settings change, for the Undo bar and the conversation's confirm card.
+struct SettingChange: Equatable, Sendable {
+    let changes: [SettingKey: SettingValue]
+    let previous: [SettingKey: SettingValue]
+}
+
+/// The person's settings on this phone, per sign-in. They stay on the device until `accountState` has rules
+/// (`data-sync-and-sealing.md` section 8); nothing here is journal content.
+@MainActor @Observable final class SettingsModel {
+    private(set) var values: [SettingKey: SettingValue] = [:]
+    /// Counts changes, for views that reschedule on any of them.
+    private(set) var revision = 0
+
+    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private let prefix: String
+
+    /// `defaults` nil keeps everything in memory, for previews and renders.
+    init(uid: String, defaults: UserDefaults? = .standard) {
+        self.defaults = defaults
+        prefix = "setting.\(uid)."
+        for key in SettingKey.allCases {
+            guard let data = defaults?.data(forKey: prefix + key.rawValue),
+                let value = try? JSONDecoder().decode(SettingValue.self, from: data)
+            else { continue }
+            values[key] = value
+        }
+    }
+
+    subscript(key: SettingKey) -> SettingValue { values[key] ?? key.initial }
+
+    func isOn(_ key: SettingKey) -> Bool { if case .on(let on) = self[key] { on } else { false } }
+    func number(_ key: SettingKey) -> Int { if case .number(let n) = self[key] { n } else { 0 } }
+    func name(_ key: SettingKey) -> String { if case .name(let s) = self[key] { s } else { "" } }
+
+    var units: MassUnits { MassUnits(rawValue: name(.units)) ?? .kilograms }
+    var theme: Theme { Theme.named(name(.theme)) }
+    var checkInPace: CheckInPace { CheckInPace(rawValue: name(.checkInPace)) ?? .once }
+    var moodPrompts: MoodPromptPace { MoodPromptPace(rawValue: name(.moodPrompts)) ?? .oneInThree }
+    var allRemindersOff: Bool { SettingKey.allCases.allSatisfy { $0.off == nil || self[$0] == $0.off } }
+
+    /// `setting.set`: returns the change so the caller can offer Undo with `restore`.
+    @discardableResult
+    func set(_ key: SettingKey, _ value: SettingValue) -> SettingChange { apply([key: value]) }
+
+    /// `reminders.allOff`.
+    @discardableResult
+    func turnOffAllReminders() -> SettingChange {
+        apply(Dictionary(uniqueKeysWithValues: SettingKey.allCases.compactMap { key in key.off.map { (key, $0) } }))
+    }
+
+    /// `reminders.restore`, and Undo for any change.
+    func restore(_ change: SettingChange) { apply(change.previous) }
+
+    private func apply(_ changes: [SettingKey: SettingValue]) -> SettingChange {
+        let previous = Dictionary(uniqueKeysWithValues: changes.keys.map { ($0, self[$0]) })
+        for (key, value) in changes {
+            values[key] = value
+            if let data = try? JSONEncoder().encode(value) { defaults?.set(data, forKey: prefix + key.rawValue) }
+        }
+        revision += 1
+        return SettingChange(changes: changes, previous: previous)
+    }
+}

@@ -1,0 +1,143 @@
+import Foundation
+import Store
+
+/// `weight.log`: a weight as entered, in kg or lb; stored in kg.
+public enum WeightLog: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var value: Double
+        /// `kg` or `lb`.
+        public var unit: String
+        public var waistCm: Double?
+        public var neckCm: Double?
+        public var hipsCm: Double?
+        /// Nil: now.
+        public var at: Date?
+        public init(
+            value: Double, unit: MassUnits, waistCm: Double? = nil, neckCm: Double? = nil, hipsCm: Double? = nil,
+            at: Date? = nil
+        ) {
+            self.value = value
+            self.unit = unit == .pounds ? "lb" : "kg"
+            self.waistCm = waistCm
+            self.neckCm = neckCm
+            self.hipsCm = hipsCm
+            self.at = at
+        }
+    }
+
+    static let kgPerPound = 0.45359237
+    static let tape = Schema.number(exclusiveMinimum: 0, maximum: 250, refusal: .amount)
+
+    public static let id = ActionID("weight.log")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("log.weight"), .need("weighIn"), .coach]
+    public static let schema = Schema.object(
+        properties: [
+            ("value", .number(exclusiveMinimum: 0, maximum: 900, refusal: .amount)),
+            ("unit", .string(values: ["kg", "lb"])), ("waistCm", tape), ("neckCm", tape), ("hipsCm", tape),
+            ("at", RecordRules.at),
+        ], required: ["value", "unit"])
+    public static let codes: [RefusalCode] = [.shape, .amount, .future]
+
+    static func kg(_ i: Input) -> Double { ((i.unit == "lb" ? i.value * kgPerPound : i.value) * 100).rounded() / 100 }
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        if let at = i.at, at > ctx.now { return [.future] }
+        // What every build's reader accepts (`WeighIn.read`).
+        return (20...400).contains(kg(i)) ? [] : [.amount]
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        var c = JSONObject(["v": .int(1), "at": .int(RecordRules.ms(i.at ?? ctx.now)), "kg": .double(kg(i))])
+        if let v = i.waistCm { c["waistCm"] = .double(v) }
+        if let v = i.neckCm { c["neckCm"] = .double(v) }
+        if let v = i.hipsCm { c["hipsCm"] = .double(v) }
+        c["via"] = .string(ctx.via == .coach ? WeighInVia.coach.rawValue : WeighInVia.sheet.rawValue)
+        guard let content = WeighIn.read(c)?.json else { throw WriteRefusal.badShape }
+        let id = ctx.newID()
+        let write = try Writes.createRecord(
+            .weighIns, id: id, ownerID: ctx.person, createdAt: ctx.now, content: content, sealer: sealer)
+        let ref = RecordRef(.weighIns, id)
+        return Change(writes: [write], refs: [ref], undo: [.deleteRecord(ref)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        "Logged \(Wording.number(i.value, ctx: ctx)) \(i.unit)" + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .amount: "Log a weight between 20 and 400 kg."
+        default: RecordRules.words(code, thing: "weight")
+        }
+    }
+}
+
+/// `session.logWithoutPlayer` for a workout outside the plan: a type, a start and minutes, perhaps a distance and
+/// an effort. Stored as a session log keyed `outside-…`, done, with what the log's known fields cannot carry
+/// (`kind`, `minutes`, `distanceM`) beside them. The planned-session form joins with the training owner.
+public enum WorkoutLog: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        /// A workout type's id, such as `run`, `walk`, `ride`, `swim`, `strength`, `other`.
+        public var kind: String
+        public var start: Date
+        public var minutes: Int64
+        public var distanceM: Double?
+        /// Borg 6 to 20.
+        public var effort: Int64?
+        public init(kind: String, start: Date, minutes: Int64, distanceM: Double? = nil, effort: Int64? = nil) {
+            self.kind = kind
+            self.start = start
+            self.minutes = minutes
+            self.distanceM = distanceM
+            self.effort = effort
+        }
+    }
+
+    public static let id = ActionID("session.logWithoutPlayer")
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("log.workout"), .coach]
+    public static let schema = Schema.object(
+        properties: [
+            ("kind", .string(minUTF16: 1, maxUTF16: 40, pattern: "^[a-z][a-zA-Z0-9-]*$")),
+            ("start", RecordRules.at), ("minutes", .integer(minimum: 1, maximum: 1440, refusal: .amount)),
+            ("distanceM", .number(exclusiveMinimum: 0, maximum: 1_000_000, refusal: .amount)),
+            ("effort", .integer(minimum: SessionLog.minEffort, maximum: SessionLog.maxEffort, refusal: .amount)),
+        ], required: ["kind", "start", "minutes"])
+    public static let codes: [RefusalCode] = [.shape, .amount, .future]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        i.start > ctx.now ? [.future] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        let id = ctx.newID()
+        let log = SessionLog(
+            id: id, sessionKey: "outside-\(id)", plannedFor: ctx.day(of: i.start).text, outcome: .done,
+            loggedAtMs: RecordRules.ms(ctx.now), effort: i.effort.map(Int.init), zone: ctx.timeZone.identifier,
+            startedAtMs: RecordRules.ms(i.start))
+        var content = log.json
+        content["kind"] = .string(i.kind)
+        content["minutes"] = .int(i.minutes)
+        if let d = i.distanceM { content["distanceM"] = .double(d) }
+        let write = try Writes.createRecord(
+            .trainingSessions, id: id, ownerID: ctx.person, createdAt: ctx.now, content: content, sealer: sealer)
+        let ref = RecordRef(.trainingSessions, id)
+        return Change(writes: [write], refs: [ref], undo: [.deleteRecord(ref)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        "Logged a \(i.minutes)-minute workout" + Wording.when(i.start, ctx: ctx) + "."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .amount: "Log between 1 minute and 24 hours, and an effort from 6 to 20."
+        default: RecordRules.words(code, thing: "workout")
+        }
+    }
+}

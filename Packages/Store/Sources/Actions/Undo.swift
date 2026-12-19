@@ -15,6 +15,10 @@ public enum UndoStep: Equatable, Sendable {
     case deleteDayNote(id: String)
     /// `exists`: the note is there now, so this replaces its envelope; else it is made again.
     case restoreDayNote(DayNote, exists: Bool)
+    /// A born-sealed record the action made.
+    case deleteRecord(RecordRef)
+    /// `exists`: the record is there now, so this replaces its envelope; else it is made again as it was.
+    case restoreRecord(SealedRecord, exists: Bool)
 }
 
 public struct UndoToken: Equatable, Sendable {
@@ -103,6 +107,14 @@ public enum UndoAction: Action {
                         createdAt: e.createdAt.date, content: e.content, sealer: sealer))
             case .deleteDayNote(let id):
                 writes.append(Writes.delete(.dayNotes, id: id))
+            case .deleteRecord(let ref):
+                writes.append(Writes.delete(ref.collection, id: ref.id))
+            case .restoreRecord(let r, let exists):
+                guard let content = r.opened else { throw WriteRefusal.locked }
+                writes.append(
+                    exists
+                        ? try Writes.updateRecord(r.collection, id: r.id, content: content, sealer: sealer)
+                        : try Writes.recreateRecord(r, sealer: sealer))
             case .restoreDayNote(let n, let exists):
                 guard let day = DayKey(parsing: n.day) else { throw UndoGone() }
                 writes.append(

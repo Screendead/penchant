@@ -7,7 +7,7 @@ import Store
 public actor ActionRunner {
     public let journal: Journal
     let sealer: Sealer
-    public let shelf = UndoShelf()
+    public nonisolated let shelf = UndoShelf()
 
     public init(journal: Journal, sealer: Sealer) {
         self.journal = journal

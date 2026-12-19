@@ -73,6 +73,12 @@ struct LiveBackend: Backend {
         return LiveSource(store: store, sealer: sealer)
     }
 
+    func sendVerificationEmail() async -> Bool { (try? await auth.sendVerificationEmail()) != nil }
+
+    func reloadPerson() async -> Person? {
+        (try? await auth.reload()).map { Person(uid: $0.uid, emailVerified: $0.emailVerified) }
+    }
+
     func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? {
         if let live = source as? LiveSource {
             do {
@@ -101,6 +107,10 @@ struct LiveSource: JournalSource {
 
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> {
         mapped(store.entries(from: from, to: to)) { Self.snapshot($0) }
+    }
+
+    func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
+        mapped(store.records(collection, from: from)) { Self.snapshot($0) }
     }
 
     /// A failed listen keeps the last rows on screen.

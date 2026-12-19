@@ -1,0 +1,1734 @@
+{
+ "version": 2,
+ "about": "Penchant mood vocabulary v2 proposal. Superset of v1: every v1 id, family and value kept (ids are permanent once sealed); new words marked new. valence (unpleasant..pleasant) and arousal (low..high energy) are in -1..1 and are Claude's estimates, not licensed norms: NRC VAD forbids redistribution, and no open licence was found for Warriner et al. (2013). Every HealthKit HKStateOfMind.Label case is present, named in hkStateOfMindLabel.",
+ "sourcesConsulted": [
+  "Parrott (2001) primary/secondary/tertiary emotion tree (shape of v1's families)",
+  "Willcox (1982) The Feeling Wheel, Transactional Analysis Journal 12(4)",
+  "Plutchik (1980, 2001) wheel of emotions",
+  "Geneva Emotion Wheel, Scherer (2005); unige.ch/cisa/gew",
+  "Yale Mood Meter / How We Feel (energy x pleasantness quadrants)",
+  "Apple HealthKit HKStateOfMind.Label (38 cases)",
+  "Warriner, Kuperman & Brysbaert (2013) and NRC VAD (Mohammad 2018/2025) consulted for licence only"
+ ],
+ "families": [
+  {
+   "id": "surprise",
+   "label": "Surprise",
+   "order": 0,
+   "valence": 0.15,
+   "arousal": 0.7
+  },
+  {
+   "id": "joy",
+   "label": "Joy",
+   "order": 1,
+   "valence": 0.75,
+   "arousal": 0.45
+  },
+  {
+   "id": "love",
+   "label": "Love",
+   "order": 2,
+   "valence": 0.7,
+   "arousal": -0.1
+  },
+  {
+   "id": "flat",
+   "label": "Flat",
+   "order": 3,
+   "valence": -0.3,
+   "arousal": -0.65
+  },
+  {
+   "id": "sadness",
+   "label": "Sadness",
+   "order": 4,
+   "valence": -0.7,
+   "arousal": -0.35
+  },
+  {
+   "id": "fear",
+   "label": "Fear",
+   "order": 5,
+   "valence": -0.65,
+   "arousal": 0.6
+  },
+  {
+   "id": "anger",
+   "label": "Anger",
+   "order": 6,
+   "valence": -0.7,
+   "arousal": 0.7
+  }
+ ],
+ "words": [
+  {
+   "id": "stunned",
+   "label": "Stunned",
+   "family": "surprise",
+   "parent": null,
+   "valence": -0.05,
+   "arousal": 0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "shocked",
+   "label": "Shocked",
+   "family": "surprise",
+   "parent": "stunned",
+   "valence": -0.25,
+   "arousal": 0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "startled",
+   "label": "Startled",
+   "family": "surprise",
+   "parent": "stunned",
+   "valence": -0.1,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "confused",
+   "label": "Confused",
+   "family": "surprise",
+   "parent": null,
+   "valence": -0.35,
+   "arousal": 0.25,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "disillusioned",
+   "label": "Disillusioned",
+   "family": "surprise",
+   "parent": "confused",
+   "valence": -0.55,
+   "arousal": -0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "perplexed",
+   "label": "Perplexed",
+   "family": "surprise",
+   "parent": "confused",
+   "valence": -0.25,
+   "arousal": 0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "amazed",
+   "label": "Amazed",
+   "family": "surprise",
+   "parent": null,
+   "valence": 0.65,
+   "arousal": 0.7,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "amazed"
+  },
+  {
+   "id": "astonished",
+   "label": "Astonished",
+   "family": "surprise",
+   "parent": "amazed",
+   "valence": 0.35,
+   "arousal": 0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "awestruck",
+   "label": "Awestruck",
+   "family": "surprise",
+   "parent": "amazed",
+   "valence": 0.65,
+   "arousal": 0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "overcome",
+   "label": "Overcome",
+   "family": "surprise",
+   "parent": null,
+   "valence": 0.0,
+   "arousal": 0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "speechless",
+   "label": "Speechless",
+   "family": "surprise",
+   "parent": "overcome",
+   "valence": 0.05,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "astounded",
+   "label": "Astounded",
+   "family": "surprise",
+   "parent": "overcome",
+   "valence": 0.3,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "moved",
+   "label": "Moved",
+   "family": "surprise",
+   "parent": null,
+   "valence": 0.55,
+   "arousal": 0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "stimulated",
+   "label": "Stimulated",
+   "family": "surprise",
+   "parent": "moved",
+   "valence": 0.5,
+   "arousal": 0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "touched",
+   "label": "Touched",
+   "family": "surprise",
+   "parent": "moved",
+   "valence": 0.65,
+   "arousal": 0.15,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "content",
+   "label": "Content",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.65,
+   "arousal": -0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "content"
+  },
+  {
+   "id": "pleased",
+   "label": "Pleased",
+   "family": "joy",
+   "parent": "content",
+   "valence": 0.65,
+   "arousal": 0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "satisfied",
+   "label": "Satisfied",
+   "family": "joy",
+   "parent": "content",
+   "valence": 0.65,
+   "arousal": -0.2,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "satisfied"
+  },
+  {
+   "id": "happy",
+   "label": "Happy",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.85,
+   "arousal": 0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "happy"
+  },
+  {
+   "id": "amused",
+   "label": "Amused",
+   "family": "joy",
+   "parent": "happy",
+   "valence": 0.7,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "amused"
+  },
+  {
+   "id": "delighted",
+   "label": "Delighted",
+   "family": "joy",
+   "parent": "happy",
+   "valence": 0.9,
+   "arousal": 0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "cheerful",
+   "label": "Cheerful",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.8,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "jovial",
+   "label": "Jovial",
+   "family": "joy",
+   "parent": "cheerful",
+   "valence": 0.75,
+   "arousal": 0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "blissful",
+   "label": "Blissful",
+   "family": "joy",
+   "parent": "cheerful",
+   "valence": 0.9,
+   "arousal": 0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "proud",
+   "label": "Proud",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.75,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "proud"
+  },
+  {
+   "id": "triumphant",
+   "label": "Triumphant",
+   "family": "joy",
+   "parent": "proud",
+   "valence": 0.85,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "confident",
+   "label": "Confident",
+   "family": "joy",
+   "parent": "proud",
+   "valence": 0.65,
+   "arousal": 0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "confident"
+  },
+  {
+   "id": "optimistic",
+   "label": "Optimistic",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.7,
+   "arousal": 0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "eager",
+   "label": "Eager",
+   "family": "joy",
+   "parent": "optimistic",
+   "valence": 0.55,
+   "arousal": 0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "hopeful",
+   "label": "Hopeful",
+   "family": "joy",
+   "parent": "optimistic",
+   "valence": 0.65,
+   "arousal": 0.15,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "hopeful"
+  },
+  {
+   "id": "enthusiastic",
+   "label": "Enthusiastic",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.75,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "excited",
+   "label": "Excited",
+   "family": "joy",
+   "parent": "enthusiastic",
+   "valence": 0.75,
+   "arousal": 0.85,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "excited"
+  },
+  {
+   "id": "driven",
+   "label": "Driven",
+   "family": "joy",
+   "parent": "enthusiastic",
+   "valence": 0.45,
+   "arousal": 0.7,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "elated",
+   "label": "Elated",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.9,
+   "arousal": 0.85,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "euphoric",
+   "label": "Euphoric",
+   "family": "joy",
+   "parent": "elated",
+   "valence": 0.9,
+   "arousal": 0.95,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "jubilant",
+   "label": "Jubilant",
+   "family": "joy",
+   "parent": "elated",
+   "valence": 0.9,
+   "arousal": 0.85,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "enthralled",
+   "label": "Enthralled",
+   "family": "joy",
+   "parent": null,
+   "valence": 0.75,
+   "arousal": 0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "enchanted",
+   "label": "Enchanted",
+   "family": "joy",
+   "parent": "enthralled",
+   "valence": 0.8,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "rapt",
+   "label": "Rapt",
+   "family": "joy",
+   "parent": "enthralled",
+   "valence": 0.65,
+   "arousal": 0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "peaceful",
+   "label": "Peaceful",
+   "family": "love",
+   "parent": null,
+   "valence": 0.7,
+   "arousal": -0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "peaceful"
+  },
+  {
+   "id": "relieved",
+   "label": "Relieved",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.6,
+   "arousal": -0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "relieved"
+  },
+  {
+   "id": "calm",
+   "label": "Calm",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.55,
+   "arousal": -0.7,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "calm"
+  },
+  {
+   "id": "relaxed",
+   "label": "Relaxed",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.65,
+   "arousal": -0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "tender",
+   "label": "Tender",
+   "family": "love",
+   "parent": null,
+   "valence": 0.7,
+   "arousal": -0.2,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "compassionate",
+   "label": "Compassionate",
+   "family": "love",
+   "parent": "tender",
+   "valence": 0.6,
+   "arousal": 0.0,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "caring",
+   "label": "Caring",
+   "family": "love",
+   "parent": "tender",
+   "valence": 0.7,
+   "arousal": -0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "desire",
+   "label": "Desire",
+   "family": "love",
+   "parent": null,
+   "valence": 0.45,
+   "arousal": 0.7,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "infatuated",
+   "label": "Infatuated",
+   "family": "love",
+   "parent": "desire",
+   "valence": 0.55,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "passionate",
+   "label": "Passionate",
+   "family": "love",
+   "parent": "desire",
+   "valence": 0.65,
+   "arousal": 0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "passionate"
+  },
+  {
+   "id": "longing",
+   "label": "Longing",
+   "family": "love",
+   "parent": null,
+   "valence": 0.05,
+   "arousal": 0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "attracted",
+   "label": "Attracted",
+   "family": "love",
+   "parent": "longing",
+   "valence": 0.55,
+   "arousal": 0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "sentimental",
+   "label": "Sentimental",
+   "family": "love",
+   "parent": "longing",
+   "valence": 0.3,
+   "arousal": -0.25,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "affectionate",
+   "label": "Affectionate",
+   "family": "love",
+   "parent": null,
+   "valence": 0.8,
+   "arousal": 0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "fond",
+   "label": "Fond",
+   "family": "love",
+   "parent": "affectionate",
+   "valence": 0.75,
+   "arousal": -0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "romantic",
+   "label": "Romantic",
+   "family": "love",
+   "parent": "affectionate",
+   "valence": 0.75,
+   "arousal": 0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "tired",
+   "label": "Tired",
+   "family": "flat",
+   "parent": null,
+   "valence": -0.3,
+   "arousal": -0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "sleepy",
+   "label": "Sleepy",
+   "family": "flat",
+   "parent": "tired",
+   "valence": -0.1,
+   "arousal": -0.9,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "drained",
+   "label": "Drained",
+   "family": "flat",
+   "parent": "tired",
+   "valence": -0.5,
+   "arousal": -0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "drained"
+  },
+  {
+   "id": "bored",
+   "label": "Bored",
+   "family": "flat",
+   "parent": null,
+   "valence": -0.4,
+   "arousal": -0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "listless",
+   "label": "Listless",
+   "family": "flat",
+   "parent": "bored",
+   "valence": -0.4,
+   "arousal": -0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "restless",
+   "label": "Restless",
+   "family": "flat",
+   "parent": "bored",
+   "valence": -0.4,
+   "arousal": 0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "numb",
+   "label": "Numb",
+   "family": "flat",
+   "parent": null,
+   "valence": -0.45,
+   "arousal": -0.7,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "empty",
+   "label": "Empty",
+   "family": "flat",
+   "parent": "numb",
+   "valence": -0.65,
+   "arousal": -0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "detached",
+   "label": "Detached",
+   "family": "flat",
+   "parent": "numb",
+   "valence": -0.4,
+   "arousal": -0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "meh",
+   "label": "Meh",
+   "family": "flat",
+   "parent": null,
+   "valence": -0.15,
+   "arousal": -0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "indifferent",
+   "label": "Indifferent",
+   "family": "flat",
+   "parent": "meh",
+   "valence": -0.15,
+   "arousal": -0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "indifferent"
+  },
+  {
+   "id": "unmotivated",
+   "label": "Unmotivated",
+   "family": "flat",
+   "parent": "meh",
+   "valence": -0.35,
+   "arousal": -0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "suffering",
+   "label": "Suffering",
+   "family": "sadness",
+   "parent": null,
+   "valence": -0.85,
+   "arousal": 0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "agonised",
+   "label": "Agonised",
+   "family": "sadness",
+   "parent": "suffering",
+   "valence": -0.9,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "hurt",
+   "label": "Hurt",
+   "family": "sadness",
+   "parent": "suffering",
+   "valence": -0.75,
+   "arousal": 0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "sad",
+   "label": "Sad",
+   "family": "sadness",
+   "parent": null,
+   "valence": -0.75,
+   "arousal": -0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "sad"
+  },
+  {
+   "id": "depressed",
+   "label": "Depressed",
+   "family": "sadness",
+   "parent": "sad",
+   "valence": -0.85,
+   "arousal": -0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "sorrowful",
+   "label": "Sorrowful",
+   "family": "sadness",
+   "parent": "sad",
+   "valence": -0.75,
+   "arousal": -0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "disappointed",
+   "label": "Disappointed",
+   "family": "sadness",
+   "parent": null,
+   "valence": -0.6,
+   "arousal": -0.2,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "disappointed"
+  },
+  {
+   "id": "dismayed",
+   "label": "Dismayed",
+   "family": "sadness",
+   "parent": "disappointed",
+   "valence": -0.6,
+   "arousal": 0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "displeased",
+   "label": "Displeased",
+   "family": "sadness",
+   "parent": "disappointed",
+   "valence": -0.55,
+   "arousal": 0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "ashamed",
+   "label": "Ashamed",
+   "family": "sadness",
+   "parent": null,
+   "valence": -0.75,
+   "arousal": -0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "ashamed"
+  },
+  {
+   "id": "regretful",
+   "label": "Regretful",
+   "family": "sadness",
+   "parent": "ashamed",
+   "valence": -0.6,
+   "arousal": -0.2,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "guilty",
+   "label": "Guilty",
+   "family": "sadness",
+   "parent": "ashamed",
+   "valence": -0.7,
+   "arousal": 0.05,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "guilty"
+  },
+  {
+   "id": "neglected",
+   "label": "Neglected",
+   "family": "sadness",
+   "parent": null,
+   "valence": -0.65,
+   "arousal": -0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "isolated",
+   "label": "Isolated",
+   "family": "sadness",
+   "parent": "neglected",
+   "valence": -0.65,
+   "arousal": -0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "lonely",
+   "label": "Lonely",
+   "family": "sadness",
+   "parent": "neglected",
+   "valence": -0.7,
+   "arousal": -0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "lonely"
+  },
+  {
+   "id": "despairing",
+   "label": "Despairing",
+   "family": "sadness",
+   "parent": null,
+   "valence": -0.9,
+   "arousal": -0.2,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "grieving",
+   "label": "Grieving",
+   "family": "sadness",
+   "parent": "despairing",
+   "valence": -0.85,
+   "arousal": -0.25,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "powerless",
+   "label": "Powerless",
+   "family": "sadness",
+   "parent": "despairing",
+   "valence": -0.75,
+   "arousal": -0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "scared",
+   "label": "Scared",
+   "family": "fear",
+   "parent": null,
+   "valence": -0.7,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "scared"
+  },
+  {
+   "id": "helpless",
+   "label": "Helpless",
+   "family": "fear",
+   "parent": "scared",
+   "valence": -0.75,
+   "arousal": 0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "frightened",
+   "label": "Frightened",
+   "family": "fear",
+   "parent": "scared",
+   "valence": -0.7,
+   "arousal": 0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "terrified",
+   "label": "Terrified",
+   "family": "fear",
+   "parent": null,
+   "valence": -0.85,
+   "arousal": 0.95,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "hysterical",
+   "label": "Hysterical",
+   "family": "fear",
+   "parent": "terrified",
+   "valence": -0.65,
+   "arousal": 0.95,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "panicked",
+   "label": "Panicked",
+   "family": "fear",
+   "parent": "terrified",
+   "valence": -0.8,
+   "arousal": 0.95,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "insecure",
+   "label": "Insecure",
+   "family": "fear",
+   "parent": null,
+   "valence": -0.55,
+   "arousal": 0.2,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "inferior",
+   "label": "Inferior",
+   "family": "fear",
+   "parent": "insecure",
+   "valence": -0.6,
+   "arousal": -0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "inadequate",
+   "label": "Inadequate",
+   "family": "fear",
+   "parent": "insecure",
+   "valence": -0.65,
+   "arousal": -0.1,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "nervous",
+   "label": "Nervous",
+   "family": "fear",
+   "parent": null,
+   "valence": -0.45,
+   "arousal": 0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "worried",
+   "label": "Worried",
+   "family": "fear",
+   "parent": "nervous",
+   "valence": -0.55,
+   "arousal": 0.45,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "worried"
+  },
+  {
+   "id": "anxious",
+   "label": "Anxious",
+   "family": "fear",
+   "parent": "nervous",
+   "valence": -0.6,
+   "arousal": 0.65,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "anxious"
+  },
+  {
+   "id": "stressed",
+   "label": "Stressed",
+   "family": "fear",
+   "parent": null,
+   "valence": -0.6,
+   "arousal": 0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "stressed"
+  },
+  {
+   "id": "overwhelmed",
+   "label": "Overwhelmed",
+   "family": "fear",
+   "parent": "stressed",
+   "valence": -0.7,
+   "arousal": 0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "overwhelmed"
+  },
+  {
+   "id": "pressured",
+   "label": "Pressured",
+   "family": "fear",
+   "parent": "stressed",
+   "valence": -0.5,
+   "arousal": 0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "horrified",
+   "label": "Horrified",
+   "family": "fear",
+   "parent": null,
+   "valence": -0.85,
+   "arousal": 0.8,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "mortified",
+   "label": "Mortified",
+   "family": "fear",
+   "parent": "horrified",
+   "valence": -0.75,
+   "arousal": 0.55,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "dread",
+   "label": "Dread",
+   "family": "fear",
+   "parent": "horrified",
+   "valence": -0.75,
+   "arousal": 0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "furious",
+   "label": "Furious",
+   "family": "anger",
+   "parent": null,
+   "valence": -0.85,
+   "arousal": 0.95,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "hateful",
+   "label": "Hateful",
+   "family": "anger",
+   "parent": "furious",
+   "valence": -0.85,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "hostile",
+   "label": "Hostile",
+   "family": "anger",
+   "parent": "furious",
+   "valence": -0.75,
+   "arousal": 0.75,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "exasperated",
+   "label": "Exasperated",
+   "family": "anger",
+   "parent": null,
+   "valence": -0.6,
+   "arousal": 0.6,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "agitated",
+   "label": "Agitated",
+   "family": "anger",
+   "parent": "exasperated",
+   "valence": -0.55,
+   "arousal": 0.7,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "frustrated",
+   "label": "Frustrated",
+   "family": "anger",
+   "parent": "exasperated",
+   "valence": -0.6,
+   "arousal": 0.5,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "frustrated"
+  },
+  {
+   "id": "irritable",
+   "label": "Irritable",
+   "family": "anger",
+   "parent": null,
+   "valence": -0.55,
+   "arousal": 0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "annoyed",
+   "label": "Annoyed",
+   "family": "anger",
+   "parent": "irritable",
+   "valence": -0.5,
+   "arousal": 0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "annoyed"
+  },
+  {
+   "id": "aggravated",
+   "label": "Aggravated",
+   "family": "anger",
+   "parent": "irritable",
+   "valence": -0.6,
+   "arousal": 0.5,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "envious",
+   "label": "Envious",
+   "family": "anger",
+   "parent": null,
+   "valence": -0.55,
+   "arousal": 0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "resentful",
+   "label": "Resentful",
+   "family": "anger",
+   "parent": "envious",
+   "valence": -0.65,
+   "arousal": 0.35,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "jealous",
+   "label": "Jealous",
+   "family": "anger",
+   "parent": "envious",
+   "valence": -0.65,
+   "arousal": 0.5,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "jealous"
+  },
+  {
+   "id": "disgusted",
+   "label": "Disgusted",
+   "family": "anger",
+   "parent": null,
+   "valence": -0.75,
+   "arousal": 0.4,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)",
+   "hkStateOfMindLabel": "disgusted"
+  },
+  {
+   "id": "contemptuous",
+   "label": "Contemptuous",
+   "family": "anger",
+   "parent": "disgusted",
+   "valence": -0.65,
+   "arousal": 0.3,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "revolted",
+   "label": "Revolted",
+   "family": "anger",
+   "parent": "disgusted",
+   "valence": -0.8,
+   "arousal": 0.5,
+   "source": "penchant-v1 hand-set (Claude estimate, kept)"
+  },
+  {
+   "id": "surprised",
+   "label": "Surprised",
+   "family": "surprise",
+   "parent": null,
+   "valence": 0.1,
+   "arousal": 0.65,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "surprised"
+  },
+  {
+   "id": "curious",
+   "label": "Curious",
+   "family": "surprise",
+   "parent": "moved",
+   "valence": 0.45,
+   "arousal": 0.45,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "intrigued",
+   "label": "Intrigued",
+   "family": "surprise",
+   "parent": "moved",
+   "valence": 0.5,
+   "arousal": 0.5,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "disoriented",
+   "label": "Disoriented",
+   "family": "surprise",
+   "parent": "confused",
+   "valence": -0.4,
+   "arousal": 0.2,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "joyful",
+   "label": "Joyful",
+   "family": "joy",
+   "parent": "happy",
+   "valence": 0.9,
+   "arousal": 0.55,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "joyful"
+  },
+  {
+   "id": "grateful",
+   "label": "Grateful",
+   "family": "joy",
+   "parent": "content",
+   "valence": 0.8,
+   "arousal": 0.05,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "grateful"
+  },
+  {
+   "id": "playful",
+   "label": "Playful",
+   "family": "joy",
+   "parent": "cheerful",
+   "valence": 0.75,
+   "arousal": 0.6,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "energised",
+   "label": "Energised",
+   "family": "joy",
+   "parent": "enthusiastic",
+   "valence": 0.7,
+   "arousal": 0.8,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "inspired",
+   "label": "Inspired",
+   "family": "joy",
+   "parent": "enthusiastic",
+   "valence": 0.75,
+   "arousal": 0.6,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "motivated",
+   "label": "Motivated",
+   "family": "joy",
+   "parent": "optimistic",
+   "valence": 0.6,
+   "arousal": 0.55,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "brave",
+   "label": "Brave",
+   "family": "joy",
+   "parent": "proud",
+   "valence": 0.55,
+   "arousal": 0.55,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "brave"
+  },
+  {
+   "id": "accomplished",
+   "label": "Accomplished",
+   "family": "joy",
+   "parent": "proud",
+   "valence": 0.75,
+   "arousal": 0.3,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "free",
+   "label": "Free",
+   "family": "joy",
+   "parent": "content",
+   "valence": 0.75,
+   "arousal": 0.25,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "loved",
+   "label": "Loved",
+   "family": "love",
+   "parent": "affectionate",
+   "valence": 0.85,
+   "arousal": 0.15,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "connected",
+   "label": "Connected",
+   "family": "love",
+   "parent": "affectionate",
+   "valence": 0.75,
+   "arousal": 0.1,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "trusting",
+   "label": "Trusting",
+   "family": "love",
+   "parent": "tender",
+   "valence": 0.6,
+   "arousal": -0.2,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "safe",
+   "label": "Safe",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.65,
+   "arousal": -0.5,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "cosy",
+   "label": "Cosy",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.7,
+   "arousal": -0.6,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "serene",
+   "label": "Serene",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.75,
+   "arousal": -0.75,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "rested",
+   "label": "Rested",
+   "family": "love",
+   "parent": "peaceful",
+   "valence": 0.6,
+   "arousal": -0.5,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "valued",
+   "label": "Valued",
+   "family": "love",
+   "parent": "affectionate",
+   "valence": 0.75,
+   "arousal": 0.1,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "accepted",
+   "label": "Accepted",
+   "family": "love",
+   "parent": "tender",
+   "valence": 0.65,
+   "arousal": -0.15,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "exhausted",
+   "label": "Exhausted",
+   "family": "flat",
+   "parent": "tired",
+   "valence": -0.55,
+   "arousal": -0.85,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "weary",
+   "label": "Weary",
+   "family": "flat",
+   "parent": "tired",
+   "valence": -0.45,
+   "arousal": -0.75,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "sluggish",
+   "label": "Sluggish",
+   "family": "flat",
+   "parent": "tired",
+   "valence": -0.35,
+   "arousal": -0.75,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "hungover",
+   "label": "Hungover",
+   "family": "flat",
+   "parent": "tired",
+   "valence": -0.6,
+   "arousal": -0.55,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "burnt_out",
+   "label": "Burnt out",
+   "family": "flat",
+   "parent": "numb",
+   "valence": -0.7,
+   "arousal": -0.7,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "apathetic",
+   "label": "Apathetic",
+   "family": "flat",
+   "parent": "meh",
+   "valence": -0.4,
+   "arousal": -0.7,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "foggy",
+   "label": "Foggy",
+   "family": "flat",
+   "parent": "meh",
+   "valence": -0.3,
+   "arousal": -0.6,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "withdrawn",
+   "label": "Withdrawn",
+   "family": "flat",
+   "parent": "numb",
+   "valence": -0.5,
+   "arousal": -0.6,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "hopeless",
+   "label": "Hopeless",
+   "family": "sadness",
+   "parent": "despairing",
+   "valence": -0.9,
+   "arousal": -0.5,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "hopeless"
+  },
+  {
+   "id": "discouraged",
+   "label": "Discouraged",
+   "family": "sadness",
+   "parent": "disappointed",
+   "valence": -0.6,
+   "arousal": -0.35,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "discouraged"
+  },
+  {
+   "id": "heartbroken",
+   "label": "Heartbroken",
+   "family": "sadness",
+   "parent": "hurt",
+   "valence": -0.9,
+   "arousal": 0.1,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "gloomy",
+   "label": "Gloomy",
+   "family": "sadness",
+   "parent": "sad",
+   "valence": -0.6,
+   "arousal": -0.5,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "rejected",
+   "label": "Rejected",
+   "family": "sadness",
+   "parent": "neglected",
+   "valence": -0.8,
+   "arousal": 0.0,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "left_out",
+   "label": "Left out",
+   "family": "sadness",
+   "parent": "neglected",
+   "valence": -0.6,
+   "arousal": -0.1,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "embarrassed",
+   "label": "Embarrassed",
+   "family": "sadness",
+   "parent": "ashamed",
+   "valence": -0.55,
+   "arousal": 0.45,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "embarrassed"
+  },
+  {
+   "id": "homesick",
+   "label": "Homesick",
+   "family": "sadness",
+   "parent": "sad",
+   "valence": -0.55,
+   "arousal": -0.3,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "tense",
+   "label": "Tense",
+   "family": "fear",
+   "parent": "stressed",
+   "valence": -0.5,
+   "arousal": 0.6,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "on_edge",
+   "label": "On edge",
+   "family": "fear",
+   "parent": "nervous",
+   "valence": -0.55,
+   "arousal": 0.7,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "uneasy",
+   "label": "Uneasy",
+   "family": "fear",
+   "parent": "nervous",
+   "valence": -0.45,
+   "arousal": 0.35,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "vulnerable",
+   "label": "Vulnerable",
+   "family": "fear",
+   "parent": "insecure",
+   "valence": -0.5,
+   "arousal": 0.2,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "self_conscious",
+   "label": "Self-conscious",
+   "family": "fear",
+   "parent": "insecure",
+   "valence": -0.45,
+   "arousal": 0.35,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "jittery",
+   "label": "Jittery",
+   "family": "fear",
+   "parent": "nervous",
+   "valence": -0.35,
+   "arousal": 0.8,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "wired",
+   "label": "Wired",
+   "family": "fear",
+   "parent": "stressed",
+   "valence": -0.2,
+   "arousal": 0.9,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "threatened",
+   "label": "Threatened",
+   "family": "fear",
+   "parent": "scared",
+   "valence": -0.75,
+   "arousal": 0.75,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "angry",
+   "label": "Angry",
+   "family": "anger",
+   "parent": "furious",
+   "valence": -0.75,
+   "arousal": 0.8,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "angry"
+  },
+  {
+   "id": "irritated",
+   "label": "Irritated",
+   "family": "anger",
+   "parent": "irritable",
+   "valence": -0.5,
+   "arousal": 0.45,
+   "source": "Claude estimate (new in v2)",
+   "new": true,
+   "hkStateOfMindLabel": "irritated"
+  },
+  {
+   "id": "impatient",
+   "label": "Impatient",
+   "family": "anger",
+   "parent": "irritable",
+   "valence": -0.4,
+   "arousal": 0.55,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "fed_up",
+   "label": "Fed up",
+   "family": "anger",
+   "parent": "exasperated",
+   "valence": -0.6,
+   "arousal": 0.35,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "bitter",
+   "label": "Bitter",
+   "family": "anger",
+   "parent": "envious",
+   "valence": -0.65,
+   "arousal": 0.2,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "betrayed",
+   "label": "Betrayed",
+   "family": "anger",
+   "parent": "hostile",
+   "valence": -0.8,
+   "arousal": 0.55,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "defensive",
+   "label": "Defensive",
+   "family": "anger",
+   "parent": "irritable",
+   "valence": -0.45,
+   "arousal": 0.5,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  },
+  {
+   "id": "offended",
+   "label": "Offended",
+   "family": "anger",
+   "parent": "exasperated",
+   "valence": -0.6,
+   "arousal": 0.45,
+   "source": "Claude estimate (new in v2)",
+   "new": true
+  }
+ ],
+ "entryFeelingTags": {
+  "about": "The habit entry sheet's existing Feeling tags, read as vocabulary words so old entries and new logs share one list. A family-only target is written family:<id>.",
+  "map": {
+   "stressed": "stressed",
+   "bored": "bored",
+   "low": "sad",
+   "anxious": "anxious",
+   "lonely": "lonely",
+   "happy": "happy",
+   "restless": "restless",
+   "angry": "family:anger",
+   "frustrated": "frustrated",
+   "overwhelmed": "overwhelmed",
+   "sad": "sad",
+   "grieving": "grieving",
+   "guilty": "guilty",
+   "embarrassed": "mortified",
+   "jealous": "jealous",
+   "numb": "numb",
+   "irritable": "irritable",
+   "hopeless": "despairing",
+   "excited": "excited",
+   "relieved": "relieved",
+   "proud": "proud",
+   "content": "content",
+   "nostalgic": "sentimental"
+  }
+ }
+}

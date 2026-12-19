@@ -82,6 +82,10 @@ actor MemoryJournal: Journal {
         stored(.dayNotes, id).map { DayNote(id: id, document: $0, opened: opened($0, .dayNotes)) }
     }
 
+    func record(_ c: StoreCollection, id: String) async throws -> SealedRecord? {
+        stored(c, id).map { SealedRecord(c, document: $0, sealer: sealer) }
+    }
+
     func tick(_ seconds: TimeInterval) { now = now.addingTimeInterval(seconds) }
 
     // MARK: Seeding, through the store's own writes
