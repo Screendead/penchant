@@ -7,5 +7,5 @@ extension CoachCaps {
     /// `training`, `food`, `training.plan`, `training.progress`, `training.settings`, `training.about`,
     /// `training.setup`, `session.player`, `food.day`, `foods`, `food.goals`, `food.answers`, `log.meal`,
     /// `settings.screenTime`, `screenTime.setup`.
-    public static let switchRoutes: [String] = ["log.meal"]
+    public static let switchRoutes: [String] = ["log.meal", "training.progress"]
 }
