@@ -4,10 +4,25 @@ import SwiftUI
 enum WorkingRenders {
     @MainActor static var cases: [RenderCase] {
         [
+            RenderCase("working-routing") { journal in
+                Threaded(
+                    [.person("am I drinking more than last month?")],
+                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing])
+                ) { Shell() }
+            },
             RenderCase("working-counting") { journal in
                 Threaded(
                     [.person("am I drinking more than last month?")],
-                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .counting])
+                    working: WorkingTurn(
+                        messageID: "", startedAt: journal.clock().addingTimeInterval(-14), stages: [.routing, .counting])
+                ) { Shell() }
+            },
+            RenderCase("working-prose") { journal in
+                Threaded(
+                    [.person("I keep skipping leg day, help")],
+                    working: WorkingTurn(
+                        messageID: "", startedAt: journal.clock().addingTimeInterval(-6), stages: [.routing, .writing],
+                        prose: "Move legs to Monday, when you")
                 ) { Shell() }
             },
             RenderCase("working-waiting") { journal in
@@ -15,6 +30,11 @@ enum WorkingRenders {
             },
             RenderCase("working-failed") { _ in
                 Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.failed(.timeout, messageID: "")))]) { Shell() }
+            },
+            RenderCase("working-failed-update") { _ in
+                Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.failed(.needsUpdate, messageID: "")))]) {
+                    Shell()
+                }
             },
             RenderCase("working-verify") { _ in
                 Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.verify))]) { Shell() }
