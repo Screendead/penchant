@@ -24,6 +24,7 @@ struct DayHeader: View {
                 .buttonStyle(.plain)
                 // Not disabled on today: a disabled button greys the date.
                 .allowsHitTesting(!isToday)
+                .accessibilityIdentifier("today.date")
                 .accessibilityHint(isToday ? "" : "Back to today")
                 arrow("chevron.right", says: "Day after") { showDay(journal, by: 1, look: look) }
                     .opacity(isToday ? 0 : 1)

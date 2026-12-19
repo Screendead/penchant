@@ -37,6 +37,7 @@ struct EmailSignInScreen: View {
             primary: FlowAction("Continue", enabled: trimmed.contains("@")) { turn(to: 1) }
         ) {
             KitField("Email", text: $email)
+                .accessibilityIdentifier("signin.email")
                 .textContentType(.username)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
@@ -55,6 +56,7 @@ struct EmailSignInScreen: View {
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 KitField("Password", text: $password, kind: .password)
+                    .accessibilityIdentifier("signin.password")
                     .submitLabel(.go)
                     .focused($focused)
                     .onSubmit { if !password.isEmpty { submit(create: false) } }

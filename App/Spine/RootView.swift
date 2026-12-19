@@ -70,6 +70,7 @@ struct AppBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isSelected)
+            .accessibilityIdentifier("bar.today")
             Spacer()
             LogButton { navigator.start(.log(day: journal.day)) }
         }
