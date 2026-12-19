@@ -59,3 +59,36 @@ static float termHash(float2 p) {
     lightA = clamp(lightA, 0.0, 1.0);
     return half4(half3(light), half(lightA + dark * (1.0 - lightA)));
 }
+
+// Terminal's press tear and colour guns on the real control (keep-themes.md 4.8). Bands 2 + hash x 0.3h tall are
+// thrown sideways by up to 36 x amount pt, 45% of them inverted; red and blue are pulled 3 x amount pt apart and
+// added back. `amount` 0 returns the control untouched. Keep throws inside the call site's maxSampleOffset.
+[[ stitchable ]] half4 termTear(float2 position, SwiftUI::Layer layer, float2 size, float amount, float seed) {
+    if (amount <= 0.0) { return layer.sample(position); }
+    float y = 0.0;
+    float dx = 0.0;
+    bool invert = false;
+    for (int k = 0; k < 32; k++) {
+        float h = termHash(float2(float(k), seed));
+        float band = 2.0 + h * 0.3 * size.y;
+        if (position.y < y + band) {
+            float torn = termHash(float2(float(k) + 17.0, seed));
+            if (torn > 0.4) {
+                dx = (termHash(float2(float(k) + 31.0, seed)) - 0.5) * 2.0 * 36.0 * amount;
+                invert = termHash(float2(float(k) + 47.0, seed)) < 0.45;
+            }
+            break;
+        }
+        y += band;
+    }
+    float2 p = position - float2(dx, 0.0);
+    half4 c = layer.sample(p);
+    float gun = 3.0 * amount;
+    half4 r = layer.sample(p + float2(gun, 0.0));
+    half4 b = layer.sample(p - float2(gun, 0.0));
+    half g = half(0.55 * amount);
+    half3 rgb = c.rgb + half3(r.r, 0.0, 0.0) * g + half3(0.0, 0.0, b.b) * g;
+    half a = max(c.a, max(r.a, b.a) * g);
+    if (invert) { rgb = a - min(rgb, a); }
+    return half4(min(rgb, a), a);
+}

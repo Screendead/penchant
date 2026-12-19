@@ -3,16 +3,51 @@ import SwiftUI
 
 /// Terminal in the app: the glyph rain behind, the glass over, and the chrome, dial face, moments and transcript
 /// `themes-and-design.md` section 7 lists. Chrome and transcript are the still skin's, so widgets and the Watch match.
-struct TerminalSkin: Skin {
+struct TerminalSkin: Skin, TranscriptMarks {
     private let still = TerminalStill()
 
-    var ambientRates: AmbientRates { AmbientRates(backdrop: 15, veil: 15, dial: 15) }
+    /// Chrome at 4 fps so the cursor's half-second blink lands within a quarter second.
+    var ambientRates: AmbientRates { AmbientRates(backdrop: 15, veil: 15, dial: 15, chrome: 4) }
 
     func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? {
-        still.chrome(part, pressed: pressed, look: look, t: t)
+        let steady = look.reduceMotion || look.dimFlashingLights
+        return TerminalArt.chrome(part, pressed: pressed, cursor: steady || TerminalArt.cursorOn(t))
     }
 
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { still.transcript(role) }
+
+    func spinner(look: Look) -> (frames: [String], ms: Int) { still.spinner(look: look) }
+
+    func statusTag(_ status: TranscriptStatus, look: Look) -> (text: String, color: Color)? {
+        still.statusTag(status, look: look)
+    }
+
+    func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { still.headingGlow(style, look: look) }
+
+    func chartLook(look: Look) -> ChartLook { still.chartLook(look: look) }
+
+    func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval { TermPress.kind(part) == .none ? 0 : TermPress.span }
+
+    func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView? {
+        let kind = TermPress.kind(part)
+        guard kind != .none, phase.sinceDown < TermPress.span + 2 else { return nil }
+        return AnyView(TermPressLayer(kind: kind, phase: phase, calm: look.dimFlashingLights))
+    }
+
+    func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView {
+        guard TermPress.kind(part) == .control else { return content }
+        let amount = look.dimFlashingLights ? 0 : TermPress.tear(phase)
+        let seed = floor(phase.sinceDown.isFinite ? phase.sinceDown * 30 : 0)
+        let jump = ((TermROM.hash(seed, 13) - 0.5) * 6 * amount).rounded()
+        return AnyView(
+            content
+                .visualEffect { view, geo in
+                    view.layerEffect(
+                        ShaderLibrary.termTear(.float2(geo.size), .float(amount), .float(seed)),
+                        maxSampleOffset: CGSize(width: 40, height: 0), isEnabled: amount > 0)
+                }
+                .offset(x: jump))
+    }
 
     func backdrop(look: Look, t: TimeInterval) -> AnyView? {
         AnyView(GlyphRain(t: t, opacity: look.reduceMotion ? 0.7 : 1))
@@ -40,6 +75,122 @@ struct TerminalSkin: Skin {
         case .themeChosen: AnyView(TermPowerOn(progress: progress))
         case .entrySaved: AnyView(TermCommitted(progress: progress))
         }
+    }
+}
+
+// MARK: Press
+
+enum TermPress {
+    enum Kind { case none, control, small, pane }
+
+    /// Covers the longest particle life after a quick tap.
+    static let span: TimeInterval = 0.9
+
+    static func kind(_ part: SkinPart) -> Kind {
+        switch part {
+        case .primaryButton, .quietButton, .logButton: .control
+        case .roundButton, .chip: .small
+        case .choiceRow, .linkRow, .stepper, .undoBar: .pane
+        case .field, .bar: .none
+        }
+    }
+
+    /// The tear's strength by 60 fps frame since the press: full on 3-6, 0.45 on odd 7-10, 0.3 on 12-13, 0.15 on 16.
+    static func tear(_ phase: SkinPressPhase) -> Double {
+        guard phase.sinceDown.isFinite else { return 0 }
+        let frame = Int(phase.sinceDown * 60)
+        switch frame {
+        case 3...6: return 1
+        case 7...10: return frame % 2 == 1 ? 0.45 : 0
+        case 12, 13: return 0.3
+        case 16: return 0.15
+        default: return 0
+        }
+    }
+}
+
+/// What plays over a pressed part: glyph particles thrown off its edge and, on panes and rows, the refresh scan.
+/// `calm` (Dim Flashing Lights) keeps the particles lit to the end of their fade and holds each glyph.
+private struct TermPressLayer: View {
+    let kind: TermPress.Kind
+    let phase: SkinPressPhase
+    let calm: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let t = phase.sinceDown
+            guard t.isFinite else { return }
+            if kind == .pane { scan(&context, size, t) }
+            particles(&context, size, t)
+        }
+    }
+
+    private func scan(_ context: inout GraphicsContext, _ size: CGSize, _ t: TimeInterval) {
+        let span = 0.22
+        guard t < span else { return }
+        let u = t / span
+        let ease = u * u
+        let strength = calm ? 0.5 : 1.0
+        let frame = CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)
+        context.stroke(Path(frame), with: .color(TermInk.hot.color.opacity(0.7 * strength * (1 - u))), lineWidth: 1.5)
+        let y = size.height * ease
+        context.fill(
+            Path(CGRect(x: 0, y: max(0, y - 12), width: size.width, height: min(12, y))),
+            with: .color(TermInk.phosphor.color.opacity(0.12 * strength)))
+        context.fill(Path(CGRect(x: 0, y: y - 1, width: size.width, height: 2)), with: .color(TermInk.hot.color.opacity(0.6 * strength)))
+    }
+
+    private func particles(_ context: inout GraphicsContext, _ size: CGSize, _ t: TimeInterval) {
+        let count: Int
+        switch kind {
+        case .small: count = 8
+        case .pane: count = 12
+        default: count = min(36, max(14, Int(2 * (size.width + size.height) / 12)))
+        }
+        let frame = Int(t * 60)
+        for k in 0..<count {
+            let h = { (salt: Double) in TermROM.hash(Double(k), salt) }
+            let life = 0.4 + 0.55 * h(1)
+            guard t < life else { continue }
+            let u = t / life
+            if !calm, u > 0.55, TermROM.hash(Double(k * 61 + frame), 2) < 0.35 { continue }
+            let along = h(3) * 2 * (size.width + size.height)
+            let (start, normal) = Self.edge(along, size)
+            let spread = (h(4) - 0.5) * 1.4
+            let angle = atan2(normal.y, normal.x) + spread
+            let speed = (h(5) < 0.3 ? 60 : 110 + 300 * h(6))
+            let drag = 3.4
+            let travel = speed / drag * (1 - exp(-drag * t))
+            let p = CGPoint(
+                x: start.x + cos(angle) * travel,
+                y: start.y + sin(angle) * travel + 45 * t * t)
+            let every = 4 + Int(h(7) * 4)
+            let turn = calm ? 0 : frame / every
+            let glyph = Self.glyph(TermROM.hash(Double(k * 13 + turn), 8))
+            let side = 8 + 6 * h(9)
+            let dot = side / 7
+            let ink = t < 0.08 ? TermInk.hot.color : TermInk.phosphor.color.opacity(pow(1 - u, 1.2))
+            context.fill(
+                glyph.applying(CGAffineTransform(a: dot, b: 0, c: 0, d: dot, tx: p.x - 2.5 * dot, ty: p.y - 3.5 * dot)),
+                with: .color(ink))
+        }
+    }
+
+    /// A point `along` the perimeter, clockwise from the top left, and the outward normal there.
+    private static func edge(_ along: Double, _ size: CGSize) -> (CGPoint, CGPoint) {
+        let w = size.width
+        let h = size.height
+        if along < w { return (CGPoint(x: along, y: 0), CGPoint(x: 0, y: -1)) }
+        if along < w + h { return (CGPoint(x: w, y: along - w), CGPoint(x: 1, y: 0)) }
+        if along < 2 * w + h { return (CGPoint(x: 2 * w + h - along, y: h), CGPoint(x: 0, y: 1)) }
+        return (CGPoint(x: 0, y: 2 * (w + h) - along), CGPoint(x: -1, y: 0))
+    }
+
+    /// 45% binary, 25% hex, 30% katakana.
+    private static func glyph(_ pick: Double) -> Path {
+        if pick < 0.45 { return TermROM.hex[pick < 0.225 ? 0 : 1] }
+        if pick < 0.7 { return TermROM.hex[min(15, Int((pick - 0.45) / 0.25 * 16))] }
+        return TermROM.kata[min(TermROM.kata.count - 1, Int((pick - 0.7) / 0.3 * Double(TermROM.kata.count)))]
     }
 }
 
