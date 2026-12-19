@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// What a feature asks Health for, each asked beside the feature that needs it, never at launch.
-enum HealthTopic: String, CaseIterable, Sendable {
+enum HealthTopic: String, CaseIterable, Codable, Sendable {
     case sleep, heart, activity, workouts, body, mindful, stateOfMind, cycle
 }
 
@@ -14,16 +14,37 @@ struct BodyMassReading: Equatable, Sendable {
     let at: Date
 }
 
+/// The signed-in journal's files for Health: which topics were asked, and the daily values. Both sit under the
+/// directory sign-out deletes, so another account on this phone is asked again. Nil files (renders, no key yet)
+/// read as never asked.
+struct HealthFiles: Sendable {
+    let uid: String
+    let asked: SealedDeviceFile?
+    let daily: SealedDeviceFile?
+}
+
+extension JournalModel {
+    var healthFiles: HealthFiles {
+        HealthFiles(uid: uid, asked: deviceFile("health-asked"), daily: deviceFile("health-daily"))
+    }
+}
+
+/// Each day's values by metric id (`inputs-inventory.md` section 7), keyed by local day `yyyy-MM-dd`. Sleep is
+/// filed under the day the night ends; onset and end are minutes from that day's midnight.
+struct HealthDaily: Codable, Equatable, Sendable {
+    var days: [String: [String: Double]] = [:]
+}
+
 /// Apple Health behind one seam: `HealthSource` in `App/Health` is the only code that imports HealthKit. Nothing
 /// read leaves the device.
 protocol HealthReading: Sendable {
-    func access(_ topic: HealthTopic) async -> HealthAccess
+    func access(_ topic: HealthTopic, in files: HealthFiles) async -> HealthAccess
     /// Shows the system's sheet for `topic`'s types. True once it was answered.
-    func connect(_ topic: HealthTopic) async -> Bool
-    /// The newest body mass Health holds, for the Weight page.
-    func latestBodyMass() async -> BodyMassReading?
+    func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool
+    /// The newest body mass Health holds, for the Weight page; nil unless body was connected.
+    func latestBodyMass(in files: HealthFiles) async -> BodyMassReading?
     /// Brings the sealed `health-daily` device file up to date for every connected topic.
-    func refresh() async
+    func refresh(_ files: HealthFiles) async
 }
 
 /// Answers as if every topic in `connected` had been asked.
@@ -36,13 +57,15 @@ actor PreviewHealth: HealthReading {
         self.bodyMass = bodyMass
     }
 
-    func access(_ topic: HealthTopic) -> HealthAccess { connected.contains(topic) ? .connected : .notAsked }
-    func connect(_ topic: HealthTopic) -> Bool {
+    func access(_ topic: HealthTopic, in files: HealthFiles) -> HealthAccess {
+        connected.contains(topic) ? .connected : .notAsked
+    }
+    func connect(_ topic: HealthTopic, in files: HealthFiles) -> Bool {
         connected.insert(topic)
         return true
     }
-    func latestBodyMass() -> BodyMassReading? { connected.contains(.body) ? bodyMass : nil }
-    func refresh() {}
+    func latestBodyMass(in files: HealthFiles) -> BodyMassReading? { connected.contains(.body) ? bodyMass : nil }
+    func refresh(_ files: HealthFiles) {}
 }
 
 extension EnvironmentValues {

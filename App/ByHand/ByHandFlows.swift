@@ -175,6 +175,10 @@ struct WeightFlow: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
+    @Environment(\.health) private var health
+    /// Health's access for body mass when the page opened: the card stays only for someone not yet asked.
+    @State private var healthAtOpen: HealthAccess?
+    @State private var fromHealth: BodyMassReading?
 
     /// `start` opens on the tape page, for renders.
     init(start: Step = .weight) { _step = State(initialValue: start) }
@@ -183,10 +187,16 @@ struct WeightFlow: View {
     private var perKg: Double { units == .pounds ? 1 / 0.45359237 : 1 }
     private var unitWord: String { units == .pounds ? "lb" : "kg" }
     private var last: WeighIn? { journal.weighIns.map(\.weighIn).max { $0.atMs < $1.atMs } }
-    /// The last weight in the person's units to one decimal, else a plain starting figure.
+    /// Health's body mass when it is newer than the last weigh-in.
+    private var healthNewer: BodyMassReading? {
+        guard let fromHealth else { return nil }
+        guard let last else { return fromHealth }
+        return fromHealth.at.timeIntervalSince1970 * 1000 > Double(last.atMs) ? fromHealth : nil
+    }
+    /// The newest weight, Health's or the journal's, in the person's units to one decimal, else a plain figure.
     private var start: Double {
-        guard let last else { return units == .pounds ? 160 : 75 }
-        return (last.kg * perKg * 10).rounded() / 10
+        guard let kg = healthNewer?.kg ?? last?.kg else { return units == .pounds ? 160 : 75 }
+        return (kg * perKg * 10).rounded() / 10
     }
     private var shown: Double { value ?? start }
     private var words: String { "\(journal.number(shown)) \(unitWord)" }
@@ -212,13 +222,29 @@ struct WeightFlow: View {
                     value: Binding(get: { shown }, set: { value = ($0 * 10).rounded() / 10 }), unit: unitWord,
                     in: (20 * perKg).rounded(.up)...(400 * perKg).rounded(.down), step: 0.1,
                     text: { journal.number($0) })
-                if let last {
+                if let reading = healthNewer {
+                    Text("Apple Health: \(journal.weightWords(kg: reading.kg, units: units)), \(dayWords(reading.at))")
+                        .type(TypeScale.body, .muted).multilineTextAlignment(.center)
+                } else if let last {
                     Text("Last: \(journal.weightWords(kg: last.kg, units: units)), \(lastDay(last))")
                         .type(TypeScale.body, .muted).multilineTextAlignment(.center)
+                }
+                if healthAtOpen == .notAsked {
+                    HealthConnectCard(topic: .body) { Task { await readHealth() } }
                 }
             }
             .frame(maxWidth: .infinity)
         }
+        .task {
+            let files = journal.healthFiles
+            healthAtOpen = await health.access(.body, in: files)
+            await readHealth()
+            await health.refresh(files)
+        }
+    }
+
+    private func readHealth() async {
+        fromHealth = await health.latestBodyMass(in: journal.healthFiles)
     }
 
     private var tapePage: some View {
@@ -256,8 +282,10 @@ struct WeightFlow: View {
         }
     }
 
-    private func lastDay(_ w: WeighIn) -> String {
-        let day = journal.days.day(containing: Date(timeIntervalSince1970: Double(w.atMs) / 1000))
+    private func lastDay(_ w: WeighIn) -> String { dayWords(Date(timeIntervalSince1970: Double(w.atMs) / 1000)) }
+
+    private func dayWords(_ at: Date) -> String {
+        let day = journal.days.day(containing: at)
         if day == journal.today { return "today" }
         if day == journal.today.adding(days: -1) { return "yesterday" }
         return journal.dayWords(day)
