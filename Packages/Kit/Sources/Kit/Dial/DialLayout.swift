@@ -10,12 +10,15 @@ public struct DialBead: Identifiable, Hashable, Sendable {
     public let slot: Int
     /// Written on this phone, not yet on the server.
     public let pending: Bool
+    /// What VoiceOver reads for this bead alone: "Coffee, 1 cup, 07:12". Without one the dial reads as one summary.
+    public let label: String?
 
-    public init(id: String, minute: Int, slot: Int, pending: Bool = false) {
+    public init(id: String, minute: Int, slot: Int, pending: Bool = false, label: String? = nil) {
         self.id = id
         self.minute = minute
         self.slot = slot
         self.pending = pending
+        self.label = label
     }
 }
 

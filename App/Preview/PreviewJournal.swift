@@ -163,7 +163,8 @@ struct PreviewBackend: Backend {
 /// 10 December 2026, 09:12 in London, as the prototype.
 enum PreviewJournal {
     enum Seed: Sendable {
-        /// Coffee, Wine and Vape; five entries this morning and two glasses of wine last night.
+        /// Coffee, Wine and Vape; five entries this morning, two glasses of wine last night, and four vapes by 09:00
+        /// on each of the 8 Thursdays before.
         case threeHabits
         /// The same habits with nothing logged today.
         case emptyDay
@@ -179,11 +180,11 @@ enum PreviewJournal {
     /// A loaded journal. Changes made to it go through the same actions and Undo as the real one.
     @MainActor static func model(_ seed: Seed = .threeHabits) async -> JournalModel {
         let sealer = try! Sealer(key: Data(repeating: 7, count: 32))
-        let store = PreviewStore(sealer: sealer, start: now.addingTimeInterval(-30 * 86400))
+        let store = PreviewStore(sealer: sealer, start: now.addingTimeInterval(-60 * 86400))
         let runner = ActionRunner(journal: store, sealer: sealer)
         let ctx = ActionContext(person: uid, locale: locale, timeZone: timeZone, now: now, via: .sheet)
         if seed != .firstRun {
-            for (name, label, one) in [("Coffee", "cups", "cup"), ("Wine", "glasses", "glass"), ("Vape", "times", "time")] {
+            for (name, label, one) in [("Coffee", "cups", "cup"), ("Wine", "glasses", "glass"), ("Vape", "vapes", "vape")] {
                 let made = try? await runner.run(
                     HabitCreate.self, .init(name: name, unit: "item", unitLabel: label, unitSingular: one), ctx: ctx,
                     confirmed: true)
@@ -191,14 +192,26 @@ enum PreviewJournal {
             }
             let ids = Dictionary(
                 uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
-            var logs: [(String, Double, TimeInterval)] = [("Wine", 2, -12.2 * 3600)]
+            var logs: [(String, Double, Date)] = [("Wine", 2, now.addingTimeInterval(-12.2 * 3600))]
             if seed == .threeHabits {
-                logs += [("Coffee", 1, -120 * 60), ("Vape", 1, -96 * 60), ("Vape", 1, -66 * 60), ("Coffee", 1, -36 * 60),
-                    ("Vape", 1, -18 * 60)]
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = timeZone
+                // By wall clock, since October's Thursdays are in summer time.
+                for week in 1...8 {
+                    let thursday = calendar.date(byAdding: .day, value: -7 * week, to: now)!
+                    for minutes in [-112, -77, -42, -12] {
+                        logs.append(("Vape", 1, calendar.date(byAdding: .minute, value: minutes, to: thursday)!))
+                    }
+                }
+                let morning: [(String, Double, TimeInterval)] = [
+                    ("Coffee", 1, -120 * 60), ("Vape", 1, -96 * 60), ("Vape", 1, -66 * 60), ("Coffee", 1, -36 * 60),
+                    ("Vape", 1, -18 * 60),
+                ]
+                logs += morning.map { ($0.0, $0.1, now.addingTimeInterval($0.2)) }
             }
-            for (name, quantity, offset) in logs {
+            for (name, quantity, at) in logs {
                 let logged = try? await runner.run(
-                    EntryLog.self, .init(habitId: ids[name] ?? "", quantity: quantity, at: now.addingTimeInterval(offset)),
+                    EntryLog.self, .init(habitId: ids[name] ?? "", quantity: quantity, at: at),
                     ctx: ctx, confirmed: true)
                 assert(logged?.outcome == .applied, "preview seed: \(name) \(String(describing: logged))")
             }

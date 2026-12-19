@@ -54,7 +54,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
 
-    static let windowDays = 35
+    /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
+    static let windowDays = 57
 
     init(
         source: any JournalSource, clock: @escaping @Sendable () -> Date = Date.init, timeZone: TimeZone = .current,
@@ -140,9 +141,26 @@ struct Flash: Equatable {
         return entries(on: day).map {
             DialBead(
                 id: $0.id, minute: model.clockMinutes(of: $0.createdAt.date), slot: slot(of: $0.viceID),
-                pending: pending.contains($0.id))
+                pending: pending.contains($0.id), label: beadLabel($0))
         }
     }
+
+    /// "Coffee, 1 cup, 07:12".
+    private func beadLabel(_ entry: Entry) -> String? {
+        guard let habit = habit(entry.viceID) else { return nil }
+        return "\(habit.name), \(amountWords(amount(of: entry), of: habit)), \(timeWords(entry.createdAt.date))"
+    }
+
+    /// Today's status line: "3 vapes. Usually 4 by now."
+    var dayLine: String {
+        StatusLine.make(
+            habits: habits.map(NeedsHabit.init(habit:)),
+            days: JournalDays(dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:))),
+            sessionDoneToday: false, next: nil, now: clock())
+    }
+
+    /// Back to today, as the bar's Today does.
+    func showToday() { day = today }
 
     /// "3", "1.5": a count in the person's number format.
     func number(_ x: Double) -> String {
