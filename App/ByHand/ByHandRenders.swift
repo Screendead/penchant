@@ -5,11 +5,11 @@ enum ByHandRenders {
     @MainActor static var cases: [RenderCase] {
         [
             RenderCase("day-note") { journal in DayNoteFlow(day: journal.day) },
-            RenderCase("day-note-written", prepare: { journal in
-                let text = "Wedding in town. Left before the speeches, home by 11."
-                await journal.run(DayNoteSet.self, .init(day: journal.today.text, text: text))
-                journal.dismissOffer()
-            }) { journal in DayNoteFlow(day: journal.today) },
+            RenderCase("day-note-written", prepare: writeNote) { journal in DayNoteFlow(day: journal.today) },
+            RenderCase("day-note-tags") { journal in DayNoteFlow(day: journal.day, start: .tags) },
+            RenderCase("day-note-tags-picked", prepare: writeNote) { journal in
+                DayNoteFlow(day: journal.today, start: .tags)
+            },
             RenderCase("weight") { _ in WeightFlow() },
             RenderCase("weight-last", prepare: { journal in
                 let at = journal.clock().addingTimeInterval(-3 * 86_400)
@@ -24,5 +24,12 @@ enum ByHandRenders {
             RenderCase("workout-effort") { _ in WorkoutFlow(start: .effort, km: 5) },
             RenderCase("workout-confirm") { _ in WorkoutFlow(start: .confirm, km: 5, effort: 15) },
         ]
+    }
+
+    @MainActor private static func writeNote(_ journal: JournalModel) async {
+        let text = "Wedding in town. Left before the speeches, home by 11."
+        await journal.run(DayNoteSet.self, .init(day: journal.today.text, text: text, tags: ["With friends", "Out"]))
+        journal.dismissOffer()
+        try? await Task.sleep(for: .milliseconds(200))
     }
 }
