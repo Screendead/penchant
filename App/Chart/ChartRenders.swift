@@ -44,6 +44,39 @@ enum ChartRenders {
                         read: ReadLine(areas: [.habits])),
                 ]) { Shell() }
             },
+            RenderCase("chart-previous", prepare: seedDrinks) { journal in
+                let spec = ChartSpec(
+                    series: [.init(.habit, id: id("Wine", journal))], rangeDays: 28, span: nil, comparePrevious: true)
+                Threaded([
+                    .person("wine against the four weeks before"),
+                    .claude("", blocks: [.chart(spec)], read: ReadLine(areas: [.habits])),
+                ]) { Shell() }
+            },
+            RenderCase("chart-mood", prepare: seedLevels) { journal in
+                Threaded([
+                    .person("how has my mood been?"),
+                    .claude(
+                        "", blocks: [.chart(ChartSpec(series: [.init(.mood)], rangeDays: 28))],
+                        read: ReadLine(areas: [.mood])),
+                ]) { Shell() }
+            },
+            RenderCase("chart-weight-wine", prepare: { journal in
+                await seedDrinks(journal)
+                await seedLevels(journal)
+            }) { journal in
+                Threaded([
+                    .person("weight against wine"),
+                    .claude(
+                        "",
+                        blocks: [
+                            .chart(
+                                ChartSpec(
+                                    series: [.init(.weight)], rangeDays: 28,
+                                    compare: .init(.habit, id: id("Wine", journal))))
+                        ],
+                        read: ReadLine(areas: [.training, .habits])),
+                ]) { Shell() }
+            },
             RenderCase("chart-empty", seed: .noEntries) { journal in
                 Threaded([
                     .person("how much wine this month?"),
@@ -57,6 +90,27 @@ enum ChartRenders {
 
     @MainActor private static func id(_ name: String, _ journal: JournalModel) -> String? {
         journal.habits.first { $0.name == name }?.id
+    }
+
+    /// A mood most days and a weigh-in every few mornings over the last four weeks, weight drifting down.
+    @MainActor private static func seedLevels(_ journal: JournalModel) async {
+        let ctx = journal.context(via: .sheet)
+        let now = journal.clock()
+        let families = ["joy", "flat", "love", "sadness", "joy", "surprise", "fear"]
+        for back in 1...27 where back % 5 != 0 {
+            let at = now.addingTimeInterval(-Double(back) * 86400 - 2 * 3600)
+            _ = try? await journal.runner.run(
+                MoodNew.self, .init(family: families[back % 7], at: at), ctx: ctx, confirmed: true)
+        }
+        for back in stride(from: 27, through: 1, by: -3) {
+            let at = now.addingTimeInterval(-Double(back) * 86400 - 6 * 3600)
+            let kg = 82 - Double(27 - back) * 0.08 + [0.3, -0.2, 0.1][back % 3]
+            _ = try? await journal.runner.run(
+                WeightLog.self, .init(value: kg, unit: .kilograms, at: at), ctx: ctx, confirmed: true)
+        }
+        for _ in 0..<40 where (journal.records[.weighIns] ?? []).count < 9 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Wine most evenings over the last eight weeks, more in the last four, and a coffee each morning.
