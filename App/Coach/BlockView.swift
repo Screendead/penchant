@@ -22,6 +22,10 @@ struct BlockView: View {
                 heard: heard, items: items,
                 pick: { rows, word, id in conversation.repick(heard, rows, word: word, habitID: id) },
                 save: { rows in Task { await conversation.saveReview(block, rows) } })
+        case .moodWheel(let said, let outOf):
+            MoodWheelCard(near: MoodVocabulary.Side(said: said, outOf: outOf)) { word in
+                await conversation.pickMood(block, word)
+            }
         case .confirm(let proposal):
             CoachCard {
                 Text(proposal.line).type(TypeScale.rowTitle)
@@ -120,6 +124,33 @@ struct BlockView: View {
         let lines = words.split(separator: "\n", maxSplits: 1).map(String.init)
         Text(lines.first ?? "").type(TypeScale.rowTitle)
         if lines.count > 1 { Text(lines[1]).type(TypeScale.bodyL, .muted) }
+    }
+}
+
+/// The mood owner's wheel in a reply, starting near the number's side. A word saves; the receipt takes its place.
+struct MoodWheelCard: View {
+    let near: MoodVocabulary.Side
+    let pick: (MoodVocabulary.Word) async -> Void
+    @State private var family: String?
+    @State private var feeling: String?
+    @State private var find = ""
+    @State private var saving = false
+
+    var body: some View {
+        CoachCard {
+            Text("How do you feel?").type(TypeScale.rowTitle)
+            MoodPicker(
+                family: $family, feeling: $feeling, find: $find, chosen: [], near: near, findField: false
+            ) { word in
+                guard !saving else { return }
+                saving = true
+                Task {
+                    await pick(word)
+                    saving = false
+                }
+            }
+            .disabled(saving)
+        }
     }
 }
 

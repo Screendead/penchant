@@ -72,6 +72,8 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case receipt(words: String, undo: String?, refused: Bool)
         /// What was read when a phrase was not read whole: editable, then "Save ticked".
         case review(heard: String, items: [ReviewItem])
+        /// A number said for mood: the wheel, starting near that number's side, until a word is picked.
+        case moodWheel(said: Int, outOf: Int)
         /// A change that waits for a tap: a setting by talk.
         case confirm(SettingProposal)
         case link(label: String, target: BlockTarget, button: Bool)
@@ -186,16 +188,32 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return context.journal.clock() < token.expires
     }
 
-    /// A review card's "Save ticked": logs the ticked rows and puts the receipts in place of the card.
     /// The card's rows again once the person says `word` was `habitID`.
     func repick(_ heard: String, _ items: [ReviewItem], word: String, habitID: String) -> [ReviewItem] {
         PhoneTier.repick(heard, items, word: word, habitID: habitID, journal: context.journal, settings: context.settings)
     }
 
+    /// A review card's "Save ticked": logs the ticked rows and puts the receipts in place of the card.
     func saveReview(_ block: CoachBlock, _ rows: [ReviewItem]) async {
+        let blocks = await PhoneTier.save(rows, spoken: spoken(before: block), journal: context.journal)
+        swap(block, for: blocks)
+    }
+
+    /// A word picked on a `moodWheel` block: saves the mood and puts its receipt in place of the wheel.
+    func pickMood(_ block: CoachBlock, _ word: MoodVocabulary.Word) async {
+        guard case .moodWheel(let said, let outOf) = block.kind else { return }
+        let blocks = await PhoneTier.pickMood(
+            word, said: said, outOf: outOf, spoken: spoken(before: block), journal: context.journal)
+        swap(block, for: blocks)
+    }
+
+    /// Whether the person's message that `block` answers was said rather than typed.
+    private func spoken(before block: CoachBlock) -> Bool {
         let at = messages.firstIndex { $0.blocks.contains { $0.id == block.id } }
-        let spoken = at.flatMap { i in messages[..<i].last { $0.from == .person } }?.spoken ?? false
-        let blocks = await PhoneTier.save(rows, spoken: spoken, journal: context.journal)
+        return at.flatMap { i in messages[..<i].last { $0.from == .person } }?.spoken ?? false
+    }
+
+    private func swap(_ block: CoachBlock, for blocks: [CoachBlock]) {
         guard !blocks.isEmpty else { return }
         if let m = messages.firstIndex(where: { $0.blocks.contains { $0.id == block.id } }),
             let b = messages[m].blocks.firstIndex(where: { $0.id == block.id })
