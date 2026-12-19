@@ -1,3 +1,4 @@
+import Actions
 import Charts
 import Engine
 import Kit
@@ -139,19 +140,19 @@ struct ChartBlock: View {
     var body: some View {
         ChartReading(spec: spec) { figures, whole in
             CoachCard {
-                Text(figures.label).type(TypeScale.bodyL).foregroundStyle(look.palette.muted.color)
+                Text(figures.label).type(TypeScale.bodyL, .muted)
                 if !figures.figure.isEmpty {
                     Text(figures.figure).type(TypeScale.displayM)
                 }
                 if let before = figures.previousFigure, let name = figures.series.last(where: \.previous)?.name {
-                    Text("\(name): \(before)").type(TypeScale.bodyL).foregroundStyle(look.palette.muted.color)
+                    Text("\(name): \(before)").type(TypeScale.bodyL, .muted)
                 }
                 if let line = figures.comparison?.line {
                     Text(line).type(TypeScale.bodyL)
                 }
                 if whole, let snapshot = spec.snapshot, figures.changed(since: snapshot) {
                     Text(snapshot.figure.isEmpty ? "Updated since this reply" : "Updated since this reply. Was \(snapshot.figure).")
-                        .type(TypeScale.bodyS).foregroundStyle(look.palette.muted.color)
+                        .type(TypeScale.bodyS, .muted)
                 }
                 ChartMarks(figures: figures, spec: spec)
             }
@@ -195,7 +196,7 @@ struct ChartMarks: View {
     var body: some View {
         let chart = look.chartLook
         if figures.empty {
-            Text("Nothing logged in this range.").type(TypeScale.bodyL).foregroundStyle(look.palette.muted.color)
+            Text("Nothing logged in this range.").type(TypeScale.bodyL, .muted)
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else {
             VStack(alignment: .leading, spacing: Space.s) { chartView(chart); legend(chart) }
@@ -206,7 +207,7 @@ struct ChartMarks: View {
         if figures.series.count > 1 {
             HStack(spacing: Space.l) {
                 ForEach(figures.series.indices, id: \.self) { i in
-                    Text(figures.series[i].name).type(chart.axis).foregroundStyle(ink(i))
+                    Text(figures.series[i].name).foregroundStyle(ink(i)).type(chart.axis)
                 }
             }
         }
@@ -243,7 +244,7 @@ struct ChartMarks: View {
                 AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
                 AxisValueLabel {
                     if let x = value.as(Int.self) {
-                        Text(xLabel(x)).type(chart.axis).foregroundStyle(chart.axisInk)
+                        Text(xLabel(x)).foregroundStyle(chart.axisInk).type(chart.axis)
                     }
                 }
             }
@@ -253,7 +254,7 @@ struct ChartMarks: View {
                 AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
                 AxisValueLabel {
                     if let y = value.as(Double.self) {
-                        Text(yLabel(y)).type(chart.axis).foregroundStyle(chart.axisInk)
+                        Text(yLabel(y)).foregroundStyle(chart.axisInk).type(chart.axis)
                     }
                 }
             }
