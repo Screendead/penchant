@@ -33,8 +33,9 @@ struct NextWidgetView: View {
             } else {
                 Text("Nothing waiting").type(TypeScale.displayM, .muted)
             }
+            if size == .medium, let week = week { Text(week).type(TypeScale.bodyS, .muted).lineLimit(1).minimumScaleFactor(0.8) }
             Spacer(minLength: 0)
-            if let checkIn = state?.checkIn, checkIn.open(at: now) { NextCheckInButtons(checkIn: checkIn) }
+            if let checkIn { NextCheckInButtons(checkIn: checkIn, twoRows: size == .small) }
         }
     }
 
@@ -51,6 +52,22 @@ struct NextWidgetView: View {
     }
 
     private func more(_ count: Int32) -> String { "\(count) more waiting" }
+
+    /// The check-in while it is open: not before it is asked, not after it closes.
+    private var checkIn: DueCheckIn? {
+        guard let checkIn = state?.checkIn else { return nil }
+        let at = now.timeIntervalSince1970
+        return checkIn.promptedAt <= at && at < checkIn.closesAt ? checkIn : nil
+    }
+
+    /// The plan's week, nil without a plan.
+    private var week: String? {
+        let parts = [
+            state?.weekStreak.flatMap { $0 < 1 ? nil : $0 == 1 ? "1 week in a row" : "\($0) weeks in a row" },
+            state?.owed.map { $0 == 0 ? "Week done" : $0 == 1 ? "1 session left this week" : "\($0) sessions left this week" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
 
 extension NextWidgetView.Size {
