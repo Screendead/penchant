@@ -18,12 +18,12 @@ struct WatchCheckInRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Any urge right now?").type(TypeScale.label)
+            Text("Any urge right now?").type(TypeScale.label).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: Space.xs) {
                 HStack(spacing: Space.xs) { ForEach(0..<3) { circle(Int32($0)) } }
                 HStack(spacing: Space.xs) { ForEach(3..<6) { circle(Int32($0)) } }
             }
-            if unreachable { Text("Couldn't reach your iPhone.").type(TypeScale.bodyS, .muted) }
+            if unreachable { Text("Couldn't reach your iPhone.").type(TypeScale.bodyS, .muted).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.bottom, Space.s)
     }
