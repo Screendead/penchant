@@ -219,7 +219,7 @@ struct MealFlow: View {
         for d in drafts {
             let input = MealLog.Input(
                 day: theDay.text, time: d.time ?? journal.timeWords(pickedTime), text: d.text, items: d.items)
-            if await journal.run(MealLog.self, input, via: .food)?.outcome != .applied { left.append(d) }
+            if await journal.run(MealLog.self, input)?.outcome != .applied { left.append(d) }
         }
         // A refused meal stays on the page, its refusal in the bar; the rest are saved.
         drafts = left

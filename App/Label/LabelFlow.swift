@@ -471,12 +471,36 @@ private struct NutritionPanel: View {
         (.sugarG, "Sugars", "g"), (.fibreG, "Fibre", "g"), (.proteinG, "Protein", "g"), (.saltG, "Salt", "g"),
     ]
 
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var servingWords: String { fields.servingAmount.map { "\(journal.number($0)) g" } ?? "Serving" }
+
     var body: some View {
+        if size.isAccessibilitySize { stacked } else { grid }
+    }
+
+    /// At the largest sizes three columns break words, so each nutrient takes its own lines.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            ForEach(Self.rows, id: \.0) { n, name, unit in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(name).type(TypeScale.body, .text)
+                    Text("100 g: " + (fields.per100[n.rawValue].map { "\(journal.number($0)) \(unit)" } ?? "–"))
+                        .type(TypeScale.body, .muted)
+                    Text("\(servingWords): " + (fields.perServing[n.rawValue].map { "\(journal.number($0)) \(unit)" } ?? "–"))
+                        .type(TypeScale.body, .muted)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var grid: some View {
         Grid(alignment: .leading, horizontalSpacing: Space.l, verticalSpacing: Space.m) {
             GridRow {
                 Text("")
                 Text("100 g").type(TypeScale.label, .muted).gridColumnAlignment(.trailing)
-                Text(fields.servingAmount.map { "\(journal.number($0)) g" } ?? "Serving").type(TypeScale.label, .muted)
+                Text(servingWords).type(TypeScale.label, .muted)
                     .gridColumnAlignment(.trailing)
             }
             ForEach(Self.rows, id: \.0) { n, name, unit in

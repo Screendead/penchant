@@ -162,6 +162,7 @@ enum MealRules {
         case .changed: "The energy doesn't match the protein, carbs and fat. Check the figures."
         case .unit: "Give the amount in grams, millilitres, servings or packs."
         case .long: "That meal is too long to save. Split it in two."
+        case .already: "That meal already counts as a habit entry. Change the entry instead."
         default: RecordRules.words(code, thing: "meal")
         }
     }
@@ -296,7 +297,18 @@ public enum MealFix: Action {
         if let d = i.day { o["day"] = .string(d) }
         if let t = i.time { o["time"] = .string(t) }
         if let t = i.text { o["text"] = .string(t.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        if let items = i.items { o["items"] = .array(items.map { .object($0.json) }) }
+        if let items = i.items {
+            // An item kept by name keeps its link to the habit entry it counts as, and its own later keys.
+            let was = (old["items"]?.array ?? []).compactMap(\.object)
+            o["items"] = .array(
+                items.map { item in
+                    var new = item.json
+                    if let same = was.first(where: { $0["name"]?.string == item.name }) {
+                        for (k, v) in same where new[k] == nil && k != "food" { new[k] = v }
+                    }
+                    return .object(new)
+                })
+        }
         return o
     }
 
@@ -369,11 +381,17 @@ public enum MealCountAs: Action {
     public static let entryPoints: [EntryPoint] = [.route("food.day"), .coach]
     public static let schema = Schema.object(
         properties: [("mealId", RecordRules.id), ("habitId", .nullable(HabitRules.idSchema))], required: ["mealId"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .locked, .unknownHabit, .archived]
+    public static let codes: [RefusalCode] = [.shape, .gone, .locked, .unknownHabit, .archived, .already]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         let found = try await MealRules.existingCodes(i.mealId, in: journal)
         if !found.isEmpty { return found }
+        // A second habit would log a second entry and drop the first one's link.
+        if let (_, _, meal) = try await MealRules.existing(i.mealId, in: journal),
+            meal.items.contains(where: { !($0.counts ?? []).isEmpty })
+        {
+            return [.already]
+        }
         guard let habitId = i.habitId else { return [] }
         return try await EntryLog.check(EntryLog.Input(habitId: habitId, quantity: 1), in: journal, ctx: ctx)
     }
