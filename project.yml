@@ -23,7 +23,7 @@ packages:
     path: Packages/CoachPhone
   Kit:
     path: Packages/Kit
-  # Named only so App/Live can import FirebaseCore; the version is Store's pin.
+  # Named only so the app can import FirebaseCore and FirebaseCrashlytics; the version is Store's pin.
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk.git
     exactVersion: 12.19.3
@@ -60,6 +60,8 @@ targets:
         product: ActionsFirebase
       - package: Firebase
         product: FirebaseCore
+      - package: Firebase
+        product: FirebaseCrashlytics
       - package: Engine
       - package: CoachPhone
       - package: Kit
