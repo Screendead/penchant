@@ -1,25 +1,325 @@
+import Actions
 import Kit
 import Store
 import SwiftUI
 
-/// A note about one day (`DayNoteSet`; empty text clears it).
+/// A note about one day (`DayNoteSet`; empty text clears it). An existing note opens for editing.
 struct DayNoteFlow: View {
     let day: DayKey
-    @Environment(Navigator.self) private var navigator
 
-    var body: some View { Stub(name: "Note", close: { navigator.endFlow() }) }
+    @State private var text = ""
+    @State private var saved: String?
+    @State private var saving = false
+    @FocusState private var focused: Bool
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var left: Int { DayNoteSet.maxLength - text.utf16.count }
+
+    var body: some View {
+        FlowPage(
+            title, leave: FlowAction("Close") { navigator.endFlow() },
+            primary: FlowAction(
+                "Save note", enabled: !saving && !trimmed.isEmpty && trimmed != saved && left >= 0
+            ) { Task { await save(trimmed) } },
+            secondary: saved == nil
+                ? nil : FlowAction("Delete note", enabled: !saving, ink: .danger) { Task { await save("") } }
+        ) {
+            VStack(alignment: .trailing, spacing: Space.s) {
+                let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
+                TextField("What happened?", text: $text, axis: .vertical)
+                    .font(look.font(TypeScale.bodyL))
+                    .lineLimit(6...)
+                    .focused($focused)
+                    .padding(Space.l)
+                    .background(look.palette.surface.color, in: shape)
+                    .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1))
+                if left < 200 {
+                    Text(left >= 0 ? "\(left) left" : "\(-left) too many")
+                        .type(TypeScale.body, left >= 0 ? .muted : .danger)
+                }
+            }
+        }
+        .task {
+            let id = DayNote.id(ownerID: journal.uid, day: day)
+            guard let found = try? await journal.runner.journal.dayNote(id: id), let note = found else {
+                focused = true
+                return
+            }
+            saved = note.text
+            if text.isEmpty { text = note.text }
+        }
+    }
+
+    /// "Note for today", "Note for yesterday", "Note for Tue 8 Dec".
+    private var title: String {
+        if day == journal.today { return "Note for today" }
+        if day == journal.today.adding(days: -1) { return "Note for yesterday" }
+        return "Note for \(journal.dayWords(day))"
+    }
+
+    private func save(_ words: String) async {
+        saving = true
+        defer { saving = false }
+        let receipt = await journal.run(DayNoteSet.self, .init(day: day.text, text: words))
+        if receipt?.outcome == .applied { navigator.endFlow() }
+    }
 }
 
 /// A weight by hand, in the units from Settings (`WeightLog`); tape measures on an optional second page.
 struct WeightFlow: View {
-    @Environment(Navigator.self) private var navigator
+    enum Step: Hashable { case weight, tape }
 
-    var body: some View { Stub(name: "Weight", close: { navigator.endFlow() }) }
+    @State private var step: Step
+    @State private var value: Double?
+    @State private var waist = ""
+    @State private var neck = ""
+    @State private var hips = ""
+    @State private var saving = false
+    @Environment(AppModel.self) private var app
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    /// `start` opens on the tape page, for renders.
+    init(start: Step = .weight) { _step = State(initialValue: start) }
+
+    private var units: MassUnits { app.settings?.units ?? .kilograms }
+    private var perKg: Double { units == .pounds ? 1 / 0.45359237 : 1 }
+    private var unitWord: String { units == .pounds ? "lb" : "kg" }
+    private var last: WeighIn? { journal.weighIns.map(\.weighIn).max { $0.atMs < $1.atMs } }
+    /// The last weight in the person's units to one decimal, else a plain starting figure.
+    private var start: Double {
+        guard let last else { return units == .pounds ? 160 : 75 }
+        return (last.kg * perKg * 10).rounded() / 10
+    }
+    private var shown: Double { value ?? start }
+    private var words: String { "\(journal.number(shown)) \(unitWord)" }
+
+    var body: some View {
+        ZStack {
+            switch step {
+            case .weight: weightPage.transition(look.transition(.move(edge: .leading)))
+            case .tape: tapePage.transition(look.transition(.move(edge: .trailing)))
+            }
+        }
+        .changes(on: step)
+    }
+
+    private var weightPage: some View {
+        FlowPage(
+            "What do you weigh?", page: 0, of: 2, leave: FlowAction("Close") { navigator.endFlow() },
+            primary: FlowAction("Log \(words)", enabled: !saving) { Task { await log() } },
+            secondary: FlowAction("Add waist, neck and hips") { step = .tape }
+        ) {
+            VStack(spacing: Space.xxxl) {
+                AmountStepper(
+                    value: Binding(get: { shown }, set: { value = ($0 * 10).rounded() / 10 }), unit: unitWord,
+                    in: (20 * perKg).rounded(.up)...(400 * perKg).rounded(.down), step: 0.1,
+                    text: { journal.number($0) })
+                if let last {
+                    Text("Last: \(journal.weightWords(kg: last.kg, units: units)), \(lastDay(last))")
+                        .type(TypeScale.body, .muted).multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var tapePage: some View {
+        FlowPage(
+            "Waist, neck and hips", page: 1, of: 2, back: { step = .weight },
+            leave: FlowAction("Close") { navigator.endFlow() },
+            primary: FlowAction("Log \(words)", enabled: !saving && tapeValid) { Task { await log() } }
+        ) {
+            VStack(alignment: .leading, spacing: Space.l) {
+                tapeField("Waist", $waist)
+                tapeField("Neck", $neck)
+                tapeField("Hips", $hips)
+            }
+        }
+    }
+
+    private func tapeField(_ name: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("\(name), cm").type(TypeScale.body, .muted)
+            KitField("Not measured", text: text)
+                #if os(iOS)
+                    .keyboardType(.decimalPad)
+                #endif
+        }
+    }
+
+    private func cm(_ text: String) -> Double? {
+        Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    /// Blank is "not measured"; a figure must be one the action takes.
+    private var tapeValid: Bool {
+        [waist, neck, hips].allSatisfy { t in
+            t.trimmingCharacters(in: .whitespaces).isEmpty || cm(t).map { $0 > 0 && $0 <= 250 } == true
+        }
+    }
+
+    private func lastDay(_ w: WeighIn) -> String {
+        let day = journal.days.day(containing: Date(timeIntervalSince1970: Double(w.atMs) / 1000))
+        if day == journal.today { return "today" }
+        if day == journal.today.adding(days: -1) { return "yesterday" }
+        return journal.dayWords(day)
+    }
+
+    private func log() async {
+        saving = true
+        defer { saving = false }
+        let input = WeightLog.Input(value: shown, unit: units, waistCm: cm(waist), neckCm: cm(neck), hipsCm: cm(hips))
+        let receipt = await journal.run(WeightLog.self, input)
+        if receipt?.outcome == .applied { navigator.endFlow() }
+    }
 }
 
-/// A workout by hand: type, start and minutes, then distance and effort (`WorkoutLog`).
+/// A workout by hand: type, start and minutes, then distance and effort (`WorkoutLog`), then what will be logged.
 struct WorkoutFlow: View {
-    @Environment(Navigator.self) private var navigator
+    enum Step: Hashable { case kind, when, distance, effort, confirm }
 
-    var body: some View { Stub(name: "Workout", close: { navigator.endFlow() }) }
+    /// Borg values behind the effort words.
+    static let efforts: [(words: String, borg: Int64)] = [
+        ("Easy", 9), ("Steady", 12), ("Hard", 15), ("Very hard", 17), ("Flat out", 19),
+    ]
+
+    @State private var step: Step
+    @State private var kind: String
+    @State private var minutes: Double = 30
+    /// Nil: it finished just now.
+    @State private var start: Date?
+    @State private var km: Double
+    @State private var effort: Int64?
+    @State private var saving = false
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    /// A later `start` with its answers, for renders.
+    init(start: Step = .kind, kind: String = "run", km: Double = 0, effort: Int64? = nil) {
+        _step = State(initialValue: start)
+        _kind = State(initialValue: kind)
+        _km = State(initialValue: km)
+        _effort = State(initialValue: effort)
+    }
+
+    private var startTime: Date { start ?? journal.clock().addingTimeInterval(-minutes * 60) }
+    private var hasDistance: Bool { kind != "strength" && kind != "other" }
+    private var noun: String { kind == "other" ? "workout" : WorkoutLog.title(kind).lowercased() }
+    private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
+
+    var body: some View {
+        ZStack {
+            switch step {
+            case .kind: kindPage.transition(look.transition(.move(edge: .leading)))
+            case .when: whenPage.transition(look.transition(.move(edge: .trailing)))
+            case .distance: distancePage.transition(look.transition(.move(edge: .trailing)))
+            case .effort: effortPage.transition(look.transition(.move(edge: .trailing)))
+            case .confirm: confirmPage.transition(look.transition(.move(edge: .trailing)))
+            }
+        }
+        .changes(on: step)
+    }
+
+    private var kindPage: some View {
+        FlowPage("What did you do?", page: 0, of: 4, leave: leave) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(WorkoutLog.kinds, id: \.self) { k in
+                    ChoiceRow(WorkoutLog.title(k)) {
+                        kind = k
+                        step = .when
+                    }
+                }
+            }
+        }
+    }
+
+    private var whenPage: some View {
+        FlowPage(
+            "How long?", page: 1, of: 4, back: { step = .kind }, leave: leave,
+            primary: FlowAction("Next") { step = hasDistance ? .distance : .effort }
+        ) {
+            VStack(spacing: Space.xxxl) {
+                AmountStepper(
+                    value: $minutes, unit: "minutes", in: 5...600, step: 5, text: { journal.number($0) })
+                DatePicker(
+                    "Started", selection: Binding(get: { startTime }, set: { start = $0 }),
+                    in: ...journal.clock(), displayedComponents: [.date, .hourAndMinute]
+                )
+                .font(look.font(TypeScale.body))
+                .foregroundStyle(look.palette.muted.color)
+                .tint(look.palette.accent.color)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var distancePage: some View {
+        FlowPage(
+            "How far?", page: 2, of: 4, back: { step = .when }, leave: leave,
+            primary: FlowAction(km > 0 ? "Next" : "Skip") { step = .effort }
+        ) {
+            AmountStepper(
+                value: $km, unit: "km", in: 0...(kind == "swim" ? 20 : 300), step: kind == "swim" ? 0.25 : 0.5,
+                text: { $0 == 0 ? "0" : journal.number($0) })
+        }
+    }
+
+    private var effortPage: some View {
+        FlowPage(
+            "How hard was it?", page: 3, of: 4, back: { step = hasDistance ? .distance : .when }, leave: leave
+        ) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(Self.efforts, id: \.borg) { e in
+                    ChoiceRow(e.words, selected: effort == e.borg ? true : nil) {
+                        effort = e.borg
+                        step = .confirm
+                    }
+                }
+                ChoiceRow("Skip", quiet: true) {
+                    effort = nil
+                    step = .confirm
+                }
+            }
+        }
+    }
+
+    private var confirmPage: some View {
+        FlowPage(
+            "Log a \(Int(minutes))-minute \(noun)?", page: 3, of: 4, back: { step = .effort }, leave: leave,
+            primary: FlowAction("Log it", enabled: !saving) { Task { await log() } }
+        ) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                ForEach(facts, id: \.self) { Text($0).type(TypeScale.bodyL, .text) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// "Started 07:30, today", "5 km", "Hard".
+    private var facts: [String] {
+        let day = journal.days.day(containing: startTime)
+        let dayName =
+            day == journal.today
+            ? "today" : day == journal.today.adding(days: -1) ? "yesterday" : journal.dayWords(day)
+        var out = ["Started \(journal.timeWords(startTime)), \(dayName)"]
+        if hasDistance && km > 0 { out.append("\(journal.number(km)) km") }
+        if let e = Self.efforts.first(where: { $0.borg == effort }) { out.append(e.words) }
+        return out
+    }
+
+    private func log() async {
+        saving = true
+        defer { saving = false }
+        let input = WorkoutLog.Input(
+            kind: kind, start: startTime, minutes: Int64(minutes), distanceM: hasDistance && km > 0 ? km * 1000 : nil,
+            effort: effort)
+        let receipt = await journal.run(WorkoutLog.self, input, confirmed: true)
+        if receipt?.outcome == .applied { navigator.endFlow() }
+    }
 }
