@@ -1,8 +1,28 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// From the M0 shader probe (tools/probes/m0-hardware/App/Backgrounds.metal): a stand-in for the outrun night, not
-// the shipping art.
+// The outrun night (keep-themes.md 5.5) in one pass, grown from the M0 probe's shader: sky, haze, the striped sun,
+// two wire mountain ranges, the floor's converging grid with its rows rolling one a 1.6 s, the horizon glint and
+// twinkling stars. Positions are in points.
+//
+// Text can sit anywhere over this, so the fills and glows are held to relative luminance 0.05 and the points and
+// line cores to 0.11 (NeonGround in Kit's NeonStill.swift holds the same two numbers and the contrast they keep).
+// Colours here are sRGB-encoded, as SwiftUI composites a fill.
+
+constant float kCeiling = 0.05;
+constant float kHairlineCeiling = 0.11;
+
+static float3 hex3(uint h) { return float3((h >> 16) & 0xFF, (h >> 8) & 0xFF, h & 0xFF) / 255.0; }
+
+static float3 toLinear(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
+static float3 toSRGB(float3 c) { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
+
+// Scales `c` in linear light, keeping its hue, until its luminance is at most `ceiling`.
+static float3 hold(float3 c, float ceiling) {
+    float3 l = toLinear(clamp(c, 0.0, 1.0));
+    float y = dot(l, float3(0.2126, 0.7152, 0.0722));
+    return y > ceiling ? toSRGB(l * (ceiling / y)) : c;
+}
 
 static float neonHash(float2 p) {
     p = fract(p * float2(123.34, 456.21));
@@ -10,39 +30,126 @@ static float neonHash(float2 p) {
     return fract(p.x * p.y);
 }
 
+// A ridge of `peaks` peaks across `w`, `height` tall at its highest, valleys at the middle so the sun shows.
+static float ridge(float x, float w, float peaks, float height, float seed) {
+    float u = x / w * peaks;
+    float i = floor(u);
+    float f = fract(u);
+    float a = 0.35 + 0.65 * neonHash(float2(i, seed));
+    float b = 0.35 + 0.65 * neonHash(float2(i + 1.0, seed));
+    float tri = 1.0 - abs(2.0 * f - 1.0);
+    float valley = smoothstep(0.0, 0.3, abs(x / w - 0.5));
+    return height * mix(a, b, f) * tri * (0.25 + 0.75 * valley);
+}
+
+static float3 over(float3 under, float3 ink, float alpha) { return mix(under, ink, clamp(alpha, 0.0, 1.0)); }
+
 [[ stitchable ]] half4 neonBackdrop(float2 position, float2 size, float scale, float t) {
-    float2 uv = position / size;
-    float aspect = size.x / size.y;
-    float horizon = 0.56;
+    float w = size.x, h = size.y;
+    float x = position.x, y = position.y;
+    float hy = 0.86 * h;
+    float fh = h - hy;
     float3 col;
-    if (uv.y < horizon) {
-        float k = uv.y / horizon;
-        col = mix(float3(0.04, 0.01, 0.10), float3(0.45, 0.05, 0.35), k * k);
-        float2 sc = floor(position / 6.0);
-        float s = neonHash(sc);
-        col += float3(0.9) * step(0.995, s) * (0.6 + 0.4 * sin(t * 3.0 + s * 40.0)) * (1.0 - k);
-        float2 d = float2((uv.x - 0.5) * aspect, uv.y - 0.40);
-        float r = length(d);
-        float sunR = 0.22;
-        if (r < sunR) {
-            float h = (d.y + sunR) / (2.0 * sunR);
-            float3 sun = mix(float3(1.0, 0.85, 0.30), float3(1.0, 0.15, 0.55), h);
-            float stripe = (d.y > 0.0) ? step(0.5 + 0.4 * (d.y / sunR), fract(d.y * 60.0 - t * 0.6)) : 1.0;
-            col = mix(col, sun, stripe);
+    float3 glow = float3(0.0);
+    float3 light = float3(0.0);
+
+    if (y < hy) {
+        float k = y / hy;
+        col = k < 0.55 ? mix(hex3(0x040109), hex3(0x120729), k / 0.55) : mix(hex3(0x120729), hex3(0x3B0C55), (k - 0.55) / 0.45);
+        float hz = (y - (hy - 0.22 * h)) / (0.22 * h);
+        if (hz > 0.0) {
+            float a = hz < 0.7 ? 0.16 * hz / 0.7 : mix(0.16, 0.38, (hz - 0.7) / 0.3);
+            col = over(col, hex3(0xFF3FA4), a);
         }
-        col += float3(1.0, 0.3, 0.6) * 0.55 * exp(-r * 9.0);
+
+        float r = clamp(min(w * 0.32, 0.2 * h), 60.0, 230.0);
+        float2 sc = float2(w * 0.5, hy - 0.3 * r);
+        float2 d = position - sc;
+        float dist = length(d);
+        float g = dist / (2.1 * r);
+        if (g < 1.0) {
+            float3 gc = g < 0.62 ? mix(hex3(0xFF9A3C), hex3(0xFF2B8A), smoothstep(0.42, 0.62, g)) : hex3(0xFF2B8A);
+            float ga = g < 0.42 ? 0.32 * 0.55 : (g < 0.62 ? mix(0.32, 0.14, (g - 0.42) / 0.2) * 0.55 : mix(0.14 * 0.55, 0.0, (g - 0.62) / 0.38));
+            col = over(col, gc, ga);
+        }
+        if (dist < r) {
+            float s = clamp((d.y + r) / (1.6 * r), 0.0, 1.0);
+            float3 body = s < 0.5 ? mix(hex3(0xFFE65C), hex3(0xFF9A3C), smoothstep(0.05, 0.5, s)) : mix(hex3(0xFF9A3C), hex3(0xFF2B8A), (s - 0.5) / 0.5);
+            float cut = 0.0;
+            float pos = -0.42 * r, gap = 0.012 * r, stripe = 0.13 * r;
+            for (int i = 0; i < 14 && pos < r; i++) {
+                if (d.y >= pos && d.y < pos + gap) { cut = 1.0; }
+                pos += gap + stripe;
+                gap *= 1.45;
+                stripe *= 0.86;
+            }
+            float edge = smoothstep(r, r - 1.0, dist);
+            col = over(col, body, edge * (1.0 - cut));
+        }
+
+        float farH = min(0.13 * h, 0.13 * w);
+        float farTop = hy - ridge(x, w, max(3.0, w / 120.0), farH, 1.0);
+        float nearTop = hy - ridge(x + 37.0, w, max(2.0, w / 190.0), 0.55 * farH, 7.0);
+        if (y > farTop) { col = hex3(0x0C0520); }
+        float farLine = abs(y - farTop);
+        glow += hex3(0x7B4DFF) * 0.5 * 0.25 * smoothstep(2.0, 0.0, farLine);
+        light += hex3(0x7B4DFF) * 0.5 * smoothstep(0.55, 0.0, farLine);
+        if (y > nearTop) { col = hex3(0x07020F); glow = float3(0.0); light = float3(0.0); }
+        float nearLine = abs(y - nearTop);
+        glow += hex3(0x19E6FF) * 0.75 * 0.25 * smoothstep(2.0, 0.0, nearLine);
+        light += hex3(0x19E6FF) * 0.75 * smoothstep(0.55, 0.0, nearLine);
+
+        if (y < farTop) {
+            float cell = 26.0;
+            float2 id = floor(position / cell);
+            float n = neonHash(id + 3.1);
+            float density = 0.55 * (1.0 - k);
+            if (n < density) {
+                float2 at = (id + float2(neonHash(id + 7.7), neonHash(id + 1.3))) * cell;
+                float grp = floor(neonHash(id + 5.9) * 3.0);
+                float tw = 0.6 + 0.4 * sin(t * (0.9 + 0.55 * grp) + 2.1 * grp);
+                float pr = 0.5 * (1.2 + 0.6 * grp);
+                float sd = length(position - at);
+                light += hex3(0xFFF2FF) * tw * smoothstep(pr + 0.6, pr - 0.2, sd);
+            }
+        }
     } else {
-        float y = uv.y - horizon;
-        float z = 0.08 / max(y, 0.001);
-        float x = (uv.x - 0.5) * aspect * z * 6.0;
-        float gz = abs(fract(z * 1.2 + t * 0.7) - 0.5);
-        float gx = abs(fract(x) - 0.5);
-        float w = 0.02 + 0.02 * z;
-        float lines = max(1.0 - smoothstep(0.0, w * 2.0, 0.5 - gz), 1.0 - smoothstep(0.0, w * 2.0, 0.5 - gx));
-        float fade = smoothstep(0.0, 0.25, y);
-        col = float3(0.03, 0.0, 0.07) + float3(1.0, 0.18, 0.7) * lines * fade * 0.9
-            + float3(0.2, 0.9, 1.0) * lines * (1.0 - fade) * 0.5;
-        col += float3(1.0, 0.3, 0.7) * 0.35 * exp(-y * 30.0);
+        float fy = y - hy;
+        float u = fy / fh;
+        col = u < 0.35 ? mix(hex3(0x2A0838), hex3(0x07020E), u / 0.35) : hex3(0x07020E);
+        float depth = max(fy, 0.5) / fh;
+
+        float spacing = max(36.0, w / 10.0);
+        float xb = (x - w * 0.5) / depth;
+        float lineD = abs(fract(xb / spacing + 0.5) - 0.5) * spacing * depth;
+        float ramp = smoothstep(0.0, 0.5, u);
+        float coreA = u < 0.5 ? 0.55 * u / 0.5 : 0.55 + 0.45 * (u - 0.5) / 0.5;
+        float3 gridCore = mix(hex3(0xFF2BD6), float3(1.0), 0.25 * smoothstep(0.5, 1.0, u));
+        glow += hex3(0xFF2BD6) * (0.08 + 0.12 * ramp) * smoothstep(2.0, 0.0, lineD);
+        light += gridCore * coreA * smoothstep(0.6, 0.0, lineD);
+
+        float phase = fract(t / 1.6);
+        float dRow = fh * 0.62 / max(fy, 0.001);
+        float kRow = (dRow - 0.62) / 0.42 + phase;
+        float kn = round(kRow);
+        float dn = 0.62 + (kn - phase) * 0.42;
+        if (dn > 0.05) {
+            float rowY = hy + fh * 0.62 / dn;
+            float gapPts = fh * 0.62 * 0.42 / (dn * dn);
+            float fade = smoothstep(2.5, 9.0, gapPts);
+            float near = clamp(u, 0.0, 1.0);
+            float rd = abs(y - rowY);
+            float3 rowCore = mix(hex3(0xFF2BD6), float3(1.0), 0.25 * near);
+            glow += hex3(0xFF2BD6) * 0.2 * fade * smoothstep((2.0 + 5.0 * near) * 0.5, 0.0, rd);
+            light += rowCore * 0.9 * fade * smoothstep((0.6 + 1.1 * near) * 0.5 + 0.3, 0.0, rd);
+        }
     }
-    return half4(half3(col * 0.45), 1.0);
+
+    float hd = abs(y - hy);
+    glow += hex3(0xFF2BD6) * 0.55 * smoothstep(8.0, 0.0, hd) * 0.5;
+    light += hex3(0xFFB0E6) * smoothstep(0.8, 0.0, hd);
+
+    col = hold(col + glow, kCeiling);
+    col = hold(col + light, kHairlineCeiling);
+    return half4(half3(col), 1.0);
 }
