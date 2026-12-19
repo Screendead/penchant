@@ -44,7 +44,7 @@ struct DayNoteFlow: View {
         }
         .task {
             let id = DayNote.id(ownerID: journal.uid, day: day)
-            guard let found = try? await journal.runner.journal.dayNote(id: id), let note = found else {
+            guard let note = try? await journal.runner.journal.dayNote(id: id) else {
                 focused = true
                 return
             }
@@ -230,7 +230,7 @@ struct WorkoutFlow: View {
         FlowPage("What did you do?", page: 0, of: 4, leave: leave) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(WorkoutLog.kinds, id: \.self) { k in
-                    ChoiceRow(WorkoutLog.title(k)) {
+                    ChoiceRow(k == "other" ? "Other" : WorkoutLog.title(k)) {
                         kind = k
                         step = .when
                     }
