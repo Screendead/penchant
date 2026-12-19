@@ -157,7 +157,8 @@ public enum HabitCreate: Action {
         h.costPerUnit = i.costPerUnit
         h.currency = i.currency
         h.strength = i.strength?.strength
-        let given = try await i.aliases ?? BuiltInAliases.fill(h.name, besides: journal.habits())
+        var given = i.aliases
+        if given == nil { given = BuiltInAliases.fill(h.name, besides: try await journal.habits()) }
         h.aliases = given.map { HabitRules.aliases($0, name: h.name) }
         return Change(
             writes: [try Writes.createHabit(h, sealer: sealer)], refs: [RecordRef(.vices, h.id)],

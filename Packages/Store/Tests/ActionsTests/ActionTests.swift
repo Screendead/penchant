@@ -45,20 +45,24 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let (j, run) = try await World.journal()
     let coffee = try await run.run(HabitCreate.self, .init(name: " coffee "), ctx: World.ctx(), confirmed: true)
     applied(coffee)
-    let stored = try #require(try await j.habit(id: try #require(coffee.refs.first?.id)))
+    let coffeeID = try #require(coffee.refs.first?.id)
+    let stored = try #require(try await j.habit(id: coffeeID))
     #expect(stored.aliases?.contains("flat white") == true && stored.aliases?.contains("espresso") == true)
 
     let caffeine = try await run.run(HabitCreate.self, .init(name: "Caffeine"), ctx: World.ctx(), confirmed: true)
-    let c = try #require(try await j.habit(id: try #require(caffeine.refs.first?.id)))
+    let caffeineID = try #require(caffeine.refs.first?.id)
+    let c = try #require(try await j.habit(id: caffeineID))
     #expect(c.aliases?.contains("coffee") == false, "another habit's name is not taken as an other name")
     #expect(c.aliases?.contains("espresso") == false, "nor another habit's other name")
     #expect(c.aliases?.contains("tea") == true)
 
     let tea = try await run.run(HabitCreate.self, .init(name: "Tea", aliases: [" Tea ", "char", "CHAR"]), ctx: World.ctx(), confirmed: true)
-    #expect(try await j.habit(id: try #require(tea.refs.first?.id))?.aliases == ["char"])
+    let teaID = try #require(tea.refs.first?.id)
+    #expect(try await j.habit(id: teaID)?.aliases == ["char"])
 
     let gumless = try await run.run(HabitCreate.self, .init(name: "Kombucha"), ctx: World.ctx(), confirmed: true)
-    #expect(try await j.habit(id: try #require(gumless.refs.first?.id))?.aliases == nil, "nothing known stays unfilled")
+    let kombuchaID = try #require(gumless.refs.first?.id)
+    #expect(try await j.habit(id: kombuchaID)?.aliases == nil, "nothing known stays unfilled")
 
     #expect(
         try await run.run(

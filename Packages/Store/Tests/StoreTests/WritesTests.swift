@@ -98,7 +98,7 @@ func everyWrite(uid: String, sealer: Sealer) throws -> [DocumentWrite] {
     }
 
     @Test func otherNamesNeverStoredReadAsNilAndJunkIsDropped() {
-        let doc = StoredDocument(id: "h", data: [])
+        let doc = StoredDocument(id: "h", data: [("sealed", .bytes(Data()))])
         #expect(Habit(id: "h", document: doc, opened: JSONObject(["name": .string("Tea")])).aliases == nil)
         #expect(Habit(id: "h", document: doc, opened: JSONObject(["aliases": .string("cuppa")])).aliases == nil)
         let junk: JSONValue = .array(

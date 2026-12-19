@@ -739,7 +739,14 @@ public struct WordsParser: Sendable {
                     }
                     if let ids = current?.habitIds, !ids.isEmpty, unitIds == nil {
                         // "vape 2 puffs": the unit after the amount; otherwise a new name starts the next one.
-                        if n.isUnit, n.habitIds.contains(where: ids.contains) { continue }
+                        if n.isUnit, n.habitIds.contains(where: ids.contains) {
+                            if WordsParser.hourWords.contains(words.lowercased()),
+                                parser.habits.contains(where: { ids.contains($0.id) && $0.unit == .minute })
+                            {
+                                current!.scale = 60
+                            }
+                            continue
+                        }
                         close()
                     }
                     if current == nil, !couple, pending == nil, n.isUnit, n.length == 1,
