@@ -66,6 +66,8 @@ import Store
         case refused(String)
         /// Not training's: the general coach decides it.
         case general(ProposedAction)
+        /// A week or block waiting for the person's tap on its card: the held proposal's id and its tool.
+        case proposed(id: String, tool: String)
     }
 
     static func dispose(_ action: ProposedAction, journal: JournalModel) async -> ProposedOutcome {
@@ -85,7 +87,11 @@ import Store
         switch receipt.outcome {
         case .applied: return .applied(words: receipt.words, undo: receipt.undo?.id, week: week(of: action))
         case .refused: return .refused(receipt.words)
-        case .needsConfirm: return .confirm(week: week(of: action), ref: action.input["session"]?.string)
+        case .needsConfirm:
+            if [PlanSetWeek.id, PlanSetBlock.id, TrainingSetStartWeek.id].map(\.rawValue).contains(action.tool) {
+                return .proposed(id: PlanProposals.hold(action), tool: action.tool)
+            }
+            return .confirm(week: week(of: action), ref: action.input["session"]?.string)
         }
     }
 
@@ -125,6 +131,9 @@ import Store
                 if let ref, SessionRef.parse(.string(ref)) != nil { out.append(CoachBlock(.sessionPreview(ref: ref))) }
                 out.append(CoachBlock(.link(label: "Open the plan", target: .route(.trainingPlan), button: true)))
             case .refused(let words): out.append(CoachBlock(.receipt(words: words, undo: nil, refused: true)))
+            case .proposed(let id, let tool):
+                out.append(
+                    CoachBlock(.link(label: PlanProposals.label(tool), target: .flow(.planProposal(id: id)), button: true)))
             case .general: break
             }
         }

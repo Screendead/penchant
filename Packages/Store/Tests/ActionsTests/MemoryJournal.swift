@@ -63,6 +63,20 @@ actor MemoryJournal: Journal {
         try await apply(w, action: action)
     }
 
+    func coachState() async throws -> CoachStateCopy? {
+        guard let (id, fields) = docs[.coachState]?.first else { return nil }
+        let d = StoredDocument(id: id, data: fields)
+        guard let envelope = d["sealed"]?.bytes, case .int(let rev)? = d["rev"],
+            let plaintext = try? sealer.openFile(envelope, context: SealContext.document("coachState", id))
+        else { return nil }
+        return CoachStateCopy(plaintext: plaintext, rev: rev)
+    }
+
+    func applyCoachState(_ w: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
+        guard try await coachState()?.rev == rev else { throw CoachStateWriteError.stale }
+        try await apply(w, action: action)
+    }
+
     func stored(_ c: StoreCollection, _ id: String) -> StoredDocument? {
         docs[c]?[id].map { StoredDocument(id: id, data: $0) }
     }

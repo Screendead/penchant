@@ -432,6 +432,13 @@ extension CoachState {
         public var atMs: Int64
         public var detail: String?
 
+        /// A detail that would not read back (past 80 UTF-16 units, or holding a control character) is dropped.
+        public init(id: String, atMs: Int64, detail: String? = nil) {
+            self.id = id
+            self.atMs = atMs
+            self.detail = CoachRead.text(detail.map(JSONValue.string), 80)
+        }
+
         static func read(_ v: JSONValue) -> MedalAward? {
             let m = CoachRead.map(v)
             guard let id = m["id"]?.string, Medals.known(id), let at = CoachRead.instant(m["at"]) else { return nil }

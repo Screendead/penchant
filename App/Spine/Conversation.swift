@@ -119,6 +119,8 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case sessionPreview(ref: String)
         /// Week streaks, medals and owed sessions.
         case progress
+        /// A medal this phone stored, with its detail (a personal best's lift); opens Progress.
+        case medal(id: String, detail: String?)
     }
 
     let id: String

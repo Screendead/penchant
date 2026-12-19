@@ -282,6 +282,8 @@ enum TrackArea: String, CaseIterable, Sendable {
         surfaces?.write()
         let health = services.health, files = journal.healthFiles
         Task { await health.refresh(files) }
+        let conversation = conversation
+        Task { await RecordKeeper.keep(journal, conversation) }
     }
 
     private func open(uid: String, key: StoredKey) {
@@ -321,6 +323,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             await model.firstLoad()
             guard journal === model else { return }
             feed.start()
+            Task { await RecordKeeper.keep(model, conversation) }
             Task { await SurfaceHost.shared.drainHandoff() }
             let health = services.health, files = model.healthFiles
             Task {

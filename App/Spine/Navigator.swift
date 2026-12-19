@@ -112,6 +112,12 @@ enum FlowRoute: Hashable, Identifiable {
     case morningCheck(logID: String)
     /// The Family Controls ask, then the app and category picker.
     case screenTimeSetup
+    /// A planned session's page and the short flows to move, skip, swap or change it. `ref` is a `SessionRef`'s text.
+    case plannedSession(ref: String)
+    /// A walk, a run or a stretch on a day.
+    case addSession
+    /// A week or block the coach proposed, with Use it.
+    case planProposal(id: String)
 
     var id: Self { self }
 }

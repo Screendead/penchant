@@ -1974,6 +1974,881 @@
         "additionalProperties": false
       }
     },
+    "plan.recordRetest": {
+      "policy": "now",
+      "refusals": ["already_given","amount","day","expired","future","locked","long","no_retest","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "retest": {
+            "type": "string",
+            "pattern": "^t[0-9]{1,6}$",
+            "x-refusal": "no_retest"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "day"
+          },
+          "value": {
+            "type": "number",
+            "maximum": 100000.0,
+            "x-refusal": "amount"
+          }
+        },
+        "required": ["retest","day","value"],
+        "additionalProperties": false
+      }
+    },
+    "plan.setBlock": {
+      "policy": "confirm",
+      "refusals": ["amount","day","locked","long","past","phases","shape","week_start"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "week_start"
+          },
+          "weeks": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 12,
+            "x-refusal": "phases"
+          },
+          "goal": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weeks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "x-refusal": "phases"
+                },
+                "name": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 40
+                },
+                "focus": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 200
+                }
+              },
+              "required": ["weeks","name","focus"],
+              "additionalProperties": false
+            },
+            "maxItems": 6,
+            "x-refusal": "phases"
+          },
+          "retests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "x-refusal": "day"
+                },
+                "title": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 40
+                },
+                "measure": {
+                  "type": "string",
+                  "enum": ["minutes","reps","kg","km"]
+                }
+              },
+              "required": ["day","title","measure"],
+              "additionalProperties": false
+            },
+            "maxItems": 8
+          },
+          "why": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 400
+          }
+        },
+        "required": ["start","weeks","goal","phases","why"],
+        "additionalProperties": false
+      }
+    },
+    "plan.setWeek": {
+      "policy": "confirm",
+      "refusals": ["amount","bounds","day","dose","kind","load","locked","long","off_menu","past","per_day","rounds","shape","week_start","zone"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "week_start"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "x-refusal": "day"
+                },
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": ["walk","easy","intervals","strength"],
+                      "x-refusal": "kind"
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-minUtf16": 1,
+                      "x-maxUtf16": 40
+                    },
+                    "warmup": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "variant": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                            "x-minUtf16": 1,
+                            "x-maxUtf16": 40
+                          },
+                          "name": {
+                            "type": "string",
+                            "x-maxUtf16": 60
+                          },
+                          "sets": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6,
+                            "x-refusal": "dose"
+                          },
+                          "reps": {
+                            "type": "string",
+                            "x-minUtf16": 1,
+                            "x-maxUtf16": 12
+                          },
+                          "restSec": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 600,
+                            "x-refusal": "dose"
+                          },
+                          "seconds": {
+                            "type": "integer",
+                            "minimum": 10,
+                            "maximum": 14400,
+                            "x-refusal": "dose"
+                          },
+                          "zone": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": ["hr","rpe","rir"],
+                                "x-refusal": "zone"
+                              },
+                              "low": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "x-refusal": "zone"
+                              },
+                              "high": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "x-refusal": "zone"
+                              }
+                            },
+                            "required": ["type","low","high"],
+                            "additionalProperties": false,
+                            "x-refusal": "zone"
+                          },
+                          "cue": {
+                            "type": "string",
+                            "x-maxUtf16": 120
+                          },
+                          "kg": {
+                            "type": "number",
+                            "exclusiveMinimum": 0.0,
+                            "maximum": 500.0,
+                            "x-refusal": "load"
+                          },
+                          "moves": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                                  "x-minUtf16": 1,
+                                  "x-maxUtf16": 40
+                                },
+                                "seconds": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 600,
+                                  "x-refusal": "dose"
+                                }
+                              },
+                              "required": ["id","seconds"],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 8,
+                            "x-refusal": "dose"
+                          },
+                          "bounds": {
+                            "type": "object",
+                            "properties": {
+                              "hr": {
+                                "type": "object",
+                                "properties": {
+                                  "low": {
+                                    "type": "number",
+                                    "maximum": 110.0,
+                                    "x-refusal": "bounds"
+                                  },
+                                  "high": {
+                                    "type": "number",
+                                    "maximum": 110.0,
+                                    "x-refusal": "bounds"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false,
+                                "x-refusal": "bounds"
+                              },
+                              "kg": {
+                                "type": "object",
+                                "properties": {
+                                  "low": {
+                                    "type": "number",
+                                    "maximum": 500.0,
+                                    "x-refusal": "bounds"
+                                  },
+                                  "high": {
+                                    "type": "number",
+                                    "maximum": 500.0,
+                                    "x-refusal": "bounds"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false,
+                                "x-refusal": "bounds"
+                              },
+                              "reps": {
+                                "type": "object",
+                                "properties": {
+                                  "low": {
+                                    "type": "number",
+                                    "maximum": 100.0,
+                                    "x-refusal": "bounds"
+                                  },
+                                  "high": {
+                                    "type": "number",
+                                    "maximum": 100.0,
+                                    "x-refusal": "bounds"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false,
+                                "x-refusal": "bounds"
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false,
+                            "x-refusal": "bounds"
+                          }
+                        },
+                        "required": ["variant"],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 4
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "variant": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                                  "x-minUtf16": 1,
+                                  "x-maxUtf16": 40
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "x-maxUtf16": 60
+                                },
+                                "sets": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 6,
+                                  "x-refusal": "dose"
+                                },
+                                "reps": {
+                                  "type": "string",
+                                  "x-minUtf16": 1,
+                                  "x-maxUtf16": 12
+                                },
+                                "restSec": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 600,
+                                  "x-refusal": "dose"
+                                },
+                                "seconds": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 14400,
+                                  "x-refusal": "dose"
+                                },
+                                "zone": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": ["hr","rpe","rir"],
+                                      "x-refusal": "zone"
+                                    },
+                                    "low": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100,
+                                      "x-refusal": "zone"
+                                    },
+                                    "high": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100,
+                                      "x-refusal": "zone"
+                                    }
+                                  },
+                                  "required": ["type","low","high"],
+                                  "additionalProperties": false,
+                                  "x-refusal": "zone"
+                                },
+                                "cue": {
+                                  "type": "string",
+                                  "x-maxUtf16": 120
+                                },
+                                "kg": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0.0,
+                                  "maximum": 500.0,
+                                  "x-refusal": "load"
+                                },
+                                "moves": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                                        "x-minUtf16": 1,
+                                        "x-maxUtf16": 40
+                                      },
+                                      "seconds": {
+                                        "type": "integer",
+                                        "minimum": 10,
+                                        "maximum": 600,
+                                        "x-refusal": "dose"
+                                      }
+                                    },
+                                    "required": ["id","seconds"],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 8,
+                                  "x-refusal": "dose"
+                                },
+                                "bounds": {
+                                  "type": "object",
+                                  "properties": {
+                                    "hr": {
+                                      "type": "object",
+                                      "properties": {
+                                        "low": {
+                                          "type": "number",
+                                          "maximum": 110.0,
+                                          "x-refusal": "bounds"
+                                        },
+                                        "high": {
+                                          "type": "number",
+                                          "maximum": 110.0,
+                                          "x-refusal": "bounds"
+                                        }
+                                      },
+                                      "required": [],
+                                      "additionalProperties": false,
+                                      "x-refusal": "bounds"
+                                    },
+                                    "kg": {
+                                      "type": "object",
+                                      "properties": {
+                                        "low": {
+                                          "type": "number",
+                                          "maximum": 500.0,
+                                          "x-refusal": "bounds"
+                                        },
+                                        "high": {
+                                          "type": "number",
+                                          "maximum": 500.0,
+                                          "x-refusal": "bounds"
+                                        }
+                                      },
+                                      "required": [],
+                                      "additionalProperties": false,
+                                      "x-refusal": "bounds"
+                                    },
+                                    "reps": {
+                                      "type": "object",
+                                      "properties": {
+                                        "low": {
+                                          "type": "number",
+                                          "maximum": 100.0,
+                                          "x-refusal": "bounds"
+                                        },
+                                        "high": {
+                                          "type": "number",
+                                          "maximum": 100.0,
+                                          "x-refusal": "bounds"
+                                        }
+                                      },
+                                      "required": [],
+                                      "additionalProperties": false,
+                                      "x-refusal": "bounds"
+                                    }
+                                  },
+                                  "required": [],
+                                  "additionalProperties": false,
+                                  "x-refusal": "bounds"
+                                }
+                              },
+                              "required": ["variant"],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 8
+                          },
+                          "rounds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 12,
+                            "x-refusal": "rounds"
+                          }
+                        },
+                        "required": ["steps"],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 8
+                    },
+                    "cooldown": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "variant": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                            "x-minUtf16": 1,
+                            "x-maxUtf16": 40
+                          },
+                          "name": {
+                            "type": "string",
+                            "x-maxUtf16": 60
+                          },
+                          "sets": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6,
+                            "x-refusal": "dose"
+                          },
+                          "reps": {
+                            "type": "string",
+                            "x-minUtf16": 1,
+                            "x-maxUtf16": 12
+                          },
+                          "restSec": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 600,
+                            "x-refusal": "dose"
+                          },
+                          "seconds": {
+                            "type": "integer",
+                            "minimum": 10,
+                            "maximum": 14400,
+                            "x-refusal": "dose"
+                          },
+                          "zone": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": ["hr","rpe","rir"],
+                                "x-refusal": "zone"
+                              },
+                              "low": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "x-refusal": "zone"
+                              },
+                              "high": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "x-refusal": "zone"
+                              }
+                            },
+                            "required": ["type","low","high"],
+                            "additionalProperties": false,
+                            "x-refusal": "zone"
+                          },
+                          "cue": {
+                            "type": "string",
+                            "x-maxUtf16": 120
+                          },
+                          "kg": {
+                            "type": "number",
+                            "exclusiveMinimum": 0.0,
+                            "maximum": 500.0,
+                            "x-refusal": "load"
+                          },
+                          "moves": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                                  "x-minUtf16": 1,
+                                  "x-maxUtf16": 40
+                                },
+                                "seconds": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 600,
+                                  "x-refusal": "dose"
+                                }
+                              },
+                              "required": ["id","seconds"],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 8,
+                            "x-refusal": "dose"
+                          },
+                          "bounds": {
+                            "type": "object",
+                            "properties": {
+                              "hr": {
+                                "type": "object",
+                                "properties": {
+                                  "low": {
+                                    "type": "number",
+                                    "maximum": 110.0,
+                                    "x-refusal": "bounds"
+                                  },
+                                  "high": {
+                                    "type": "number",
+                                    "maximum": 110.0,
+                                    "x-refusal": "bounds"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false,
+                                "x-refusal": "bounds"
+                              },
+                              "kg": {
+                                "type": "object",
+                                "properties": {
+                                  "low": {
+                                    "type": "number",
+                                    "maximum": 500.0,
+                                    "x-refusal": "bounds"
+                                  },
+                                  "high": {
+                                    "type": "number",
+                                    "maximum": 500.0,
+                                    "x-refusal": "bounds"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false,
+                                "x-refusal": "bounds"
+                              },
+                              "reps": {
+                                "type": "object",
+                                "properties": {
+                                  "low": {
+                                    "type": "number",
+                                    "maximum": 100.0,
+                                    "x-refusal": "bounds"
+                                  },
+                                  "high": {
+                                    "type": "number",
+                                    "maximum": 100.0,
+                                    "x-refusal": "bounds"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false,
+                                "x-refusal": "bounds"
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false,
+                            "x-refusal": "bounds"
+                          }
+                        },
+                        "required": ["variant"],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 4
+                    },
+                    "why": {
+                      "type": "string",
+                      "x-maxUtf16": 300
+                    },
+                    "hrStop": {
+                      "type": "integer",
+                      "minimum": 60,
+                      "maximum": 115,
+                      "x-refusal": "bounds"
+                    }
+                  },
+                  "required": ["kind","title","groups"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["day","session"],
+              "additionalProperties": false
+            },
+            "maxItems": 14
+          },
+          "why": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 400
+          }
+        },
+        "required": ["weekStart","sessions","why"],
+        "additionalProperties": false
+      }
+    },
+    "session.add": {
+      "policy": "now",
+      "refusals": ["amount","day","dose","locked","long","off_menu","past","per_day","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "day"
+          },
+          "activity": {
+            "type": "string",
+            "enum": ["walk","brisk-walk","mobility","run","cycle","row-erg","elliptical","stairs"],
+            "x-refusal": "off_menu"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 240,
+            "x-refusal": "dose"
+          }
+        },
+        "required": ["day","activity","minutes"],
+        "additionalProperties": false
+      }
+    },
+    "session.adjustDose": {
+      "policy": "now",
+      "refusals": ["amount","bounds","dose","kind","load","locked","logged","long","no_session","no_step","off_menu","past","rounds","shape","zone"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19,
+            "x-refusal": "no_step"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "x-refusal": "dose"
+          },
+          "reps": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 12,
+            "x-refusal": "dose"
+          },
+          "kg": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 500.0,
+            "x-refusal": "load"
+          },
+          "restSec": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "x-refusal": "dose"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 14400,
+            "x-refusal": "dose"
+          },
+          "zone": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["hr","rpe","rir"],
+                "x-refusal": "zone"
+              },
+              "low": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "x-refusal": "zone"
+              },
+              "high": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "x-refusal": "zone"
+              }
+            },
+            "required": ["type","low","high"],
+            "additionalProperties": false,
+            "x-refusal": "zone"
+          },
+          "bounds": {
+            "type": "object",
+            "properties": {
+              "hr": {
+                "type": "object",
+                "properties": {
+                  "low": {
+                    "type": "number",
+                    "maximum": 110.0,
+                    "x-refusal": "bounds"
+                  },
+                  "high": {
+                    "type": "number",
+                    "maximum": 110.0,
+                    "x-refusal": "bounds"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "x-refusal": "bounds"
+              },
+              "kg": {
+                "type": "object",
+                "properties": {
+                  "low": {
+                    "type": "number",
+                    "maximum": 500.0,
+                    "x-refusal": "bounds"
+                  },
+                  "high": {
+                    "type": "number",
+                    "maximum": 500.0,
+                    "x-refusal": "bounds"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "x-refusal": "bounds"
+              },
+              "reps": {
+                "type": "object",
+                "properties": {
+                  "low": {
+                    "type": "number",
+                    "maximum": 100.0,
+                    "x-refusal": "bounds"
+                  },
+                  "high": {
+                    "type": "number",
+                    "maximum": 100.0,
+                    "x-refusal": "bounds"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "x-refusal": "bounds"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "x-refusal": "bounds"
+          },
+          "rounds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "x-refusal": "rounds"
+          }
+        },
+        "required": ["session","step"],
+        "additionalProperties": false
+      }
+    },
+    "session.doToday": {
+      "policy": "now",
+      "refusals": ["amount","locked","logged","long","no_session","past","per_day","running","same_day","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          }
+        },
+        "required": ["session"],
+        "additionalProperties": false
+      }
+    },
     "session.logWithoutPlayer": {
       "policy": "confirm",
       "refusals": ["amount","future","shape"],
@@ -2010,6 +2885,79 @@
           }
         },
         "required": ["kind","start","minutes"],
+        "additionalProperties": false
+      }
+    },
+    "session.move": {
+      "policy": "now",
+      "refusals": ["amount","day","locked","logged","long","no_session","past","per_day","same_day","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "day"
+          }
+        },
+        "required": ["session","to"],
+        "additionalProperties": false
+      }
+    },
+    "session.skip": {
+      "policy": "now",
+      "refusals": ["amount","locked","logged","long","no_session","past","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          },
+          "owed": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200
+          }
+        },
+        "required": ["session","owed","why"],
+        "additionalProperties": false
+      }
+    },
+    "session.swapExercise": {
+      "policy": "now",
+      "refusals": ["amount","bounds","dose","kind","load","locked","logged","long","no_session","not_in_session","off_menu","past","same","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40
+          }
+        },
+        "required": ["session","from","to"],
         "additionalProperties": false
       }
     },

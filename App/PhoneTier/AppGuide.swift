@@ -84,7 +84,7 @@ enum AppGuide {
     static func entry(_ flow: FlowRoute) -> GuideEntry? {
         switch flow {
         case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
-            .sessionFeedback, .morningCheck, .screenTimeSetup:
+            .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession, .planProposal:
             SwitchGuide.entry(flow)
         case .log:
             GuideEntry(
@@ -168,7 +168,7 @@ enum AppGuide {
     @MainActor static var entries: [GuideEntry] { entries(today: DayModel(timeZone: .current).day(containing: Date())) }
 
     @MainActor static func entries(today: DayKey) -> [GuideEntry] {
-        var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) }
+        var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) } + [ProgressGuide.record]
             + flows(today: today).compactMap { entry($0) }
         let titles = Set(out.map(\.title))
         out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
@@ -184,7 +184,8 @@ enum AppGuide {
         "log.somethingElse.note": "A note for the day", "log.urge": "Log an urge", "log.weight": "Log your weight",
         "log.whatWasGoingOn": "Log something", "log.workout": "Log a workout", "mood.edit": "Log a mood",
         "settings.habits": "Add a habit", "settings.habits.add": "Add a habit", "today.habitRow": "Today",
-        "undoBar": "Log something", "urge.row": "Log an urge",
+        "undoBar": "Log something", "urge.row": "Log an urge", "training.plan": "Your training plan",
+        "sessionPreview": "Today's session",
         "foods": "Saved foods", "food.day": "The day's food", "log.meal": "Log a meal",
     ]
 
@@ -291,7 +292,9 @@ enum AppGuide {
         case .player: "session.player"
         case .screenTimeSetup: "screenTime.setup"
         case .foodAnswers: "food.answers"
-        case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck: nil
+        case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
+            .addSession, .planProposal:
+            nil
         case .logHabit, .entryEdit, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:
             nil

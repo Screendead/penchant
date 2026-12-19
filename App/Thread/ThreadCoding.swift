@@ -158,6 +158,11 @@ enum ThreadCoding {
             f["sessionRef"] = .string(ref)
         case .progress:
             (type, alt) = ("progress", "Week streaks and medals.")
+        case .medal(let id, let detail):
+            (type, alt) = ("moment", "Medal: \(medalRule(id)?.title ?? id).")
+            f["kind"] = .string("medal")
+            f["medal"] = .string(id)
+            if let detail { f["detail"] = .string(detail) }
         }
         if let change = b.change.flatMap(target) { f["change"] = change }
         return ThreadMessage.Block(type: type, id: b.id, alt: alt, fields: f)
@@ -221,6 +226,9 @@ enum ThreadCoding {
             case "planPreview": f["week"]?.string.flatMap(DayKey.init(parsing:)).map { .planPreview(weekStart: $0) }
             case "sessionPreview": f["sessionRef"]?.string.map { .sessionPreview(ref: $0) }
             case "progress": .progress
+            case "moment":
+                f["kind"]?.string == "medal"
+                    ? f["medal"]?.string.flatMap { Medals.known($0) ? .medal(id: $0, detail: f["detail"]?.string) : nil } : nil
             default: nil
             }
         if let kind { return made(kind) }

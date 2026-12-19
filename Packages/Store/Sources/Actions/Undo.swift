@@ -23,6 +23,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreAreas([String]?)
     /// The coach state's saved foods and usuals as they were, written over the `rev` read.
     case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
+    /// The coach state's plan parts as a plan or session action found them.
+    case restorePlan(PlanUndo)
 }
 
 public struct UndoToken: Equatable, Sendable {
@@ -68,7 +70,10 @@ public enum UndoAction: Action {
     public static func check(_ input: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         guard let t = ctx.shelf?.token(input.token) else { return [.gone] }
         if ctx.now > t.expires { return [.expired] }
+        let restoresFoods = t.steps.contains { if case .restoreFoods = $0 { true } else { false } }
         for (ref, expected) in t.expect {
+            // The coach state's fingerprint is the foods'; a plan step's own parts check is `stillAsLeft`, below.
+            if ref.collection == .coachState && !restoresFoods { continue }
             let now = try await Fingerprint.current(ref, in: journal)
             if now == expected { continue }
             return [expected != nil && now == nil ? .gone : .changed]
@@ -76,6 +81,7 @@ public enum UndoAction: Action {
         for case .deleteHabit(let id) in t.steps where try await journal.hasEntries(habitID: id) {
             return [.hasEntries]
         }
+        for case .restorePlan(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         return []
     }
 
@@ -126,6 +132,8 @@ public enum UndoAction: Action {
                     s.foods = foods
                     s.usuals = usuals
                 }
+            case .restorePlan(let u):
+                try await u.restore(in: journal, ctx: ctx, sealer: sealer)
             case .restoreDayNote(let n, let exists):
                 guard let day = DayKey(parsing: n.day) else { throw UndoGone() }
                 writes.append(

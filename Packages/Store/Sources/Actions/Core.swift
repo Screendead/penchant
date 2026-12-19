@@ -75,6 +75,29 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case unknownWord = "unknown_word"
     /// A saved food that a habit's usual names.
     case inUse = "in_use"
+    // The plan's and its sessions' (`training.md` section 4; the frozen checks in functions/coach_talk.js).
+    case past
+    case tooFar = "too_far"
+    case sameDay = "same_day"
+    case perDay = "per_day"
+    case noSession = "no_session"
+    case weekStart = "week_start"
+    case day
+    case offMenu = "off_menu"
+    case kind
+    case same
+    case notInSession = "not_in_session"
+    case noStep = "no_step"
+    case rounds
+    case dose
+    case zone
+    case load
+    case bounds
+    case phases
+    case noRetest = "no_retest"
+    case alreadyGiven = "already_given"
+    case logged
+    case running
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
@@ -105,6 +128,19 @@ public struct ActionContext: Sendable {
     public var moodVocabulary: Int64 = 1
     /// Mints record ids once, at the tap, so a retry never makes a second record.
     public var newID: @Sendable () -> String
+    /// The table's sessions on a day the coach has not written, from the engine's `upcoming`; the plan actions copy
+    /// a week from here before changing it.
+    public var tableSessions: @Sendable (_ day: DayKey) -> [CoachState.PlannedSession] = { _ in [] }
+    /// A menu item by variant id, from the engine's menu; nil when the menu does not hold it. Unset, the plan
+    /// actions check no variant against a menu.
+    public var planMenu: (@Sendable (_ variant: String) -> PlanMenuItem?)? = nil
+    /// Whether the person's kit makes `kg` for a variant; unset, every load reads as made.
+    public var kitMakes: @Sendable (_ variant: String, _ kg: Double) -> Bool = { _, _ in true }
+    /// What a missed session costs now, from the intake; a skip stamps it on its ledger entry.
+    public var missCost: MissCost = .full
+    /// The refs of sessions already logged, and the session under way, if any.
+    public var loggedRefs: @Sendable () -> Set<String> = { [] }
+    public var runningRef: @Sendable () -> String? = { nil }
     /// Set by the runner.
     var shelf: UndoShelf?
 
@@ -182,11 +218,28 @@ public struct Change: Sendable {
     public var refs: [RecordRef]
     /// Nil when the action keeps no undo.
     public var undo: [UndoStep]?
+    /// When Undo runs out, if sooner than the policy's window (a plan change: midnight).
+    public var undoUntil: Date?
 
     public init(writes: [DocumentWrite], refs: [RecordRef], undo: [UndoStep]?) {
         self.writes = writes
         self.refs = refs
         self.undo = undo
+    }
+}
+
+/// One exercise on the menu, as the plan actions check a session against it.
+public struct PlanMenuItem: Equatable, Sendable {
+    public var name: String
+    /// Variants of one class swap for each other (`swap_exercise`'s `kind`).
+    public var variantClass: String
+    public var strength: Bool
+    public var perSide: Bool
+    public init(name: String, variantClass: String, strength: Bool, perSide: Bool = false) {
+        self.name = name
+        self.variantClass = variantClass
+        self.strength = strength
+        self.perSide = perSide
     }
 }
 
