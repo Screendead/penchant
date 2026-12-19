@@ -29,6 +29,8 @@ struct MoodVocabulary: Sendable {
     /// The resource as shipped.
     let json: Data
     private let byID: [String: Word]
+    /// A family's synonyms find its feelings.
+    private let familySynonyms: [String: [String]]
 
     static let shared: MoodVocabulary = {
         let data =
@@ -49,6 +51,7 @@ struct MoodVocabulary: Sendable {
         version = file?.version ?? 1
         ids = Set(families.map(\.id) + words.map(\.id))
         byID = Dictionary(words.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        familySynonyms = Dictionary(families.map { ($0.id, $0.synonyms) }, uniquingKeysWith: { a, _ in a })
     }
 
     func word(_ id: String) -> Word? { byID[id] }
@@ -85,7 +88,7 @@ struct MoodVocabulary: Sendable {
         var ranked: [(rank: Int, word: Word)] = []
         for w in words {
             let label = Self.fold(w.label)
-            let syns = w.synonyms.map(Self.fold)
+            let syns = (w.synonyms + (w.parent == nil ? familySynonyms[w.family] ?? [] : [])).map(Self.fold)
             let rank: Int? =
                 if label.hasPrefix(q) { 0 }
                 else if syns.contains(where: { $0.hasPrefix(q) }) { 1 }

@@ -126,6 +126,7 @@ struct MoodPages: View {
         .onChange(of: exists) { was, now in
             // Undo on the bar took the mood back.
             if was == true, now == false { done() }
+            if now == true { load() }
         }
     }
 
@@ -166,7 +167,11 @@ struct MoodPages: View {
                         WordChip(label(first), selected: true, says: "Change the word") { openWheel() }
                     }
                     if let second {
-                        WordChip(label(second), selected: true, says: "Take it off") { self.second = nil }
+                        if Self.mixedSaves {
+                            WordChip(label(second), selected: true, says: "Take it off") { self.second = nil }
+                        } else {
+                            WordChip(label(second), selected: true) {}.allowsHitTesting(false)
+                        }
                     } else if Self.mixedSaves {
                         WordChip("+ Mixed", selected: false) {
                             family = nil
@@ -217,7 +222,9 @@ struct MoodPages: View {
         strength = log.feelings.first?.strength.map(Int.init)
         span = log.span
         saved = (first, strength)
-        step = first == nil ? .word : .strength
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { step = first == nil ? .word : .strength }
     }
 
     // MARK: Writes
