@@ -23,8 +23,9 @@ final class BreachDecisionTests: XCTestCase {
                 guard case .object(var input) = action else { continue }
                 input["type"] = nil
                 let expected = want.string
-                // One decide per reply is `read`'s rule, not this check's.
-                guard expected != "one_decide" else { continue }
+                // One decide per reply is `read`'s rule, not this check's; `needs_update` is the frozen gate for an
+                // app older than train2, which this build never is.
+                guard expected != "one_decide", expected != "needs_update" else { continue }
                 XCTAssertEqual(
                     BreachDecision.refusal(.object(input), breach: breach), expected, "\(c["name"]?.string ?? "")")
                 checked += 1
