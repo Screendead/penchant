@@ -17,6 +17,13 @@ struct LabelResult: Equatable {
         return nil
     }
 
+    /// What an entry stores of its own: the ABV, or caffeine when the label gives no ABV.
+    var entryStrength: (abv: Double?, caffeineMg: Double?)? {
+        if let abv = fields.abv { return (abv, nil) }
+        if let mg = fields.caffeineMg { return (nil, mg) }
+        return nil
+    }
+
     /// UK units in one serving: ml times ABV over 1000.
     var units: Double? { fields.abv.flatMap { abv in servingMl.map { $0 * abv / 1000 } } }
 }
@@ -43,6 +50,7 @@ struct LabelFlow: View {
     @State private var camera = LabelCamera()
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(AppModel.self) private var app
     @Environment(\.labelReader) private var reader
     @Environment(\.look) private var look
 
@@ -90,7 +98,7 @@ struct LabelFlow: View {
     private var pages: Int { target.isLog && matched == nil && fields?.isEmpty == false ? 3 : 2 }
 
     private var cameraPage: some View {
-        FlowPage("Read a label", page: 0, of: pages, leave: FlowAction("Close") { exit() }) {
+        FlowPage("", eyebrow: "Read a label", page: 0, of: pages, leave: FlowAction("Close") { exit() }) {
             VStack(spacing: Space.xl) {
                 finder
                 // With no camera (the Simulator, or access refused) the shutter picks a photo instead.
@@ -154,7 +162,7 @@ struct LabelFlow: View {
     @ViewBuilder private var resultPage: some View {
         if let fields, !fields.isEmpty {
             FlowPage(
-                fields.name ?? "Label", page: 1, of: pages, back: { readAgain() },
+                fields.name ?? unnamed, eyebrow: "Label", page: 1, of: pages, back: { readAgain() },
                 leave: FlowAction("Close") { exit() }, primary: primary,
                 secondary: FlowAction("Read it again") { readAgain() }
             ) {
@@ -166,9 +174,16 @@ struct LabelFlow: View {
             }
         } else {
             FlowPage(
-                "No strength on that label", page: 1, of: pages, back: { readAgain() },
+                "No strength on that label", eyebrow: "Label", page: 1, of: pages, back: { readAgain() },
                 leave: FlowAction("Close") { exit() }, primary: FlowAction("Read it again") { readAgain() })
         }
+    }
+
+    /// The title when the label carries no name.
+    private var unnamed: String {
+        if fields?.abv != nil { return "A drink" }
+        if fields?.caffeineMg != nil { return "Caffeine" }
+        return "Nicotine"
     }
 
     private var chips: [String] {
@@ -181,8 +196,17 @@ struct LabelFlow: View {
         return out
     }
 
-    /// The serving the units count against: tap to change it.
-    private var servingChip: some View {
+    /// The serving the units count against: tap to change it. An entry stores no serving, so on the amount page it
+    /// is the habit's own, shown only when the habit has one.
+    @ViewBuilder private var servingChip: some View {
+        if target.isAmount {
+            if let ml = servingMl { Chip(["\(journal.number(ml)) ml", servingWord(ml)].compactMap { $0 }.joined(separator: " ")) }
+        } else {
+            servingMenu
+        }
+    }
+
+    private var servingMenu: some View {
         Menu {
             ForEach(servingChoices, id: \.self) { ml in
                 Button("\(journal.number(ml)) ml \(servingWord(ml) ?? "")") { servingMl = ml }
@@ -214,6 +238,7 @@ struct LabelFlow: View {
     /// the person can change, never stored without them seeing it.
     private var defaultServing: Double? {
         if let ml = targetHabit?.strength?.servingMl { return ml }
+        if target.isAmount { return nil }
         guard let abv = fields?.abv else { return nil }
         if abv >= 20 { return 25 }
         if abv >= 8, (fields?.volumeMl ?? 1000) > 500 { return 175 }
@@ -234,9 +259,12 @@ struct LabelFlow: View {
             return FlowAction("Next", enabled: !saving) { step = .pick }
         case .habitStrength:
             return FlowAction("Save", enabled: ready) { done?(result) }
-        case .amount(let habitID, _):
-            let name = journal.habit(habitID)?.name ?? ""
-            return FlowAction("Save for \(name)", enabled: ready) { done?(result) }
+        case .amount:
+            let figure: String? =
+                if let abv = fields?.abv { "\(journal.number(abv))%" } else {
+                    fields?.caffeineMg.map { "\(journal.number($0)) mg caffeine" }
+                }
+            return FlowAction("Use \(figure ?? "it")", enabled: figure != nil) { done?(result) }
         }
     }
 
@@ -274,7 +302,7 @@ struct LabelFlow: View {
 
     private var pickPage: some View {
         FlowPage(
-            "Which habit?", page: 2, of: 3, back: { step = .result }, leave: FlowAction("Close") { exit() }
+            "Which habit?", eyebrow: "Label", page: 2, of: 3, back: { step = .result }, leave: FlowAction("Close") { exit() }
         ) {
             VStack(alignment: .leading, spacing: ChoiceRow.gap) {
                 ForEach(journal.activeHabits, id: \.id) { habit in
@@ -291,7 +319,7 @@ struct LabelFlow: View {
     private var namePage: some View {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         return FlowPage(
-            "What's it called?", page: 2, of: 3, back: { step = .pick }, leave: FlowAction("Close") { exit() },
+            "What's it called?", eyebrow: "Label", page: 2, of: 3, back: { step = .pick }, leave: FlowAction("Close") { exit() },
             primary: FlowAction(trimmed.isEmpty ? "Add" : "Add \(trimmed)", enabled: !trimmed.isEmpty && !saving) {
                 Task { await create(trimmed) }
             }
@@ -316,11 +344,21 @@ struct LabelFlow: View {
             input.strength = .set(strength)
             guard await journal.run(HabitEdit.self, input, confirmed: true)?.outcome == .applied else { return }
         }
+        let own = result.entryStrength
         let receipt = await journal.run(
-            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: journal.defaultTime(on: day)), confirmed: true)
+            EntryLog.self,
+            .init(
+                habitId: habit.id, quantity: 1, at: journal.defaultTime(on: day), abv: own?.abv,
+                caffeineMg: own?.caffeineMg),
+            confirmed: true)
         guard receipt?.outcome == .applied else { return }
         journal.flashRow(habit.id)
-        navigator.endFlow()
+        let entryID = receipt?.refs.first { $0.collection == .activities }?.id
+        if let entryID, (app.settings?.moodPrompts ?? .never).asks {
+            navigator.start(.mood(entryID: entryID))
+        } else {
+            navigator.endFlow()
+        }
     }
 
     private func create(_ name: String) async {
@@ -340,6 +378,7 @@ struct LabelFlow: View {
 
 extension LabelTarget {
     fileprivate var isLog: Bool { if case .log = self { true } else { false } }
+    fileprivate var isAmount: Bool { if case .amount = self { true } else { false } }
 }
 
 /// The capture button: a ring around a disc, in ink.
