@@ -229,17 +229,20 @@ enum CoachStateEdit {
 
 /// Reads the app state, changes it as JSON so keys this build does not know survive, and writes it only over the
 /// `rev` it read. When another device wrote in between, the state is read again and `edit` applied to it, once.
+/// Nothing is written while `when` is false of the state read.
 enum AppStateEdit {
     static func write(
-        _ edit: (inout JSONObject) -> Void, action: ActionID, in journal: Journal, ctx: ActionContext, sealer: Sealer
+        _ edit: (inout JSONObject) -> Void, when: (JSONObject) -> Bool = { _ in true }, action: ActionID,
+        in journal: Journal, ctx: ActionContext, sealer: Sealer
     ) async throws {
         for attempt in 0..<2 {
             let copy = try await journal.appState()
+            guard when(copy.flatMap { (try? JSON.decode($0.plaintext))?.object } ?? JSONObject()) else { return }
             let plaintext: Data
             do {
                 plaintext = try AppState.rewrite(copy?.plaintext, edit)
-            } catch let r as AppState.Refusal {
-                throw r == .readOnly ? WriteRefusal.locked : WriteRefusal.tooLarge
+            } catch {
+                throw error == .readOnly ? WriteRefusal.locked : WriteRefusal.tooLarge
             }
             let write = try Writes.appState(
                 uid: ctx.person, plaintext: plaintext, rev: (copy?.rev ?? 0) + 1, createdAt: ctx.now, sealer: sealer)

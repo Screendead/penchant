@@ -157,14 +157,11 @@ struct Flash: Equatable {
         else { return }
         areasRecorded = true
         let food = foodInUse
-        let journal = source.journal
         tasks.append(
             Task { [weak self] in
-                let stored: Set<String>?
-                do { stored = try await journal.appState()?.state.areas } catch { return }
-                guard stored == nil, let self else { return }
+                guard let self else { return }
                 _ = try? await self.runner.run(
-                    AreasSet.self, .init(area: .food, on: food), ctx: self.context(via: .sheet), confirmed: true)
+                    AreasFirstChoice.self, .init(food: food), ctx: self.context(via: .sheet), confirmed: true)
             })
     }
 

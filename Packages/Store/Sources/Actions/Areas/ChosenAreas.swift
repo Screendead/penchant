@@ -4,7 +4,9 @@ import Store
 extension ActionArea {
     /// `areas.set`: the areas whose places the person keeps in the bar, in `appState.areas`.
     static var chosenAreas: ActionArea {
-        ActionArea(actions: [AreasSet.self], what: [(AreasSet.id, "A change to your bar")])
+        ActionArea(
+            actions: [AreasSet.self, AreasFirstChoice.self],
+            what: [(AreasSet.id, "A change to your bar"), (AreasFirstChoice.id, "Your bar")])
     }
 }
 
@@ -76,4 +78,36 @@ public enum AreasSet: Action {
         default: TrainingWords.common(code)
         }
     }
+}
+
+/// `areas.firstChoice`: for a person who never chose, the areas the bar showed before choosing existed, written as
+/// their choice. Checked inside the rev-checked write, so a choice that lands first is never written over.
+public enum AreasFirstChoice: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var food: Bool
+        public init(food: Bool) { self.food = food }
+    }
+
+    public static let id = ActionID("areas.firstChoice")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("launch")]
+    public static let schema = Schema.object(properties: [("food", .boolean)], required: ["food"])
+    public static let codes: [RefusalCode] = [.shape, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await journal.appState()?.state.writable == false ? [.locked] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        try await AppStateEdit.write(
+            { doc in doc["areas"] = AppState.areasJSON(i.food ? [AreasSet.Area.food.rawValue] : []) },
+            when: { $0["areas"] == nil }, action: id, in: journal, ctx: ctx, sealer: sealer)
+        return Change(writes: [], refs: [RecordRef(.appState, ctx.person)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Saved." }
+
+    public static func words(_ code: RefusalCode) -> String? { AreasSet.words(code) }
 }

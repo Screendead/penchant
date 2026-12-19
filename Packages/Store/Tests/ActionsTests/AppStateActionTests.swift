@@ -44,3 +44,15 @@ import Testing
     #expect(record.createdAt.seconds == 1)
     #expect(await j.written.filter { $0.0.collection == .screenDays }.map(\.0.op) == [.create, .update])
 }
+
+@Test func theFirstChoiceIsWrittenOnlyForAPersonWhoNeverChose() async throws {
+    let (j, run) = try await World.journal()
+    _ = try await run.run(AreasSet.self, .init(area: .food, on: true), ctx: World.ctx())
+    #expect(try await run.run(AreasFirstChoice.self, .init(food: false), ctx: World.ctx(), confirmed: true).outcome == .applied)
+    #expect(try await j.appState()?.state.areas == ["food"], "a choice already made stays")
+    #expect(try await j.appState()?.rev == 1)
+
+    let (fresh, again) = try await World.journal()
+    _ = try await again.run(AreasFirstChoice.self, .init(food: false), ctx: World.ctx(), confirmed: true)
+    #expect(try await fresh.appState()?.state.areas == [])
+}

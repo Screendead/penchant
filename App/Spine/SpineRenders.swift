@@ -1,9 +1,16 @@
+import Actions
 import CoachPhone
 import Kit
 import SwiftUI
 
 /// The shared pieces drawn on their own: the shell after a +1, the day line, and a flow page with every part.
 enum SpineRenders {
+    /// Food chosen for the bar, with no Undo bar over it.
+    @MainActor static func chooseFood(_ journal: JournalModel) async {
+        _ = try? await journal.runner.run(
+            AreasSet.self, .init(area: .food, on: true), ctx: journal.context(via: .sheet), confirmed: true)
+    }
+
     @MainActor static var cases: [RenderCase] {
         [
             RenderCase("spine-undo-bar", prepare: { journal in
@@ -12,6 +19,7 @@ enum SpineRenders {
             // The launch with nothing due: the conversation, Coach first in the bar.
             RenderCase("spine-shell-coach") { _ in RootView() },
             RenderCase("spine-shell-today") { _ in Placed(.today) { RootView() } },
+            RenderCase("spine-shell-food", prepare: chooseFood) { _ in Placed(.today) { RootView() } },
             // The engine's list for the needs-due seed: what the walk-through opens with.
             RenderCase("spine-needs", seed: .needsDue) { journal in
                 FlowPage(
