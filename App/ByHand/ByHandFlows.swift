@@ -244,7 +244,11 @@ struct WeightFlow: View {
     }
 
     private func readHealth() async {
-        fromHealth = await health.latestBodyMass(in: journal.healthFiles)
+        let reading = await health.latestBodyMass(in: journal.healthFiles)
+        // The figure arriving is not a change the person made, so it does not roll.
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) { fromHealth = reading }
     }
 
     private var tapePage: some View {
