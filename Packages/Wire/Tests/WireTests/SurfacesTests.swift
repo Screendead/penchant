@@ -68,3 +68,20 @@ import Testing
         #expect(WatchMessage(dictionary: answer.dictionary) == nil)
     }
 }
+
+/// A state file the previous build wrote, before the streak, owed count and Need's tap, still reads.
+@Suite struct SurfaceStateCompatibilityTests {
+    @Test func anOlderStateFileStillReads() throws {
+        let old = Data(#"{"version":1,"theme":"neon","next":{"kind":"checkIn","words":"Check-in","more":0}}"#.utf8)
+        let state = try JSONDecoder().decode(SurfaceState.self, from: old)
+        #expect(state == SurfaceState(theme: "neon", next: NextNeed(kind: "checkIn", words: "Check-in")))
+        #expect(state.weekStreak == nil && state.owed == nil && state.next?.tap == nil)
+    }
+
+    @Test func theNewFieldsRoundTrip() throws {
+        let state = SurfaceState(
+            next: NextNeed(kind: "todaysSession", words: "Session at 18:00", subject: "spec-1", day: "2026-12-19", tap: "session.logWithoutPlayer"),
+            weekStreak: 3, owed: 1)
+        #expect(try JSONDecoder().decode(SurfaceState.self, from: try JSONEncoder().encode(state)) == state)
+    }
+}

@@ -78,6 +78,7 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `25-log-queue.json` | The widgets' and the Watch's log queue as the app reads it (`decodeQueuedLogs`), each refused entry, the `removeLogs` argument the app hands back, and `readyLogs` at a moment. |
 | `26-live-to-watch.json` | Today's sessions (`liveTodayWire`), a start (`liveBeginWire`) and cues (`liveCueWire`) as the exact text the app hands the native side for the Watch. |
 | `27-live-from-watch.json` | `liveEventFrom` over every kind the live channel forwards from the Watch, at and past each bound. |
+| `28-watch-context.json` | Not Dart: `tools/known-answers-watch/generate.sh` compiles the frozen app's `ios/PenchantWatch/WatchModel.swift` beside `Packages/Wire`. What the frozen Watch reads from the context the rebuild's phone sends (new `caps`, `checkin`, `theme` keys beside `context` v1), the frozen Watch's log and undo (`at` in milliseconds), and what the frozen phone makes of the rebuild Watch's log and check-in answer. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
