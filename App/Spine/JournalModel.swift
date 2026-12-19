@@ -64,6 +64,9 @@ struct Flash: Equatable {
     @ObservationIgnored var knownMoodID: @Sendable (String) -> Bool = { _ in true }
     /// The shipped vocabulary's version, stamped on each new mood; the mood owner sets it with `knownMoodID`.
     @ObservationIgnored var moodVocabulary: Int64 = 1
+    /// Whether one entry's amount is far above the habit's usual, for `entry.log`'s confirm. Set by whoever owns the
+    /// usual single entry; until then nothing is far above.
+    @ObservationIgnored var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool = { _, _ in false }
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
@@ -82,6 +85,8 @@ struct Flash: Equatable {
     /// The urge each live `urge.log` token made, so its Undo can drop the urge's "Still there?".
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]
     @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
+    @ObservationIgnored private var olderEntries: Task<[Entry], Never>?
+    @ObservationIgnored private var wholeRecords: [StoreCollection: Task<[SealedRecord], Never>] = [:]
 
     /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
     static let windowDays = 57
@@ -351,6 +356,7 @@ struct Flash: Equatable {
         }
         ctx.knownMoodID = knownMoodID
         ctx.moodVocabulary = moodVocabulary
+        ctx.farAboveUsual = farAboveUsual
         return ctx
     }
 
@@ -470,6 +476,76 @@ struct Flash: Equatable {
         }
     }
 
+    // MARK: The whole journal
+
+    /// The frozen app's floor for whole-journal reads, its date picker's earliest day.
+    static let journalFloor = DateComponents(year: 2000, month: 1, day: 1)
+    /// How long a whole-journal read waits for the server before answering from this phone's cache.
+    static let wholeReadPatience: Duration = .seconds(10)
+
+    /// Every entry from `journalFloor` on, oldest first, for Ask and charts past the window. What lies before the
+    /// window is read once per open, never listened to, and held in memory only; the window stays live.
+    func allEntries() async -> [Entry] {
+        let task = olderEntries ?? {
+            let to = days.start(of: windowStart)
+            let stream = source.entries(from: floor, to: to)
+            let read = Task { await Self.read(stream) }
+            olderEntries = read
+            return read
+        }()
+        let older = await task.value
+        let live = entries
+        let ids = Set(live.map(\.id))
+        return older.filter { !ids.contains($0.id) } + live
+    }
+
+    /// Entries from `day` on, oldest first: the window when it reaches back that far, else the whole-journal read.
+    func entries(from day: DayKey) async -> [Entry] {
+        let start = days.start(of: day)
+        let all = day >= windowStart ? entries : await allEntries()
+        return all.filter { $0.createdAt.date >= start }
+    }
+
+    /// Every record of a born-sealed collection from `journalFloor` on, oldest first, read once per open.
+    func allRecords(_ collection: StoreCollection) async -> [SealedRecord] {
+        let task = wholeRecords[collection] ?? {
+            let stream = source.records(collection, from: floor)
+            let read = Task { await Self.read(stream) }
+            wholeRecords[collection] = read
+            return read
+        }()
+        let read = await task.value
+        let live = records[collection] ?? []
+        let ids = Set(live.map(\.id))
+        return read.filter { !ids.contains($0.id) } + live
+    }
+
+    private var floor: Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.date(from: Self.journalFloor) ?? Date(timeIntervalSince1970: 946_684_800)
+    }
+
+    /// The first rows the server confirms; offline, the cache's after `wholeReadPatience`. The listener ends here.
+    private static func read<T: Sendable>(_ stream: AsyncStream<Snapshot<T>>) async -> [T] {
+        let latest = LatestRows<T>()
+        let reader = Task {
+            for await snapshot in stream {
+                await latest.set(snapshot.rows)
+                if !snapshot.fromCache { return }
+            }
+        }
+        let patience = wholeReadPatience
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await reader.value }
+            group.addTask { try? await Task.sleep(for: patience) }
+            await group.next()
+            group.cancelAll()
+        }
+        reader.cancel()
+        return await latest.rows
+    }
+
     private func widen() {
         guard day < windowStart else { return }
         windowStart = day.adding(days: -Self.windowDays)
@@ -548,4 +624,9 @@ private struct NeedStateFile: Codable {
             notNow: notNowAt.map { NotNow(at: $0, closing: Set(notNowClosing.compactMap(\.needID))) },
             setUpClosedAt: setUpClosedAt)
     }
+}
+
+private actor LatestRows<T: Sendable> {
+    private(set) var rows: [T] = []
+    func set(_ next: [T]) { rows = next }
 }
