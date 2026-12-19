@@ -36,7 +36,7 @@ struct HabitScreen: View {
         AdaptiveRow(spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(journal.number(count))
-                    .type(TypeScale.monoXL)
+                    .type(TrainType.numeralL)
                     .contentTransition(.numericText())
                 Text(countWords(count, of: habit, on: day)).type(TypeScale.bodyL, .muted)
             }
@@ -88,7 +88,7 @@ struct HabitScreen: View {
         return day == journal.today ? "\(unit) today" : "\(unit) on \(journal.dayWords(day))"
     }
 
-    /// "6 glasses this week", Monday to today; nil before anything is logged this week. Today only: the journal's
+    /// "6 glasses this week", Monday to today; nil while it repeats today's count. Today only: the journal's
     /// window reaches back from today, so an older week could be cut short.
     private func weekWords(_ habit: Habit) -> String? {
         let today = journal.today
@@ -98,7 +98,8 @@ struct HabitScreen: View {
             total += journal.count(of: habit.id, on: day)
             day = day.adding(days: 1)
         }
-        return total > 0 ? "\(journal.amountWords(total, of: habit)) this week" : nil
+        guard total > journal.count(of: habit.id, on: today) else { return nil }
+        return "\(journal.amountWords(total, of: habit)) this week"
     }
 
     private func lineWords(_ habit: Habit) -> String {

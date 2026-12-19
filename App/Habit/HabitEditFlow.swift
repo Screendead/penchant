@@ -53,7 +53,7 @@ struct HabitEditFlow: View {
             "What do you count?", page: 1, of: 2,
             back: { page = 0 },
             leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction(habitID != nil ? "Save" : trimmed.isEmpty ? "Add" : "Add \(trimmed)", enabled: canSave) {
+            primary: FlowAction(saveTitle, enabled: canSave) {
                 Task { await save() }
             }
         ) {
@@ -74,6 +74,8 @@ struct HabitEditFlow: View {
         }
         .transition(look.transition(.move(edge: .trailing)))
     }
+
+    private var saveTitle: String { habitID != nil ? "Save" : trimmed.isEmpty ? "Add" : "Add \(trimmed)" }
 
     private var canSave: Bool {
         guard !trimmed.isEmpty, let unit, !saving else { return false }
@@ -120,7 +122,8 @@ struct HabitEditFlow: View {
         } else {
             receipt = await journal.run(
                 HabitCreate.self,
-                .init(name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular),
+                .init(
+                    name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular),
                 confirmed: true)
         }
         if receipt?.outcome == .applied { navigator.endFlow() }
