@@ -133,6 +133,10 @@ struct LiveSource: JournalSource {
 
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { mapped(store.dayNotes()) { Self.snapshot($0) } }
 
+    func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? {
+        AccountConsentStore(uid: uid, firestore: firestore, cache: cache)
+    }
+
     func refusedChanges() -> AsyncStream<[RefusedChange]> {
         let ledger = refusals
         return mapped(AsyncStream { continuation in
