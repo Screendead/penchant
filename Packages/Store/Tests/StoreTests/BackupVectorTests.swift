@@ -107,6 +107,34 @@ import Testing
         #expect(vector.more.isEmpty)
     }
 
+    /// The old app's file restored under a new account and key: each document opens at its new path with the new
+    /// key and holds what it held, the entry names the restored habit, and the backup's key opens none of them.
+    @Test func restorePlanResealsUnderTheNewKey() throws {
+        let c = try #require(try Fixtures.cases("09-backup-files.json").first { $0.name == "format-2" })
+        let backup = try BackupFile.open(try c.bytes("fileB64"), recoveryKey: try RecoveryKey(c.bytes("recoveryKeyB64")))
+        #expect(BackupRestore.unsupported(backup) == ["households"])
+
+        let destination = try JournalKey(Data(repeating: 9, count: 32)).sealer
+        let plan = BackupRestore.plan(backup, destinationUid: "destination-uid", destination: destination)
+        let source = backup.header.uid
+        let habit = try #require(plan.writes.first { $0.collection == "vices" })
+        #expect(habit.id == RestoreID.of(collection: "vices", docID: "vice-1", sourceUid: source, destinationUid: "destination-uid"))
+        for w in plan.writes {
+            let old = try #require(backup.collections.first { $0.name == w.collection }?.documents.first)
+            let sealed = try #require(w.fields.first { $0.key == "sealed" }?.value.bytes)
+            let opened = try destination.openFields(sealed, context: SealContext.document(w.collection, w.id))
+            let before = try backup.journalKey.sealer.openFields(
+                try #require(old["sealed"]?.bytes), context: SealContext.document(w.collection, old.id))
+            #expect(opened == before, "\(w.collection)")
+            #expect(throws: (any Error).self) { try backup.journalKey.sealer.openFields(sealed, context: SealContext.document(w.collection, w.id)) }
+            #expect(w.fields.first { $0.key == "ownerID" }?.value == .string("destination-uid"))
+        }
+        let entry = try #require(plan.writes.first { $0.collection == "activities" })
+        #expect(entry.fields.first { $0.key == "viceID" }?.value == .string(habit.id))
+        #expect(plan.writes.map(\.collection) == ["vices", "activities"])
+        #expect(plan.skipped == [.noTime: 1])
+    }
+
     @Test func taggedValues() throws {
         let fields: StoredFields = [
             ("t", .timestamp(seconds: 1_767_323_045, nanoseconds: 500_000_000)), ("b", .bytes(Data([1, 2, 3]))),
