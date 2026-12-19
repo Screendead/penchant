@@ -171,6 +171,9 @@ struct TrackingSettingsScreen: View {
             VStack(spacing: 0) {
                 ForEach(journal.activeHabits, id: \.id) { row($0) }
                 LinkRow("Add a habit") { navigator.start(.habitNew) }
+                LinkRow("Training") {
+                    if journal.trainingProfile == nil { navigator.start(.trainingSetup) } else { navigator.open(.trainingSettings) }
+                }
             }
             .padding(.top, Space.xxl)
             if !archived.isEmpty {
