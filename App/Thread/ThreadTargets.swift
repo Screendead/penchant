@@ -116,6 +116,9 @@ extension ThreadCoding {
         case .sessionFeedback(let id): ("sessionFeedback", id, nil)
         case .morningCheck(let id): ("morningCheck", id, nil)
         case .screenTimeSetup: ("screenTimeSetup", nil, nil)
+        case .plannedSession(let ref): ("plannedSession", ref, nil)
+        case .addSession: ("addSession", nil, nil)
+        case .planProposal(let id): ("planProposal", id, nil)
         }
     }
 
@@ -154,6 +157,9 @@ extension ThreadCoding {
         case "sessionFeedback": return id.map { .sessionFeedback(logID: $0) }
         case "morningCheck": return id.map { .morningCheck(logID: $0) }
         case "screenTimeSetup": return .screenTimeSetup
+        case "plannedSession": return id.map { .plannedSession(ref: $0) }
+        case "addSession": return .addSession
+        case "planProposal": return id.map { .planProposal(id: $0) }
         default: return nil
         }
     }

@@ -133,7 +133,11 @@ struct PlanScreen: View {
             week(from: monday, scheduled: scheduled).padding(.top, Space.s)
             Text("Next week").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xxl)
             week(from: monday.adding(days: 7), scheduled: scheduled).padding(.top, Space.s)
-            LinkRow("Change something") { navigator.show(.coach) }.padding(.top, Space.xl)
+            VStack(spacing: 0) {
+                LinkRow("Add a session") { navigator.start(.addSession) }
+                LinkRow("Change something") { navigator.show(.coach) }
+            }
+            .padding(.top, Space.xl)
         }
     }
 
@@ -166,7 +170,7 @@ struct PlanScreen: View {
         for s in scheduled where journal.days.day(containing: s.at) == day {
             let state = "\(s.plan.minutes) min · \(journal.timeWords(s.at))"
             out.append(.init(id: "plan-\(s.ref ?? s.plan.key)", title: s.plan.title, state: state) {
-                if let ref = s.ref { navigator.start(.sessionPreview(ref: ref)) }
+                if let ref = s.ref { navigator.start(.plannedSession(ref: ref)) }
             })
         }
         return out

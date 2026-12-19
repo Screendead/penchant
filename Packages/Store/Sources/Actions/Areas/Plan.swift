@@ -23,6 +23,25 @@ extension ActionArea {
     }
 }
 
+/// session_spec.dart `estimateMinutes`: a session's length as the plan shows it. Timed steps as they are, each
+/// strength set 40 s of work (both sides when `perSide`; a hold's longest time) plus its rest, groups times their
+/// rounds, to the nearest 5 minutes.
+public func sessionMinutes(_ spec: SessionSpec, perSide: (String) -> Bool = { _ in false }) -> Int {
+    func stepSeconds(_ s: StepSpec) -> Int {
+        if let t = s.seconds { return t }
+        var work = 40
+        if let reps = s.reps, let m = reps.wholeMatch(of: /([0-9]{1,3})(?:[–-]([0-9]{1,3}))?( s)?/), m.3 != nil {
+            work = Int(m.2 ?? m.1) ?? 40
+        }
+        if perSide(s.variant) { work *= 2 }
+        return (s.sets ?? 1) * (work + (s.restSec ?? 60))
+    }
+    var seconds = spec.warmup.map(stepSeconds).reduce(0, +) + spec.cooldown.map(stepSeconds).reduce(0, +)
+    for g in spec.groups { seconds += g.steps.map { g.rounds * stepSeconds($0) }.reduce(0, +) }
+    let minutes = Int((Double(seconds) / 60).rounded())
+    return ((minutes + 2) / 5) * 5
+}
+
 /// A refusal decided while changing the coach state; the runner returns its code.
 struct PlanRefusal: Error { let code: RefusalCode }
 
@@ -269,22 +288,8 @@ enum PlanRules {
 
     // MARK: Sessions against the menu
 
-    /// session_spec.dart `estimateMinutes`: timed steps as they are, each strength set 40 s of work (both sides when
-    /// per side; a hold's longest time) plus its rest, groups times their rounds, to the nearest 5 minutes.
     static func minutes(_ spec: SessionSpec, ctx: ActionContext) -> Int {
-        func stepSeconds(_ s: StepSpec) -> Int {
-            if let t = s.seconds { return t }
-            var work = 40
-            if let reps = s.reps, let m = reps.wholeMatch(of: /([0-9]{1,3})(?:[–-]([0-9]{1,3}))?( s)?/), m.3 != nil {
-                work = Int(m.2 ?? m.1) ?? 40
-            }
-            if ctx.planMenu?(s.variant)?.perSide == true { work *= 2 }
-            return (s.sets ?? 1) * (work + (s.restSec ?? 60))
-        }
-        var seconds = spec.warmup.map(stepSeconds).reduce(0, +) + spec.cooldown.map(stepSeconds).reduce(0, +)
-        for g in spec.groups { seconds += g.steps.map { g.rounds * stepSeconds($0) }.reduce(0, +) }
-        let minutes = Int((Double(seconds) / 60).rounded())
-        return ((minutes + 2) / 5) * 5
+        sessionMinutes(spec) { ctx.planMenu?($0)?.perSide == true }
     }
 
     /// session_spec.dart `checkSession`, as far as this build's menu says: a part that did not read, a step off the

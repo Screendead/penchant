@@ -28,7 +28,7 @@ struct TodaySessionCard: View {
                                 try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
                                 navigator.start(.player)
                             } else if let ref = s.ref {
-                                navigator.start(.sessionPreview(ref: ref))
+                                navigator.start(.plannedSession(ref: ref))
                             }
                         }
                     }

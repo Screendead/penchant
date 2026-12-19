@@ -279,6 +279,9 @@ extension FlowRoute {
         case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID)
         case .morningCheck(let logID): MorningCheckFlow(logID: logID)
         case .screenTimeSetup: ScreenTimeSetupFlow()
+        case .plannedSession(let ref): PlannedSessionFlow(ref: ref)
+        case .addSession: AddSessionFlow()
+        case .planProposal(let id): PlanProposalFlow(id: id)
         }
     }
 }
