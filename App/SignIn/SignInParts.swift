@@ -79,3 +79,24 @@ struct PasswordField: View {
                     .strokeBorder(look.palette.outline.color, lineWidth: 1))
     }
 }
+
+/// `KitField`'s look in the mono face, wrapping so all eight groups of a recovery key stay in view.
+struct RecoveryKeyField: View {
+    @Binding var text: String
+    @Environment(\.look) private var look
+
+    var body: some View {
+        TextField("Recovery key", text: $text, axis: .vertical)
+            .font(look.font(TypeScale.monoM))
+            .lineLimit(1...3)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.s)
+            .frame(minHeight: Sizes.pillHeight)
+            .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.card)))
+            .overlay(
+                RoundedRectangle(cornerRadius: look.corner(Radius.card))
+                    .strokeBorder(look.palette.outline.color, lineWidth: 1))
+    }
+}

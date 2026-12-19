@@ -33,9 +33,7 @@ struct RecoveryKeyScreen: View {
                 secondary: FlowAction("I've lost it") { lost = true }
             ) {
                 VStack(alignment: .leading, spacing: 0) {
-                    KitField("Recovery key", text: $text)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
+                    RecoveryKeyField(text: $text)
                         .submitLabel(.go)
                         .focused($focused)
                         .onSubmit { if !text.isEmpty { unlock() } }
@@ -49,7 +47,7 @@ struct RecoveryKeyScreen: View {
 
     /// The key can still arrive by iCloud Keychain while this page is open.
     private var waiting: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+        HStack(alignment: .center, spacing: Space.s) {
             ProgressView().controlSize(.small).tint(look.palette.muted.color)
             Text(
                 otherKeyHere

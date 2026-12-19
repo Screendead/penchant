@@ -56,7 +56,7 @@ import UIKit
     }
 }
 
-extension AppleSignIn: @preconcurrency ASAuthorizationControllerDelegate {
+extension AppleSignIn: ASAuthorizationControllerDelegate {
     func authorizationController(
         controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization
     ) {
@@ -72,11 +72,13 @@ extension AppleSignIn: @preconcurrency ASAuthorizationControllerDelegate {
     }
 }
 
-extension AppleSignIn: @preconcurrency ASAuthorizationControllerPresentationContextProviding {
+extension AppleSignIn: ASAuthorizationControllerPresentationContextProviding {
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        if let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) { return window }
-        if let scene = scenes.first { return UIWindow(windowScene: scene) }
-        return ASPresentationAnchor()
+        if let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first {
+            return window
+        }
+        guard let scene = scenes.first else { preconditionFailure("Sign in with Apple with no window scene") }
+        return UIWindow(windowScene: scene)
     }
 }
