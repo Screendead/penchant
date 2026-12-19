@@ -170,3 +170,50 @@ private func meal(_ j: FoodJournal) async throws -> StoredDocument? {
     let kept = FoodRules.fitting(foods)
     #expect(kept.count == 200 && kept.first?.name == "Food 5" && kept.last?.name == "Food 204")
 }
+
+@Test func undoOfASaveOverANamePutsTheOldFoodBack() async throws {
+    let j = FoodJournal(state: state)
+    let runner = ActionRunner(journal: j, sealer: World.sealer)
+    let old = try #require(await j.copy).state
+    let figures = FoodFigures(unit: "g", basis: 100, nutrients: ["kcal": 70, "proteinG": 12])
+    let r = try await runner.run(FoodSave.self, .init(name: "skyr", figures: figures), ctx: World.ctx(), confirmed: true)
+    let token = try #require(r.undo)
+    #expect(token.expires == World.now.addingTimeInterval(ApplyPolicy.week))
+    #expect(try await runner.undo(token, ctx: World.ctx()).outcome == .applied)
+    let s = try #require(await j.copy).state
+    #expect(s.foods == old.foods && s.usuals == old.usuals)
+    #expect(s.runsPlan && s.intake.answers.count == 1)
+}
+
+@Test func undoOfARenameCarriesTheUsualBack() async throws {
+    let j = FoodJournal(state: state)
+    let runner = ActionRunner(journal: j, sealer: World.sealer)
+    var input = FoodEdit.Input(food: "Rice")
+    input.name = "Basmati"
+    let r = try await runner.run(FoodEdit.self, input, ctx: World.ctx(), confirmed: true)
+    #expect(try await runner.undo(try #require(r.undo), ctx: World.ctx()).outcome == .applied)
+    let s = try #require(await j.copy).state
+    #expect(s.foods.map(\.name) == ["Skyr", "Rice"] && s.usuals.first?.usual.food == "Rice")
+}
+
+@Test func undoOfADeleteKeepsAnUnrelatedChangeMadeSince() async throws {
+    let j = FoodJournal(state: state)
+    let runner = ActionRunner(journal: j, sealer: World.sealer)
+    let r = try await runner.run(FoodDelete.self, .init(food: "Skyr"), ctx: World.ctx(), confirmed: true)
+    let token = try #require(r.undo)
+    try await CoachSetRunsPlan.apply(.init(on: false), in: j, ctx: World.ctx(), sealer: World.sealer)
+    #expect(try await runner.undo(token, ctx: World.ctx()).outcome == .applied)
+    let s = try #require(await j.copy).state
+    #expect(s.foods.map(\.name) == ["Skyr", "Rice"] && s.foods.first?.photo == "f3" && !s.runsPlan)
+}
+
+@Test func undoIsRefusedOnceTheFoodsChangedSince() async throws {
+    let j = FoodJournal(state: state)
+    let runner = ActionRunner(journal: j, sealer: World.sealer)
+    let figures = FoodFigures(unit: "g", basis: 100, nutrients: ["kcal": 360])
+    let r = try await runner.run(FoodSave.self, .init(name: "Oats", figures: figures), ctx: World.ctx(), confirmed: true)
+    let token = try #require(r.undo)
+    _ = try await runner.run(FoodDelete.self, .init(food: "Skyr"), ctx: World.ctx(), confirmed: true)
+    #expect(try await runner.undo(token, ctx: World.ctx()).outcome == .refused([.changed]))
+    #expect(try #require(await j.copy).state.foods.map(\.name) == ["Rice", "Oats"])
+}

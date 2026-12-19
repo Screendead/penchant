@@ -167,6 +167,19 @@ enum FoodRules {
         }
     }
 
+    /// Undo of a food action: the foods and the usuals as `s` holds them, taken inside `commit`'s change so it is
+    /// the state the write was based on.
+    static func restore(_ s: CoachState) -> UndoStep { .restoreFoods(s.foods, usuals: s.usuals) }
+
+    /// What `restoreFoods` puts back, for telling whether it moved since: another write to the coach state that
+    /// leaves the foods and usuals alone does not stop the undo.
+    static func fingerprint(_ s: CoachState) -> String {
+        var part = CoachState()
+        part.foods = s.foods
+        part.usuals = s.usuals
+        return String(decoding: JSON.encode(.object(part.json)), as: UTF8.self)
+    }
+
     static func words(_ code: RefusalCode) -> String? {
         switch code {
         case .name: "Give the food a name."
@@ -210,7 +223,7 @@ public enum FoodSave: Action {
     }
 
     public static let id = ActionID("food.save")
-    public static let policy = ApplyPolicy.confirm(undo: 0)
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(
         properties: [
@@ -236,12 +249,14 @@ public enum FoodSave: Action {
         -> Change
     {
         guard let made = made(i, ctx: ctx) else { throw WriteRefusal.badShape }
+        var before: UndoStep?
         try await FoodRules.commit(id, in: journal, ctx: ctx, sealer: sealer) { s in
+            before = FoodRules.restore(s)
             var food = made
             food.counts = FoodRules.named(made.name, in: s.foods)?.counts
             s.foods = FoodRules.with(food, in: s.foods)
         }
-        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: before.map { [$0] })
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -289,7 +304,7 @@ public enum FoodEdit: Action {
     }
 
     public static let id = ActionID("food.edit")
-    public static let policy = ApplyPolicy.confirm(undo: 0)
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(
         properties: [
@@ -334,7 +349,9 @@ public enum FoodEdit: Action {
         -> Change
     {
         var missing = false
+        var before: UndoStep?
         try await FoodRules.commit(id, in: journal, ctx: ctx, sealer: sealer) { s in
+            before = FoodRules.restore(s)
             guard let old = FoodRules.named(i.food, in: s.foods), let food = edited(old, i, ctx: ctx) else {
                 missing = true
                 return
@@ -347,7 +364,7 @@ public enum FoodEdit: Action {
             }
         }
         if missing { throw UndoGone() }
-        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: before.map { [$0] })
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -366,7 +383,7 @@ public enum FoodDelete: Action {
     }
 
     public static let id = ActionID("food.delete")
-    public static let policy = ApplyPolicy.confirm(undo: 0)
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(properties: [("food", FoodRules.name)], required: ["food"])
     public static let codes: [RefusalCode] = [.shape, .gone, .inUse, .locked]
@@ -382,10 +399,12 @@ public enum FoodDelete: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
+        var before: UndoStep?
         try await FoodRules.commit(id, in: journal, ctx: ctx, sealer: sealer) { s in
+            before = FoodRules.restore(s)
             s.foods.removeAll { FoodRules.same($0.name, i.food) }
         }
-        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: before.map { [$0] })
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {

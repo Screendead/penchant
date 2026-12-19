@@ -102,8 +102,9 @@ enum Fingerprint {
         case .activities: try await journal.entry(id: ref.id).map(of)
         case .dayNotes: try await journal.dayNote(id: ref.id).map(of)
         case .keys: nil
+        case .coachState: try await journal.coachState().map { FoodRules.fingerprint($0.state) } ?? "-"
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates, .meals, .trainingProfiles,
-            .coachState, .coachThread, .screenDays:
+            .coachThread, .screenDays:
             try await journal.record(ref.collection, id: ref.id).map(of)
         }
     }
