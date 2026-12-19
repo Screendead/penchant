@@ -175,14 +175,18 @@ private struct ScreenLadderMarks: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.xs) { marks }
-            VStack(alignment: .leading, spacing: Space.xs) { marks }
+            HStack(spacing: Space.xs) { marks(ScreenLadder.steps) }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.xs) { marks(Array(ScreenLadder.steps.prefix(3))) }
+                HStack(spacing: Space.xs) { marks(Array(ScreenLadder.steps.suffix(3))) }
+            }
+            VStack(alignment: .leading, spacing: Space.xs) { marks(ScreenLadder.steps) }
         }
         .accessibilityElement(children: .combine)
     }
 
-    private var marks: some View {
-        ForEach(ScreenLadder.steps, id: \.self) { step in
+    private func marks(_ steps: [Int32]) -> some View {
+        ForEach(steps, id: \.self) { step in
             Text(ScreenStepWords.step(step))
                 .type(TypeScale.bodyS)
                 .fixedSize()
@@ -285,7 +289,7 @@ struct ScreenTimeSource: ScreenTimeWatching {
         #endif
     }
 
-    func hasSelection() async -> Bool { await Self.saved().map(Self.counts) ?? false }
+    func hasSelection() async -> Bool { await Self.chosen() }
 
     func watch() async { await Self.schedule() }
 
@@ -318,6 +322,8 @@ struct ScreenTimeSource: ScreenTimeWatching {
     @MainActor private static func request() async throws {
         try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
     }
+
+    @MainActor private static func chosen() -> Bool { saved().map(counts) ?? false }
 
     private static func counts(_ selection: FamilyActivitySelection) -> Bool {
         !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty
