@@ -29,7 +29,7 @@ enum ProgressRenders {
             journal.runner, uid: PreviewJournal.uid, today: journal.today, now: journal.clock(), timeZone: journal.timeZone)
         // Through the concrete store: `Journal.applyCoachState` is not a protocol requirement, so a call on the
         // existential reaches the throwing default.
-        if let state, let store = journal.runner.journal as? PreviewStore {
+        if let state, let store = await journal.runner.journal as? PreviewStore {
             try? await store.applyCoachState(state, basedOn: nil, action: "seed")
         }
         try? await Task.sleep(for: .milliseconds(300))
