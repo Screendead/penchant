@@ -13,6 +13,7 @@ struct SettingsScreen: View {
                 LinkRow("Privacy") { navigator.open(.settingsPrivacy) }
                 LinkRow("Reminders") { navigator.open(.settingsReminders) }
                 LinkRow("Appearance") { navigator.open(.settingsAppearance) }
+                LinkRow("What you track") { navigator.open(.settingsTracking) }
                 LinkRow("Your data") { navigator.open(.settingsData) }
                 LinkRow("About") { navigator.open(.settingsAbout) }
             }

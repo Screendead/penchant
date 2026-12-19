@@ -17,8 +17,8 @@ struct GuideEntry: Equatable, Sendable {
 enum AppGuide {
     /// One route of each kind, so the exhaustive switches below cover every case.
     static var routes: [Route] {
-        [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsYou, .settingsPrivacy,
-            .settingsData, .settingsAbout]
+        [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
+            .settingsPrivacy, .settingsData, .settingsAbout]
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
@@ -39,7 +39,7 @@ enum AppGuide {
         case .settings:
             GuideEntry(
                 title: "Settings", asks: ["settings", "preferences"],
-                body: "Settings has Reminders, Appearance, You, Privacy, Data and About.", target: .route(.settings))
+                body: "Settings has You, Privacy, Reminders, Appearance, What you track, Your data and About.", target: .route(.settings))
         case .settingsReminders:
             GuideEntry(
                 title: "Reminders", asks: ["reminders", "notifications", "check-ins", "bedtime", "weigh-in day"],
@@ -49,6 +49,10 @@ enum AppGuide {
             GuideEntry(
                 title: "Appearance", asks: ["appearance", "theme", "dark mode", "reduce motion"],
                 body: "The theme and reduce motion.", target: .route(.settingsAppearance))
+        case .settingsTracking:
+            GuideEntry(
+                title: "What you track", asks: ["what you track", "my habits", "archived habits", "add a habit"],
+                body: "Each habit, archived ones included, and Add a habit.", target: .route(.settingsTracking))
         case .settingsYou:
             GuideEntry(
                 title: "You", asks: ["you", "units", "pounds", "kilograms", "account"],
