@@ -189,6 +189,7 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
     { stop_reason: 'tool_use', content: [{ type: 'thinking', thinking: 'x', signature: 's' }, { type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
   ] });
   assert.equal(first.result.type, 'need');
+  assert.equal(first.result.ability, 'ask');
   assert.equal(first.result.tools[0].tool, 'run_queries');
   assert.equal(first.db.store.get('allowances/u1'), undefined);
   const carried = decodeCarry(first.result.carry);
@@ -221,6 +222,22 @@ test('a later round with no ability takes the carry\'s, as the phone sends it', 
   assert.equal(second.client.requests.length, 1);
   const forged = Buffer.from(JSON.stringify({ a: 'nope', m: [{ role: 'user', content: [] }] })).toString('base64');
   assert.equal((await run({ reqData: data({ round: 1, carry: forged, toolResults: results }) })).result.done.reason, 'invalid');
+});
+
+test('an unrouted question names the routed ability on its need and its result', async () => {
+  const first = await run({ reqData: data({ text: 'how many coffees this week' }), replies: [
+    routed('ask'),
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  assert.equal(first.result.type, 'need');
+  assert.equal(first.result.ability, 'ask');
+  const results = [{ id: 'q1', tool: 'run_queries', output: { results: [{ id: 'a', rows: 1, columns: ['n'], more: false }] }, areas: ['habits'], refused: null }];
+  const second = await run({
+    reqData: data({ ability: first.result.ability, round: 1, carry: first.result.carry, toolResults: results }),
+    replies: [text('Counted.')],
+  });
+  assert.equal(second.result.done.reason, 'ok');
+  assert.equal(second.result.done.ability, 'ask');
 });
 
 test('the phone\'s query refusals reach the log as codes and counts', async () => {
