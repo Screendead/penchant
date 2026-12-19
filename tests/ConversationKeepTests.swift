@@ -81,6 +81,41 @@ import XCTest
         XCTAssertTrue(conversation.messages.contains { $0.from == .coach && $0.answers == asked.id })
     }
 
+    /// The phone sends the question unrouted; the server's router picks ask. Its queries must run on the phone's
+    /// ask side, not the general coach's, and its chart block must reach the reply.
+    func testAnUnroutedQuestionRoutedToAskRunsItsQueriesAndShowsItsChart() async throws {
+        let ask: ScriptedCoachTransport.Script = { request in
+            if request.round == 0 {
+                let query = WireValue.object(["id": .string("q1"), "sql": .string("SELECT count(*) AS n FROM entries")])
+                return [
+                    .status(.routing, detail: nil),
+                    .need(
+                        tools: [ToolCall(id: "t1", tool: "run_queries", input: .object(["queries": .array([query])]))],
+                        carry: "c1", ability: .ask),
+                ]
+            }
+            let spec = WireValue.object([
+                "series": .array([.object(["habit": .number(1), "measure": .string("count")])]),
+                "range": .string("30d"), "view": .string("line"),
+            ])
+            let chart = WireBlock(type: "chart", id: "b1", alt: "Coffee over 30 days", fields: .object(["spec": spec]))
+            return [.done(TurnDone(reply: Reply(text: "", blocks: [chart]), ability: .ask))]
+        }
+        // An unrouted request plays `talk`'s script, standing in for the server's router.
+        let transport = ScriptedCoachTransport(scripts: [.talk: ask, .ask: ask])
+        let (_, conversation, _) = await open(transport: transport)
+        let asked = conversation.append(.person, [CoachBlock(.text("how many coffees this month?"))])
+
+        await conversation.askClaude(asked)
+
+        XCTAssertEqual(transport.requests.map(\.ability), [nil, .ask])
+        let result = try XCTUnwrap(transport.requests.last?.toolResults.first)
+        XCTAssertNil(result.refused)
+        let reply = try XCTUnwrap(conversation.messages.first { $0.answers == asked && $0.from == .coach })
+        XCTAssertEqual(reply.answeredBy, .claude(.ask))
+        XCTAssertTrue(reply.blocks.contains { if case .chart = $0.kind { true } else { false } })
+    }
+
     func testAStatusLineKeepsItsDetail() async throws {
         let transport = ScriptedCoachTransport(
             scripts: [.talk: { _ in [.status(.reading, detail: "Reading the buying guide")] }], holds: true)

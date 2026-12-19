@@ -109,7 +109,8 @@ public struct QueryTable: Equatable, Sendable {
 
 public struct QueryRun: Equatable, Sendable {
     public var table: QueryTable?
-    /// "not_read_only", "area", "too_slow", "too_big", "syntax".
+    /// "not_read_only", "area", "no_such_table", "no_such_column", "function", "too_slow", "too_big", "syntax":
+    /// a code only, never SQLite's message, so nothing of the journal rides on it.
     public var refused: String?
     /// The areas whose columns the statement read.
     public var areas: Set<CoachArea>
@@ -176,7 +177,7 @@ public actor JournalQueryDB {
         let (prepared, statement, oneStatement) = Self.prepare(db, text)
         defer { sqlite3_finalize(statement) }
         guard prepared == SQLITE_OK, let statement else {
-            return QueryRun(refused: guardBox.areaDenied ? "area" : "syntax", areas: [])
+            return QueryRun(refused: Self.code(db, guardBox), areas: [])
         }
         guard oneStatement else { return QueryRun(refused: "not_read_only", areas: []) }
         guard sqlite3_stmt_readonly(statement) != 0, sqlite3_stmt_isexplain(statement) == 0 else {
@@ -221,6 +222,18 @@ public actor JournalQueryDB {
             rows.append(row)
         }
         return QueryRun(table: QueryTable(columns: columns, rows: rows, more: more), areas: read)
+    }
+
+    /// Why a statement failed to prepare. The authorizer's own denials first, then SQLite's message read for its
+    /// kind alone.
+    private static func code(_ db: OpaquePointer, _ guardBox: Guard) -> String {
+        if guardBox.areaDenied { return "area" }
+        if guardBox.functionDenied { return "function" }
+        let message = String(cString: sqlite3_errmsg(db)).lowercased()
+        if message.hasPrefix("no such table") { return "no_such_table" }
+        if message.hasPrefix("no such column") { return "no_such_column" }
+        if message.hasPrefix("no such function") || message.contains("wrong number of arguments") { return "function" }
+        return "syntax"
     }
 
     // MARK: Building
@@ -352,6 +365,7 @@ private final class Guard: @unchecked Sendable {
     private var deadline = Date.distantFuture
     private var running = false
     private(set) var areaDenied = false
+    private(set) var functionDenied = false
     private(set) var touched: Set<CoachArea> = []
 
     func begin(areas: Set<CoachArea>, deadline: Date) {
@@ -359,6 +373,7 @@ private final class Guard: @unchecked Sendable {
         self.deadline = deadline
         running = true
         areaDenied = false
+        functionDenied = false
         touched = []
     }
 
@@ -372,7 +387,9 @@ private final class Guard: @unchecked Sendable {
         switch action {
         case SQLITE_SELECT, SQLITE_RECURSIVE: return SQLITE_OK
         case SQLITE_FUNCTION:
-            return JournalQueryDB.functions.contains((b ?? "").lowercased()) ? SQLITE_OK : SQLITE_DENY
+            if JournalQueryDB.functions.contains((b ?? "").lowercased()) { return SQLITE_OK }
+            functionDenied = true
+            return SQLITE_DENY
         case SQLITE_READ:
             guard let table = a else { return SQLITE_DENY }
             // Every real table is listed, so any other name is a CTE's; SQLite's own tables stay closed.

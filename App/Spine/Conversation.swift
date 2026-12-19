@@ -294,7 +294,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let input = TurnInput(
             ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
             parts: await handler.parts(ask, attach: plan.parts, context: context))
-        let tools = HandlerTools { [context] call, areas in await handler.tool(call, areas: areas, context: context) }
+        let planned = plan.ability
+        let tools = HandlerTools { @MainActor [context] call, areas, routed in
+            await coach.handler(for: routed ?? planned).tool(call, areas: areas, context: context)
+        }
         let stream = coach.client.run(input, consent: consent, tools: tools)
         let task = Task { [weak self] () -> TurnOutcome? in
             for await update in stream {

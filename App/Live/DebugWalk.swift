@@ -7,7 +7,9 @@
     /// `create` or `signin` (with `PENCHANT_WALK_EMAIL` and `PENCHANT_WALK_PASSWORD`), `empty` (the second-account
     /// page's "open a new, empty journal"), `habit` (makes "Coffee",
     /// finishes first run), `log` (one of the first habit), `state` (logs the
-    /// habits and today's entries), `signout`. Steps run in order, comma separated, each after
+    /// habits and today's entries), `history` (once Wine and Beer exist: drinks on the 1st to 18th of last month
+    /// and this one, a few more this month, for the M3 clip's question), `signout`. Steps run in order, comma
+    /// separated, each after
     /// the phase it needs.
     @MainActor enum DebugWalk {
         static func start(_ app: AppModel) {
@@ -52,6 +54,11 @@
                                 today.map { "\(journal.amount(of: $0)) of \(journal.habit($0.viceID)?.name ?? "?")" },
                                 "pending \(journal.pending.count)")
                         }
+                    case "history":
+                        await until(app) {
+                            $0.phase == .ready && Set($0.journal?.activeHabits.map(\.name) ?? []).isSuperset(of: ["Wine", "Beer"])
+                        }
+                        if let journal = app.journal { say("walk: history ->", await history(journal)) }
                     case "signout":
                         await until(app) { $0.phase == .ready || $0.phase == .firstRun }
                         say("walk: signout ->", String(describing: await app.signOut()))
@@ -61,6 +68,33 @@
                 }
                 say("walk: done in \(app.phase)")
             }
+        }
+
+        /// Wine on days not divisible by 3, beer on the rest, at 19:00, for the 1st to 18th of last month and this
+        /// month; this month adds two glasses of wine and one beer: 18 drinks against 21.
+        private static func history(_ journal: JournalModel) async -> String {
+            let calendar = Calendar.current
+            guard let wine = journal.activeHabits.first(where: { $0.name == "Wine" }),
+                let beer = journal.activeHabits.first(where: { $0.name == "Beer" }),
+                let thisMonth = calendar.dateInterval(of: .month, for: Date())?.start,
+                let lastMonth = calendar.date(byAdding: .month, value: -1, to: thisMonth)
+            else { return "no habits" }
+            var logged = 0
+            for (start, extra) in [(lastMonth, [Int: String]()), (thisMonth, [5: "Wine", 12: "Wine", 16: "Beer"])] {
+                for day in 1...18 {
+                    guard let at = calendar.date(byAdding: DateComponents(day: day - 1, hour: 19), to: start), at < Date()
+                    else { continue }
+                    var habits = [day % 3 == 0 ? beer : wine]
+                    if let more = extra[day] { habits.append(more == "Wine" ? wine : beer) }
+                    for habit in habits {
+                        let receipt = await journal.run(
+                            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: at), via: .sheet, confirmed: true)
+                        if receipt?.outcome == .applied { logged += 1 }
+                    }
+                }
+            }
+            journal.dismissOffer()
+            return "\(logged) entries"
         }
 
         /// NSLog, so `log show` in the Simulator reads the walk.

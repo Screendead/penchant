@@ -21,11 +21,14 @@ function today(data, now) {
   return { day, used, turns };
 }
 
+// `level` stays three-valued: the phone decodes it as a closed enum. `share` is the finer band Settings words
+// ("about two thirds left"), a name never a number.
 function band(used, now) {
   const left = DAILY_POINTS - used;
-  if (left <= 0) return { level: 'spent', returnsAt: nextUtcMidnight(now) };
-  if (left < DAILY_POINTS * 0.2) return { level: 'low', returnsAt: nextUtcMidnight(now) };
-  return { level: 'plenty', returnsAt: null };
+  if (left <= 0) return { level: 'spent', returnsAt: nextUtcMidnight(now), share: 'spent' };
+  if (left < DAILY_POINTS * 0.2) return { level: 'low', returnsAt: nextUtcMidnight(now), share: 'low' };
+  const share = left >= DAILY_POINTS * 0.8 ? 'plenty' : left >= DAILY_POINTS * 0.5 ? 'twoThirds' : 'oneThird';
+  return { level: 'plenty', returnsAt: null, share };
 }
 
 const ref = (db, uid) => db.collection('allowances').doc(uid);

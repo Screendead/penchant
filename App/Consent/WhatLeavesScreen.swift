@@ -82,6 +82,7 @@ struct ReadFooter: View {
             .buttonStyle(.plain)
             .disabled(read.counts.isEmpty)
             .accessibilityHint(read.counts.isEmpty ? "" : "Lists what was sent")
+            .accessibilityIdentifier("coach.read")
             if open { ForEach(lines, id: \.self) { Text($0).type(TypeScale.bodyS, .muted) } }
         }
     }

@@ -250,9 +250,11 @@ enum ReplyBlocks {
 
 /// Bridges an ability's main-actor tool runner to the client.
 struct HandlerTools: PhoneTools {
-    let body: @Sendable (ToolCall, Set<CoachArea>) async -> ToolResult
-    init(_ body: @escaping @Sendable (ToolCall, Set<CoachArea>) async -> ToolResult) { self.body = body }
-    func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult { await body(call, areas) }
+    let body: @Sendable (ToolCall, Set<CoachArea>, Ability?) async -> ToolResult
+    init(_ body: @escaping @Sendable (ToolCall, Set<CoachArea>, Ability?) async -> ToolResult) { self.body = body }
+    func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult {
+        await body(call, areas, ability)
+    }
 }
 
 // MARK: The centre
@@ -309,7 +311,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
         kept = keptFile?.read([KeptMessage].self) ?? []
     }
 
-    /// The ability's phone side. `nil` (the server's router will choose) is handled as the general coach.
+    /// The ability's phone side. `nil` (the server's router will choose) is handled as the general coach until the
+    /// server names the routed ability; tools and the reply then go to that ability's handler.
     func handler(for ability: Ability?) -> any AbilityHandling {
         switch ability {
         case .log: WordsToEntries()

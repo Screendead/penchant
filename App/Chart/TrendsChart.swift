@@ -158,6 +158,7 @@ struct ChartBlock: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(figures.summary)
+            .accessibilityIdentifier("coach.chart")
         }
     }
 }

@@ -101,7 +101,7 @@ test('gates in order', async () => {
   assert.equal((await run({ replies: null })).result.done.reason, 'noKey');
   assert.equal((await run({ docs: {} })).result.done.reason, 'noConsent');
   const noNotes = { 'accountState/u1': { consent: { version: 1, areas: ['habits'], at: NOW } } };
-  const withNote = data({ ability: 'notes', trigger: 'note', parts: { note: { id: 'n1', text: 'at the pub' } } });
+  const withNote = data({ ability: 'notes', trigger: 'note', parts: { note: { text: 'at the pub' } } });
   assert.equal((await run({ reqData: withNote, docs: noNotes })).result.done.reason, 'areaMissing');
   const spent = { ...consent, 'allowances/u1': { day: '2026-12-19', used: 200, turns: [] } };
   const r = await run({ docs: spent });
@@ -111,12 +111,16 @@ test('gates in order', async () => {
 });
 
 test('routes a log to haiku and charges once per turnId', async () => {
-  const replies = [routed('log'), json({ entries: [{ habit: 1, quantity: 2, minutesAgo: 0, note: '' }], question: false })];
+  const replies = [routed('log'), json({ entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] }] })];
   const { result, db, client, chunks } = await run({ replies });
   assert.equal(result.done.reason, 'ok');
   assert.equal(result.done.ability, 'log');
-  assert.equal(result.done.reply.blocks[0].type, 'review');
-  assert.deepEqual(result.done.reply.blocks[0].proposals[0], { tool: 'entry.log', input: { habit: 1, quantity: 2, at: NOW, via: 'coach' } });
+  assert.deepEqual(result.done.reply.blocks, []);
+  assert.deepEqual(result.done.reply.actions, [
+    { tool: 'entry.log', input: { habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] } },
+  ]);
+  // Built from the card: fifteen dates up to the local today.
+  assert.match(client.requests[1].messages[0].content, /2026-12-05: Saturday[\s\S]*2026-12-19: Saturday/);
   assert.equal(client.requests[0].model, ROUTER.model);
   assert.equal(client.requests[0].output_config.effort, 'low');
   assert.equal(client.requests[1].model, 'claude-haiku-5-5');
@@ -185,6 +189,7 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
     { stop_reason: 'tool_use', content: [{ type: 'thinking', thinking: 'x', signature: 's' }, { type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
   ] });
   assert.equal(first.result.type, 'need');
+  assert.equal(first.result.ability, 'ask');
   assert.equal(first.result.tools[0].tool, 'run_queries');
   assert.equal(first.db.store.get('allowances/u1'), undefined);
   const carried = decodeCarry(first.result.carry);
@@ -202,6 +207,54 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   assert.equal(second.result.done.reply.blocks[0].type, 'table');
   assert.equal(second.client.requests[0].messages.at(-1).content[0].tool_use_id, 'q1');
   assert.equal(second.db.store.get('allowances/u1').used, 2);
+});
+
+test('a later round with no ability takes the carry\'s, as the phone sends it', async () => {
+  const first = await run({ reqData: data({ ability: 'ask', text: 'more than last month?' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  const results = [{ id: 'q1', tool: 'run_queries', output: { a: { rows: [[3]] } }, areas: ['habits'], refused: null }];
+  const second = await run({
+    reqData: data({ round: 1, carry: first.result.carry, toolResults: results }),
+    replies: [text('Yes, a bit.')],
+  });
+  assert.equal(second.result.done.reason, 'ok');
+  assert.equal(second.client.requests.length, 1);
+  const forged = Buffer.from(JSON.stringify({ a: 'nope', m: [{ role: 'user', content: [] }] })).toString('base64');
+  assert.equal((await run({ reqData: data({ round: 1, carry: forged, toolResults: results }) })).result.done.reason, 'invalid');
+});
+
+test('an unrouted question names the routed ability on its need and its result', async () => {
+  const first = await run({ reqData: data({ text: 'how many coffees this week' }), replies: [
+    routed('ask'),
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  assert.equal(first.result.type, 'need');
+  assert.equal(first.result.ability, 'ask');
+  const results = [{ id: 'q1', tool: 'run_queries', output: { results: [{ id: 'a', rows: 1, columns: ['n'], more: false }] }, areas: ['habits'], refused: null }];
+  const second = await run({
+    reqData: data({ ability: first.result.ability, round: 1, carry: first.result.carry, toolResults: results }),
+    replies: [text('Counted.')],
+  });
+  assert.equal(second.result.done.reason, 'ok');
+  assert.equal(second.result.done.ability, 'ask');
+});
+
+test('the phone\'s query refusals reach the log as codes and counts', async () => {
+  const first = await run({ reqData: data({ ability: 'ask', text: 'more than last month?' }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  const output = { results: [{ id: 'a', refused: 'no_such_table' }, { id: 'b', rows: 2, columns: ['month', 'drinks'], more: false }] };
+  const results = [{ id: 'q1', tool: 'run_queries', output, areas: ['habits'], refused: null }];
+  const second = await run({
+    reqData: data({ round: 1, carry: first.result.carry, toolResults: results }),
+    replies: [text('Here it is.')],
+  });
+  const line = second.logs[second.logs.length - 1];
+  assert.equal(line.queriesRun, 2);
+  assert.equal(line.queriesRefused, 1);
+  assert.equal(line.queryRefusal, 'no_such_table');
+  assert.ok(!JSON.stringify(second.logs).includes('drinks'));
 });
 
 test('a short question answered long is sent back once, then trimmed', async () => {
@@ -228,11 +281,16 @@ test('names: router skipped, lowercase, at most ten, never its own name, weight 
 });
 
 test('notes keeps the frozen reader checks', async () => {
-  const reqData = data({ ability: 'notes', trigger: 'note', text: null, parts: { note: { id: 'n1', text: 'at the pub with friends' } } });
+  const reqData = data({
+    ability: 'notes', trigger: 'note', text: undefined, carry: undefined, caps: ['coach1', 'block.question'],
+    parts: { note: { text: 'at the pub with friends' } },
+  });
   const r = await run({ reqData, replies: [json({ tags: [{ path: 'social/friends', quote: 'with friends' }, { path: 'made/up', quote: 'x' }], question: 'Who suggested the pub?', quote: 'at the pub' })] });
   assert.equal(r.result.done.reason, 'ok');
-  assert.deepEqual(r.result.done.reply.actions.map((a) => a.tool), ['tags.apply', 'ask_follow_up']);
-  assert.deepEqual(r.result.done.reply.actions[0].input.tags, ['social/friends']);
+  assert.deepEqual(r.result.done.reply.actions, [{ tool: 'tags.apply', input: { tags: [{ path: 'social/friends', quote: 'with friends' }] } }]);
+  assert.deepEqual(r.result.done.reply.blocks, [
+    { type: 'question', id: 'b1', alt: 'Who suggested the pub?', question: 'Who suggested the pub?', quote: 'at the pub' },
+  ]);
   assert.equal(r.db.store.get('allowances/u1').used, 1);
 });
 
@@ -243,7 +301,11 @@ test('a retry trigger is not charged', async () => {
 });
 
 test('allowance bands', () => {
-  assert.deepEqual(allowance.band(0, NOW), { level: 'plenty', returnsAt: null });
+  assert.deepEqual(allowance.band(0, NOW), { level: 'plenty', returnsAt: null, share: 'plenty' });
+  assert.equal(allowance.band(60, NOW).share, 'twoThirds');
+  assert.equal(allowance.band(110, NOW).share, 'oneThird');
+  assert.equal(allowance.band(161, NOW).share, 'low');
+  assert.equal(allowance.band(200, NOW).share, 'spent');
   assert.equal(allowance.band(161, NOW).level, 'low');
   assert.equal(allowance.band(200, NOW).level, 'spent');
   assert.deepEqual(allowance.today({ day: '2026-12-18', used: 150, turns: ['x'] }, NOW), { day: '2026-12-19', used: 0, turns: [] });
@@ -264,7 +326,7 @@ test('each specialist prefix is byte-stable', () => {
 });
 
 test('logs hold codes, counts and booleans only', async () => {
-  const r = await run({ replies: [routed('log'), json({ entries: [{ habit: 1, quantity: 2, minutesAgo: 0, note: 'secret words' }], question: false })] });
+  const r = await run({ replies: [routed('log'), json({ entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: 'secret words', tags: [] }] })] });
   const line = JSON.stringify(r.logs);
   assert.doesNotMatch(line, /secret|coffee|u1/i);
   assert.deepEqual(logFields({ reason: 'ok', text: 'hi', uid: 'u1', ability: 'made up', modelCalls: 2 }), { reason: 'ok', modelCalls: 2 });
@@ -274,4 +336,155 @@ test('logs hold codes, counts and booleans only', async () => {
     assert.doesNotMatch(src, /logger\.|console\./, `${f} logs outside log.js`);
     for (const call of src.match(/deps\.log\?\.\(([^;]*)/g) || []) assert.match(call, /^deps\.log\?\.\(logFields\(/, f);
   }
+});
+
+// The shapes the Swift app sends and reads on rebuild (M3).
+
+const toolUse = (id, name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id, name, input }] });
+
+function logPart(extra = {}) {
+  const dates = [];
+  for (let d = 5; d <= 19; d++) {
+    const date = `2026-12-${String(d).padStart(2, '0')}`;
+    dates.push({ date, weekday: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7] });
+  }
+  return {
+    mode: 'days', text: 'had 2 coffees after the gym', now: '2026-12-19T12:00', dates,
+    habits: [{ id: 60, name: 'Coffee', unit: 'cups', unit_one: 'cup' }],
+    read: { reason: 'leftover', entries: [], named: [60], unread: ['after the gym'], addHabit: null }, ...extra,
+  };
+}
+
+test('log reads parts.log as the phone sends it and proposes entry.log in the reader shape', async () => {
+  const reqData = data({ ability: 'log', parts: { log: logPart() }, card: card({ habits: [{ n: 60, name: 'Coffee', unit: 'cups', archived: false }] }) });
+  const r = await run({ reqData, replies: [json({ entries: [
+    { habit: 60, amount: 2, date: '2026-12-19', time: '11:30', note: 'after the gym', tags: [{ path: 'body/exercise', quote: 'after the gym' }] },
+    { habit: 60, amount: 1, date: '2026-12-19', time: '13:00', note: '', tags: [] },
+  ] })] });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.equal(r.result.done.reply.actions.length, 1, 'the future entry is dropped');
+  const e = r.result.done.reply.actions[0];
+  assert.equal(e.tool, 'entry.log');
+  assert.deepEqual(Object.keys(e.input), ['habit', 'amount', 'date', 'time', 'note', 'tags']);
+  assert.equal(e.input.habit, 60);
+  assert.equal(e.input.note, 'after the gym');
+  assert.match(r.client.requests[0].messages[0].content, /Already read/);
+  assert.deepEqual(r.client.requests[0].output_config.format.schema.properties.entries.items.properties.habit.enum, [60]);
+  const bad = data({ ability: 'log', parts: { log: logPart({ dates: [{ date: '2026-12-19', weekday: 'Monday' }] }) } });
+  assert.equal((await run({ reqData: bad })).result.done.reason, 'invalid');
+});
+
+test('talk: look_up asks for habits over a range; links carry label, habit n and day targets', async () => {
+  const caps = ['coach1', 'block.link', 'block.replies', 'block.confirm', 'route.habit', 'route.settings.privacy'];
+  const first = await run({ reqData: data({ ability: 'talk', caps }), replies: [toolUse('l1', 'look_up', { part: 'habits', range: { days: 14 } })] });
+  assert.equal(first.result.type, 'need');
+  assert.deepEqual(first.result.tools[0], { id: 'l1', tool: 'look_up', input: { part: 'habits', range: { days: 14 } } });
+  const look = SPECIALISTS.talk.tools.find((t) => t.name === 'look_up').input_schema;
+  assert.equal(look.properties.range.properties.days.maximum, 56);
+
+  const r = await run({ reqData: data({ ability: 'talk', caps }), replies: [
+    { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: 'a', name: 'show_link', input: { route: 'habit', n: 1, label: 'Coffee', style: 'chip' } },
+      { type: 'tool_use', id: 'b', name: 'show_link', input: { route: 'day', day: '2026-12-18', label: 'Yesterday', style: 'button' } },
+      { type: 'tool_use', id: 'c', name: 'show_link', input: { route: 'day', day: '2026-12-20', label: 'Tomorrow', style: 'chip' } },
+      { type: 'tool_use', id: 'd', name: 'show_link', input: { route: 'habit', n: 9, label: 'Nope', style: 'chip' } },
+      { type: 'tool_use', id: 'e', name: 'show_replies', input: { options: [{ label: 'Yes', send: 'Yes please' }, { label: 'No', send: 'No' }, { label: 'Maybe', send: 'Maybe' }] } },
+      { type: 'tool_use', id: 'f', name: 'change_setting', input: { key: 'moodPrompts', value: 'always' } },
+      { type: 'tool_use', id: 'g', name: 'change_setting', input: { key: 'weighInDay', value: 9 } },
+      { type: 'tool_use', id: 'h', name: 'reminders_all_off', input: {} },
+    ] },
+    text('Done as asked.'),
+  ] });
+  const { blocks, actions } = r.result.done.reply;
+  assert.deepEqual(blocks[0], { type: 'link', id: 'b1', alt: 'Coffee', label: 'Coffee', style: 'chip', target: { route: 'habit', params: { n: 1 } } });
+  assert.deepEqual(blocks[1].target, { day: '2026-12-18' });
+  assert.equal(blocks[1].style, 'button');
+  assert.deepEqual(blocks[2], { type: 'replies', id: 'b3', alt: 'Yes / No', options: [{ label: 'Yes', send: 'Yes please' }, { label: 'No', send: 'No' }] });
+  assert.equal(blocks.length, 3);
+  assert.deepEqual(actions, [
+    { tool: 'setting.set', input: { key: 'moodPrompts', value: 'always' } },
+    { tool: 'reminders.allOff', input: {} },
+  ]);
+  const results = r.client.requests[1].messages.at(-1).content;
+  assert.equal(results.filter((x) => x.is_error).length, 3);
+});
+
+test('ask: at most three queries reach the phone; stat, columns and escalate', async () => {
+  const caps = ['coach1', 'block.table', 'block.stat', 'block.chart'];
+  const queries = ['a', 'b', 'c', 'd'].map((id) => ({ id, sql: 'select 1' }));
+  const first = await run({ reqData: data({ ability: 'ask', caps }), replies: [toolUse('q1', 'run_queries', { queries })] });
+  assert.equal(first.result.tools[0].input.queries.length, 3);
+  const output = { results: [{ id: 'a', rows: 1, columns: ['cups'], more: false }, { id: 'b', refused: 'area' }] };
+  const r = await run({
+    reqData: data({ ability: 'ask', caps, round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output, areas: ['habits'] }] }),
+    replies: [
+      { stop_reason: 'tool_use', content: [
+        { type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'stat', alt: 'Coffees this week', label: 'cups this week' } },
+        { type: 'tool_use', id: 's2', name: 'show_result', input: { query: 'a', as: 'table', alt: 'By day', columns: ['Day', 'Cups'] } },
+        { type: 'tool_use', id: 's3', name: 'escalate', input: {} },
+      ] },
+      text('Here it is.'),
+    ],
+  });
+  const { blocks, actions } = r.result.done.reply;
+  assert.deepEqual(blocks[0], { type: 'stat', id: 'b1', alt: 'Coffees this week', query: 'a', label: 'cups this week' });
+  assert.deepEqual(blocks[1], { type: 'table', id: 'b2', alt: 'By day', query: 'a', maxRows: 20, columns: ['Day', 'Cups'] });
+  assert.deepEqual(actions, [{ tool: 'escalate', input: {} }]);
+  assert.match(SPECIALISTS.ask.system.join('\n'), /entries\(id, habit, at/);
+});
+
+test('ask: a chart spec reaches the phone in its own shape; a snapshot is refused', async () => {
+  const caps = ['coach1', 'block.chart'];
+  const habits = [{ n: 2, name: 'Wine', unit: 'glass', archived: false }];
+  const reqData = data({ ability: 'ask', caps });
+  reqData.card.habits = habits;
+  const r = await run({
+    reqData,
+    replies: [
+      { stop_reason: 'tool_use', content: [
+        { type: 'tool_use', id: 'c1', name: 'show_result', input: { as: 'chart', alt: 'Wine this month', spec: { series: [{ habit: 2 }], range: 'this month', compare: 'previous' } } },
+        { type: 'tool_use', id: 'c2', name: 'show_result', input: { as: 'chart', alt: 'Wine', spec: { series: [{ habit: 2 }], snapshot: { figure: '', values: [], at: 1 } } } },
+        { type: 'tool_use', id: 'c3', name: 'show_result', input: { as: 'chart', alt: 'Wine' } },
+      ] },
+      text('Here it is.'),
+    ],
+  });
+  assert.deepEqual(r.result.done.reply.blocks, [{
+    type: 'chart', id: 'b1', alt: 'Wine this month',
+    spec: { series: [{ habit: '2', measure: 'count' }], range: 'this month', view: 'line', compare: 'previous' },
+  }]);
+  const results = r.client.requests[1].messages.at(-1).content;
+  assert.deepEqual(results.map((x) => x.is_error === true), [false, true, true]);
+});
+
+test('tags: labels are Notes; tags.merge names its target as to', async () => {
+  const reqData = data({ ability: 'tags', trigger: 'tidyTags', text: undefined, parts: { labels: ['stressed', 'stress', 'tired'] } });
+  const r = await run({ reqData, replies: [json({ suggestions: [{ from: ['stressed', 'stress'], path: '', label: 'stress' }, { from: ['tired'], path: 'body/tired', label: '' }] })] });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.deepEqual(r.result.done.reply.actions, [
+    { tool: 'tags.merge', input: { from: ['stressed', 'stress'], to: 'stress' } },
+    { tool: 'tags.merge', input: { from: ['tired'], to: 'body/tired' } },
+  ]);
+  const habitsOnly = { 'accountState/u1': { consent: { version: 1, areas: ['habits'], at: NOW } } };
+  assert.equal((await run({ reqData, docs: habitsOnly })).result.done.reason, 'areaMissing');
+});
+
+test('names: the phone\'s exact request, with nil fields left out', async () => {
+  const reqData = {
+    v: 1, caps: ['coach1'], turnId: TURN, round: 0, ability: 'names', trigger: 'habitNames',
+    card: { now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: [], has: {}, needs: [], recent: [] },
+    parts: { habit: { name: 'Coffee', unit: '1 cup' } }, toolResults: [],
+  };
+  const r = await run({ reqData, replies: [json({ names: ['brew'] })] });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.deepEqual(r.result.done.reply.actions, [{ tool: 'habit.names', input: { names: ['brew'] } }]);
+});
+
+test('the app guide is the shared fixture, byte for byte', () => {
+  const here = fs.readFileSync(path.join(__dirname, 'app_guide.json'));
+  const shared = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'coach', 'app-guide.json'));
+  assert.ok(here.equals(shared));
+  const guide = JSON.parse(here);
+  assert.ok(guide.entries.every((e) => Object.keys(e).join() === 'asks,body,route,title'));
+  assert.match(SPECIALISTS.talk.system.at(-1), /Tidy your tags/);
 });

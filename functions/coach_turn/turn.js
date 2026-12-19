@@ -4,12 +4,17 @@ const { verifiedCaller } = require('../caller.js');
 const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
-const { NEEDS_AREAS, ROUTER, SPECIALISTS } = require('./abilities.js');
-const { AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
+const entryReader = require('../entry_reader.js');
+const { NEEDS_AREAS, ROUTER, SPECIALISTS, logSpec, settingValue } = require('./abilities.js');
+const { localNow, logFromCard, validLogPart } = require('./log_part.js');
+const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
+const { chartSpec } = require('./chart.js');
 
 const MAX_TEXT = 1500;
 const MAX_BLOCKS = 12;
+const MAX_QUERIES = 3;
+const MAX_REPLIES = 2;
 const SHORT_WORDS = 25;
 // Model calls inside one invocation, whatever the rounds.
 const MAX_CALLS = 6;
@@ -55,6 +60,18 @@ function numeralsFromSent(text, sent) {
 }
 
 const encodeCarry = (c) => Buffer.from(JSON.stringify(c), 'utf8').toString('base64');
+// The phone's refusal codes for run_queries, whole call or per query: codes and counts only.
+function countQueries(stats, toolResults) {
+  for (const t of toolResults) {
+    if (t.tool !== 'run_queries') continue;
+    const each = Array.isArray(t.output?.results) ? t.output.results : [];
+    const codes = t.refused ? [t.refused] : each.filter((r) => r && r.refused).map((r) => r.refused);
+    stats.queriesRun = (stats.queriesRun ?? 0) + each.length;
+    stats.queriesRefused = (stats.queriesRefused ?? 0) + codes.length;
+    if (codes.length > 0 && stats.queryRefusal === undefined) stats.queryRefusal = String(codes[0]);
+  }
+}
+
 function decodeCarry(s) {
   try {
     const c = JSON.parse(Buffer.from(s, 'base64').toString('utf8'));
@@ -155,27 +172,33 @@ async function route(ctx, req) {
   let ability = r.ability in SPECIALISTS ? r.ability : 'talk';
   // Notes and tags need the parts their triggers attach; log needs the habit list.
   if ((ability === 'notes' && !req.parts.note) || (ability === 'tags' && !req.parts.labels)) ability = 'talk';
-  if (ability === 'log' && req.card.habits == null) ability = 'talk';
+  if (ability === 'log' && req.parts.log == null && logFromCard(req.card, req.text) == null) ability = 'talk';
   return { ability, short: r.short === true };
 }
 
 // Structured specialists: one call, the reply built from checked output.
 async function runStructured(ctx, req, ability) {
-  const spec = SPECIALISTS[ability];
+  let spec = SPECIALISTS[ability];
   ctx.status('writing');
   let input;
   let note = null;
+  let logInput = null;
   if (ability === 'notes') {
     note = req.parts.note;
-    if (note == null || typeof note.id !== 'string' || noteReader.validNote({ note: note.text }) == null) return { reason: 'invalid' };
-    input = [{ role: 'user', content: String(note.text) }];
+    if (note == null || typeof note !== 'object' || noteReader.validNote({ note: note.text }) == null) return { reason: 'invalid' };
+    input = [{ role: 'user', content: note.text }];
+  } else if (ability === 'log') {
+    logInput = req.parts.log != null ? validLogPart(req.parts.log) : logFromCard(req.card, req.text);
+    if (logInput == null) return { reason: 'invalid' };
+    spec = logSpec(logInput);
+    const words = entryReader.messageRequest(logInput).messages[0].content;
+    const read = logInput.read == null ? '' : `\nAlready read (habit by number):\n${JSON.stringify(logInput.read)}`;
+    input = [{ role: 'user', content: words + read }];
   } else if (ability === 'tags') {
     if (tagTidy.validLabels({ labels: req.parts.labels }) == null) return { reason: 'invalid' };
     input = [{ role: 'user', content: JSON.stringify(req.parts.labels) }];
   } else if (ability === 'names') {
     input = [{ role: 'user', content: JSON.stringify(req.parts.habit) }];
-  } else {
-    input = firstMessage(req);
   }
   const message = await callModel(ctx, spec, input);
   if (!message || message.stop_reason === 'refusal') return { reason: 'refusal' };
@@ -197,38 +220,25 @@ async function runStructured(ctx, req, ability) {
   } else if (ability === 'notes') {
     const { tags, dropped } = noteReader.checkTags(out.tags, note.text);
     ctx.stats.dropped += dropped;
-    if (tags.length > 0) actions.push({ tool: 'tags.apply', input: { targets: [note.id], tags: tags.map((t) => t.path), quotes: tags.map((t) => t.quote) } });
-    if (req.trigger === 'note') {
-      const { question } = noteReader.checkQuestion(out.question, out.quote, note.text);
-      if (question != null) actions.push({ tool: 'ask_follow_up', input: { noteId: note.id, question, quote: out.quote.trim() } });
+    if (tags.length > 0) actions.push({ tool: 'tags.apply', input: { tags: tags.map((t) => ({ path: t.path, quote: t.quote })) } });
+    if (req.trigger === 'note' && req.caps.includes('block.question')) {
+      const { question: asked } = noteReader.checkQuestion(out.question, out.quote, note.text);
+      if (asked != null) blocks.push({ type: 'question', id: 'b1', alt: asked.question, question: asked.question, quote: asked.quote });
     }
     text = tags.length > 0 ? 'Tags suggested.' : 'No tags fit.';
   } else if (ability === 'tags') {
     const { suggestions, dropped } = tagTidy.checkSuggestions(out.suggestions, req.parts.labels);
     ctx.stats.dropped += dropped;
     for (const s of suggestions) {
-      actions.push({ tool: 'tags.merge', input: s.path ? { from: s.from, toTag: s.path } : { from: s.from, to: s.label } });
+      actions.push({ tool: 'tags.merge', input: { from: s.from, to: s.path ?? s.label } });
     }
     text = suggestions.length > 0 ? `${suggestions.length} to tidy.` : 'Nothing to tidy.';
   } else {
-    if (out.question === true && (!Array.isArray(out.entries) || out.entries.length === 0)) return { handOff: 'ask' };
-    const habits = new Map((req.card.habits || []).filter((h) => !h.archived).map((h) => [h.n, h]));
-    const proposals = [];
-    for (const e of Array.isArray(out.entries) ? out.entries : []) {
-      const ok = e && habits.has(e.habit) && typeof e.quantity === 'number' && e.quantity > 0 && e.quantity <= 1000 &&
-        Number.isInteger(e.minutesAgo) && e.minutesAgo >= 0 && e.minutesAgo <= 7 * 24 * 60;
-      if (!ok) { ctx.stats.dropped++; continue; }
-      const entry = { habit: e.habit, quantity: e.quantity, at: req.card.now - e.minutesAgo * 60000, via: 'coach' };
-      const quoted = typeof e.note === 'string' ? e.note.trim() : '';
-      if (quoted !== '' && typeof req.text === 'string' && req.text.includes(quoted)) entry.note = quoted;
-      proposals.push({ tool: 'entry.log', input: entry });
-    }
-    if (proposals.length === 0) return { reason: 'unclear' };
-    if (req.caps.includes('block.review')) {
-      blocks.push({ type: 'review', id: 'b1', alt: `${proposals.length} to save.`, proposals, ticked: proposals.map((_, i) => i) });
-    } else {
-      actions.push(...proposals);
-    }
+    // The review card is built on the phone from these actions.
+    const { entries, dropped } = entryReader.checkEntries(out.entries, logInput);
+    ctx.stats.dropped += dropped;
+    if (entries.length === 0) return { reason: 'unclear' };
+    for (const e of entries) actions.push({ tool: 'entry.log', input: e });
     text = 'Is this right?';
   }
   return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
@@ -251,6 +261,7 @@ async function runTools(ctx, req, ability, short) {
     const pending = last.role === 'assistant' ? last.content.filter((b) => b && b.type === 'tool_use') : [];
     if (pending.length === 0) return { reason: 'invalid' };
     const results = new Map(req.toolResults.map((t) => [t.id, t]));
+    countQueries(ctx.stats, req.toolResults);
     messages.push({
       role: 'user',
       content: pending.map((call) => {
@@ -262,6 +273,7 @@ async function runTools(ctx, req, ability, short) {
     });
   }
   const blocks = [];
+  const actions = [];
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   for (;;) {
     if (++calls > MAX_CALLS) return { reason: 'other' };
@@ -283,7 +295,8 @@ async function runTools(ctx, req, ability, short) {
         return {
           need: {
             type: 'need',
-            tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.input })),
+            ability,
+            tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.input })),
             carry: encodeCarry({ a: ability, s: short, n: req.round + 1, m: messages }),
           },
         };
@@ -293,25 +306,66 @@ async function runTools(ctx, req, ability, short) {
         const res = (content, error = false) => ({ type: 'tool_result', tool_use_id: c.id, content, ...(error ? { is_error: true } : {}) });
         if (PHONE_TOOLS.includes(c.name)) return res(req.round >= spec.rounds ? 'no_more_reads: answer with what you have' : 'ask_alone: call it on its own', true);
         if (c.name === 'hand_off') return res('stay: answer it yourself', true);
+        const refuse = (why) => {
+          ctx.stats.refused++;
+          return res(why, true);
+        };
+        if (c.name === 'change_setting') {
+          const value = settingValue(c.input?.key, c.input?.value);
+          if (!req.caps.includes('block.confirm')) return refuse('needs_update: this app cannot confirm a change');
+          if (value === undefined) return refuse('invalid: not a value that setting takes');
+          actions.push({ tool: 'setting.set', input: { key: c.input.key, value } });
+          return res('proposed: the person confirms it on a card');
+        }
+        if (c.name === 'reminders_all_off') {
+          if (!req.caps.includes('block.confirm')) return refuse('needs_update: this app cannot confirm a change');
+          if (!actions.some((a) => a.tool === 'reminders.allOff')) actions.push({ tool: 'reminders.allOff', input: {} });
+          return res('proposed: the person confirms it on a card');
+        }
+        if (c.name === 'escalate') {
+          if (!actions.some((a) => a.tool === 'escalate')) actions.push({ tool: 'escalate', input: {} });
+          return res('escalated: end your turn in one short sentence');
+        }
         if (blocks.length >= MAX_BLOCKS) return res('too_many_blocks', true);
+        const id = `b${blocks.length + 1}`;
         if (c.name === 'show_link') {
-          const routeName = c.input?.route;
-          if (typeof routeName !== 'string' || routeName.startsWith('trends') || !req.caps.includes(`route.${routeName}`) || !req.caps.includes('block.link')) {
-            ctx.stats.refused++;
-            return res('needs_update: this app cannot open that place', true);
-          }
+          if (!req.caps.includes('block.link')) return refuse('needs_update: this app cannot show links');
+          const target = linkTarget(c.input, req);
+          if (target == null) return refuse('needs_update: this app cannot open that place');
           const label = plainText(c.input.label || '').slice(0, 60) || 'Open';
-          blocks.push({ type: 'link', id: `b${blocks.length + 1}`, alt: label, target: { route: routeName, params: {} }, style: c.input.style === 'button' ? 'button' : 'chip' });
+          blocks.push({ type: 'link', id, alt: label, label, style: c.input.style === 'button' ? 'button' : 'chip', target });
+          return res('shown');
+        }
+        if (c.name === 'show_replies') {
+          if (!req.caps.includes('block.replies')) return refuse('needs_update: this app cannot show replies');
+          const options = (Array.isArray(c.input?.options) ? c.input.options : [])
+            .map((o) => ({ label: plainText(o?.label || '').slice(0, 40), send: plainText(o?.send || '').slice(0, 200) }))
+            .filter((o) => o.label !== '' && o.send !== '')
+            .slice(0, MAX_REPLIES);
+          if (options.length === 0) return refuse('invalid: no options');
+          blocks.push({ type: 'replies', id, alt: options.map((o) => o.label).join(' / '), options });
           return res('shown');
         }
         if (c.name === 'show_result') {
-          const kind = c.input?.as === 'chart' ? 'chart' : 'table';
-          if (!req.caps.includes(`block.${kind}`) || typeof c.input?.query !== 'string') {
-            ctx.stats.refused++;
-            return res('needs_update: this app cannot show that', true);
+          const kind = ['table', 'stat', 'chart'].includes(c.input?.as) ? c.input.as : 'table';
+          if (!req.caps.includes(`block.${kind}`)) return refuse('needs_update: this app cannot show that');
+          const alt = plainText(c.input?.alt || '').slice(0, 200);
+          if (kind === 'chart' && c.input?.spec !== undefined) {
+            const spec = chartSpec(c.input.spec, req.card);
+            if (spec == null) return refuse('invalid: not a chart spec this app draws');
+            blocks.push({ type: kind, id, alt, spec });
+            return res('shown');
           }
-          const block = { type: kind, id: `b${blocks.length + 1}`, alt: plainText(c.input.alt || '').slice(0, 200), query: c.input.query };
-          if (kind === 'table') block.maxRows = 20;
+          if (typeof c.input?.query !== 'string') return refuse('invalid: name a query');
+          const block = { type: kind, id, alt, query: c.input.query };
+          if (kind === 'table') {
+            block.maxRows = 20;
+            const columns = Array.isArray(c.input.columns) ? c.input.columns : [];
+            if (columns.length > 0 && columns.length <= 20 && columns.every((n) => typeof n === 'string' && n.length <= 40)) {
+              block.columns = columns.map((n) => plainText(n));
+            }
+          }
+          if (kind === 'stat') block.label = plainText(c.input.label || '').slice(0, 60);
           blocks.push(block);
           return res('shown');
         }
@@ -338,9 +392,37 @@ async function runTools(ctx, req, ability, short) {
       for (const b of blocks) if (!numeralsFromSent(b.alt, sent)) b.alt = 'Your results.';
     }
     if (text === '') text = blocks.length > 0 ? blocks[0].alt || 'Here it is.' : '';
+    if (text === '' && actions.length > 0) text = actions.some((a) => a.tool === 'escalate') ? 'That needs a longer look.' : 'Change this?';
     if (text === '') return { reason: 'other' };
-    return { reason: 'ok', reply: { v: 1, text, blocks, actions: [] } };
+    return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
   }
+}
+
+// At most three queries reach the phone, as it runs no more.
+function capQueries(input) {
+  if (input == null || typeof input !== 'object' || !Array.isArray(input.queries)) return input;
+  return { ...input, queries: input.queries.slice(0, MAX_QUERIES) };
+}
+
+// A link's wire target: {route, params} for a place this build has, {route: 'habit', params: {n}} for a habit in
+// the card, {day} for today or an earlier day; null for anything else. Trends never (M5).
+function linkTarget(input, req) {
+  const route = input?.route;
+  if (typeof route !== 'string') return null;
+  if (route === 'day') {
+    const day = input.day;
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+    const real = new Date(`${day}T00:00:00Z`);
+    if (Number.isNaN(real.getTime()) || real.toISOString().slice(0, 10) !== day) return null;
+    return day <= localNow(req.card.now, req.card.timeZone).day ? { day } : null;
+  }
+  if (route.startsWith('trends') || !req.caps.includes(`route.${route}`)) return null;
+  if (route === 'habit') {
+    const n = input.n;
+    const known = (req.card.habits || []).some((h) => h.n === n);
+    return Number.isInteger(n) && known ? { route, params: { n } } : null;
+  }
+  return { route, params: {} };
 }
 
 async function runAbility(ctx, req, ability, short) {
@@ -403,6 +485,11 @@ async function coachTurn(request, response, deps) {
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
   req = validRequest(request.data);
+  // A phone that predates the need event's ability sends none on later rounds; the carry names it.
+  if (req != null && req.round > 0 && req.ability === null) {
+    const a = decodeCarry(req.carry)?.a;
+    req = ABILITIES.includes(a) ? { ...req, ability: a } : null;
+  }
   if (req == null) return done('invalid');
   if (!req.caps.includes(CAPS_FAMILY)) return done('needsUpdate');
   if (ctx.client == null) return done('noKey');

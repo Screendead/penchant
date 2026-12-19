@@ -90,7 +90,7 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
                                         ])
                                     ])
                                 ]))
-                        ], carry: "c1"),
+                        ], carry: "c1", ability: .ask),
                 ]
             }
             return [
