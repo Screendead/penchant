@@ -69,6 +69,44 @@ import Testing
             shelves: try BackupFile.decodeCollections(try #require(h["collections"]?.object)))
     }
 
+    /// A file this app writes, with a collection the old app does not know, still restores in the old app: its
+    /// decoder reads only `collections` and `households` (`lib/backup/backup_file.dart` on master, lines 350-362),
+    /// and with `more` set aside the body is the old app's own, byte for byte.
+    @Test func moreTravelsBesideWhatTheOldAppReads() throws {
+        let c = try #require(try Fixtures.cases("09-backup-files.json").first { $0.name == "format-2" })
+        let recovery = try RecoveryKey(c.bytes("recoveryKeyB64"))
+        let vector = try BackupFile.open(try c.bytes("fileB64"), recoveryKey: recovery)
+        let dayState = StoredDocument(
+            id: "source-uid_2026-01-02",
+            data: [("ownerID", .string("source-uid")), ("sealed", .bytes(Data(repeating: 7, count: 40)))])
+        let all = vector.collections + [(name: "dayStates", documents: [dayState]), (name: "coachPhotos", documents: [dayState])]
+        let (collections, more) = BackupFile.split(all)
+        #expect(collections.map(\.name) == vector.collections.map(\.name))
+        #expect(more.map(\.name) == ["dayStates"])
+
+        let file = BackupFile.write(
+            uid: vector.header.uid, journalKey: vector.journalKey, wrapped: vector.header.wrapped,
+            collections: collections, households: vector.households, more: more, createdAtMs: vector.header.createdAtMs)
+        let opened = try BackupFile.open(file, recoveryKey: recovery)
+        #expect(opened.version == 2)
+        #expect(sameCollections(opened.collections, vector.collections))
+        #expect(opened.households == vector.households)
+        #expect(sameCollections(opened.more, more))
+        #expect(opened.collections.allSatisfy { BackupFile.oldAppCollections.contains($0.name) })
+
+        let body = try #require(try JSON.decode(opened.payload).object)
+        #expect(body.map(\.0) == ["collections", "households", "more"])
+        let oldAppsView = JSONObject(entries: body.filter { $0.0 != "more" }.map { ($0.0, $0.1) })
+        #expect(JSON.encode(oldAppsView) == (try c.bytes("bodyPayloadB64")))
+    }
+
+    @Test func nothingNewWritesNoMoreKey() throws {
+        let c = try #require(try Fixtures.cases("09-backup-files.json").first { $0.name == "format-2" })
+        let vector = try BackupFile.open(try c.bytes("fileB64"), recoveryKey: try RecoveryKey(c.bytes("recoveryKeyB64")))
+        #expect(BackupFile.payload(collections: vector.collections, households: vector.households, more: []) == vector.payload)
+        #expect(vector.more.isEmpty)
+    }
+
     @Test func taggedValues() throws {
         let fields: StoredFields = [
             ("t", .timestamp(seconds: 1_767_323_045, nanoseconds: 500_000_000)), ("b", .bytes(Data([1, 2, 3]))),

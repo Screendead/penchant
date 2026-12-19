@@ -172,6 +172,8 @@ public struct OpenedBackup: Sendable {
     public var collections: BackupCollections
     /// Empty in a format 1 file.
     public var households: [HouseholdBackup]
+    /// Collections the old app does not know; empty in any file it wrote.
+    public var more: BackupCollections = []
     /// The body's plaintext, as opened.
     public var payload: Data
 }
@@ -266,9 +268,15 @@ public enum BackupFile {
             }
         default: throw .modified
         }
+        var more = BackupCollections()
+        switch json["more"] {
+        case nil, .null?: break
+        case .object(let o)?: more = try decodeCollections(o)
+        default: throw .modified
+        }
         return OpenedBackup(
             header: header, version: f[magic.count], journalKey: key, collections: try decodeCollections(collections),
-            households: households, payload: payload)
+            households: households, more: more, payload: payload)
     }
 
     static func decodeCollections(_ json: JSONObject) throws(BackupFailure) -> BackupCollections {
@@ -285,8 +293,25 @@ public enum BackupFile {
         return out
     }
 
-    /// The body's plaintext, as Dart's `jsonEncode` writes it.
-    public static func payload(collections: BackupCollections, households: [HouseholdBackup]) -> Data {
+    /// Every collection the old app's restore accepts under `collections`; it refuses a file naming any other there.
+    /// Its body decoder reads only `collections` and `households`, so anything newer travels under `more`.
+    public static let oldAppCollections: Set<String> = [
+        "activities", "vices", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
+        "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
+    ]
+
+    /// Never in a backup: half a megabyte a photo, and the file is held whole in memory.
+    public static let leftOut: Set<String> = ["coachPhotos"]
+
+    /// Splits a journal's collections into what the old app restores and what only this app does, dropping photos.
+    public static func split(_ all: BackupCollections) -> (collections: BackupCollections, more: BackupCollections) {
+        let kept = all.filter { !leftOut.contains($0.name) }
+        return (kept.filter { oldAppCollections.contains($0.name) }, kept.filter { !oldAppCollections.contains($0.name) })
+    }
+
+    /// The body's plaintext, as Dart's `jsonEncode` writes it. `more` is written only when it holds something, so a
+    /// file with nothing new is the old app's byte for byte.
+    public static func payload(collections: BackupCollections, households: [HouseholdBackup], more: BackupCollections = []) -> Data {
         var body = JSONObject()
         body["collections"] = .object(encodeCollections(collections))
         body["households"] = .array(
@@ -299,6 +324,7 @@ public enum BackupFile {
                 o["collections"] = .object(encodeCollections(h.shelves))
                 return .object(o)
             })
+        if !more.isEmpty { body["more"] = .object(encodeCollections(more)) }
         return JSON.encode(body)
     }
 
@@ -313,17 +339,18 @@ public enum BackupFile {
     /// A format 2 file. `wrapped` is the server's key record's wrapped copy of `journalKey`.
     public static func write(
         uid: String, journalKey: JournalKey, wrapped: Data, collections: BackupCollections,
-        households: [HouseholdBackup] = [], createdAtMs: Int64
+        households: [HouseholdBackup] = [], more: BackupCollections = [], createdAtMs: Int64
     ) -> Data {
         write(uid: uid, journalKey: journalKey, wrapped: wrapped, collections: collections, households: households,
-              createdAtMs: createdAtMs, nonce: AES.GCM.Nonce())
+              more: more, createdAtMs: createdAtMs, nonce: AES.GCM.Nonce())
     }
 
     static func write(
         uid: String, journalKey: JournalKey, wrapped: Data, collections: BackupCollections,
-        households: [HouseholdBackup], createdAtMs: Int64, nonce: AES.GCM.Nonce
+        households: [HouseholdBackup], more: BackupCollections = [], createdAtMs: Int64, nonce: AES.GCM.Nonce
     ) -> Data {
-        let payload = payload(collections: collections, households: households)
+        precondition(collections.allSatisfy { oldAppCollections.contains($0.name) }, "the old app refuses the file")
+        let payload = payload(collections: collections, households: households, more: more)
         let bodyLength = Sealer.overhead + Sealer.fileBucket(payload.count)
         let header = JSON.encode(
             JSONObject([
