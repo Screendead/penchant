@@ -40,6 +40,10 @@ struct MoodPages: View {
         var feeling: String?
         var find = ""
         var word: String?
+        /// A second word, chosen with "+ Mixed".
+        var also: String?
+        /// Opens on "What else?" after `word`.
+        var askAlso = false
     }
 
     /// A family, perhaps a word: what one feeling of a mood holds.
@@ -55,6 +59,8 @@ struct MoodPages: View {
     let editing: String?
     let start: Start
     let leave: FlowAction
+    let eyebrow: String?
+    let back: (() -> Void)?
     let page: Int
     let pages: Int
     let done: () -> Void
@@ -67,31 +73,37 @@ struct MoodPages: View {
     @State private var family: String?
     @State private var feeling: String?
     @State private var find: String
-    @State private var saved: (first: Pick?, strength: Int?)?
+    @State private var saved: (first: Pick?, second: Pick?, strength: Int?)?
+    /// The stored second feeling's strength, written back while its family stays.
+    @State private var secondStrength: Int64?
     @State private var saving = false
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
-    /// Off until `mood.log` and `mood.edit` take a second feeling.
-    static let mixedSaves = false
+    static let mixedSaves = true
 
     private let vocabulary = MoodVocabulary.shared
 
     init(
         via: MoodVia, entryID: String? = nil, editing: String? = nil, start: Start = .init(), leave: FlowAction,
-        page: Int = 0, of pages: Int = 2, done: @escaping () -> Void
+        page: Int = 0, of pages: Int = 2, eyebrow: String? = nil, back: (() -> Void)? = nil,
+        done: @escaping () -> Void
     ) {
         self.via = via
         self.entryID = entryID
         self.editing = editing
         self.start = start
         self.leave = leave
+        self.eyebrow = eyebrow
+        self.back = back
         self.page = page
         self.pages = pages
         self.done = done
         let word = start.word.flatMap { MoodVocabulary.shared.word($0) }
-        _step = State(initialValue: word == nil ? .word : .strength)
+        let also = word == nil ? nil : start.also.flatMap { MoodVocabulary.shared.word($0) }
+        _step = State(initialValue: word == nil ? .word : start.askAlso ? .second : .strength)
         _first = State(initialValue: word.map { Pick(family: $0.family, word: $0.id) })
+        _second = State(initialValue: also.map { Pick(family: $0.family, word: $0.id) })
         _family = State(initialValue: start.family)
         _feeling = State(initialValue: start.feeling)
         _find = State(initialValue: start.find)
@@ -110,6 +122,7 @@ struct MoodPages: View {
                 .transition(look.transition(.move(edge: .leading)))
             case .second:
                 wordPage("What else?", choose: { w in
+                    guard w.id != first?.word else { return }
                     second = Pick(family: w.family, word: w.id)
                     step = .strength
                 })
@@ -133,12 +146,13 @@ struct MoodPages: View {
     // MARK: Pages
 
     private func wordPage(_ title: String, choose: @escaping (MoodVocabulary.Word) -> Void) -> some View {
-        let back: (() -> Void)? = step == .second || (editing != nil && first != nil) ? { step = .strength } : nil
+        let back: (() -> Void)? =
+            step == .second || (editing != nil && first != nil) ? { step = .strength } : self.back
         let secondary: FlowAction? =
             step == .second ? nil
             : editing == nil ? FlowAction("Can\u{2019}t say", enabled: !saving) { Task { await cantSay() } }
             : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
-        return FlowPage(title, page: page, of: pages, back: back, leave: leave, secondary: secondary) {
+        return FlowPage(title, eyebrow: eyebrow, page: page, of: pages, back: back, leave: leave, secondary: secondary) {
             MoodPicker(family: $family, feeling: $feeling, find: $find, chosen: chosenIDs, choose: { w in
                 find = ""
                 choose(w)
@@ -158,7 +172,8 @@ struct MoodPages: View {
             }
             : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
         return FlowPage(
-            "How strong?", page: min(page + 1, max(pages - 1, 0)), of: pages, back: { openWheel() }, leave: leave,
+            "How strong?", eyebrow: eyebrow, page: min(page + 1, max(pages - 1, 0)), of: pages, back: { openWheel() },
+            leave: leave,
             primary: primary, secondary: secondary
         ) {
             VStack(alignment: .leading, spacing: Space.xxl) {
@@ -167,11 +182,7 @@ struct MoodPages: View {
                         WordChip(label(first), selected: true, says: "Change the word") { openWheel() }
                     }
                     if let second {
-                        if Self.mixedSaves {
-                            WordChip(label(second), selected: true, says: "Take it off") { self.second = nil }
-                        } else {
-                            WordChip(label(second), selected: true) {}.allowsHitTesting(false)
-                        }
+                        WordChip(label(second), selected: true, says: "Take it off") { self.second = nil }
                     } else if Self.mixedSaves {
                         WordChip("+ Mixed", selected: false) {
                             family = nil
@@ -193,7 +204,7 @@ struct MoodPages: View {
 
     private var changed: Bool {
         guard let saved else { return false }
-        return saved.first != first || saved.strength != strength
+        return saved.first != first || saved.second != second || saved.strength != strength
     }
 
     private func label(_ pick: Pick) -> String { vocabulary.label(word: pick.word, family: pick.family) }
@@ -220,8 +231,9 @@ struct MoodPages: View {
         first = feelings.first
         second = feelings.dropFirst().first
         strength = log.feelings.first?.strength.map(Int.init)
+        secondStrength = log.feelings.dropFirst().first?.strength
         span = log.span
-        saved = (first, strength)
+        saved = (first, second, strength)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { step = first == nil ? .word : .strength }
@@ -237,14 +249,24 @@ struct MoodPages: View {
         if let editing {
             let input = MoodEdit.Input(
                 moodId: editing, family: first.family, word: first.word.map { .set($0) } ?? .clear,
-                strength: level.map { .set($0) } ?? .clear)
+                strength: level.map { .set($0) } ?? .clear, also: alsoPatch)
             guard let r = await journal.run(MoodEdit.self, input, confirmed: true), r.outcome == .applied else { return }
         } else {
             let input = MoodNew.Input(
-                family: first.family, word: first.word, strength: level, span: span, entryId: entryID, via: via)
+                family: first.family, word: first.word, strength: level, span: span, entryId: entryID, via: via,
+                also: second.map { MoodAlso(family: $0.family, word: $0.word) })
             guard let r = await journal.run(MoodNew.self, input), r.outcome == .applied else { return }
         }
         done()
+    }
+
+    /// The one strength touch is the first feeling's; a second keeps the strength stored with it, if any.
+    private var alsoPatch: Patch<MoodAlso> {
+        let was = saved?.second
+        if second == was { return .keep }
+        guard let second else { return .clear }
+        let kept = was?.family == second.family ? secondStrength : nil
+        return .set(MoodAlso(family: second.family, word: second.word, strength: kept))
     }
 
     private func cantSay() async {
