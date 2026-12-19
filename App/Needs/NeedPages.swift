@@ -25,9 +25,9 @@ struct YesterdaysGapsPage: View {
 
     var body: some View {
         FlowPage(
-            need.title, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
-            leave: WalkThroughStep.leave(step, done: done),
-            primary: added > 0 ? FlowAction("Done", action: done) : nil
+            need.title, eyebrow: journal.longDayWords(yesterday), page: step?.page ?? 0, of: step?.pages ?? 1,
+            back: step?.back, leave: WalkThroughStep.leave(step, done: done),
+            primary: added > 0 ? FlowAction("Done", action: done) : nil, secondary: step?.more
         ) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(need.subjects.compactMap(journal.habit), id: \.id) { habit in
@@ -58,6 +58,7 @@ struct YesterdaysGapsPage: View {
 struct RefusedChangesPage: View {
     let need: Need
     let done: () -> Void
+    @Environment(JournalModel.self) private var journal
     @Environment(\.accountFeed) private var account
     @Environment(\.walkThroughStep) private var step
     @Environment(\.look) private var look
@@ -65,14 +66,15 @@ struct RefusedChangesPage: View {
     var body: some View {
         let changes = account?.refused ?? []
         FlowPage(
-            need.title, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
-            leave: WalkThroughStep.leave(step, done: done),
+            need.title, eyebrow: since(changes.map(\.seenAt).min()), page: step?.page ?? 0, of: step?.pages ?? 1,
+            back: step?.back, leave: WalkThroughStep.leave(step, done: done),
             primary: FlowAction(changes.count > 1 ? "Dismiss all" : "Dismiss") {
                 Task {
                     for change in changes { await account?.dismiss(change) }
                     done()
                 }
-            }
+            },
+            secondary: step?.more
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(changes) { change in
@@ -88,6 +90,13 @@ struct RefusedChangesPage: View {
             }
         }
         .onChange(of: changes.isEmpty) { _, empty in if empty && account?.refusedKnown == true { done() } }
+    }
+
+    /// "Since 14:20" today, else "Since Wed 9 Dec".
+    private func since(_ oldest: Date?) -> String? {
+        guard let oldest else { return nil }
+        let day = journal.days.day(containing: oldest)
+        return "Since " + (day == journal.today ? journal.timeWords(oldest) : journal.dayWords(day))
     }
 }
 

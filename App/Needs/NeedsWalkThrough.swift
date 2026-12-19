@@ -1,14 +1,17 @@
 import Engine
 import Kit
+import Store
 import SwiftUI
 
 /// Where a Need page sits in the walk-through. Every Need page, its own owner's included, draws its `FlowPage` from
-/// it: `page` and `pages` for the progress mark, `back`, and "Not now" as the way out.
+/// it: `page` and `pages` for the progress mark, `back`, "Not now" as the way out, and on the last page "N more" as
+/// its secondary action.
 struct WalkThroughStep {
     let page: Int
     let pages: Int
     let back: (() -> Void)?
     let notNow: () -> Void
+    var more: FlowAction? = nil
 
     /// The way out of a Need page: "Not now" inside the walk-through, else "Close" to `done`.
     static func leave(_ step: WalkThroughStep?, done: @escaping () -> Void) -> FlowAction {
@@ -33,6 +36,8 @@ struct NeedsWalkThrough: View {
     @State private var pages: [Need]?
     /// -1 is the cover.
     @State private var at = 0
+    /// The page to open on instead of the cover or the first page; for renders.
+    var opensAt: Int? = nil
 
     var body: some View {
         ZStack {
@@ -54,32 +59,46 @@ struct NeedsWalkThrough: View {
 
     private func cover(_ count: Int) -> some View {
         FlowPage(
-            "\(count) things today", page: -1, of: count, centered: true, leave: FlowAction("Not now", action: notNow),
-            primary: FlowAction("Start") { move(to: 0) })
+            "\(count) things today", eyebrow: journal.longDayWords(journal.today), page: -1, of: count, centered: true,
+            leave: FlowAction("Not now", action: notNow), primary: FlowAction("Start") { move(to: 0) })
     }
 
     private func step(_ pages: [Need]) -> WalkThroughStep {
         let first = pages.count >= 2 ? -1 : 0
+        let left = at == pages.count - 1 ? rest(after: pages) : []
         return WalkThroughStep(
-            page: at, pages: pages.count, back: at > first ? { move(to: at - 1) } : nil, notNow: notNow)
+            page: at, pages: pages.count, back: at > first ? { move(to: at - 1) } : nil, notNow: notNow,
+            more: left.isEmpty ? nil : FlowAction("\(left.count) more") { self.pages = pages + left })
+    }
+
+    /// Until the account has answered, the engine reads "nothing refused" and "key not saved".
+    private func answerable(_ need: Need) -> Bool {
+        switch need.kind {
+        case .saveRecoveryKey: account?.keyKnown == true
+        case .refusedChanges: account != nil
+        default: true
+        }
+    }
+
+    /// The Needs the page cap left out, in the engine's order. Not `needs.more`, which also counts kinds with no
+    /// page yet.
+    private func rest(after pages: [Need]) -> [Need] {
+        let shown = Set(pages.map(\.id))
+        return journal.needs.needs.filter { need in
+            !shown.contains(need.id) && need.kind.inWalkThrough && need.tier != .setUp
+                && JournalModel.builtKinds.contains(need.kind) && answerable(need)
+        }
     }
 
     private func open() {
         guard pages == nil else { return }
-        // Until the account has answered, the engine reads "nothing refused" and "key not saved".
-        let shown = journal.walkThrough.filter { need in
-            switch need.kind {
-            case .saveRecoveryKey: account?.keyKnown == true
-            case .refusedChanges: account != nil
-            default: true
-            }
-        }
+        let shown = journal.walkThrough.filter(answerable)
         guard !shown.isEmpty else {
             navigator.endFlow()
             return
         }
         pages = shown
-        at = shown.count >= 2 ? -1 : 0
+        at = opensAt.map { min($0, shown.count - 1) } ?? (shown.count >= 2 ? -1 : 0)
     }
 
     /// The next page whose Need is still due; one answered elsewhere meanwhile is skipped.
@@ -132,5 +151,14 @@ struct NeedsCard: View {
     private func words(_ count: Int) -> String {
         let thing = count == 1 ? "thing" : "things"
         return journal.needState.notNow == nil ? "\(count) \(thing) today" : "\(count) \(thing) left"
+    }
+}
+
+extension JournalModel {
+    /// "Thursday 10 December": a day, written out.
+    func longDayWords(_ day: DayKey) -> String {
+        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.wide).day().month(.wide)
+        style.calendar = Calendar(identifier: .gregorian)
+        return days.start(of: day).addingTimeInterval(12 * 3600).formatted(style).replacingOccurrences(of: ",", with: "")
     }
 }
