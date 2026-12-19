@@ -4,7 +4,6 @@ import Foundation
 public enum StoreCollection: String, CaseIterable, Sendable {
     case vices, activities, dayNotes, keys
     case urges, checkIns, moods, weighIns, trainingSessions
-    /// Not in `firestore.rules` yet: its block merges with its reader (`build-order.md`, S0).
     case dayStates
 
     /// Born sealed with nothing readable but owner, time and (urges) the habit: read as `SealedRecord`.
@@ -86,12 +85,13 @@ public enum CollectionTable {
                 createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
                 updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: false, ownedByField: true)
         case .dayStates:
-            // `data-sync-and-sealing.md` section 8: the common set plus plaintext `day`, as day notes.
+            // `data-sync-and-sealing.md` section 8: the born-sealed set plus plaintext `day`. Unstamped, unlike
+            // day notes: the rules refuse `updatedAt`.
             CollectionRule(
                 createRequired: ["sealed", "ownerID", "day", "createdAt"],
-                createAllowed: ["sealed", "ownerID", "day", "createdAt", "updatedAt"],
-                updateAllowed: ["sealed", "updatedAt"],
-                legacyContent: [], stamped: true, fieldEnvelope: true, ownedByField: true)
+                createAllowed: ["sealed", "ownerID", "day", "createdAt"],
+                updateAllowed: ["sealed"],
+                legacyContent: [], stamped: false, fieldEnvelope: true, ownedByField: true)
         case .keys:
             CollectionRule(
                 createRequired: ["keyID", "wrapped", "createdAt", "saved", "cardDismissed"],

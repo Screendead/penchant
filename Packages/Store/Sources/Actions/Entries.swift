@@ -10,6 +10,9 @@ enum EntryRules {
     /// The largest whole number a stored measure can carry exactly.
     static let quantity = Schema.number(exclusiveMinimum: 0, maximum: 9_007_199_254_740_991, refusal: .amount)
     static let at = Schema.string(format: "date-time")
+    /// The entry's own strength, overriding its habit's, as the frozen app's `ActivityContent.abv` and `caffeineMg`.
+    static let abv = Schema.number(exclusiveMinimum: 0, maximum: Limits.maxAbv, refusal: .strength)
+    static let caffeineMg = Schema.number(exclusiveMinimum: 0, maximum: Limits.maxCaffeineMg, refusal: .strength)
 
     /// A whole number is stored as `quantity` alone, the shape every build reads; anything finer as `amount` too.
     static func measure(_ x: Double) -> Measure {
@@ -29,6 +32,7 @@ enum EntryRules {
         .tooManyTags: "Pick 10 tags or fewer.",
         .long: "Keep the note to one line of 500 characters or fewer, and each tag to 60.",
         .gone: "That entry isn't there any more.",
+        .strength: "That strength is out of range: ABV above 0 and up to 100%, caffeine above 0 and up to 2,000 mg.",
     ]
 }
 
@@ -43,10 +47,12 @@ public enum EntryLog: Action {
         public var tags: [String]?
         public var note: String?
         public var urge: Int64?
+        public var abv: Double?
+        public var caffeineMg: Double?
 
         public init(
             habitId: String, quantity: Double, at: Date? = nil, tags: [String]? = nil, note: String? = nil,
-            urge: Int64? = nil
+            urge: Int64? = nil, abv: Double? = nil, caffeineMg: Double? = nil
         ) {
             self.habitId = habitId
             self.quantity = quantity
@@ -54,6 +60,8 @@ public enum EntryLog: Action {
             self.tags = tags
             self.note = note
             self.urge = urge
+            self.abv = abv
+            self.caffeineMg = caffeineMg
         }
     }
 
@@ -66,8 +74,11 @@ public enum EntryLog: Action {
         properties: [
             ("habitId", HabitRules.idSchema), ("quantity", EntryRules.quantity), ("at", EntryRules.at),
             ("tags", EntryRules.tags), ("note", EntryRules.note), ("urge", EntryRules.urge),
+            ("abv", EntryRules.abv), ("caffeineMg", EntryRules.caffeineMg),
         ], required: ["habitId", "quantity"])
-    public static let codes: [RefusalCode] = [.shape, .unknownHabit, .archived, .locked, .future, .amount, .tooManyTags, .long]
+    public static let codes: [RefusalCode] = [
+        .shape, .unknownHabit, .archived, .locked, .future, .amount, .tooManyTags, .long, .strength,
+    ]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         guard ctx.via != .food else { return [.shape] }
@@ -90,6 +101,8 @@ public enum EntryLog: Action {
         content.triggers = i.tags ?? []
         content.note = i.note.flatMap { $0.isEmpty ? nil : $0 }
         content.urge = i.urge
+        content.abv = i.abv
+        content.caffeineMg = i.caffeineMg
         content.writtenAtMs = EntryRules.ms(ctx.now)
         content.loggedVia = ctx.via
         content.zone = ctx.timeZone.identifier
@@ -116,11 +129,41 @@ public enum EntryEdit: Action {
         public var entryId: String
         public var quantity: Double?
         public var at: Date?
+        /// The entry's own strength; `.clear` falls back to the habit's.
+        public var abv: Patch<Double>
+        public var caffeineMg: Patch<Double>
 
-        public init(entryId: String, quantity: Double? = nil, at: Date? = nil) {
+        public init(
+            entryId: String, quantity: Double? = nil, at: Date? = nil, abv: Patch<Double> = .keep,
+            caffeineMg: Patch<Double> = .keep
+        ) {
             self.entryId = entryId
             self.quantity = quantity
             self.at = at
+            self.abv = abv
+            self.caffeineMg = caffeineMg
+        }
+
+        var changesStrength: Bool { abv != .keep || caffeineMg != .keep }
+
+        enum CodingKeys: String, CodingKey { case entryId, quantity, at, abv, caffeineMg }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            entryId = try c.decode(String.self, forKey: .entryId)
+            quantity = try c.decodeIfPresent(Double.self, forKey: .quantity)
+            at = try c.decodeIfPresent(Date.self, forKey: .at)
+            abv = try c.patch(.abv)
+            caffeineMg = try c.patch(.caffeineMg)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(entryId, forKey: .entryId)
+            try c.encodeIfPresent(quantity, forKey: .quantity)
+            try c.encodeIfPresent(at, forKey: .at)
+            try c.patch(abv, .abv)
+            try c.patch(caffeineMg, .caffeineMg)
         }
     }
 
@@ -128,13 +171,17 @@ public enum EntryEdit: Action {
     public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("entry"), .coach]
     public static let schema = Schema.object(
-        properties: [("entryId", HabitRules.idSchema), ("quantity", EntryRules.quantity), ("at", EntryRules.at)],
+        properties: [
+            ("entryId", HabitRules.idSchema), ("quantity", EntryRules.quantity), ("at", EntryRules.at),
+            ("abv", .nullable(EntryRules.abv)), ("caffeineMg", .nullable(EntryRules.caffeineMg)),
+        ],
         required: ["entryId"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .future, .amount]
+    public static let codes: [RefusalCode] = [.shape, .gone, .future, .amount, .locked, .strength]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
-        guard try await journal.entry(id: i.entryId) != nil else { return [.gone] }
+        guard let e = try await journal.entry(id: i.entryId) else { return [.gone] }
         if let at = i.at, at > ctx.now { return [.future] }
+        if i.changesStrength && e.locked { return [.locked] }
         return []
     }
 
@@ -144,9 +191,17 @@ public enum EntryEdit: Action {
         guard let old = try await journal.entry(id: i.entryId) else { throw UndoGone() }
         // The quantity and time are plaintext, so a locked entry can still be edited; its envelope is untouched.
         let measure = i.quantity.map { EntryRules.measure($0).stored(keepAmount: old.amount != nil) }
-        let write = try Writes.updateEntry(id: old.id, measure: measure, createdAt: i.at, sealer: sealer)
+        var content: EntryContent?
+        if i.changesStrength {
+            var c = old.content
+            c.abv = i.abv.applied(to: c.abv)
+            c.caffeineMg = i.caffeineMg.applied(to: c.caffeineMg)
+            content = c
+        }
+        let write = try Writes.updateEntry(id: old.id, measure: measure, createdAt: i.at, content: content, sealer: sealer)
         return Change(
-            writes: [write], refs: [RecordRef(.activities, old.id)], undo: [.restoreEntry(previous: old, measure: i.quantity != nil, time: i.at != nil, content: false)])
+            writes: [write], refs: [RecordRef(.activities, old.id)],
+            undo: [.restoreEntry(previous: old, measure: i.quantity != nil, time: i.at != nil, content: content != nil)])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
