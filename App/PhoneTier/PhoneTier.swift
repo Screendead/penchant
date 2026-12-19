@@ -39,12 +39,7 @@ import Store
     // MARK: Log by words
 
     static func parser(_ journal: JournalModel, _ settings: SettingsModel) -> WordsParser {
-        let habits = journal.habits.map {
-            WordsHabit(
-                id: $0.id, name: $0.name, unit: $0.unit, unitLabel: $0.unitLabel, unitSingular: $0.unitSingular,
-                createdAtMs: $0.createdAt.seconds * 1000 + $0.createdAt.nanoseconds / 1_000_000, archived: $0.archived,
-                locked: $0.locked)
-        }
+        let habits = journal.habits.map(WordsHabit.init)
         let pounds = settings[.units] == .name("pounds")
         return WordsParser(
             habits: habits, model: journal.days, moodWords: moodWords, massUnit: pounds ? .pounds : .kilograms)
@@ -176,8 +171,47 @@ import Store
         if heard.isEmpty {
             heard = ([hint?.addHabit].compactMap { $0 } + (hint?.unread ?? [])).filter { !$0.isEmpty }
         }
-        if !heard.isEmpty { add(.unread(heard.joined(separator: " ")), ticked: false, didntFollow(heard)) }
+        if !heard.isEmpty {
+            let pick = hint?.addHabit.flatMap { TextBound.alias.accepts($0) && !$0.isEmpty ? $0 : nil }
+            add(.unread(heard.joined(separator: " "), pick: pick), ticked: false, didntFollow(heard))
+        }
         return items
+    }
+
+    /// The card read again with `word` as another name for `habitID`. The entry it gives carries the word to learn;
+    /// when the sentence still does not read, the picked row becomes one of that habit.
+    static func repick(
+        _ text: String, _ rows: [ReviewItem], word: String, habitID: String, journal: JournalModel,
+        settings: SettingsModel
+    ) -> [ReviewItem] {
+        var parser = parser(journal, settings)
+        guard let at = parser.habits.firstIndex(where: { $0.id == habitID }) else { return rows }
+        parser.habits[at].aliases.append(word)
+        let result = parser.read(text, now: journal.clock())
+        var next: [ReviewItem] =
+            switch result.outcome {
+            case .handled(let lines, _): items(lines, result, hint: nil, journal: journal)
+            case .notRoutine(let hint): items(hint?.read ?? [], result, hint: hint, journal: journal)
+            case .clarify: []
+            }
+        let before = rows.compactMap { if case .entry(let i) = $0.kind { i.habitId } else { nil } }
+        if let i = next.firstIndex(where: {
+            if case .entry(let input) = $0.kind { input.habitId == habitID && !before.contains(habitID) } else { false }
+        }) {
+            next[i].ticked = true
+            next[i].learn = word
+            return next
+        }
+        guard let habit = journal.habit(habitID) else { return rows }
+        return rows.map { row in
+            guard case .unread(_, let pick) = row.kind, pick == word else { return row }
+            var row = row
+            row.kind = .entry(EntryLog.Input(habitId: habitID, quantity: 1))
+            row.ticked = true
+            row.learn = word
+            row.line = "\(habit.name) · \(journal.amountWords(1, of: habit))"
+            return row
+        }
     }
 
     /// "Didn't follow “an hour on tiktok”"
@@ -206,9 +240,30 @@ import Store
                     .receipt(
                         words: applied ? item.line : (receipt?.words ?? "That wasn't saved. Try it again."),
                         undo: applied ? receipt?.undo?.id : nil, refused: !applied)))
+            if applied, let word = item.learn, case .entry(let input) = item.kind,
+                let learned = await learn(word, for: input.habitId, via: via, journal: journal)
+            {
+                blocks.append(learned)
+            }
         }
         journal.dismissOffer()
         return blocks.isEmpty ? [] : [CoachBlock(.text("Logged."))] + blocks
+    }
+
+    /// Adds `word` to the habit's other names, dropping the oldest when the list is full. Nil when it already has it
+    /// or the change was refused: the entry stands either way.
+    static func learn(_ word: String, for habitID: String, via: LoggedVia, journal: JournalModel) async -> CoachBlock? {
+        guard let habit = journal.habit(habitID), !habit.locked else { return nil }
+        var names = habit.aliases ?? []
+        guard !names.contains(where: { $0.lowercased() == word.lowercased() }) else { return nil }
+        names.append(word)
+        if names.count > Limits.maxAliases { names.removeFirst(names.count - Limits.maxAliases) }
+        var input = HabitEdit.Input(habitId: habitID)
+        input.aliases = .set(names)
+        guard let receipt = await journal.run(HabitEdit.self, input, via: via, confirmed: true),
+            case .applied = receipt.outcome
+        else { return nil }
+        return CoachBlock(.receipt(words: receipt.words, undo: receipt.undo?.id, refused: false))
     }
 
     /// Quick replies that answer a clarify question by saying the sentence again with the answer in it.

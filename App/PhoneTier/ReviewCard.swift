@@ -3,19 +3,26 @@ import Kit
 import SwiftUI
 
 /// The editable card of what was read when a phrase was not read whole: a row per `ReviewItem` to tick or change,
-/// then "Save ticked". `save` gets the rows as left.
+/// then "Save ticked". A word taken for an unknown habit offers the person's habits; `pick` gives the rows again with
+/// that word read as the one picked. `save` gets the rows as left.
 struct ReviewCard: View {
     let heard: String
     let items: [ReviewItem]
+    let pick: (([ReviewItem], String, String) -> [ReviewItem])?
     let save: ([ReviewItem]) -> Void
 
     @State private var rows: [ReviewItem]
     @State private var saved = false
     @Environment(\.look) private var look
+    @Environment(JournalModel.self) private var journal
 
-    init(heard: String, items: [ReviewItem], save: @escaping ([ReviewItem]) -> Void) {
+    init(
+        heard: String, items: [ReviewItem], pick: (([ReviewItem], String, String) -> [ReviewItem])? = nil,
+        save: @escaping ([ReviewItem]) -> Void
+    ) {
         self.heard = heard
         self.items = items
+        self.pick = pick
         self.save = save
         _rows = State(initialValue: items)
     }
@@ -23,8 +30,19 @@ struct ReviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             ForEach($rows) { $row in
-                if case .unread = row.kind {
+                if case .unread(_, let word) = row.kind {
                     Text(row.line).type(TypeScale.bodyS, .muted).fixedSize(horizontal: false, vertical: true)
+                    if let word, let pick, !saved {
+                        Text("Which habit is “\(word)”?").type(TypeScale.rowTitle).padding(.top, Space.xs)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(journal.activeHabits.filter { !$0.locked }, id: \.id) { habit in
+                                ChoiceRow(habit.name, habitSlot: journal.slot(of: habit.id), quiet: true) {
+                                    rows = pick(rows, word, habit.id)
+                                }
+                                .accessibilityLabel("“\(word)” is \(habit.name)")
+                            }
+                        }
+                    }
                 } else {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         ChoiceRow(row.line, selected: row.ticked) { row.ticked.toggle() }

@@ -18,7 +18,10 @@ struct BlockView: View {
         case .receipt(let words, let undo, let refused):
             receipt(words, undo: undo, refused: refused)
         case .review(let heard, let items):
-            ReviewCard(heard: heard, items: items) { rows in Task { await conversation.saveReview(block, rows) } }
+            ReviewCard(
+                heard: heard, items: items,
+                pick: { rows, word, id in conversation.repick(heard, rows, word: word, habitID: id) },
+                save: { rows in Task { await conversation.saveReview(block, rows) } })
         case .confirm(let proposal):
             CoachCard {
                 Text(proposal.line).type(TypeScale.rowTitle)

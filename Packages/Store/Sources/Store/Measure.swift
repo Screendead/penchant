@@ -58,6 +58,7 @@ public struct TextBound: Hashable, Sendable {
     public static let unitLabel = TextBound(limit: 20)
     public static let note = TextBound(limit: 500)
     public static let trigger = TextBound(limit: 60)
+    public static let alias = TextBound(limit: 60)
 
     public let limit: Int
 

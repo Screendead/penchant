@@ -6,6 +6,9 @@ enum PhoneTierRenders {
         [
             review("phone-review-zoe", "had 2 coffees this morning and like 3 cigs, plus maybe an hour on tiktok"),
             review("phone-review-earlier", "2 glasses of wine last night"),
+            review("phone-review-pick", "2 coffees and a babycham"),
+            review("phone-review-picked", "2 coffees and a babycham", picking: ("babycham", "Wine")),
+            learned("phone-review-learned", "2 coffees and a babycham", picking: ("babycham", "Wine")),
             thread("phone-demo", "two coffees and a 7 for mood"),
             thread("phone-coffees", "had two coffees"),
             thread("phone-feeling", "feeling anxious, 3 cigs"),
@@ -16,18 +19,51 @@ enum PhoneTierRenders {
         ]
     }
 
-    @MainActor static func review(_ name: String, _ said: String) -> RenderCase {
+    /// `picking`: the word and the name of the habit the person picks for it, already tapped.
+    @MainActor static func review(_ name: String, _ said: String, picking: (String, String)? = nil) -> RenderCase {
         RenderCase(name) { journal in
             let settings = SettingsModel(uid: journal.uid, defaults: nil)
-            let result = PhoneTier.parser(journal, settings).read(said, now: journal.clock())
-            let items: [ReviewItem] =
-                switch result.outcome {
-                case .handled(let lines, _): PhoneTier.items(lines, result, hint: nil, journal: journal)
-                case .notRoutine(let hint): PhoneTier.items(hint?.read ?? [], result, hint: hint, journal: journal)
-                case .clarify: []
-                }
-            Thread(said: said, blocks: []) { ReviewCard(heard: said, items: items) { _ in } }
+            let items = rows(said, picking: picking, journal: journal, settings: settings)
+            Thread(said: said, blocks: []) {
+                ReviewCard(
+                    heard: said, items: items,
+                    pick: { rows, word, id in
+                        PhoneTier.repick(said, rows, word: word, habitID: id, journal: journal, settings: settings)
+                    },
+                    save: { _ in })
+            }
         }
+    }
+
+    /// The thread after "Save ticked" on a card where the person picked a habit.
+    @MainActor static func learned(_ name: String, _ said: String, picking: (String, String)) -> RenderCase {
+        RenderCase(
+            name,
+            prepare: { journal in
+                let settings = SettingsModel(uid: journal.uid, defaults: nil)
+                let items = rows(said, picking: picking, journal: journal, settings: settings)
+                answers[name] = await PhoneTier.save(items, spoken: false, journal: journal)
+                journal.dismissOffer()
+            }
+        ) { _ in
+            Thread(said: said, blocks: answers[name] ?? []) { EmptyView() }
+        }
+    }
+
+    @MainActor static func rows(
+        _ said: String, picking: (String, String)?, journal: JournalModel, settings: SettingsModel
+    ) -> [ReviewItem] {
+        let result = PhoneTier.parser(journal, settings).read(said, now: journal.clock())
+        let items: [ReviewItem] =
+            switch result.outcome {
+            case .handled(let lines, _): PhoneTier.items(lines, result, hint: nil, journal: journal)
+            case .notRoutine(let hint): PhoneTier.items(hint?.read ?? [], result, hint: hint, journal: journal)
+            case .clarify: []
+            }
+        guard let (word, habitName) = picking, let habit = journal.habits.first(where: { $0.name == habitName }) else {
+            return items
+        }
+        return PhoneTier.repick(said, items, word: word, habitID: habit.id, journal: journal, settings: settings)
     }
 
     /// The phone's real answer, run on the seeded journal before drawing.

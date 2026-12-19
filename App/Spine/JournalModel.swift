@@ -74,6 +74,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var entriesTask: Task<Void, Never>?
     @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var habitsConfirmed = false
+    @ObservationIgnored private var otherNamesFilled = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
@@ -116,6 +117,7 @@ struct Flash: Equatable {
                     self.habits = snapshot.rows
                     self.habitsLoaded = true
                     if !snapshot.fromCache || !snapshot.rows.isEmpty { self.confirmHabits() }
+                    if !snapshot.fromCache { self.fillOtherNames() }
                     self.settle()
                 }
             })
@@ -377,6 +379,27 @@ struct Flash: Equatable {
         case .needsConfirm: break
         }
         return receipt
+    }
+
+    /// Gives each habit that never had other names the built-in ones for its name, once a session, from the server's
+    /// list (a cached one may be missing a name another device took). Quiet: no Undo bar, no receipt.
+    private func fillOtherNames() {
+        guard !otherNamesFilled else { return }
+        otherNamesFilled = true
+        let habits = habits
+        tasks.append(
+            Task { [weak self] in
+                var known = habits
+                for habit in habits where habit.aliases == nil && !habit.locked {
+                    guard let self, let names = BuiltInAliases.fill(habit.name, besides: known, except: habit.id),
+                        !names.isEmpty
+                    else { continue }
+                    var input = HabitEdit.Input(habitId: habit.id)
+                    input.aliases = .set(names)
+                    _ = try? await self.runner.run(HabitEdit.self, input, ctx: self.context(via: .sheet), confirmed: true)
+                    if let i = known.firstIndex(where: { $0.id == habit.id }) { known[i].aliases = names }
+                }
+            })
     }
 
     /// The row's +1: one of `habit` on the day shown.

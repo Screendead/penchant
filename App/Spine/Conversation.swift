@@ -22,8 +22,9 @@ struct ReviewItem: Equatable, Identifiable, Sendable {
         case urge(UrgeLog.Input)
         case weight(WeightLog.Input)
         case note(DayNoteSet.Input)
-        /// Words the parser could not place; shown so the person can type them again.
-        case unread(String)
+        /// Words the parser could not place; shown so the person can type them again. `pick`: the word taken for
+        /// a habit it does not know, which the person can say is one of theirs.
+        case unread(String, pick: String? = nil)
     }
 
     let id: String
@@ -31,6 +32,8 @@ struct ReviewItem: Equatable, Identifiable, Sendable {
     var ticked: Bool
     /// "2 cups of Coffee at 08:10".
     var line: String
+    /// A word the person said is this entry's habit, added to its other names when the row is saved.
+    var learn: String? = nil
 }
 
 /// A setting change waiting for its tap (`setting.set` by talk): one key, or several in one card.
@@ -184,6 +187,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     }
 
     /// A review card's "Save ticked": logs the ticked rows and puts the receipts in place of the card.
+    /// The card's rows again once the person says `word` was `habitID`.
+    func repick(_ heard: String, _ items: [ReviewItem], word: String, habitID: String) -> [ReviewItem] {
+        PhoneTier.repick(heard, items, word: word, habitID: habitID, journal: context.journal, settings: context.settings)
+    }
+
     func saveReview(_ block: CoachBlock, _ rows: [ReviewItem]) async {
         let at = messages.firstIndex { $0.blocks.contains { $0.id == block.id } }
         let spoken = at.flatMap { i in messages[..<i].last { $0.from == .person } }?.spoken ?? false

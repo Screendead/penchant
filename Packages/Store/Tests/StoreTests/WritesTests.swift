@@ -79,6 +79,47 @@ func everyWrite(uid: String, sealer: Sealer) throws -> [DocumentWrite] {
         #expect(back.rest == h.rest)
     }
 
+    @Test func aHabitsOtherNamesRoundTripInsideTheEnvelope() throws {
+        var h = Habit(id: "h", ownerID: "u", name: "Cigarettes", unit: .item, category: .nicotine)
+        #expect(h.aliases == nil)
+        h.aliases = ["cigs", "smokes"]
+        h.rest = JSONObject(["fromALaterBuild": .string("kept")])
+        let w = try Writes.createHabit(h, sealer: sealer)
+        #expect(w.fields.map(\.name) == ["sealed", "ownerID", "createdAt", "archived"])
+        let c = try opened(w)
+        #expect(c.keys == ["name", "unit", "category", "aliases", "fromALaterBuild"])
+        let back = Habit(id: "h", document: stored(w), opened: c)
+        #expect(back.aliases == ["cigs", "smokes"])
+        #expect(back.rest == h.rest)
+
+        h.aliases = []
+        let emptied = try Writes.updateHabit(h, sealer: sealer)
+        #expect(Habit(id: "h", document: stored(emptied), opened: try opened(emptied)).aliases == [])
+    }
+
+    @Test func otherNamesNeverStoredReadAsNilAndJunkIsDropped() {
+        let doc = StoredDocument(id: "h", data: [("sealed", .bytes(Data()))])
+        #expect(Habit(id: "h", document: doc, opened: JSONObject(["name": .string("Tea")])).aliases == nil)
+        #expect(Habit(id: "h", document: doc, opened: JSONObject(["aliases": .string("cuppa")])).aliases == nil)
+        let junk: JSONValue = .array(
+            [.string(" cuppa "), .int(3), .string(""), .string("CUPPA"), .string(String(repeating: "a", count: 61)), .string("brew")]
+                + (1...20).map { .string("n\($0)") })
+        let read = Habit(id: "h", document: doc, opened: JSONObject(["aliases": junk])).aliases
+        #expect(read?.prefix(2) == ["cuppa", "brew"])
+        #expect(read?.count == Limits.maxAliases)
+    }
+
+    @Test func aHabitWithTheMostOtherNamesStillSeals() throws {
+        var h = Habit(
+            id: "h", ownerID: "u", name: String(repeating: "n", count: TextBound.habitName.limit), unit: .item,
+            category: .other)
+        h.unitLabel = String(repeating: "u", count: Limits.maxUnitLabelLength)
+        h.aliases = (0..<Limits.maxAliases).map { i in String(repeating: "\(i % 10)", count: TextBound.alias.limit) }
+        let w = try Writes.createHabit(h, sealer: sealer)
+        guard case .value(.bytes(let envelope))? = w["sealed"] else { Issue.record("no envelope"); return }
+        #expect(envelope.count <= 4125)
+    }
+
     @Test func sealingAHabitRemovesItsLegacyPlaintext() throws {
         let legacy = Habit(
             id: "h", document: StoredDocument(id: "h", data: [("name", .string("Old")), ("unit", .string("item"))]),
