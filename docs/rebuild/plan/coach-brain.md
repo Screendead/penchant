@@ -586,8 +586,9 @@ message:
 - **Stop**, which cancels the call and discards any reply, so nothing is applied (a stopped turn that never reached
   `done` is not charged);
 - leaving the thread lets it carry on. If the app goes to the background while a `coachLong` turn runs, a local
-  notification says the reply is ready (training row 21; Jo), only if the M0 probe shows the app stays alive long
-  enough to post it; otherwise the reply waits as a strip line on Today. No remote push (spine 3a, decision 7). It
+  notification says the reply is ready (training row 21; Jo) when the reply lands within the background time iOS
+  grants (about 24 s from leaving the screen on Jack's iPhone, `build-order.md` M0 item 10); otherwise the reply
+  waits as a strip line on Today. No remote push (spine 3a, decision 7). It
   names no habit and no content.
 
 No full-screen takeover and no animation over the text. The emulator-only demo gallery is not built (rule 5).
