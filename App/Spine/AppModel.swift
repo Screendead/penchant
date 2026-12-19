@@ -306,12 +306,11 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.coach = coach
         conversation.coach = coach
         ReplyReady.attach(conversation, notifier: services.notifier)
-        // Before WaitingSends, which puts back only what an empty thread lacks and without the allowance's time.
-        coach.restoreKept(into: conversation)
+        // Before WaitingSends, so the messages kept at the last close are back with the allowance's time.
+        ThreadStore.attach(conversation, model)
         WaitingSends.attach(conversation, coach)
         KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
-        ThreadStore.attach(conversation, model)
         ScreenTimeSealing.attach(model, services.screenTime)
         sessionHost.attach(model, workouts: services.workouts, watch: services.watchWorkouts)
         services.crash.setEnabled(settings.isOn(.crashReports))

@@ -1,0 +1,105 @@
+import Actions
+import CoachPhone
+import Engine
+import Store
+import XCTest
+
+@testable import Penchant
+
+@MainActor final class ThreadCodingTests: XCTestCase {
+    private let day = DayKey(year: 2026, month: 12, day: 18)!
+    private let at = Date(timeIntervalSince1970: 1_797_000_000)
+
+    /// One of every `CoachBlock.Kind`; the switch below fails to compile when a kind is added and not listed.
+    private var every: [CoachBlock.Kind] {
+        [
+            .text("had two coffees"),
+            .receipt(words: "Logged 2 coffees.", undo: "tok-1", refused: false),
+            .review(
+                heard: "two coffees and a mood of 3",
+                items: [
+                    ReviewItem(id: "r1", kind: .entry(EntryLog.Input(habitId: "h1", quantity: 2, at: at)), ticked: true, line: "2 coffees"),
+                    ReviewItem(id: "r2", kind: .mood(MoodNew.Input(family: "calm", word: "settled")), ticked: false, line: "Settled"),
+                    ReviewItem(id: "r3", kind: .weight(WeightLog.Input(value: 80, unit: .kilograms)), ticked: true, line: "80 kg"),
+                    ReviewItem(id: "r4", kind: .unread("flat white", pick: "flat"), ticked: false, line: "flat white", learn: "flat"),
+                ]),
+            .moodWheel(said: 3, outOf: 5),
+            .confirm(SettingProposal(key: .checkInPace, value: .name("off"), line: "Check-ins: once a day → off")),
+            .link(label: "Open Thursday", target: .day(day), button: false),
+            .link(label: "Your plan", target: .route(.foodDay(day)), button: true),
+            .stat("3 vapes today. Usually 4 by now."),
+            .replies(["Yes", "Not now"]),
+            .flow(label: "Log a meal", route: .meal(day: day)),
+            .checkIn(promptID: "p1", closesAt: at),
+            .day(day),
+            .needs,
+            .guide(title: "Log a weight", body: "Tap Log, then Weight.", target: .place(.today)),
+            .notice("No connection."),
+            .consent,
+            .gate(.verify),
+            .gate(.area([.mood, .habits], messageID: "m1")),
+            .gate(.spent(returns: at, messageID: "m1")),
+            .gate(.failed(Reason.allCases[0], messageID: "m1")),
+            .clarify(question: "Did you mean", options: [Ability.allCases[0]], messageID: "m1"),
+            .chart(ChartSpec(series: [.init(.habit, id: "h1")], rangeDays: 28)),
+            .table(AnswerTable(columns: ["Day", "Drinks"], rows: [["Mon", "2"]], opens: [.day(day)])),
+            .note(NoteRef(day: day, entryID: nil, quote: "A long day.")),
+            .question(FollowUp(note: NoteRef(day: nil, entryID: "e1", quote: "Tired"), question: "What made it?", answer: nil)),
+            .meal(id: "meal-1"),
+            .aim,
+            .planPreview(weekStart: day),
+            .sessionPreview(ref: "2026-12-18#0"),
+            .progress,
+        ]
+    }
+
+    func testEveryBlockKindComesBackFromTheEnvelope() throws {
+        for kind in every {
+            switch kind {
+            case .text, .receipt, .review, .moodWheel, .confirm, .link, .stat, .replies, .flow, .checkIn, .day, .needs,
+                .guide, .notice, .consent, .gate, .clarify, .chart, .table, .note, .question, .meal, .aim, .planPreview,
+                .sessionPreview, .progress:
+                break
+            }
+            let block = CoachBlock(kind, id: "b1", change: .route(.habit(id: "h1")))
+            let stored = ThreadCoding.block(block)
+            XCTAssertFalse(stored.alt.isEmpty, "\(stored.type) has an alt sentence")
+            let back = try XCTUnwrap(ThreadCoding.block(stored), stored.type)
+            XCTAssertEqual(back, block, stored.type)
+        }
+    }
+
+    func testAMessageComesBackThroughItsJSON() throws {
+        let m = CoachMessage(
+            id: "m2", from: .coach, at: at, blocks: every.prefix(ThreadMessage.maxBlocks).map { CoachBlock($0) },
+            answeredBy: .claude(Ability.allCases[0]), read: ReadLine(areas: [.habits], counts: [ReadCount(.habits, "28 days")]),
+            answers: "m1")
+        let text = try XCTUnwrap(ThreadCoding.text(of: m))
+        let o = try XCTUnwrap(try JSON.decode(Data(text.utf8)).object)
+        let back = try XCTUnwrap(ThreadCoding.message(try XCTUnwrap(ThreadMessage.read(o)), id: m.id, at: at))
+        XCTAssertEqual(back, m)
+    }
+
+    func testAnUnknownBlockShowsItsAlt() {
+        let b = ThreadCoding.block(ThreadMessage.Block(type: "letter", id: "b9", alt: "A letter about this year."))
+        XCTAssertEqual(b?.kind, .text("A letter about this year."))
+        XCTAssertNil(ThreadCoding.block(ThreadMessage.Block(type: "letter", id: "b9", alt: "")))
+    }
+
+    func testALabelFlowLinkFallsBackToItsLabel() {
+        let stored = ThreadCoding.block(CoachBlock(.flow(label: "Read a label", route: .label(.food)), id: "b1"))
+        XCTAssertEqual(ThreadCoding.block(stored)?.kind, .text("Read a label"))
+    }
+
+    func testRestoreSortsByTimeAndKeepsWhatIsShown() async {
+        let journal = await PreviewJournal.model()
+        let conversation = ConversationModel(
+            journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+        let now = conversation.append(.person, [CoachBlock(.text("now"))])
+        let old = CoachMessage(id: "old", from: .person, at: .distantPast, blocks: [CoachBlock(.text("before"))])
+        let again = CoachMessage(id: now, from: .person, at: .distantPast, blocks: [CoachBlock(.text("other"))])
+        conversation.restore([old, again])
+        XCTAssertEqual(conversation.messages.map(\.id), ["old", now])
+        XCTAssertEqual(conversation.words(of: now), "now")
+    }
+}

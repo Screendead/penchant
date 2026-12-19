@@ -379,16 +379,6 @@ struct KeptMessage: Codable, Equatable, Sendable {
         keptFile?.write(kept)
     }
 
-    /// Puts back the messages kept when the app last closed, with their times, into an empty thread.
-    func restoreKept(into conversation: ConversationModel) {
-        guard conversation.messages.isEmpty else { return }
-        for message in kept {
-            conversation.append(
-                .person, [CoachBlock(.text(message.text))], waitingSince: message.since, keptUntil: message.until,
-                id: message.id)
-        }
-    }
-
     /// When consent was given, for the Needs: the record's time.
     static func givenAt(_ record: ConsentRecord?) -> Date? {
         record.map { Date(timeIntervalSince1970: TimeInterval($0.at) / 1000) }
