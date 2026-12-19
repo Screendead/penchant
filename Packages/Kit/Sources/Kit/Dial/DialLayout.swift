@@ -81,3 +81,33 @@ public enum DialLayout {
         return beads.compactMap { placed[$0.id] }
     }
 }
+
+/// A meal or a session on the dial's rim, drawn in ink: colour means habits only.
+public struct RimMark: Identifiable, Hashable, Sendable {
+    public let id: String
+    /// Minutes after local midnight, 0 to 1439.
+    public let minute: Int
+    /// A session's length; nil draws a meal's dot.
+    public let minutes: Int?
+    /// A session's arc is hollow until it is done.
+    public let done: Bool
+    public let label: String?
+
+    public init(id: String, minute: Int, minutes: Int? = nil, done: Bool = true, label: String? = nil) {
+        self.id = id
+        self.minute = minute
+        self.minutes = minutes
+        self.done = done
+        self.label = label
+    }
+
+    /// A session's arc is drawn at least 12 minutes long and stops at midnight.
+    public var arc: (from: Double, to: Double)? {
+        guard let minutes else { return nil }
+        let from = Double(min(max(minute, 0), 1439))
+        return (from, min(from + Double(max(minutes, 12)), 1440))
+    }
+
+    public static let dotRadius: CGFloat = 3.5
+    public static let arcWidth: CGFloat = 5
+}

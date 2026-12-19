@@ -7,13 +7,18 @@ public struct DayDial: View {
     let centre: String
     let diameter: CGFloat
     let now: Int?
+    let marks: [RimMark]
     @Environment(\.look) private var look
     @State private var shown = false
 
     /// `centre` is the small line under the time in the hub; `diameter` is the drawn size in points; `now` is the
     /// present minute after local midnight, or nil on a day that is over, which draws no hand and no time.
-    public init(beads: [DialBead], centre: String = "", diameter: CGFloat = DialGeometry.diameter, now: Int? = nil) {
+    public init(
+        beads: [DialBead], centre: String = "", diameter: CGFloat = DialGeometry.diameter, now: Int? = nil,
+        marks: [RimMark] = []
+    ) {
         self.beads = beads
+        self.marks = marks
         self.centre = centre
         self.diameter = diameter
         self.now = now
@@ -30,6 +35,18 @@ public struct DayDial: View {
             SkinDialFace(diameter: diameter, beads: positions.compactMap { p in
                 byID[p.id].map { SkinBead(center: CGPoint(x: p.center.x * scale, y: p.center.y * scale), slot: $0.slot) }
             })
+            if !marks.isEmpty {
+                RimMarks(marks: marks, scale: scale, ink: look.palette.text.color, ground: look.palette.bg.color)
+                    .accessibilityHidden(true)
+                ForEach(marks.filter { $0.label != nil }) { mark in
+                    let p = DialLayout.point(minute: mark.arc.map { ($0.from + $0.to) / 2 } ?? Double(mark.minute), radius: DialGeometry.rim)
+                    Color.clear
+                        .frame(width: 12 * scale, height: 12 * scale)
+                        .accessibilityElement()
+                        .accessibilityLabel(mark.label ?? "")
+                        .offset(x: p.x * scale, y: p.y * scale)
+                }
+            }
             if let now {
                 Hand(minute: Double(now), scale: scale)
                     .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Face.stroke * scale, lineCap: .butt))
@@ -58,7 +75,8 @@ public struct DayDial: View {
         }
         .frame(width: diameter, height: diameter)
         .skinAnchor(.dialRing)
-        .modifier(DialAccessibility(perBead: beads.contains { $0.label != nil }, summary: summary))
+        .modifier(DialAccessibility(
+            perBead: beads.contains { $0.label != nil } || marks.contains { $0.label != nil }, summary: summary))
         .onAppear { shown = true }
     }
 
@@ -82,7 +100,10 @@ public struct DayDial: View {
     }
 
     private var summary: String {
-        let count = beads.count == 0 ? "No entries" : beads.count == 1 ? "1 entry" : "\(beads.count) entries"
+        var count = beads.count == 0 ? "No entries" : beads.count == 1 ? "1 entry" : "\(beads.count) entries"
+        let meals = marks.filter { $0.minutes == nil }.count, sessions = marks.count - meals
+        if meals > 0 { count += meals == 1 ? ", 1 meal" : ", \(meals) meals" }
+        if sessions > 0 { count += sessions == 1 ? ", 1 session" : ", \(sessions) sessions" }
         guard let now else { return count }
         return count + ", " + String(format: "%02d:%02d", now / 60, now % 60)
     }
@@ -156,6 +177,43 @@ private struct Face: View {
             context.stroke(
                 Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
                 with: .color(ring.opacity(0.5)), lineWidth: Self.ring * scale)
+        }
+    }
+}
+
+/// Meals as dots on the rim and sessions as arcs along it, each cut out of the ground so it stands off the rim.
+private struct RimMarks: View {
+    let marks: [RimMark]
+    let scale: CGFloat
+    let ink: Color
+    let ground: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = DialGeometry.rim * scale
+            let w = RimMark.arcWidth * scale
+            for mark in marks {
+                if let arc = mark.arc {
+                    var path = Path()
+                    path.addArc(
+                        center: c, radius: r, startAngle: .radians(DialLayout.angle(minute: arc.from)),
+                        endAngle: .radians(DialLayout.angle(minute: arc.to)), clockwise: false)
+                    let round = StrokeStyle(lineWidth: w + 3 * scale, lineCap: .round)
+                    context.stroke(path, with: .color(ground), style: round)
+                    context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: w, lineCap: .round))
+                    if !mark.done {
+                        context.stroke(path, with: .color(ground), style: StrokeStyle(lineWidth: w - 2.5 * scale, lineCap: .round))
+                    }
+                } else {
+                    let p = DialLayout.point(minute: Double(min(max(mark.minute, 0), 1439)), radius: DialGeometry.rim)
+                    let d = RimMark.dotRadius * scale
+                    let halo = d + 1.5 * scale
+                    let at = CGPoint(x: c.x + p.x * scale, y: c.y + p.y * scale)
+                    context.fill(Path(ellipseIn: CGRect(x: at.x - halo, y: at.y - halo, width: 2 * halo, height: 2 * halo)), with: .color(ground))
+                    context.fill(Path(ellipseIn: CGRect(x: at.x - d, y: at.y - d, width: 2 * d, height: 2 * d)), with: .color(ink))
+                }
+            }
         }
     }
 }
