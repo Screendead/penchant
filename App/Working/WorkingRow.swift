@@ -94,15 +94,21 @@ struct WaitingLine: View {
     @State private var online: Bool?
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            Text("Waiting for a connection").type(TypeScale.bodyS, .muted)
-            if online ?? coach.reach.online {
-                QuietButton("Send now") { Task { await conversation.sendWaiting(message.id) } }
-                    .accessibilityIdentifier("coach.sendNow")
-            }
+        let back = online ?? coach.reach.online
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.m) { line(back) }
+            VStack(alignment: .trailing, spacing: Space.xs) { line(back) }
         }
         // `reach` is not observable, so its changes are read here.
         .task { for await now in coach.reach.changes() { online = now } }
+    }
+
+    @ViewBuilder private func line(_ back: Bool) -> some View {
+        Text(back ? "Not sent" : "Waiting for a connection").type(TypeScale.bodyS, .muted)
+        if back {
+            QuietButton("Send now") { Task { await conversation.sendWaiting(message.id) } }
+                .accessibilityIdentifier("coach.sendNow")
+        }
     }
 }
 
