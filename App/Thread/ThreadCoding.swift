@@ -238,6 +238,7 @@ enum ThreadCoding {
         case .urge(let x): o["kind"] = .string("urge"); o["input"] = value(x)
         case .weight(let x): o["kind"] = .string("weight"); o["input"] = value(x)
         case .note(let x): o["kind"] = .string("note"); o["input"] = value(x)
+        case .meal(let x): o["kind"] = .string("meal"); o["input"] = value(x)
         case .unread(let words, let pick):
             o["kind"] = .string("unread")
             o["words"] = .string(words)
@@ -256,6 +257,7 @@ enum ThreadCoding {
             case "urge": decode(UrgeLog.Input.self, input).map { .urge($0) }
             case "weight": decode(WeightLog.Input.self, input).map { .weight($0) }
             case "note": decode(DayNoteSet.Input.self, input).map { .note($0) }
+            case "meal": decode(MealLog.Input.self, input).map { .meal($0) }
             case "unread": o["words"]?.string.map { .unread($0, pick: o["pick"]?.string) }
             default: nil
             }
