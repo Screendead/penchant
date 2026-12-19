@@ -63,7 +63,11 @@ struct BlockView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Open \(journal.dayWords(day))")
         case .needs:
-            NeedsCard()
+            if journal.walkThrough.isEmpty {
+                Text(journal.needs.statusLine).type(TypeScale.bodyL, .muted)
+            } else {
+                NeedsCard()
+            }
         case .guide(let title, let body, let target):
             CoachCard {
                 Text(title).type(TypeScale.rowTitle)
@@ -126,24 +130,6 @@ struct BlockView: View {
         }
         let words = saved.isEmpty ? "Nothing saved." : "Saved\n" + saved.joined(separator: ", ")
         conversation.replace(block.id, with: .receipt(words: words, undo: nil, refused: saved.isEmpty))
-    }
-}
-
-/// Today's Needs: "3 things today" and Start, or the one Need's title when there is one.
-struct NeedsCard: View {
-    @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        let pages = journal.walkThrough
-        if pages.isEmpty {
-            Text(journal.needs.statusLine).type(TypeScale.bodyL, .muted)
-        } else {
-            CoachCard {
-                Text(journal.needs.cover ?? pages[0].title).type(TypeScale.displayL)
-                Pill("Start", filled: true) { navigator.start(.needs) }
-            }
-        }
     }
 }
 
