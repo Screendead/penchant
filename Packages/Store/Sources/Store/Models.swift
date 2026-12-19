@@ -81,6 +81,22 @@ public enum Read {
     /// A missing or mistyped list reads as none; a non-string entry is dropped.
     public static func triggers(_ v: JSONValue?) -> [String] { v?.array?.compactMap(\.string) ?? [] }
 
+    /// A habit's other names: nil when never stored (or not a list). Trimmed, blanks, repeats ignoring case and
+    /// names over `TextBound.alias` dropped, the first `Limits.maxAliases` kept.
+    public static func aliases(_ v: JSONValue?) -> [String]? {
+        guard let list = v?.array else { return nil }
+        var seen = Set<String>()
+        var out: [String] = []
+        for item in list {
+            guard let t = item.string?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty,
+                TextBound.alias.accepts(t), seen.insert(t.lowercased()).inserted
+            else { continue }
+            out.append(t)
+            if out.count == Limits.maxAliases { break }
+        }
+        return out
+    }
+
     public static func nonEmpty(_ v: JSONValue?) -> String? {
         guard let s = v?.string, !s.isEmpty else { return nil }
         return s
@@ -101,6 +117,7 @@ public enum Limits {
     public static let maxCaffeineMg = 2000.0
     public static let minUrge: Int64 = 1
     public static let maxUrge: Int64 = 5
+    public static let maxAliases = 10
 }
 
 /// A stored document's content: the opened envelope when sealed, the document itself when plaintext (legacy),
@@ -209,7 +226,7 @@ public struct Habit: Equatable, Sendable {
     public static let lockedName = "Locked habit"
     static let contentKeys: Set<String> = [
         "name", "unit", "category", "unitLabel", "unitSingular", "costPerUnit", "currency", "lineAmount",
-        "linePeriod", "strengthUnit", "servingMl", "abv", "drinkGrams", "caffeineMg",
+        "linePeriod", "strengthUnit", "servingMl", "abv", "drinkGrams", "caffeineMg", "aliases",
     ]
 
     public var id: String
@@ -229,6 +246,9 @@ public struct Habit: Equatable, Sendable {
     public var currency: String?
     public var line: HabitLine?
     public var strength: HabitStrength?
+    /// Other names typed and spoken logs match ("cigs" for Cigarettes). Nil: never filled, so the built-in list
+    /// may fill it; `[]` stays empty.
+    public var aliases: [String]?
     /// Sealed keys this build does not know, kept on reseal.
     public var rest: JSONObject
 
@@ -249,6 +269,7 @@ public struct Habit: Equatable, Sendable {
         currency = Read.currency(c["currency"])
         line = HabitLine.read(c["lineAmount"], c["linePeriod"])
         strength = HabitStrength.read(c.fields)
+        aliases = c.locked ? nil : Read.aliases(c["aliases"])
         rest = opened.map { JSONObject(entries: $0.filter { !Self.contentKeys.contains($0.key) }.map { ($0.key, $0.value) }) }
             ?? JSONObject()
     }

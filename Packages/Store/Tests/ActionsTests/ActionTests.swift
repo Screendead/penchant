@@ -41,6 +41,53 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     #expect(u.words == UndoAction.words(.hasEntries))
 }
 
+@Test func habitCreateFillsBuiltInOtherNamesUnlessGiven() async throws {
+    let (j, run) = try await World.journal()
+    let coffee = try await run.run(HabitCreate.self, .init(name: " coffee "), ctx: World.ctx(), confirmed: true)
+    applied(coffee)
+    let stored = try #require(try await j.habit(id: try #require(coffee.refs.first?.id)))
+    #expect(stored.aliases?.contains("flat white") == true && stored.aliases?.contains("espresso") == true)
+
+    let caffeine = try await run.run(HabitCreate.self, .init(name: "Caffeine"), ctx: World.ctx(), confirmed: true)
+    let c = try #require(try await j.habit(id: try #require(caffeine.refs.first?.id)))
+    #expect(c.aliases?.contains("coffee") == false, "another habit's name is not taken as an other name")
+    #expect(c.aliases?.contains("espresso") == false, "nor another habit's other name")
+    #expect(c.aliases?.contains("tea") == true)
+
+    let tea = try await run.run(HabitCreate.self, .init(name: "Tea", aliases: [" Tea ", "char", "CHAR"]), ctx: World.ctx(), confirmed: true)
+    #expect(try await j.habit(id: try #require(tea.refs.first?.id))?.aliases == ["char"])
+
+    let gumless = try await run.run(HabitCreate.self, .init(name: "Kombucha"), ctx: World.ctx(), confirmed: true)
+    #expect(try await j.habit(id: try #require(gumless.refs.first?.id))?.aliases == nil, "nothing known stays unfilled")
+
+    #expect(
+        try await run.run(
+            HabitCreate.self, .init(name: "Beer", aliases: (0...10).map { "b\($0)" }), ctx: World.ctx(), confirmed: true
+        ).outcome == .refused([.tooManyTags]))
+}
+
+@Test func habitEditSetsOtherNamesAndSaysSoPlainly() async throws {
+    let (j, run) = try await World.journal()
+    var add = HabitEdit.Input(habitId: "h-wine")
+    add.aliases = .set(["vino"])
+    let r = try await run.run(HabitEdit.self, add, ctx: World.ctx(), confirmed: true)
+    applied(r)
+    #expect(r.words == "“vino” now logs Wine.")
+    #expect(try await j.habit(id: "h-wine")?.aliases == ["vino"])
+
+    var remove = HabitEdit.Input(habitId: "h-wine")
+    remove.aliases = .set([])
+    let gone = try await run.run(HabitEdit.self, remove, ctx: World.ctx(), confirmed: true)
+    #expect(gone.words == "Removed “vino” from Wine.")
+    #expect(try await j.habit(id: "h-wine")?.aliases == [], "emptied is kept, so the built-in list never refills it")
+
+    applied(try await run.undo(try #require(gone.undo), ctx: World.ctx()))
+    #expect(try await j.habit(id: "h-wine")?.aliases == ["vino"])
+
+    let decoded = try JSONDecoder().decode(HabitEdit.Input.self, from: Data(#"{"habitId":"h-wine","aliases":null}"#.utf8))
+    #expect(decoded.aliases == .clear)
+}
+
 @Test func habitCreateRefusals() async throws {
     let (j, run) = try await World.journal()
     func code(_ i: HabitCreate.Input) async throws -> Outcome {

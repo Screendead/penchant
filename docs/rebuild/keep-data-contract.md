@@ -80,6 +80,7 @@ Firestore timestamp. "Server time" means `FieldValue.serverTimestamp()`.
 | `lineAmount`, `linePeriod` | S | number in (0, 100000]; `day` or `week`. A half that is missing or bad means no line | optional, as a pair | `lib/data/habit_line.dart:27-37` |
 | `strengthUnit` | S | `ukUnit`, `grams`, `standardDrink` or `mg` | optional | `lib/data/habit_strength.dart:11-25` |
 | `servingMl`, `abv`, `drinkGrams`, `caffeineMg` | S | at most 5000, 100, 100 and 2000 | optional | `lib/data/limits.dart:155-158`, `lib/data/habit_strength.dart:61-83` |
+| `aliases` | S | list of up to 10 strings of 1 to 60 UTF-16 units, other names typed and spoken logs match. Absent: never filled; `[]`: emptied, never refilled. The Swift app only; the frozen app drops it when it reseals a habit (inferred) | optional | `Packages/Store/Sources/Store/Models.swift` (`Read.aliases`), Jack 2026-12-19 `aliases-1` |
 
 - **Locked habits.** A habit whose envelope will not open reads as "Locked habit". Nothing may write its content back
   (`lib/data/vice.dart:34-36`, `lib/data/sealed.dart:233`).

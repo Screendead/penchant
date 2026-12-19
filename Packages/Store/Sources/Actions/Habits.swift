@@ -77,7 +77,8 @@ enum HabitRules {
         .cost: "Give the price as an amount above 0, up to 100,000, with a three-letter currency.",
         .locked: "That habit can't be opened on this phone yet, so it can't be changed here. Enter your recovery key first.",
         .gone: "That habit isn't there any more.",
-        .long: "That habit's details are too long to save. Shorten the name or unit words.",
+        .long: "That habit's details are too long to save. Shorten the name, unit words or other names.",
+        .tooManyTags: "Keep it to 10 other names or fewer.",
         .amount: "Give an amount above 0.",
     ]
 }
@@ -94,10 +95,13 @@ public enum HabitCreate: Action {
         public var costPerUnit: Double?
         public var currency: String?
         public var strength: StrengthInput?
+        /// Nil fills the built-in other names for the name, if any are known.
+        public var aliases: [String]?
 
         public init(
             name: String, unit: String? = nil, unitLabel: String? = nil, unitSingular: String? = nil,
-            category: String? = nil, costPerUnit: Double? = nil, currency: String? = nil, strength: StrengthInput? = nil
+            category: String? = nil, costPerUnit: Double? = nil, currency: String? = nil, strength: StrengthInput? = nil,
+            aliases: [String]? = nil
         ) {
             self.name = name
             self.unit = unit
@@ -107,6 +111,7 @@ public enum HabitCreate: Action {
             self.costPerUnit = costPerUnit
             self.currency = currency
             self.strength = strength
+            self.aliases = aliases
         }
     }
 
@@ -123,8 +128,9 @@ public enum HabitCreate: Action {
             ("costPerUnit", HabitRules.costSchema),
             ("currency", HabitRules.currencySchema),
             ("strength", StrengthInput.schema),
+            ("aliases", HabitRules.aliasesSchema),
         ], required: ["name"])
-    public static let codes: [RefusalCode] = [.shape, .name, .sameName, .unit, .strength, .cost]
+    public static let codes: [RefusalCode] = [.shape, .name, .sameName, .unit, .strength, .cost, .long, .tooManyTags]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         var codes: [RefusalCode] = []
@@ -151,6 +157,8 @@ public enum HabitCreate: Action {
         h.costPerUnit = i.costPerUnit
         h.currency = i.currency
         h.strength = i.strength?.strength
+        let given = try await i.aliases ?? BuiltInAliases.fill(h.name, besides: journal.habits())
+        h.aliases = given.map { HabitRules.aliases($0, name: h.name) }
         return Change(
             writes: [try Writes.createHabit(h, sealer: sealer)], refs: [RecordRef(.vices, h.id)],
             undo: [.deleteHabit(id: h.id)])
@@ -176,11 +184,13 @@ public enum HabitEdit: Action {
         public var costPerUnit: Patch<Double> = .keep
         public var currency: Patch<String> = .keep
         public var strength: Patch<StrengthInput> = .keep
+        /// Replaces the other names; `.clear` forgets them, so the built-in list may fill them again.
+        public var aliases: Patch<[String]> = .keep
 
         public init(habitId: String) { self.habitId = habitId }
 
         enum CodingKeys: String, CodingKey {
-            case habitId, name, unit, unitLabel, unitSingular, category, costPerUnit, currency, strength
+            case habitId, name, unit, unitLabel, unitSingular, category, costPerUnit, currency, strength, aliases
         }
 
         public init(from decoder: Decoder) throws {
@@ -194,6 +204,7 @@ public enum HabitEdit: Action {
             costPerUnit = try c.patch(.costPerUnit)
             currency = try c.patch(.currency)
             strength = try c.patch(.strength)
+            aliases = try c.patch(.aliases)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -207,12 +218,13 @@ public enum HabitEdit: Action {
             try c.patch(costPerUnit, .costPerUnit)
             try c.patch(currency, .currency)
             try c.patch(strength, .strength)
+            try c.patch(aliases, .aliases)
         }
     }
 
     public static let id = ActionID("habit.edit")
     public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.route("habit.edit"), .coach]
+    public static let entryPoints: [EntryPoint] = [.route("habit.edit"), .route("habit"), .route("coach.review"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("habitId", HabitRules.idSchema),
@@ -224,8 +236,11 @@ public enum HabitEdit: Action {
             ("costPerUnit", .nullable(HabitRules.costSchema)),
             ("currency", .nullable(HabitRules.currencySchema)),
             ("strength", .nullable(StrengthInput.schema)),
+            ("aliases", .nullable(HabitRules.aliasesSchema)),
         ], required: ["habitId"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .locked, .name, .sameName, .unit, .strength, .cost]
+    public static let codes: [RefusalCode] = [
+        .shape, .gone, .locked, .name, .sameName, .unit, .strength, .cost, .long, .tooManyTags,
+    ]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         let habits = try await journal.habits()
@@ -263,6 +278,11 @@ public enum HabitEdit: Action {
         case .clear: h.strength = nil
         case .set(let s): h.strength = s.strength
         }
+        switch i.aliases {
+        case .keep: break
+        case .clear: h.aliases = nil
+        case .set(let list): h.aliases = HabitRules.aliases(list, name: h.name)
+        }
         return h
     }
 
@@ -280,7 +300,18 @@ public enum HabitEdit: Action {
         if let name = i.name, let h, HabitRules.key(name) != HabitRules.key(h.name) {
             return "Renamed \(h.name) to \(name.trimmingCharacters(in: .whitespacesAndNewlines))."
         }
+        if let h, !h.locked, case .set = i.aliases, onlyAliases(i),
+            let words = HabitRules.aliasesSummary(old: h.aliases ?? [], new: edited(h, i).aliases ?? [], name: h.name)
+        {
+            return words
+        }
         return "Changed \(Wording.name(h))."
+    }
+
+    static func onlyAliases(_ i: Input) -> Bool {
+        var bare = Input(habitId: i.habitId)
+        bare.aliases = i.aliases
+        return bare == i
     }
 
     public static func words(_ code: RefusalCode) -> String? { HabitRules.sharedWords[code] }

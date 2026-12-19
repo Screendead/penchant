@@ -29,6 +29,16 @@ enum Bar {
         "angry": MoodWord(family: "anger"), "irritable": MoodWord(family: "anger", word: "irritable"),
     ]
     static let parser = WordsParser(habits: habits, model: Vectors.london, moodWords: moods)
+    /// The same habits with the built-in other names a new habit of each name gets.
+    static let aliased: WordsParser = {
+        var taken = Set(habits.map { $0.name.lowercased() })
+        let filled = habits.map { h in
+            var h = h
+            h.aliases = (BuiltInAliases.forName(h.name) ?? []).filter { taken.insert($0.lowercased()).inserted }
+            return h
+        }
+        return WordsParser(habits: filled, model: Vectors.london, moodWords: moods)
+    }()
 
     /// Expected readings: "coffee 2", "mood anxious", "weight 82.4 kg", joined by "; ".
     static let phrasings: [(String, String)] = [
@@ -162,7 +172,7 @@ enum Bar {
     static func number(_ x: Double) -> String { x == x.rounded() ? String(Int(x)) : String(x) }
 
     /// What the parser read whole, in the expectation's words; nil when it did not read the sentence whole.
-    static func whole(_ text: String) -> Read? {
+    static func whole(_ text: String, _ parser: WordsParser = parser) -> Read? {
         let result = parser.read(text, now: Words.now)
         guard case .handled(let lines, _) = result.outcome else { return nil }
         return Read(
@@ -173,7 +183,7 @@ enum Bar {
     }
 
     /// Something for the review card: an entry, a named habit, a habit to add, a mood, a weight or an urge.
-    static func readSomething(_ text: String) -> Bool {
+    static func readSomething(_ text: String, _ parser: WordsParser = parser) -> Bool {
         let result = parser.read(text, now: Words.now)
         if !result.moods.isEmpty || !result.ratings.isEmpty || !result.weights.isEmpty || !result.urges.isEmpty { return true }
         switch result.outcome {
@@ -191,26 +201,34 @@ enum Bar {
 }
 
 @Test func atLeastEightyInAHundredReadWhole() {
-    var misses: [String] = []
-    for (text, spec) in Bar.phrasings where Bar.whole(text) != Bar.expected(spec) {
-        misses.append("\(text) -> \(Bar.whole(text).map { "\($0)" } ?? "not whole")")
+    func score(_ parser: WordsParser, _ label: String) -> Int {
+        var misses: [String] = []
+        for (text, spec) in Bar.phrasings where Bar.whole(text, parser) != Bar.expected(spec) {
+            misses.append("\(text) -> \(Bar.whole(text, parser).map { "\($0)" } ?? "not whole")")
+        }
+        let score = Bar.phrasings.count - misses.count
+        print("PARSER BAR (\(label)): \(score) of \(Bar.phrasings.count) read whole\n  " + misses.joined(separator: "\n  "))
+        return score
     }
-    let score = Bar.phrasings.count - misses.count
-    print("PARSER BAR: \(score) of \(Bar.phrasings.count) read whole\n  " + misses.joined(separator: "\n  "))
-    #expect(score >= 80)
+    let without = score(Bar.parser, "no other names")
+    let with = score(Bar.aliased, "built-in other names")
+    #expect(without >= 80)
+    #expect(with >= without, "the built-in other names lose phrasings")
 }
 
-@Test func nothingReadWholeIsWrong() {
+@Test(arguments: [false, true]) func nothingReadWholeIsWrong(_ aliased: Bool) {
     // A whole reading that differs from the words is worse than a review card.
+    let parser = aliased ? Bar.aliased : Bar.parser
     for (text, spec) in Bar.phrasings {
-        if let read = Bar.whole(text) { #expect(read == Bar.expected(spec), "\(text)") }
+        if let read = Bar.whole(text, parser) { #expect(read == Bar.expected(spec), "\(text)") }
     }
 }
 
-@Test func everyMissStillGivesTheReviewCardSomething() {
-    for (text, spec) in Bar.phrasings where Bar.whole(text) == nil {
+@Test(arguments: [false, true]) func everyMissStillGivesTheReviewCardSomething(_ aliased: Bool) {
+    let parser = aliased ? Bar.aliased : Bar.parser
+    for (text, spec) in Bar.phrasings where Bar.whole(text, parser) == nil {
         let e = Bar.expected(spec)
         guard !(e.entries + e.moods + e.weights + e.urges).isEmpty else { continue }
-        #expect(Bar.readSomething(text), "REVIEW EMPTY: \(text)")
+        #expect(Bar.readSomething(text, parser), "REVIEW EMPTY: \(text)")
     }
 }

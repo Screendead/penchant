@@ -61,11 +61,11 @@ public struct WordsHabit: Sendable, Equatable {
         self.aliases = aliases
     }
 
-    public init(_ h: Habit, aliases: [String] = []) {
+    public init(_ h: Habit) {
         self.init(
             id: h.id, name: h.name, unit: h.unit, unitLabel: h.unitLabel, unitSingular: h.unitSingular,
             createdAtMs: h.createdAt.seconds * 1000 + h.createdAt.nanoseconds / 1_000_000, archived: h.archived,
-            locked: h.locked, aliases: aliases)
+            locked: h.locked, aliases: h.aliases ?? [])
     }
 
     /// The Flutter app's `units.plural`: the custom label, else the unit's name plus "s".

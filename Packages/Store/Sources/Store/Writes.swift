@@ -33,6 +33,7 @@ extension Habit {
         if let currency { o["currency"] = .string(currency) }
         if let line { for (k, v) in line.content { o[k] = v } }
         if let strength { for (k, v) in strength.content { o[k] = v } }
+        if let aliases { o["aliases"] = .array(aliases.map(JSONValue.string)) }
         for (k, v) in rest { o[k] = v }
         return o
     }

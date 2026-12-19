@@ -411,14 +411,17 @@ public struct WordsParser: Sendable {
             }
         }
         for h in habits {
-            for n in [h.name] + h.aliases { add(n, h.id, unit: false) }
+            // An other name that is also the habit's unit word ("pints" for Beer) stays a unit, so "2 pints" is 2.
+            let unitWords = Set([h.plural.lowercased(), h.singular.lowercased()])
+            let aliases = h.aliases.filter { !unitWords.contains($0.lowercased()) }
+            for n in [h.name] + aliases { add(n, h.id, unit: false) }
             // "social" for Social media, while no other habit starts with it.
             let first = Self.tokens(h.name).map(\.word)
             if first.count > 1, !habits.contains(where: { $0.id != h.id && Self.tokens($0.name).first?.word == first[0] }) {
                 add(first[0], h.id, unit: false)
             }
             // "vaped", "vaping"
-            for n in [h.name] + h.aliases where !n.contains(" ") {
+            for n in [h.name] + aliases where !n.contains(" ") {
                 let w = n.lowercased()
                 let stem = w.hasSuffix("e") ? String(w.dropLast()) : w
                 for form in [stem + "ed", stem + "ing"] where form != w { add(form, h.id, unit: false) }
