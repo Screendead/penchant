@@ -81,7 +81,12 @@ struct EntryPages: View {
             }
         }
         .changes(on: step)
-        .onAppear { if step == .time { openTime() } }
+        .onAppear {
+            guard step == .time else { return }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { openTime() }
+        }
         .onChange(of: exists) { was, now in
             // Undo on the bar took the entry back: start again from the amount, or leave an edit.
             guard was == true, now == false else { return }
@@ -126,8 +131,11 @@ struct EntryPages: View {
                 AmountStepper(
                     value: $amount, unit: unitWord(amount, of: habit), in: min(1, amount)...max(99, amount),
                     text: { journal.number($0) })
+                // Kit's stepper wraps its figure and unit past this size.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Button { openTime() } label: {
-                    Text(timeLine).type(TypeScale.body, .muted).frame(minHeight: Sizes.hitTarget)
+                    Text(timeLine).type(TypeScale.body, .muted).multilineTextAlignment(.center)
+                        .frame(minHeight: Sizes.hitTarget)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Change the time")
@@ -145,6 +153,7 @@ struct EntryPages: View {
             AmountStepper(
                 value: $minutes, unit: dayName, in: 0...latestMinute, step: 15,
                 text: { Self.clock(Int($0)) })
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 
