@@ -31,7 +31,15 @@ extension JournalModel {
             birthYear: profile.map { Int($0.birthYear) }, now: clock())
     }
 
-    var mealGuide: MealGuide { MealGuide.of(foodAnswers) }
+    var mealGuide: MealGuide { MealGuide.of(foodAnswers, strengthDay: strengthToday) }
+
+    private var strengthToday: Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let now = clock()
+        if sessionLogs.contains(where: { $0.plannedFor == today.text && $0.served?.spec.kind == .strength }) { return true }
+        return scheduled(count: 1).contains { $0.plan.kind == .strength && calendar.isDate($0.at, inSameDayAs: now) }
+    }
 
     /// The day's timed meals as dots and its logged sessions as arcs, for the dial's rim.
     func rimMarks(on day: DayKey) -> [RimMark] {
@@ -312,6 +320,9 @@ struct GoalsContent: View {
                 }
             }
             .padding(.top, Space.xxl)
+        }
+        if let caveat = guide.caveat {
+            Text(caveat).type(TypeScale.body, .muted).padding(.top, Space.xxl)
         }
         if let answer {
             LinkRow(guide.aim.rough ? "Add your weight and answers" : "Your answers", action: answer).padding(.top, Space.xl)

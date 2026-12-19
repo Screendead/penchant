@@ -21,6 +21,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreRecord(SealedRecord, exists: Bool)
     /// `appState.areas` as it was; nil: the person had not chosen.
     case restoreAreas([String]?)
+    /// The coach state's saved foods and usuals as they were, written over the `rev` read.
+    case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
 }
 
 public struct UndoToken: Equatable, Sendable {
@@ -119,6 +121,11 @@ public enum UndoAction: Action {
                         : try Writes.recreateRecord(r, sealer: sealer))
             case .restoreAreas(let areas):
                 try await AreasSet.restore(areas, in: journal, ctx: ctx, sealer: sealer)
+            case .restoreFoods(let foods, let usuals):
+                try await FoodRules.commit(UndoAction.id, in: journal, ctx: ctx, sealer: sealer) { s in
+                    s.foods = foods
+                    s.usuals = usuals
+                }
             case .restoreDayNote(let n, let exists):
                 guard let day = DayKey(parsing: n.day) else { throw UndoGone() }
                 writes.append(
