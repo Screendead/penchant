@@ -11,16 +11,21 @@ enum NeedsRenders {
             RenderCase("needs", seed: .needsDue) { _ in
                 PreviewAccountHost(account: PreviewAccount()) { NeedsWalkThrough() }
             },
+            // Inside the walk-through: the check-in, Still there?, and the last page with the one cut Need as
+            // "1 more".
+            RenderCase("needs-walk-checkin", seed: .needsDue) { _ in
+                PreviewAccountHost(account: PreviewAccount()) { NeedsWalkThrough(opensAt: 0) }
+            },
+            RenderCase("needs-walk-still", seed: .needsDue) { _ in
+                PreviewAccountHost(account: PreviewAccount()) { NeedsWalkThrough(opensAt: 1) }
+            },
+            RenderCase("needs-walk-last", seed: .needsDue, prepare: refused) { _ in
+                PreviewAccountHost(account: refusedAccount) { NeedsWalkThrough(opensAt: 2) }
+            },
             RenderCase("needs-gaps", seed: .needsDue) { journal in
                 page(journal, .yesterdaysGaps) { YesterdaysGapsPage(need: $0, done: {}) }
             },
-            RenderCase(
-                "needs-refused", seed: .needsDue,
-                prepare: { journal in
-                    journal.account.refusedWrites = 2
-                    journal.account.oldestRefusedAt = journal.clock().addingTimeInterval(-3600)
-                }
-            ) { journal in
+            RenderCase("needs-refused", seed: .needsDue, prepare: refused) { journal in
                 page(journal, .refusedChanges, account: refusedAccount) { RefusedChangesPage(need: $0, done: {}) }
             },
             RenderCase("needs-first", seed: .noEntries) { journal in
@@ -39,6 +44,11 @@ enum NeedsRenders {
                 NeedsCard().padding(Space.gutter).frame(maxHeight: .infinity, alignment: .top).themedBackground()
             },
         ]
+    }
+
+    @MainActor static func refused(_ journal: JournalModel) {
+        journal.account.refusedWrites = 2
+        journal.account.oldestRefusedAt = journal.clock().addingTimeInterval(-3600)
     }
 
     static var refusedAccount: PreviewAccount {
