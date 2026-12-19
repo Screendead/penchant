@@ -8,5 +8,7 @@ struct PenchantWatchWidgets: WidgetBundle {
 
     var body: some Widget {
         HabitComplication()
+        WatchLogControl()
+        CheckInRelevantWidget()
     }
 }

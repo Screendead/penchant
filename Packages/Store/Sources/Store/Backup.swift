@@ -135,6 +135,14 @@ public struct BackupHeader: Equatable, Sendable {
     public var keyID: String
     public var wrapped: Data
     public var bodyLength: Int
+
+    public init(createdAtMs: Int64, uid: String, keyID: String, wrapped: Data, bodyLength: Int) {
+        self.createdAtMs = createdAtMs
+        self.uid = uid
+        self.keyID = keyID
+        self.wrapped = wrapped
+        self.bodyLength = bodyLength
+    }
 }
 
 public struct HouseholdBackup: Equatable, Sendable {
@@ -172,6 +180,8 @@ public struct OpenedBackup: Sendable {
     public var collections: BackupCollections
     /// Empty in a format 1 file.
     public var households: [HouseholdBackup]
+    /// Collections the old app does not know; empty in any file it wrote.
+    public var more: BackupCollections = []
     /// The body's plaintext, as opened.
     public var payload: Data
 }
@@ -266,9 +276,15 @@ public enum BackupFile {
             }
         default: throw .modified
         }
+        var more = BackupCollections()
+        switch json["more"] {
+        case nil, .null?: break
+        case .object(let o)?: more = try decodeCollections(o)
+        default: throw .modified
+        }
         return OpenedBackup(
             header: header, version: f[magic.count], journalKey: key, collections: try decodeCollections(collections),
-            households: households, payload: payload)
+            households: households, more: more, payload: payload)
     }
 
     static func decodeCollections(_ json: JSONObject) throws(BackupFailure) -> BackupCollections {
@@ -285,8 +301,25 @@ public enum BackupFile {
         return out
     }
 
-    /// The body's plaintext, as Dart's `jsonEncode` writes it.
-    public static func payload(collections: BackupCollections, households: [HouseholdBackup]) -> Data {
+    /// Every collection the old app's restore accepts under `collections`; it refuses a file naming any other there.
+    /// Its body decoder reads only `collections` and `households`, so anything newer travels under `more`.
+    public static let oldAppCollections: Set<String> = [
+        "activities", "vices", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
+        "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
+    ]
+
+    /// Never in a backup: half a megabyte a photo, and the file is held whole in memory.
+    public static let leftOut: Set<String> = ["coachPhotos"]
+
+    /// Splits a journal's collections into what the old app restores and what only this app does, dropping photos.
+    public static func split(_ all: BackupCollections) -> (collections: BackupCollections, more: BackupCollections) {
+        let kept = all.filter { !leftOut.contains($0.name) }
+        return (kept.filter { oldAppCollections.contains($0.name) }, kept.filter { !oldAppCollections.contains($0.name) })
+    }
+
+    /// The body's plaintext, as Dart's `jsonEncode` writes it. `more` is written only when it holds something, so a
+    /// file with nothing new is the old app's byte for byte.
+    public static func payload(collections: BackupCollections, households: [HouseholdBackup], more: BackupCollections = []) -> Data {
         var body = JSONObject()
         body["collections"] = .object(encodeCollections(collections))
         body["households"] = .array(
@@ -299,6 +332,7 @@ public enum BackupFile {
                 o["collections"] = .object(encodeCollections(h.shelves))
                 return .object(o)
             })
+        if !more.isEmpty { body["more"] = .object(encodeCollections(more)) }
         return JSON.encode(body)
     }
 
@@ -313,17 +347,18 @@ public enum BackupFile {
     /// A format 2 file. `wrapped` is the server's key record's wrapped copy of `journalKey`.
     public static func write(
         uid: String, journalKey: JournalKey, wrapped: Data, collections: BackupCollections,
-        households: [HouseholdBackup] = [], createdAtMs: Int64
+        households: [HouseholdBackup] = [], more: BackupCollections = [], createdAtMs: Int64
     ) -> Data {
         write(uid: uid, journalKey: journalKey, wrapped: wrapped, collections: collections, households: households,
-              createdAtMs: createdAtMs, nonce: AES.GCM.Nonce())
+              more: more, createdAtMs: createdAtMs, nonce: AES.GCM.Nonce())
     }
 
     static func write(
         uid: String, journalKey: JournalKey, wrapped: Data, collections: BackupCollections,
-        households: [HouseholdBackup], createdAtMs: Int64, nonce: AES.GCM.Nonce
+        households: [HouseholdBackup], more: BackupCollections = [], createdAtMs: Int64, nonce: AES.GCM.Nonce
     ) -> Data {
-        let payload = payload(collections: collections, households: households)
+        precondition(collections.allSatisfy { oldAppCollections.contains($0.name) }, "the old app refuses the file")
+        let payload = payload(collections: collections, households: households, more: more)
         let bodyLength = Sealer.overhead + Sealer.fileBucket(payload.count)
         let header = JSON.encode(
             JSONObject([
@@ -339,5 +374,132 @@ public enum BackupFile {
         precondition(body.count == bodyLength)
         let unchecked = prefix + body
         return unchecked + Data(SHA256.hash(data: unchecked))
+    }
+}
+
+/// One document a restore writes, created whole at its new path.
+public struct RestoreWrite: Equatable, Sendable {
+    public var collection: String
+    public var id: String
+    public var fields: StoredFields
+
+    public static func == (a: RestoreWrite, b: RestoreWrite) -> Bool {
+        a.collection == b.collection && a.id == b.id && sameFields(a.fields, b.fields)
+    }
+}
+
+public enum RestoreSkip: String, Error, CaseIterable, Sendable {
+    case earlierKey, habitMissing, noTime, badAmount, badDay, tooLong
+
+    /// "3 sealed with an earlier key"
+    public var words: String {
+        switch self {
+        case .earlierKey: "sealed with an earlier key"
+        case .habitMissing: "whose habit isn't in the file"
+        case .noTime: "with no time"
+        case .badAmount: "with an amount that can't be right"
+        case .badDay: "with a day that can't be read"
+        case .tooLong: "too long to seal"
+        }
+    }
+}
+
+public struct RestorePlan: Sendable {
+    /// Habits first: the rules check an entry's habit, and cannot see a habit written in the same batch.
+    public var writes: [RestoreWrite]
+    public var skipped: [RestoreSkip: Int]
+}
+
+/// The old app's restore (`lib/backup/restore.dart` on master) for the collections whose documents name no other
+/// document inside their sealed content. Each document is opened with the backup's key at its old path and sealed
+/// again with this account's key at its new one; the backup's key is never kept.
+public enum BackupRestore {
+    static let fieldSealed = ["vices", "activities", "dayNotes", "urges", "checkIns", "trainingProfiles", "trainingSessions", "coachMessages"]
+    static let fileSealed = ["weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents"]
+    /// The old app's order, less what this build cannot restore yet.
+    public static let restorable = fieldSealed + fileSealed
+
+    /// What in `backup` this build cannot restore yet, by collection name ("households" for a household's shelves).
+    /// A restore refuses the whole file while this is not empty, so nothing is dropped unseen.
+    public static func unsupported(_ backup: OpenedBackup) -> [String] {
+        var out = backup.collections.filter { !$0.documents.isEmpty && !restorable.contains($0.name) }.map(\.name)
+        out += backup.more.filter { !$0.documents.isEmpty }.map(\.name)
+        if backup.households.contains(where: { $0.shelves.contains { !$0.documents.isEmpty } }) { out.append("households") }
+        return out
+    }
+
+    public static func plan(_ backup: OpenedBackup, destinationUid: String, destination: Sealer) -> RestorePlan {
+        let sourceUid = backup.header.uid
+        let source = backup.journalKey.sealer
+        var habitIDs: [String: String] = [:]
+        var writes: [RestoreWrite] = []
+        var skipped: [RestoreSkip: Int] = [:]
+        for name in restorable {
+            for doc in backup.collections.first(where: { $0.name == name })?.documents ?? [] {
+                do throws(RestoreSkip) {
+                    let day = doc["day"]?.string
+                    let id = RestoreID.of(collection: name, docID: doc.id, day: day, sourceUid: sourceUid, destinationUid: destinationUid)
+                    var fields = try structural(name, doc, habitIDs)
+                    fields.append(("ownerID", .string(destinationUid)))
+                    let context = SealContext.document(name, id)
+                    if fileSealed.contains(name) {
+                        guard let envelope = doc["sealed"]?.bytes,
+                            let bytes = try? source.openFile(envelope, context: SealContext.document(name, doc.id))
+                        else { throw .earlierKey }
+                        fields.append(("sealed", .bytes(destination.sealFile(bytes, context: context))))
+                    } else {
+                        let content = try content(name, doc, source)
+                        guard let sealed = try? destination.sealFields(content, context: context) else { throw .tooLong }
+                        fields.append(("sealed", .bytes(sealed)))
+                    }
+                    writes.append(RestoreWrite(collection: name, id: id, fields: fields))
+                    if name == "vices" { habitIDs[doc.id] = id }
+                } catch {
+                    skipped[error, default: 0] += 1
+                }
+            }
+        }
+        return RestorePlan(writes: writes, skipped: skipped)
+    }
+
+    static func structural(_ c: String, _ doc: StoredDocument, _ habitIDs: [String: String]) throws(RestoreSkip) -> StoredFields {
+        guard let createdAt = doc["createdAt"], case .timestamp = createdAt else { throw .noTime }
+        func habit() throws(RestoreSkip) -> StoredValue {
+            guard let old = doc["viceID"]?.string, let new = habitIDs[old] else { throw .habitMissing }
+            return .string(new)
+        }
+        switch c {
+        case "vices":
+            return [("createdAt", createdAt), ("archived", .bool(doc["archived"] == .bool(true)))]
+        case "activities":
+            guard case .int(let q)? = doc["quantity"], q >= 1 else { throw .badAmount }
+            var out: StoredFields = [("viceID", try habit()), ("quantity", .int(q)), ("createdAt", createdAt)]
+            switch doc["amount"] {
+            case nil, .null?: break
+            case .int(let a)? where a > 0: out.append(("amount", .int(a)))
+            case .double(let a)? where a > 0: out.append(("amount", .double(a)))
+            default: throw .badAmount
+            }
+            return out
+        case "dayNotes":
+            guard let day = doc["day"]?.string, day.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil else { throw .badDay }
+            return [("day", .string(day)), ("createdAt", createdAt)]
+        case "urges":
+            return [("viceID", try habit()), ("createdAt", createdAt)]
+        default:
+            return [("createdAt", createdAt)]
+        }
+    }
+
+    /// A sealed document's content passed on whole, so fields this build does not know survive; a legacy plaintext
+    /// one's content fields as stored.
+    static func content(_ c: String, _ doc: StoredDocument, _ source: Sealer) throws(RestoreSkip) -> JSONObject {
+        if let envelope = doc["sealed"] {
+            guard let bytes = envelope.bytes, let opened = try? source.openFields(bytes, context: SealContext.document(c, doc.id))
+            else { throw .earlierKey }
+            return opened
+        }
+        let legacy = StoreCollection(rawValue: c).map { CollectionTable.rule($0).legacyContent } ?? []
+        return BackupTags.encode(doc.data.filter { legacy.contains($0.key) })
     }
 }

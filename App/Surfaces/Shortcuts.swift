@@ -5,7 +5,12 @@ struct PenchantShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: LogHabitIntent(),
-            phrases: ["Log \(\.$habit) in \(.applicationName)", "Log one in \(.applicationName)"],
-            shortTitle: "Log a habit", systemImageName: "plus")
+            phrases: [
+                "Log \(\.$habit) in \(.applicationName)",
+                "Log one in \(.applicationName)",
+                "Add \(\.$habit) in \(.applicationName)",
+                "Log \(\.$habit) with \(.applicationName)",
+            ],
+            shortTitle: "Log a habit", systemImageName: "plus.circle")
     }
 }

@@ -35,11 +35,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
     private static let answerPrefix = "answer."
     private static let outcomePrefix = "outcome."
 
-    /// Foreground actions only: an answer is written by the app with the journal key, which a background action
-    /// would not have. Each carries no more than the notification's id.
+    /// A check-in's 0 to 5 answer where it shows, the app woken in the background to seal it with the key, which is
+    /// readable after first unlock. Every other action brings the app to the front. Each carries no more than the
+    /// notification's id.
     static var categories: Set<UNNotificationCategory> {
         let answers = (0...5).map {
-            UNNotificationAction(identifier: answerPrefix + "\($0)", title: "\($0)", options: [.foreground])
+            UNNotificationAction(identifier: answerPrefix + "\($0)", title: "\($0)", options: [])
         }
         let outcomes: [(UrgeOutcome, String)] = [(.passed, "Passed"), (.stillThere, "Still there"), (.hadOne, "Had one")]
         return [
@@ -133,11 +134,32 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
             if action.hasPrefix(Self.outcomePrefix) {
                 tap.outcome = UrgeOutcome(rawValue: String(action.dropFirst(Self.outcomePrefix.count)))
             }
-            lock.withLock {
-                if sinks.isEmpty { waiting.append(tap) } else { sinks.values.forEach { $0.yield(tap) } }
+            if kind == .checkIn, let answer = tap.answer {
+                // iOS may suspend the app once the handler is called, so it waits for the sealed write.
+                let done = Completion(call: completionHandler)
+                let answered = tap
+                Task { @MainActor in
+                    let outcome = await SurfaceHost.shared.answerCheckIn(
+                        promptID: answered.id, answer: Int32(clamping: answer), at: Date())
+                    // Not saved: the next open shows the check-in with this answer ready, held in memory only.
+                    if outcome.result != .done { self.deliver(answered) }
+                    done.call()
+                }
+                return
             }
+            deliver(tap)
         }
         completionHandler()
+    }
+
+    private func deliver(_ tap: NotificationTap) {
+        lock.withLock {
+            if sinks.isEmpty { waiting.append(tap) } else { sinks.values.forEach { $0.yield(tap) } }
+        }
+    }
+
+    private struct Completion: @unchecked Sendable {
+        let call: () -> Void
     }
 
     func userNotificationCenter(

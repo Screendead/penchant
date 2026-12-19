@@ -1,6 +1,7 @@
 import Actions
 import ActionsFirebase
 @preconcurrency import FirebaseCore
+@preconcurrency import FirebaseFirestore
 import Foundation
 import Store
 import StoreFirebase
@@ -75,7 +76,8 @@ struct LiveBackend: Backend {
         // Refusals of writes that settled while the app was not running surface only through this.
         Task { await store.reconcile() }
         return LiveSource(
-            store: store, sealer: sealer, directory: FirestoreKeyDirectory(handles.firestore),
+            store: store, sealer: sealer, journalKey: key.journalKey, firestore: handles.firestore,
+            directory: FirestoreKeyDirectory(handles.firestore),
             recoveryKeyText: key.recoveryKey.map { RecoveryKeyText.format($0.bytes) },
             deviceFiles: deviceFiles(uid))
     }
@@ -108,6 +110,9 @@ struct LiveBackend: Backend {
 struct LiveSource: JournalSource {
     let store: FirestoreStore
     let sealer: Sealer
+    /// For backups only: a file carries the key wrapped, and is opened again with it before it is offered.
+    let journalKey: JournalKey
+    let firestore: Firestore
     let directory: FirestoreKeyDirectory
     let recoveryKeyText: String?
     let deviceFiles: URL?
