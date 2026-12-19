@@ -37,6 +37,7 @@ struct HabitRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(habit.name), \(journal.amountWords(count, of: habit))")
             .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("today.row.\(habit.name)")
             RoundButton("+1", says: "Log one \(habit.name)") { Task { await journal.logOne(habit) } }
         }
         .padding(.vertical, 10)

@@ -111,7 +111,25 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Penchant
+  # The walkthrough clip; run it with tools/record-clip.sh, which starts the emulators it needs.
+  PenchantUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Penchant
 schemes:
+  PenchantClip:
+    build:
+      targets:
+        Penchant: all
+        PenchantUITests: [test]
+    test:
+      targets: [PenchantUITests]
   Penchant:
     build:
       targets:
