@@ -21,6 +21,7 @@ public struct FlowAction {
 /// accessibility text sizes. A page whose answer is a choice passes no primary: tapping the answer advances.
 public struct FlowPage<Content: View>: View {
     let title: String
+    let eyebrow: String?
     let lead: String?
     let page: Int
     let pages: Int
@@ -35,13 +36,15 @@ public struct FlowPage<Content: View>: View {
     public static var margin: CGFloat { Space.xxl }
 
     /// `page` counts from 0; `pages` under 2 hides the progress mark. `lead` only where the page cannot be answered
-    /// without it. `centered` is for a cover: the title in the middle of the window.
+    /// without it. `centered` is for a cover: the title in the middle of the window. `eyebrow` is a short context
+    /// line above the title, such as a date or what the page is about; it is drawn in capitals.
     public init(
-        _ title: String, lead: String? = nil, page: Int = 0, of pages: Int = 1, centered: Bool = false,
+        _ title: String, eyebrow: String? = nil, lead: String? = nil, page: Int = 0, of pages: Int = 1, centered: Bool = false,
         back: (() -> Void)? = nil, leave: FlowAction? = nil, primary: FlowAction? = nil, secondary: FlowAction? = nil,
         @ViewBuilder content: () -> Content = { EmptyView() }
     ) {
         self.title = title
+        self.eyebrow = eyebrow
         self.lead = lead
         self.page = page
         self.pages = pages
@@ -62,6 +65,13 @@ public struct FlowPage<Content: View>: View {
                     ScrollView {
                         VStack(alignment: centered ? .center : .leading, spacing: 0) {
                             if centered { Spacer(minLength: Space.xxxl) }
+                            if let eyebrow {
+                                Text(eyebrow)
+                                    .type(TrainType.eyebrow, .muted)
+                                    .textCase(.uppercase)
+                                    .multilineTextAlignment(centered ? .center : .leading)
+                                    .padding(.bottom, Space.s)
+                            }
                             Text(title)
                                 .type(TypeScale.displayXL)
                                 .multilineTextAlignment(centered ? .center : .leading)
