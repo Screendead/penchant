@@ -9,7 +9,7 @@ struct DayNoteFlow: View {
     enum Step: Hashable { case text, tags }
 
     static let maxTags = 10
-    static let starters = ["Work", "Stress", "Tired", "With friends", "Out", "Slept badly", "Ill", "Travel"]
+    static let starters = ["Work", "Stress", "Tired", "With friends", "Out", "Slept badly", "Unwell", "Travel"]
 
     let day: DayKey
 
