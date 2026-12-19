@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// The 24-hour face: 00 at the top, the day's entries as beads in their habit's colour, the hand at the present minute.
+/// Beads sit over the hand so an entry made just now is not hidden under it.
 public struct DayDial: View {
     let beads: [DialBead]
     let centre: String
@@ -22,9 +23,14 @@ public struct DayDial: View {
 
     public var body: some View {
         let positions = DialLayout.positions(beads)
-        let byID = Dictionary(uniqueKeysWithValues: beads.map { ($0.id, $0) })
+        let byID = Dictionary(beads.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ZStack {
             Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color)
+            if let now {
+                Hand(minute: Double(now), scale: scale)
+                    .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Face.stroke * scale, lineCap: .butt))
+                    .changes(on: now, Curves.travel, milliseconds: Durations.beadTravel)
+            }
             ZStack {
                 ForEach(positions) { position in
                     if let bead = byID[position.id] {
@@ -35,11 +41,6 @@ public struct DayDial: View {
                 }
             }
             .animation(look.change(Curves.travel, milliseconds: Durations.beadTravel), value: positions)
-            if let now {
-                Hand(minute: Double(now), scale: scale)
-                    .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Face.stroke * scale, lineCap: .butt))
-                    .changes(on: now, Curves.travel, milliseconds: Durations.beadTravel)
-            }
             Circle()
                 .fill(look.palette.bg.color)
                 .frame(width: 2 * Face.hub * scale, height: 2 * Face.hub * scale)
