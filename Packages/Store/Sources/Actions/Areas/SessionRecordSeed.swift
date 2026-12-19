@@ -32,7 +32,7 @@ public enum SessionRecordSeed {
             if [0, 2, 4].contains(dow) {
                 let ref = SessionRef(day: day.text, ordinal: 1)
                 let snapshot = SessionSnapshot(key: "w\(n / 3 + 5)-str-a", spec: spec, minutes: 38)
-                ledger.append(.object(LedgerEntry(ref: ref, snapshot: nil, closedAtMs: ms(at(day.adding(days: 1), 6 * 60))).json))
+                ledger.append(.object(LedgerEntry(ref: ref, snapshot: n == 10 ? snapshot : nil, closedAtMs: ms(at(day.adding(days: 1), 6 * 60))).json))
                 // One Wednesday missed, and owed.
                 if n != 10 {
                     let squat = SetLog(step: 0, reps: 10 + n % 3, kg: Double(12 + (n / 3) * 2))
