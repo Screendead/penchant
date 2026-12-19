@@ -63,6 +63,9 @@ enum UnlockResult: Equatable {
         peopleTask = Task { [weak self, backend] in
             for await person in backend.people() { self?.changed(to: person) }
         }
+        #if DEBUG
+            if backend is LiveBackend { DebugWalk.start(self) }
+        #endif
     }
 
     // MARK: Sign-in
@@ -177,8 +180,15 @@ enum UnlockResult: Equatable {
         Task {
             await model.firstLoad()
             guard journal === model else { return }
-            let done = defaults.bool(forKey: Self.firstRunKey(uid))
-            phase = model.habits.isEmpty && !done ? .firstRun : .ready
+            if defaults.bool(forKey: Self.firstRunKey(uid)) {
+                phase = .ready
+                return
+            }
+            // First run is decided only on habits the server confirmed, so a returning person on a new phone whose
+            // cache is still empty is never shown it.
+            await model.habitsSettled()
+            guard journal === model else { return }
+            phase = model.habits.isEmpty ? .firstRun : .ready
         }
     }
 }

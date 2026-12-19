@@ -50,6 +50,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var entriesTask: Task<Void, Never>?
     @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var habitsConfirmed = false
+    @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
 
     static let windowDays = 35
@@ -73,6 +75,7 @@ struct Flash: Equatable {
                     guard let self else { return }
                     self.habits = snapshot.rows
                     self.habitsLoaded = true
+                    if !snapshot.fromCache || !snapshot.rows.isEmpty { self.confirmHabits() }
                     self.settle()
                 }
             })
@@ -84,12 +87,22 @@ struct Flash: Equatable {
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
         offerTask?.cancel()
+        confirmWaiters.forEach { $0.resume() }
+        confirmWaiters = []
     }
 
     /// Returns once the first habits and entries have arrived.
     func firstLoad() async {
         if loaded { return }
         await withCheckedContinuation { waiters.append($0) }
+    }
+
+    /// Returns once the habits are known to be complete: the server answered, or any habit arrived. An empty list
+    /// from the cache alone may be a new phone whose cache has not filled, so it never counts. Offline with an empty
+    /// cache this waits until the server is reached.
+    func habitsSettled() async {
+        if habitsConfirmed { return }
+        await withCheckedContinuation { confirmWaiters.append($0) }
     }
 
     // MARK: Reads
@@ -246,6 +259,13 @@ struct Flash: Equatable {
                 self.settle()
             }
         }
+    }
+
+    private func confirmHabits() {
+        guard !habitsConfirmed else { return }
+        habitsConfirmed = true
+        confirmWaiters.forEach { $0.resume() }
+        confirmWaiters = []
     }
 
     private func settle() {
