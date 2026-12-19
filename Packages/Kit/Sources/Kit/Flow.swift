@@ -103,9 +103,6 @@ public struct FlowPage<Content: View>: View {
             .ignoresSafeArea(.container, edges: .top)
         }
         .ground()
-        #if os(iOS)
-            .statusBarHidden()
-        #endif
         .haptic(.pageTurn, trigger: page)
     }
 
@@ -120,13 +117,11 @@ public struct FlowPage<Content: View>: View {
     private static var slotGap: CGFloat { 36 }
     private static var rowHeight: CGFloat { 52 }
 
-    /// Back and the way out sit in the status bar's row, either side of the camera, which the status bar hidden
-    /// leaves clear; on a screen inset deeper than a Dynamic Island the row drops by the difference.
-    private static func rowTop(_ inset: CGFloat) -> CGFloat { max(0, inset - 62) }
+    /// Back and the way out sit just under the status bar: iOS keeps touches in the status bar's row beside the
+    /// camera even with the bar hidden, so a button there never answers.
+    private static func rowTop(_ inset: CGFloat) -> CGFloat { inset }
     private static func headHeight(_ inset: CGFloat) -> CGFloat { rowTop(inset) + rowHeight }
-    /// The progress mark's centre: in the row on a screen with no cutout, else just under the cutout, since a
-    /// Dynamic Island or notch covers the middle of the row.
-    private static func markY(_ inset: CGFloat) -> CGFloat { inset > 30 ? inset - 6 : rowTop(inset) + rowHeight / 2 }
+    private static func markY(_ inset: CGFloat) -> CGFloat { rowTop(inset) + rowHeight / 2 }
 
     private func head(inset: CGFloat) -> some View {
         HStack {
