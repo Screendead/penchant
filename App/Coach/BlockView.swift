@@ -104,7 +104,6 @@ struct BlockView: View {
                 Pill("Start", filled: true) { conversation.open(.flow(.checkIn(promptID: promptID))) }
             } else {
                 Text("This check-in has closed").type(TypeScale.rowTitle)
-                Text("You can still log a mood.").type(TypeScale.bodyL, .muted)
                 Pill("Log a mood", filled: false) { conversation.open(.flow(.mood(entryID: nil))) }
             }
         }

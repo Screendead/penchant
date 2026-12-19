@@ -81,6 +81,7 @@ enum CoachRenders {
     @MainActor private static func logCoffee(_ journal: JournalModel) async {
         guard let coffee = journal.activeHabits.first else { return }
         logged = await journal.run(EntryLog.self, .init(habitId: coffee.id, quantity: 2), via: .coach)
+        journal.dismissOffer()
     }
 
     @MainActor private static func loggedReceipt(_ words: String) -> CoachBlock {

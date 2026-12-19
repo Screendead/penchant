@@ -31,7 +31,7 @@ struct ConversationScreen: View {
             .overlay(alignment: .trailing) {
                 if !conversation.messages.isEmpty {
                     QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
-                        .padding(.trailing, Space.gutter - Space.s)
+                        .padding(.trailing, Space.gutter)
                         .accessibilityIdentifier("coach.clear")
                 }
             }
