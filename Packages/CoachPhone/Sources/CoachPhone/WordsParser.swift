@@ -40,10 +40,20 @@ public struct ParseHint: Sendable, Equatable {
     public var addHabit: String?
     /// Habits named with no amount ("had coffee"): nothing is invented, so they wait for the review card.
     public var named: [String] = []
+    /// The words not read (`unread` and the unknown habit), as the person said them: each a run of the sentence
+    /// ("an hour on tiktok"), in its order.
+    public var heard: [String] = []
+}
+
+/// A number said for mood ("a 7 for mood", "mood 7/10"). Only ratings out of 10 are read.
+public struct MoodRating: Sendable, Equatable {
+    public var said: Int
+    public var outOf: Int
+    public var words: String
 }
 
 /// A feeling from the person's mood vocabulary, as `mood.log` takes it.
-public struct MoodWord: Sendable, Equatable {
+public struct MoodWord: Sendable, Hashable {
     public var family: String
     public var word: String?
     public init(family: String, word: String? = nil) {
@@ -69,6 +79,7 @@ public struct SaidUrge: Sendable, Equatable {
 public struct WordsResult: Sendable, Equatable {
     public var outcome: PhoneOutcome
     public var moods: [MoodWord] = []
+    public var ratings: [MoodRating] = []
     public var weights: [SaidWeight] = []
     public var urges: [SaidUrge] = []
 }
@@ -163,6 +174,17 @@ public struct WordsParser: Sendable {
         "me", "my", "was", "did", "got", "took", "having", "drinking", "smoking", "drunk", "for", "too", "on", "more",
         "already", "earlier", "felt", "feeling", "feel", "feels", "i'm", "im", "am", "mood", "please", "ok", "okay",
         "oh", "um", "x", "in", "today's", "been",
+    ]
+    /// Feeling words that also say other things ("put me down for", "ok"): read as a mood only after a cue.
+    static let everydayWords: Set<String> = [
+        "off", "down", "up", "full", "want", "still", "light", "fine", "kind", "high", "open", "close", "free", "rush",
+        "ok", "okay", "easy", "quiet", "slow", "stuck", "sure", "seen", "safe", "soft", "sorry", "cross", "green",
+        "heavy", "raw", "rough", "spent", "void", "loss", "lost", "hope", "trust", "fancy", "fun", "crush", "beat",
+        "drawn", "blank", "empty", "fried", "moved", "warm", "good", "great", "alone", "tight", "hurt", "want", "lust",
+    ]
+    static let moodCues: Set<String> = ["felt", "feel", "feeling", "feels", "mood", "i'm", "im", "am", "was", "been"]
+    static let moodQualifiers: Set<String> = [
+        "a", "bit", "little", "very", "really", "so", "quite", "pretty", "kinda", "super", "bit", "too", "fairly",
     ]
     static let mealHours: [String: Int] = ["breakfast": 8, "brunch": 11, "lunch": 13, "dinner": 19, "supper": 20]
     static let kilograms: Set<String> = ["kg", "kgs", "kilo", "kilos", "kilograms", "kilogram"]
@@ -443,6 +465,7 @@ public struct WordsParser: Sendable {
             case unread(String)
             case clauseBreak
             case mood(MoodWord)
+            case rating(MoodRating)
             case weight(SaidWeight)
             case urge(SaidUrge)
         }
@@ -474,11 +497,62 @@ public struct WordsParser: Sendable {
             return (SaidWeight(value: value, unit: unit ?? parser.massUnit, words: words(i, length)), length)
         }
 
-        func mood(_ w: [String], _ i: Int) -> (MoodWord, Int)? {
+        func mood(_ w: [String], _ i: Int, lexicon: [[String]: (names: [String], units: [String])]) -> (MoodWord, Int)? {
             for len in stride(from: min(3, w.count - i), through: 1, by: -1) {
-                if let m = parser.moodWords[w[i..<(i + len)].joined(separator: " ")] { return (m, len) }
+                guard let m = parser.moodWords[w[i..<(i + len)].joined(separator: " ")] else { continue }
+                if len == 1, !cued(w, i),
+                    WordsParser.everydayWords.contains(w[i]) || WordsParser.fillers.contains(w[i])
+                        || parser.name(w, i, lexicon: lexicon) != nil
+                {
+                    return nil
+                }
+                return (m, len)
             }
             return nil
+        }
+
+        /// "felt a bit low": a feeling word right after "felt", "mood" and the like.
+        func cued(_ w: [String], _ i: Int) -> Bool {
+            var k = i - 1
+            while k >= 0, WordsParser.moodQualifiers.contains(w[k]) { k -= 1 }
+            return k >= 0 && WordsParser.moodCues.contains(w[k])
+        }
+
+        /// "a 7 for mood", "7/10 for my mood", "mood is a 7", "mood 7 out of 10". The word "mood" must be said.
+        func rating(_ w: [String], _ i: Int, lexicon: [[String]: (names: [String], units: [String])], words: (Int, Int) -> String)
+            -> (MoodRating, Int)?
+        {
+            func at(_ k: Int) -> String? { i + k < w.count ? w[i + k] : nil }
+            func whole(_ x: String) -> Int? { WordsParser.number(x).flatMap { $0 == $0.rounded() ? Int($0) : nil } }
+            func score(_ start: Int) -> (said: Int, outOf: Int, end: Int)? {
+                var k = start
+                if let a = at(k), a == "a" || a == "an" { k += 1 }
+                guard let raw = at(k) else { return nil }
+                let parts = raw.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+                guard parts.count <= 2, let said = whole(parts[0]) else { return nil }
+                var outOf = 10
+                k += 1
+                if parts.count == 2 {
+                    guard let o = whole(parts[1]) else { return nil }
+                    outOf = o
+                } else if at(k) == "out", at(k + 1) == "of", let o = at(k + 2).flatMap(whole) {
+                    outOf = o
+                    k += 3
+                }
+                guard outOf == 10, (1...10).contains(said) else { return nil }
+                return (said, outOf, k)
+            }
+            if at(0) == "mood" {
+                var k = 1
+                while let x = at(k), ["is", "was", "at", "score", "of", "rating", "about", "like", "maybe"].contains(x) { k += 1 }
+                guard let s = score(k), parser.name(w, i + s.end, lexicon: lexicon) == nil else { return nil }
+                return (MoodRating(said: s.said, outOf: s.outOf, words: words(i, s.end)), s.end)
+            }
+            guard let s = score(0) else { return nil }
+            var k = s.end
+            while let x = at(k), ["for", "on", "my", "the", "in"].contains(x) { k += 1 }
+            guard at(k) == "mood" else { return nil }
+            return (MoodRating(said: s.said, outOf: s.outOf, words: words(i, k + 1)), k + 1)
         }
 
         func urge(_ w: [String], _ i: Int, lexicon: [[String]: (names: [String], units: [String])], words: (Int, Int) -> String)
@@ -509,6 +583,11 @@ public struct WordsParser: Sendable {
                 if Self.isSeparator(w[i]) {
                     items.append(.clauseBreak)
                     i += 1
+                } else if let (r, len) = rating(w, i, lexicon: lexicon, words: words) {
+                    items.append(.rating(r))
+                    i += len
+                } else if w[i] == "a", i + 1 < w.count, ["bit", "little"].contains(w[i + 1]) {
+                    i += 2
                 } else if let d = parser.day(w, i, today: today) {
                     items.append(.day(d.back))
                     i += d.length
@@ -518,7 +597,7 @@ public struct WordsParser: Sendable {
                 } else if let (m, len) = weight(w, i, words: words) {
                     items.append(.weight(m))
                     i += len
-                } else if let (m, len) = mood(w, i) {
+                } else if let (m, len) = mood(w, i, lexicon: lexicon) {
                     items.append(.mood(m))
                     i += len
                 } else if let (u, len) = urge(w, i, lexicon: lexicon, words: words) {
@@ -555,6 +634,7 @@ public struct WordsParser: Sendable {
             for item in items {
                 switch item {
                 case .mood(let m): result.moods.append(m)
+                case .rating(let r): result.ratings.append(r)
                 case .weight(let x): result.weights.append(x)
                 case .urge(let u): result.urges.append(u)
                 default: rest.append(item)
@@ -565,6 +645,32 @@ public struct WordsParser: Sendable {
         }
 
         static func isSeparator(_ w: String) -> Bool { WordsParser.separators.contains(w) }
+
+        /// The sentence's own runs holding these words, joined across fillers but not across a comma.
+        func heard(_ parts: [String]) -> [String] {
+            let lower = tokens.map { $0.original.lowercased() }
+            var marked = Set<Int>()
+            for part in parts {
+                let p = WordsParser.tokens(part).map(\.original).map { $0.lowercased() }
+                guard !p.isEmpty, p.count <= lower.count else { continue }
+                if let j = (0...(lower.count - p.count)).first(where: { j in
+                    Array(lower[j..<(j + p.count)]) == p && !(j..<(j + p.count)).contains(where: marked.contains)
+                }) {
+                    marked.formUnion(j..<(j + p.count))
+                }
+            }
+            var runs: [[Int]] = []
+            for k in marked.sorted() {
+                if let last = runs.last?.last, !tokens[last].breakAfter,
+                    (last + 1..<k).allSatisfy({ WordsParser.fillers.contains(tokens[$0].word) && !tokens[$0].breakAfter })
+                {
+                    runs[runs.count - 1] += Array(last + 1...k)
+                } else {
+                    runs.append([k])
+                }
+            }
+            return runs.map { $0.map { tokens[$0].original }.joined(separator: " ") }
+        }
 
         struct Draft {
             var amount: Double
@@ -669,7 +775,7 @@ public struct WordsParser: Sendable {
                     clauseDay[clause] = back
                 case .unread(let word):
                     if let d = current, d.habitIds == nil, unitIds == nil { current!.unknown.append(word) } else { unread.append(word) }
-                case .mood, .weight, .urge: break
+                case .mood, .rating, .weight, .urge: break
                 }
             }
             close()
@@ -687,13 +793,15 @@ public struct WordsParser: Sendable {
 
             var lines: [LogLine] = []
             var hint = ParseHint(reason: .unreadWords, unread: unread, named: named)
-            let besidesRead = !besides.moods.isEmpty || !besides.weights.isEmpty
+            var addHabitWords: [String] = []
+            let besidesRead = !besides.moods.isEmpty || !besides.ratings.isEmpty || !besides.weights.isEmpty
             for d in drafts {
                 if !d.unknown.isEmpty {
                     hint.reason = .unknownHabit
                     // One habit to add per card; any other unknown words stay named as unread.
                     if hint.addHabit == nil {
                         hint.addHabit = d.unknown.joined(separator: " ").lowercased()
+                        addHabitWords = [d.amountWords] + d.unknown
                     } else {
                         hint.unread += [d.amountWords] + d.unknown
                     }
@@ -739,6 +847,7 @@ public struct WordsParser: Sendable {
                 }
             }
             hint.read = lines
+            hint.heard = heard(hint.unread + addHabitWords)
             guard hint.unread.isEmpty, hint.addHabit == nil, hint.named.isEmpty, besides.urges.isEmpty,
                 !lines.isEmpty || besidesRead,
                 lines.count == drafts.count, parser.anchored(lines, in: tokens.map(\.original).joined(separator: " "), now: now)

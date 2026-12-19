@@ -167,7 +167,7 @@ enum Bar {
         guard case .handled(let lines, _) = result.outcome else { return nil }
         return Read(
             entries: lines.map { "\($0.input.habitId) \(number($0.input.quantity))" },
-            moods: result.moods.map { $0.word ?? $0.family },
+            moods: result.moods.map { $0.word ?? $0.family } + result.ratings.map { "\($0.said)" },
             weights: result.weights.map { "\(number($0.value)) \($0.unit == .pounds ? "lb" : "kg")" },
             urges: result.urges.map { $0.habitId ?? "?" })
     }
@@ -175,7 +175,7 @@ enum Bar {
     /// Something for the review card: an entry, a named habit, a habit to add, a mood, a weight or an urge.
     static func readSomething(_ text: String) -> Bool {
         let result = parser.read(text, now: Words.now)
-        if !result.moods.isEmpty || !result.weights.isEmpty || !result.urges.isEmpty { return true }
+        if !result.moods.isEmpty || !result.ratings.isEmpty || !result.weights.isEmpty || !result.urges.isEmpty { return true }
         switch result.outcome {
         case .handled(let lines, _): return !lines.isEmpty
         case .clarify: return true
