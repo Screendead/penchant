@@ -199,7 +199,7 @@ Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked 
   app, on a phone or the Mac (checked on `master`): its reader keeps any word id and any extra keys on a feeling and
   writes them back unchanged (`lib/data/mood.dart:172-192`, `:214-220`); an unknown word shows as its family's name,
   an unknown family as "A feeling" (`lib/mood/mood_display.dart:26`, `:56`, `:65`), and an unknown family takes the
-  fallback colour (`lib/design/mood_palette.dart:93`). So the new words are offered from the start, with no gate. The coach maps a spoken word to an id on the phone
+  fallback colour (`lib/design/mood_palette.dart:93`). So the new words are offered from the start, with no gate. A number for mood typed or said to Coach ("a 7 for mood") saves nothing by itself: Coach's reply shows the wheel, opened on its pleasant side for 6 to 10, its middle for 5 and its unpleasant side for 1 to 4, and one more tap picks the word; the rest of the phrase saves at once (Jack, 2026-12-19, `mood-number-2`). The picked word saves at once, the number giving its strength when the word is on the number's side (6 to 10 are 1 to 5, 4 to 1 are 2 to 5; a 5 has none). The coach maps a spoken word to an id on the phone
   through the same synonym list; an unclear word ("off") gets a `question` card with its three nearest words as
   one-tap answers.
 - **One flow for logging and editing** (mood 11): today there are two with different word pickers. Editing opens

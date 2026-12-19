@@ -40,7 +40,8 @@ enum Bar {
         return WordsParser(habits: filled, model: Vectors.london, moodWords: moods)
     }()
 
-    /// Expected readings: "coffee 2", "mood anxious", "weight 82.4 kg", joined by "; ".
+    /// Expected readings: "coffee 2", "mood anxious", "wheel 7", "weight 82.4 kg", joined by "; ". A number for mood
+    /// saves nothing by itself: it opens the wheel.
     static let phrasings: [(String, String)] = [
         // Zoe (UAT 2026-12-17)
         ("2 coffees, 3 cigs", "coffee 2; cigs 3"),
@@ -55,7 +56,7 @@ enum Bar {
         ("82.4 kg", "weight 82.4 kg"),
         ("a pint at 6", "beer 1"),
         // plain logging
-        ("two coffees and a 7 for mood", "coffee 2; mood 7"),
+        ("two coffees and a 7 for mood", "coffee 2; wheel 7"),
         ("had a glass of wine with dinner", "wine 1"),
         ("3 cigs", "cigs 3"),
         ("vaped twice", "vape 2"),
@@ -136,7 +137,7 @@ enum Bar {
         ("mood: calm", "mood calm"),
         ("felt a bit low", "mood low"),
         ("feeling on edge", "mood on-edge"),
-        ("felt flat, 3 out of 7", "mood flat; mood 3"),
+        ("felt flat, 3 out of 7", "mood flat; wheel 3"),
         ("weighed 82.4kg", "weight 82.4 kg"),
         ("weight 81.9", "weight 81.9 kg"),
         ("180 lbs", "weight 180 lb"),
@@ -151,6 +152,7 @@ enum Bar {
     struct Read: Equatable {
         var entries: [String] = []
         var moods: [String] = []
+        var wheel: [String] = []
         var weights: [String] = []
         var urges: [String] = []
     }
@@ -161,6 +163,7 @@ enum Bar {
             let w = part.split(separator: " ", maxSplits: 1).map(String.init)
             switch w[0] {
             case "mood": r.moods.append(w[1])
+            case "wheel": r.wheel.append(w[1])
             case "weight": r.weights.append(w[1])
             case "urge": r.urges.append(w[1])
             default: r.entries.append(part)
@@ -177,7 +180,7 @@ enum Bar {
         guard case .handled(let lines, _) = result.outcome else { return nil }
         return Read(
             entries: lines.map { "\($0.input.habitId) \(number($0.input.quantity))" },
-            moods: result.moods.map { $0.word ?? $0.family } + result.ratings.map { "\($0.said)" },
+            moods: result.moods.map { $0.word ?? $0.family }, wheel: result.ratings.map { "\($0.said)" },
             weights: result.weights.map { "\(number($0.value)) \($0.unit == .pounds ? "lb" : "kg")" },
             urges: result.urges.map { $0.habitId ?? "?" })
     }
@@ -228,7 +231,7 @@ enum Bar {
     let parser = aliased ? Bar.aliased : Bar.parser
     for (text, spec) in Bar.phrasings where Bar.whole(text, parser) == nil {
         let e = Bar.expected(spec)
-        guard !(e.entries + e.moods + e.weights + e.urges).isEmpty else { continue }
+        guard !(e.entries + e.moods + e.wheel + e.weights + e.urges).isEmpty else { continue }
         #expect(Bar.readSomething(text, parser), "REVIEW EMPTY: \(text)")
     }
 }

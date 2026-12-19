@@ -10,6 +10,9 @@ enum PhoneTierRenders {
             review("phone-review-picked", "2 coffees and a babycham", picking: ("babycham", "Wine")),
             learned("phone-review-learned", "2 coffees and a babycham", picking: ("babycham", "Wine")),
             thread("phone-demo", "two coffees and a 7 for mood"),
+            picked("phone-demo-picked", "two coffees and a 7 for mood", word: "content"),
+            thread("phone-mood-middle", "mood 5"),
+            thread("phone-mood-low", "a 3 for mood"),
             thread("phone-coffees", "had two coffees"),
             thread("phone-feeling", "feeling anxious, 3 cigs"),
             thread("phone-unknown", "plan dinners for the week"),
@@ -74,6 +77,27 @@ enum PhoneTierRenders {
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
                 answers[name] = await PhoneTier().answer(said, spoken: false, context: context)
+            }
+        ) { _ in
+            Thread(said: said, blocks: answers[name] ?? []) { EmptyView() }
+        }
+    }
+
+    /// The phone's answer with `word` already picked on its wheel.
+    @MainActor static func picked(_ name: String, _ said: String, word: String) -> RenderCase {
+        RenderCase(
+            name,
+            prepare: { journal in
+                let context = PhoneTierContext(
+                    journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+                var blocks = await PhoneTier().answer(said, spoken: false, context: context)
+                if let i = blocks.firstIndex(where: { if case .moodWheel = $0.kind { true } else { false } }),
+                    case .moodWheel(let n, let outOf) = blocks[i].kind, let w = MoodVocabulary.shared.word(word)
+                {
+                    let receipt = await PhoneTier.pickMood(w, said: n, outOf: outOf, spoken: false, journal: journal)
+                    blocks.replaceSubrange(i...i, with: receipt)
+                }
+                answers[name] = blocks
             }
         ) { _ in
             Thread(said: said, blocks: answers[name] ?? []) { EmptyView() }

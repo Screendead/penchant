@@ -73,7 +73,7 @@ import XCTest
             leave(notNow)
         }
 
-        // The phone tier: one sentence, two receipts, and the mood taken back.
+        // The phone tier: one sentence, the coffees saved, the 7 picked on the wheel, and the mood taken back.
         let input = app.textFields["coach.input"]
         tap(input)
         input.typeText("two coffees and a 7 for mood")
@@ -83,8 +83,11 @@ import XCTest
         let coffeeUndo = app.buttons["coach.undo.Coffee"]
         let moodUndo = app.buttons["coach.undo.Mood"]
         see(coffeeUndo)
-        see(moodUndo)
         dismissKeyboard()
+        tap(app.buttons["Joy"])
+        tap(app.buttons["Content"])
+        tap(app.buttons["Pleased"])
+        see(moodUndo)
         pause(2 * readable)
         moodUndo.tap()
         gone(moodUndo)

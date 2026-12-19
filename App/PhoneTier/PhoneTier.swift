@@ -20,18 +20,22 @@ import Store
         }
 
         let result = Self.parser(journal, context.settings).read(text, now: journal.clock())
+        let wheels = Self.wheels(result)
         switch result.outcome {
         case .handled(let lines, let confirm) where confirm.isEmpty:
-            return await Self.apply(lines, result, spoken: spoken, journal: journal)
+            let blocks = await Self.apply(lines, result, spoken: spoken, journal: journal) + wheels
+            if !blocks.isEmpty { return blocks }
         case .handled(let lines, _):
-            return [CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))]
+            let items = Self.items(lines, result, hint: nil, journal: journal)
+            return [CoachBlock(.review(heard: text, items: items))] + wheels
         case .clarify(let question, let chips):
             return [CoachBlock(.text(question)), CoachBlock(.replies(Array(Self.replies(text, chips, journal).prefix(2))))]
         case .notRoutine(let hint):
             let items = Self.items(hint?.read ?? [], result, hint: hint, journal: journal)
             if items.contains(where: { if case .unread = $0.kind { false } else { true } }) {
-                return [CoachBlock(.review(heard: text, items: items))]
+                return [CoachBlock(.review(heard: text, items: items))] + wheels
             }
+            if !wheels.isEmpty { return (items.isEmpty ? [] : [CoachBlock(.review(heard: text, items: items))]) + wheels }
         }
         return [CoachBlock(.notice("I didn't follow that.")), CoachBlock(.replies(["2 coffees", "What's next?"]))]
     }
@@ -66,27 +70,51 @@ import Store
         return out
     }()
 
-    /// A number out of 10 said for mood, in the stored shape of a family and a strength from 1 to 5.
-    static func mood(_ rating: MoodRating) -> MoodNew.Input {
-        switch rating.said {
-        case 6...: MoodNew.Input(family: "joy", strength: Int64(rating.said - 5))
-        case 5: MoodNew.Input(family: "flat", strength: 1)
-        default: MoodNew.Input(family: "sadness", strength: Int64(6 - rating.said))
-        }
-    }
-
-    /// "Mood · Anxious", "Mood · Joy · 7 of 10"
-    static func moodLine(_ input: MoodNew.Input, rating: MoodRating? = nil) -> String {
+    /// "Mood · Anxious", "Mood · Content · 7 of 10"
+    static func moodLine(_ input: MoodNew.Input, said: Int? = nil, outOf: Int = 10) -> String {
         let label = MoodVocabulary.shared.label(word: input.word, family: input.family)
-        guard let rating else { return "Mood · \(label)" }
-        return "Mood · \(label) · \(rating.said) of \(rating.outOf)"
+        guard let said else { return "Mood · \(label)" }
+        return "Mood · \(label) · \(said) of \(outOf)"
     }
 
     static func moods(_ result: WordsResult) -> [(MoodNew.Input, String)] {
         result.moods.map {
             let input = MoodNew.Input(family: $0.family, word: $0.word)
             return (input, moodLine(input))
-        } + result.ratings.map { (mood($0), moodLine(mood($0), rating: $0)) }
+        }
+    }
+
+    /// A number said for mood saves nothing by itself (Jack, 2026-12-19): each one gets the wheel.
+    static func wheels(_ result: WordsResult) -> [CoachBlock] {
+        result.ratings.map { CoachBlock(.moodWheel(said: $0.said, outOf: $0.outOf)) }
+    }
+
+    /// The word picked on a number's wheel, saved with the number as its strength when the word sits on the
+    /// number's side: 6 to 10 of 10 are 1 to 5, 4 to 1 are 2 to 5. A 5, or a word on another side, has none.
+    static func pickMood(_ word: MoodVocabulary.Word, said: Int, outOf: Int, spoken: Bool, journal: JournalModel)
+        async -> [CoachBlock]
+    {
+        let side = MoodVocabulary.Side(said: said, outOf: outOf)
+        let tenths = Int((Double(said) * 10 / Double(max(outOf, 1))).rounded())
+        var strength: Int64?
+        if MoodVocabulary.shared.family(word.family)?.side == side {
+            switch side {
+            case .pleasant: strength = Int64(min(max(tenths - 5, 1), 5))
+            case .unpleasant: strength = Int64(min(max(6 - tenths, 1), 5))
+            case .middle: strength = nil
+            }
+        }
+        let input = MoodNew.Input(family: word.family, word: word.id, strength: strength)
+        let receipt = await journal.run(MoodNew.self, input, via: spoken ? .spoken : .coach)
+        journal.dismissOffer()
+        let line = moodLine(input, said: said, outOf: outOf)
+        guard let receipt else {
+            return [CoachBlock(.receipt(words: "That wasn't saved. Try it again.", undo: nil, refused: true))]
+        }
+        guard case .applied = receipt.outcome else {
+            return [CoachBlock(.receipt(words: receipt.words, undo: nil, refused: true))]
+        }
+        return [CoachBlock(.receipt(words: line, undo: receipt.undo?.id, refused: false))]
     }
 
     /// Runs each line and answers "Logged." with a receipt per change. The thread's receipt carries the Undo, so the
@@ -128,7 +156,7 @@ import Store
             add(receipt, weightLine(weight, journal))
         }
         journal.dismissOffer()
-        return [CoachBlock(.text("Logged."))] + receipts
+        return receipts.isEmpty ? [] : [CoachBlock(.text("Logged."))] + receipts
     }
 
     /// "Coffee · 2 cups · 09:12"

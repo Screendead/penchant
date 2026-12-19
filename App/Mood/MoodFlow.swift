@@ -295,6 +295,10 @@ struct MoodPicker: View {
     @Binding var feeling: String?
     @Binding var find: String
     let chosen: Set<String>
+    /// The side the wheel starts near, marked until a family is picked.
+    var near: MoodVocabulary.Side? = nil
+    /// Off where another field already takes typed words.
+    var findField = true
     let choose: (MoodVocabulary.Word) -> Void
     @Environment(\.look) private var look
 
@@ -307,7 +311,7 @@ struct MoodPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            MoodWheel(family: $family, feeling: $feeling)
+            MoodWheel(family: $family, feeling: $feeling, near: near)
                 .frame(maxWidth: .infinity)
             if !shown.isEmpty {
                 WordFlow(spacing: Space.xs) {
@@ -320,20 +324,24 @@ struct MoodPicker: View {
                 Text("No word like \u{201C}\(find.trimmingCharacters(in: .whitespaces))\u{201D}.")
                     .type(TypeScale.body, .muted)
             }
-            KitField("Find a word", text: $find)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                #endif
-                .padding(.top, shown.isEmpty && find.isEmpty ? Space.xxxl : 0)
+            if findField {
+                KitField("Find a word", text: $find)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                    #endif
+                    .padding(.top, shown.isEmpty && find.isEmpty ? Space.xxxl : 0)
+            }
         }
     }
 }
 
-/// Seven families on one ring; the one tapped moves inward and its feelings fill an outer ring.
+/// Seven families on one ring; the one tapped moves inward and its feelings fill an outer ring. `near` marks the
+/// families on one side while none is open.
 struct MoodWheel: View {
     @Binding var family: String?
     @Binding var feeling: String?
+    var near: MoodVocabulary.Side? = nil
     @Environment(\.look) private var look
 
     private let vocabulary = MoodVocabulary.shared
@@ -352,7 +360,7 @@ struct MoodWheel: View {
                     let n = CGFloat(feelings.count)
                     segment(
                         inner: 104, outer: 148, mid: CGFloat(open) * 360 / k + CGFloat(j) * 360 / n, span: 360 / n,
-                        label: w.label, on: feeling == w.id, rotated: true, size: .small
+                        label: w.label, mark: feeling == w.id ? .on : .plain, rotated: true, size: .small
                     ) {
                         feeling = feeling == w.id ? nil : w.id
                     }
@@ -362,7 +370,7 @@ struct MoodWheel: View {
             ForEach(Array(families.enumerated()), id: \.element.id) { i, f in
                 segment(
                     inner: open == nil ? 62 : 46, outer: open == nil ? 148 : 100, mid: CGFloat(i) * 360 / k,
-                    span: 360 / k, label: f.label, on: family == f.id, rotated: false,
+                    span: 360 / k, label: f.label, mark: mark(f), rotated: false,
                     size: open == nil ? .large : .medium
                 ) {
                     feeling = nil
@@ -382,10 +390,23 @@ struct MoodWheel: View {
 
     private enum LabelSize { case large, medium, small }
 
+    private enum Mark { case on, near, far, plain }
+
+    private func mark(_ f: MoodVocabulary.Family) -> Mark {
+        if family == f.id { return .on }
+        guard family == nil, let near else { return .plain }
+        return f.side == near ? .near : .far
+    }
+
     private func segment(
-        inner: CGFloat, outer: CGFloat, mid: CGFloat, span: CGFloat, label: String, on: Bool, rotated: Bool,
+        inner: CGFloat, outer: CGFloat, mid: CGFloat, span: CGFloat, label: String, mark: Mark, rotated: Bool,
         size: LabelSize, action: @escaping () -> Void
     ) -> some View {
+        let on = mark == .on
+        let p = look.palette
+        let fill = on ? p.accent : mark == .near ? p.surface2 : p.surface
+        let edge = on || mark == .near ? p.accent : mark == .far ? p.line : p.outline
+        let ink = on ? p.onAccent : mark == .far ? p.muted : p.text
         let shape = RingSegment(inner: inner, outer: outer, start: mid - span / 2 + 1, end: mid + span / 2 - 1)
         let r = (inner + outer) / 2
         let a = mid * .pi / 180
@@ -400,11 +421,11 @@ struct MoodWheel: View {
             }
         return Button(action: action) {
             ZStack {
-                shape.fill(on ? look.palette.accent.color : look.palette.surface.color)
-                shape.stroke(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1)
+                shape.fill(fill.color)
+                shape.stroke(edge.color, lineWidth: mark == .near ? 2 : 1)
                 Text(label)
                     .font(font)
-                    .foregroundStyle(on ? look.palette.onAccent.color : look.palette.text.color)
+                    .foregroundStyle(ink.color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(width: rotated ? outer - inner - 4 : (outer - inner) * 1.3)

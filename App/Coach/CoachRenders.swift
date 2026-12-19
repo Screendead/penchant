@@ -16,6 +16,15 @@ enum CoachRenders {
                         loggedReceipt("Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups")),
                 ]) { Shell() }
             },
+            RenderCase("coach-mood-number", prepare: logCoffee) { journal in
+                Seeded([
+                    .person("two coffees and a 7 for mood", spoken: true),
+                    .coach(
+                        CoachBlock(.text("Logged.")),
+                        loggedReceipt("Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups"),
+                        CoachBlock(.moodWheel(said: 7, outOf: 10))),
+                ]) { Shell() }
+            },
             RenderCase("coach-undone") { journal in
                 Seeded([
                     .person("had two coffees"),
@@ -52,8 +61,8 @@ enum CoachRenders {
             },
             RenderCase("coach-blocks-a") { journal in
                 Seeded([
-                    .person("two coffees and a 7 for mood", spoken: true),
-                    .coach(.review(heard: "two coffees and a 7 for mood", items: reviewRows(journal))),
+                    .person("two coffees and an hour on tiktok", spoken: true),
+                    .coach(.review(heard: "two coffees and an hour on tiktok", items: reviewRows(journal))),
                     .person("delete every habit"),
                     .coach(.receipt(words: "Deleting habits is on the habit's page.", undo: nil, refused: true)),
                     .coach(
@@ -102,7 +111,7 @@ enum CoachRenders {
         guard let coffee = journal.activeHabits.first else { return [] }
         return [
             ReviewItem(id: "a", kind: .entry(.init(habitId: coffee.id, quantity: 2)), ticked: true, line: "2 cups of Coffee"),
-            ReviewItem(id: "b", kind: .unread("a 7 for mood"), ticked: false, line: "a 7 for mood"),
+            ReviewItem(id: "b", kind: .unread("an hour on tiktok"), ticked: false, line: "Didn't follow “an hour on tiktok”"),
         ]
     }
 }

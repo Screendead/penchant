@@ -7,6 +7,23 @@ struct MoodVocabulary: Sendable {
         let id: String
         let label: String
         let synonyms: [String]
+        /// How pleasant, -1 to 1.
+        var valence: Double = 0
+
+        var side: Side { valence >= Side.edge ? .pleasant : valence <= -Side.edge ? .unpleasant : .middle }
+    }
+
+    /// A part of the wheel by how pleasant its families are.
+    enum Side: Sendable, Hashable {
+        case pleasant, middle, unpleasant
+
+        static let edge = 0.4
+
+        /// A number out of `outOf` said for mood: 6 to 10 of 10 pleasant, 5 the middle, 1 to 4 unpleasant.
+        init(said: Int, outOf: Int) {
+            let tenths = Double(said) * 10 / Double(max(outOf, 1))
+            self = tenths > 5.5 ? .pleasant : tenths >= 4.5 ? .middle : .unpleasant
+        }
     }
 
     /// A word on the wheel. One with no parent is a feeling, the wheel's outer ring; the rest hang under one.
@@ -43,7 +60,7 @@ struct MoodVocabulary: Sendable {
         self.json = json
         let file = try? JSONDecoder().decode(File.self, from: json)
         families = (file?.families ?? []).sorted { $0.order < $1.order }.map {
-            Family(id: $0.id, label: $0.label, synonyms: $0.synonyms ?? [])
+            Family(id: $0.id, label: $0.label, synonyms: $0.synonyms ?? [], valence: $0.valence ?? 0)
         }
         words = (file?.words ?? []).map {
             Word(id: $0.id, label: $0.label, family: $0.family, parent: $0.parent, synonyms: $0.synonyms ?? [])
@@ -119,6 +136,7 @@ struct MoodVocabulary: Sendable {
             let id: String
             let label: String
             let order: Int
+            let valence: Double?
             let synonyms: [String]?
         }
         struct W: Decodable {
