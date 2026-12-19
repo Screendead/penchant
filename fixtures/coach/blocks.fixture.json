@@ -1,0 +1,875 @@
+{
+  "v": 1,
+  "about": "Reply and block check cases, run by the server on every coach reply and by the phone on every reply it receives. Each case is a reply ({v, text, blocks, actions}) checked under `caps` (the build's caps, else the top-level `caps`), with `ability` and, for ask, the cells its queries returned. `expect` is null when the reply passes, else the reason code it is refused with: invalid for a bad shape, needsUpdate for a block type or route the build did not declare.",
+  "rules": [
+    "v is 1; text is a string, blocks and actions are arrays; nothing else at the top level.",
+    "text is 1 to 1500 UTF-16 units, with no link (http://, https://, www., penchant://) and no markdown (**, __, a backtick, [label](target), or a line starting with #, - , * or a number and a dot).",
+    "blocks holds at most 12. Each block has type, id and alt as non-empty strings; ids are unique within the reply.",
+    "A block type the caps do not list as block.<type> is refused with needsUpdate.",
+    "A link's target is exactly one of {route, params}, {day} or {record: {kind, id}}; a route the caps do not list as route.<name> is refused with needsUpdate. trends is never a route in caps until M5.",
+    "replies holds at most 2 options; a table's maxRows is at most 20.",
+    "For ability ask, every numeral in text and in each block's alt appears among the cells' values."
+  ],
+  "caps": [
+    "coach1",
+    "block.text",
+    "block.receipt",
+    "block.confirm",
+    "block.review",
+    "block.link",
+    "block.stat",
+    "block.replies",
+    "block.flow",
+    "block.checkIn",
+    "block.day",
+    "block.needs",
+    "block.notice",
+    "block.consent",
+    "block.chart",
+    "block.table",
+    "block.note",
+    "block.question",
+    "route.today",
+    "route.coach",
+    "route.habit",
+    "route.settings",
+    "route.settings.reminders",
+    "route.settings.appearance",
+    "route.settings.tracking",
+    "route.settings.you",
+    "route.settings.privacy",
+    "route.settings.leaves",
+    "route.settings.data",
+    "route.settings.about",
+    "route.log",
+    "route.consent",
+    "route.tagTidy"
+  ],
+  "cases": [
+    {
+      "name": "plain text alone",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Two glasses yesterday, both after 21:00.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "text at 1500 units",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "text past 1500 units",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "750 astral characters are 1500 units",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "751 astral characters are 1502 units",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "empty text",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a web link in text",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "See https://example.com for more.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a www address in text",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Try www.example.com.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "an app link in text",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Open penchant://today now.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "bold markdown",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "That is **two** this week.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a markdown heading",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "# This week\nTwo glasses.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a markdown list",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "This week:\n- two glasses\n- one walk",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a numbered list",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Two steps:\n1. Log it.\n2. Rest.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a markdown link",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Open [Today](today).",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "code markdown",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Run `undo`.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a hyphen inside a line is not a list",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "A well-earned rest - then a walk.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "wrong version",
+      "ability": "talk",
+      "reply": {
+        "v": 2,
+        "text": "Two glasses.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "an extra top-level field",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Two glasses.",
+        "blocks": [],
+        "actions": [],
+        "mood": "warm"
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "blocks missing",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Two glasses.",
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "twelve blocks",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Your week.",
+        "blocks": [
+          {
+            "type": "day",
+            "id": "b1",
+            "alt": "A day's dial.",
+            "day": "2026-12-01"
+          },
+          {
+            "type": "day",
+            "id": "b2",
+            "alt": "A day's dial.",
+            "day": "2026-12-02"
+          },
+          {
+            "type": "day",
+            "id": "b3",
+            "alt": "A day's dial.",
+            "day": "2026-12-03"
+          },
+          {
+            "type": "day",
+            "id": "b4",
+            "alt": "A day's dial.",
+            "day": "2026-12-04"
+          },
+          {
+            "type": "day",
+            "id": "b5",
+            "alt": "A day's dial.",
+            "day": "2026-12-05"
+          },
+          {
+            "type": "day",
+            "id": "b6",
+            "alt": "A day's dial.",
+            "day": "2026-12-06"
+          },
+          {
+            "type": "day",
+            "id": "b7",
+            "alt": "A day's dial.",
+            "day": "2026-12-07"
+          },
+          {
+            "type": "day",
+            "id": "b8",
+            "alt": "A day's dial.",
+            "day": "2026-12-08"
+          },
+          {
+            "type": "day",
+            "id": "b9",
+            "alt": "A day's dial.",
+            "day": "2026-12-09"
+          },
+          {
+            "type": "day",
+            "id": "b10",
+            "alt": "A day's dial.",
+            "day": "2026-12-10"
+          },
+          {
+            "type": "day",
+            "id": "b11",
+            "alt": "A day's dial.",
+            "day": "2026-12-11"
+          },
+          {
+            "type": "day",
+            "id": "b12",
+            "alt": "A day's dial.",
+            "day": "2026-12-12"
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "thirteen blocks",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Your week.",
+        "blocks": [
+          {
+            "type": "day",
+            "id": "b1",
+            "alt": "A day's dial.",
+            "day": "2026-12-01"
+          },
+          {
+            "type": "day",
+            "id": "b2",
+            "alt": "A day's dial.",
+            "day": "2026-12-02"
+          },
+          {
+            "type": "day",
+            "id": "b3",
+            "alt": "A day's dial.",
+            "day": "2026-12-03"
+          },
+          {
+            "type": "day",
+            "id": "b4",
+            "alt": "A day's dial.",
+            "day": "2026-12-04"
+          },
+          {
+            "type": "day",
+            "id": "b5",
+            "alt": "A day's dial.",
+            "day": "2026-12-05"
+          },
+          {
+            "type": "day",
+            "id": "b6",
+            "alt": "A day's dial.",
+            "day": "2026-12-06"
+          },
+          {
+            "type": "day",
+            "id": "b7",
+            "alt": "A day's dial.",
+            "day": "2026-12-07"
+          },
+          {
+            "type": "day",
+            "id": "b8",
+            "alt": "A day's dial.",
+            "day": "2026-12-08"
+          },
+          {
+            "type": "day",
+            "id": "b9",
+            "alt": "A day's dial.",
+            "day": "2026-12-09"
+          },
+          {
+            "type": "day",
+            "id": "b10",
+            "alt": "A day's dial.",
+            "day": "2026-12-10"
+          },
+          {
+            "type": "day",
+            "id": "b11",
+            "alt": "A day's dial.",
+            "day": "2026-12-11"
+          },
+          {
+            "type": "day",
+            "id": "b12",
+            "alt": "A day's dial.",
+            "day": "2026-12-12"
+          },
+          {
+            "type": "day",
+            "id": "b13",
+            "alt": "A day's dial.",
+            "day": "2026-12-13"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a block without alt",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Thursday.",
+        "blocks": [
+          {
+            "type": "day",
+            "id": "b1",
+            "day": "2026-12-17"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a block with an empty id",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Thursday.",
+        "blocks": [
+          {
+            "type": "day",
+            "id": "",
+            "alt": "Thursday's dial.",
+            "day": "2026-12-17"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "two blocks with one id",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Two days.",
+        "blocks": [
+          {
+            "type": "day",
+            "id": "b1",
+            "alt": "Wednesday's dial.",
+            "day": "2026-12-16"
+          },
+          {
+            "type": "day",
+            "id": "b1",
+            "alt": "Thursday's dial.",
+            "day": "2026-12-17"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a block type not in caps",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Your letter.",
+        "blocks": [
+          {
+            "type": "letter",
+            "id": "b1",
+            "alt": "December's letter.",
+            "letterId": "l-1"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "needsUpdate"
+    },
+    {
+      "name": "a block type a later build declares",
+      "ability": "talk",
+      "caps": [
+        "coach1",
+        "block.text",
+        "block.letter"
+      ],
+      "reply": {
+        "v": 1,
+        "text": "Your letter.",
+        "blocks": [
+          {
+            "type": "letter",
+            "id": "b1",
+            "alt": "December's letter.",
+            "letterId": "l-1"
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a link to a declared route",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Reminders live in Settings.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open reminder settings.",
+            "style": "chip",
+            "target": {
+              "route": "settings.reminders",
+              "params": {}
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a link to a day",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Thursday was quiet.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open Thursday.",
+            "style": "button",
+            "target": {
+              "day": "2026-12-17"
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a link to a record",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "That entry is here.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open the entry.",
+            "style": "chip",
+            "target": {
+              "record": {
+                "kind": "entry",
+                "id": "e-1"
+              }
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a link to Trends before it is built",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Your month.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open Trends.",
+            "style": "chip",
+            "target": {
+              "route": "trends",
+              "params": {}
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": "needsUpdate"
+    },
+    {
+      "name": "a link to a route that does not exist",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Your account.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open the account page.",
+            "style": "chip",
+            "target": {
+              "route": "settings.account",
+              "params": {}
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": "needsUpdate"
+    },
+    {
+      "name": "a link target with two kinds",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Thursday.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open Thursday.",
+            "style": "chip",
+            "target": {
+              "route": "today",
+              "params": {},
+              "day": "2026-12-17"
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a link with no target",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Thursday.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open Thursday.",
+            "style": "chip"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a link with a bad style",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Thursday.",
+        "blocks": [
+          {
+            "type": "link",
+            "id": "b1",
+            "alt": "Open Thursday.",
+            "style": "banner",
+            "target": {
+              "day": "2026-12-17"
+            }
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "two replies",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Log it now?",
+        "blocks": [
+          {
+            "type": "replies",
+            "id": "b1",
+            "alt": "Two answers.",
+            "options": [
+              {
+                "label": "Yes",
+                "send": "Yes"
+              },
+              {
+                "label": "Not now",
+                "send": "Not now"
+              }
+            ]
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "three replies",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Log it now?",
+        "blocks": [
+          {
+            "type": "replies",
+            "id": "b1",
+            "alt": "Three answers.",
+            "options": [
+              {
+                "label": "Yes",
+                "send": "Yes"
+              },
+              {
+                "label": "No",
+                "send": "No"
+              },
+              {
+                "label": "Later",
+                "send": "Later"
+              }
+            ]
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a table of 20 rows",
+      "ability": "ask",
+      "cells": [],
+      "reply": {
+        "v": 1,
+        "text": "Your notes about work.",
+        "blocks": [
+          {
+            "type": "table",
+            "id": "b1",
+            "alt": "Notes about work.",
+            "query": "journal.search",
+            "columns": [
+              "day",
+              "text"
+            ],
+            "maxRows": 20
+          }
+        ],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a table of 21 rows",
+      "ability": "ask",
+      "cells": [],
+      "reply": {
+        "v": 1,
+        "text": "Your notes about work.",
+        "blocks": [
+          {
+            "type": "table",
+            "id": "b1",
+            "alt": "Notes about work.",
+            "query": "journal.search",
+            "columns": [
+              "day",
+              "text"
+            ],
+            "maxRows": 21
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "ask's numbers all from cells",
+      "ability": "ask",
+      "cells": [
+        14,
+        2.5,
+        "2026-12-17"
+      ],
+      "reply": {
+        "v": 1,
+        "text": "14 glasses this month, 2.5 a week.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": null
+    },
+    {
+      "name": "ask names a number no cell holds",
+      "ability": "ask",
+      "cells": [
+        14,
+        2.5
+      ],
+      "reply": {
+        "v": 1,
+        "text": "14 glasses this month, 3 a week.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "ask's alt names a number no cell holds",
+      "ability": "ask",
+      "cells": [
+        14
+      ],
+      "reply": {
+        "v": 1,
+        "text": "14 glasses this month.",
+        "blocks": [
+          {
+            "type": "day",
+            "id": "b1",
+            "alt": "The 9 glasses on Thursday.",
+            "day": "2026-12-17"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "talk may name numbers freely",
+      "ability": "talk",
+      "reply": {
+        "v": 1,
+        "text": "Aim for 3 walks this week.",
+        "blocks": [],
+        "actions": []
+      },
+      "expect": null
+    }
+  ]
+}
