@@ -1546,7 +1546,7 @@ void main() {
     ).firstMatch(cleanup)!.group(1)!;
     expect(
       RegExp(r"'([A-Za-z]+)'").allMatches(list).map((Match m) => m.group(1)),
-      unorderedEquals(Account.ownedCollections),
+      unorderedEquals(Account.deletedCollections),
     );
   });
 }

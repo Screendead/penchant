@@ -41,7 +41,8 @@ other field, require the id to be the writer's uid and the day, and let an updat
 alone.
 `DayNote` (`lib/data/day_note.dart`), `TrackerWrites.setDayNote` (a create unless passed the note it replaces) and
 `deleteDayNote`, the provider chain in `lib/providers/day_note_provider.dart`. Account deletion, the guest sweep and
-the server's orphan sweep take their collections from `Account.ownedCollections` and `OWNED_COLLECTIONS`
+the server's orphan sweep take their collections from `Account.deletedCollections` (`ownedCollections` plus the
+Swift app's `swiftAppCollections`, which backup, restore and debug bundles leave alone) and `OWNED_COLLECTIONS`
 (`functions/cleanup.js`), which must match; the export adds a day-notes CSV. `DayNoteSheet`
 (`lib/widgets/day_note_sheet.dart`, route `/day-notes/yyyy-MM-dd`, `dayNoteRoute`) is two `NotePanels`, text then
 tags; Today shows the note's first line under the tallies. Insights reads the tags alone (What sets it off,

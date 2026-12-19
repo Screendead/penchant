@@ -65,7 +65,7 @@ On the device `habitSummaryProvider` (`lib/providers/habit_summary_provider.dart
 
 04:30 UTC (`functions/cleanup.js`). Finds the Firestore documents of guest Auth users that Firebase's
 anonymous-account clean-up deleted after 30 days, across `OWNED_COLLECTIONS` (which must match
-`Account.ownedCollections`). It runs dry while `DELETE_ORPHANED_DATA` is false.
+`Account.deletedCollections`), plus `keys`, `summaries` and the coach's `allowances` by uid. It runs dry while `DELETE_ORPHANED_DATA` is false.
 
 - A uid is deleted only when two runs at least 20 hours apart (`MIN_RUN_GAP_MS`) both found it missing from Auth. A
   run sooner than that after the last (the scheduler can fire a job twice) confirms nothing and keeps the stored

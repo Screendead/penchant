@@ -239,7 +239,7 @@ whole-journal read `readJournal` runs once per open, not as a listener.
 change and a test; parsers never throw (`lib/data/json_fields.dart`). The rules fix each collection's field set on
 create and allow updates only to listed fields, so legacy documents stay readable. Days are local midnights from
 `lib/data/day.dart`, never `Duration(days:)`. A new composite query shape needs a `firestore.indexes.json` entry
-(`test/firestore_indexes_test.dart`); the emulators never enforce indexes. `Account.ownedCollections` and
+(`test/firestore_indexes_test.dart`); the emulators never enforce indexes. `Account.deletedCollections` and
 `OWNED_COLLECTIONS` (`functions/cleanup.js`) must match; `test/restore_test.dart` fails when the first gains one. Households
 (`lib/household/`, two accounts, one kitchen and plan under a household key) sit outside both: `data-model.md`.
 

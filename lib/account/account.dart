@@ -141,9 +141,9 @@ class Account {
 
   static const Duration _syncWait = Duration(seconds: 5);
 
-  // Every collection of documents carrying the user's ownerID, swept on
-  // deletion and a guest's sign-out, and saved whole by a backup, less
-  // [leftOutOfBackup].
+  // Every collection of this app's documents carrying the user's ownerID,
+  // swept on deletion and a guest's sign-out, and saved whole by a backup,
+  // less [leftOutOfBackup].
   static const List<String> ownedCollections = <String>[
     'activities',
     'vices',
@@ -162,6 +162,24 @@ class Account {
     mealPlansCollection,
     foodSpendCollection,
     dependentsCollection,
+  ];
+
+  /// The Swift app's collections, each document carrying the user's
+  /// ownerID. This app never reads them, so a backup, a restore and a debug
+  /// bundle leave them alone; only deletion reaches them.
+  static const List<String> swiftAppCollections = <String>[
+    'coachThread',
+    'dayStates',
+    'screenDays',
+    'appState',
+    'accountState',
+  ];
+
+  /// Every collection [deleteAccount] sweeps by ownerID. Must match
+  /// OWNED_COLLECTIONS in functions/cleanup.js.
+  static const List<String> deletedCollections = <String>[
+    ...ownedCollections,
+    ...swiftAppCollections,
   ];
 
   /// What a backup leaves out, and so a restore never writes: the file is
@@ -452,7 +470,7 @@ class Account {
         user.uid,
         beforeCommit: () => removing = true,
       );
-      for (final String collection in ownedCollections) {
+      for (final String collection in deletedCollections) {
         await _deleteOwned(
           collection,
           user.uid,
