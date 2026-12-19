@@ -1,7 +1,46 @@
+import Actions
 import SwiftUI
 
 enum LabelRenders {
+    static let rioja = LabelFields(
+        abv: 13.5, volumeMl: 750, name: "Rioja Reserva", lines: ["RIOJA", "Reserva", "13.5% vol · 750 ml"])
+
     @MainActor static var cases: [RenderCase] {
-        [RenderCase("label") { journal in LabelFlow(target: .log(day: journal.day)) }]
+        [
+            RenderCase("label-0") { journal in LabelFlow(target: .log(day: journal.day)) },
+            RenderCase("label-1") { journal in LabelFlow(target: .log(day: journal.day), start: .result, fields: rioja) },
+            RenderCase("label-nothing") { journal in
+                LabelFlow(target: .log(day: journal.day), start: .result, fields: LabelFields(lines: ["RIOJA"]))
+            },
+            RenderCase("label-pick") { journal in
+                LabelFlow(
+                    target: .log(day: journal.day), start: .pick,
+                    fields: LabelFields(nicotineMg: 20, lines: ["20 mg nicotine"]))
+            },
+            RenderCase("label-habit-strength") { journal in HabitEditFlow(habitID: id("Wine", journal), page: 1) },
+            RenderCase("label-habit-strength-set", prepare: wineStrength) { journal in
+                HabitEditFlow(habitID: id("Wine", journal), page: 1)
+            },
+            RenderCase("label-habit-strength-read") { journal in
+                LabelFlow(target: .habitStrength(habitID: id("Wine", journal)), back: {}, start: .result, fields: rioja)
+            },
+            RenderCase("label-amount") { journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day) },
+            RenderCase("label-amount-read") { journal in
+                LabelFlow(
+                    target: .amount(habitID: id("Wine", journal), day: journal.day), back: {}, start: .result,
+                    fields: rioja)
+            },
+        ]
+    }
+
+    @MainActor private static func wineStrength(_ journal: JournalModel) async {
+        var input = HabitEdit.Input(habitId: id("Wine", journal))
+        input.strength = .set(StrengthInput(unit: "ukUnit", servingMl: 175, abv: 13.5))
+        await journal.run(HabitEdit.self, input, confirmed: true)
+        journal.dismissOffer()
+    }
+
+    @MainActor private static func id(_ name: String, _ journal: JournalModel) -> String {
+        journal.habits.first { $0.name == name }?.id ?? ""
     }
 }

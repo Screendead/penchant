@@ -23,7 +23,7 @@ struct LogHabitFlow: View {
 /// The pages of one entry, new or existing. A new entry is written only by the amount page's primary; after that
 /// the same pages edit it, so Back from "What was going on?" never logs it twice.
 struct EntryPages: View {
-    enum Step: Hashable { case amount, time, context }
+    enum Step: Hashable { case amount, time, context, label }
 
     let habitID: String
     let day: DayKey
@@ -42,6 +42,7 @@ struct EntryPages: View {
     @State private var confirming = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(AppModel.self) private var app
     @Environment(\.look) private var look
 
     init(habitID: String, day: DayKey, editing: Entry?, amount: Double = 1, start: Step = .amount) {
@@ -71,10 +72,16 @@ struct EntryPages: View {
                 case .context:
                     if let entryID {
                         WhatWasGoingOn(
-                            entryID: entryID, page: 1, of: 2, back: { step = .amount }, done: { navigator.endFlow() }
+                            entryID: entryID, page: 1, of: 2, back: { step = .amount }, done: { finish(entryID) }
                         )
                         .transition(look.transition(.move(edge: .trailing)))
                     }
+                case .label:
+                    LabelFlow(
+                        target: .amount(habitID: habitID, day: day), back: { step = .amount },
+                        done: { read in Task { await saveStrength(read) } }
+                    )
+                    .transition(look.transition(.move(edge: .trailing)))
                 }
             } else {
                 FlowPage("That habit isn't there any more.", leave: FlowAction("Close") { navigator.endFlow() })
@@ -137,6 +144,11 @@ struct EntryPages: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Change the time")
+                Button { step = .label } label: {
+                    Text("Read a label").type(TypeScale.body, .muted).underline()
+                        .frame(minHeight: Sizes.hitTarget)
+                }
+                .buttonStyle(.plain)
             }
             .frame(maxWidth: .infinity)
         }
@@ -235,6 +247,25 @@ struct EntryPages: View {
         savedAmount = amount
         savedAt = at
         step = .context
+    }
+
+    /// The label's strength becomes the habit's: entries carry no strength of their own yet.
+    private func saveStrength(_ read: LabelResult) async {
+        guard let strength = read.strength else { return }
+        var input = HabitEdit.Input(habitId: habitID)
+        input.strength = .set(strength)
+        if await journal.run(HabitEdit.self, input, confirmed: true)?.outcome == .applied { step = .amount }
+    }
+
+    /// After "What was going on?": the mood question, as often as Settings asks for it.
+    private func finish(_ entryID: String) {
+        let ask: Bool =
+            switch app.settings?.moodPrompts ?? .never {
+            case .never: false
+            case .oneInThree: Int.random(in: 0..<3) == 0
+            case .always: true
+            }
+        if ask { navigator.start(.mood(entryID: entryID)) } else { navigator.endFlow() }
     }
 
     private func delete() async {
