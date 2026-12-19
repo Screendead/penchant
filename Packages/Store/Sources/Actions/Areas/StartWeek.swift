@@ -69,7 +69,8 @@ public enum TrainingSetStartWeek: Action {
         case .amount: "Pick a week from 1 to \(TrainingProfile.programmeWeeks)."
         case .gone: "Set up training first."
         case .locked: "Your training details won't open on this phone yet."
-        case .shape: "That couldn't be done."
+        case .long: "That's too long to save."
+        case .shape: "That isn't a programme week."
         default: nil
         }
     }
