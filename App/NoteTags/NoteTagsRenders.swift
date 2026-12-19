@@ -40,7 +40,7 @@ enum NoteTagsRenders {
             RenderCase("notetags-read") { journal in
                 ReadNote(target: NoteTarget(entryID: nil, day: journal.today, text: "A long day, then drinks with the team."))
             },
-            RenderCase("notetags-older") { _ in OlderNotesRow().padding(Space.l) },
+            RenderCase("notetags-older") { _ in SettingsPage(title: "Privacy") { OlderNotesRow() } },
             RenderCase("notetags-tidy", prepare: seedLabels) { _ in TagTidyFlow() },
             RenderCase("notetags-tidy-merge", prepare: seedLabels) { _ in
                 TagTidyFlow(stage: .suggestion(0), suggestions: suggestions)
