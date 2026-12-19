@@ -169,6 +169,13 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
+**Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
+**in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
+`food-tab-1`, **Food tab now, kept by choice** (shown because the person chose Food at first run, in Settings or by
+asking Coach, never hidden for not logging); `intake-store-1`, **new app keeps its own** (intake answers and chosen
+areas in a sealed `appState/{uid}`, never the old app's `coachState`). His note: "We don't need to add permanent
+backcompat for an app which will be entirely retired within the week."
+
 **Answered, 2026-12-19:** `mood-number-2` on https://claude.ai/artifact/PtGdRbepni4QAS8jHBVNsv: **open the wheel
 there** (`logging-and-inputs.md` section 5).
 
