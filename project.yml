@@ -46,7 +46,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Penchant listens only while you hold the microphone, to turn what you say into text on this iPhone.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Penchant listens only while the microphone is on, to turn what you say into text on this iPhone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: What you say is turned into text on this iPhone and never sent anywhere.
         INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label from the photo on this iPhone. The photo is not kept or sent.
         TARGETED_DEVICE_FAMILY: "1"

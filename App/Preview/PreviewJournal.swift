@@ -191,6 +191,8 @@ struct PreviewSource: JournalSource {
     let uid: String
     let store: PreviewStore
     var account = PreviewAccount()
+    /// Nil keeps sealed device files in memory, as previews and renders want.
+    var deviceFiles: URL? = nil
 
     var journal: any Journal { store }
     var sealer: Sealer { store.sealer }

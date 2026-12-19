@@ -1,3 +1,4 @@
+import Engine
 import Store
 import XCTest
 
@@ -45,6 +46,55 @@ import XCTest
 
         try await signIn("a", app, backend)
         XCTAssertEqual(app.trackedAreas, [.habits, .mood])
+    }
+
+    func testNeedStateIsKeptSealedOnThePhoneForEachSignIn() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let sealer = try Sealer(key: Data(repeating: 7, count: 32))
+        let source = PreviewSource(uid: "u", store: PreviewStore(sealer: sealer, start: Date()), deviceFiles: dir)
+
+        let first = JournalModel(source: source)
+        let id = NeedID(kind: .verifyEmail, subject: nil, day: first.today)
+        first.needState.putAway[id] = .distantFuture
+        first.notNow()
+        first.close()
+
+        let raw = try Data(contentsOf: dir.appending(path: "need-state"))
+        XCTAssertNil(raw.range(of: Data("verifyEmail".utf8)))
+        let second = JournalModel(source: source)
+        XCTAssertEqual(second.needState.putAway[id], .distantFuture)
+        XCTAssertNotNil(second.needState.notNow)
+        second.close()
+
+        let other = PreviewSource(uid: "v", store: PreviewStore(sealer: sealer, start: Date()), deviceFiles: dir)
+        let third = JournalModel(source: other)
+        XCTAssertTrue(third.needState.putAway.isEmpty)
+        third.close()
+    }
+
+    func testCheckInsAndStillThereShareTheDailyCeiling() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        let days = DayModel(timeZone: calendar.timeZone)
+        let noon = calendar.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12))!
+        func note(_ id: String, _ kind: PlannedNotification.Kind, _ hours: Double) -> PlannedNotification {
+            PlannedNotification(id: id, kind: kind, fireAt: noon.addingTimeInterval(hours * 3600), title: "", body: "")
+        }
+        let pending = [note("a", .checkIn, 1), note("b", .checkIn, 3), note("c", .stillThere, 2), note("x", .checkIn, 24)]
+        let delivered = [note("d", .checkIn, -3), note("e", .stillThere, -2)]
+
+        XCTAssertEqual(NotificationBudget.perDay, 6)
+        XCTAssertEqual(NotificationBudget.room(on: noon, pending: pending, delivered: delivered, days: days), 1)
+        XCTAssertEqual(
+            NotificationBudget.room(
+                on: noon, pending: pending + [note("f", .stillThere, 4)], delivered: delivered, days: days), 0)
+        XCTAssertEqual(
+            NotificationBudget.room(on: noon.addingTimeInterval(86400), pending: pending, delivered: delivered, days: days), 5)
+    }
+
+    func testANewAccountHasCheckInsOff() {
+        XCTAssertEqual(SettingsModel(uid: "u", defaults: nil).checkInPace, .off)
     }
 
     private func signIn(_ uid: String, _ app: AppModel, _ backend: PeopleBackend) async throws {
