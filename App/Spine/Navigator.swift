@@ -13,6 +13,7 @@ enum Route: Hashable {
     case settings
     case settingsReminders
     case settingsAppearance
+    case settingsTracking
     case settingsYou
     case settingsPrivacy
     case settingsData

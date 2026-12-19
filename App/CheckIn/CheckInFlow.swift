@@ -2,22 +2,39 @@ import Actions
 import Kit
 import SwiftUI
 
-/// The one check-in: the 0 to 5 urge scale (`CheckInAnswer`), then the mood field (`MoodNew`, via `checkIn`).
+/// The one check-in: the 0 to 5 urge scale (`CheckInAnswer`), then the mood pages (`MoodNew`, via `checkIn`).
 /// After its window: "This check-in has closed." `done` is set inside the Needs walk-through.
 struct CheckInFlow: View {
     let promptID: String
-    var done: (() -> Void)?
+    let done: (() -> Void)?
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
     @Environment(\.notifier) private var notifier
+    @Environment(\.walkThroughStep) private var step
     @Environment(\.dynamicTypeSize) private var size
     @State private var chosen: Int?
+    @State private var answered = false
+
+    init(promptID: String, done: (() -> Void)? = nil, answered: Bool = false) {
+        self.promptID = promptID
+        self.done = done
+        _answered = State(initialValue: answered)
+    }
 
     var body: some View {
         Group {
-            if let moment, journal.clock() <= closes(moment) { urge(moment) } else { closed }
+            if answered {
+                MoodPages(
+                    via: .checkIn, leave: leave, page: step?.page ?? 1, of: step?.pages ?? 2, done: finish)
+            } else if let moment, journal.clock() <= closes(moment) {
+                urge(moment)
+            } else {
+                closed
+            }
         }
+        .changes(on: answered)
         .changes(on: chosen)
+        .task { answerFromLockScreen() }
     }
 
     /// When the prompt fired, while this phone still holds it.
@@ -25,21 +42,25 @@ struct CheckInFlow: View {
 
     private func closes(_ moment: Date) -> Date { moment.addingTimeInterval(CheckInSchedule.counts) }
 
-    private var leave: FlowAction {
-        done == nil ? FlowAction("Close") { navigator.endFlow() } : FlowAction("Not now") { done?() }
-    }
+    private var leave: FlowAction { WalkThroughStep.leave(step, done: finish) }
 
     private func finish() {
         if let done { done() } else { navigator.endFlow() }
     }
 
+    /// The notification's own 0 to 5 buttons open the app here; the answer they carry is saved as if tapped.
+    private func answerFromLockScreen() {
+        guard chosen == nil, let tap = navigator.lastTap, tap.id == promptID, let n = tap.answer, (0...5).contains(n),
+            let moment, journal.clock() <= closes(moment)
+        else { return }
+        answer(n, moment)
+    }
+
     // MARK: Pages
 
     private func urge(_ moment: Date) -> some View {
-        let left = max(1, Int(closes(moment).timeIntervalSince(journal.clock()) / 60))
-        return FlowPage(
-            "Any urge right now?",
-            lead: "Check-in, \(journal.timeWords(moment)). Counts for \(left) more \(left == 1 ? "minute" : "minutes").",
+        FlowPage(
+            "Any urge right now?", eyebrow: "Check-in", page: step?.page ?? 0, of: step?.pages ?? 2, back: step?.back,
             leave: leave
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
@@ -62,7 +83,9 @@ struct CheckInFlow: View {
     }
 
     private var closed: some View {
-        FlowPage("This check-in has closed.", leave: leave, primary: FlowAction("Done") { finish() })
+        FlowPage(
+            "This check-in has closed.", eyebrow: "Check-in", page: step?.page ?? 0, of: step?.pages ?? 1,
+            back: step?.back, leave: leave, primary: FlowAction("Done") { finish() })
     }
 
     @ViewBuilder private func scale(_ moment: Date) -> some View {
@@ -98,7 +121,7 @@ struct CheckInFlow: View {
                 return
             }
             await notifier.cancel(ids: [promptID])
-            finish()
+            answered = true
         }
     }
 }

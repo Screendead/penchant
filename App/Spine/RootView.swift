@@ -177,6 +177,7 @@ extension Route {
         case .settings: SettingsScreen()
         case .settingsReminders: RemindersScreen()
         case .settingsAppearance: AppearanceSettingsScreen()
+        case .settingsTracking: TrackingSettingsScreen()
         case .settingsYou: YouSettingsScreen()
         case .settingsPrivacy: PrivacySettingsScreen()
         case .settingsData: DataSettingsScreen()

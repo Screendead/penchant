@@ -174,6 +174,11 @@ struct Flash: Equatable {
 
     func habit(_ id: String) -> Habit? { habits.first { $0.id == id } }
 
+    /// A sealed file of this sign-in's on this phone, which sign-out deletes; nil where the source keeps no files.
+    func deviceFile(_ name: String) -> SealedDeviceFile? {
+        source.deviceFiles.map { SealedDeviceFile(directory: $0, uid: uid, name: name, sealer: source.sealer) }
+    }
+
     func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
 
     /// A habit's place in creation order, archived habits counted: its colour.

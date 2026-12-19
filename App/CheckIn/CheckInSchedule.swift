@@ -11,14 +11,11 @@ import SwiftUI
     let journal: JournalModel
     let settings: SettingsModel
     let notifier: any Notifying
-    var defaults: UserDefaults = .standard
 
     /// 7 days at three a day keeps check-ins to 21 of iOS's 64 pending requests.
     static let daysAhead = 7
     /// How long an answer counts as a check-in.
     static let counts: TimeInterval = 60 * 60
-    /// The day's ceiling for every notification (Jack, 2026-12-18); check-ins never take more than half.
-    static let dailyCeiling = 6
     /// The shortest window Settings allows, in minutes.
     static let shortestWindow = 180
 
@@ -60,9 +57,11 @@ import SwiftUI
         let stale = await notifier.pending().filter { $0.kind == .checkIn && !wanted.contains($0.id) }.map(\.id)
         if !stale.isEmpty { await notifier.cancel(ids: stale) }
         if allowed {
+            // One over the day's budget goes unsent; its Need still shows when the app opens.
             for moment in due {
-                await notifier.schedule(
-                    PlannedNotification(id: moment.id, kind: .checkIn, fireAt: moment.at, title: Self.title, body: Self.body))
+                _ = await notifier.scheduleWithinBudget(
+                    PlannedNotification(id: moment.id, kind: .checkIn, fireAt: moment.at, title: Self.title, body: Self.body),
+                    days: days)
             }
         }
 
@@ -92,7 +91,8 @@ import SwiftUI
                 case .twice: 2
                 case .three: 3
                 }
-            perDay = min(pace, CheckInSchedule.dailyCeiling / 2)
+            // Check-ins never take more than half the day's notifications.
+            perDay = min(pace, NotificationBudget.perDay / 2)
             start = settings.number(.checkInWindowStart)
             let end = settings.number(.checkInWindowEnd)
             // Bedtime clips the window while 3 hours are left.
@@ -136,15 +136,11 @@ import SwiftUI
         var drawn: Set<String> = []
     }
 
-    private var key: String { "checkIn.prompts.\(journal.uid)" }
+    private var promptFile: SealedDeviceFile? { journal.deviceFile("checkin-prompts") }
 
-    private func load() -> File {
-        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(File.self, from: $0) } ?? File()
-    }
+    private func load() -> File { promptFile?.read(File.self) ?? File() }
 
-    private func save(_ file: File) {
-        if let data = try? JSONEncoder().encode(file) { defaults.set(data, forKey: key) }
-    }
+    private func save(_ value: File) { promptFile?.write(value) }
 }
 
 extension View {
