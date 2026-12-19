@@ -1,10 +1,191 @@
+import Actions
 import CoachPhone
+import Engine
 import Foundation
+import Store
 
-/// `talk`'s food variant on the phone: the food parts it attaches (`meals`, `kitchen`, `household`), the tool calls
-/// it answers, and its proposed meal and food actions checked and run. A tool call it does not know is refused
-/// `unknown_tool`, which hands it to the next handler.
-struct FoodCoach: AbilityHandling {
+/// `talk`'s food variant on the phone: the food parts it attaches (`meals`, `foods`, `aim`), the reads it answers,
+/// and its proposed meal actions checked and run. A tool call it does not know is refused `unknown_tool`, which
+/// hands it to the next handler.
+@MainActor struct FoodCoach: AbilityHandling {
     /// The action ids this handler applies; a reply holding one comes here whole.
-    static func applies(_ action: String) -> Bool { action.hasPrefix("meal.") || action.hasPrefix("food.") }
+    nonisolated static func applies(_ action: String) -> Bool {
+        action.hasPrefix("meal.") || action.hasPrefix("food.")
+    }
+
+    /// The part names this handler builds, as the server's `PART_AREAS` lists them under `food`.
+    static let partNames = ["meals", "foods", "aim"]
+
+    func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart] {
+        let journal = context.journal
+        let named = Set(attach).intersection(Self.partNames)
+        // The phone is not told the variant before round 0, so food goes up front only when the router named it or
+        // the words are about food.
+        let wanted = named.isEmpty && Self.aboutFood(ask.text, journal: journal) ? Set(Self.partNames) : named
+        var out: [String: AttachedPart] = [:]
+        for name in wanted {
+            if let part = Self.part(name, journal: journal) { out[name] = part }
+        }
+        return out
+    }
+
+    func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
+        guard call.tool == "look_up", let name = call.input["part"]?.string, Self.partNames.contains(name) else {
+            return ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool")
+        }
+        guard areas.contains(.food) else { return ToolResult(id: call.id, tool: call.tool, refused: "area") }
+        let part = Self.part(name, journal: context.journal)
+        return ToolResult(id: call.id, tool: call.tool, output: part?.value ?? .null, areas: [.food])
+    }
+
+    func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
+        let journal = context.journal
+        var done: [ProposedOutcome] = []
+        for action in outcome.reply?.actions ?? [] {
+            done.append(await Self.dispose(action, journal: journal))
+        }
+        return Self.blocks(
+            outcome.reply, done: done, messageID: ask.messageID ?? "", journal: journal, settings: context.settings)
+    }
+
+    // MARK: Parts
+
+    static func part(_ name: String, journal: JournalModel) -> AttachedPart? {
+        switch name {
+        case "meals": FoodParts.meals(journal)
+        case "foods": FoodParts.foods(journal)
+        case "aim": FoodParts.aim(journal)
+        default: nil
+        }
+    }
+
+    static let foodWords: Set<String> = [
+        "food", "foods", "meal", "meals", "ate", "eat", "eaten", "eating", "breakfast", "brunch", "lunch", "dinner",
+        "supper", "snack", "snacks", "protein", "calorie", "calories", "kcal", "carb", "carbs", "fat", "fibre",
+        "fiber", "sugar", "salt", "macros", "diet", "hungry", "portion", "recipe", "cooked", "nutrition",
+    ]
+
+    /// A food word, or the name of a saved food or of something eaten this week.
+    static func aboutFood(_ text: String, journal: JournalModel) -> Bool {
+        let lower = text.lowercased()
+        let words = lower.split { !$0.isLetter }.map(String.init)
+        if words.contains(where: foodWords.contains) { return true }
+        let names =
+            journal.coachState.foods.map(\.name)
+            + FoodParts.recent(journal).flatMap { $0.meal.items.map(\.name) }
+        return names.contains { name in
+            let n = name.lowercased().trimmingCharacters(in: .whitespaces)
+            return n.count >= 3 && lower.contains(n)
+        }
+    }
+
+    // MARK: Proposed actions
+
+    /// What became of one proposed action on this phone.
+    enum ProposedOutcome: Equatable {
+        /// A meal to tick on the review card; the card's Save is the write.
+        case review(ReviewItem)
+        /// Ran: its receipt, with Undo.
+        case applied(words: String, undo: String?)
+        /// Checked and waiting on the person: the meal's own page, where Save or Delete is the write.
+        case confirm(mealID: String, label: String)
+        case refused(String)
+        /// Not food's: the general coach decides it.
+        case general(ProposedAction)
+    }
+
+    static func dispose(_ action: ProposedAction, journal: JournalModel) async -> ProposedOutcome {
+        if action.tool == MealLog.id.rawValue {
+            guard let input = decode(MealLog.Input.self, action.input) else { return .refused(notMade) }
+            return .review(review(.meal(input), line: mealLine(input, journal: journal)))
+        }
+        // `weight.log` is on the food variant's list. Saved foods' actions are not in this build's catalogue yet; the
+        // runner refuses them in its own words.
+        guard applies(action.tool) || action.tool == WeightLog.id.rawValue else { return .general(action) }
+        return await run(action, journal: journal)
+    }
+
+    static func run(_ action: ProposedAction, journal: JournalModel) async -> ProposedOutcome {
+        guard let data = try? JSONEncoder().encode(action.input),
+            let receipt = try? await journal.runner.run(tool: action.tool, input: data, ctx: journal.context(via: .coach))
+        else { return .refused(notSaved) }
+        switch receipt.outcome {
+        case .applied: return .applied(words: receipt.words, undo: receipt.undo?.id)
+        case .refused: return .refused(receipt.words)
+        case .needsConfirm:
+            guard let mealID = action.input["mealId"]?.string else { return .refused(notMade) }
+            return .confirm(mealID: mealID, label: action.tool == MealDelete.id.rawValue ? "Delete it" : "Change it")
+        }
+    }
+
+    static let notMade = "That change wasn't made."
+    static let notSaved = "That wasn't saved. Try it again."
+
+    static func decode<T: Decodable>(_ type: T.Type, _ value: WireValue) -> T? {
+        guard let data = try? JSONEncoder().encode(value) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    static func review(_ kind: ReviewItem.Kind, line: String) -> ReviewItem {
+        ReviewItem(id: UUID().uuidString, kind: kind, ticked: true, line: line)
+    }
+
+    /// "Porridge, 2 coffees · 08:10 · 520 kcal · 31 g protein".
+    static func mealLine(_ input: MealLog.Input, journal: JournalModel) -> String {
+        let words = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let figures = input.items.isEmpty ? nil : MealCard.figures(input.items, journal: journal)
+        return [words, input.time, figures].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    // MARK: The reply as blocks
+
+    /// Never empty: a reply with nothing drawable becomes the failure card. A meal block the journal does not hold
+    /// falls back to its `alt`; whatever is not food's goes through the general coach.
+    static func blocks(
+        _ reply: Reply?, done: [ProposedOutcome], messageID: String, journal: JournalModel, settings: SettingsModel
+    ) -> [CoachBlock] {
+        guard let reply else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
+        var out: [CoachBlock] = []
+        let refusedAll = !done.isEmpty && done.allSatisfy { if case .refused = $0 { true } else { false } }
+        if refusedAll { out.append(CoachBlock(.notice(done.count == 1 ? notMade : "Those changes weren't made."))) }
+        let prose = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !prose.isEmpty { out.append(CoachBlock(.text(prose))) }
+        for wire in reply.blocks {
+            if let block = block(wire, journal: journal) { out.append(block) }
+        }
+        let rows = done.compactMap { if case .review(let item) = $0 { item } else { nil } }
+        if !rows.isEmpty { out.append(CoachBlock(.review(heard: "", items: rows))) }
+        for outcome in done {
+            switch outcome {
+            case .applied(let words, let undo): out.append(CoachBlock(.receipt(words: words, undo: undo, refused: false)))
+            case .confirm(let mealID, let label):
+                if journal.meals.contains(where: { $0.id == mealID }) { out.append(CoachBlock(.meal(id: mealID))) }
+                out.append(CoachBlock(.flow(label: label, route: .mealEdit(id: mealID))))
+            case .refused(let words) where !refusedAll:
+                out.append(CoachBlock(.receipt(words: words, undo: nil, refused: true)))
+            case .review, .refused, .general: break
+            }
+        }
+        let general = done.compactMap { if case .general(let action) = $0 { action } else { nil } }
+        out += GeneralCoach.actions(general, settings: settings)
+        guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
+        return Array(out.prefix(GeneralCoach.maxBlocks))
+    }
+
+    /// `meal` and `aim` as the phone draws them; any other block as the general coach does.
+    static func block(_ wire: WireBlock, journal: JournalModel) -> CoachBlock? {
+        let alt = wire.alt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = alt.isEmpty ? nil : CoachBlock(.text(alt), id: wire.id)
+        switch wire.type {
+        case "meal":
+            guard let id = wire.fields["meal"]?.string, journal.meals.contains(where: { $0.id == id }) else {
+                return fallback
+            }
+            return CoachBlock(.meal(id: id), id: wire.id)
+        case "aim":
+            return CoachBlock(.aim, id: wire.id)
+        default:
+            return GeneralCoach.block(wire, journal: journal)
+        }
+    }
 }
