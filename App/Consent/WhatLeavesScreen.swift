@@ -28,6 +28,11 @@ struct WhatLeavesScreen: View {
                 Text("The older Penchant app on another device still sends under its own settings.")
                     .type(TypeScale.body, .muted)
                     .padding(.top, Space.s)
+                if !coach.consent.frozenKept.isEmpty {
+                    Text("The older Penchant app still shares what you turned off here. Turn it off there too.")
+                        .type(TypeScale.body)
+                        .padding(.top, Space.s)
+                }
                 if !coach.readLines.isEmpty {
                     Text("What it read").type(TypeScale.rowTitle).padding(.top, Space.xxl).accessibilityAddTraits(.isHeader)
                     ForEach(coach.readLines) { entry in

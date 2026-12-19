@@ -119,12 +119,6 @@ import UIKit
 /// Sends kept messages when the connection returns: by itself under ten minutes old, else on "Send now".
 @MainActor enum WaitingSends {
     static func attach(_ conversation: ConversationModel, _ coach: CoachCenter) {
-        // The thread lives in memory, so what was kept when the app last closed is put back here.
-        if conversation.messages.isEmpty {
-            for kept in coach.kept {
-                conversation.append(.person, [CoachBlock(.text(kept.text))], waitingSince: kept.since)
-            }
-        }
         let reach = coach.reach
         Task { [weak conversation, weak coach] in
             for await online in reach.changes() {
@@ -136,8 +130,9 @@ import UIKit
     }
 
     static func sendDue(_ conversation: ConversationModel, _ coach: CoachCenter) async {
-        for message in conversation.waiting {
-            guard let since = message.waitingSince, coach.sendsAlone(since) else { continue }
+        // A message kept for the allowance sends at its time (`KeptSends`), never on a returning connection.
+        for message in conversation.waiting where message.keptUntil == nil {
+            guard let since = message.keptSince ?? message.waitingSince, coach.sendsAlone(since) else { continue }
             await conversation.sendWaiting(message.id)
         }
     }

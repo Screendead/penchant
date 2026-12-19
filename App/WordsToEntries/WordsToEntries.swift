@@ -27,12 +27,24 @@ import Store
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
         guard let reply = outcome.reply else { return [] }
-        if reply.actions.isEmpty { return ReplyBlocks.plain(reply) }
-        let rows = Self.review(reply.actions, text: ask.text, journal: context.journal)
+        let others = Reply(text: reply.text, blocks: reply.blocks.filter { $0.type != "review" })
+        let proposed = Self.proposals(reply)
+        if proposed.isEmpty { return ReplyBlocks.plain(others) }
+        let rows = Self.review(proposed, text: ask.text, journal: context.journal)
         // Nothing survived the checks: an empty answer lets the conversation show the phone's own card instead.
-        guard rows.contains(where: \.savable) else { return ReplyBlocks.plain(Reply(text: reply.text, blocks: reply.blocks)) }
+        guard rows.contains(where: \.savable) else { return ReplyBlocks.plain(others) }
         let prose = reply.text.isEmpty ? [] : [CoachBlock(.text(reply.text))]
         return prose + [CoachBlock(.review(heard: ask.text, items: rows))]
+    }
+
+    /// The reply's proposals: its actions, else the `review` block's `proposals` (the caps list `block.review`).
+    static func proposals(_ reply: Reply) -> [ProposedAction] {
+        if !reply.actions.isEmpty { return reply.actions }
+        let listed = reply.blocks.first { $0.type == "review" }?.fields["proposals"]?.array ?? []
+        return listed.compactMap { proposal in
+            guard let tool = proposal["tool"]?.string, let input = proposal["input"] else { return nil }
+            return ProposedAction(tool: tool, input: input)
+        }
     }
 
     // MARK: Checking the proposals
@@ -95,8 +107,11 @@ import Store
     static func entry(_ input: WireValue, now: Date, journal: JournalModel) -> JSONValue {
         guard case .object(let o) = input else { return .null }
         let today = journal.today.text
-        let date = o["date"]?.string ?? today
-        let time = o["time"]?.string ?? (date == today ? journal.timeWords(now) : "12:00")
+        let stamped = o["at"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }
+        let date = o["date"]?.string ?? stamped.map { journal.days.day(containing: $0).text } ?? today
+        let time =
+            o["time"]?.string ?? stamped.map { journal.timeWords($0) }
+            ?? (date == today ? journal.timeWords(now) : "12:00")
         return .object(
             JSONObject(entries: [
                 ("habit", o["habit"].map(json) ?? .null),
@@ -131,8 +146,14 @@ import Store
 
     struct When { var at: Date? }
 
-    /// A proposal's `date` and `time`; `at` nil is now. Nil for a date outside `days`, a bad time or a future one.
+    /// A proposal's `date` and `time`, or `at` in ms; `at` nil is now. Nil for a date outside `days`, a bad time or a
+    /// future one.
     static func when(_ input: WireValue, days: [DayKey], journal: JournalModel) -> When? {
+        if input["date"] == nil, let ms = input["at"]?.number {
+            let at = Date(timeIntervalSince1970: ms / 1000)
+            guard ms.isFinite, days.contains(journal.days.day(containing: at)), at <= journal.clock() else { return nil }
+            return When(at: at)
+        }
         guard let date = input["date"]?.string else { return When(at: nil) }
         guard let day = DayKey(parsing: date), days.contains(day) else { return nil }
         let time = input["time"]?.string ?? "12:00"

@@ -21,6 +21,12 @@ enum AllowanceRenders {
                 Consented { PrivacySettingsScreen() }
                     .modifier(Band(band: AllowanceBand(.spent, returnsAt: journal.clock().addingTimeInterval(4 * 3600))))
             },
+            RenderCase("allowance-settings-two-thirds") { _ in
+                Consented { PrivacySettingsScreen() }.modifier(Band(band: AllowanceBand(.plenty, share: "twoThirds")))
+            },
+            RenderCase("allowance-settings-a-third") { _ in
+                Consented { PrivacySettingsScreen() }.modifier(Band(band: AllowanceBand(.plenty, share: "oneThird")))
+            },
         ]
     }
 }
@@ -44,10 +50,7 @@ private struct SpentThread<Content: View>: View {
                     coach.allowance.band = AllowanceBand(.spent, returnsAt: returns)
                     let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
                     conversation.append(.coach, [CoachBlock(.gate(.spent(returns: returns, messageID: asked)))], answers: asked)
-                    if kept {
-                        AllowanceKeeper.of(conversation)
-                            .keep(asked, until: AllowanceKeeper.back(returns, now: journal.clock()))
-                    }
+                    if kept { conversation.keep(asked, until: Allowance.back(returns, now: journal.clock())) }
                 }
             }
     }

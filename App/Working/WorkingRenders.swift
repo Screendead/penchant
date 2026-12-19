@@ -17,6 +17,14 @@ enum WorkingRenders {
                         messageID: "", startedAt: journal.clock().addingTimeInterval(-14), stages: [.routing, .counting])
                 ) { Shell() }
             },
+            RenderCase("working-detail") { journal in
+                Threaded(
+                    [.person("what should I cook tonight?")],
+                    working: WorkingTurn(
+                        messageID: "", startedAt: journal.clock().addingTimeInterval(-9), stages: [.routing, .reading],
+                        details: [nil, "Reading the buying guide"])
+                ) { Shell() }
+            },
             RenderCase("working-prose") { journal in
                 Threaded(
                     [.person("I keep skipping leg day, help")],

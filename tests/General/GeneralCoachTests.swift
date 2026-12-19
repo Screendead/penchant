@@ -20,6 +20,15 @@ import XCTest
         }
     }
 
+    /// The server reads its own copy of `fixtures/coach/app-guide.json`, so the two must match byte for byte.
+    func testTheGuideExportIsTheSharedFixture() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let fixture = try Data(contentsOf: root.appending(path: "fixtures/coach/app-guide.json"))
+        let export = AppGuide.export(today: try XCTUnwrap(DayKey(year: 2026, month: 3, day: 1)))
+        XCTAssertEqual(export, fixture, String(decoding: export, as: UTF8.self))
+    }
+
     func testLookUpReadsNothingOutsideTheConsent() async {
         let journal = await PreviewJournal.model()
         let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())

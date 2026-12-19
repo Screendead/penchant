@@ -229,10 +229,13 @@ public struct AllowanceBand: Codable, Equatable, Sendable {
     public var level: Level
     /// When a spent allowance returns, milliseconds since 1970.
     public var returnsAt: Int64?
+    /// The finer band for words: plenty, twoThirds, oneThird, low or spent. Nil from a server that predates it.
+    public var share: String?
 
-    public init(_ level: Level, returnsAt: Date? = nil) {
+    public init(_ level: Level, returnsAt: Date? = nil, share: String? = nil) {
         self.level = level
         self.returnsAt = returnsAt.map { Int64($0.timeIntervalSince1970 * 1000) }
+        self.share = share
     }
 
     public static let plenty = AllowanceBand(.plenty)
