@@ -18,7 +18,7 @@ struct BlockView: View {
         case .receipt(let words, let undo, let refused):
             receipt(words, undo: undo, refused: refused)
         case .review(let heard, let items):
-            ReviewCard(heard: heard, items: items) { rows in Task { await save(rows) } }
+            ReviewCard(heard: heard, items: items) { rows in Task { await conversation.saveReview(block, rows) } }
         case .confirm(let proposal):
             CoachCard {
                 Text(proposal.line).type(TypeScale.rowTitle)
@@ -83,10 +83,14 @@ struct BlockView: View {
         if refused {
             Text(words).type(TypeScale.bodyL, .muted)
         } else {
+            let canUndo = conversation.canUndo(block)
             CoachCard {
                 split(words)
-                if undo != nil {
-                    Pill("Undo", filled: false) { Task { await conversation.undo(block) } }
+                if canUndo || block.change != nil {
+                    AdaptiveRow(spacing: Space.l) {
+                        if canUndo { Pill("Undo", filled: false) { Task { await conversation.undo(block) } } }
+                        if let change = block.change { QuietButton("Change") { conversation.open(change) } }
+                    }
                 }
             }
         }
@@ -100,7 +104,6 @@ struct BlockView: View {
                 Pill("Start", filled: true) { conversation.open(.flow(.checkIn(promptID: promptID))) }
             } else {
                 Text("This check-in has closed").type(TypeScale.rowTitle)
-                Text("You can still log a mood.").type(TypeScale.bodyL, .muted)
                 Pill("Log a mood", filled: false) { conversation.open(.flow(.mood(entryID: nil))) }
             }
         }
@@ -111,25 +114,6 @@ struct BlockView: View {
         let lines = words.split(separator: "\n", maxSplits: 1).map(String.init)
         Text(lines.first ?? "").type(TypeScale.rowTitle)
         if lines.count > 1 { Text(lines[1]).type(TypeScale.bodyL, .muted) }
-    }
-
-    /// "Save ticked": each ticked row through its action, then one receipt in the card's place.
-    private func save(_ rows: [ReviewItem]) async {
-        var saved: [String] = []
-        for row in rows where row.ticked {
-            let receipt: ActionReceipt?
-            switch row.kind {
-            case .entry(let input): receipt = await journal.run(EntryLog.self, input, via: .coach)
-            case .mood(let input): receipt = await journal.run(MoodNew.self, input, via: .coach)
-            case .urge(let input): receipt = await journal.run(UrgeLog.self, input, via: .coach)
-            case .weight(let input): receipt = await journal.run(WeightLog.self, input, via: .coach)
-            case .note(let input): receipt = await journal.run(DayNoteSet.self, input, via: .coach)
-            case .unread: receipt = nil
-            }
-            if receipt?.outcome == .applied { saved.append(row.line) }
-        }
-        let words = saved.isEmpty ? "Nothing saved." : "Saved\n" + saved.joined(separator: ", ")
-        conversation.replace(block.id, with: .receipt(words: words, undo: nil, refused: saved.isEmpty))
     }
 }
 
