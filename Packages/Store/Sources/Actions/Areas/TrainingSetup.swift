@@ -2,6 +2,371 @@ import Foundation
 import Store
 
 extension ActionArea {
-    /// `training.setProfile`, `training.setLoads`, `training.setStartWeek`, `coach.setRunsPlan`: `trainingProfiles/{uid}`.
-    static var training: ActionArea { ActionArea() }
+    /// `training.setProfile`, `training.setLoads`, `coach.setRunsPlan`, `intake.answer`, `intake.markStale`.
+    static var training: ActionArea {
+        ActionArea(
+            actions: [
+                TrainingSetProfile.self, TrainingSetLoads.self, CoachSetRunsPlan.self, IntakeAnswerSave.self,
+                IntakeMarkStale.self,
+            ],
+            what: [
+                (TrainingSetProfile.id, "A change to your training"), (TrainingSetLoads.id, "A change to your weights"),
+                (CoachSetRunsPlan.id, "A change to who runs your plan"), (IntakeAnswerSave.id, "An answer"),
+                (IntakeMarkStale.id, "A question to ask again"),
+            ])
+    }
+}
+
+/// `training.setProfile`: makes `trainingProfiles/{uid}` or changes its schedule, kit and cardio. Only the frozen
+/// app's keys and enum values are written: its rewrite drops anything else.
+public enum TrainingSetProfile: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        /// 1 (Monday) to 7.
+        public var weekdays: [Int64]?
+        public var trainAtMinute: Int64?
+        /// `Equipment` raw values; replaces the stored list.
+        public var equipment: [String]?
+        /// A `CardioActivity` raw value.
+        public var cardio: String?
+        /// Needed to make the profile: every build's reader refuses one without it.
+        public var birthYear: Int64?
+        /// Only when making the profile; afterwards `training.setStartWeek` moves it.
+        public var startWeek: Int64?
+        public init(
+            weekdays: [Int64]? = nil, trainAtMinute: Int64? = nil, equipment: [Equipment]? = nil,
+            cardio: CardioActivity? = nil, birthYear: Int64? = nil, startWeek: Int64? = nil
+        ) {
+            self.weekdays = weekdays
+            self.trainAtMinute = trainAtMinute
+            self.equipment = equipment?.map(\.rawValue)
+            self.cardio = cardio?.rawValue
+            self.birthYear = birthYear
+            self.startWeek = startWeek
+        }
+    }
+
+    public static let id = ActionID("training.setProfile")
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("training.setup"), .route("training.settings"), .coach]
+    public static let schema = Schema.object(
+        properties: [
+            ("weekdays", .array(items: .integer(minimum: 1, maximum: 7, refusal: .shape), maxItems: 7)),
+            ("trainAtMinute", .integer(minimum: 0, maximum: 24 * 60 - 1, refusal: .shape)),
+            ("equipment", .array(items: .string(values: Equipment.allCases.map(\.rawValue)), maxItems: 6)),
+            ("cardio", .string(values: CardioActivity.allCases.map(\.rawValue))),
+            ("birthYear", .integer(minimum: 1900, maximum: 2100, refusal: .amount)),
+            ("startWeek", .integer(minimum: 1, maximum: TrainingProfile.programmeWeeks, refusal: .shape)),
+        ], required: [])
+    public static let codes: [RefusalCode] = [.shape, .amount, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        if i.weekdays?.isEmpty == true { return [.shape] }
+        if let old = try await journal.record(.trainingProfiles, id: ctx.person) { return old.locked ? [.locked] : [] }
+        let year = Int64(ctx.calendar.component(.year, from: ctx.now))
+        guard let born = i.birthYear, born <= year - 10, born >= year - 110 else { return [.amount] }
+        return []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        let ref = RecordRef(.trainingProfiles, ctx.person)
+        if let old = try await journal.record(.trainingProfiles, id: ctx.person) {
+            guard let stored = old.opened, var p = TrainingProfile.read(stored, zone: ctx.timeZone) else {
+                throw WriteRefusal.badShape
+            }
+            if let w = i.weekdays { p.weekdays = Array(Set(w)).sorted() }
+            if let t = i.trainAtMinute { p.trainAtMinute = t }
+            if let e = i.equipment { p.equipment = Equipment.allCases.filter { e.contains($0.rawValue) } }
+            if let c = i.cardio.flatMap(CardioActivity.init(rawValue:)) { p.cardio = c }
+            if let b = i.birthYear { p.birthYear = b }
+            let write = try Writes.updateRecord(.trainingProfiles, id: ctx.person, content: content(p), sealer: sealer)
+            return Change(writes: [write], refs: [ref], undo: [.restoreRecord(old, exists: true)])
+        }
+        var c = JSONObject([
+            "startedOn": .string(ctx.today.text), "screenedAt": .int(RecordRules.ms(ctx.now)),
+            "birthYear": .int(i.birthYear ?? 0), "trainAtMinute": .int(i.trainAtMinute ?? 18 * 60),
+            "weekdays": .array((i.weekdays.map { Array(Set($0)).sorted() } ?? [1, 3, 5]).map(JSONValue.int)),
+            "equipment": .array((i.equipment ?? []).map(JSONValue.string)),
+            "cardio": .string(i.cardio ?? CardioActivity.walking.rawValue), "notify": .bool(true),
+        ])
+        if let w = i.startWeek { c["startWeek"] = .int(w) }
+        guard let p = TrainingProfile.read(c, zone: ctx.timeZone) else { throw WriteRefusal.badShape }
+        let write = try Writes.createRecord(
+            .trainingProfiles, id: ctx.person, ownerID: ctx.person, createdAt: ctx.now, content: p.json, sealer: sealer)
+        return Change(writes: [write], refs: [ref], undo: [.deleteRecord(ref)])
+    }
+
+    /// The profile's keys, with any key this build does not know kept as stored.
+    static func content(_ p: TrainingProfile) -> JSONObject {
+        var o = p.json
+        for (k, v) in p.rest where o[k] == nil { o[k] = v }
+        return o
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        try await journal.record(.trainingProfiles, id: ctx.person) == nil ? "Training set up." : "Training changed."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .shape: "That isn't a schedule, kit or activity training can use."
+        case .amount: "Say the year you were born."
+        case .locked: "Your training can't be opened on this phone yet."
+        default: nil
+        }
+    }
+}
+
+/// `training.setLoads`: the dumbbells and kettlebells the person owns, as `kit` on the profile in the frozen app's
+/// rack shape (`lib/train/loads.dart`). A set of weights is a `list` rack; a rack not named is kept as stored.
+public enum TrainingSetLoads: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        /// Kilograms; nil leaves the rack as stored, empty removes it.
+        public var dumbbells: [Double]?
+        public var kettlebells: [Double]?
+        /// Dumbbells owned in pairs.
+        public var pairs: Bool?
+        public init(dumbbells: [Double]? = nil, kettlebells: [Double]? = nil, pairs: Bool? = nil) {
+            self.dumbbells = dumbbells
+            self.kettlebells = kettlebells
+            self.pairs = pairs
+        }
+    }
+
+    /// `maxRackKg` and `maxListWeights` in `lib/train/loads.dart`.
+    static let maxKg = 200.0
+    static let maxWeights = 40
+    static let weights = Schema.array(
+        items: .number(exclusiveMinimum: 0, maximum: maxKg, refusal: .amount), maxItems: maxWeights, refusal: .amount)
+
+    public static let id = ActionID("training.setLoads")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .coach]
+    public static let schema = Schema.object(
+        properties: [("dumbbells", weights), ("kettlebells", weights), ("pairs", .boolean)], required: [])
+    public static let codes: [RefusalCode] = [.shape, .amount, .gone, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard let old = try await journal.record(.trainingProfiles, id: ctx.person) else { return [.gone] }
+        return old.locked ? [.locked] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let old = try await journal.record(.trainingProfiles, id: ctx.person), let stored = old.opened,
+            var p = TrainingProfile.read(stored, zone: ctx.timeZone)
+        else { throw WriteRefusal.badShape }
+        var kit = p.kit ?? JSONObject()
+        if let db = i.dumbbells { kit["db"] = rack(db, count: i.pairs == true ? 2 : 1) }
+        if let kb = i.kettlebells { kit["kb"] = rack(kb, count: 1) }
+        p.kit = kit.isEmpty ? nil : kit
+        let write = try Writes.updateRecord(
+            .trainingProfiles, id: ctx.person, content: TrainingSetProfile.content(p), sealer: sealer)
+        return Change(
+            writes: [write], refs: [RecordRef(.trainingProfiles, ctx.person)], undo: [.restoreRecord(old, exists: true)])
+    }
+
+    /// `ListRack.toJson`: weights to the hundredth, ascending, each once; nil for none.
+    static func rack(_ kg: [Double], count: Int64) -> JSONValue? {
+        let centi = Set(kg.map { Int64(($0 * 100).rounded()) }.filter { $0 > 0 }).sorted()
+        guard !centi.isEmpty else { return nil }
+        return .object(
+            JSONObject([
+                "t": .string("list"), "n": .int(count), "w": .array(centi.map { .double(Double($0) / 100) }),
+            ]))
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        "Weights saved."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .shape: "That isn't a set of weights."
+        case .amount: "Each weight is above 0 and at most 200 kg, up to 40 of them."
+        case .gone: "Set up training first."
+        case .locked: "Your training can't be opened on this phone yet."
+        default: nil
+        }
+    }
+}
+
+/// Reads the coach state, changes it as JSON so keys this build does not know survive, and writes it only over the
+/// `rev` it read.
+enum CoachStateEdit {
+    static func write(
+        _ edit: (inout JSONObject) -> Void, action: ActionID, in journal: Journal, ctx: ActionContext, sealer: Sealer
+    ) async throws {
+        let copy = try await journal.coachState()
+        var doc = copy.flatMap { (try? JSON.decode($0.plaintext))?.object } ?? JSONObject()
+        edit(&doc)
+        let plaintext = try CoachState.rewrite(JSON.encode(doc))
+        let write = try Writes.coachState(
+            uid: ctx.person, plaintext: plaintext, rev: (copy?.rev ?? 0) + 1, createdAt: ctx.now, sealer: sealer)
+        try await journal.applyCoachState(write, basedOn: copy?.rev, action: action.rawValue)
+    }
+
+    static func object(_ v: JSONValue?) -> JSONObject { v?.object ?? JSONObject() }
+
+    static let intakeID = Schema.string(
+        minUTF16: 3, maxUTF16: 40, pattern: "^(?:[a-z]+\\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4})$")
+}
+
+/// `coach.setRunsPlan`: "Let the coach run my plan", `runsPlan` in the coach state.
+public enum CoachSetRunsPlan: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var on: Bool
+        public init(on: Bool) { self.on = on }
+    }
+
+    public static let id = ActionID("coach.setRunsPlan")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .need("coachRunsPlan")]
+    public static let schema = Schema.object(properties: [("on", .boolean)], required: ["on"])
+    public static let codes: [RefusalCode] = [.shape]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] { [] }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        try await CoachStateEdit.write({ $0["runsPlan"] = .bool(i.on) }, action: id, in: journal, ctx: ctx, sealer: sealer)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        i.on ? "The coach runs your plan." : "Your plan runs from the table."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { code == .shape ? "That isn't on or off." : nil }
+}
+
+/// `intake.answer`: one answer under a question id, in `coachState.intake.answers`. A changed answer keeps the one
+/// it replaces in `history`, at most 6, as the frozen reader keeps them.
+public enum IntakeAnswerSave: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var id: String
+        public var text: String?
+        public var choices: [String]?
+        public var number: Double?
+        public var yes: Bool?
+        public var skipped: Bool?
+        public init(
+            id: String, text: String? = nil, choices: [String]? = nil, number: Double? = nil, yes: Bool? = nil,
+            skipped: Bool? = nil
+        ) {
+            self.id = id
+            self.text = text
+            self.choices = choices
+            self.number = number
+            self.yes = yes
+            self.skipped = skipped
+        }
+    }
+
+    public static let id = ActionID("intake.answer")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [
+        .route("training.about"), .route("training.setup"), .need("anythingChanged"), .coach,
+    ]
+    public static let schema = Schema.object(
+        properties: [
+            ("id", CoachStateEdit.intakeID), ("text", .string(minUTF16: 1, maxUTF16: 1000)),
+            ("choices", .array(items: .string(minUTF16: 1, maxUTF16: 60), maxItems: 8)),
+            ("number", .number(maximum: 100_000, refusal: .amount)), ("yes", .boolean), ("skipped", .boolean),
+        ], required: ["id"])
+    public static let codes: [RefusalCode] = [.shape, .amount]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        if i.choices?.isEmpty == true { return [.shape] }
+        if let n = i.number, !n.isFinite || n < -100_000 { return [.amount] }
+        let given = [i.text != nil, i.choices != nil, i.number != nil, i.yes != nil].filter { $0 }.count
+        return given == (i.skipped == true ? 0 : 1) ? [] : [.shape]
+    }
+
+    static func answer(_ i: Input, at: Int64) -> JSONValue {
+        var o = JSONObject(["at": .int(at)])
+        if i.skipped == true { o["skipped"] = .bool(true) }
+        if let t = i.text { o["text"] = .string(t) }
+        if let c = i.choices { o["choices"] = .array(c.map(JSONValue.string)) }
+        if let n = i.number { o["number"] = n.rounded() == n ? .int(Int64(n)) : .double(n) }
+        if let y = i.yes { o["yes"] = .bool(y) }
+        return .object(o)
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        try await CoachStateEdit.write(
+            { doc in
+                var intake = CoachStateEdit.object(doc["intake"])
+                var answers = CoachStateEdit.object(intake["answers"])
+                if let previous = answers[i.id], i.skipped != true {
+                    var history = CoachStateEdit.object(intake["history"])
+                    history[i.id] = .array(Array(((history[i.id]?.array ?? []) + [previous]).suffix(6)))
+                    intake["history"] = .object(history)
+                }
+                answers[i.id] = answer(i, at: RecordRules.ms(ctx.now))
+                intake["answers"] = .object(answers)
+                if var stale = intake["stale"]?.object {
+                    stale[i.id] = nil
+                    intake["stale"] = .object(stale)
+                }
+                doc["intake"] = .object(intake)
+            }, action: id, in: journal, ctx: ctx, sealer: sealer)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        i.skipped == true ? "Skipped." : "Saved."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .shape: "That answer doesn't fit the question."
+        case .amount: "That number is out of range."
+        default: nil
+        }
+    }
+}
+
+/// `intake.markStale`: questions to ask again, which the "Anything changed?" Need opens.
+public enum IntakeMarkStale: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var ids: [String]
+        public init(ids: [String]) { self.ids = ids }
+    }
+
+    public static let id = ActionID("intake.markStale")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.coach]
+    public static let schema = Schema.object(
+        properties: [("ids", .array(items: CoachStateEdit.intakeID, maxItems: 40))], required: ["ids"])
+    public static let codes: [RefusalCode] = [.shape]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        i.ids.isEmpty ? [.shape] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        try await CoachStateEdit.write(
+            { doc in
+                var intake = CoachStateEdit.object(doc["intake"])
+                var stale = CoachStateEdit.object(intake["stale"])
+                for id in i.ids { stale[id] = .int(RecordRules.ms(ctx.now)) }
+                intake["stale"] = .object(stale)
+                doc["intake"] = .object(intake)
+            }, action: id, in: journal, ctx: ctx, sealer: sealer)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        i.ids.count == 1 ? "One question to ask again." : "\(i.ids.count) questions to ask again."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { code == .shape ? "Those aren't questions I know." : nil }
 }
