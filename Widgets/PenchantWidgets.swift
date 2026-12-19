@@ -27,8 +27,9 @@ struct SurfaceEntry: TimelineEntry {
     static let placeholder = SurfaceEntry(date: SurfacePreview.now, snapshot: SurfacePreview.snapshot, state: SurfacePreview.state())
 }
 
-/// Entries at now, at the end of the Undo and "What was going on?" windows, and at the next local midnight. The
-/// app reloads every timeline when it writes the snapshot.
+/// Entries at now, at the end of the Undo and "What was going on?" windows, when the check-in opens and closes, and
+/// at the next local midnight. The app reloads every timeline when it writes the snapshot, but a check-in comes due
+/// while the app is not running, so its edges need entries of their own.
 struct SurfaceProvider: TimelineProvider {
     func placeholder(in context: Context) -> SurfaceEntry { .placeholder }
 
@@ -40,10 +41,15 @@ struct SurfaceProvider: TimelineProvider {
         let files = SurfaceFiles.appGroup
         let now = Date()
         var dates = [now]
-        if let last = files.state()?.lastLog {
+        let state = files.state()
+        if let last = state?.lastLog {
             let at = Date(timeIntervalSince1970: last.at)
             dates += [at.addingTimeInterval(LastLog.undoSeconds), at.addingTimeInterval(LastLog.noteSeconds)].filter { $0 > now }
         }
+        if let checkIn = state?.checkIn {
+            dates += [checkIn.promptedAt, checkIn.closesAt].map { Date(timeIntervalSince1970: $0) }.filter { $0 > now }
+        }
+        dates.sort()
         let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86400))
         completion(Timeline(entries: dates.map { .now(files, at: $0) }, policy: .after(midnight)))
     }
