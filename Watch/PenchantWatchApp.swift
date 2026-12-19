@@ -1,24 +1,30 @@
 import Kit
 import SwiftUI
 import WatchConnectivity
+import WatchKit
 import Wire
 
 @main
 struct PenchantWatchApp: App {
+    @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
     @State private var model: WatchModel
+    @State private var train: WatchTrainModel
 
     init() {
         Fonts.register(in: .main)
         let saved = WatchFiles.load()
         let model = WatchModel(context: saved.context, extras: saved.extras, sender: WatchSession.shared)
         _model = State(initialValue: model)
+        let train = WatchTrainModel()
+        _train = State(initialValue: train)
+        WatchWorkout.shared.attach(train)
         WatchSession.shared.start(into: model)
     }
 
     var body: some Scene {
         WindowGroup {
             ScrollViewReader { proxy in
-                WatchRoot().environment(model)
+                WatchRoot().environment(model).environment(train)
                     .onOpenURL { url in model.focus = Self.habitID(url) }
                     .onChange(of: model.focus, initial: true) { _, id in
                         guard let id else { return }

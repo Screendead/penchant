@@ -34,6 +34,9 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
         // Queued transfers arrive right after activation, so activate before anyone asks for a stream.
         session?.delegate = self
         session?.activate()
+        NotificationCenter.default.addObserver(forName: LiveMirror.trainChanged, object: nil, queue: nil) { [weak self] _ in
+            self?.send()
+        }
     }
 
     func status() async -> WatchStatus {
@@ -56,9 +59,14 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
     func requests() -> AsyncStream<ActionRequest> { requestStream }
     func checkInAnswers() -> AsyncStream<WatchCheckInAnswer> { answerStream }
 
-    /// The application context: `context` under its version 1 key, the extras under keys an older Watch ignores.
-    static func dictionary(_ context: WatchContext, _ extras: WatchExtras) -> [String: Any] {
-        context.dictionary.merging(extras.dictionary) { kept, _ in kept }
+    /// The application context: `context` under its version 1 key, the extras under keys an older Watch ignores, and
+    /// today's sessions under `train` only while signed in and for the context's day.
+    static func dictionary(_ context: WatchContext, _ extras: WatchExtras, train: TrainToday? = nil) -> [String: Any] {
+        var dictionary = context.dictionary.merging(extras.dictionary) { kept, _ in kept }
+        if let train, context.uid != nil, train.day == context.day, !train.sessions.isEmpty {
+            dictionary[TrainToday.key] = train.data
+        }
+        return dictionary
     }
 
     /// The request a valid message from `uid`'s Watch makes, or nil for another account's.
@@ -74,7 +82,8 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
             let wanted = lock.withLock({ wanted })
         else { return }
         do {
-            try session.updateApplicationContext(Self.dictionary(wanted.context, wanted.extras))
+            try session.updateApplicationContext(
+                Self.dictionary(wanted.context, wanted.extras, train: LiveMirror.published))
         } catch {
             // The habits must reach the Watch even if the new keys are refused.
             try? session.updateApplicationContext(wanted.context.dictionary)
@@ -154,8 +163,25 @@ extension PhoneWatchLink: WCSessionDelegate {
     func sessionWatchStateDidChange(_ session: WCSession) { send() }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        if let data = userInfo[LiveMessage.endedKey] as? Data {
+            Task { @MainActor in LiveMirror.shared.ended(data) }
+            return
+        }
+        if let data = userInfo[LiveMessage.failedKey] as? Data {
+            Task { @MainActor in LiveMirror.shared.failed(data) }
+            return
+        }
         guard let message = WatchMessage(dictionary: userInfo) else { return }
         accept(message)
+    }
+
+    /// The workout's second road, sent with no reply: marks, the Watch's state with no mirror, a failed start.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        if let data = message[LiveMessage.failedKey] as? Data {
+            Task { @MainActor in LiveMirror.shared.failed(data) }
+        } else if let data = (message[LiveMessage.markKey] ?? message[LiveMessage.stateKey]) as? Data {
+            Task { @MainActor in LiveMirror.shared.marked(data) }
+        }
     }
 
     func session(

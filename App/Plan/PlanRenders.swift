@@ -5,6 +5,12 @@ enum PlanRenders {
         [
             RenderCase("training-place", seed: .switchBuild) { _ in Placed(.training) { Shell() } },
             RenderCase("training-plan", seed: .switchBuild) { _ in PlanScreen() },
+            RenderCase("training-today", seed: .switchBuild) { _ in Placed(.today) { Shell() } },
+            RenderCase("training-need", seed: .switchBuild) { journal in
+                if let need = journal.needs.needs.first(where: { $0.kind == .todaysSession }) {
+                    TodaysSessionPage(need: need, done: {})
+                }
+            },
         ]
     }
 }

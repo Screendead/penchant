@@ -65,12 +65,16 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case archived
     case tooManyTags = "too_many_tags"
     case long
+    /// A set's figures out of what a session log keeps, or a log grown past its sealed size.
+    case fits
     case changed
     case expired
     case hasEntries = "has_entries"
     /// A check-in answered after its window.
     case closed
     case unknownWord = "unknown_word"
+    /// A saved food that a habit's usual names.
+    case inUse = "in_use"
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
