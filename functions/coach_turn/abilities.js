@@ -206,7 +206,7 @@ const ROUTER_SYSTEM = [
   DATA_RULE,
 ].join('\n');
 
-const ROUTER = { model: HAIKU, effort: 'low', maxTokens: 800, system: ROUTER_SYSTEM, schema: ROUTER_SCHEMA };
+const ROUTER = { model: HAIKU, effort: 'low', maxTokens: 800, system: [ROUTER_SYSTEM], schema: ROUTER_SCHEMA };
 
 // The specialists coachTurn holds. rounds: phone tool rounds allowed after round 0.
 const SPECIALISTS = {

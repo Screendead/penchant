@@ -115,7 +115,7 @@ function validRequest(d) {
   if (d.round > 0 && (d.ability === null || d.carry === null || toolResults.length === 0)) return null;
   if (d.round === 0 && (d.carry !== null || toolResults.length > 0)) return null;
   if (d.trigger === 'habitNames' && d.ability !== null && d.ability !== 'names') return null;
-  if (d.ability === 'names' && !validHabitPart(d.parts)) return null;
+  if ((d.ability === 'names' || d.trigger === 'habitNames') && !validHabitPart(d.parts)) return null;
   if (d.ability === null && d.trigger !== 'habitNames' && (d.text == null || d.text.trim() === '')) return null;
   return {
     v: 1,

@@ -29,8 +29,8 @@ const textOf = (content) =>
 // Plain words only: no markdown, no links; 1500 characters, cut at a sentence.
 function plainText(s) {
   let t = String(s)
-    .replace(/https?:\/\/\S+|www\.\S+/gi, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+|www\.\S+/gi, '')
     .replace(/[*_`#>]+/g, '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
