@@ -6,29 +6,40 @@ import SwiftUI
 
 struct ConsentFlow: View {
     @Environment(CoachCenter.self) private var coach
+    @Environment(ConversationModel.self) private var conversation
     @Environment(Navigator.self) private var navigator
-    @State private var choosing = false
-    @State private var areas = Set(CoachArea.allCases)
+    @State private var choosing: Bool
+    @State private var areas: Set<CoachArea>?
+    @State private var open: CoachArea?
 
-    /// `choosing`: opens on the areas page, for renders.
-    init(choosing: Bool = false) { _choosing = State(initialValue: choosing) }
+    /// `choosing`: opens on the areas page, with `open` expanded; for renders.
+    init(choosing: Bool = false, open: CoachArea? = nil) {
+        _choosing = State(initialValue: choosing)
+        _open = State(initialValue: open)
+    }
 
     var body: some View {
         if choosing {
+            let picked = areas ?? coach.consent.record?.areas ?? Set(CoachArea.allCases)
             FlowPage(
                 "Choose what", page: 1, of: 2, back: { choosing = false }, leave: FlowAction("Close") { navigator.endFlow() },
-                primary: FlowAction("Save") {
-                    coach.consent.save(areas)
-                    navigator.endFlow()
-                }
+                primary: FlowAction("Save", enabled: !picked.isEmpty) { finish(picked) }
             ) {
                 VStack(spacing: 0) {
                     ForEach(CoachArea.allCases, id: \.self) { area in
                         SwitchRow(
-                            ConsentWords.row(area),
+                            ConsentWords.row(area), value: open == area ? ConsentWords.example(area) : nil,
                             on: Binding(
-                                get: { areas.contains(area) },
-                                set: { on in if on { areas.insert(area) } else { areas.remove(area) } }))
+                                get: { picked.contains(area) },
+                                set: { on in
+                                    var next = picked
+                                    if on { next.insert(area) } else { next.remove(area) }
+                                    areas = next
+                                })
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture { open = open == area ? nil : area }
+                        .accessibilityHint(ConsentWords.example(area))
                     }
                 }
             }
@@ -42,11 +53,28 @@ struct ConsentFlow: View {
                     coach.consent.notNow()
                     navigator.endFlow()
                 },
-                primary: FlowAction("Enable") {
-                    coach.consent.enable()
-                    navigator.endFlow()
-                },
+                primary: FlowAction("Enable") { finish(Set(CoachArea.allCases)) },
                 secondary: FlowAction("Choose what") { choosing = true })
         }
+    }
+
+    /// Stores the consent, closes the flow, and sends again the message whose reply asked for it.
+    private func finish(_ areas: Set<CoachArea>) {
+        let asked = coach.consent.given ? nil : conversation.askedForConsent
+        coach.consent.save(areas)
+        navigator.endFlow()
+        guard let asked else { return }
+        Task { await conversation.askClaude(asked, trigger: .retry) }
+    }
+}
+
+extension ConversationModel {
+    /// The person's message answered by a consent card, while that card is still the newest message. Once the
+    /// person has said anything else, a consent given later sends nothing on its own.
+    var askedForConsent: String? {
+        guard let last = messages.last, last.from == .coach, let asked = last.answers,
+            last.blocks.contains(where: { $0.kind == .consent })
+        else { return nil }
+        return asked
     }
 }
