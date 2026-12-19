@@ -53,6 +53,7 @@ struct InputBar: View {
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
             .overlay(shape.strokeBorder(listening ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
+            .accessibilityIdentifier("coach.input")
     }
 
     private func round(_ symbol: String, says: String, filled: Bool, action: @escaping () -> Void) -> some View {

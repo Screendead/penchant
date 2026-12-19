@@ -416,6 +416,8 @@ struct MoodWheel: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
+        // Every segment's frame is the whole wheel, whose centre is the empty hub.
+        .accessibilityActivationPoint(UnitPoint(x: at.x / Self.box, y: at.y / Self.box))
     }
 }
 
