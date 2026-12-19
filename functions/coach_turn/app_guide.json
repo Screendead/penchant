@@ -21,6 +21,17 @@
     },
     {
       "asks" : [
+        "food page",
+        "food place",
+        "my food",
+        "protein today"
+      ],
+      "body" : "Today's meals and protein, Log a meal, the day, saved foods and goals. Put Food in the bar from Settings, then What you track.",
+      "route" : "food",
+      "title" : "Food"
+    },
+    {
+      "asks" : [
         "habit page",
         "a habit",
         "habit history"
@@ -125,6 +136,45 @@
       "body" : "The version and build.",
       "route" : "settings.about",
       "title" : "About"
+    },
+    {
+      "asks" : [
+        "saved foods",
+        "my foods",
+        "save a food",
+        "add a food",
+        "change a food",
+        "delete a food"
+      ],
+      "body" : "Food, then Saved foods. Add a food by hand or from a label; tap one to change its figures or delete it.",
+      "route" : "foods",
+      "title" : "Saved foods"
+    },
+    {
+      "asks" : [
+        "protein aim",
+        "protein goal",
+        "nutrition goals",
+        "food goals",
+        "meal guide",
+        "how much protein"
+      ],
+      "body" : "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
+      "route" : "food.goals",
+      "title" : "Food goals"
+    },
+    {
+      "asks" : [
+        "day's food",
+        "what i ate today",
+        "calories today",
+        "energy today",
+        "nutrients",
+        "vitamins"
+      ],
+      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient with how much of it is known.",
+      "route" : "food.day",
+      "title" : "The day's food"
     },
     {
       "asks" : [

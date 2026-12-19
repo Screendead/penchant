@@ -162,13 +162,14 @@ enum AppGuide {
             GuideEntry(
                 title: "Coach", asks: ["coach", "chat"],
                 body: "Type or say what you had, ask a count, or change a setting.", target: .place(.coach)),
-        ]
+        ] + SwitchGuide.places()
     }
 
     @MainActor static var entries: [GuideEntry] { entries(today: DayModel(timeZone: .current).day(containing: Date())) }
 
     @MainActor static func entries(today: DayKey) -> [GuideEntry] {
-        var out = places() + routes.compactMap { entry($0) } + flows(today: today).compactMap { entry($0) }
+        var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) }
+            + flows(today: today).compactMap { entry($0) }
         let titles = Set(out.map(\.title))
         out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
         return out
@@ -184,6 +185,7 @@ enum AppGuide {
         "log.whatWasGoingOn": "Log something", "log.workout": "Log a workout", "mood.edit": "Log a mood",
         "settings.habits": "Add a habit", "settings.habits.add": "Add a habit", "today.habitRow": "Today",
         "undoBar": "Log something", "urge.row": "Log an urge",
+        "foods": "Saved foods", "food.day": "The day's food", "log.meal": "Log a meal",
     ]
 
     /// Catalogue route ids with no guide entry; the coverage test expects none.
@@ -301,7 +303,8 @@ enum AppGuide {
         let candidates: [BlockTarget] =
             [.place(.today), .place(.coach), .place(.training), .place(.food), .flow(.log(day: today)), .flow(.consent),
                 .flow(.tagTidy)] + SwitchGuide.flows(today: today).map { .flow($0) }
-            + routes.filter { if case .habit = $0 { false } else { true } }.map { .route($0) }
+            + (routes + SwitchGuide.dayRoutes(today: today)).filter { if case .habit = $0 { false } else { true } }
+                .map { .route($0) }
         return candidates.first { wireRoute($0) == name }
     }
 }
