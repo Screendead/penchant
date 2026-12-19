@@ -34,7 +34,7 @@ struct ConversationScreen: View {
                         if !journal.walkThrough.isEmpty { NeedsCard() }
                         if conversation.messages.isEmpty {
                             Spacer(minLength: Space.xl)
-                            TryList()
+                            TryList().transition(.identity)
                         } else {
                             ForEach(conversation.messages) { message in
                                 MessageView(message: message)

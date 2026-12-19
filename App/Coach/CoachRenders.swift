@@ -112,7 +112,11 @@ private struct Seeded<Content: View>: View {
     var body: some View {
         content.onAppear {
             guard conversation.messages.isEmpty else { return }
-            for line in lines { conversation.append(line.from, line.blocks, spoken: line.spoken) }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                for line in lines { conversation.append(line.from, line.blocks, spoken: line.spoken) }
+            }
         }
     }
 }
