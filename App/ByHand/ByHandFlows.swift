@@ -3,29 +3,67 @@ import Kit
 import Store
 import SwiftUI
 
-/// A note about one day (`DayNoteSet`; empty text clears it). An existing note opens for editing.
+/// A note about one day (`DayNoteSet`; empty text clears it), with its tags on a second page. The day's note, if
+/// there is one, opens for editing: a day has one note.
 struct DayNoteFlow: View {
+    enum Step: Hashable { case text, tags }
+
+    static let maxTags = 10
+    static let starters = ["Work", "Stress", "Tired", "With friends", "Out", "Slept badly", "Unwell", "Travel"]
+
     let day: DayKey
 
+    @State private var step: Step
     @State private var text = ""
-    @State private var saved: String?
+    @State private var tags: [String] = []
+    @State private var newTag = ""
+    /// Set once the day's note (or its absence) has filled the page; later updates never overwrite typing.
+    @State private var seeded = false
     @State private var saving = false
     @FocusState private var focused: Bool
+    @FocusState private var tagFocused: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
+    /// `start` opens on the tags page, for renders.
+    init(day: DayKey, start: Step = .text) {
+        self.day = day
+        _step = State(initialValue: start)
+    }
+
+    private var note: DayNote? { journal.dayNote(on: day) }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var left: Int { DayNoteSet.maxLength - text.utf16.count }
+    private var changed: Bool { trimmed != (note?.text ?? "") || tags != (note?.triggers ?? []) }
+    private var canSave: Bool { !saving && !trimmed.isEmpty && changed && left >= 0 && note?.locked != true }
+    private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
+    private var save: FlowAction { FlowAction("Save note", enabled: canSave) { Task { await write(trimmed) } } }
 
     var body: some View {
+        ZStack {
+            switch step {
+            case .text: textPage.transition(look.transition(.move(edge: .leading)))
+            case .tags: tagsPage.transition(look.transition(.move(edge: .trailing)))
+            }
+        }
+        .changes(on: step)
+        .onChange(of: note, initial: true) { _, note in seed(note) }
+        .task {
+            // The stream may not have delivered the day's note yet; an empty page after a moment is a new note.
+            try? await Task.sleep(for: .milliseconds(400))
+            if !seeded {
+                seeded = true
+                if step == .text { focused = true }
+            }
+        }
+    }
+
+    private var textPage: some View {
         FlowPage(
-            title, leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction(
-                "Save note", enabled: !saving && !trimmed.isEmpty && trimmed != saved && left >= 0
-            ) { Task { await save(trimmed) } },
-            secondary: saved == nil
-                ? nil : FlowAction("Delete note", enabled: !saving, ink: .danger) { Task { await save("") } }
+            title, page: 0, of: 2, leave: leave, primary: save,
+            secondary: note == nil
+                ? nil : FlowAction("Delete note", enabled: !saving, ink: .danger) { Task { await write("") } }
         ) {
             VStack(alignment: .trailing, spacing: Space.s) {
                 let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
@@ -40,17 +78,48 @@ struct DayNoteFlow: View {
                     Text(left >= 0 ? "\(left) left" : "\(-left) too many")
                         .type(TypeScale.body, left >= 0 ? .muted : .danger)
                 }
+                LinkRow(tags.isEmpty ? "Add tags" : "Tags", value: tags.isEmpty ? nil : tags.joined(separator: ", ")) {
+                    focused = false
+                    step = .tags
+                }
             }
         }
-        .task {
-            let id = DayNote.id(ownerID: journal.uid, day: day)
-            guard let note = try? await journal.runner.journal.dayNote(id: id) else {
-                focused = true
-                return
+    }
+
+    private var tagsPage: some View {
+        FlowPage(
+            "What was going on?", page: 1, of: 2, back: { step = .text }, leave: leave, primary: save
+        ) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                WordFlow(spacing: Space.xs) {
+                    ForEach(choices, id: \.self) { tag in
+                        let on = tags.contains(tag)
+                        WordChip(tag, selected: on) { toggle(tag) }
+                            .disabled(!on && tags.count >= Self.maxTags)
+                    }
+                }
+                .changes(on: tags)
+                KitField("New tag", text: $newTag)
+                    .focused($tagFocused)
+                    .submitLabel(.done)
+                    .onSubmit(addNewTag)
             }
-            saved = note.text
-            if text.isEmpty { text = note.text }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// The note's tags, then the person's most used across entries and day notes, then a few plain starters.
+    private var choices: [String] {
+        var counts: [String: Int] = [:]
+        for e in journal.entries { for t in e.content.triggers { counts[t, default: 0] += 1 } }
+        for n in journal.dayNotes where n.day != day.text { for t in n.triggers { counts[t, default: 0] += 1 } }
+        let used = counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+        var list: [String] = []
+        for tag in tags + used.prefix(8) + Self.starters
+        where !list.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
+            list.append(tag)
+        }
+        return Array(list.prefix(max(12, tags.count)))
     }
 
     /// "Note for today", "Note for yesterday", "Note for Tue 8 Dec".
@@ -60,10 +129,34 @@ struct DayNoteFlow: View {
         return "Note for \(journal.dayWords(day))"
     }
 
-    private func save(_ words: String) async {
+    private func seed(_ note: DayNote?) {
+        guard let note, !seeded || (text.isEmpty && tags.isEmpty) else { return }
+        seeded = true
+        text = note.text
+        tags = note.triggers
+    }
+
+    private func toggle(_ tag: String) {
+        if let i = tags.firstIndex(of: tag) {
+            tags.remove(at: i)
+        } else if tags.count < Self.maxTags {
+            tags.append(tag)
+        }
+    }
+
+    private func addNewTag() {
+        let tag = String(newTag.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        newTag = ""
+        guard !tag.isEmpty, tags.count < Self.maxTags else { return }
+        let known = choices.first { $0.caseInsensitiveCompare(tag) == .orderedSame } ?? tag
+        if !tags.contains(known) { tags.append(known) }
+    }
+
+    private func write(_ words: String) async {
         saving = true
         defer { saving = false }
-        let receipt = await journal.run(DayNoteSet.self, .init(day: day.text, text: words))
+        let input = DayNoteSet.Input(day: day.text, text: words, tags: words.isEmpty ? nil : tags)
+        let receipt = await journal.run(DayNoteSet.self, input)
         if receipt?.outcome == .applied { navigator.endFlow() }
     }
 }
