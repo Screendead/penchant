@@ -90,6 +90,17 @@ async function run({ reqData = data(), replies = [], docs = consent, auth = veri
   return { result, db, client, chunks, logs };
 }
 
+test('a request with its nil optionals left out reads as one with nulls', () => {
+  const { validRequest } = require('./wire.js');
+  const { ability, carry, ...swift } = data();
+  const { country, hint, ...swiftCard } = card();
+  const req = validRequest({ ...swift, card: swiftCard });
+  assert.ok(req);
+  assert.equal(req.ability, null);
+  assert.equal(req.carry, null);
+  assert.equal(validRequest({ ...swift, card: swiftCard, text: undefined }), null);
+});
+
 test('gates in order', async () => {
   assert.equal((await run({ app: null })).result.done.reason, 'appCheck');
   await assert.rejects(run({ auth: null }), /unauthenticated/);

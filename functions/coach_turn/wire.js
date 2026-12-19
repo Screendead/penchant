@@ -95,8 +95,10 @@ function validToolResult(t) {
   return { id: t.id, tool: t.tool, output: t.output ?? null, areas: [...t.areas], refused: t.refused ?? null };
 }
 
-function validRequest(d) {
-  if (!isObj(d) || d.v !== 1) return null;
+function validRequest(raw) {
+  if (!isObj(raw) || raw.v !== 1) return null;
+  // Swift's synthesised Codable leaves a nil optional out rather than sending null.
+  const d = { ...raw, ability: raw.ability ?? null, text: raw.text ?? null, carry: raw.carry ?? null };
   if (!Array.isArray(d.caps) || d.caps.length > MAX_CAPS || !d.caps.every((c) => isStr(c, 60))) return null;
   if (!isStr(d.turnId, 64) || !/^[0-9A-Fa-f-]{32,36}$/.test(d.turnId)) return null;
   if (!isInt(d.round) || d.round < 0 || d.round > 6) return null;

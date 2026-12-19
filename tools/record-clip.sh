@@ -1,14 +1,26 @@
 #!/bin/bash
-# Records the walkthrough UI test (UITests/WalkthroughTests.swift) as an H.264 clip: the real app on an iPhone 18 Pro
-# Max Simulator against fresh Auth and Firestore emulators under demo-tracker.
+# Records a UI test as an H.264 clip: the real app on an iPhone 18 Pro Max Simulator against fresh emulators under
+# demo-tracker.
 #
-#   tools/record-clip.sh <out.mp4>
+#   tools/record-clip.sh <out.mp4>            the walkthrough (UITests/WalkthroughTests.swift); Auth and Firestore
+#   tools/record-clip.sh <out.mp4> coach      the M3 coach question (UITests/CoachClipTests.swift); Functions too
+#
+# The coach scenario reaches Claude only when CLIP_ANTHROPIC_ENV names a file that exports ANTHROPIC_API_KEY: it is
+# sourced into the emulator's environment alone, never printed, and the Functions emulator meters every call
+# (functions/uat_spend.js; UAT_SPEND_CAP_USD passes through). Without it coachTurn has no client and the reply fails.
+# The coachTurn log lines (codes and counts only) are printed at the end.
 #
 # Shares the Simulator lock with tools/render-screens.sh. Simulator only; nothing here installs on a device or reaches
 # production. CLIP_DEVICE names another simulator (UDID).
 set -euo pipefail
 
-[ $# -eq 1 ] || { echo "usage: tools/record-clip.sh <out.mp4>" >&2; exit 2; }
+[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/record-clip.sh <out.mp4> [walkthrough|coach]" >&2; exit 2; }
+scenario=${2:-walkthrough}
+case "$scenario" in
+  walkthrough) only=auth,firestore; ports="8080 9099"; test=PenchantUITests/WalkthroughTests/testWalkthrough ;;
+  coach) only=auth,firestore,functions; ports="8080 9099 5001"; test=PenchantUITests/CoachClipTests/testCoachAnswersWithChart ;;
+  *) echo "record-clip: unknown scenario $scenario" >&2; exit 2 ;;
+esac
 mkdir -p "$(dirname "$1")"
 out="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,7 +29,7 @@ cd "$root"
 level_file="$HOME/Library/Application Support/ClaudeThrottle/level"
 [ "$(cat "$level_file" 2>/dev/null || echo full)" = paused ] && { echo "record-clip: load level is paused" >&2; exit 75; }
 
-for port in 8080 9099; do
+for port in $ports; do
   if nc -z 127.0.0.1 "$port" 2>/dev/null; then
     echo "record-clip: port $port is taken; stop the emulator or process using it" >&2
     exit 1
@@ -48,19 +60,34 @@ cleanup() {
   # SIGINT, then wait: the recorder writes the mp4's index on SIGINT, and a killed firebase leaves Java holding 8080.
   [ -n "$recorder" ] && kill -INT "$recorder" 2>/dev/null && wait "$recorder" 2>/dev/null || true
   [ -n "$emulators" ] && kill -INT "$emulators" 2>/dev/null && wait "$emulators" 2>/dev/null || true
+  [ "$scenario" = coach ] && grep -h "coachTurn" "$work/emulators.log" | grep -v "uat-spend" >&2 || true
   rm -rf "$lock" "$work"
 }
 trap cleanup EXIT
 
 echo "record-clip: starting the emulators" >&2
-firebase emulators:start --project demo-tracker --only auth,firestore > "$work/emulators.log" 2>&1 &
+(
+  if [ "$scenario" = coach ] && [ -n "${CLIP_ANTHROPIC_ENV:-}" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$CLIP_ANTHROPIC_ENV"
+    set +a
+    export UAT_SPEND_FILE="$work/spend.json"
+  fi
+  exec firebase emulators:start --project demo-tracker --only "$only"
+) > "$work/emulators.log" 2>&1 &
 emulators=$!
-for _ in $(seq 1 90); do
-  nc -z 127.0.0.1 8080 2>/dev/null && nc -z 127.0.0.1 9099 2>/dev/null && break
+up() { for port in $ports; do nc -z 127.0.0.1 "$port" 2>/dev/null || return 1; done; }
+for _ in $(seq 1 120); do
+  up && break
   kill -0 "$emulators" 2>/dev/null || { cat "$work/emulators.log" >&2; exit 1; }
   sleep 1
 done
-{ nc -z 127.0.0.1 8080 && nc -z 127.0.0.1 9099; } > /dev/null 2>&1 || { echo "record-clip: emulators never came up" >&2; exit 1; }
+up || { echo "record-clip: emulators never came up" >&2; exit 1; }
+# The functions port opens before the functions load.
+if [ "$scenario" = coach ]; then
+  for _ in $(seq 1 60); do grep -q "functions\[.*coachTurn" "$work/emulators.log" && break; sleep 1; done
+fi
 
 device=${CLIP_DEVICE:-$(xcrun simctl list devices available | grep -F "    iPhone 18 Pro Max (" | head -1 |
   sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)}
@@ -87,16 +114,16 @@ xcrun simctl io "$device" recordVideo --codec=h264 --force "$out" > "$work/recor
 recorder=$!
 for _ in $(seq 1 50); do grep -q "Recording started" "$work/recorder.log" && break; sleep 0.2; done
 
-echo "record-clip: running the walkthrough" >&2
+echo "record-clip: running $scenario" >&2
 status=0
 results=build/clip.xcresult
 rm -rf "$results"
-xcodebuild test-without-building "${build[@]}" -only-testing:PenchantUITests/WalkthroughTests/testWalkthrough \
+xcodebuild test-without-building "${build[@]}" -only-testing:"$test" \
   -resultBundlePath "$results" -quiet || status=$?
 
 kill -INT "$recorder" && wait "$recorder" || true
 recorder=""
 xcrun simctl status_bar "$device" clear
 [ "$status" -eq 0 ] && echo "record-clip: wrote $out" >&2 ||
-  echo "record-clip: the walkthrough failed ($status); partial clip at $out, results in $results" >&2
+  echo "record-clip: $scenario failed ($status); partial clip at $out, results in $results" >&2
 exit "$status"
