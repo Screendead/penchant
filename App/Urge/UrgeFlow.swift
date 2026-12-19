@@ -148,8 +148,11 @@ struct UrgeFlow: View {
         case .notAsked: allowed = await notifier.ask()
         case .denied: break
         }
-        // Refused notifications still leave the follow-up: the Needs ask it in the app.
-        if allowed { await notifier.schedule(UrgeWords.notification(for: id, at: urge?.createdAt.date, in: journal)) }
+        // Refused notifications or a full day still leave the follow-up: the Needs ask it in the app.
+        if allowed {
+            await notifier.scheduleWithinBudget(
+                UrgeWords.notification(for: id, at: urge?.createdAt.date, in: journal), days: journal.days)
+        }
         navigator.endFlow()
     }
 }
@@ -164,23 +167,33 @@ struct StillThereFlow: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.notifier) private var notifier
+    @Environment(\.walkThroughStep) private var step
 
     private var urge: Urge? { journal.urge(urgeID) }
     private var finish: () -> Void { done ?? { navigator.endFlow() } }
-    private var leave: FlowAction? { done == nil ? FlowAction("Close") { navigator.endFlow() } : nil }
+    private var leave: FlowAction { WalkThroughStep.leave(step, done: finish) }
 
     var body: some View {
         if let urge, !urge.locked {
             if let outcome = urge.content.outcome {
-                FlowPage(UrgeWords.answered(outcome), leave: leave, primary: FlowAction("Done", action: finish))
+                page(UrgeWords.answered(outcome), primary: FlowAction("Done", action: finish))
             } else {
-                FlowPage("Still there?", lead: UrgeWords.which(urge, in: journal), leave: leave) {
+                page("Still there?", eyebrow: UrgeWords.which(urge, in: journal)) {
                     OutcomeRows(enabled: !saving) { outcome in Task { await resolve(urge, outcome) } }
                 }
             }
         } else {
-            FlowPage("That urge isn't there any more.", leave: leave, primary: FlowAction("Done", action: finish))
+            page("That urge isn't there any more.", primary: FlowAction("Done", action: finish))
         }
+    }
+
+    private func page(
+        _ title: String, eyebrow: String? = nil, primary: FlowAction? = nil,
+        @ViewBuilder content: () -> some View = { EmptyView() }
+    ) -> some View {
+        FlowPage(
+            title, eyebrow: eyebrow, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back, leave: leave,
+            primary: primary, content: content)
     }
 
     private func resolve(_ urge: Urge, _ outcome: UrgeOutcome) async {
@@ -242,14 +255,14 @@ private struct OutcomeRows: View {
         return passed == 0 ? "\(name): \(urges)." : "\(name): \(urges), \(passed) passed."
     }
 
-    /// "Vape at 14:20, very strong."
+    /// "Vape at 14:20, very strong": the page's context line, so no full stop.
     static func which(_ urge: Urge, in journal: JournalModel) -> String {
         let name = journal.habit(urge.viceID)?.name ?? "An urge"
         let time = journal.timeWords(urge.createdAt.date)
         let day = journal.days.day(containing: urge.createdAt.date)
         let when = day == journal.today ? time : "\(time) \u{00B7} \(journal.dayWords(day))"
-        guard let word = urge.content.strength.flatMap(UrgeLog.strengthWord) else { return "\(name) at \(when)." }
-        return "\(name) at \(when), \(word)."
+        guard let word = urge.content.strength.flatMap(UrgeLog.strengthWord) else { return "\(name) at \(when)" }
+        return "\(name) at \(when), \(word)"
     }
 
     static func answered(_ outcome: UrgeOutcome) -> String {
