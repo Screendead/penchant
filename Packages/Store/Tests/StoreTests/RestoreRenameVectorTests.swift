@@ -65,10 +65,10 @@ import Testing
 
     @Test func idsInsideSealedContentAreRenamed() throws {
         let backup = try backup()
-        #expect(BackupRestore.unsupported(backup) == ["households"])
+        #expect(BackupRestore.unsupported(backup).isEmpty)
         let destination = try JournalKey(Data(repeating: 9, count: 32)).sealer
         let plan = BackupRestore.plan(backup, destinationUid: destinationUid, destination: destination)
-        #expect(plan.writes.map(\.collection) == ["vices", "activities", "moods", "coachState", "meals", "meals", "meals", "dayStates", "dayStates"])
+        #expect(plan.writes.map(\.collection) == ["vices", "activities", "moods", "coachState", "meals", "meals", "meals", "kitchenItems", "dayStates", "dayStates"])
         #expect(plan.skipped == [.noTime: 1, .badDay: 1])
 
         let vice = try pinned("vices"), entry = try pinned("activities")
@@ -121,6 +121,6 @@ import Testing
     @Test func anotherNewCollectionIsStillRefused() throws {
         var b = try backup()
         b.more.append((name: "somethingNewer", documents: [StoredDocument(id: "x", data: [])]))
-        #expect(BackupRestore.unsupported(b) == ["somethingNewer", "households"])
+        #expect(BackupRestore.unsupported(b) == ["somethingNewer"])
     }
 }

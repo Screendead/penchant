@@ -11,6 +11,11 @@ struct RestoreFlow: View {
     @State private var picking = false
     @State private var keyText = ""
     @State private var problem: String?
+    /// Came past "This account already has a journal" to finish a restore that stopped.
+    @State private var finishing = false
+
+    /// The `skipped` key a restore reports trimmed documents under; they were restored, not left out.
+    nonisolated static let trimmedKey = "trimmed"
 
     init(start: RestoreStep = .checking) { _step = State(initialValue: start) }
 
@@ -39,8 +44,13 @@ struct RestoreFlow: View {
                 primary: FlowAction("Try again") { step = .checking })
         case .notEmpty:
             FlowPage(
-                "This account already has a journal", lead: "A backup restores only into an empty account.",
-                centered: true, leave: close)
+                "This account already has a journal",
+                lead: "If a restore stopped partway, choose the same file to finish it.",
+                centered: true, leave: close,
+                primary: FlowAction("Finish a stopped restore") {
+                    finishing = true
+                    step = .pick
+                })
         case .pick:
             FlowPage(
                 "Choose the backup file", page: 0, of: 4, leave: close,
@@ -93,13 +103,23 @@ struct RestoreFlow: View {
                 VStack(spacing: Space.s) {
                     Text(restored == 1 ? "1 record" : "\(restored.formatted()) records").type(TypeScale.bodyL)
                     ForEach(skipped.sorted { $0.key < $1.key }, id: \.key) { reason, n in
-                        Text("\(n.formatted()) left out \(reason)").type(TypeScale.body, .muted)
+                        Text(
+                            reason == Self.trimmedKey
+                                ? "\(n.formatted()) restored without fields this version no longer uses"
+                                : "\(n.formatted()) left out \(reason)"
+                        )
+                        .type(TypeScale.body, .muted).multilineTextAlignment(.center)
                     }
                 }
             }
+        case .failed(.offline):
+            FlowPage(
+                "The restore stopped", lead: "Connect, then restore the same file again to finish.", centered: true,
+                leave: close)
         case .failed:
             FlowPage(
-                "The restore stopped", centered: true, leave: close)
+                "The restore stopped", lead: finishing ? "This account holds records that aren't from this file." : nil,
+                centered: true, leave: close)
         }
     }
 
@@ -142,7 +162,7 @@ struct RestoreFlow: View {
                 switch event {
                 case .progress(let done, let total): step = .running(done: done, total: total)
                 case .finished(let restored, let skipped): step = .finished(restored: restored, skipped: skipped)
-                case .failed: step = .failed
+                case .failed(let why): step = .failed(why)
                 }
             }
         }
@@ -170,11 +190,12 @@ enum RestoreStep: Equatable {
     case confirm(OpenedBackup)
     case running(done: Int, total: Int)
     case finished(restored: Int, skipped: [String: Int])
-    case failed
+    case failed(BackupProblem)
 
     static func == (a: RestoreStep, b: RestoreStep) -> Bool {
         switch (a, b) {
-        case (.checking, .checking), (.offline, .offline), (.notEmpty, .notEmpty), (.pick, .pick), (.failed, .failed): true
+        case (.checking, .checking), (.offline, .offline), (.notEmpty, .notEmpty), (.pick, .pick): true
+        case (.failed(let x), .failed(let y)): x == y
         case (.key(let x, _), .key(let y, _)): x == y
         case (.confirm(let x), .confirm(let y)): x.payload == y.payload
         case (.running(let a1, let b1), .running(let a2, let b2)): a1 == a2 && b1 == b2

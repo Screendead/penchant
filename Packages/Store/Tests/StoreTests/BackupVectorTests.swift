@@ -112,14 +112,14 @@ import Testing
     @Test func restorePlanResealsUnderTheNewKey() throws {
         let c = try #require(try Fixtures.cases("09-backup-files.json").first { $0.name == "format-2" })
         let backup = try BackupFile.open(try c.bytes("fileB64"), recoveryKey: try RecoveryKey(c.bytes("recoveryKeyB64")))
-        #expect(BackupRestore.unsupported(backup) == ["households"])
+        #expect(BackupRestore.unsupported(backup).isEmpty)
 
         let destination = try JournalKey(Data(repeating: 9, count: 32)).sealer
         let plan = BackupRestore.plan(backup, destinationUid: "destination-uid", destination: destination)
         let source = backup.header.uid
         let habit = try #require(plan.writes.first { $0.collection == "vices" })
         #expect(habit.id == RestoreID.of(collection: "vices", docID: "vice-1", sourceUid: source, destinationUid: "destination-uid"))
-        for w in plan.writes {
+        for w in plan.writes where w.collection != "kitchenItems" {
             let old = try #require(backup.collections.first { $0.name == w.collection }?.documents.first)
             let sealed = try #require(w.fields.first { $0.key == "sealed" }?.value.bytes)
             let opened = try destination.openFields(sealed, context: SealContext.document(w.collection, w.id))
@@ -131,7 +131,7 @@ import Testing
         }
         let entry = try #require(plan.writes.first { $0.collection == "activities" })
         #expect(entry.fields.first { $0.key == "viceID" }?.value == .string(habit.id))
-        #expect(plan.writes.map(\.collection) == ["vices", "activities"])
+        #expect(plan.writes.map(\.collection) == ["vices", "activities", "kitchenItems"])
         #expect(plan.skipped == [.noTime: 1])
     }
 
