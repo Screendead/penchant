@@ -16,6 +16,8 @@ struct HabitEditFlow: View {
     @State private var ownPlural = ""
     @State private var ownSingular = ""
     @State private var filled = false
+    /// What the strength line will save: `.keep` until a label is read.
+    @State private var strength: Patch<StrengthInput> = .keep
     @State private var saving = false
 
     /// `page` is for renders of the second page.
@@ -29,7 +31,19 @@ struct HabitEditFlow: View {
 
     var body: some View {
         ZStack {
-            if page == 0 { namePage } else { unitPage }
+            switch page {
+            case 0: namePage
+            case 1: unitPage
+            default:
+                LabelFlow(
+                    target: .habitStrength(habitID: habitID), back: { page = 1 },
+                    done: { read in
+                        if let s = read.strength { strength = .set(s) }
+                        page = 1
+                    }
+                )
+                .transition(look.transition(.move(edge: .trailing)))
+            }
         }
         .animation(look.change(), value: page)
         .onAppear(perform: fill)
@@ -71,8 +85,28 @@ struct HabitEditFlow: View {
                 }
             }
             .animation(look.change(), value: unit)
+            LinkRow("Read a label", value: strengthWords) { page = 2 }
+                .padding(.top, Space.xl)
         }
         .transition(look.transition(.move(edge: .trailing)))
+    }
+
+    /// "13.5% · 175 ml", "80 mg caffeine": the strength as it will be saved, or nil for none.
+    private var strengthWords: String? {
+        let shown: StrengthInput? =
+            switch strength {
+            case .set(let s): s
+            case .clear: nil
+            case .keep:
+                habit?.strength.map {
+                    StrengthInput(unit: $0.unit.rawValue, servingMl: $0.servingMl, abv: $0.abv, caffeineMg: $0.caffeineMg)
+                }
+            }
+        guard let shown else { return nil }
+        if let mg = shown.caffeineMg { return "\(journal.number(mg)) mg caffeine" }
+        guard let ml = shown.servingMl else { return nil }
+        return [shown.abv.map { "\(journal.number($0))%" }, "\(journal.number(ml)) ml"].compactMap { $0 }
+            .joined(separator: " \u{00B7} ")
     }
 
     private var saveTitle: String { habitID != nil ? "Save" : trimmed.isEmpty ? "Add" : "Add \(trimmed)" }
@@ -118,12 +152,14 @@ struct HabitEditFlow: View {
             if stored.singular != habit.unitSingular {
                 input.unitSingular = stored.singular.map { .set($0) } ?? .clear
             }
+            input.strength = strength
             receipt = await journal.run(HabitEdit.self, input, confirmed: true)
         } else {
             receipt = await journal.run(
                 HabitCreate.self,
                 .init(
-                    name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular),
+                    name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular,
+                    strength: { if case .set(let s) = strength { s } else { nil } }()),
                 confirmed: true)
         }
         if receipt?.outcome == .applied { navigator.endFlow() }

@@ -1,0 +1,138 @@
+import Foundation
+
+/// Picks a label's figures out of the lines Vision read. It never guesses: a figure is kept only when the label
+/// states exactly one, beside the word that names it; anything less certain is left out. Characters are taken as
+/// read (an O is never turned into a 0).
+enum LabelText {
+    /// A drink above this is not a drink: "100% recycled" falls out.
+    static let maxAbv = 80.0
+    /// Below this a volume is a dose or a typo, not a container.
+    static let minMl = 5.0
+    static let maxMl = 5000.0
+    static let maxCaffeineMg = 1000.0
+    static let maxNicotineMg = 100.0
+
+    /// `name`: the line or lines printed largest, when the reader could tell.
+    static func fields(_ lines: [String], name: String? = nil) -> LabelFields {
+        let text = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let volume = sure(volumes(text))
+        return LabelFields(
+            abv: sure(abvs(text)), volumeMl: volume, caffeineMg: sure(doses(text, word: caffeineWord, volume: volume, max: maxCaffeineMg)),
+            nicotineMg: sure(doses(text, word: nicotineWord, volume: volume, max: maxNicotineMg)),
+            name: name.map(tidyName), lines: text)
+    }
+
+    /// "RIOJA Reserva" -> "Rioja Reserva".
+    static func tidyName(_ s: String) -> String {
+        s.split(separator: " ").map { w in
+            w.uppercased() == w ? w.prefix(1) + w.dropFirst().lowercased() : Substring(w)
+        }.joined(separator: " ")
+    }
+
+    // MARK: Patterns
+
+    /// Digits with at most one decimal mark. A comma before three digits is grouping, which no figure on a drink
+    /// needs, so such a number is not read.
+    private static let number = #"(?<![\d.,])(\d{1,4}(?:[.,]\d{1,2})?)(?![.,]?\d)"#
+    private static let percent = try! NSRegularExpression(pattern: number + #"\s*%"#)
+    private static let volume = try! NSRegularExpression(
+        pattern: number + #"\s*(ml|cl|l|litres?|liters?)\b"#, options: .caseInsensitive)
+    private static let mg = try! NSRegularExpression(
+        pattern: number + #"\s*mg\b(?:\s*(?:/|per)\s*(\d{1,4})?\s*(ml|cl|l)\b)?"#, options: .caseInsensitive)
+    private static let abvWord = try! NSRegularExpression(
+        pattern: #"\b(alc|alcohol|abv|vol|volume)\b"#, options: .caseInsensitive)
+    private static let caffeineWord = try! NSRegularExpression(pattern: "caff?ein", options: .caseInsensitive)
+    private static let nicotineWord = try! NSRegularExpression(pattern: "nicotin", options: .caseInsensitive)
+    /// A volume after "per" or "/" is what a figure is given against, not the container.
+    private static let perBefore = try! NSRegularExpression(pattern: #"(?:per|/)\s*$"#, options: .caseInsensitive)
+    private static let letter = try! NSRegularExpression(pattern: "[a-z]", options: .caseInsensitive)
+
+    // MARK: Fields
+
+    private static func abvs(_ text: [String]) -> [Double] {
+        func anchoredLine(_ j: Int) -> Bool {
+            j >= 0 && j < text.count && has(abvWord, text[j]) && !has(percent, text[j]) && !has(volume, text[j])
+        }
+        var found: [Double] = []
+        for (i, line) in text.enumerated() {
+            let ms = matches(percent, line)
+            guard !ms.isEmpty else { continue }
+            let anchored = has(abvWord, line) || (bare(line, percent) && (anchoredLine(i - 1) || anchoredLine(i + 1)))
+            guard anchored else { continue }
+            for m in ms {
+                if let v = parse(group(m, 1, line)), v > 0, v <= maxAbv { found.append(v) }
+            }
+        }
+        return found
+    }
+
+    private static func volumes(_ text: [String]) -> [Double] {
+        var found: [Double] = []
+        for line in text {
+            for m in matches(volume, line) {
+                guard let whole = Range(m.range, in: line) else { continue }
+                if has(perBefore, String(line[..<whole.lowerBound])) { continue }
+                guard let amount = parse(group(m, 1, line)), amount > 0 else { continue }
+                let unit = (group(m, 2, line) ?? "").lowercased()
+                let ml = unit == "ml" ? amount : unit == "cl" ? amount * 10 : amount * 1000
+                if ml >= minMl, ml <= maxMl { found.append(ml) }
+            }
+        }
+        return found
+    }
+
+    /// An mg figure that `word` labels, on its line or alone on the line after; a per-volume figure only times the
+    /// one container volume found.
+    private static func doses(_ text: [String], word: NSRegularExpression, volume: Double?, max: Double) -> [Double] {
+        var found: [Double] = []
+        for (i, line) in text.enumerated() {
+            let labelled =
+                has(word, line) || (i > 0 && has(word, text[i - 1]) && !has(mg, text[i - 1]) && bare(line, mg))
+            guard labelled else { continue }
+            for m in matches(mg, line) {
+                guard let dose = parse(group(m, 1, line)), dose > 0 else { continue }
+                if let perUnit = group(m, 3, line)?.lowercased() {
+                    guard let volume else { continue }
+                    let per = (parse(group(m, 2, line)) ?? 1) * (perUnit == "cl" ? 10 : perUnit == "l" ? 1000 : 1)
+                    let total = dose * volume / per
+                    if total > 0, total <= max { found.append(total) }
+                } else if dose <= max {
+                    found.append(dose)
+                }
+            }
+        }
+        return found
+    }
+
+    // MARK: Helpers
+
+    /// The one value stated, or nil when there were none or several that differ.
+    private static func sure(_ values: [Double]) -> Double? {
+        var kept: [Double] = []
+        for v in values where !kept.contains(where: { abs($0 - v) <= 0.001 * Swift.max($0, v) }) { kept.append(v) }
+        return kept.count == 1 ? (kept[0] * 10).rounded() / 10 : nil
+    }
+
+    /// The line holds nothing but the value and its unit, so a word on the line beside it can name it.
+    private static func bare(_ line: String, _ value: NSRegularExpression) -> Bool {
+        let rest = value.stringByReplacingMatches(
+            in: line, range: NSRange(line.startIndex..., in: line), withTemplate: "")
+        return !has(letter, rest)
+    }
+
+    private static func has(_ re: NSRegularExpression, _ s: String) -> Bool {
+        re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
+    }
+
+    private static func matches(_ re: NSRegularExpression, _ s: String) -> [NSTextCheckingResult] {
+        re.matches(in: s, range: NSRange(s.startIndex..., in: s))
+    }
+
+    private static func group(_ m: NSTextCheckingResult, _ i: Int, _ s: String) -> String? {
+        Range(m.range(at: i), in: s).map { String(s[$0]) }
+    }
+
+    private static func parse(_ digits: String?) -> Double? {
+        digits.flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+    }
+}
