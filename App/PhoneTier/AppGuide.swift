@@ -157,8 +157,9 @@ enum AppGuide {
         ]
     }
 
-    @MainActor static var entries: [GuideEntry] {
-        let today = DayModel(timeZone: .current).day(containing: Date())
+    @MainActor static var entries: [GuideEntry] { entries(today: DayModel(timeZone: .current).day(containing: Date())) }
+
+    @MainActor static func entries(today: DayKey) -> [GuideEntry] {
         var out = places() + routes.compactMap { entry($0) } + flows(today: today).compactMap { entry($0) }
         let titles = Set(out.map(\.title))
         out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
@@ -203,5 +204,78 @@ enum AppGuide {
         let all = entries
         return all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest }
             ?? all.first { e in e.asks.contains { rest.contains($0) } }
+    }
+
+    // MARK: For the server
+
+    /// The guide as `talk.general`'s cached system block reads it: `{entries: [{title, asks, body, route}]}`. Byte
+    /// for byte the same on any day, or the server's cache misses; `route` is null where no wire route exists.
+    @MainActor static func export(today: DayKey) -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        let items = entries(today: today).map { ExportEntry(title: $0.title, asks: $0.asks, body: $0.body, route: $0.target.flatMap(wireRoute)) }
+        return (try? encoder.encode(["entries": items])) ?? Data()
+    }
+
+    private struct ExportEntry: Encodable {
+        let title: String
+        let asks: [String]
+        let body: String
+        let route: String?
+
+        enum CodingKeys: CodingKey { case title, asks, body, route }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(title, forKey: .title)
+            try c.encode(asks, forKey: .asks)
+            try c.encode(body, forKey: .body)
+            try c.encode(route, forKey: .route)
+        }
+    }
+
+    /// The route constant a `link` or `flow` block names on the wire (`CoachCaps.routes`); nil where there is none.
+    static func wireRoute(_ target: BlockTarget) -> String? {
+        switch target {
+        case .place(.today): "today"
+        case .place(.coach): "coach"
+        case .route(let route): wireRoute(route)
+        case .flow(let flow): wireRoute(flow)
+        case .day: nil
+        }
+    }
+
+    static func wireRoute(_ route: Route) -> String {
+        switch route {
+        case .habit: "habit"
+        case .settings: "settings"
+        case .settingsReminders: "settings.reminders"
+        case .settingsAppearance: "settings.appearance"
+        case .settingsTracking: "settings.tracking"
+        case .settingsYou: "settings.you"
+        case .settingsPrivacy: "settings.privacy"
+        case .settingsLeaves: "settings.leaves"
+        case .settingsData: "settings.data"
+        case .settingsAbout: "settings.about"
+        }
+    }
+
+    static func wireRoute(_ flow: FlowRoute) -> String? {
+        switch flow {
+        case .log: "log"
+        case .consent: "consent"
+        case .tagTidy: "tagTidy"
+        case .logHabit, .entryEdit, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
+            .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:
+            nil
+        }
+    }
+
+    /// A wire route back to where it goes. `habit` needs its habit, so the caller resolves it.
+    static func target(named name: String, today: DayKey) -> BlockTarget? {
+        let candidates: [BlockTarget] =
+            [.place(.today), .place(.coach), .flow(.log(day: today)), .flow(.consent), .flow(.tagTidy)]
+            + routes.filter { if case .habit = $0 { false } else { true } }.map { .route($0) }
+        return candidates.first { wireRoute($0) == name }
     }
 }
