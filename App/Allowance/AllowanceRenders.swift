@@ -10,14 +10,54 @@ enum AllowanceRenders {
                 }
             },
             RenderCase("allowance-spent") { journal in
-                Threaded(
-                    [
-                        .person("why are my Thursdays so heavy?"),
-                        .coach(.gate(.spent(returns: journal.clock().addingTimeInterval(4 * 3600), messageID: ""))),
-                    ], band: AllowanceBand(.spent)
-                ) { Shell() }
+                SpentThread(returns: journal.clock().addingTimeInterval(4 * 3600)) { Shell() }
+            },
+            RenderCase("allowance-spent-untimed") { _ in SpentThread(returns: nil) { Shell() } },
+            RenderCase("allowance-kept") { journal in
+                SpentThread(returns: journal.clock().addingTimeInterval(4 * 3600), kept: true) { Shell() }
             },
             RenderCase("allowance-settings") { _ in Consented { PrivacySettingsScreen() } },
+            RenderCase("allowance-settings-spent") { journal in
+                Consented { PrivacySettingsScreen() }
+                    .modifier(Band(band: AllowanceBand(.spent, returnsAt: journal.clock().addingTimeInterval(4 * 3600))))
+            },
         ]
+    }
+}
+
+/// A spent card answering a real message, so Keep and Discard act on it.
+private struct SpentThread<Content: View>: View {
+    let returns: Date?
+    var kept = false
+    @ViewBuilder let content: Content
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(CoachCenter.self) private var coach
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        Consented { content }
+            .onAppear {
+                guard conversation.messages.isEmpty else { return }
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    coach.allowance.band = AllowanceBand(.spent, returnsAt: returns)
+                    let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
+                    conversation.append(.coach, [CoachBlock(.gate(.spent(returns: returns, messageID: asked)))], answers: asked)
+                    if kept {
+                        AllowanceKeeper.of(conversation)
+                            .keep(asked, until: AllowanceKeeper.back(returns, now: journal.clock()))
+                    }
+                }
+            }
+    }
+}
+
+private struct Band: ViewModifier {
+    let band: AllowanceBand
+    @Environment(CoachCenter.self) private var coach
+
+    func body(content: Content) -> some View {
+        content.onAppear { coach.allowance.band = band }
     }
 }
