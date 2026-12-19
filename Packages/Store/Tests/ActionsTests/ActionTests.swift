@@ -394,3 +394,56 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let log = try #require(try await j.record(.trainingSessions, id: sessionID)?.sessionLog)
     #expect(log.outcome == .done && log.plannedFor == "2026-12-18" && log.served?.minutes == 30 && log.served?.key == "outside-run")
 }
+
+@Test func aCleanDayReadsAnExistingMarkFromTheListenedSet() async throws {
+    let (j, run) = try await World.journal()
+    _ = try await run.run(DayMarkClean.self, .init(day: "2026-12-17", habitIds: ["h-wine"]), ctx: World.ctx())
+    let mark = try #require(try await j.record(.dayStates, id: "uid-1_2026-12-17"))
+    var ctx = World.ctx()
+    ctx.dayStateOn = { $0.text == "2026-12-17" ? mark : nil }
+    let again = try await run.run(DayMarkClean.self, .init(day: "2026-12-17"), ctx: ctx)
+    #expect(again.outcome == .applied)
+    let state = try #require(try await j.record(.dayStates, id: "uid-1_2026-12-17")?.dayState)
+    #expect(state.clean == nil && state.covers("h-wine"))
+}
+
+@Test func aMixedMoodStoresTwoFeelingsAndAnEditSetsOrClearsTheSecond() async throws {
+    let (j, run) = try await World.journal()
+    let logged = try await run.run(
+        MoodNew.self, .init(family: "joy", strength: 3, also: MoodAlso(family: "fear", word: "nervous")), ctx: World.ctx())
+    let id = try #require(logged.refs.first?.id)
+    guard case .log(let log)? = try await j.record(.moods, id: id)?.mood?.content else {
+        Issue.record("no mood")
+        return
+    }
+    #expect(log.feelings.map(\.family) == ["joy", "fear"] && log.feelings.last?.word == "nervous")
+    _ = try await run.run(MoodEdit.self, .init(moodId: id, also: .clear), ctx: World.ctx(), confirmed: true)
+    guard case .log(let cleared)? = try await j.record(.moods, id: id)?.mood?.content else { return }
+    #expect(cleared.feelings.map(\.family) == ["joy"])
+    _ = try await run.run(
+        MoodEdit.self, .init(moodId: id, also: .set(MoodAlso(family: "sadness", strength: 2))), ctx: World.ctx(),
+        confirmed: true)
+    guard case .log(let set)? = try await j.record(.moods, id: id)?.mood?.content else { return }
+    #expect(set.feelings.map(\.family) == ["joy", "sadness"] && set.feelings.last?.strength == 2)
+}
+
+@Test func anEntryCarriesItsOwnStrength() async throws {
+    let (j, run) = try await World.journal()
+    let logged = try await run.run(EntryLog.self, .init(habitId: "h-wine", quantity: 1, abv: 13.5), ctx: World.ctx())
+    let id = try #require(logged.refs.first?.id)
+    #expect(try await j.entry(id: id)?.content.abv == 13.5)
+    let edited = try await run.run(
+        EntryEdit.self, .init(entryId: id, abv: .clear, caffeineMg: .set(80)), ctx: World.ctx(), confirmed: true)
+    let e = try #require(try await j.entry(id: id))
+    #expect(e.content.abv == nil && e.content.caffeineMg == 80)
+    _ = try await run.undo(try #require(edited.undo), ctx: World.ctx())
+    #expect(try await j.entry(id: id)?.content.abv == 13.5)
+}
+
+@Test func aDayNoteSetsItsTagsOrKeepsThem() async throws {
+    let (j, run) = try await World.journal()
+    _ = try await run.run(DayNoteSet.self, .init(day: "2026-12-17", text: "Longer."), ctx: World.ctx())
+    #expect(try await j.dayNote(id: "uid-1_2026-12-17")?.triggers == ["work"])
+    _ = try await run.run(DayNoteSet.self, .init(day: "2026-12-17", text: "Longer.", tags: ["friends"]), ctx: World.ctx())
+    #expect(try await j.dayNote(id: "uid-1_2026-12-17")?.triggers == ["friends"])
+}

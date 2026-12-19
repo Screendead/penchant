@@ -24,9 +24,26 @@ enum MoodRules {
         return .object(o)
     }
 
+    static let also = Schema.object(
+        properties: [("family", vocabID), ("word", vocabID), ("strength", strength)], required: ["family"])
+
     static func unknown(_ ids: [String?], ctx: ActionContext) -> Bool {
         ids.compactMap { $0 }.contains { !ctx.knownMoodID($0) }
     }
+}
+
+/// The second feeling of a mixed log ("+ Mixed"), stored as the second item of `feelings`.
+public struct MoodAlso: Codable, Sendable, Equatable {
+    public var family: String
+    public var word: String?
+    public var strength: Int64?
+    public init(family: String, word: String? = nil, strength: Int64? = nil) {
+        self.family = family
+        self.word = word
+        self.strength = strength
+    }
+
+    var ids: [String?] { [family, word] }
 }
 
 /// `mood.log`: one feeling from the wheel (a family, perhaps a word and a strength), or "can't say".
@@ -45,10 +62,13 @@ public enum MoodNew: Action {
         public var via: String?
         /// Nil: now.
         public var at: Date?
+        /// A second feeling; needs `family`.
+        public var also: MoodAlso?
 
         public init(
             family: String? = nil, word: String? = nil, strength: Int64? = nil, span: MoodSpan = .now,
-            about: [String]? = nil, note: String? = nil, entryId: String? = nil, via: MoodVia = .wheel, at: Date? = nil
+            about: [String]? = nil, note: String? = nil, entryId: String? = nil, via: MoodVia = .wheel, at: Date? = nil,
+            also: MoodAlso? = nil
         ) {
             self.family = family
             self.word = word
@@ -59,6 +79,7 @@ public enum MoodNew: Action {
             self.entryId = entryId
             self.via = via.rawValue
             self.at = at
+            self.also = also
         }
     }
 
@@ -71,12 +92,15 @@ public enum MoodNew: Action {
             ("span", .string(values: MoodSpan.allCases.map(\.rawValue))), ("about", MoodRules.about),
             ("note", MoodRules.note), ("entryId", RecordRules.id),
             ("via", .string(values: MoodVia.allCases.map(\.rawValue))), ("at", RecordRules.at),
+            ("also", MoodRules.also),
         ], required: [])
     public static let codes: [RefusalCode] = [.shape, .unknownWord, .future, .long]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
-        if i.family == nil && (i.word != nil || i.strength != nil) { return [.shape] }
-        if MoodRules.unknown([i.family, i.word] + (i.about ?? []), ctx: ctx) { return [.unknownWord] }
+        if i.family == nil && (i.word != nil || i.strength != nil || i.also != nil) { return [.shape] }
+        if MoodRules.unknown([i.family, i.word] + (i.also?.ids ?? []) + (i.about ?? []), ctx: ctx) {
+            return [.unknownWord]
+        }
         if let at = i.at, at > ctx.now { return [.future] }
         return []
     }
@@ -86,8 +110,9 @@ public enum MoodNew: Action {
     {
         let at = i.at ?? ctx.now
         let feeling = MoodRules.feeling(family: i.family, word: i.word, strength: i.strength)
+        let second = feeling == nil ? nil : i.also.flatMap { MoodRules.feeling(family: $0.family, word: $0.word, strength: $0.strength) }
         var c = JSONObject([
-            "kind": .string("log"), "feelings": .array(feeling.map { [$0] } ?? []), "cantSay": .bool(feeling == nil),
+            "kind": .string("log"), "feelings": .array([feeling, second].compactMap { $0 }), "cantSay": .bool(feeling == nil),
             "span": .string(i.span ?? MoodSpan.now.rawValue),
         ])
         if i.span == MoodSpan.today.rawValue { c["day"] = .string(ctx.day(of: at).text) }
@@ -113,7 +138,7 @@ public enum MoodNew: Action {
     public static func words(_ code: RefusalCode) -> String? { MoodRules.words(code) }
 }
 
-/// `mood.edit`: the first feeling, the tags or the note of a mood already logged.
+/// `mood.edit`: the feelings, the tags or the note of a mood already logged.
 public enum MoodEdit: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var moodId: String
@@ -122,10 +147,12 @@ public enum MoodEdit: Action {
         public var strength: Patch<Int64>
         public var about: [String]?
         public var note: Patch<String>
+        /// Sets or clears the second feeling; setting one needs a first.
+        public var also: Patch<MoodAlso>
 
         public init(
             moodId: String, family: String? = nil, word: Patch<String> = .keep, strength: Patch<Int64> = .keep,
-            about: [String]? = nil, note: Patch<String> = .keep
+            about: [String]? = nil, note: Patch<String> = .keep, also: Patch<MoodAlso> = .keep
         ) {
             self.moodId = moodId
             self.family = family
@@ -133,9 +160,10 @@ public enum MoodEdit: Action {
             self.strength = strength
             self.about = about
             self.note = note
+            self.also = also
         }
 
-        enum CodingKeys: String, CodingKey { case moodId, family, word, strength, about, note }
+        enum CodingKeys: String, CodingKey { case moodId, family, word, strength, about, note, also }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -145,6 +173,7 @@ public enum MoodEdit: Action {
             strength = try c.patch(.strength)
             about = try c.decodeIfPresent([String].self, forKey: .about)
             note = try c.patch(.note)
+            also = try c.patch(.also)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -155,6 +184,7 @@ public enum MoodEdit: Action {
             try c.patch(strength, .strength)
             try c.encodeIfPresent(about, forKey: .about)
             try c.patch(note, .note)
+            try c.patch(also, .also)
         }
     }
 
@@ -165,14 +195,17 @@ public enum MoodEdit: Action {
         properties: [
             ("moodId", RecordRules.id), ("family", MoodRules.vocabID), ("word", .nullable(MoodRules.vocabID)),
             ("strength", .nullable(MoodRules.strength)), ("about", MoodRules.about), ("note", .nullable(MoodRules.note)),
+            ("also", .nullable(MoodRules.also)),
         ], required: ["moodId"])
     public static let codes: [RefusalCode] = [.shape, .gone, .locked, .unknownWord, .long]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         let (r, codes) = try await RecordRules.existing(.moods, i.moodId, in: journal)
         if !codes.isEmpty { return codes }
-        guard case .log? = r?.mood?.content else { return [.gone] }
-        return MoodRules.unknown([i.family, i.word.value] + (i.about ?? []), ctx: ctx) ? [.unknownWord] : []
+        guard case .log(let log)? = r?.mood?.content else { return [.gone] }
+        if case .set = i.also, i.family == nil, log.cantSay || log.feelings.isEmpty { return [.shape] }
+        let ids = [i.family, i.word.value] + (i.also.value?.ids ?? []) + (i.about ?? [])
+        return MoodRules.unknown(ids, ctx: ctx) ? [.unknownWord] : []
     }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
@@ -190,7 +223,21 @@ public enum MoodEdit: Action {
         if var feeling = first {
             feeling.word = i.word.applied(to: feeling.word)
             feeling.strength = i.strength.applied(to: feeling.strength)
-            log.feelings = [feeling] + log.feelings.dropFirst()
+            switch i.also {
+            case .keep:
+                log.feelings = [feeling] + log.feelings.dropFirst()
+            case .clear:
+                log.feelings = [feeling]
+                log.laterFeelings = []
+            case .set(let a):
+                // The same family keeps the touch and the keys a later build stored on it.
+                var second = log.feelings.dropFirst().first.flatMap { $0.family == a.family ? $0 : nil }
+                    ?? MoodFeeling(family: a.family)
+                second.word = a.word
+                second.strength = a.strength
+                log.feelings = [feeling, second]
+                log.laterFeelings = []
+            }
         }
         if let about = i.about { log.about = about }
         log.note = i.note.applied(to: log.note)

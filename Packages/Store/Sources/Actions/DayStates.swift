@@ -28,10 +28,14 @@ public enum DayMarkClean: Action {
         if let ids = i.habitIds, !ids.allSatisfy(habits.contains) { return [.unknownHabit] }
         let logged = ctx.loggedOn(day)
         if !logged.isDisjoint(with: i.habitIds.map(Set.init) ?? habits) { return [.hasEntries] }
-        if try await journal.record(.dayStates, id: DayState.id(ownerID: ctx.person, day: day))?.locked == true {
-            return [.locked]
-        }
+        if try await existing(day, in: journal, ctx: ctx)?.locked == true { return [.locked] }
         return []
+    }
+
+    /// Check and apply read the same source: a wrong miss in apply would create over an existing mark.
+    static func existing(_ day: DayKey, in journal: Journal, ctx: ActionContext) async throws -> SealedRecord? {
+        if let listened = ctx.dayStateOn { return listened(day) }
+        return try await journal.record(.dayStates, id: DayState.id(ownerID: ctx.person, day: day))
     }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
@@ -41,7 +45,7 @@ public enum DayMarkClean: Action {
         let id = DayState.id(ownerID: ctx.person, day: day)
         let ref = RecordRef(.dayStates, id)
         let content = DayState.content(clean: i.habitIds, via: ctx.via.rawValue)
-        if let old = try await journal.record(.dayStates, id: id) {
+        if let old = try await existing(day, in: journal, ctx: ctx) {
             let write = try Writes.updateRecord(.dayStates, id: id, content: content, sealer: sealer)
             return Change(writes: [write], refs: [ref], undo: [.restoreRecord(old, exists: true)])
         }

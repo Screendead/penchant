@@ -92,6 +92,9 @@ public struct ActionContext: Sendable {
     public var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool
     /// The habits with an entry on a day, from the journal the screen already holds; `day.markClean` reads it.
     public var loggedOn: @Sendable (_ day: DayKey) -> Set<String> = { _ in [] }
+    /// The person's day mark for a day from the `dayStates` listener's set, nil when it holds none. Unset, a
+    /// mark is looked up by a point read, which goes to the server whenever the cache has none.
+    public var dayStateOn: (@Sendable (_ day: DayKey) -> SealedRecord?)? = nil
     /// Whether a mood family or word id is in the vocabulary this build ships.
     public var knownMoodID: @Sendable (_ id: String) -> Bool = { _ in true }
     /// The version of that vocabulary, stamped on a new mood as `vocab`.

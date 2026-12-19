@@ -548,6 +548,39 @@
       "expect": "shape"
     },
     {
+      "name": "log a glass with its own ABV",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "abv": 13.5
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "an ABV of 0",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "abv": 0
+      },
+      "stateless": "strength",
+      "expect": "strength"
+    },
+    {
+      "name": "caffeine over 2000 mg",
+      "tool": "entry.log",
+      "input": {
+        "habitId": "h-wine",
+        "quantity": 1,
+        "caffeineMg": 2001
+      },
+      "stateless": "strength",
+      "expect": "strength"
+    },
+    {
       "name": "edit the amount",
       "tool": "entry.edit",
       "input": {
@@ -586,6 +619,36 @@
       },
       "stateless": null,
       "expect": "gone"
+    },
+    {
+      "name": "give the entry its own ABV",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "e-1",
+        "abv": 12
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "clear the entry's own caffeine",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "e-1",
+        "caffeineMg": null
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "an ABV over 100",
+      "tool": "entry.edit",
+      "input": {
+        "entryId": "e-1",
+        "abv": 101
+      },
+      "stateless": "strength",
+      "expect": "strength"
     },
     {
       "name": "delete",
@@ -763,6 +826,43 @@
       "expect": "shape"
     },
     {
+      "name": "a note with tags",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-18",
+        "text": "Busy.",
+        "tags": [
+          "work",
+          "friends"
+        ]
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a note with eleven tags",
+      "tool": "day.note",
+      "input": {
+        "day": "2026-12-18",
+        "text": "Busy.",
+        "tags": [
+          "t0",
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6",
+          "t7",
+          "t8",
+          "t9",
+          "t10"
+        ]
+      },
+      "stateless": "too_many_tags",
+      "expect": "too_many_tags"
+    },
+    {
       "name": "undo an unknown token",
       "tool": "undo",
       "input": {
@@ -868,6 +968,43 @@
         "word": "content"
       },
       "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a mixed mood",
+      "tool": "mood.log",
+      "input": {
+        "family": "joy",
+        "strength": 3,
+        "also": {
+          "family": "fear",
+          "word": "nervous"
+        }
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a second feeling without a first",
+      "tool": "mood.log",
+      "input": {
+        "also": {
+          "family": "fear"
+        }
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a second feeling without a family",
+      "tool": "mood.log",
+      "input": {
+        "family": "joy",
+        "also": {
+          "word": "nervous"
+        }
+      },
+      "stateless": "shape",
       "expect": "shape"
     },
     {

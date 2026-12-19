@@ -58,7 +58,7 @@
     },
     "day.note": {
       "policy": "now",
-      "refusals": ["future","gone","locked","long","shape"],
+      "refusals": ["future","gone","locked","long","shape","too_many_tags"],
       "input": {
         "type": "object",
         "properties": {
@@ -70,6 +70,17 @@
             "type": "string",
             "x-maxUtf16": 2000,
             "x-refusal": "long"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60,
+              "x-refusal": "long"
+            },
+            "maxItems": 10,
+            "x-refusal": "too_many_tags"
           }
         },
         "required": ["day","text"],
@@ -94,7 +105,7 @@
     },
     "entry.edit": {
       "policy": "confirm",
-      "refusals": ["amount","future","gone","shape"],
+      "refusals": ["amount","future","gone","locked","shape","strength"],
       "input": {
         "type": "object",
         "properties": {
@@ -112,6 +123,32 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "abv": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "x-refusal": "strength"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caffeineMg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 2000.0,
+                "x-refusal": "strength"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["entryId"],
@@ -120,7 +157,7 @@
     },
     "entry.log": {
       "policy": "now",
-      "refusals": ["amount","archived","future","locked","long","shape","too_many_tags","unknown_habit"],
+      "refusals": ["amount","archived","future","locked","long","shape","strength","too_many_tags","unknown_habit"],
       "input": {
         "type": "object",
         "properties": {
@@ -160,6 +197,18 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5
+          },
+          "abv": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "x-refusal": "strength"
+          },
+          "caffeineMg": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 2000.0,
+            "x-refusal": "strength"
           }
         },
         "required": ["habitId","quantity"],
@@ -563,6 +612,37 @@
                 "type": "null"
               }
             ]
+          },
+          "also": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "type": "string",
+                    "x-minUtf16": 1,
+                    "x-maxUtf16": 60,
+                    "x-refusal": "unknown_word"
+                  },
+                  "word": {
+                    "type": "string",
+                    "x-minUtf16": 1,
+                    "x-maxUtf16": 60,
+                    "x-refusal": "unknown_word"
+                  },
+                  "strength": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                },
+                "required": ["family"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["moodId"],
@@ -623,6 +703,30 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "also": {
+            "type": "object",
+            "properties": {
+              "family": {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 60,
+                "x-refusal": "unknown_word"
+              },
+              "word": {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 60,
+                "x-refusal": "unknown_word"
+              },
+              "strength": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            },
+            "required": ["family"],
+            "additionalProperties": false
           }
         },
         "required": [],
