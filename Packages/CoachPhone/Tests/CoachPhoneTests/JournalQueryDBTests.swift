@@ -68,3 +68,83 @@ private func db() throws -> JournalQueryDB {
     #expect(run.refused == "too_slow")
     #expect(Date().timeIntervalSince(started) < 1)
 }
+
+/// Wine (n 1) and Beer (n 2): November 12 and 6, December to the 19th 14 and 7, one a day at 19:00 London.
+private func drinks() throws -> JournalQueryDB {
+    let zone = TimeZone(identifier: "Europe/London")!
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    func at(_ month: Int, _ day: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 19))! }
+    var entries: [QueryJournal.Entry] = []
+    for (month, wine, beer) in [(11, 12, 6), (12, 14, 7)] {
+        entries += (1...wine).map { QueryJournal.Entry(habit: 1, at: at(month, $0), amount: 1, note: "with dinner") }
+        entries += (1...beer).map { QueryJournal.Entry(habit: 2, at: at(month, $0), amount: 1) }
+    }
+    return try JournalQueryDB(
+        QueryJournal(
+            habits: [
+                QueryJournal.Habit(n: 1, name: "Wine", unit: "glasses", unitOne: "glass", archived: false, category: "drinks"),
+                QueryJournal.Habit(n: 2, name: "Beer", unit: "pints", unitOne: "pint", archived: false, category: "drinks"),
+            ],
+            entries: entries, timeZone: zone, now: calendar.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 21))!))
+}
+
+/// The queries `ask`'s prompt (functions/coach_turn/abilities.js) invites, on Habits alone.
+@Test func theAskPromptsQueriesRun() async throws {
+    let db = try drinks()
+    let byName = await db.run(
+        """
+        WITH t AS (SELECT max(day) AS today FROM days)
+        SELECT h.name, e.month, sum(e.amount) AS drinks
+        FROM entries e JOIN habits h ON h.n = e.habit, t
+        WHERE e.month IN (substr(t.today, 1, 7), strftime('%Y-%m', t.today, 'start of month', '-1 month'))
+        GROUP BY h.name, e.month ORDER BY h.name, e.month;
+        """, areas: [.habits])
+    #expect(byName.refused == nil)
+    #expect(byName.table?.columns == ["name", "month", "drinks"])
+    #expect(byName.table?.rows == [
+        [.text("Beer"), .text("2026-11"), .real(6)], [.text("Beer"), .text("2026-12"), .real(7)],
+        [.text("Wine"), .text("2026-11"), .real(12)], [.text("Wine"), .text("2026-12"), .real(14)],
+    ])
+
+    let toDate = await db.run(
+        """
+        SELECT CASE WHEN e.day >= date((SELECT max(day) FROM days), 'start of month') THEN 'this month'
+          ELSE 'last month' END AS span, count(*) AS drinks
+        FROM entries e
+        WHERE e.day >= date((SELECT max(day) FROM days), 'start of month', '-1 month')
+          AND e.day <= (SELECT max(day) FROM days)
+          AND (e.day >= date((SELECT max(day) FROM days), 'start of month')
+            OR e.day <= date((SELECT max(day) FROM days), '-1 month'))
+        GROUP BY span ORDER BY span
+        """, areas: [.habits])
+    #expect(toDate.refused == nil)
+    #expect(toDate.table?.rows == [[.text("last month"), .int(18)], [.text("this month"), .int(21)]])
+
+    let daily = await db.run(
+        """
+        SELECT d.day, coalesce(sum(e.amount), 0) AS drinks FROM days d
+        LEFT JOIN entries e ON e.day = d.day AND e.habit = (SELECT n FROM habits WHERE name = 'Wine')
+        WHERE d.month = '2026-12' GROUP BY d.day ORDER BY d.day
+        """, areas: [.habits])
+    #expect(daily.refused == nil)
+    #expect(daily.table?.rows.count == 19)
+}
+
+/// A refused query says why in a code the model can act on, and never in SQLite's words.
+@Test func aRefusalCarriesItsCode() async throws {
+    let db = try drinks()
+    let cases: [(String, String)] = [
+        ("SELECT sum(quantity) FROM entries", "no_such_column"),
+        ("SELECT count(*) FROM logs", "no_such_table"),
+        ("SELECT randomblob(4) FROM entries", "function"),
+        ("SELECT nosuch(amount) FROM entries", "function"),
+        ("SELECT * FROM entries", "area"),
+        ("SELECT amount FROM entries WHERE", "syntax"),
+        ("UPDATE entries SET amount = 0", "not_read_only"),
+    ]
+    for (sql, code) in cases {
+        let run = await db.run(sql, areas: [.habits])
+        #expect(run.refused == code, "\(sql)")
+    }
+}

@@ -21,9 +21,9 @@ const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
   meals: 'food', kitchen: 'food', household: 'food',
   health: 'health', body: 'health',
-  habits: 'habits', habit: 'habits', labels: 'habits',
+  habits: 'habits', habit: 'habits', log: 'habits',
   mood: 'mood',
-  notes: 'notes', note: 'notes',
+  notes: 'notes', note: 'notes', labels: 'notes',
   findings: 'findings',
   calendar: 'calendar',
 };
@@ -42,7 +42,9 @@ const isObj = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const isStr = (v, max) => typeof v === 'string' && v.length <= max;
 const isInt = (v) => Number.isInteger(v);
 const isAreaList = (v) => Array.isArray(v) && v.length <= AREAS.length && v.every((a) => AREAS.includes(a));
-const optStr = (v, max) => v === null || isStr(v, max);
+const optStr = (v, max) => v == null || isStr(v, max);
+// The phone's Codable leaves a nil optional out rather than sending null.
+const orNull = (v) => (v === undefined ? null : v);
 
 function validCard(c) {
   if (!isObj(c)) return null;
@@ -68,7 +70,7 @@ function validCard(c) {
     (r) =>
       isObj(r) &&
       (r.who === 'person' || r.who === 'coach') &&
-      (r.ability === null || r.ability === undefined || isStr(r.ability, 20)) &&
+      (r.ability == null || isStr(r.ability, 20)) &&
       isStr(r.text, MAX_RECENT_TEXT) &&
       isAreaList(r.areas),
   );
@@ -91,14 +93,13 @@ function validCard(c) {
 function validToolResult(t) {
   if (!isObj(t) || !isStr(t.id, 128) || t.id === '' || !PHONE_TOOLS.includes(t.tool)) return null;
   if (!isAreaList(t.areas)) return null;
-  if (t.refused !== null && t.refused !== undefined && !isStr(t.refused, 40)) return null;
+  if (t.refused != null && !isStr(t.refused, 40)) return null;
   return { id: t.id, tool: t.tool, output: t.output ?? null, areas: [...t.areas], refused: t.refused ?? null };
 }
 
 function validRequest(raw) {
   if (!isObj(raw) || raw.v !== 1) return null;
-  // Swift's synthesised Codable leaves a nil optional out rather than sending null.
-  const d = { ...raw, ability: raw.ability ?? null, text: raw.text ?? null, carry: raw.carry ?? null };
+  const d = { ...raw, ability: orNull(raw.ability), text: orNull(raw.text), carry: orNull(raw.carry) };
   if (!Array.isArray(d.caps) || d.caps.length > MAX_CAPS || !d.caps.every((c) => isStr(c, 60))) return null;
   if (!isStr(d.turnId, 64) || !/^[0-9A-Fa-f-]{32,36}$/.test(d.turnId)) return null;
   if (!isInt(d.round) || d.round < 0 || d.round > 6) return null;

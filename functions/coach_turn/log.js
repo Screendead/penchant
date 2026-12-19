@@ -20,11 +20,16 @@ const CODES = {
     'invalid_request_error', 'authentication_error', 'permission_error', 'not_found_error', 'request_too_large',
     'rate_limit_error', 'api_error', 'overloaded_error', 'timeout_error', 'AbortError', 'APIConnectionError',
   ],
+  queryRefusal: [
+    'no_such_table', 'no_such_column', 'function', 'syntax', 'area', 'too_slow', 'too_big', 'not_read_only',
+    'bad_input', 'no_database', 'other',
+  ],
   durationBucket: ['<2s', '<5s', '<10s', '<30s', '<60s', '>=60s'],
 };
 const COUNTS = [
   'round', 'modelCalls', 'phoneTools', 'serverTools', 'blocks', 'actions', 'refused', 'dropped', 'tokensIn',
   'tokensOut', 'cacheRead', 'cacheWrite', 'apiStatus', 'parts', 'toolResults',
+  'queriesRun', 'queriesRefused',
 ];
 const FLAGS = ['routed', 'charged', 'shortened', 'trimmed', 'streamed', 'repeat'];
 

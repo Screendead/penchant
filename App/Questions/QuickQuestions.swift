@@ -12,20 +12,24 @@ import SwiftUI
     func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { [.habits] }
 
     /// `run_queries` input: `{queries: [{id, sql}]}`, at most three. Output: per query its row count and column
-    /// names, or its refusal code. The rows stay here for the reply's blocks.
+    /// names, or its refusal code (`QueryRun.refused`); the whole call `bad_input` or `no_database`. The rows stay
+    /// here for the reply's blocks.
     func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
         guard call.tool == "run_queries" else { return ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool") }
         guard let list = call.input.fields?["queries"]?.array, !list.isEmpty else {
-            return ToolResult(id: call.id, tool: call.tool, refused: "syntax")
+            return ToolResult(id: call.id, tool: call.tool, refused: "bad_input")
         }
         let session = AskSession.shared
         guard let db = await session.database(context.journal) else {
-            return ToolResult(id: call.id, tool: call.tool, refused: "syntax")
+            return ToolResult(id: call.id, tool: call.tool, refused: "no_database")
         }
         var results: [WireValue] = []
         var read: Set<CoachArea> = []
         for query in list.prefix(AskSession.queriesPerCall) {
-            guard let id = query.fields?["id"]?.string, let sql = query.fields?["sql"]?.string else { continue }
+            guard let id = query.fields?["id"]?.string, let sql = query.fields?["sql"]?.string else {
+                results.append(.object(["id": .string(query.fields?["id"]?.string ?? ""), "refused": .string("bad_input")]))
+                continue
+            }
             let run = await db.run(sql, areas: areas)
             read.formUnion(run.areas)
             guard let table = run.table else {
@@ -88,7 +92,7 @@ import SwiftUI
                     blocks.append(CoachBlock(.text("Showing \(limit) of \(of).")))
                 }
             case "chart":
-                if let spec = Self.chartSpec(fields["spec"]) {
+                if let spec = Self.chartSpec(fields["spec"], habits: context.journal.habits.map(\.id)) {
                     blocks.append(CoachBlock(.chart(spec), id: block.id))
                 } else if !block.alt.isEmpty {
                     blocks.append(CoachBlock(.text(block.alt), id: block.id))
@@ -116,8 +120,27 @@ import SwiftUI
         return blocks.isEmpty ? [CoachBlock(.notice("That answer didn't match what this phone counted."))] : blocks
     }
 
-    private static func chartSpec(_ value: WireValue?) -> ChartSpec? {
-        guard let value, let data = try? JSONEncoder().encode(value) else { return nil }
+    /// The server names a habit by its number on the card (`n`, 1 up over `journal.habits`); the spec holds its id.
+    static func chartSpec(_ value: WireValue?, habits: [String]) -> ChartSpec? {
+        guard let value else { return nil }
+        func resolved(_ series: WireValue) -> WireValue? {
+            guard case .object(var o) = series, let raw = o["habit"] else { return series }
+            let n = raw.number.map { Int($0) } ?? raw.string.flatMap { Int($0) }
+            guard let n, habits.indices.contains(n - 1) else { return nil }
+            o["habit"] = .string(habits[n - 1])
+            return .object(o)
+        }
+        guard case .object(var spec) = value else { return nil }
+        if let list = spec["series"]?.array {
+            let mapped = list.compactMap(resolved)
+            guard mapped.count == list.count else { return nil }
+            spec["series"] = .array(mapped)
+        }
+        if let compare = spec["compare"], case .object = compare {
+            guard let mapped = resolved(compare) else { return nil }
+            spec["compare"] = mapped
+        }
+        guard let data = try? JSONEncoder().encode(WireValue.object(spec)) else { return nil }
         return try? JSONDecoder().decode(ChartSpec.self, from: data)
     }
 }
