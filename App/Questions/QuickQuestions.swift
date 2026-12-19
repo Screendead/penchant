@@ -299,6 +299,7 @@ struct AnswerTableView: View {
                             ForEach(Array(row.enumerated()), id: \.offset) { index, cell in
                                 Text(cell).type(numeric(index) ? TypeScale.monoM : TypeScale.body)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: index == 0 ? .infinity : nil, alignment: .leading)
                             }
                             if opens {
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))

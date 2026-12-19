@@ -12,14 +12,14 @@ enum QuestionsRenders {
                     SELECT e.day, sum(e.amount) AS vapes FROM entries e JOIN habits h ON h.n = e.habit
                     WHERE h.name = 'Vape' AND e.weekday = 4 GROUP BY e.day ORDER BY e.day DESC
                     """,
-                reply: Reply(text: "4 every Thursday.", blocks: [block("table", alt: "Vapes on each Thursday.")])),
+                reply: Reply(text: "4 most Thursdays.", blocks: [block("table", alt: "Vapes on each Thursday.")])),
             asked(
                 "questions-stat", "how many coffees today?",
                 sql: """
                     SELECT coalesce(sum(e.amount), 0) FROM entries e JOIN habits h ON h.n = e.habit
                     WHERE h.name = 'Coffee' AND e.day = (SELECT max(day) FROM days)
                     """,
-                reply: Reply(text: "", blocks: [block("stat", alt: "Coffees today.", ["label": .string("today")])])),
+                reply: Reply(text: "", blocks: [block("stat", alt: "Coffees today.", ["label": .string("coffees today")])])),
             asked(
                 "questions-none", "any wine before 6am?",
                 sql: """
@@ -30,7 +30,7 @@ enum QuestionsRenders {
         ]
     }
 
-    private static var drawn: [String: [CoachBlock]] = [:]
+    @MainActor private static var drawn: [String: [CoachBlock]] = [:]
 
     private static func block(_ type: String, alt: String, _ more: [String: WireValue] = [:]) -> WireBlock {
         WireBlock(type: type, id: "b1", alt: alt, fields: .object(more.merging(["query": .string("q1")]) { a, _ in a }))
