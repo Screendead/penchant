@@ -37,7 +37,9 @@ function dartTree() {
   return out;
 }
 
-test('the tag list is the Dart starter tree', () => {
+// The rebuild branch holds no Dart source, so there is nothing to compare against there.
+const dartTreePath = path.join(__dirname, '..', 'lib', 'data', 'trigger_tree.dart');
+test('the tag list is the Dart starter tree', { skip: !fs.existsSync(dartTreePath) && 'no Dart source on this branch' }, () => {
   const dart = dartTree();
   assert.equal(dart.length, 185);
   assert.deepEqual(NOTE_TAGS, dart);
