@@ -1,0 +1,6823 @@
+{
+  "generator": "test/known_answers_figures_test.dart",
+  "zone": "Europe/London; days yyyy-MM-dd, local times yyyy-MM-ddTHH:mm",
+  "pins": "the figure registry's Dart counterparts: usageStats (range total, average per day or week, peak bucket), bucketUnits (total in the strength unit and entries without one), spendOf over the range and the last 7 days, hourProfile, weekdayHours (the weekday grid), triggerShares, category totals (the generator sums bucketTotals per ViceCategory; Dart has no category function beyond habitSubstances, also recorded), and the comparison line's two numbers from buildWeeklyReview: the reviewed week's total and its usual. The usual by now and the comparison band have no Dart counterpart",
+  "cases": [
+    {
+      "name": "wine, beer and coffee",
+      "pins": "two alcohol habits with prices and strengths (one in UK units, one in grams), a caffeine habit with no price, entries most evenings for 70 days, a measure set by amount, and triggers on some",
+      "today": "2026-02-20",
+      "habits": [
+        {
+          "id": "wine",
+          "createdAt": "2025-09-01T00:00",
+          "category": "alcohol",
+          "costPerUnit": 6.5,
+          "currency": "GBP",
+          "strength": {
+            "strengthUnit": "ukUnit",
+            "servingMl": 175.0,
+            "abv": 12.5
+          }
+        },
+        {
+          "id": "beer",
+          "createdAt": "2025-09-01T00:00",
+          "category": "alcohol",
+          "costPerUnit": 4.25,
+          "currency": "GBP",
+          "strength": {
+            "strengthUnit": "grams",
+            "servingMl": 568.0,
+            "abv": 4.2
+          }
+        },
+        {
+          "id": "coffee",
+          "createdAt": "2025-09-01T00:00",
+          "category": "caffeine",
+          "strength": {
+            "strengthUnit": "mg",
+            "caffeineMg": 95.0
+          }
+        }
+      ],
+      "entries": [
+        {
+          "habit": "wine",
+          "at": "2026-02-20T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-02-20T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-20T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-20T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-19T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-18T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-18T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-17T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-17T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "beer",
+          "at": "2026-02-16T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-16T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-15T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-15T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-14T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-14T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-13T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-12T20:30",
+          "quantity": 3,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-02-12T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-12T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-11T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-11T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-11T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-10T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-09T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-09T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-08T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-02-08T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-08T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-07T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-06T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-06T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-05T20:30",
+          "quantity": 3
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-05T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "beer",
+          "at": "2026-02-04T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-04T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-03T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-03T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-02-02T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-02T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-02T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-02-01T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-31T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-31T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-31T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-30T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-30T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-29T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-28T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-28T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-27T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-27T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-27T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-26T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-25T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-25T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-24T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-24T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-24T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-23T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-23T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-22T20:30",
+          "quantity": 3
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-22T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-21T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-21T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-20T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-19T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-19T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-19T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-18T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-18T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-17T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-16T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-16T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-15T20:30",
+          "quantity": 3,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-15T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-15T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-15T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-14T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-13T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-13T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-12T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-12T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-11T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-11T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-10T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-10T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-09T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-09T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-08T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-07T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-07T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-07T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-06T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-06T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-06T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-05T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-04T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-04T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-03T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2026-01-03T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-03T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-02T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2026-01-01T20:30",
+          "quantity": 3,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2026-01-01T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-31T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-31T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "beer",
+          "at": "2025-12-30T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-30T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-29T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-29T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-28T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-28T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-28T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-27T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-26T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2025-12-26T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-26T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-25T20:30",
+          "quantity": 3
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-25T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-24T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-23T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-23T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-22T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2025-12-22T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-22T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-21T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-20T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-20T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-19T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-19T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-19T15:00",
+          "quantity": 1,
+          "amount": 1.5
+        },
+        {
+          "habit": "beer",
+          "at": "2025-12-18T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-18T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-17T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-17T08:00",
+          "quantity": 2
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-16T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-16T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-15T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-14T20:30",
+          "quantity": 1,
+          "triggers": [
+            "social/friends"
+          ]
+        },
+        {
+          "habit": "beer",
+          "at": "2025-12-14T18:00",
+          "quantity": 2,
+          "triggers": [
+            "work"
+          ]
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-14T08:00",
+          "quantity": 1
+        },
+        {
+          "habit": "wine",
+          "at": "2025-12-13T20:30",
+          "quantity": 1
+        },
+        {
+          "habit": "coffee",
+          "at": "2025-12-13T08:00",
+          "quantity": 1
+        }
+      ],
+      "measures": [
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        3,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        3,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        3,
+        1,
+        1,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        3,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        3,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        2,
+        1,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1
+      ],
+      "ranges": [
+        {
+          "rangeDays": 7,
+          "stepDays": 1,
+          "start": "2026-02-14",
+          "bucketCount": 7,
+          "habits": {
+            "wine": {
+              "bucketTotals": [
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              "rangeTotal": 5.0,
+              "average": 0.7142857142857143,
+              "peakIndex": 0,
+              "lastSevenDaysTotal": 5.0,
+              "units": {
+                "unit": "ukUnit",
+                "bucketTotals": [
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 10.9375
+              },
+              "spend": {
+                "costPerUnit": 6.5,
+                "currency": "GBP",
+                "range": 32.5,
+                "lastSevenDays": 32.5
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  5.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 5.0,
+                "busiestStart": 18,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "total": 5.0,
+                "busiestDay": 1
+              },
+              "triggerShares": {
+                "areas": [
+                  "social"
+                ],
+                "tagged": [
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "shares": [
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "beer": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0
+              ],
+              "rangeTotal": 4.0,
+              "average": 0.5714285714285714,
+              "peakIndex": 2,
+              "lastSevenDaysTotal": 4.0,
+              "units": {
+                "unit": "grams",
+                "bucketTotals": [
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 76.33919999999999
+              },
+              "spend": {
+                "costPerUnit": 4.25,
+                "currency": "GBP",
+                "range": 17.0,
+                "lastSevenDays": 17.0
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  4.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 4.0,
+                "busiestStart": 16,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  2.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  2.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 4.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [
+                  "work"
+                ],
+                "tagged": [
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "coffee": {
+              "bucketTotals": [
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                3.0
+              ],
+              "rangeTotal": 10.0,
+              "average": 1.4285714285714286,
+              "peakIndex": 6,
+              "lastSevenDaysTotal": 10.0,
+              "units": {
+                "unit": "mg",
+                "bucketTotals": [
+                  95.0,
+                  190.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  285.0
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 950.0
+              },
+              "spend": null,
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  9.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 10.0,
+                "busiestStart": 6,
+                "beforeNoonPercent": 90
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0
+                ],
+                "total": 10.0,
+                "busiestDay": 4
+              },
+              "triggerShares": {
+                "areas": [],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "shares": [
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  []
+                ],
+                "overall": []
+              }
+            }
+          },
+          "groups": {
+            "alcohol": {
+              "habits": [
+                "wine",
+                "beer"
+              ],
+              "bucketTotals": [
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                0.0,
+                3.0
+              ],
+              "rangeTotal": 9.0
+            },
+            "caffeine": {
+              "habits": [
+                "coffee"
+              ],
+              "bucketTotals": [
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                3.0
+              ],
+              "rangeTotal": 10.0
+            }
+          }
+        },
+        {
+          "rangeDays": 30,
+          "stepDays": 1,
+          "start": "2026-01-22",
+          "bucketCount": 30,
+          "habits": {
+            "wine": {
+              "bucketTotals": [
+                3.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                3.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                3.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              "rangeTotal": 26.0,
+              "average": 0.8666666666666667,
+              "peakIndex": 0,
+              "lastSevenDaysTotal": 5.0,
+              "units": {
+                "unit": "ukUnit",
+                "bucketTotals": [
+                  6.5625,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  6.5625,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  6.5625,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875,
+                  2.1875,
+                  0.0,
+                  2.1875
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 10.9375
+              },
+              "spend": {
+                "costPerUnit": 6.5,
+                "currency": "GBP",
+                "range": 169.0,
+                "lastSevenDays": 32.5
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  26.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 26.0,
+                "busiestStart": 18,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.75,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.75,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.8,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.6,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.75,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.75,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.5,
+                  0.75,
+                  0.75,
+                  1.8,
+                  0.6,
+                  0.75,
+                  0.75
+                ],
+                "total": 26.0,
+                "busiestDay": 3
+              },
+              "triggerShares": {
+                "areas": [
+                  "social"
+                ],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "beer": {
+              "bucketTotals": [
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0
+              ],
+              "rangeTotal": 16.0,
+              "average": 0.5333333333333333,
+              "peakIndex": 1,
+              "lastSevenDaysTotal": 4.0,
+              "units": {
+                "unit": "grams",
+                "bucketTotals": [
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996,
+                  0.0,
+                  0.0,
+                  0.0,
+                  38.169599999999996
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 76.33919999999999
+              },
+              "spend": {
+                "costPerUnit": 4.25,
+                "currency": "GBP",
+                "range": 68.0,
+                "lastSevenDays": 17.0
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  16.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 16.0,
+                "busiestStart": 16,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.4,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.8,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.5,
+                  0.5,
+                  0.5,
+                  0.4,
+                  0.8,
+                  0.5,
+                  0.5
+                ],
+                "total": 16.0,
+                "busiestDay": 4
+              },
+              "triggerShares": {
+                "areas": [
+                  "work"
+                ],
+                "tagged": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "coffee": {
+              "bucketTotals": [
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                2.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                3.0
+              ],
+              "rangeTotal": 40.0,
+              "average": 1.3333333333333333,
+              "peakIndex": 29,
+              "lastSevenDaysTotal": 10.0,
+              "units": {
+                "unit": "mg",
+                "bucketTotals": [
+                  95.0,
+                  95.0,
+                  190.0,
+                  95.0,
+                  190.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  190.0,
+                  95.0,
+                  190.0,
+                  95.0,
+                  95.0,
+                  190.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  190.0,
+                  190.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  190.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  95.0,
+                  285.0
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 950.0
+              },
+              "spend": null,
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  36.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  4.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 40.0,
+                "busiestStart": 6,
+                "beforeNoonPercent": 90
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.2,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.2,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.2,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  1.5,
+                  1.25,
+                  1.25,
+                  1.2,
+                  1.4,
+                  1.5,
+                  1.25
+                ],
+                "total": 40.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "shares": [
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  []
+                ],
+                "overall": []
+              }
+            }
+          },
+          "groups": {
+            "alcohol": {
+              "habits": [
+                "wine",
+                "beer"
+              ],
+              "bucketTotals": [
+                3.0,
+                2.0,
+                1.0,
+                1.0,
+                0.0,
+                3.0,
+                1.0,
+                0.0,
+                1.0,
+                3.0,
+                0.0,
+                1.0,
+                1.0,
+                2.0,
+                3.0,
+                1.0,
+                0.0,
+                3.0,
+                1.0,
+                0.0,
+                1.0,
+                5.0,
+                0.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                0.0,
+                3.0
+              ],
+              "rangeTotal": 42.0
+            },
+            "caffeine": {
+              "habits": [
+                "coffee"
+              ],
+              "bucketTotals": [
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                2.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                2.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                3.0
+              ],
+              "rangeTotal": 40.0
+            }
+          }
+        },
+        {
+          "rangeDays": 90,
+          "stepDays": 7,
+          "start": "2025-11-29",
+          "bucketCount": 12,
+          "habits": {
+            "wine": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                5.0,
+                7.0,
+                6.0,
+                5.0,
+                7.0,
+                6.0,
+                5.0,
+                7.0,
+                6.0,
+                5.0
+              ],
+              "rangeTotal": 59.0,
+              "average": 4.916666666666667,
+              "peakIndex": 3,
+              "lastSevenDaysTotal": 5.0,
+              "units": {
+                "unit": "ukUnit",
+                "bucketTotals": [
+                  0.0,
+                  0.0,
+                  10.9375,
+                  15.3125,
+                  13.125,
+                  10.9375,
+                  15.3125,
+                  13.125,
+                  10.9375,
+                  15.3125,
+                  13.125,
+                  10.9375
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 10.9375
+              },
+              "spend": {
+                "costPerUnit": 6.5,
+                "currency": "GBP",
+                "range": 383.5,
+                "lastSevenDays": 32.5
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  59.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 59.0,
+                "busiestStart": 18,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5833333333333334,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5833333333333334,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.5,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5833333333333334,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5833333333333334,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5833333333333334,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.5,
+                  0.5833333333333334,
+                  0.5833333333333334,
+                  1.5,
+                  0.5833333333333334,
+                  0.5833333333333334,
+                  0.5833333333333334
+                ],
+                "total": 59.0,
+                "busiestDay": 3
+              },
+              "triggerShares": {
+                "areas": [
+                  "social"
+                ],
+                "tagged": [
+                  0,
+                  0,
+                  2,
+                  3,
+                  2,
+                  3,
+                  2,
+                  2,
+                  2,
+                  3,
+                  2,
+                  3
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "beer": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                4.0,
+                4.0,
+                2.0,
+                4.0,
+                4.0,
+                4.0,
+                2.0,
+                4.0,
+                4.0,
+                4.0
+              ],
+              "rangeTotal": 36.0,
+              "average": 3.0,
+              "peakIndex": 2,
+              "lastSevenDaysTotal": 4.0,
+              "units": {
+                "unit": "grams",
+                "bucketTotals": [
+                  0.0,
+                  0.0,
+                  76.33919999999999,
+                  76.33919999999999,
+                  38.169599999999996,
+                  76.33919999999999,
+                  76.33919999999999,
+                  76.33919999999999,
+                  38.169599999999996,
+                  76.33919999999999,
+                  76.33919999999999,
+                  76.33919999999999
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 76.33919999999999
+              },
+              "spend": {
+                "costPerUnit": 4.25,
+                "currency": "GBP",
+                "range": 153.0,
+                "lastSevenDays": 17.0
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  36.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 36.0,
+                "busiestStart": 16,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.3333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.3333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.3333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.5,
+                  0.3333333333333333,
+                  0.3333333333333333,
+                  0.5,
+                  0.5,
+                  0.3333333333333333,
+                  0.5
+                ],
+                "total": 36.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [
+                  "work"
+                ],
+                "tagged": [
+                  0,
+                  0,
+                  2,
+                  2,
+                  1,
+                  2,
+                  2,
+                  2,
+                  1,
+                  2,
+                  2,
+                  2
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "coffee": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                9.0,
+                8.0,
+                10.0,
+                9.0,
+                10.0,
+                8.0,
+                9.0,
+                10.0,
+                9.0,
+                10.0
+              ],
+              "rangeTotal": 92.0,
+              "average": 7.666666666666667,
+              "peakIndex": 4,
+              "lastSevenDaysTotal": 10.0,
+              "units": {
+                "unit": "mg",
+                "bucketTotals": [
+                  0.0,
+                  0.0,
+                  855.0,
+                  760.0,
+                  950.0,
+                  855.0,
+                  950.0,
+                  760.0,
+                  855.0,
+                  950.0,
+                  855.0,
+                  950.0
+                ],
+                "without": 0,
+                "lastSevenDaysTotal": 950.0
+              },
+              "spend": null,
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  84.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  8.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 92.0,
+                "busiestStart": 6,
+                "beforeNoonPercent": 91
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.16666666666666666,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  1.0833333333333333,
+                  1.0833333333333333,
+                  1.0833333333333333,
+                  1.0833333333333333,
+                  1.1666666666666667,
+                  1.0833333333333333,
+                  1.0833333333333333
+                ],
+                "total": 92.0,
+                "busiestDay": 4
+              },
+              "triggerShares": {
+                "areas": [],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "shares": [
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  []
+                ],
+                "overall": []
+              }
+            }
+          },
+          "groups": {
+            "alcohol": {
+              "habits": [
+                "wine",
+                "beer"
+              ],
+              "bucketTotals": [
+                0.0,
+                0.0,
+                9.0,
+                11.0,
+                8.0,
+                9.0,
+                11.0,
+                10.0,
+                7.0,
+                11.0,
+                10.0,
+                9.0
+              ],
+              "rangeTotal": 95.0
+            },
+            "caffeine": {
+              "habits": [
+                "coffee"
+              ],
+              "bucketTotals": [
+                0.0,
+                0.0,
+                9.0,
+                8.0,
+                10.0,
+                9.0,
+                10.0,
+                8.0,
+                9.0,
+                10.0,
+                9.0,
+                10.0
+              ],
+              "rangeTotal": 92.0
+            }
+          }
+        }
+      ],
+      "substances": {
+        "alcohol": [
+          "beer",
+          "wine"
+        ],
+        "caffeine": [
+          "coffee"
+        ]
+      },
+      "comparison": {
+        "start": "2026-02-09",
+        "end": "2026-02-16",
+        "habits": [
+          {
+            "id": "wine",
+            "total": 7,
+            "weeks": [
+              7,
+              7,
+              4,
+              7,
+              7
+            ],
+            "usual": 6.25
+          },
+          {
+            "id": "beer",
+            "total": 2,
+            "weeks": [
+              2,
+              4,
+              4,
+              4,
+              2
+            ],
+            "usual": 3.5
+          },
+          {
+            "id": "coffee",
+            "total": 10,
+            "weeks": [
+              9,
+              9,
+              9,
+              9,
+              10
+            ],
+            "usual": 9.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a quiet week after a busy month",
+      "pins": "a vaping habit with a price, heavy for the four weeks before the reviewed week and light in it, entries past midnight, and a habit created ten days ago with no usual",
+      "today": "2026-02-20",
+      "habits": [
+        {
+          "id": "vape",
+          "createdAt": "2025-09-01T00:00",
+          "category": "nicotine",
+          "costPerUnit": 0.3,
+          "currency": "EUR"
+        },
+        {
+          "id": "sweets",
+          "createdAt": "2026-02-10T12:00",
+          "category": "food"
+        }
+      ],
+      "entries": [
+        {
+          "habit": "vape",
+          "at": "2026-02-20T01:15",
+          "quantity": 2,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-19T22:15",
+          "quantity": 2
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-18T01:15",
+          "quantity": 2
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-17T22:15",
+          "quantity": 2,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-16T01:15",
+          "quantity": 2
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-15T22:15",
+          "quantity": 2
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-14T01:15",
+          "quantity": 2,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-13T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-12T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-11T22:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-10T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-09T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-08T01:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-07T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-06T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-05T22:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-04T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-03T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-02T01:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-02-01T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-31T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-30T22:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-29T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-28T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-27T01:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-26T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-25T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-24T22:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-23T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-22T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-21T01:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-20T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-19T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-18T22:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-17T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-16T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-15T01:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-14T22:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-13T01:15",
+          "quantity": 6
+        },
+        {
+          "habit": "vape",
+          "at": "2026-01-12T22:15",
+          "quantity": 6,
+          "triggers": [
+            "craving"
+          ]
+        },
+        {
+          "habit": "sweets",
+          "at": "2026-02-20T16:00",
+          "quantity": 1
+        },
+        {
+          "habit": "sweets",
+          "at": "2026-02-18T16:00",
+          "quantity": 1
+        },
+        {
+          "habit": "sweets",
+          "at": "2026-02-16T16:00",
+          "quantity": 1
+        },
+        {
+          "habit": "sweets",
+          "at": "2026-02-14T16:00",
+          "quantity": 1
+        },
+        {
+          "habit": "sweets",
+          "at": "2026-02-12T16:00",
+          "quantity": 1
+        }
+      ],
+      "measures": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "ranges": [
+        {
+          "rangeDays": 7,
+          "stepDays": 1,
+          "start": "2026-02-14",
+          "bucketCount": 7,
+          "habits": {
+            "vape": {
+              "bucketTotals": [
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ],
+              "rangeTotal": 14.0,
+              "average": 2.0,
+              "peakIndex": 0,
+              "lastSevenDaysTotal": 14.0,
+              "units": null,
+              "spend": {
+                "costPerUnit": 0.3,
+                "currency": "EUR",
+                "range": 4.2,
+                "lastSevenDays": 4.2
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  8.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  6.0,
+                  0.0
+                ],
+                "total": 14.0,
+                "busiestStart": 0,
+                "beforeNoonPercent": 57
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0
+                ],
+                "total": 14.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [
+                  "craving"
+                ],
+                "tagged": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1
+                ],
+                "shares": [
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "sweets": {
+              "bucketTotals": [
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              "rangeTotal": 4.0,
+              "average": 0.5714285714285714,
+              "peakIndex": 0,
+              "lastSevenDaysTotal": 4.0,
+              "units": null,
+              "spend": null,
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  4.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 4.0,
+                "busiestStart": 14,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0
+                ],
+                "total": 4.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "shares": [
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  []
+                ],
+                "overall": []
+              }
+            }
+          },
+          "groups": {
+            "nicotine": {
+              "habits": [
+                "vape"
+              ],
+              "bucketTotals": [
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ],
+              "rangeTotal": 14.0
+            },
+            "food": {
+              "habits": [
+                "sweets"
+              ],
+              "bucketTotals": [
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              "rangeTotal": 4.0
+            }
+          }
+        },
+        {
+          "rangeDays": 30,
+          "stepDays": 1,
+          "start": "2026-01-22",
+          "bucketCount": 30,
+          "habits": {
+            "vape": {
+              "bucketTotals": [
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ],
+              "rangeTotal": 152.0,
+              "average": 5.066666666666666,
+              "peakIndex": 0,
+              "lastSevenDaysTotal": 14.0,
+              "units": null,
+              "spend": {
+                "costPerUnit": 0.3,
+                "currency": "EUR",
+                "range": 45.6,
+                "lastSevenDays": 4.2
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  74.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  78.0,
+                  0.0
+                ],
+                "total": 152.0,
+                "busiestStart": 20,
+                "beforeNoonPercent": 49
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    3.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    3.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    3.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.4,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.8,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.8,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.4,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    2.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    3.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    3.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    2.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  5.0,
+                  5.0,
+                  5.0,
+                  5.199999999999999,
+                  5.199999999999999,
+                  5.0,
+                  5.0
+                ],
+                "total": 152.0,
+                "busiestDay": 3
+              },
+              "triggerShares": {
+                "areas": [
+                  "craving"
+                ],
+                "tagged": [
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  1
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "sweets": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              "rangeTotal": 5.0,
+              "average": 0.16666666666666666,
+              "peakIndex": 21,
+              "lastSevenDaysTotal": 4.0,
+              "units": null,
+              "spend": null,
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  5.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 5.0,
+                "busiestStart": 14,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.2,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.2,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.25,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.25,
+                  0.0,
+                  0.25,
+                  0.2,
+                  0.2,
+                  0.25,
+                  0.0
+                ],
+                "total": 5.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "shares": [
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  []
+                ],
+                "overall": []
+              }
+            }
+          },
+          "groups": {
+            "nicotine": {
+              "habits": [
+                "vape"
+              ],
+              "bucketTotals": [
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                6.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ],
+              "rangeTotal": 152.0
+            },
+            "food": {
+              "habits": [
+                "sweets"
+              ],
+              "bucketTotals": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              "rangeTotal": 5.0
+            }
+          }
+        },
+        {
+          "rangeDays": 90,
+          "stepDays": 7,
+          "start": "2025-11-29",
+          "bucketCount": 12,
+          "habits": {
+            "vape": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                30.0,
+                42.0,
+                42.0,
+                42.0,
+                42.0,
+                14.0
+              ],
+              "rangeTotal": 212.0,
+              "average": 17.666666666666668,
+              "peakIndex": 7,
+              "lastSevenDaysTotal": 14.0,
+              "units": null,
+              "spend": {
+                "costPerUnit": 0.3,
+                "currency": "EUR",
+                "range": 63.599999999999994,
+                "lastSevenDays": 4.2
+              },
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  104.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  108.0,
+                  0.0
+                ],
+                "total": 212.0,
+                "busiestStart": 20,
+                "beforeNoonPercent": 49
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    1.1666666666666667,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.5,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.1666666666666667,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.1666666666666667,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.5,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.1666666666666667,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.1666666666666667,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.5,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.1666666666666667,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.1666666666666667,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  2.666666666666667,
+                  2.666666666666667,
+                  2.666666666666667,
+                  2.666666666666667,
+                  2.666666666666667,
+                  2.166666666666667,
+                  2.166666666666667
+                ],
+                "total": 212.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [
+                  "craving"
+                ],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  2,
+                  2,
+                  3,
+                  2,
+                  2,
+                  3
+                ],
+                "shares": [
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    1.0
+                  ]
+                ],
+                "overall": [
+                  1.0
+                ]
+              }
+            },
+            "sweets": {
+              "bucketTotals": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                4.0
+              ],
+              "rangeTotal": 5.0,
+              "average": 0.4166666666666667,
+              "peakIndex": 11,
+              "lastSevenDaysTotal": 4.0,
+              "units": null,
+              "spend": null,
+              "hourProfile": {
+                "hours": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  5.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "total": 5.0,
+                "busiestStart": 14,
+                "beforeNoonPercent": 0
+              },
+              "weekdayGrid": {
+                "cells": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.08333333333333333,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "days": [
+                  0.08333333333333333,
+                  0.0,
+                  0.08333333333333333,
+                  0.08333333333333333,
+                  0.08333333333333333,
+                  0.08333333333333333,
+                  0.0
+                ],
+                "total": 5.0,
+                "busiestDay": 0
+              },
+              "triggerShares": {
+                "areas": [],
+                "tagged": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "shares": [
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  [],
+                  []
+                ],
+                "overall": []
+              }
+            }
+          },
+          "groups": {
+            "nicotine": {
+              "habits": [
+                "vape"
+              ],
+              "bucketTotals": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                30.0,
+                42.0,
+                42.0,
+                42.0,
+                42.0,
+                14.0
+              ],
+              "rangeTotal": 212.0
+            },
+            "food": {
+              "habits": [
+                "sweets"
+              ],
+              "bucketTotals": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                4.0
+              ],
+              "rangeTotal": 5.0
+            }
+          }
+        }
+      ],
+      "substances": {
+        "alcohol": [],
+        "caffeine": []
+      },
+      "comparison": {
+        "start": "2026-02-09",
+        "end": "2026-02-16",
+        "habits": [
+          {
+            "id": "vape",
+            "total": 34,
+            "weeks": [
+              42,
+              42,
+              42,
+              42,
+              34
+            ],
+            "usual": 42.0
+          },
+          {
+            "id": "sweets",
+            "total": 2,
+            "weeks": [
+              0,
+              0,
+              0,
+              0,
+              2
+            ],
+            "usual": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -145,6 +145,17 @@ and its first entry (contract §1), so "add gum and log one" is two actions in s
 write to be acknowledged locally, then its own (inferred: the local cache serves the ownership read only after the
 habit write lands; `data-sync-and-sealing.md` confirms).
 
+**Other names** (Jack, 2026-12-19, `aliases-1`: "Add other names"; his note: Claude could fill them in, rather
+than relying on the person). Each habit carries a short list of other names ("cigs", "smokes" for Cigarettes; "flat
+white", "espresso" for Coffee) that typed and spoken logs match, on the phone. They are filled three ways, none of
+which asks the person to type a list: a built-in list for every preset and common habit name, on the phone, from the
+first build; Claude suggesting names for any other habit when it is made or renamed, in the background, while the
+coach is allowed (one small call per habit, the habit's name and unit only; M3); and a correction the person makes on a
+review card, which adds the word they used. The habit's page shows them and lets them be removed. Stored as a new
+field inside the habit's sealed content, so the rules see nothing new; the frozen app drops it if a habit is edited
+there (inferred from its reseal; the Mac keeps the frozen app until it switches), and the next Claude or built-in pass
+fills it again.
+
 **Strength and the label reader** (logging 32, Merge; kept by Jack, 2026-12-18). One
 reader on the phone, for drink labels and food labels. At M2 it opens from the Log chooser's "Read a label" row,
 the habit form's strength line and the amount flow's More; the meal flow and Food › Foods join with meal logging
@@ -199,7 +210,7 @@ Mood is a normal part of the app; the Preview switch goes (mood 1). Being asked 
   app, on a phone or the Mac (checked on `master`): its reader keeps any word id and any extra keys on a feeling and
   writes them back unchanged (`lib/data/mood.dart:172-192`, `:214-220`); an unknown word shows as its family's name,
   an unknown family as "A feeling" (`lib/mood/mood_display.dart:26`, `:56`, `:65`), and an unknown family takes the
-  fallback colour (`lib/design/mood_palette.dart:93`). So the new words are offered from the start, with no gate. A number for mood typed or said to Coach ("a 7 for mood") saves nothing by itself: Coach's reply shows the wheel, opened on its pleasant side for 6 to 10, its middle for 5 and its unpleasant side for 1 to 4, and one more tap picks the word; the rest of the phrase saves at once (Jack, 2026-12-19, `mood-number-2`). The picked word saves at once, the number giving its strength when the word is on the number's side (6 to 10 are 1 to 5, 4 to 1 are 2 to 5; a 5 has none). The coach maps a spoken word to an id on the phone
+  fallback colour (`lib/design/mood_palette.dart:93`). So the new words are offered from the start, with no gate. A number for mood typed or said to Coach ("a 7 for mood") saves nothing by itself: Coach's reply shows the wheel, opened on its pleasant side for 6 to 10, its middle for 5 and its unpleasant side for 1 to 4, and one more tap picks the word; the rest of the phrase saves at once (Jack, 2026-12-19, `mood-number-2`). The coach maps a spoken word to an id on the phone
   through the same synonym list; an unclear word ("off") gets a `question` card with its three nearest words as
   one-tap answers.
 - **One flow for logging and editing** (mood 11): today there are two with different word pickers. Editing opens
