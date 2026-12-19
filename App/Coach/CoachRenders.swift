@@ -86,7 +86,7 @@ enum CoachRenders {
     @MainActor private static func loggedReceipt(_ words: String) -> CoachBlock {
         CoachBlock(
             .receipt(words: words, undo: logged?.undo?.id, refused: false),
-            change: (logged?.refs.first).map { BlockTarget.route(.entryEdit(id: $0.id)) })
+            change: (logged?.refs.first).map { BlockTarget.flow(.entryEdit(id: $0.id)) })
     }
 
     @MainActor private static func clock(_ journal: JournalModel) -> String { journal.timeWords(journal.clock()) }
