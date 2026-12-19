@@ -1433,6 +1433,440 @@
       },
       "stateless": null,
       "expect": "gone"
+    },
+    {
+      "name": "a week that starts on a Wednesday",
+      "tool": "plan.setWeek",
+      "input": {
+        "weekStart": "2026-12-16",
+        "sessions": [],
+        "why": "A lighter week."
+      },
+      "stateless": null,
+      "expect": "week_start"
+    },
+    {
+      "name": "a week three weeks away",
+      "tool": "plan.setWeek",
+      "input": {
+        "weekStart": "2027-01-04",
+        "sessions": [],
+        "why": "Later."
+      },
+      "stateless": null,
+      "expect": "week_start"
+    },
+    {
+      "name": "next week with one walk",
+      "tool": "plan.setWeek",
+      "input": {
+        "weekStart": "2026-12-21",
+        "sessions": [
+          {
+            "day": "2026-12-22",
+            "session": {
+              "kind": "walk",
+              "title": "Walk",
+              "groups": [
+                {
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "seconds": 1800
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "why": "Easy week."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "three sessions on one day",
+      "tool": "plan.setWeek",
+      "input": {
+        "weekStart": "2026-12-21",
+        "sessions": [
+          {
+            "day": "2026-12-22",
+            "session": {
+              "kind": "walk",
+              "title": "Walk",
+              "groups": [
+                {
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "seconds": 1800
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "day": "2026-12-22",
+            "session": {
+              "kind": "walk",
+              "title": "Walk",
+              "groups": [
+                {
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "seconds": 1800
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "day": "2026-12-22",
+            "session": {
+              "kind": "walk",
+              "title": "Walk",
+              "groups": [
+                {
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "seconds": 1800
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "why": "Too much."
+      },
+      "stateless": null,
+      "expect": "per_day"
+    },
+    {
+      "name": "a session on a day that has gone",
+      "tool": "plan.setWeek",
+      "input": {
+        "weekStart": "2026-12-14",
+        "sessions": [
+          {
+            "day": "2026-12-15",
+            "session": {
+              "kind": "walk",
+              "title": "Walk",
+              "groups": [
+                {
+                  "steps": [
+                    {
+                      "variant": "walk",
+                      "seconds": 1800
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "why": "Late."
+      },
+      "stateless": null,
+      "expect": "past"
+    },
+    {
+      "name": "a block whose phases miss its weeks",
+      "tool": "plan.setBlock",
+      "input": {
+        "start": "2026-12-21",
+        "weeks": 8,
+        "goal": "Run 5 km",
+        "phases": [
+          {
+            "weeks": 4,
+            "name": "Base",
+            "focus": "Easy miles"
+          }
+        ],
+        "why": "A goal."
+      },
+      "stateless": null,
+      "expect": "phases"
+    },
+    {
+      "name": "a block of six weeks",
+      "tool": "plan.setBlock",
+      "input": {
+        "start": "2026-12-21",
+        "weeks": 6,
+        "goal": "Run 5 km",
+        "phases": [
+          {
+            "weeks": 6,
+            "name": "Base",
+            "focus": "Easy miles"
+          }
+        ],
+        "why": "A goal."
+      },
+      "stateless": "phases",
+      "expect": "phases"
+    },
+    {
+      "name": "an eight-week block with a re-test",
+      "tool": "plan.setBlock",
+      "input": {
+        "start": "2026-12-21",
+        "weeks": 8,
+        "goal": "Run 5 km",
+        "phases": [
+          {
+            "weeks": 4,
+            "name": "Base",
+            "focus": "Easy miles"
+          },
+          {
+            "weeks": 4,
+            "name": "Build",
+            "focus": "Faster"
+          }
+        ],
+        "retests": [
+          {
+            "day": "2027-02-12",
+            "title": "5 km time",
+            "measure": "minutes"
+          }
+        ],
+        "why": "A goal."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a re-test result with no block",
+      "tool": "plan.recordRetest",
+      "input": {
+        "retest": "t1",
+        "day": "2026-12-18",
+        "value": 31.5
+      },
+      "stateless": null,
+      "expect": "no_retest"
+    },
+    {
+      "name": "a re-test that isn't named",
+      "tool": "plan.recordRetest",
+      "input": {
+        "retest": "5k",
+        "day": "2026-12-18",
+        "value": 31.5
+      },
+      "stateless": "no_retest",
+      "expect": "no_retest"
+    },
+    {
+      "name": "a re-test result tomorrow",
+      "tool": "plan.recordRetest",
+      "input": {
+        "retest": "t1",
+        "day": "2026-12-19",
+        "value": 31.5
+      },
+      "stateless": null,
+      "expect": "future"
+    },
+    {
+      "name": "move a session that isn't planned",
+      "tool": "session.move",
+      "input": {
+        "session": "2026-12-19/1",
+        "to": "2026-12-20"
+      },
+      "stateless": null,
+      "expect": "no_session"
+    },
+    {
+      "name": "move a session to a day that has gone",
+      "tool": "session.move",
+      "input": {
+        "session": "2026-12-19/1",
+        "to": "2026-12-17"
+      },
+      "stateless": null,
+      "expect": "past"
+    },
+    {
+      "name": "move a session three weeks on",
+      "tool": "session.move",
+      "input": {
+        "session": "2026-12-19/1",
+        "to": "2027-01-08"
+      },
+      "stateless": null,
+      "expect": "too_far"
+    },
+    {
+      "name": "move a session to its own day",
+      "tool": "session.move",
+      "input": {
+        "session": "2026-12-19/1",
+        "to": "2026-12-19"
+      },
+      "stateless": null,
+      "expect": "same_day"
+    },
+    {
+      "name": "skip a session that isn't planned",
+      "tool": "session.skip",
+      "input": {
+        "session": "2026-12-19/1",
+        "owed": true,
+        "why": "Away"
+      },
+      "stateless": null,
+      "expect": "no_session"
+    },
+    {
+      "name": "skip yesterday's session",
+      "tool": "session.skip",
+      "input": {
+        "session": "2026-12-17/1",
+        "owed": false,
+        "why": "Ill"
+      },
+      "stateless": null,
+      "expect": "past"
+    },
+    {
+      "name": "do today's session today",
+      "tool": "session.doToday",
+      "input": {
+        "session": "2026-12-18/1"
+      },
+      "stateless": null,
+      "expect": "same_day"
+    },
+    {
+      "name": "do a session today that isn't planned",
+      "tool": "session.doToday",
+      "input": {
+        "session": "2026-12-20/1"
+      },
+      "stateless": null,
+      "expect": "no_session"
+    },
+    {
+      "name": "add a walk tomorrow",
+      "tool": "session.add",
+      "input": {
+        "day": "2026-12-19",
+        "activity": "walk",
+        "minutes": 30
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "add yoga",
+      "tool": "session.add",
+      "input": {
+        "day": "2026-12-19",
+        "activity": "yoga",
+        "minutes": 30
+      },
+      "stateless": "off_menu",
+      "expect": "off_menu"
+    },
+    {
+      "name": "add a walk yesterday",
+      "tool": "session.add",
+      "input": {
+        "day": "2026-12-17",
+        "activity": "walk",
+        "minutes": 30
+      },
+      "stateless": null,
+      "expect": "past"
+    },
+    {
+      "name": "add a five-hour walk",
+      "tool": "session.add",
+      "input": {
+        "day": "2026-12-19",
+        "activity": "walk",
+        "minutes": 300
+      },
+      "stateless": "dose",
+      "expect": "dose"
+    },
+    {
+      "name": "swap an exercise for itself",
+      "tool": "session.swapExercise",
+      "input": {
+        "session": "2026-12-19/1",
+        "from": "goblet-squat",
+        "to": "goblet-squat"
+      },
+      "stateless": null,
+      "expect": "same"
+    },
+    {
+      "name": "swap an exercise in a session that isn't planned",
+      "tool": "session.swapExercise",
+      "input": {
+        "session": "2026-12-19/1",
+        "from": "goblet-squat",
+        "to": "split-squat"
+      },
+      "stateless": null,
+      "expect": "no_session"
+    },
+    {
+      "name": "change a step past the last",
+      "tool": "session.adjustDose",
+      "input": {
+        "session": "2026-12-19/1",
+        "step": 25,
+        "sets": 3
+      },
+      "stateless": "no_step",
+      "expect": "no_step"
+    },
+    {
+      "name": "change a step to seven sets",
+      "tool": "session.adjustDose",
+      "input": {
+        "session": "2026-12-19/1",
+        "step": 0,
+        "sets": 7
+      },
+      "stateless": "dose",
+      "expect": "dose"
+    },
+    {
+      "name": "change a step but nothing about it",
+      "tool": "session.adjustDose",
+      "input": {
+        "session": "2026-12-19/1",
+        "step": 0
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "change a step in a session that isn't planned",
+      "tool": "session.adjustDose",
+      "input": {
+        "session": "2026-12-19/1",
+        "step": 0,
+        "sets": 3
+      },
+      "stateless": null,
+      "expect": "no_session"
     }
   ]
 }

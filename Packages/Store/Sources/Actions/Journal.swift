@@ -102,8 +102,10 @@ enum Fingerprint {
         case .activities: try await journal.entry(id: ref.id).map(of)
         case .dayNotes: try await journal.dayNote(id: ref.id).map(of)
         case .keys: nil
+        // The document changes whenever days close into its ledger; a plan change's Undo checks only its own parts.
+        case .coachState: "-"
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates, .meals, .trainingProfiles,
-            .coachState, .coachThread, .screenDays:
+            .coachThread, .screenDays:
             try await journal.record(ref.collection, id: ref.id).map(of)
         }
     }

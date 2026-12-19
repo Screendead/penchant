@@ -21,6 +21,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreRecord(SealedRecord, exists: Bool)
     /// `appState.areas` as it was; nil: the person had not chosen.
     case restoreAreas([String]?)
+    /// The coach state's plan parts as a plan or session action found them.
+    case restorePlan(PlanUndo)
 }
 
 public struct UndoToken: Equatable, Sendable {
@@ -74,6 +76,7 @@ public enum UndoAction: Action {
         for case .deleteHabit(let id) in t.steps where try await journal.hasEntries(habitID: id) {
             return [.hasEntries]
         }
+        for case .restorePlan(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         return []
     }
 
@@ -119,6 +122,8 @@ public enum UndoAction: Action {
                         : try Writes.recreateRecord(r, sealer: sealer))
             case .restoreAreas(let areas):
                 try await AreasSet.restore(areas, in: journal, ctx: ctx, sealer: sealer)
+            case .restorePlan(let u):
+                try await u.restore(in: journal, ctx: ctx, sealer: sealer)
             case .restoreDayNote(let n, let exists):
                 guard let day = DayKey(parsing: n.day) else { throw UndoGone() }
                 writes.append(

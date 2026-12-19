@@ -69,6 +69,8 @@ public actor ActionRunner {
             return refused(a, [Self.code(r)])
         } catch is UndoGone {
             return refused(a, [.gone])
+        } catch let r as PlanRefusal {
+            return refused(a, [r.code])
         }
         for w in change.writes { try await journal.apply(w, action: A.id.rawValue) }
         var token: UndoToken?
@@ -76,7 +78,8 @@ public actor ActionRunner {
             var expect: [RecordRef: String?] = [:]
             for ref in change.refs { expect.updateValue(try await Fingerprint.current(ref, in: journal), forKey: ref) }
             let t = UndoToken(
-                id: ctx.newID(), action: A.id, expires: ctx.now.addingTimeInterval(window), summary: summary,
+                id: ctx.newID(), action: A.id,
+                expires: min(ctx.now.addingTimeInterval(window), change.undoUntil ?? .distantFuture), summary: summary,
                 steps: steps, expect: expect)
             shelf.put(t)
             token = t
