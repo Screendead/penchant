@@ -1,5 +1,6 @@
 import Foundation
 @preconcurrency import HealthKit
+import UIKit
 
 /// Apple Health on the phone: the only file that imports HealthKit. Readings go to the sealed `health-daily`
 /// device file and never leave the device. Nothing is written to Health here.
@@ -7,11 +8,17 @@ final class HealthSource: HealthReading, @unchecked Sendable {
     private let store = HKHealthStore()
     private let refreshing = NSLock()
     private var busy = false
+    /// Files a refresh asked for while another ran; the running one reads again for them before it stops.
+    private var queued: HealthFiles?
+    private var unlockWait: NSObjectProtocol?
 
-    /// A first sync reads this far back.
+    private let observing = NSLock()
+    private var observers: [HKObserverQuery] = []
+    private var observedUid: String?
+
+    /// A first sync reads this far back, and a deletion re-reads its metric this far back: HealthKit gives only a
+    /// deleted sample's id, never its day.
     static let lookbackDays = 730
-    /// On a deletion HealthKit gives only the sample's id, so these last days are read again.
-    static let deletionDays = 14
 
     // MARK: The read set (watch-and-system.md section 7), per topic
 
@@ -57,6 +64,7 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         if let file = files.asked {
             file.write(Self.asked(files).union([topic]).map(\.rawValue).sorted())
         }
+        if observing.withLock({ observedUid == files.uid }) { await observe(files) }
         return true
     }
 
@@ -78,15 +86,30 @@ final class HealthSource: HealthReading, @unchecked Sendable {
     // MARK: The daily file
 
     func refresh(_ files: HealthFiles) async {
-        guard HKHealthStore.isHealthDataAvailable(), let file = files.daily else { return }
+        guard HKHealthStore.isHealthDataAvailable(), files.daily != nil else { return }
         let claimed = refreshing.withLock { () -> Bool in
-            if busy { return false }
+            if busy {
+                queued = files
+                return false
+            }
             busy = true
             return true
         }
         guard claimed else { return }
-        defer { refreshing.withLock { busy = false } }
+        var next: HealthFiles? = files
+        while let current = next {
+            await read(current)
+            next = refreshing.withLock {
+                let again = queued
+                queued = nil
+                if again == nil { busy = false }
+                return again
+            }
+        }
+    }
 
+    private func read(_ files: HealthFiles) async {
+        guard let file = files.daily else { return }
         let anchors = AnchorStore(uid: files.uid)
         var daily: HealthDaily
         if let held = file.read(HealthDaily.self) {
@@ -96,28 +119,41 @@ final class HealthSource: HealthReading, @unchecked Sendable {
             anchors.dropAll()
             daily = HealthDaily()
         }
+        let today = HealthDay.start(Date())
+        let since = HealthDay.add(-Self.lookbackDays, to: today)
         var advanced: [String: HKQueryAnchor] = [:]
         do {
-            for topic in HealthTopic.allCases {
-                guard await access(topic, in: files) == .connected else { continue }
-                for metric in metrics(topic) {
-                    let (days, anchor) = try await changedDays(metric.type, after: anchors.load(metric.id))
-                    advanced[metric.id] = anchor
-                    guard let lo = days.min(), let hi = days.max() else { continue }
-                    let end = HealthDay.add(1, to: hi)
-                    let values = try await metric.read(lo, end)
-                    var day = lo
-                    while day < end {
-                        let key = HealthDay.key(day)
-                        var row = daily.days[key] ?? [:]
-                        for id in metric.owns { row[id] = values[key]?[id] }
-                        daily.days[key] = row.isEmpty ? nil : row
-                        day = HealthDay.add(1, to: day)
+            var connected = Set<HealthTopic>()
+            for topic in HealthTopic.allCases where await access(topic, in: files) == .connected {
+                connected.insert(topic)
+            }
+            for topic in HealthTopic.allCases where connected.contains(topic) {
+                for metric in metrics(topic) where metric.needs.isSubset(of: connected) {
+                    var days = Set<Date>()
+                    var deleted = false
+                    for type in metric.watch {
+                        let key = metric.anchorKey(type)
+                        let change = try await changedDays(type, after: anchors.load(key), since: since)
+                        advanced[key] = change.anchor
+                        days.formUnion(change.days)
+                        deleted = deleted || change.deleted
                     }
+                    if metric.nightFiled {
+                        // A sample late on one day can fall in the night that ends on the next.
+                        days.formUnion(days.map { HealthDay.add(1, to: $0) }.filter { $0 <= today })
+                    }
+                    guard var lo = days.min(), var hi = days.max() else {
+                        if !deleted { continue }
+                        try await rewrite(metric, from: since, through: today, into: &daily)
+                        continue
+                    }
+                    if deleted { (lo, hi) = (since, today) }
+                    try await rewrite(metric, from: lo, through: hi, into: &daily)
                 }
             }
         } catch {
-            // Locked phone or a refused read: keep the file and the anchors as they were.
+            if (error as? HKError)?.code == .errorDatabaseInaccessible { refreshOnUnlock(files) }
+            // Keep the file and the anchors as they were.
             return
         }
         file.write(daily)
@@ -125,11 +161,95 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         for (id, anchor) in advanced { anchors.save(anchor, id) }
     }
 
+    /// Replaces `metric`'s values for every day in `[lo, hi]`, so a day whose samples are gone loses its value.
+    private func rewrite(_ metric: Metric, from lo: Date, through hi: Date, into daily: inout HealthDaily) async throws {
+        let end = HealthDay.add(1, to: hi)
+        let values = try await metric.read(lo, end)
+        var day = lo
+        while day < end {
+            let key = HealthDay.key(day)
+            var row = daily.days[key] ?? [:]
+            for id in metric.owns { row[id] = values[key]?[id] }
+            daily.days[key] = row.isEmpty ? nil : row
+            day = HealthDay.add(1, to: day)
+        }
+    }
+
+    /// Health's store is unreadable while the phone is locked; a delivery that arrived then is read at unlock.
+    private func refreshOnUnlock(_ files: HealthFiles) {
+        refreshing.withLock {
+            guard unlockWait == nil else { return }
+            unlockWait = NotificationCenter.default.addObserver(
+                forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: nil
+            ) { [weak self] _ in
+                guard let self else { return }
+                if let token = self.refreshing.withLock({ () -> NSObjectProtocol? in
+                    defer { self.unlockWait = nil }
+                    return self.unlockWait
+                }) {
+                    NotificationCenter.default.removeObserver(token)
+                }
+                Task { await self.refresh(files) }
+            }
+        }
+    }
+
+    // MARK: Background delivery
+
+    func observe(_ files: HealthFiles) async {
+        guard HKHealthStore.isHealthDataAvailable(), files.daily != nil else { return }
+        var connected = Set<HealthTopic>()
+        for topic in HealthTopic.allCases where await access(topic, in: files) == .connected {
+            connected.insert(topic)
+        }
+        var types: [String: HKSampleType] = [:]
+        for topic in HealthTopic.allCases where connected.contains(topic) {
+            for metric in metrics(topic) where metric.needs.isSubset(of: connected) {
+                for type in metric.watch { types[type.identifier] = type }
+            }
+        }
+        let stale = observing.withLock { () -> [HKObserverQuery] in
+            defer {
+                observers = []
+                observedUid = files.uid
+            }
+            return observers
+        }
+        for query in stale { store.stop(query) }
+        // Another account's topics must not keep waking the app.
+        try? await store.disableAllBackgroundDelivery()
+
+        var started: [HKObserverQuery] = []
+        for type in types.values {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, done, error in
+                let finish = Completion(call: done)
+                guard let self, error == nil else {
+                    finish.call()
+                    return
+                }
+                Task {
+                    await self.refresh(files)
+                    finish.call()
+                }
+            }
+            store.execute(query)
+            started.append(query)
+            try? await store.enableBackgroundDelivery(for: type, frequency: .immediate)
+        }
+        let superseded = observing.withLock { () -> Bool in
+            guard observedUid == files.uid else { return true }
+            observers += started
+            return false
+        }
+        if superseded { for query in started { store.stop(query) } }
+    }
+
     /// The local days touched by samples added or deleted since `anchor`, in batches so a first read of years of
     /// heart rate never sits in memory at once.
-    private func changedDays(_ type: HKSampleType, after anchor: HKQueryAnchor?) async throws -> (Set<Date>, HKQueryAnchor?) {
+    private func changedDays(_ type: HKSampleType, after anchor: HKQueryAnchor?, since: Date) async throws
+        -> (days: Set<Date>, anchor: HKQueryAnchor?, deleted: Bool)
+    {
         let now = Date()
-        let since = HealthDay.add(-Self.lookbackDays, to: HealthDay.start(now))
         let window = HKQuery.predicateForSamples(withStart: since, end: nil)
         var days = Set<Date>()
         var cursor = anchor
@@ -150,20 +270,40 @@ final class HealthSource: HealthReading, @unchecked Sendable {
             cursor = result.newAnchor
             if result.addedSamples.count + result.deletedObjects.count < 5000 { break }
         }
-        if deleted {
-            for back in 0..<Self.deletionDays { days.insert(HealthDay.add(-back, to: HealthDay.start(now))) }
-        }
-        return (days, cursor)
+        // A first read has nothing to have deleted from.
+        return (days, cursor, deleted && anchor != nil)
     }
 
     // MARK: Metrics, by metric id (inputs-inventory.md section 7)
 
     private struct Metric {
         let id: String
-        let type: HKSampleType
+        /// The sample types whose changes can move this metric's values.
+        let watch: [HKSampleType]
         let owns: [String]
+        /// Topics besides its own that must be connected before it is read.
+        var needs: Set<HealthTopic> = []
+        /// Filed under the day a night ends.
+        var nightFiled = false
         /// Each day's values in `[from, to)`, by day key then metric id.
         let read: (Date, Date) async throws -> [String: [String: Double]]
+
+        init(
+            id: String, type: HKSampleType, also: [HKSampleType] = [], owns: [String], needs: Set<HealthTopic> = [],
+            nightFiled: Bool = false, read: @escaping (Date, Date) async throws -> [String: [String: Double]]
+        ) {
+            self.id = id
+            watch = [type] + also
+            self.owns = owns
+            self.needs = needs
+            self.nightFiled = nightFiled
+            self.read = read
+        }
+
+        /// The first type keeps the bare id, so anchors saved before a metric gained types still apply.
+        func anchorKey(_ type: HKSampleType) -> String {
+            type == watch[0] ? id : "\(id).\(type.identifier)"
+        }
     }
 
     private func metrics(_ topic: HealthTopic) -> [Metric] {
@@ -177,6 +317,7 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         case .heart:
             [
                 quantity("heartRate", .heartRate, .count().unitDivided(by: .minute()), .discreteAverage),
+                sleepingHeartRate(),
                 quantity("heartRateVariabilitySDNN", .heartRateVariabilitySDNN, .secondUnit(with: .milli), .discreteAverage),
                 quantity("restingHeartRate", .restingHeartRate, .count().unitDivided(by: .minute()), .discreteAverage),
                 quantity("oxygenSaturation", .oxygenSaturation, .percent(), .discreteAverage),
@@ -222,7 +363,7 @@ final class HealthSource: HealthReading, @unchecked Sendable {
     private func sleep() -> Metric {
         let type = HKCategoryType(.sleepAnalysis)
         let ids = ["sleepInBed", "sleepAsleep", "sleepAwake", "sleepCore", "sleepDeep", "sleepREM", "sleepOnset", "sleepEnd"]
-        return Metric(id: "sleep", type: type, owns: ids) { [store] from, to in
+        return Metric(id: "sleep", type: type, owns: ids, nightFiled: true) { [store] from, to in
             // A night that ends on `from` began the evening before.
             let start = from.addingTimeInterval(-18 * 3600)
             let query = HKSampleQueryDescriptor(
@@ -253,6 +394,43 @@ final class HealthSource: HealthReading, @unchecked Sendable {
                     row["sleepEnd"] = max(row["sleepEnd"] ?? end, end)
                 }
                 out[key] = row
+            }
+            return out
+        }
+    }
+
+    /// Mean heart rate inside the night's asleep spans, filed under the day the night ends.
+    private func sleepingHeartRate() -> Metric {
+        let heart = HKQuantityType(.heartRate)
+        let sleep = HKCategoryType(.sleepAnalysis)
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        return Metric(
+            id: "sleepingHeartRate", type: heart, also: [sleep], owns: ["sleepingHeartRate"], needs: [.sleep],
+            nightFiled: true
+        ) { [store] from, to in
+            let query = HKSampleQueryDescriptor(
+                predicates: [
+                    .categorySample(
+                        type: sleep,
+                        predicate: HKQuery.predicateForSamples(withStart: from.addingTimeInterval(-18 * 3600), end: to))
+                ],
+                sortDescriptors: [SortDescriptor(\.startDate)])
+            var spans: [String: [NSPredicate]] = [:]
+            for sample in try await query.result(for: store) where sample.endDate >= from && sample.endDate < to {
+                guard let value = HKCategoryValueSleepAnalysis(rawValue: sample.value),
+                    HKCategoryValueSleepAnalysis.allAsleepValues.contains(value)
+                else { continue }
+                spans[HealthDay.key(HealthDay.start(sample.endDate)), default: []].append(
+                    HKQuery.predicateForSamples(withStart: sample.startDate, end: sample.endDate, options: .strictStartDate))
+            }
+            var out: [String: [String: Double]] = [:]
+            // One statistics query a night keeps a first read of years of heart rate out of memory.
+            for (key, night) in spans {
+                let stats = try await HKStatisticsQueryDescriptor(
+                    predicate: .quantitySample(type: heart, predicate: NSCompoundPredicate(orPredicateWithSubpredicates: night)),
+                    options: .discreteAverage
+                ).result(for: store)
+                if let mean = stats?.averageQuantity() { out[key] = ["sleepingHeartRate": mean.doubleValue(for: bpm)] }
             }
             return out
         }
@@ -317,6 +495,11 @@ final class HealthSource: HealthReading, @unchecked Sendable {
             return out
         }
     }
+}
+
+/// HealthKit's observer completion, carried into the refresh that answers it.
+private struct Completion: @unchecked Sendable {
+    let call: () -> Void
 }
 
 /// Query anchors per account in Caches, which iCloud never backs up.
