@@ -11,6 +11,7 @@ struct PenchantWidgets: WidgetBundle {
         LogWidget()
         NextWidget()
         LogControl()
+        SessionLiveActivity()
     }
 }
 
