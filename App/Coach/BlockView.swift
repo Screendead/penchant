@@ -88,7 +88,10 @@ struct BlockView: View {
                 split(words)
                 if canUndo || block.change != nil {
                     AdaptiveRow(spacing: Space.l) {
-                        if canUndo { Pill("Undo", filled: false) { Task { await conversation.undo(block) } } }
+                        if canUndo {
+                            Pill("Undo", filled: false) { Task { await conversation.undo(block) } }
+                                .accessibilityIdentifier("coach.undo.\(words.prefix { $0 != " " })")
+                        }
                         if let change = block.change { QuietButton("Change") { conversation.open(change) } }
                     }
                 }
