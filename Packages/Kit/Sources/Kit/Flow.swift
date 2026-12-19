@@ -83,6 +83,8 @@ public struct FlowPage<Content: View>: View {
                         .padding(.bottom, footScrolls ? Space.m : Self.bottom)
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    // The edge blur would reach up over the head, which sits in the top inset.
+                    .scrollEdgeEffectHidden(true, for: .top)
                 }
                 if !footScrolls && hasFoot {
                     buttons.padding(.horizontal, Self.margin).padding(.top, Space.s).padding(.bottom, Space.m)
