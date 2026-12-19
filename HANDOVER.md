@@ -120,18 +120,17 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Screen Time page, 2026-12-18:** https://claude.ai/artifact/6HL3Vio7qzuD1F5dsfAUuQ (slug
-2ac5544c-e3a8-4ad2-bc79-e0a521bd1cb3, `db_list` collection `answers`; builder `tracker-tools/rebuild-7/`). One call,
-`screentime-1`, carried over with Jack's question answered (an app may show Apple's full Screen Time report in a
-sealed view but never read it; only threshold alarms reach the app). Options: alarms from the switch with or without
-a report page (without recommended), add it with the new statistics, or no. If nothing is decided: nothing is logged.
+**Answered on the Screen Time page** (https://claude.ai/artifact/6HL3Vio7qzuD1F5dsfAUuQ, 2026-12-19): `screentime-1`,
+**alarms from the switch, no report page** (`insights-and-models.md` section 3). Jack asked again why the app cannot
+just read Screen Time data; answered in chat (Apple offers no API that returns the figures to any app). Jack still has
+to request Apple's Family Controls distribution approval before the second phone's Ad Hoc builds can carry it.
 
 **Answered on the morning page** (https://claude.ai/artifact/1J2Ma5Lt8gGYZ4LLaoPjko, 2026-12-18):
 - `mood-1`: **the wheel** (Jack: "The options on the wheel are better than the current app's"). The live field is
   dropped; `logging-and-inputs.md` section 5 is the wheel.
 - `probe-2`: **Yes, install it.** Probe was reinstalled on Jack's iPhone the same day for checks 1, 2 and 5
   (`tools/probes/m0-hardware/README.md`, re-run script); results go into `build-order.md`'s M0 block.
-- `screentime-1`: not answered; carried over above.
+- `screentime-1`: not answered there; answered on the Screen Time page above.
 
 Rebuild, second calls, on https://claude.ai/artifact/5annTvU9n6xniQtF6cp26u (answers in its database, collection
 `answers`). Jack answered all 17 on 2026-12-17, all as recommended except the milk ladder ("Make it act": the step

@@ -202,7 +202,8 @@ On Jack's iPhone (2026-12-18, the probe app beside Penchant; code under `tools/p
    at 60 fps both stay under 2.5 ms (14.5% and 13.2% busy). Thermal state nominal throughout, Low Power Mode off.
 7. Screen Time threshold records reach the app: yes. A DeviceActivityMonitor extension wrote each crossing (1, 5 and 15
    minutes of the chosen app) to both an App Group file and App Group defaults, each on the minute. The system's
-   permission sheet took about a minute to appear. Whether Penchant uses Screen Time is a call for Jack.
+   permission sheet took about a minute to appear. Jack, 2026-12-19: logging ships in the switch build, with no report
+   page (`insights-and-models.md` section 3).
 8. Background key read while locked: not answered. The first design needed a tap on a locked phone's notification,
    which iOS does not allow without unlocking (notification previews default to "When Unlocked"). Redesigned to need
    no tap: Start, lock, and a background task reads the AfterFirstUnlock key once a second; waits on a re-run.
