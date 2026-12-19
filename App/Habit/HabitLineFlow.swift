@@ -10,5 +10,5 @@ struct HabitLineFlow: View {
 
     init(habitID: String) { self.habitID = habitID }
 
-    var body: some View { Stub(name: "Your line", close: navigator.endFlow) }
+    var body: some View { Stub(name: "Your line", close: { navigator.endFlow() }) }
 }

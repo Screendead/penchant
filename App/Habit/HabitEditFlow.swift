@@ -10,5 +10,5 @@ struct HabitEditFlow: View {
 
     init(habitID: String?) { self.habitID = habitID }
 
-    var body: some View { Stub(name: habitID == nil ? "New habit" : "Edit habit", close: navigator.endFlow) }
+    var body: some View { Stub(name: habitID == nil ? "New habit" : "Edit habit", close: { navigator.endFlow() }) }
 }

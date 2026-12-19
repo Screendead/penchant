@@ -11,7 +11,7 @@ struct HabitScreen: View {
     init(habitID: String) { self.habitID = habitID }
 
     var body: some View {
-        Page("Habit", back: navigator.back) {
+        Page("Habit", back: { navigator.back() }) {
             Text(journal.habit(habitID)?.name ?? "Habit").type(TypeScale.displayXL)
         }
     }

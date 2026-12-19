@@ -14,5 +14,5 @@ struct LogHabitFlow: View {
         self.day = day
     }
 
-    var body: some View { Stub(name: "How much?", close: navigator.endFlow) }
+    var body: some View { Stub(name: "How much?", close: { navigator.endFlow() }) }
 }

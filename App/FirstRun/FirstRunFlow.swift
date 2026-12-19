@@ -7,5 +7,5 @@ struct FirstRunFlow: View {
     @Environment(AppModel.self) private var app
     @Environment(JournalModel.self) private var journal
 
-    var body: some View { Stub(name: "First run", close: app.finishFirstRun) }
+    var body: some View { Stub(name: "First run", close: { app.finishFirstRun() }) }
 }

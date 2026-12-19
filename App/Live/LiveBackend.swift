@@ -97,10 +97,10 @@ struct LiveSource: JournalSource {
     var uid: String { store.uid }
     var journal: any Journal { FirestoreJournal(store) }
 
-    func habits() -> AsyncStream<Snapshot<Habit>> { mapped(store.habits(), Self.snapshot) }
+    func habits() -> AsyncStream<Snapshot<Habit>> { mapped(store.habits()) { Self.snapshot($0) } }
 
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> {
-        mapped(store.entries(from: from, to: to), Self.snapshot)
+        mapped(store.entries(from: from, to: to)) { Self.snapshot($0) }
     }
 
     /// A failed listen keeps the last rows on screen.

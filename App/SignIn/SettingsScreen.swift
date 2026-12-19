@@ -8,7 +8,7 @@ struct SettingsScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Settings", back: navigator.back) {
+        Page("Settings", back: { navigator.back() }) {
             QuietButton("Sign out", ink: .text) { Task { _ = await app.signOut() } }
         }
     }

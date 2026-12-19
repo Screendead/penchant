@@ -10,5 +10,5 @@ struct EntryEditFlow: View {
 
     init(entryID: String) { self.entryID = entryID }
 
-    var body: some View { Stub(name: "Edit entry", close: navigator.endFlow) }
+    var body: some View { Stub(name: "Edit entry", close: { navigator.endFlow() }) }
 }

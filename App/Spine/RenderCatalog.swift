@@ -1,3 +1,4 @@
+import Kit
 import SwiftUI
 
 /// One screen as the render run draws it: a seeded journal, a held session phase and the view.
@@ -23,5 +24,18 @@ enum RenderCatalog {
     @MainActor static var all: [RenderCase] {
         SignInRenders.cases + FirstRunRenders.cases + DialRenders.cases + TodayRenders.cases + LogRenders.cases
             + HabitRenders.cases
+    }
+
+    /// Whether Paper's three families are registered; without them every render is in the system face.
+    static var facesRegistered: Bool { [Faces.display, Faces.text, Faces.mono].allSatisfy { FontProbe.isAvailable($0) } }
+
+    /// A case's view with everything a screen reads in its environment, at `text` size.
+    @MainActor static func host(_ item: RenderCase, journal: JournalModel, text: DynamicTypeSize) -> AnyView {
+        let app = AppModel(preview: item.phase, journal: journal)
+        return AnyView(
+            item.view(journal)
+                .environment(app).environment(app.navigator).environment(journal)
+                .themed()
+                .environment(\.dynamicTypeSize, text))
     }
 }

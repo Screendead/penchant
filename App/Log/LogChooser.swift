@@ -10,5 +10,5 @@ struct LogChooser: View {
 
     init(day: DayKey) { self.day = day }
 
-    var body: some View { Stub(name: "What are you logging?", close: navigator.endFlow) }
+    var body: some View { Stub(name: "What are you logging?", close: { navigator.endFlow() }) }
 }
