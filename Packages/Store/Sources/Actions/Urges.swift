@@ -15,6 +15,15 @@ public enum UrgeLog: Action {
         }
     }
 
+    /// The strength scale in words, 1 first: the flow's rows and the receipt say the same.
+    public static let strengthWords = ["Faint", "Mild", "Strong", "Very strong", "Strongest"]
+
+    /// "very strong"; nil off the scale.
+    public static func strengthWord(_ level: Int64) -> String? {
+        guard level >= Limits.minUrge, level <= Limits.maxUrge else { return nil }
+        return strengthWords[Int(level - Limits.minUrge)].lowercased()
+    }
+
     public static let id = ActionID("urge.log")
     public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("log.urge"), .coach]
@@ -45,8 +54,8 @@ public enum UrgeLog: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Logged an urge for \(Wording.name(try await journal.habit(id: i.habitId))), \(i.level) of 5"
-            + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+        "Logged an urge for \(Wording.name(try await journal.habit(id: i.habitId))), "
+            + (strengthWord(i.level) ?? "\(i.level) of 5") + "," + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
     }
 
     public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "urge") }
