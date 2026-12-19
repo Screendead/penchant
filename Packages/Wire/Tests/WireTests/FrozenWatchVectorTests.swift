@@ -12,17 +12,21 @@ import Testing
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("fixtures/known-answers/28-watch-context.json")
-        let top = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+        let top = try #require(raw as? [String: Any])
         return try #require(top["cases"] as? [[String: Any]])
     }
 
     private func named(_ name: String) throws -> [String: Any] {
-        try #require(try cases().first { $0["name"] as? String == name }, "\(name)")
+        let all = try cases()
+        return try #require(all.first { $0["name"] as? String == name }, "\(name)")
     }
 
     private func dictionary(_ c: [String: Any]) throws -> [String: Any] {
-        let data = try #require(Data(base64Encoded: try #require(c["plistB64"] as? String)))
-        return try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        let text = try #require(c["plistB64"] as? String)
+        let data = try #require(Data(base64Encoded: text))
+        let raw = try PropertyListSerialization.propertyList(from: data, format: nil)
+        return try #require(raw as? [String: Any])
     }
 
     private func context(_ read: Any?) throws -> WatchContext {
@@ -64,7 +68,8 @@ import Testing
 
     @Test func theFrozenPhonesContextReads() throws {
         let c = try named("frozen phone's context")
-        let data = try #require(Data(base64Encoded: try #require(c["contextB64"] as? String)))
+        let text = try #require(c["contextB64"] as? String)
+        let data = try #require(Data(base64Encoded: text))
         #expect(WatchContext(dictionary: [WatchContext.key: data]) == (try context(c["frozenWatchReads"])))
     }
 
@@ -72,7 +77,8 @@ import Testing
     @Test func theFrozenWatchsMessagesRead() throws {
         for name in ["frozen watch's log", "frozen watch's undo"] {
             let c = try named(name)
-            let message = try #require(WatchMessage(dictionary: try dictionary(c)), "\(name)")
+            let sent = try dictionary(c)
+            let message = try #require(WatchMessage(dictionary: sent), "\(name)")
             let read = try #require(c["frozenPhoneReads"] as? [String: Any])
             #expect(message.op.rawValue == read["op"] as? String)
             #expect(message.id == read["id"] as? String)
