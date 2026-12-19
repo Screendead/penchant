@@ -6,31 +6,195 @@ import SwiftUI
 /// The running session. It shows `SessionHost.run` and sends it ops; closing it ends nothing.
 struct PlayerScreen: View {
     @Environment(Navigator.self) private var navigator
+    @Environment(SessionHost.self) private var host
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+    @State private var ending = false
+    @State private var reps = 8
+    @State private var kg: Double = 0
 
-    var body: some View { Stub(name: "Session", close: { navigator.endFlow() }) }
+    var body: some View {
+        if let run = host.run {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let now = journal.clock()
+                VStack(alignment: .leading, spacing: Space.l) {
+                    header(run)
+                    Spacer(minLength: 0)
+                    step(run, now: now)
+                    Spacer(minLength: 0)
+                    controls(run)
+                }
+                .padding(Space.xxl)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .confirmationDialog("End the session?", isPresented: $ending, titleVisibility: .visible) {
+                Button("Save it") { finish(save: true) }
+                Button("Discard it", role: .destructive) { finish(save: false) }
+            }
+        } else {
+            FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
+        }
+    }
+
+    private func header(_ run: SessionRun) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(run.plan.title).type(.rowTitle)
+                if !run.finished {
+                    Text("Step \(min(run.step + 1, run.steps.count)) of \(run.steps.count)").type(.label, .muted)
+                }
+            }
+            Spacer()
+            Button { navigator.endFlow() } label: {
+                Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Close")
+            .foregroundStyle(look.color(.text))
+        }
+    }
+
+    @ViewBuilder private func step(_ run: SessionRun, now: Date) -> some View {
+        if run.finished {
+            Text("Done").type(.displayXL)
+        } else if let cue = run.cue(at: now) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                if let label = cue.label { Text(label).type(.label, .muted) }
+                Text(cue.title).type(.displayL).fixedSize(horizontal: false, vertical: true)
+                if let set = cue.set, let sets = cue.sets { Text("Set \(set) of \(sets)").type(.bodyL, .muted) }
+                if let left = run.remaining(at: now) {
+                    Text(clock(left)).type(.countXL).monospacedDigit()
+                        .accessibilityLabel("\(Int(left.rounded(.up))) seconds left")
+                } else if run.phase == .over {
+                    Text("Over time").type(.bodyL, .muted)
+                }
+                if let next = cue.next { Text("Next: \(next)").type(.body, .muted) }
+                if run.phase == .waiting, run.current?.recordable == true, run.current?.kind == .set {
+                    setEntry(run)
+                }
+            }
+        }
+    }
+
+    private func setEntry(_ run: SessionRun) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Stepper("\(reps) reps", value: $reps, in: 0...100).type(.bodyL)
+            if run.current?.block.kg != nil || kg > 0 {
+                Stepper(String(format: "%g kg", kg), value: $kg, in: 0...300, step: 1).type(.bodyL)
+            }
+        }
+        .padding(.top, Space.m)
+        .onAppear { kg = run.current?.block.kg ?? 0 }
+    }
+
+    @ViewBuilder private func controls(_ run: SessionRun) -> some View {
+        if run.finished {
+            PrimaryButton("Save") { finish(save: true) }
+            Button("Discard", role: .destructive) { finish(save: false) }.frame(maxWidth: .infinity)
+        } else {
+            if run.phase == .waiting || run.phase == .over, let current = run.current {
+                PrimaryButton("Done") {
+                    let set = SetLog(
+                        step: current.specStep, reps: current.kind == .set ? reps : nil,
+                        kg: current.kind == .set && kg > 0 ? kg : nil, seconds: current.kind == .timed ? current.seconds : nil)
+                    host.apply(.setDone(set))
+                }
+            }
+            HStack(spacing: Space.m) {
+                Button(run.paused ? "Resume" : "Pause") { host.apply(run.paused ? .resume : .pause) }
+                Spacer()
+                Button("Next") { host.apply(.next) }.disabled(run.breach != nil)
+                Spacer()
+                Button("End", role: .destructive) { ending = true }
+            }
+            .type(.bodyL, .accent)
+            .frame(minHeight: 44)
+        }
+    }
+
+    private func finish(save: Bool) {
+        let id = host.run?.id
+        Task {
+            await host.end(save: save)
+            if save, let id { navigator.start(.sessionFeedback(logID: id)) } else { navigator.endFlow() }
+        }
+    }
+
+    private func clock(_ seconds: TimeInterval) -> String {
+        let s = Int(seconds.rounded(.up))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
 }
 
 struct SessionPreviewFlow: View {
     let ref: String
     @Environment(Navigator.self) private var navigator
 
-    var body: some View { Stub(name: "Session", close: { navigator.endFlow() }) }
+    var body: some View {
+        FlowPage("This session isn't in your plan any more", leave: FlowAction("Close") { navigator.endFlow() })
+    }
 }
 
+/// How it went, straight after: a feeling, or nothing to report.
 struct SessionFeedbackFlow: View {
     let logID: String
     var done: (() -> Void)? = nil
     @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
 
-    var body: some View { Stub(name: "How was it?", close: done ?? { navigator.endFlow() }) }
+    private static let choices: [(Felt, String)] = [
+        (.good, "Good"), (.fine, "Fine"), (.drained, "Drained"), (.worse, "Worse than before"),
+    ]
+
+    var body: some View {
+        FlowPage(
+            "How was it?", leave: FlowAction("Close") { close() },
+            secondary: FlowAction("Nothing to report") { save(.init(logID: logID)) }
+        ) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(Self.choices, id: \.0) { felt, words in
+                    ChoiceRow(words) { save(.init(logID: logID, felt: felt)) }
+                }
+            }
+        }
+    }
+
+    private func save(_ input: SessionFeedbackSave.Input) {
+        Task {
+            await journal.run(SessionFeedbackSave.self, input)
+            close()
+        }
+    }
+
+    private func close() { (done ?? { navigator.endFlow() })() }
 }
 
+/// The morning after: how the body feels.
 struct MorningCheckFlow: View {
     let logID: String
     var done: (() -> Void)? = nil
     @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
 
-    var body: some View { Stub(name: "How do you feel today?", close: done ?? { navigator.endFlow() }) }
+    private static let choices: [(Felt, String)] = [
+        (.good, "Good"), (.fine, "Fine"), (.drained, "Tired or sore"), (.worse, "Hurting"),
+    ]
+
+    var body: some View {
+        FlowPage("How do you feel today?", leave: FlowAction("Close") { close() }) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(Self.choices, id: \.0) { felt, words in
+                    ChoiceRow(words) {
+                        Task {
+                            await journal.run(SessionMorningCheck.self, .init(logID: logID, felt: felt))
+                            close()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func close() { (done ?? { navigator.endFlow() })() }
 }
 
 /// A session in the conversation, with Start.
