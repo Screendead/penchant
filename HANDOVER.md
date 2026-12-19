@@ -155,11 +155,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**A number for mood, 2026-12-19:** https://claude.ai/artifact/PtGdRbepni4QAS8jHBVNsv (slug
-b9519d27-c2c1-4aaf-8f55-7e950cafaf7d, `db_list` collection `answers`; builder `tracker-tools/rebuild-9/`). One call,
-`mood-number-2`, carried over: Jack asked whether the wheel was going (it is not; the call is only about a number typed
-to Coach). Options: open the wheel in Coach's reply (recommended), keep the guess, or three words to tap. If nothing is
-decided: the guess stays.
+**Answered, 2026-12-19:** `mood-number-2` on https://claude.ai/artifact/PtGdRbepni4QAS8jHBVNsv: **open the wheel
+there** (`logging-and-inputs.md` section 5).
 
 **Answered on the morning page** (https://claude.ai/artifact/RpS4nF83ZFCw7H2Ce9VcTX, 2026-12-19): `aliases-1`, **add
 other names**, filled for the person (built-in list, Claude in the background from M3, corrections;
