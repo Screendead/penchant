@@ -261,7 +261,7 @@ enum NoteChecks {
         else { return nil }
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, q.utf16.count <= maxQuestion, !q.contains(where: \.isNewline), q.hasSuffix("?"),
-            q.filter({ $0 == "?" }).count == 1, !q.contains(where: \.isASCIIDigit), !denied(q),
+            q.filter({ $0 == "?" }).count == 1, !q.unicodeScalars.contains(where: { ("0"..."9").contains($0) }), !denied(q),
             !quote.trimmingCharacters(in: .whitespaces).isEmpty, quote.utf16.count <= maxQuote, note.contains(quote)
         else { return nil }
         return CheckedQuestion(question: q, quote: quote)
