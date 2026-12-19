@@ -163,6 +163,7 @@ actor PreviewStore: Journal {
 struct PreviewSource: JournalSource {
     let uid: String
     let store: PreviewStore
+    var account = PreviewAccount()
 
     var journal: any Journal { store }
     var sealer: Sealer { store.sealer }
@@ -171,6 +172,69 @@ struct PreviewSource: JournalSource {
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> { store.entryStream(from: from, to: to) }
     func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
         store.recordStream(collection, from: from)
+    }
+
+    func refusedChanges() -> AsyncStream<[RefusedChange]> { account.refusedChanges() }
+    func dismiss(_ change: RefusedChange) async { await account.dismiss(change) }
+    func recoveryKey() -> AsyncStream<RecoveryKeyFacts> { account.recoveryKey() }
+    func markRecoveryKeySaved() async -> Bool { await account.markRecoveryKeySaved() }
+}
+
+/// Refused changes and the key record, held in memory for previews and renders.
+actor PreviewAccount: AccountSource {
+    /// A recovery key in its typed form; not any real journal's.
+    static let keyText = RecoveryKeyText.format(Data((0..<16).map { UInt8($0 * 17 % 256) }))
+
+    private var refused: [RefusedChange]
+    private var key: RecoveryKeyFacts
+    private var refusedSinks: [UUID: AsyncStream<[RefusedChange]>.Continuation] = [:]
+    private var keySinks: [UUID: AsyncStream<RecoveryKeyFacts>.Continuation] = [:]
+
+    init(refused: [RefusedChange] = [], key: RecoveryKeyFacts = RecoveryKeyFacts(text: PreviewAccount.keyText)) {
+        self.refused = refused
+        self.key = key
+    }
+
+    nonisolated func refusedChanges() -> AsyncStream<[RefusedChange]> {
+        let (stream, continuation) = AsyncStream<[RefusedChange]>.makeStream()
+        let id = UUID()
+        Task { await self.watch(id, continuation) }
+        continuation.onTermination = { _ in Task { await self.unwatch(id) } }
+        return stream
+    }
+
+    nonisolated func recoveryKey() -> AsyncStream<RecoveryKeyFacts> {
+        let (stream, continuation) = AsyncStream<RecoveryKeyFacts>.makeStream()
+        let id = UUID()
+        Task { await self.watch(id, continuation) }
+        continuation.onTermination = { _ in Task { await self.unwatch(id) } }
+        return stream
+    }
+
+    func dismiss(_ change: RefusedChange) {
+        refused.removeAll { $0.id == change.id }
+        for sink in refusedSinks.values { sink.yield(refused) }
+    }
+
+    func markRecoveryKeySaved() -> Bool {
+        key.savedAt = PreviewJournal.now
+        for sink in keySinks.values { sink.yield(key) }
+        return true
+    }
+
+    private func watch(_ id: UUID, _ sink: AsyncStream<[RefusedChange]>.Continuation) {
+        refusedSinks[id] = sink
+        sink.yield(refused)
+    }
+
+    private func watch(_ id: UUID, _ sink: AsyncStream<RecoveryKeyFacts>.Continuation) {
+        keySinks[id] = sink
+        sink.yield(key)
+    }
+
+    private func unwatch(_ id: UUID) {
+        refusedSinks[id] = nil
+        keySinks[id] = nil
     }
 }
 
@@ -204,6 +268,8 @@ enum PreviewJournal {
         case emptyDay
         /// No habits yet.
         case firstRun
+        /// Coffee, Wine and Vape with nothing ever logged: "Log your first one."
+        case noEntries
         /// `threeHabits`, with a vape on each of the 7 days before yesterday and none yesterday (yesterday's gap),
         /// an urge 20 minutes old whose "Ask me in 15 minutes?" was accepted, a check-in open since 08:50, an
         /// unverified email and no saved recovery key: the walk-through is due.
@@ -235,8 +301,9 @@ enum PreviewJournal {
             }
             let ids = Dictionary(
                 uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
-            var logs: [(String, Double, Date)] = [("Wine", 2, now.addingTimeInterval(-12.2 * 3600))]
-            if seed != .emptyDay {
+            var logs: [(String, Double, Date)] =
+                seed == .noEntries ? [] : [("Wine", 2, now.addingTimeInterval(-12.2 * 3600))]
+            if seed != .emptyDay && seed != .noEntries {
                 var calendar = Calendar(identifier: .gregorian)
                 calendar.timeZone = timeZone
                 // By wall clock, since October's Thursdays are in summer time.

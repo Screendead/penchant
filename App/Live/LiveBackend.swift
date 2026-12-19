@@ -70,7 +70,11 @@ struct LiveBackend: Backend {
         let sealer = key.journalKey.sealer
         let store = try FirestoreStore(
             handles: handles, uid: uid, sealer: sealer, outboxDirectory: files.appending(path: "outbox"))
-        return LiveSource(store: store, sealer: sealer)
+        // Refusals of writes that settled while the app was not running surface only through this.
+        Task { await store.reconcile() }
+        return LiveSource(
+            store: store, sealer: sealer, directory: FirestoreKeyDirectory(handles.firestore),
+            recoveryKeyText: key.recoveryKey.map { RecoveryKeyText.format($0.bytes) })
     }
 
     func sendVerificationEmail() async -> Bool { (try? await auth.sendVerificationEmail()) != nil }
@@ -99,6 +103,9 @@ struct LiveBackend: Backend {
 struct LiveSource: JournalSource {
     let store: FirestoreStore
     let sealer: Sealer
+    let directory: FirestoreKeyDirectory
+    let recoveryKeyText: String?
+    let refusals = RefusalLedger()
 
     var uid: String { store.uid }
     var journal: any Journal { FirestoreJournal(store) }
@@ -113,12 +120,86 @@ struct LiveSource: JournalSource {
         mapped(store.records(collection, from: from)) { Self.snapshot($0) }
     }
 
+    func refusedChanges() -> AsyncStream<[RefusedChange]> {
+        let ledger = refusals
+        return mapped(AsyncStream { continuation in
+            let task = Task {
+                for await state in await store.sync() { continuation.yield(state) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }) { state in
+            guard case .refused(let list) = state else { return ledger.seen([]) }
+            return ledger.seen(list)
+        }
+    }
+
+    func dismiss(_ change: RefusedChange) async {
+        guard let refusal = refusals.refusal(change.id) else { return }
+        await store.dismiss(refusal)
+    }
+
+    func recoveryKey() -> AsyncStream<RecoveryKeyFacts> {
+        let (uid, directory, text) = (uid, directory, recoveryKeyText)
+        return AsyncStream { continuation in
+            let task = Task {
+                // Unanswered (offline) yields nothing rather than "not saved", which would raise the Need wrongly.
+                while !Task.isCancelled {
+                    do {
+                        let record = try await directory.fetch(uid: uid)
+                        continuation.yield(
+                            RecoveryKeyFacts(savedAt: record?.saved == true ? record?.createdAt.date : nil, text: text))
+                        break
+                    } catch {}
+                    try? await Task.sleep(for: .seconds(30))
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func markRecoveryKeySaved() async -> Bool {
+        guard var record = try? await directory.fetch(uid: uid) else { return false }
+        if record.saved { return true }
+        record.saved = true
+        do {
+            try await directory.replace(uid: uid, record, ifKeyID: record.keyID)
+            return true
+        } catch { return false }
+    }
+
     /// A failed listen keeps the last rows on screen.
     static func snapshot<T: Sendable>(_ state: ReadState<T>) -> Snapshot<T>? {
         guard case .rows(let rows, let fromCache) = state else { return nil }
         return Snapshot(
             rows: rows.map(\.value), pending: Set(rows.filter(\.pending).map(\.id)), fromCache: fromCache)
     }
+}
+
+/// The store's refusals by id, each stamped the first time this phone saw it.
+final class RefusalLedger: @unchecked Sendable {
+    private let lock = NSLock()
+    private var known: [String: (refusal: Refusal, at: Date)] = [:]
+
+    func seen(_ list: [Refusal]) -> [RefusedChange] {
+        lock.withLock {
+            let now = Date()
+            var next: [String: (refusal: Refusal, at: Date)] = [:]
+            for r in list {
+                let id = "\(r.line.sequence)"
+                next[id] = (r, known[id]?.at ?? now)
+            }
+            known = next
+            return list.map { r in
+                let id = "\(r.line.sequence)"
+                return RefusedChange(
+                    id: id, words: Catalogue.refusedWords(r) ?? "A change wasn't saved.", seenAt: next[id]!.at)
+            }
+        }
+    }
+
+    func refusal(_ id: String) -> Refusal? { lock.withLock { known[id]?.refusal } }
 }
 
 extension SignInFailure {
