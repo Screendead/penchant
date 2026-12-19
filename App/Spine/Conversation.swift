@@ -539,8 +539,14 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let have = Set(messages.map(\.id))
         let new = stored.filter { !have.contains($0.id) }
         guard !new.isEmpty else { return }
+        // A phone reply can land in the same millisecond as the message it answers, and a reload brings records in
+        // the store's order, so at a tie the person's message goes first, then a reply after the one it answers.
         messages = (messages + new).enumerated().sorted { a, b in
-            a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at
+            guard a.element.at == b.element.at else { return a.element.at < b.element.at }
+            if b.element.answers == a.element.id { return true }
+            if a.element.answers == b.element.id { return false }
+            if a.element.from != b.element.from { return a.element.from == .person }
+            return a.offset < b.offset
         }.map(\.element)
         for message in new { watchExpiry(message.blocks) }
     }
