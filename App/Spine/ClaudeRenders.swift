@@ -7,9 +7,10 @@ struct ThreadLine {
     var blocks: [CoachBlock]
     var read: ReadLine?
     var waitingSince: Date?
+    var keptUntil: Date? = nil
 
-    static func person(_ words: String, waitingSince: Date? = nil) -> ThreadLine {
-        ThreadLine(from: .person, blocks: [CoachBlock(.text(words))], waitingSince: waitingSince)
+    static func person(_ words: String, waitingSince: Date? = nil, keptUntil: Date? = nil) -> ThreadLine {
+        ThreadLine(from: .person, blocks: [CoachBlock(.text(words))], waitingSince: waitingSince, keptUntil: keptUntil)
     }
 
     /// A phone reply or a card: no footer.
@@ -48,7 +49,7 @@ struct Threaded<Content: View>: View {
                 for line in lines {
                     conversation.append(
                         line.from, line.blocks, answeredBy: line.read == nil ? .phone : .claude(nil), read: line.read,
-                        waitingSince: line.waitingSince)
+                        waitingSince: line.waitingSince, keptUntil: line.keptUntil)
                 }
                 conversation.hold(working)
             }

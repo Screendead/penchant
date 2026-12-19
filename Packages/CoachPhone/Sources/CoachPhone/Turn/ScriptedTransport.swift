@@ -43,85 +43,115 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
 
     public func eraseAllowance() async throws {}
 
-    /// One canned reply per M3 ability, with made-up words only.
+    /// One canned reply per M3 ability, with made-up words only, in the shapes `functions/coach_turn/turn.js` sends:
+    /// status lines carry no detail, `log` proposes entries in a `review` block (this build's caps list
+    /// `block.review`), `ask` names its queries by id.
     public static let sample: [Ability: Script] = [
         .talk: { _ in
             [
-                .status(.routing, detail: nil), .status(.writing, detail: nil),
+                .status(.routing, detail: nil), .status(.writing, detail: nil), .text("Yes, a bit."),
                 .done(TurnDone(reply: Reply(text: "Yes, a bit."), ability: .talk)),
             ]
         },
-        .log: { _ in
-            [
-                .status(.reading, detail: nil),
+        .log: { request in
+            let now = Double(request.card.now)
+            let proposal = WireValue.object([
+                "tool": .string("entry.log"),
+                "input": .object([
+                    "habit": .number(1), "quantity": .number(2), "at": .number(now - 30 * 60_000), "via": .string("coach"),
+                ]),
+            ])
+            return [
+                .status(.routing, detail: nil), .status(.writing, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
-                            text: "",
-                            actions: [
-                                ProposedAction(
-                                    tool: "entry.log", input: .object(["habit": .number(1), "quantity": .number(2)]))
+                            text: "Is this right?",
+                            blocks: [
+                                WireBlock(
+                                    type: "review", id: "b1", alt: "1 to save.",
+                                    fields: .object(["proposals": .array([proposal]), "ticked": .array([.number(0)])]))
                             ]), ability: .log)),
             ]
         },
         .ask: { request in
             if request.round == 0 {
                 return [
-                    .status(.counting, detail: nil),
+                    .status(.routing, detail: nil), .status(.counting, detail: nil),
                     .need(
                         tools: [
                             ToolCall(
-                                id: "q1", tool: "run_queries",
-                                input: .object(["queries": .array([.string("select count(*) from entries")])]))
+                                id: "t1", tool: "run_queries",
+                                input: .object([
+                                    "queries": .array([
+                                        .object([
+                                            "id": .string("q1"),
+                                            "sql": .string("select count(*) as n from entries where week = '2026-12-14'"),
+                                        ])
+                                    ])
+                                ]))
                         ], carry: "c1"),
                 ]
             }
             return [
-                .status(.writing, detail: nil),
+                .status(.counting, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
                             text: "9 this week.",
-                            blocks: [WireBlock(type: "table", id: "b1", alt: "9 coffees this week.", fields: .object(["query": .string("q1")]))]),
+                            blocks: [
+                                WireBlock(type: "table", id: "b1", alt: "9 coffees this week.", fields: .object(["query": .string("q1")]))
+                            ]),
                         ability: .ask)),
             ]
         },
         .notes: { _ in
             [
+                .status(.writing, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
-                            text: "",
-                            blocks: [
-                                WireBlock(
-                                    type: "question", id: "b1", alt: "Was that at home?",
-                                    fields: .object(["question": .string("Was that at home?"), "quote": .string("long day")]))
-                            ],
+                            text: "Tags suggested.",
                             actions: [
                                 ProposedAction(
-                                    tool: "note.tag",
-                                    input: .object(["tags": .array([.string("stress")]), "quote": .string("long day")]))
+                                    tool: "tags.apply",
+                                    input: .object([
+                                        "targets": .array([.string("n1")]), "tags": .array([.string("feeling/stressed")]),
+                                        "quotes": .array([.string("long day")]),
+                                    ])),
+                                ProposedAction(
+                                    tool: "ask_follow_up",
+                                    input: .object([
+                                        "noteId": .string("n1"), "question": .string("Was that at home?"),
+                                        "quote": .string("long day"),
+                                    ])),
                             ]), ability: .notes))
             ]
         },
         .tags: { _ in
             [
+                .status(.writing, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
-                            text: "",
+                            text: "2 to tidy.",
                             actions: [
                                 ProposedAction(
-                                    tool: "tags.merge", input: .object(["from": .string("stressed"), "into": .string("stress")]))
+                                    tool: "tags.merge",
+                                    input: .object(["from": .array([.string("stressed")]), "toTag": .string("feeling/stressed")])),
+                                ProposedAction(
+                                    tool: "tags.merge",
+                                    input: .object(["from": .array([.string("work stuff")]), "to": .string("work")])),
                             ]), ability: .tags))
             ]
         },
         .names: { _ in
             [
+                .status(.writing, detail: nil),
                 .done(
                     TurnDone(
                         reply: Reply(
-                            text: "",
+                            text: "Other names added.",
                             actions: [
                                 ProposedAction(
                                     tool: "habit.names",

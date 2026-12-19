@@ -110,12 +110,15 @@ protocol JournalSource: AccountSource {
     var deviceFiles: URL? { get }
     /// Nil where backups cannot be made.
     var backups: (any BackupSource)? { get }
+    /// The consent kept where the server reads it, with `cache` as this phone's copy. Nil keeps it on this phone.
+    func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)?
 }
 
 extension JournalSource {
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { AsyncStream { $0.finish() } }
     var deviceFiles: URL? { nil }
     var backups: (any BackupSource)? { nil }
+    func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? { nil }
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;
