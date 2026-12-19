@@ -23,6 +23,7 @@ struct ReviewItem: Equatable, Identifiable, Sendable {
         case mood(MoodNew.Input)
         case urge(UrgeLog.Input)
         case weight(WeightLog.Input)
+        case meal(MealLog.Input)
         case note(DayNoteSet.Input)
         /// Words the parser could not place; shown so the person can type them again. `pick`: the word taken for
         /// a habit it does not know, which the person can say is one of theirs.

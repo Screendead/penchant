@@ -16,10 +16,80 @@ enum LabelText {
     static func fields(_ lines: [String], name: String? = nil) -> LabelFields {
         let text = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let volume = sure(volumes(text))
-        return LabelFields(
+        var fields = LabelFields(
             abv: sure(abvs(text)), volumeMl: volume, caffeineMg: sure(doses(text, word: caffeineWord, volume: volume, max: maxCaffeineMg)),
             nicotineMg: sure(doses(text, word: nicotineWord, volume: volume, max: maxNicotineMg)),
             name: name.map(tidyName), lines: text)
+        let panel = nutrition(text)
+        fields.per100 = panel.per100
+        fields.perServing = panel.perServing
+        fields.servingAmount = panel.serving
+        return fields
+    }
+
+    // MARK: Nutrition panel
+
+    /// A panel row's words, most specific first: "of which saturates" is not fat, "of which sugars" is not
+    /// carbohydrate.
+    private static let rows: [(word: NSRegularExpression, key: String)] = [
+        ("saturate", "satFatG"), ("sugar", "sugarG"), (#"\benergy\b"#, "kcal"), (#"\bfat\b"#, "fatG"),
+        ("carbohydrate", "carbG"), ("fib(re|er)", "fibreG"), ("protein", "proteinG"), (#"\bsalt\b"#, "saltG"),
+    ].map { (try! NSRegularExpression(pattern: $0.0, options: .caseInsensitive), $0.1) }
+
+    private static let per100 = try! NSRegularExpression(pattern: #"(per|/)\s*100\s*(g|ml)\b|\b100\s*(g|ml)\b"#, options: .caseInsensitive)
+    private static let serving = try! NSRegularExpression(
+        pattern: #"(?:per|/)\s*(?:serving|portion|pack)?\s*\(?\s*(\d{1,4}(?:[.,]\d)?)\s*(g|ml)\b|(\d{1,4}(?:[.,]\d)?)\s*(g|ml)\s*(?:serving|portion)"#,
+        options: .caseInsensitive)
+    private static let servingWord = try! NSRegularExpression(pattern: "serving|portion|per pack", options: .caseInsensitive)
+    private static let gram = try! NSRegularExpression(pattern: number + #"\s*(g|mg)?\b(?!\s*%)"#, options: .caseInsensitive)
+    private static let kcal = try! NSRegularExpression(pattern: number + #"\s*kcal\b"#, options: .caseInsensitive)
+    private static let kj = try! NSRegularExpression(pattern: #"\bkj\b"#, options: .caseInsensitive)
+
+    /// The panel's columns, read row by row: the first figure on a row is per 100 g or ml when the panel says so,
+    /// the next per serving when it names one. A row with no figure, or a panel with neither heading, gives nothing.
+    static func nutrition(_ text: [String]) -> (per100: [String: Double], perServing: [String: Double], serving: Double?) {
+        let has100 = text.contains { has(per100, $0) }
+        var servingAmount: Double?
+        for line in text where servingAmount == nil {
+            for m in matches(serving, line) where servingAmount == nil {
+                let digits = group(m, 1, line) ?? group(m, 3, line)
+                if let v = parse(digits), v > 0, v != 100 || !has100 { servingAmount = v }
+            }
+        }
+        let hasServing = servingAmount != nil || text.contains { has(servingWord, $0) }
+        guard has100 || hasServing else { return ([:], [:], servingAmount) }
+        var hundred: [String: Double] = [:]
+        var each: [String: Double] = [:]
+        for (i, line) in text.enumerated() {
+            guard let row = rows.first(where: { has($0.word, line) }) else { continue }
+            if hundred[row.key] != nil || each[row.key] != nil { continue }
+            var found = figures(row.key, line)
+            if found.isEmpty, i + 1 < text.count, !rows.contains(where: { has($0.word, text[i + 1]) }) {
+                found = figures(row.key, text[i + 1])
+            }
+            guard !found.isEmpty else { continue }
+            if has100 {
+                hundred[row.key] = found[0]
+                if hasServing, found.count > 1 { each[row.key] = found[1] }
+            } else {
+                each[row.key] = found[0]
+            }
+        }
+        return (hundred, each, servingAmount)
+    }
+
+    /// The figures on one row, left to right: kcal for energy (kJ beside it is skipped), else grams, with an mg
+    /// figure of salt read as grams.
+    private static func figures(_ key: String, _ line: String) -> [Double] {
+        if key == "kcal" { return matches(kcal, line).compactMap { parse(group($0, 1, line)) }.filter { $0 <= 900 } }
+        // Words on the row, such as "of which", are not figures; nor is a kJ figure that sits on a fat row.
+        let clean = has(kj, line) ? "" : line
+        return matches(gram, clean).compactMap { m in
+            guard let v = parse(group(m, 1, clean)) else { return nil }
+            let mg = group(m, 2, clean)?.lowercased() == "mg"
+            let g = mg ? v / 1000 : v
+            return g <= 100 ? g : nil
+        }
     }
 
     /// "RIOJA Reserva" -> "Rioja Reserva".

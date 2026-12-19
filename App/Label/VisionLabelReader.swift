@@ -20,7 +20,21 @@ struct VisionLabelReader: LabelReading {
         let read = observations
             .compactMap { o in o.topCandidates(1).first.map { Line(text: $0.string, box: o.boundingBox) } }
             .sorted { $0.box.midY > $1.box.midY }
-        return LabelText.fields(read.map(\.text), name: name(read))
+        return LabelText.fields(rows(read), name: name(read))
+    }
+
+    /// A table's row comes back as one observation per cell: cells whose middles sit within half a line of each
+    /// other are one row, read left to right.
+    private static func rows(_ read: [Line]) -> [String] {
+        var rows: [[Line]] = []
+        for line in read {
+            if let last = rows.last?.first, abs(last.box.midY - line.box.midY) < min(last.box.height, line.box.height) / 2 {
+                rows[rows.count - 1].append(line)
+            } else {
+                rows.append([line])
+            }
+        }
+        return rows.map { $0.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " ") }
     }
 
     private struct Line {

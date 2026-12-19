@@ -160,7 +160,19 @@ struct LabelFlow: View {
     private var result: LabelResult { LabelResult(fields: fields ?? LabelFields(), servingMl: servingMl) }
 
     @ViewBuilder private var resultPage: some View {
-        if let fields, !fields.isEmpty {
+        if let fields, target.isFood, !fields.per100.isEmpty || !fields.perServing.isEmpty {
+            FlowPage(
+                fields.name ?? "A food", eyebrow: "Label", page: 1, of: pages, back: { readAgain() },
+                leave: FlowAction("Close") { exit() }, primary: primary,
+                secondary: FlowAction("Read it again") { readAgain() }
+            ) {
+                NutritionPanel(fields: fields)
+            }
+        } else if target.isFood {
+            FlowPage(
+                "No figures on that label", eyebrow: "Label", page: 1, of: pages, back: { readAgain() },
+                leave: FlowAction("Close") { exit() }, primary: FlowAction("Read it again") { readAgain() })
+        } else if let fields, !fields.isEmpty {
             FlowPage(
                 fields.name ?? unnamed, eyebrow: "Label", page: 1, of: pages, back: { readAgain() },
                 leave: FlowAction("Close") { exit() }, primary: primary,
@@ -257,8 +269,11 @@ struct LabelFlow: View {
                 }
             }
             return FlowAction("Next", enabled: !saving) { step = .pick }
-        case .habitStrength, .meal, .food:
+        case .habitStrength:
             return FlowAction("Save", enabled: ready) { done?(result) }
+        case .meal, .food:
+            let read = fields.map { !$0.per100.isEmpty || !$0.perServing.isEmpty } ?? false
+            return FlowAction("Save", enabled: read && !saving) { done?(result) }
         case .amount:
             let figure: String? =
                 if let abv = fields?.abv { "\(journal.number(abv))%" } else {
@@ -380,6 +395,12 @@ struct LabelFlow: View {
 extension LabelTarget {
     fileprivate var isLog: Bool { if case .log = self { true } else { false } }
     fileprivate var isAmount: Bool { if case .amount = self { true } else { false } }
+    fileprivate var isFood: Bool {
+        switch self {
+        case .meal, .food: true
+        default: false
+        }
+    }
 }
 
 /// The capture button: a ring around a disc, in ink.
@@ -437,5 +458,64 @@ private struct ChipWrap: Layout {
             widest = max(widest, x - gap)
         }
         return (points, widest, y + line)
+    }
+}
+
+/// A nutrition panel as read: per 100 g or ml and per serving, each figure only where the reader got one.
+private struct NutritionPanel: View {
+    let fields: LabelFields
+    @Environment(JournalModel.self) private var journal
+
+    static let rows: [(Nutrient, String, String)] = [
+        (.kcal, "Energy", "kcal"), (.fatG, "Fat", "g"), (.satFatG, "Saturates", "g"), (.carbG, "Carbohydrate", "g"),
+        (.sugarG, "Sugars", "g"), (.fibreG, "Fibre", "g"), (.proteinG, "Protein", "g"), (.saltG, "Salt", "g"),
+    ]
+
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var servingWords: String { fields.servingAmount.map { "\(journal.number($0)) g" } ?? "Serving" }
+
+    var body: some View {
+        if size.isAccessibilitySize { stacked } else { grid }
+    }
+
+    /// At the largest sizes three columns break words, so each nutrient takes its own lines.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            ForEach(Self.rows, id: \.0) { n, name, unit in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(name).type(TypeScale.body, .text)
+                    Text("100 g: " + (fields.per100[n.rawValue].map { "\(journal.number($0)) \(unit)" } ?? "–"))
+                        .type(TypeScale.body, .muted)
+                    Text("\(servingWords): " + (fields.perServing[n.rawValue].map { "\(journal.number($0)) \(unit)" } ?? "–"))
+                        .type(TypeScale.body, .muted)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var grid: some View {
+        Grid(alignment: .leading, horizontalSpacing: Space.l, verticalSpacing: Space.m) {
+            GridRow {
+                Text("")
+                Text("100 g").type(TypeScale.label, .muted).gridColumnAlignment(.trailing)
+                Text(servingWords).type(TypeScale.label, .muted)
+                    .gridColumnAlignment(.trailing)
+            }
+            ForEach(Self.rows, id: \.0) { n, name, unit in
+                GridRow {
+                    Text(name).type(TypeScale.body, .text)
+                    cell(fields.per100[n.rawValue], unit)
+                    cell(fields.perServing[n.rawValue], unit)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cell(_ v: Double?, _ unit: String) -> some View {
+        Text(v.map { "\(journal.number($0)) \(unit)" } ?? "–").type(TypeScale.body, v == nil ? .muted : .text)
+            .monospacedDigit()
     }
 }

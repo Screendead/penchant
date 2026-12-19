@@ -12,5 +12,14 @@ enum SwitchGuide {
     }
 
     static func entry(_ route: Route) -> GuideEntry? { nil }
-    static func entry(_ flow: FlowRoute) -> GuideEntry? { nil }
+    static func entry(_ flow: FlowRoute) -> GuideEntry? {
+        switch flow {
+        case .meal:
+            GuideEntry(
+                title: "Log a meal", asks: ["log a meal", "log food", "what i ate", "breakfast", "lunch", "dinner"],
+                body: "Tap Log, then Something else, then A meal. Type it, pick a recent one or read a label.",
+                target: .flow(flow))
+        default: nil
+        }
+    }
 }
