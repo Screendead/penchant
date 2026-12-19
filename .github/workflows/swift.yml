@@ -38,6 +38,13 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO -quiet
+      - name: App tests
+        run: |
+          device=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcodebuild test-without-building -project Penchant.xcodeproj -scheme Penchant \
+            -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
+            -only-testing:PenchantTests CODE_SIGNING_ALLOWED=NO -quiet
       - name: Package tests
         run: |
           # A restored cache can bring back the .build of a package that no longer exists.

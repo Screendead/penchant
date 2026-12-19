@@ -1,4 +1,3 @@
-import Engine
 import Kit
 import Store
 import SwiftUI
@@ -49,10 +48,7 @@ struct DayHeader: View {
 
     /// The status line, for today only: its words ("yet", "by now") speak of the present.
     private var line: String? {
-        guard journal.day == journal.today else { return nil }
-        let input = NeedsInput(habits: journal.activeHabits, entries: journal.entries)
-        let days = JournalDays(dayModel: journal.days, habits: input.habits.map(\.info), uses: input.uses)
-        return StatusLine.make(habits: input.habits, days: days, sessionDoneToday: false, next: nil, now: journal.clock())
+        journal.day == journal.today ? journal.dayLine : nil
     }
 
     private func arrow(_ symbol: String, says: String, action: @escaping () -> Void) -> some View {
