@@ -127,6 +127,13 @@ private struct Rows: PhoneTools {
     #expect(await client.gate(verified: true, consent: consent, needs: [], online: true) == .spent(returns: spent.returns))
 }
 
+@Test func theBandsShareIsReadAndOptional() throws {
+    let fine = #"{"level":"plenty","returnsAt":null,"share":"twoThirds"}"#
+    #expect(try JSONDecoder().decode(AllowanceBand.self, from: Data(fine.utf8)).share == "twoThirds")
+    let old = #"{"level":"low"}"#
+    #expect(try JSONDecoder().decode(AllowanceBand.self, from: Data(old.utf8)) == AllowanceBand(.low))
+}
+
 @Test func aBlockIsFlatOnTheWire() throws {
     let json = #"{"type":"chart","id":"b1","alt":"Wine, two months.","spec":{"view":"line"}}"#
     let block = try JSONDecoder().decode(WireBlock.self, from: Data(json.utf8))
