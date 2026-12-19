@@ -145,6 +145,17 @@ and its first entry (contract §1), so "add gum and log one" is two actions in s
 write to be acknowledged locally, then its own (inferred: the local cache serves the ownership read only after the
 habit write lands; `data-sync-and-sealing.md` confirms).
 
+**Other names** (Jack, 2026-12-19, `aliases-1`: "Add other names"; his note: Claude could fill them in, rather
+than relying on the person). Each habit carries a short list of other names ("cigs", "smokes" for Cigarettes; "flat
+white", "espresso" for Coffee) that typed and spoken logs match, on the phone. They are filled three ways, none of
+which asks the person to type a list: a built-in list for every preset and common habit name, on the phone, from the
+first build; Claude suggesting names for any other habit when it is made or renamed, in the background, while the
+coach is allowed (one small call per habit, the habit's name and unit only; M3); and a correction the person makes on a
+review card, which adds the word they used. The habit's page shows them and lets them be removed. Stored as a new
+field inside the habit's sealed content, so the rules see nothing new; the frozen app drops it if a habit is edited
+there (inferred from its reseal; the Mac keeps the frozen app until it switches), and the next Claude or built-in pass
+fills it again.
+
 **Strength and the label reader** (logging 32, Merge; kept by Jack, 2026-12-18). One
 reader on the phone, for drink labels and food labels. At M2 it opens from the Log chooser's "Read a label" row,
 the habit form's strength line and the amount flow's More; the meal flow and Food › Foods join with meal logging

@@ -155,12 +155,15 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Morning page, 2026-12-19:** https://claude.ai/artifact/RpS4nF83ZFCw7H2Ce9VcTX (slug
-c8fabb63-cf05-4d58-944f-92795cd6c22e, `db_list` collection `answers`; builder `tracker-tools/rebuild-8/`). Calls:
-`mood-number-1` (how "a 7 for mood" is read; today it guesses Joy, Flat or Sadness from the number; recommended: ask
-which feeling with three one-tap feelings), `aliases-1` (other names for a habit, a new optional sealed field and a
-rules change; recommended: add), `logbutton-1` (the + in the bar everywhere, recommended, or beside Coach's message
-box as the prototype had it).
+**A number for mood, 2026-12-19:** https://claude.ai/artifact/PtGdRbepni4QAS8jHBVNsv (slug
+b9519d27-c2c1-4aaf-8f55-7e950cafaf7d, `db_list` collection `answers`; builder `tracker-tools/rebuild-9/`). One call,
+`mood-number-2`, carried over: Jack asked whether the wheel was going (it is not; the call is only about a number typed
+to Coach). Options: open the wheel in Coach's reply (recommended), keep the guess, or three words to tap. If nothing is
+decided: the guess stays.
+
+**Answered on the morning page** (https://claude.ai/artifact/RpS4nF83ZFCw7H2Ce9VcTX, 2026-12-19): `aliases-1`, **add
+other names**, filled for the person (built-in list, Claude in the background from M3, corrections;
+`logging-and-inputs.md` section 3); `logbutton-1`, **in the bar, everywhere** (`today-and-needs.md` section 5).
 
 **Answered on the Screen Time page** (https://claude.ai/artifact/6HL3Vio7qzuD1F5dsfAUuQ, 2026-12-19): `screentime-1`,
 **alarms from the switch, no report page** (`insights-and-models.md` section 3). Jack asked again why the app cannot
