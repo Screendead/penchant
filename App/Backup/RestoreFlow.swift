@@ -15,7 +15,7 @@ struct RestoreFlow: View {
     @State private var finishing = false
 
     /// The `skipped` key a restore reports trimmed documents under; they were restored, not left out.
-    static let trimmedKey = "trimmed"
+    nonisolated static let trimmedKey = "trimmed"
 
     init(start: RestoreStep = .checking) { _step = State(initialValue: start) }
 
@@ -108,7 +108,7 @@ struct RestoreFlow: View {
                                 ? "\(n.formatted()) restored without fields this version no longer uses"
                                 : "\(n.formatted()) left out \(reason)"
                         )
-                        .type(TypeScale.body, .muted)
+                        .type(TypeScale.body, .muted).multilineTextAlignment(.center)
                     }
                 }
             }
