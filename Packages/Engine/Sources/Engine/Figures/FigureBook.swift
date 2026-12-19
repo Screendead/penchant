@@ -10,10 +10,12 @@ public struct FigureHabit: Hashable, Sendable {
     public let currency: String?
     /// The plural unit label, as the habit's tiles show it.
     public let unitLabel: String
+    /// What the `units` measure counts; without one, `units` counts as `count` does.
+    public let strength: FigureStrength?
 
     public init(
         info: HabitInfo, name: String, category: String, costPerUnit: Double? = nil, currency: String? = nil,
-        unitLabel: String
+        unitLabel: String, strength: FigureStrength? = nil
     ) {
         self.info = info
         self.name = name
@@ -21,12 +23,14 @@ public struct FigureHabit: Hashable, Sendable {
         self.costPerUnit = costPerUnit
         self.currency = currency
         self.unitLabel = unitLabel
+        self.strength = strength
     }
 
     public init(habit: Habit) {
         self.init(
             info: HabitInfo(habit: habit), name: habit.name, category: habit.category.rawValue,
-            costPerUnit: habit.costPerUnit, currency: habit.currency, unitLabel: habit.unitLabel ?? habit.unit.rawValue)
+            costPerUnit: habit.costPerUnit, currency: habit.currency, unitLabel: habit.unitLabel ?? habit.unit.rawValue,
+            strength: habit.strength.map(FigureStrength.init))
     }
 
     public var id: String { info.id }
@@ -39,6 +43,17 @@ public struct GroupTotal: Hashable, Sendable {
     public init(category: String, total: Double) {
         self.category = category
         self.total = total
+    }
+}
+
+/// One day's value of a series that is a level, not a count: a mood score or a weight, already reduced to the day.
+public struct DayValue: Hashable, Sendable {
+    public let day: DayKey
+    public let value: Double
+
+    public init(day: DayKey, value: Double) {
+        self.day = day
+        self.value = value
     }
 }
 
@@ -57,7 +72,7 @@ public enum FigureValue: Hashable, Sendable {
 }
 
 /// The registry behind `stat` and `chart` blocks and Trends: each `FigureID` over one series and a range, from the
-/// journal's day model. Spend, units and group totals have no Dart counterpart (Trends draws `measureOf` alone).
+/// journal's day model, checked against `fixtures/known-answers/29-figure-registry.json`.
 public struct FigureBook: Sendable {
     /// The longest range drawn a bucket a day; past it, a bucket a week.
     public static let dailyStepMaxDays = 92
@@ -67,11 +82,50 @@ public struct FigureBook: Sendable {
     public let days: JournalDays
     public let habits: [FigureHabit]
     public let today: DayKey
+    /// One value a day, oldest first; a day with nothing logged is absent, never zero.
+    public let moods: [DayValue]
+    public let weights: [DayValue]
 
-    public init(days: JournalDays, habits: [FigureHabit], today: DayKey) {
+    public init(
+        days: JournalDays, habits: [FigureHabit], today: DayKey, moods: [DayValue] = [], weights: [DayValue] = []
+    ) {
         self.days = days
         self.habits = habits
         self.today = today
+        self.moods = moods
+        self.weights = weights
+    }
+
+    /// The day values a mood or weight series reads; empty for the other kinds.
+    public func levels(_ series: ChartSpec.Series) -> [DayValue] {
+        switch series.kind {
+        case .mood: moods
+        case .weight: weights
+        case .habit, .category: []
+        }
+    }
+
+    /// Each bucket's mean of the days that have a value; nil where none has.
+    public func levelMeans(_ range: UsageRange, _ values: [DayValue]) -> [Double?] {
+        var sums = [Double](repeating: 0, count: range.bucketCount)
+        var counts = [Int](repeating: 0, count: range.bucketCount)
+        for v in values {
+            guard let b = range.bucket(of: v.day) else { continue }
+            sums[b] += v.value
+            counts[b] += 1
+        }
+        return zip(sums, counts).map { $1 == 0 ? nil : $0 / Double($1) }
+    }
+
+    /// Each weekday's mean (Monday first) of the range's days that have a value; nil where none has.
+    public func levelWeekdays(_ range: UsageRange, _ values: [DayValue]) -> [Double?] {
+        var sums = [Double](repeating: 0, count: 7)
+        var counts = [Int](repeating: 0, count: 7)
+        for v in values where range.bucket(of: v.day) != nil {
+            sums[v.day.weekdayIndex] += v.value
+            counts[v.day.weekdayIndex] += 1
+        }
+        return zip(sums, counts).map { $1 == 0 ? nil : $0 / Double($1) }
     }
 
     public var figures: Figures { Figures(dayModel: days.dayModel) }
@@ -88,23 +142,31 @@ public struct FigureBook: Sendable {
         }
     }
 
-    /// The series' uses in journal order, each carrying the series' measure: `measureOf` for count and units, times
-    /// the habit's price for spend (a habit with no price is left out).
+    /// The series' uses in journal order, each carrying the series' measure: `measureOf` for count; the strength's
+    /// units for units (a use with no strength left out; a habit with none counts `measureOf`); times the habit's
+    /// price for spend (a habit with no price is left out).
     public func uses(_ series: ChartSpec.Series) -> [HabitUse] {
         let ids = Set(habitIDs(series))
-        let price = Dictionary(uniqueKeysWithValues: habits.map { ($0.id, $0.costPerUnit) })
+        let byID = Dictionary(habits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return days.uses.compactMap { use in
             guard ids.contains(use.habitID) else { return nil }
-            let factor: Double
+            let measure: Double
             switch series.measure {
-            case .count, .units: factor = 1
+            case .count: measure = use.measure
+            case .units:
+                if let strength = byID[use.habitID]?.strength {
+                    guard let units = strength.of(use) else { return nil }
+                    measure = units
+                } else {
+                    measure = use.measure
+                }
             case .spend:
-                guard let p = price[use.habitID] ?? nil else { return nil }
-                factor = p
+                guard let p = byID[use.habitID]?.costPerUnit else { return nil }
+                measure = use.measure * p
             }
             return HabitUse(
-                habitID: use.habitID, at: use.at, measure: use.measure * factor, triggers: use.triggers,
-                caughtUp: use.caughtUp)
+                habitID: use.habitID, at: use.at, measure: measure, triggers: use.triggers, caughtUp: use.caughtUp,
+                abv: use.abv, caffeineMg: use.caffeineMg)
         }
     }
 
@@ -130,7 +192,7 @@ public struct FigureBook: Sendable {
             dayModel: days.dayModel, habits: [HabitInfo(id: Self.mergedID, createdAt: created, archived: false)],
             uses: uses(series).map {
                 HabitUse(habitID: Self.mergedID, at: $0.at, measure: $0.measure, triggers: $0.triggers,
-                         caughtUp: $0.caughtUp)
+                         caughtUp: $0.caughtUp, abv: $0.abv, caffeineMg: $0.caffeineMg)
             })
     }
 
@@ -140,8 +202,14 @@ public struct FigureBook: Sendable {
         let range = range(rangeDays, [series])
         let uses = uses(series)
         switch id {
-        case .rangeTotal, .unitsTotal, .spend:
+        case .rangeTotal:
             return .amount(Figures.usageStats(range, figures.bucketTotals(range, uses)).total)
+        case .unitsTotal:
+            var units = series
+            units.measure = .units
+            return .amount(Figures.usageStats(range, figures.bucketTotals(range, self.uses(units))).total)
+        case .spend:
+            return .amount(spend(range, series))
         case .dailyAverage:
             let total = Figures.usageStats(range, figures.bucketTotals(range, uses)).total
             return .amount(total / Double(range.days))
@@ -162,6 +230,17 @@ public struct FigureBook: Sendable {
             return .comparison(merged(series).plainComparison(Self.mergedID, span: range.start...today))
         case .usualByNow:
             return .byNow(merged(series).usualByNow(Self.mergedID, at: now))
+        }
+    }
+
+    /// Each priced habit's count over the range times its price (Dart's `spendOf`), summed over the series' habits.
+    public func spend(_ range: UsageRange, _ series: ChartSpec.Series) -> Double {
+        let ids = habitIDs(series)
+        return habits.filter { ids.contains($0.id) }.reduce(0) { sum, habit in
+            guard let price = habit.costPerUnit else { return sum }
+            let total = Figures.usageStats(
+                range, figures.bucketTotals(range, uses(ChartSpec.Series(.habit, id: habit.id)))).total
+            return sum + total * price
         }
     }
 
