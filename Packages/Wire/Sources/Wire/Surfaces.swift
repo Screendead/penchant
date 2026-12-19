@@ -86,11 +86,21 @@ public struct NextNeed: Codable, Equatable, Sendable {
     public var words: String
     /// How many more wait behind it.
     public var more: Int32
+    /// The record the Need is about (`NeedID.subject`): an id, never a name.
+    public var subject: String?
+    /// The local day the Need is for, `yyyy-MM-dd`.
+    public var day: String?
+    /// The catalogue action that resolves the Need in one tap from the widget (Mark done:
+    /// `session.logWithoutPlayer`), nil when it needs the app.
+    public var tap: String?
 
-    public init(kind: String, words: String, more: Int32 = 0) {
+    public init(kind: String, words: String, more: Int32 = 0, subject: String? = nil, day: String? = nil, tap: String? = nil) {
         self.kind = kind
         self.words = words
         self.more = more
+        self.subject = subject
+        self.day = day
+        self.tap = tap
     }
 }
 
@@ -123,13 +133,22 @@ public struct SurfaceState: Codable, Equatable, Sendable {
     public var next: NextNeed?
     public var checkIn: DueCheckIn?
     public var lastLog: LastLog?
+    /// Weeks in a row with every planned session done or logged, for the medium Next widget. Nil: no plan.
+    public var weekStreak: Int32?
+    /// Sessions this week still owed.
+    public var owed: Int32?
 
-    public init(theme: String = "paper", next: NextNeed? = nil, checkIn: DueCheckIn? = nil, lastLog: LastLog? = nil) {
+    public init(
+        theme: String = "paper", next: NextNeed? = nil, checkIn: DueCheckIn? = nil, lastLog: LastLog? = nil,
+        weekStreak: Int32? = nil, owed: Int32? = nil
+    ) {
         version = Self.supportedVersion
         self.theme = theme
         self.next = next
         self.checkIn = checkIn
         self.lastLog = lastLog
+        self.weekStreak = weekStreak
+        self.owed = owed
     }
 }
 
