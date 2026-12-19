@@ -32,12 +32,13 @@ public struct AttachedPart: Sendable, Equatable {
 
 /// Runs the tools a specialist asks the phone for. `areas` is the consent now; a tool reads nothing outside it.
 public protocol PhoneTools: Sendable {
-    func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult
+    /// `ability`: the turn's, as the server's router chose it when the phone sent none.
+    func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult
 }
 
 public struct NoPhoneTools: PhoneTools {
     public init() {}
-    public func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult {
+    public func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult {
         ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool")
     }
 }
@@ -127,7 +128,7 @@ public actor CoachClient {
             v: CoachCaps.version, caps: CoachCaps.all, turnId: input.turnId, round: 0, ability: input.ability,
             trigger: input.trigger, text: input.text.map { String($0.prefix(2000)) }, card: card,
             parts: parts.mapValues(\.value), carry: nil, toolResults: [])
-        let ability = input.ability
+        var ability = input.ability
         var prose = ""
         var retried = false
 
@@ -143,7 +144,7 @@ public actor CoachClient {
         }
 
         while true {
-            var next: (tools: [ToolCall], carry: String)?
+            var next: (tools: [ToolCall], carry: String, ability: Ability?)?
             do {
                 for try await event in transport.turn(input.callable, request) {
                     switch event {
@@ -151,7 +152,7 @@ public actor CoachClient {
                     case .text(let delta):
                         prose += delta
                         continuation.yield(.text(prose))
-                    case .need(let calls, let carry): next = (calls, carry)
+                    case .need(let calls, let carry, let routed): next = (calls, carry, routed)
                     case .done(let done):
                         if done.reason == .enough, done.left.level != .spent { band = AllowanceBand(.spent) }
                         return finish(done.reason, done)
@@ -181,12 +182,14 @@ public actor CoachClient {
             }
             if Task.isCancelled { return finish(.stopped) }
             guard let need = next else { return finish(.other) }
+            // The router's choice holds for the rest of the turn; later rounds name it so the server skips routing.
+            if ability == nil, let routed = need.ability, routed != .none { ability = routed }
             let limit = (ability ?? .talk).rounds
             guard request.round < limit else { return finish(.other) }
 
             var results: [ToolResult] = []
             for call in need.tools {
-                var result = await tools.run(call, areas: consent.areas)
+                var result = await tools.run(call, areas: consent.areas, ability: ability)
                 if !Set(result.areas).isSubset(of: consent.areas) {
                     result = ToolResult(id: call.id, tool: call.tool, refused: "area")
                 }
@@ -195,6 +198,7 @@ public actor CoachClient {
             }
             if Task.isCancelled { return finish(.stopped) }
             request.round += 1
+            request.ability = ability
             request.parts = [:]
             request.carry = need.carry
             request.toolResults = results

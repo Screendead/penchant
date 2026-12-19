@@ -19,7 +19,7 @@ private func outcome(_ stream: AsyncStream<TurnUpdate>) async -> TurnOutcome? {
 
 private struct Rows: PhoneTools {
     var areas: [CoachArea]
-    func run(_ call: ToolCall, areas: Set<CoachArea>) async -> ToolResult {
+    func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult {
         ToolResult(id: call.id, tool: call.tool, output: .array([.number(9)]), areas: self.areas)
     }
 }
@@ -84,6 +84,30 @@ private struct Rows: PhoneTools {
     #expect(result?.reply?.blocks.first?.type == "table")
 }
 
+/// Records the ability each tool call ran under.
+private final class Seen: PhoneTools, @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [Ability?] = []
+    var abilities: [Ability?] { lock.withLock { list } }
+    func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult {
+        lock.withLock { list.append(ability) }
+        return ToolResult(id: call.id, tool: call.tool, output: .array([.number(9)]), areas: [.habits])
+    }
+}
+
+@Test func anUnroutedTurnKeepsTheAbilityTheRouterChose() async {
+    let sample = ScriptedCoachTransport.sample
+    // An unrouted request plays `talk`'s script; here it stands in for the router choosing ask.
+    let transport = ScriptedCoachTransport(scripts: [.talk: { sample[.ask]!($0) }, .ask: sample[.ask]!])
+    let client = CoachClient(transport: transport)
+    let tools = Seen()
+    let input = TurnInput(text: "how many coffees this week?", card: card())
+    let result = await outcome(client.run(input, consent: ConsentRecord(areas: [.habits], at: now), tools: tools))
+    #expect(transport.requests.map(\.ability) == [nil, .ask])
+    #expect(tools.abilities == [.ask])
+    #expect(result?.ability == .ask)
+}
+
 @Test func aToolResultOutsideTheConsentIsRefused() async {
     let transport = ScriptedCoachTransport()
     let client = CoachClient(transport: transport)
@@ -146,6 +170,7 @@ private struct Rows: PhoneTools {
 @Test func anEventRoundTripsThroughItsWireShape() throws {
     let events: [TurnEvent] = [
         .status(.counting, detail: nil), .text("Yes"), .need(tools: [ToolCall(id: "1", tool: "look_up", input: .null)], carry: "c"),
+        .need(tools: [ToolCall(id: "2", tool: "run_queries", input: .null)], carry: "d", ability: .ask),
         .done(TurnDone(reply: Reply(text: "Yes, a bit."), ability: .talk, left: AllowanceBand(.low))),
     ]
     for event in events {

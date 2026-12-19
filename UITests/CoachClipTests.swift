@@ -86,6 +86,11 @@ import XCTest
         see(chart, within: 120)
         see(read, within: 30)
         pause(3)
+        // The reply's words, for whoever reads the result bundle.
+        let words = XCTAttachment(string: app.debugDescription)
+        words.name = "reply"
+        words.lifetime = .keepAlways
+        add(words)
     }
 
     // MARK: Steps
