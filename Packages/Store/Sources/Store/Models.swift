@@ -284,6 +284,12 @@ public struct FollowUp: Equatable, Sendable {
     public var quote: String?
     public var answer: String
 
+    public init(question: String, quote: String?, answer: String) {
+        self.question = question
+        self.quote = quote
+        self.answer = answer
+    }
+
     /// A question without an answer, or an answer without a question, reads as none.
     public static func read(_ c: JSONObject) -> FollowUp? {
         guard let q = c["followUpQuestion"]?.string, !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
