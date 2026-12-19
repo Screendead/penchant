@@ -6,15 +6,19 @@ struct RenderCase {
     let name: String
     let seed: PreviewJournal.Seed
     let phase: AppModel.Phase
+    /// Runs on the seeded journal before the view is drawn: log something, move the day.
+    let prepare: (@MainActor (JournalModel) async -> Void)?
     let view: @MainActor (JournalModel) -> AnyView
 
     init<V: View>(
         _ name: String, seed: PreviewJournal.Seed = .threeHabits, phase: AppModel.Phase = .ready,
+        prepare: (@MainActor (JournalModel) async -> Void)? = nil,
         @ViewBuilder view: @escaping @MainActor (JournalModel) -> V
     ) {
         self.name = name
         self.seed = seed
         self.phase = phase
+        self.prepare = prepare
         self.view = { AnyView(view($0)) }
     }
 }
@@ -22,7 +26,7 @@ struct RenderCase {
 /// Every screen the render run draws. Each piece lists its own in its own `*Renders.swift`.
 enum RenderCatalog {
     @MainActor static var all: [RenderCase] {
-        SignInRenders.cases + FirstRunRenders.cases + DialRenders.cases + TodayRenders.cases + LogRenders.cases
+        SpineRenders.cases + SignInRenders.cases + FirstRunRenders.cases + DialRenders.cases + TodayRenders.cases + LogRenders.cases
             + HabitRenders.cases
     }
 

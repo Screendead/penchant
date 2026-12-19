@@ -224,3 +224,46 @@ public struct UndoBar: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+/// A large amount with a round minus and plus either side and its unit under it.
+public struct AmountStepper: View {
+    @Binding var value: Double
+    let unit: String
+    let range: ClosedRange<Double>
+    let step: Double
+    let text: (Double) -> String
+
+    /// `text` words the figure ("2", "1.5") in the person's number format.
+    public init(
+        value: Binding<Double>, unit: String, in range: ClosedRange<Double> = 1...99, step: Double = 1,
+        text: @escaping (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...3))) }
+    ) {
+        _value = value
+        self.unit = unit
+        self.range = range
+        self.step = step
+        self.text = text
+    }
+
+    public var body: some View {
+        HStack(spacing: Space.xl) {
+            RoundButton("\u{2212}", says: "Less", diameter: Sizes.logButton) {
+                value = max(range.lowerBound, value - step)
+            }
+            .disabled(value <= range.lowerBound)
+            VStack(spacing: Space.xxs) {
+                Text(text(value)).type(TypeScale.monoXL).contentTransition(.numericText())
+                Text(unit).type(TypeScale.body, .muted)
+            }
+            .frame(minWidth: 96)
+            .accessibilityElement(children: .combine)
+            RoundButton("+", says: "More", diameter: Sizes.logButton) {
+                value = min(range.upperBound, value + step)
+            }
+            .disabled(value >= range.upperBound)
+        }
+        .frame(maxWidth: .infinity)
+        .changes(on: value, Curves.enter, milliseconds: Durations.tallyRoll)
+        .haptic(.pageTurn, trigger: value)
+    }
+}

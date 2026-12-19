@@ -38,6 +38,9 @@ struct Flash: Equatable {
     private(set) var loaded = false
     private(set) var offer: UndoOffer?
     private(set) var flash: Flash?
+    /// Counts Undo taps and refusals, for their haptics.
+    private(set) var undone = 0
+    private(set) var refusals = 0
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
@@ -140,6 +143,19 @@ struct Flash: Equatable {
         return "\(number(count)) \(count == 1 ? one : other)"
     }
 
+    /// "09:12": a time of day, 24-hour.
+    func timeWords(_ date: Date) -> String {
+        let minutes = days.clockMinutes(of: date)
+        return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    }
+
+    /// "Thu 10 Dec": a day.
+    func dayWords(_ day: DayKey) -> String {
+        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.abbreviated).day().month(.abbreviated)
+        style.calendar = Calendar(identifier: .gregorian)
+        return days.start(of: day).addingTimeInterval(12 * 3600).formatted(style).replacingOccurrences(of: ",", with: "")
+    }
+
     /// When a new entry on `day` is stamped unless the person picks a time: nil (now) today, else that day at the
     /// present clock time.
     func defaultTime(on day: DayKey) -> Date? {
@@ -187,6 +203,7 @@ struct Flash: Equatable {
     func takeBack() async {
         guard let token = offer?.token else { return }
         offer = nil
+        undone += 1
         guard let receipt = try? await runner.undo(token, ctx: context(via: .sheet)) else { return }
         if case .refused = receipt.outcome {
             show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
@@ -203,6 +220,7 @@ struct Flash: Equatable {
     private func show(_ next: UndoOffer) {
         offerTask?.cancel()
         offer = next
+        if next.refused { refusals += 1 }
         offerTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(Durations.undoWindow))
             guard !Task.isCancelled, let self, self.offer?.id == next.id else { return }

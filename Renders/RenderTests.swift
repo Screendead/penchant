@@ -8,6 +8,7 @@ import XCTest
 /// largest accessibility text size, as PNGs in `$RENDER_DIR`. Run it with `tools/render-screens.sh`.
 @MainActor final class RenderTests: XCTestCase {
     static let size = CGSize(width: 402, height: 874)
+    static let insets = UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0)
 
     func testRenderEveryScreen() async throws {
         guard let path = ProcessInfo.processInfo.environment["RENDER_DIR"], !path.isEmpty else {
@@ -22,12 +23,18 @@ import XCTest
             for style in [UIUserInterfaceStyle.light, .dark] {
                 for (suffix, text) in [("", DynamicTypeSize.large), ("-ax5", .accessibility5)] {
                     let journal = await PreviewJournal.model(item.seed)
+                    await item.prepare?(journal)
                     let view = RenderCatalog.host(item, journal: journal, text: text)
                     let window = UIWindow(windowScene: scene)
                     window.frame = CGRect(origin: .zero, size: Self.size)
                     window.overrideUserInterfaceStyle = style
-                    window.rootViewController = UIHostingController(rootView: view)
+                    let host = UIHostingController(rootView: view)
+                    window.rootViewController = host
                     window.isHidden = false
+                    // The same insets whichever simulator hosts the window.
+                    host.additionalSafeAreaInsets = UIEdgeInsets(
+                        top: Self.insets.top - window.safeAreaInsets.top, left: 0,
+                        bottom: Self.insets.bottom - window.safeAreaInsets.bottom, right: 0)
                     window.layoutIfNeeded()
                     try await Task.sleep(for: .milliseconds(250))
                     let format = UIGraphicsImageRendererFormat()

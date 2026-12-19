@@ -4,9 +4,11 @@ import SwiftUI
 /// The window: one screen per session phase. Needs `AppModel` and its `Navigator` in the environment.
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
     var body: some View {
+        @Bindable var navigator = navigator
         Group {
             switch app.phase {
             case .starting: look.palette.bg.color.ignoresSafeArea()
@@ -21,6 +23,12 @@ struct RootView: View {
             }
         }
         .changes(on: app.phase)
+        // Here, not in the shell, so first run can open a flow too.
+        .fullScreenCover(item: $navigator.flow) { flow in
+            if let journal = app.journal {
+                flow.page.environment(journal).environment(navigator).environment(app).undoHost().themed(look.theme)
+            }
+        }
     }
 }
 
@@ -44,9 +52,6 @@ struct Shell: View {
                 UndoSlot()
                 AppBar()
             }
-        }
-        .fullScreenCover(item: $navigator.flow) { flow in
-            flow.page.environment(journal).environment(navigator).undoHost().themed(look.theme)
         }
     }
 }
@@ -90,7 +95,9 @@ struct UndoSlot: View {
             }
         }
         .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
-        .haptic(.error, trigger: journal.offer?.refused == true ? journal.offer?.id : nil)
+        .haptic(.log, trigger: journal.flash)
+        .haptic(.undo, trigger: journal.undone)
+        .haptic(.error, trigger: journal.refusals)
     }
 }
 
