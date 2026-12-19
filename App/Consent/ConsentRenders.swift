@@ -16,7 +16,7 @@ enum ConsentRenders {
             RenderCase("consent-resent", time: 2) { _ in EnabledAfterAsking("why are my Thursdays so heavy?") { Shell() } },
             RenderCase("consent-what-leaves") { _ in Consented { WhatLeavesScreen() } },
             RenderCase("consent-what-leaves-off") { _ in WhatLeavesScreen() },
-            RenderCase("consent-what-leaves-kept", time: 1) { _ in HealthOffRefused { Consented { WhatLeavesScreen() } } },
+            RenderCase("consent-what-leaves-kept", size: CGSize(width: 390, height: 1100), time: 1) { _ in HealthOffRefused { Consented { WhatLeavesScreen() } } },
             RenderCase("consent-footer-open") { _ in
                 Threaded([
                     .person("why are my Thursdays so heavy?"),
