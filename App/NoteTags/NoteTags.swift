@@ -53,7 +53,7 @@ struct NoteTarget: Equatable, Sendable {
         guard let target else { return ReplyBlocks.plain(outcome.reply) }
         guard let reply = outcome.reply else { return [] }
         let tags = NoteChecks.tags(reply.actions, note: target.text, has: target.tags)
-        let question = ask.trigger == .note ? NoteChecks.question(reply.blocks, note: target.text) : nil
+        let question = ask.trigger == .note ? NoteChecks.question(reply, note: target.text) : nil
         var blocks: [CoachBlock] = []
         if !tags.isEmpty {
             NoteSuggestions.shared.offer(tags, for: target)
@@ -128,7 +128,7 @@ struct NoteTarget: Equatable, Sendable {
         let journal = context.journal
         var progress = OlderNotes.progress(journal)
         var read = 0
-        for target in OlderNotes.next(journal, progress: progress) {
+        for target in await OlderNotes.next(journal, progress: progress) {
             guard !Task.isCancelled else { break }
             guard await post(target, trigger: .olderNotes, coach: coach, conversation: conversation, context: context)
             else { break }
@@ -154,6 +154,52 @@ struct NoteTarget: Equatable, Sendable {
             conversation.append(.coach, blocks, answeredBy: .claude(.notes), read: outcome.read)
         }
         return true
+    }
+}
+
+/// The older-notes batch, held outside any screen so it keeps going when the person leaves for the conversation.
+@MainActor @Observable final class OlderNotesBatch {
+    static let shared = OlderNotesBatch()
+    private(set) var running = false
+    private(set) var lastRead: Int?
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    func start(coach: CoachCenter, conversation: ConversationModel, context: PhoneTierContext) {
+        guard !running else { return }
+        running = true
+        task = Task {
+            let read = await NoteReading.readOlder(coach: coach, conversation: conversation, context: context)
+            lastRead = read
+            running = false
+            task = nil
+        }
+    }
+
+    func stop() { task?.cancel() }
+}
+
+/// Starts or stops the older-notes batch. For Settings > Privacy or the guide.
+struct OlderNotesRow: View {
+    @Environment(CoachCenter.self) private var coach
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(JournalModel.self) private var journal
+    @Environment(SettingsModel.self) private var settings
+    @Environment(Navigator.self) private var navigator
+    private var batch: OlderNotesBatch { .shared }
+
+    var body: some View {
+        LinkRow(
+            batch.running ? "Stop tagging older notes" : "Tag older notes",
+            value: batch.running ? nil : batch.lastRead.map { $0 == 1 ? "1 read" : "\($0) read" }, chevron: false
+        ) {
+            if batch.running {
+                batch.stop()
+            } else {
+                batch.start(
+                    coach: coach, conversation: conversation,
+                    context: PhoneTierContext(journal: journal, settings: settings, navigator: navigator))
+            }
+        }
     }
 }
 
@@ -189,11 +235,11 @@ struct OlderNotesProgress: Codable, Equatable, Sendable {
 
     /// Unlocked entries with a note, not read yet and with room for a tag, newest first. Day notes are never
     /// offered.
-    static func next(_ journal: JournalModel, progress: OlderNotesProgress) -> [NoteTarget] {
+    static func next(_ journal: JournalModel, progress: OlderNotesProgress) async -> [NoteTarget] {
         let room = min(batch, dailyCap - progress.countToday(journal.today))
         guard room > 0 else { return [] }
         let days = journal.days
-        return journal.entries
+        return await journal.allEntries()
             .filter { entry in
                 !entry.locked && !progress.read.contains(entry.id)
                     && entry.content.triggers.count < NoteChecks.maxTags
@@ -234,15 +280,19 @@ enum NoteChecks {
         return note
     }
 
-    /// Tags from `tags.apply` (or the scripted `note.tag`): a path in the tree, quoted from the note as it is now,
-    /// not already on it, and no more than the note has room for.
+    /// Tags from `tags.apply`: a path in the tree, quoted from the note as it is now, not already on it, and no more
+    /// than the note has room for. The server sends `tags: [{path, quote}]`; the catalogue's shape is `tags: [path]`
+    /// with `quotes` beside it, index for index. `targets` is not read: a turn carries one note.
     static func tags(_ actions: [ProposedAction], note: String, has: [String]) -> [CheckedTag] {
         var out: [CheckedTag] = []
         let room = max(0, min(maxSuggested, maxTags - has.count))
         for action in actions where action.tool == "tags.apply" || action.tool == "note.tag" {
             let shared = action.input["quote"]?.string
-            for tag in action.input["tags"]?.array ?? [] {
-                guard let path = tag.string ?? tag["path"]?.string, let quote = tag["quote"]?.string ?? shared else { continue }
+            let quotes = action.input["quotes"]?.array ?? []
+            for (i, tag) in (action.input["tags"]?.array ?? []).enumerated() {
+                let parallel = i < quotes.count ? quotes[i].string : nil
+                guard let path = tag.string ?? tag["path"]?.string, let quote = tag["quote"]?.string ?? parallel ?? shared
+                else { continue }
                 let trimmed = quote.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard TriggerTree.labels(path) != nil, !has.contains(path), !out.contains(where: { $0.path == path }),
                     !trimmed.isEmpty, trimmed.utf16.count <= maxQuote, note.contains(trimmed)
@@ -253,12 +303,13 @@ enum NoteChecks {
         return Array(out.prefix(room))
     }
 
-    /// The one question, from a `question` block: short, one line, one `?` at its end, no digit, none of the
-    /// denied words, and its quote in the note.
-    static func question(_ blocks: [WireBlock], note: String) -> CheckedQuestion? {
-        guard let block = blocks.first(where: { $0.type == "question" }),
-            let raw = block.fields["question"]?.string, let quote = block.fields["quote"]?.string
-        else { return nil }
+    /// The one question, from a `question` block or an `ask_follow_up` action: short, one line, one `?` at its end,
+    /// no digit, none of the denied words, and its quote in the note.
+    static func question(_ reply: Reply, note: String) -> CheckedQuestion? {
+        let fields =
+            reply.blocks.first(where: { $0.type == "question" })?.fields
+            ?? reply.actions.first(where: { $0.tool == "ask_follow_up" })?.input
+        guard let raw = fields?["question"]?.string, let quote = fields?["quote"]?.string else { return nil }
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, q.utf16.count <= maxQuestion, !q.contains(where: \.isNewline), q.hasSuffix("?"),
             q.filter({ $0 == "?" }).count == 1, !q.unicodeScalars.contains(where: { ("0"..."9").contains($0) }), !denied(q),
@@ -310,7 +361,8 @@ enum NoteChecks {
             && !label.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    /// Merges (labels into one of them) and mappings (labels onto a path in the tree) from `tags.merge`. Every
+    /// Merges (labels into one of them) and mappings (labels onto a path in the tree) from `tags.merge`, whose target
+    /// is `to` (a label or a path) or `toTag` (a path). Every
     /// label was sent, each sits in one suggestion at most, and a suggestion changes something.
     static func tidy(_ actions: [ProposedAction], sent: [String]) -> [TidySuggestion] {
         let sentSet = Set(sent)
@@ -318,7 +370,7 @@ enum NoteChecks {
         var out: [TidySuggestion] = []
         for action in actions where action.tool == "tags.merge" {
             let input = action.input
-            guard let into = input["to"]?.string ?? input["into"]?.string else { continue }
+            guard let into = input["toTag"]?.string ?? input["to"]?.string ?? input["into"]?.string else { continue }
             let rawFrom = input["from"]?.array?.compactMap(\.string) ?? input["from"]?.string.map { [$0] } ?? []
             var from: [String] = []
             for label in rawFrom where label != into && !from.contains(label) { from.append(label) }
@@ -451,7 +503,6 @@ struct FollowUpCard: View {
     @Environment(ConversationModel.self) private var conversation
     @State private var draft = ""
     @State private var skipped = false
-    @State private var failed = false
     @State private var saving = false
 
     var body: some View {
@@ -468,7 +519,6 @@ struct FollowUpCard: View {
                             draft = String(new.utf16.prefix(NoteChecks.maxAnswer)) ?? draft
                         }
                     }
-                if failed { Text("That wasn't saved. Try it again.").type(TypeScale.bodyS, .danger) }
                 HStack(spacing: Space.m) {
                     Pill("Save", filled: true) { save() }
                         .disabled(trimmed.isEmpty || saving)
@@ -488,7 +538,6 @@ struct FollowUpCard: View {
         Task {
             let saved = await FollowUpSave.save(followUp, answer: answer, journal: journal)
             saving = false
-            failed = !saved
             if saved {
                 var answered = followUp
                 answered.answer = answer
@@ -499,24 +548,13 @@ struct FollowUpCard: View {
 }
 
 /// Stores a typed answer with its question and quote as the note's `followUpQuestion`, `followUpQuote` and
-/// `followUpAnswer`. Run by catalogue id, so the save refuses until the catalogue holds `note.followUp`.
+/// `followUpAnswer`. A refusal's words show in the Undo bar.
 @MainActor enum FollowUpSave {
-    struct Input: Encodable {
-        var entryId: String?
-        var day: String?
-        var question: String
-        var quote: String
-        var answer: String
-    }
-
     static func save(_ followUp: FollowUp, answer: String, journal: JournalModel) async -> Bool {
-        let input = Input(
-            entryId: followUp.note.entryID, day: followUp.note.entryID == nil ? followUp.note.day?.description : nil,
-            question: followUp.question, quote: followUp.note.quote, answer: answer)
-        guard let data = try? JSONEncoder().encode(input),
-            let receipt = try? await journal.runner.run(
-                tool: "note.followUp", input: data, ctx: journal.context(via: .coach), confirmed: true)
-        else { return false }
-        return receipt.outcome == .applied
+        let entryID = followUp.note.entryID
+        let input = NoteFollowUp.Input(
+            entryId: entryID, day: entryID == nil ? followUp.note.day?.description : nil, question: followUp.question,
+            quote: followUp.note.quote, answer: answer)
+        return await journal.run(NoteFollowUp.self, input, via: .coach)?.outcome == .applied
     }
 }

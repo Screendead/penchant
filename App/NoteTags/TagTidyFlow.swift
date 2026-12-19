@@ -22,9 +22,9 @@ struct LabelUse: Equatable, Sendable {
 
 @MainActor enum TagTidyWork {
     /// Own-words labels on unlocked entries and day notes that may be sent, most used first.
-    static func labels(_ journal: JournalModel) -> [LabelUse] {
+    static func labels(_ journal: JournalModel, entries: [Entry]) -> [LabelUse] {
         var uses: [String: Int] = [:]
-        let triggers = journal.entries.filter { !$0.locked }.map(\.content.triggers)
+        let triggers = entries.filter { !$0.locked }.map(\.content.triggers)
             + journal.dayNotes.filter { !$0.locked }.map(\.triggers)
         for set in triggers {
             for label in Set(set) where TriggerTree.isFreeText(label) && NoteChecks.sendableLabel(label) {
@@ -53,15 +53,15 @@ struct LabelUse: Equatable, Sendable {
         var notes: [DayNote] = []
     }
 
-    static func changes(_ journal: JournalModel, _ accepted: [TidySuggestion]) -> Changes {
+    static func changes(_ journal: JournalModel, entries: [Entry], _ accepted: [TidySuggestion]) -> Changes {
         Changes(
-            entries: journal.entries.filter { !$0.locked && tidied($0.content.triggers, accepted) != $0.content.triggers },
+            entries: entries.filter { !$0.locked && tidied($0.content.triggers, accepted) != $0.content.triggers },
             notes: journal.dayNotes.filter { !$0.locked && tidied($0.triggers, accepted) != $0.triggers })
     }
 
     /// Rewrites every changed entry and day note through their actions. Returns how many were saved.
     static func apply(_ journal: JournalModel, _ accepted: [TidySuggestion]) async -> Int {
-        let changes = changes(journal, accepted)
+        let changes = changes(journal, entries: await journal.allEntries(), accepted)
         var saved = 0
         for entry in changes.entries {
             let receipt = await journal.run(
@@ -100,6 +100,8 @@ struct TagTidyFlow: View {
     @State private var suggestions: [TidySuggestion]
     @State private var accepted: Set<Int>
     @State private var applying = false
+    /// The whole journal once read; the live window until then.
+    @State private var entries: [Entry]?
 
     init(
         stage: Stage = .labels, labels: [LabelUse]? = nil, suggestions: [TidySuggestion] = [], accepted: Set<Int> = []
@@ -111,9 +113,14 @@ struct TagTidyFlow: View {
     }
 
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
-    private var shown: [LabelUse] { labels ?? TagTidyWork.labels(journal) }
+    private var shown: [LabelUse] { labels ?? TagTidyWork.labels(journal, entries: allEntries) }
+    private var allEntries: [Entry] { entries ?? journal.entries }
 
     var body: some View {
+        page.task { if entries == nil { entries = await journal.allEntries() } }
+    }
+
+    @ViewBuilder private var page: some View {
         switch stage {
         case .labels: labelsPage
         case .sending:
@@ -185,7 +192,7 @@ struct TagTidyFlow: View {
 
     @ViewBuilder private var applyPage: some View {
         let chosen = accepted.sorted().map { suggestions[$0] }
-        let changes = TagTidyWork.changes(journal, chosen)
+        let changes = TagTidyWork.changes(journal, entries: allEntries, chosen)
         let title: String = {
             let parts = [
                 changes.entries.isEmpty ? nil : changes.entries.count == 1 ? "1 entry" : "\(changes.entries.count) entries",
