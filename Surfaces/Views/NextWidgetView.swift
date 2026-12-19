@@ -29,7 +29,10 @@ struct NextWidgetView: View {
                 Text(next.words).type(size == .small ? TypeScale.displayM : TypeScale.displayL)
                     .lineLimit(2).minimumScaleFactor(0.7)
                     .widgetAccentable()
-                if next.more > 0 { Text(more(next.more)).type(TypeScale.bodyS, .muted).lineLimit(1) }
+                // An open check-in needs the room at the largest text sizes.
+                if next.more > 0, checkIn == nil || (size == .medium && week == nil) {
+                    Text(more(next.more)).type(TypeScale.bodyS, .muted).lineLimit(1)
+                }
             } else {
                 Text("Nothing waiting").type(TypeScale.displayM, .muted)
             }
