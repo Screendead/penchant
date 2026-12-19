@@ -1,23 +1,296 @@
+import Actions
 import Engine
 import Kit
 import Store
 import SwiftUI
 
-/// Log › A meal: what, how much, check and save. `editing` opens the check page on a saved meal, with Delete.
+/// Log › A meal: what, how much, check and save. Nothing is written before Save. A typed line becomes one meal per
+/// time named; `editing` opens the check page on a saved meal, with Delete.
 struct MealFlow: View {
+    enum Step: Hashable { case what, label, much, check }
+
     var day: DayKey? = nil
     var editing: String? = nil
+
+    @State private var step: Step
+    @State private var typed = ""
+    @State private var drafts: [FoodMatcher.Draft] = []
+    /// The one-tap or label pick the "how much" page scales.
+    @State private var picked: FoodMatcher.Draft?
+    @State private var servings: Double = 1
+    @State private var time: Date?
+    @State private var saving = false
+    @State private var loaded = false
+    @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
 
-    init(day: DayKey) { self.day = day }
-    init(editing: String) { self.editing = editing }
+    init(day: DayKey) {
+        self.day = day
+        _step = State(initialValue: .what)
+    }
 
-    var body: some View { Stub(name: "A meal", close: { navigator.endFlow() }) }
+    init(editing: String) {
+        self.editing = editing
+        _step = State(initialValue: .check)
+    }
+
+    /// Opens on the check page with `line` as typed, for renders.
+    init(day: DayKey, typed line: String) {
+        self.day = day
+        _step = State(initialValue: .check)
+        _typed = State(initialValue: line)
+    }
+
+    private var editingMeal: (id: String, meal: Meal)? { editing.flatMap { id in journal.meals.first { $0.id == id } } }
+    private var theDay: DayKey { day ?? editingMeal.flatMap { DayKey(parsing: $0.meal.day) } ?? journal.today }
+    private var matcher: FoodMatcher { FoodMatcher(foods: journal.coachState.foods, meals: journal.meals.map(\.meal)) }
+    private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
+
+    var body: some View {
+        ZStack {
+            switch step {
+            case .what: whatPage.transition(look.transition(.move(edge: .leading)))
+            case .label:
+                LabelFlow(target: .meal(day: theDay), back: { step = .what }, done: { take($0) })
+                    .transition(look.transition(.move(edge: .trailing)))
+            case .much: muchPage.transition(look.transition(.move(edge: .trailing)))
+            case .check: checkPage.transition(look.transition(.move(edge: .trailing)))
+            }
+        }
+        .changes(on: step)
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        if let meal = editingMeal?.meal {
+            drafts = [
+                FoodMatcher.Draft(id: 0, text: meal.text, time: meal.time, items: meal.items.map(MealItemInput.init), unmatched: [])
+            ]
+        } else if !typed.isEmpty {
+            drafts = matcher.drafts(typed)
+        }
+    }
+
+    // MARK: What
+
+    /// Up to five, newest first: whole meals by their words, then saved foods, one tap each.
+    private var recent: [FoodMatcher.Draft] {
+        var out: [FoodMatcher.Draft] = []
+        for m in journal.meals.reversed().map(\.meal) where !m.items.isEmpty {
+            if out.contains(where: { FoodMatcher.same($0.text, m.text) }) { continue }
+            out.append(
+                FoodMatcher.Draft(id: out.count, text: m.text, time: nil, items: m.items.map(MealItemInput.init), unmatched: []))
+            if out.count == 5 { return out }
+        }
+        for k in matcher.known where k.saved && !out.contains(where: { FoodMatcher.same($0.text, k.name) }) {
+            let item = MealItemInput(name: k.name, amount: k.amount, unit: k.unit, nutrients: k.nutrients, food: true)
+            out.append(FoodMatcher.Draft(id: out.count, text: k.name, time: nil, items: [item], unmatched: []))
+            if out.count == 5 { break }
+        }
+        return out
+    }
+
+    private var whatPage: some View {
+        let line = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return FlowPage(
+            "What did you eat?", page: 0, of: 3, leave: leave,
+            primary: line.isEmpty
+                ? nil
+                : FlowAction("Next") {
+                    picked = nil
+                    drafts = matcher.drafts(line)
+                    step = .check
+                },
+            secondary: FlowAction("Read a label") { step = .label }
+        ) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                KitField("Porridge at 8, soup at 1", text: $typed).submitLabel(.next)
+                if line.isEmpty, !recent.isEmpty {
+                    VStack(spacing: ChoiceRow.gap) {
+                        ForEach(recent) { r in
+                            ChoiceRow(r.text) {
+                                picked = r
+                                servings = 1
+                                step = .much
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The label's per-serving figures as one serving, else its per-100 figures as 100 g.
+    private func take(_ result: LabelResult) {
+        let f = result.fields
+        let name = String((f.name ?? "Label food").prefix(60))
+        let item =
+            f.perServing.isEmpty
+            ? MealItemInput(name: name, amount: 100, unit: "g", est: false, nutrients: f.per100)
+            : MealItemInput(name: name, amount: 1, unit: "serving", est: false, nutrients: f.perServing)
+        picked = FoodMatcher.Draft(id: 0, text: name, time: nil, items: [item], unmatched: [])
+        servings = 1
+        step = .much
+    }
+
+    // MARK: How much
+
+    private var now: Date { journal.clock() }
+    private var pickedTime: Date {
+        if let time { return time }
+        return theDay == journal.today ? now : journal.days.start(of: theDay).addingTimeInterval(13 * 3600)
+    }
+
+    private var muchPage: some View {
+        FlowPage(
+            picked?.text ?? "How much?", page: 1, of: 3, back: { step = .what }, leave: leave,
+            primary: FlowAction("Next") {
+                if let p = picked {
+                    drafts = [
+                        FoodMatcher.Draft(
+                            id: 0, text: p.text, time: journal.timeWords(pickedTime),
+                            items: p.items.map { scaled($0, by: servings) }, unmatched: [])
+                    ]
+                }
+                step = .check
+            }
+        ) {
+            VStack(spacing: Space.xxxl) {
+                AmountStepper(
+                    value: $servings, unit: servings == 1 ? "serving" : "servings", in: 0.5...10, step: 0.5,
+                    text: { journal.number($0) })
+                DatePicker(
+                    "At", selection: Binding(get: { pickedTime }, set: { time = $0 }), displayedComponents: [.hourAndMinute]
+                )
+                .font(look.font(TypeScale.body))
+                .foregroundStyle(look.palette.muted.color)
+                .tint(look.palette.accent.color)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func scaled(_ i: MealItemInput, by n: Double) -> MealItemInput {
+        var out = i
+        out.amount = (i.amount * n * 100).rounded() / 100
+        out.nutrients = i.nutrients?.mapValues { ($0 * n * 100).rounded() / 100 }
+        return out
+    }
+
+    // MARK: Check and save
+
+    private var checkTitle: String {
+        if editing != nil { return "That meal" }
+        return drafts.count > 1 ? "\(drafts.count) meals" : "Save this meal?"
+    }
+
+    @ViewBuilder private var checkPage: some View {
+        if editing != nil && editingMeal == nil {
+            FlowPage("That meal isn't there any more", leave: leave, primary: FlowAction("Close") { navigator.endFlow() })
+        } else {
+            FlowPage(
+                checkTitle, eyebrow: journal.dayWords(theDay), page: 2, of: 3,
+                back: editing == nil ? { step = picked == nil ? .what : .much } : nil, leave: leave,
+                primary: FlowAction(drafts.count > 1 ? "Save \(drafts.count)" : "Save", enabled: !saving && !drafts.isEmpty) {
+                    Task { await save() }
+                },
+                secondary: editing == nil ? nil : FlowAction("Delete", ink: .danger) { Task { await delete() } }
+            ) {
+                VStack(alignment: .leading, spacing: Space.xxl) {
+                    ForEach($drafts) { $d in MealCheckRow(draft: $d, day: theDay) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func save() async {
+        saving = true
+        defer { saving = false }
+        if let id = editing, let draft = drafts.first {
+            let input = MealFix.Input(mealId: id, time: draft.time, text: draft.text)
+            if await journal.run(MealFix.self, input, confirmed: true)?.outcome == .applied { navigator.endFlow() }
+            return
+        }
+        var left: [FoodMatcher.Draft] = []
+        for d in drafts {
+            let input = MealLog.Input(
+                day: theDay.text, time: d.time ?? journal.timeWords(pickedTime), text: d.text, items: d.items)
+            if await journal.run(MealLog.self, input)?.outcome != .applied { left.append(d) }
+        }
+        // A refused meal stays on the page, its refusal in the bar; the rest are saved.
+        drafts = left
+        if left.isEmpty { navigator.endFlow() }
+    }
+
+    private func delete() async {
+        guard let id = editing else { return }
+        saving = true
+        defer { saving = false }
+        if await journal.run(MealDelete.self, .init(mealId: id), confirmed: true)?.outcome == .applied {
+            navigator.endFlow()
+        }
+    }
 }
 
-/// A logged meal in the conversation.
+/// One meal on the check page: its words, its time to change, and what it holds.
+private struct MealCheckRow: View {
+    @Binding var draft: FoodMatcher.Draft
+    let day: DayKey
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .center) {
+                Text(draft.text).type(TypeScale.bodyL, .text)
+                Spacer(minLength: Space.m)
+                DatePicker("Time", selection: time, displayedComponents: [.hourAndMinute])
+                    .labelsHidden()
+                    .tint(look.palette.accent.color)
+            }
+            Text(MealCard.figures(draft.items, journal: journal)).type(TypeScale.body, .muted)
+        }
+    }
+
+    private var time: Binding<Date> {
+        Binding(
+            get: {
+                let minutes = draft.time.flatMap(FoodMatcher.minutes) ?? journal.days.clockMinutes(of: journal.clock())
+                return journal.days.start(of: day).addingTimeInterval(Double(minutes) * 60)
+            },
+            set: { draft.time = journal.timeWords($0) })
+    }
+}
+
+/// A logged meal in the conversation; a tap opens it.
 struct MealCard: View {
     let mealID: String
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
 
-    var body: some View { EmptyView() }
+    var body: some View {
+        if let meal = journal.meals.first(where: { $0.id == mealID })?.meal {
+            LinkRow(
+                meal.text, lead: meal.time,
+                value: Self.figures(meal.items.map(MealItemInput.init), journal: journal)
+            ) { navigator.start(.mealEdit(id: mealID)) }
+        }
+    }
+
+    /// "520 kcal · 31 g protein", or that the figures are not known.
+    static func figures(_ items: [MealItemInput], journal: JournalModel) -> String {
+        func total(_ n: Nutrient) -> Double? {
+            let given = items.compactMap { $0.nutrients?[n.rawValue] }
+            return given.isEmpty ? nil : given.reduce(0, +)
+        }
+        let parts = [
+            total(.kcal).map { "\(journal.number($0.rounded())) kcal" },
+            total(.proteinG).map { "\(journal.number($0.rounded())) g protein" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? "Figures not known" : parts.joined(separator: " · ")
+    }
 }

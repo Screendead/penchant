@@ -267,6 +267,7 @@ import Store
             case .mood(let input): receipt = await journal.run(MoodNew.self, input, via: via)
             case .urge(let input): receipt = await journal.run(UrgeLog.self, input, via: via)
             case .weight(let input): receipt = await journal.run(WeightLog.self, input, via: via)
+            case .meal(let input): receipt = await journal.run(MealLog.self, input, via: via)
             case .note(let input): receipt = await journal.run(DayNoteSet.self, input, via: via)
             case .unread: continue
             }

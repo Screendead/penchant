@@ -562,6 +562,593 @@
         "additionalProperties": false
       }
     },
+    "meal.countAs": {
+      "policy": "now",
+      "refusals": ["already","archived","gone","locked","shape","unknown_habit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "mealId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "habitId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 1500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["mealId"],
+        "additionalProperties": false
+      }
+    },
+    "meal.delete": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "mealId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["mealId"],
+        "additionalProperties": false
+      }
+    },
+    "meal.fix": {
+      "policy": "confirm",
+      "refusals": ["amount","changed","future","gone","locked","long","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "mealId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 300
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 60
+                },
+                "amount": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 5000.0,
+                  "x-refusal": "amount"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["g","ml","serving","pack"],
+                  "x-refusal": "unit"
+                },
+                "est": {
+                  "type": "boolean"
+                },
+                "nutrients": {
+                  "type": "object",
+                  "properties": {
+                    "kcal": {
+                      "type": "number",
+                      "maximum": 8000.0,
+                      "x-refusal": "amount"
+                    },
+                    "proteinG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "carbG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "sugarG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "fatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "satFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "monoFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "polyFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "transFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "omega3G": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "fibreG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "saltG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "alcoholG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "cholesterolMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "caffeineMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitAUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitCMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitDUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitEMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitKUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b1Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b2Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b3Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b5Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b6Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b7Ug": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "folateUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b12Ug": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "calciumMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "ironMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "magnesiumMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "phosphorusMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "potassiumMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "zincMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "copperMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "manganeseMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "seleniumUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "iodineUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "chlorideMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "cholineMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "creatineG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "food": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["name","amount","unit"],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          }
+        },
+        "required": ["mealId"],
+        "additionalProperties": false
+      }
+    },
+    "meal.log": {
+      "policy": "now",
+      "refusals": ["amount","changed","future","long","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 300
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 60
+                },
+                "amount": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 5000.0,
+                  "x-refusal": "amount"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["g","ml","serving","pack"],
+                  "x-refusal": "unit"
+                },
+                "est": {
+                  "type": "boolean"
+                },
+                "nutrients": {
+                  "type": "object",
+                  "properties": {
+                    "kcal": {
+                      "type": "number",
+                      "maximum": 8000.0,
+                      "x-refusal": "amount"
+                    },
+                    "proteinG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "carbG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "sugarG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "fatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "satFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "monoFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "polyFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "transFatG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "omega3G": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "fibreG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "saltG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "alcoholG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    },
+                    "cholesterolMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "caffeineMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitAUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitCMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitDUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitEMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "vitKUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b1Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b2Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b3Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b5Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b6Mg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b7Ug": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "folateUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "b12Ug": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "calciumMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "ironMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "magnesiumMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "phosphorusMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "potassiumMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "zincMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "copperMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "manganeseMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "seleniumUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "iodineUg": {
+                      "type": "number",
+                      "maximum": 1000000.0,
+                      "x-refusal": "amount"
+                    },
+                    "chlorideMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "cholineMg": {
+                      "type": "number",
+                      "maximum": 100000.0,
+                      "x-refusal": "amount"
+                    },
+                    "creatineG": {
+                      "type": "number",
+                      "maximum": 5000.0,
+                      "x-refusal": "amount"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "food": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["name","amount","unit"],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          }
+        },
+        "required": ["day","text","items"],
+        "additionalProperties": false
+      }
+    },
     "mood.delete": {
       "policy": "confirm",
       "refusals": ["gone","shape"],

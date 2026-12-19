@@ -1,0 +1,271 @@
+@preconcurrency import FirebaseFirestore
+import Foundation
+import Store
+
+/// What became of a coach state write.
+package enum CoachStateLanding: Sendable, Equatable {
+    /// On the server.
+    case landed
+    /// Another write moved the stored `rev` first.
+    case stale
+    /// Durable here; it lands when the server can be reached.
+    case waiting
+    /// The rules refused it for another reason than the `rev`.
+    case refused
+}
+
+/// The coach state's plaintext as stored and the `rev` it was read at.
+package struct CoachStateRead: Sendable, Equatable {
+    package let plaintext: Data
+    package let rev: Int64
+    package init(plaintext: Data, rev: Int64) {
+        self.plaintext = plaintext
+        self.rev = rev
+    }
+}
+
+/// Whichever of the drain and the caller's deadline claims an intent first decides who reports it.
+final class Claim: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<CoachStateLanding, Never>?
+    init(_ c: CheckedContinuation<CoachStateLanding, Never>) { continuation = c }
+    /// False when the other side already answered.
+    @discardableResult
+    func resume(_ value: CoachStateLanding) -> Bool {
+        let c = lock.withLock { () -> CheckedContinuation<CoachStateLanding, Never>? in
+            defer { continuation = nil }
+            return continuation
+        }
+        c?.resume(returning: value)
+        return c != nil
+    }
+}
+
+final class DrainOutcome: @unchecked Sendable {
+    var value: DrainStep = .unreachable
+}
+
+enum DrainStep: Sendable {
+    case landed, already, conflict, refused, unreachable
+}
+
+/// The first of a transaction's answer and a deadline: a transaction offline may retry for a long time.
+final class FirstStep: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<DrainStep, Never>?
+    init(_ c: CheckedContinuation<DrainStep, Never>) { continuation = c }
+    func resume(_ value: DrainStep) {
+        let c = lock.withLock { () -> CheckedContinuation<DrainStep, Never>? in
+            defer { continuation = nil }
+            return continuation
+        }
+        c?.resume(returning: value)
+    }
+}
+
+/// `coachState/{uid}`: read by id, written only in a transaction that checks the stored `rev`, as
+/// `FirestoreCoachStore.update` does on master. Every write is first an intent in the outbox, so a kill or a lost
+/// connection keeps it; intents drain one at a time, in order, each based on the one before. A transaction never
+/// touches the local cache, so while intents wait the newest of them is the state.
+extension FirestoreStore {
+    /// How long a caller waits for its transaction before it returns with the intent durable.
+    static let coachStateWait: Duration = .seconds(4)
+    /// How long one transaction may take before the drain stops and waits for the next reconnect. A transaction
+    /// that commits after this is found on the server by the next drain and dropped.
+    static let transactionWait: Duration = .seconds(20)
+
+    /// The coach state writes waiting to land, oldest first.
+    public nonisolated func outboxIntents() -> [CoachStateIntent] { outbox.intents() }
+
+    nonisolated var coachStateDoc: DocumentReference { db.collection(StoreCollection.coachState.rawValue).document(uid) }
+
+    /// The newest waiting intent's state, else the stored document's (from the server when it can answer, so a
+    /// caller told `stale` reads what beat it). Nil when there is none; throws `WriteRefusal.locked` for a document
+    /// this key cannot open, so nothing ever writes over another key's state.
+    package func coachState() async throws -> CoachStateRead? {
+        guard !streams.isClosed, auth.currentUser?.uid == uid else { throw StoreClosed() }
+        let context = SealContext.document(StoreCollection.coachState.rawValue, uid)
+        if let tip = outbox.intents().last {
+            guard let plaintext = try? sealer.openFile(tip.sealed, context: context) else { throw WriteRefusal.locked }
+            return CoachStateRead(plaintext: plaintext, rev: tip.rev)
+        }
+        let read: CoachStateRead?
+        do {
+            let snapshot = try await coachStateDoc.getDocument(source: .default)
+            read = snapshot.exists ? try Self.open(FirestoreCoding.document(snapshot), uid: uid, sealer: sealer) : nil
+        } catch let refusal as WriteRefusal {
+            throw refusal
+        } catch {
+            // Offline with nothing cached: what this store last landed, if anything.
+            guard let landedLast else { throw error }
+            read = landedLast
+        }
+        guard auth.currentUser?.uid == uid else { throw StoreClosed() }
+        // A cached copy can be older than a transaction this store committed.
+        if let landedLast, landedLast.rev > read?.rev ?? 0 { return landedLast }
+        return read
+    }
+
+    nonisolated static func open(_ d: StoredDocument, uid: String, sealer: Sealer) throws -> CoachStateRead {
+        let context = SealContext.document(StoreCollection.coachState.rawValue, uid)
+        guard let envelope = d["sealed"]?.bytes, let plaintext = try? sealer.openFile(envelope, context: context)
+        else { throw WriteRefusal.locked }
+        // The document's `rev` is the one the rules check; the copy inside the envelope can lag it.
+        let rev: Int64 = if case .int(let r)? = d["rev"] { r } else { CoachState.decode(plaintext).rev }
+        return CoachStateRead(plaintext: plaintext, rev: rev)
+    }
+
+    /// Writes `write` (`Writes.coachState`) only while the stored `rev` is still `basedOn`. Returns `.landed` once on
+    /// the server, `.waiting` once the intent is durable and the server cannot be reached in time, `.stale` when the
+    /// `rev` moved: nothing is then written and the caller reads again.
+    package func applyCoachState(_ write: DocumentWrite, basedOn: Int64?, action: String, input: Data? = nil)
+        async throws -> CoachStateLanding
+    {
+        guard !streams.isClosed else { throw StoreClosed() }
+        guard write.collection == .coachState, write.id == uid, CollectionTable.violations(write).isEmpty,
+            owned(write), case .value(.int(let rev))? = write["rev"], rev == (basedOn ?? 0) + 1,
+            (write.op == .create) == (basedOn == nil)
+        else { throw WriteRefusal.badShape }
+        // While intents wait, the newest is the state; otherwise the transaction checks the server.
+        if let tip = outbox.intents().last, tip.rev != basedOn { return .stale }
+        let intent = try outbox.appendIntent(write, basedOn: basedOn, action: action, input: input)
+        guard !drainHeld else { return .waiting }
+        let outcome = await withCheckedContinuation { (c: CheckedContinuation<CoachStateLanding, Never>) in
+            let claim = Claim(c)
+            callers[intent.sequence] = claim
+            Task {
+                try? await Task.sleep(for: Self.coachStateWait)
+                self.giveUp(intent.sequence, claim)
+            }
+            kickDrain()
+        }
+        return outcome
+    }
+
+    func giveUp(_ sequence: Int64, _ claim: Claim) {
+        if callers[sequence] === claim { callers[sequence] = nil }
+        claim.resume(.waiting)
+    }
+
+    func kickDrain() {
+        guard drain == nil, !drainHeld else { return }
+        drain = Task { await self.runDrain() }
+    }
+
+    /// Tests only: holds the drain, since a transaction may still reach the emulator after `disableNetwork()`.
+    package func holdCoachStateDrain(_ held: Bool) { drainHeld = held }
+
+    /// Lands the waiting intents once the coach state document is heard from the server again.
+    func watchForReconnect() {
+        guard reconnectWatch == nil, !outbox.intents().isEmpty else { return }
+        let registration = coachStateDoc.addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, _ in
+            guard let snapshot, !snapshot.metadata.isFromCache else { return }
+            Task { await self?.reconnected() }
+        }
+        reconnectWatch = Registration(registration)
+    }
+
+    func reconnected() {
+        reconnectWatch?.registration.remove()
+        reconnectWatch = nil
+        // Heard from the server while a transaction still fails: retry, but not in a tight loop.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            self.kickDrain()
+        }
+    }
+
+    /// At launch and on reconnect: lands each waiting intent in order and stops at the first the server cannot
+    /// answer. An intent already on the server (a kill after the commit) is dropped; one whose `rev` moved, or the
+    /// rules refused, is a refusal, and so is every intent after it, since each is based on the one before.
+    public func drainCoachState() async {
+        if let running = drain { await running.value }
+        kickDrain()
+        await drain?.value
+    }
+
+    func runDrain() async {
+        defer { drain = nil }
+        while !streams.isClosed, let head = outbox.intents().first {
+            let step = await land(head)
+            switch step {
+            case .landed, .already:
+                if let plaintext = try? sealer.openFile(
+                    head.sealed, context: SealContext.document(StoreCollection.coachState.rawValue, uid))
+                {
+                    landedLast = CoachStateRead(plaintext: plaintext, rev: head.rev)
+                }
+                outbox.removeIntent(head.sequence)
+                settle(head, .landed)
+            case .conflict, .refused:
+                for intent in outbox.intents() {
+                    outbox.removeIntent(intent.sequence)
+                    settle(intent, step == .refused && intent == head ? .refused : .stale)
+                }
+            case .unreachable:
+                watchForReconnect()
+                return
+            }
+        }
+    }
+
+    /// Answers a caller still waiting on `intent`; with none, a conflict becomes a refusal.
+    func settle(_ intent: CoachStateIntent, _ landing: CoachStateLanding) {
+        if let claim = callers.removeValue(forKey: intent.sequence), claim.resume(landing) { return }
+        switch landing {
+        case .stale: refuse(Refusal(line: intent.line, code: .conflict))
+        case .refused: refuse(Refusal(line: intent.line, code: .refusedByServer))
+        case .landed, .waiting: return
+        }
+        publish()
+    }
+
+    nonisolated func land(_ intent: CoachStateIntent) async -> DrainStep {
+        await withCheckedContinuation { (c: CheckedContinuation<DrainStep, Never>) in
+            let first = FirstStep(c)
+            Task { first.resume(await self.transact(intent)) }
+            Task {
+                try? await Task.sleep(for: Self.transactionWait)
+                first.resume(.unreachable)
+            }
+        }
+    }
+
+    nonisolated func transact(_ intent: CoachStateIntent) async -> DrainStep {
+        let doc = coachStateDoc
+        let uid = uid
+        let data = FirestoreCoding.data(intent.write)
+        let step = DrainOutcome()
+        do {
+            _ = try await db.runTransaction { tx, errorPointer -> Any? in
+                let snapshot: DocumentSnapshot
+                do { snapshot = try tx.getDocument(doc) } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+                let stored = snapshot.exists ? FirestoreCoding.document(snapshot) : nil
+                let storedRev: Int64? = stored.map { if case .int(let r)? = $0["rev"] { r } else { 0 } }
+                if storedRev == intent.basedOn {
+                    if snapshot.exists { tx.updateData(data, forDocument: doc) } else { tx.setData(data, forDocument: doc) }
+                    step.value = .landed
+                } else if storedRev == intent.rev, stored?["sealed"]?.bytes == intent.sealed,
+                    stored?["ownerID"]?.string == uid
+                {
+                    step.value = .already
+                } else {
+                    step.value = .conflict
+                }
+                return nil
+            }
+            return step.value
+        } catch {
+            let error = error as NSError
+            guard error.domain == FirestoreErrorDomain else { return .unreachable }
+            switch error.code {
+            case FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.invalidArgument.rawValue: return .refused
+            // Contention past the SDK's retries, or no server: the next drain reads again.
+            default: return .unreachable
+            }
+        }
+    }
+}

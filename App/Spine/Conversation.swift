@@ -6,7 +6,7 @@ import Observation
 import Store
 
 // The conversation's data: messages made of blocks (`coach-kit-and-actions.md` 5.2). The thread is held in memory;
-// the phone answers what it can and Claude the rest (`coach-brain.md`). The sealed `coachThread` waits on its rules.
+// the phone answers what it can and Claude the rest (`coach-brain.md`). `ThreadStore` keeps it in `coachThread`.
 
 /// Where a `link` or `flow` block goes.
 enum BlockTarget: Equatable, Sendable {
@@ -23,6 +23,7 @@ struct ReviewItem: Equatable, Identifiable, Sendable {
         case mood(MoodNew.Input)
         case urge(UrgeLog.Input)
         case weight(WeightLog.Input)
+        case meal(MealLog.Input)
         case note(DayNoteSet.Input)
         /// Words the parser could not place; shown so the person can type them again. `pick`: the word taken for
         /// a habit it does not know, which the person can say is one of theirs.
@@ -530,6 +531,24 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
                 keptSince: waitingSince))
         watchExpiry(blocks)
         return id
+    }
+
+    /// Messages read back from `coachThread` or kept from the last launch, put in time order among those already
+    /// here. An id already shown keeps its place and state.
+    func restore(_ stored: [CoachMessage]) {
+        let have = Set(messages.map(\.id))
+        let new = stored.filter { !have.contains($0.id) }
+        guard !new.isEmpty else { return }
+        // A phone reply can land in the same millisecond as the message it answers, and a reload brings records in
+        // the store's order, so at a tie the person's message goes first, then a reply after the one it answers.
+        messages = (messages + new).enumerated().sorted { a, b in
+            guard a.element.at == b.element.at else { return a.element.at < b.element.at }
+            if b.element.answers == a.element.id { return true }
+            if a.element.answers == b.element.id { return false }
+            if a.element.from != b.element.from { return a.element.from == .person }
+            return a.offset < b.offset
+        }.map(\.element)
+        for message in new { watchExpiry(message.blocks) }
     }
 
     /// A turn held mid-flight, for renders of the working row.

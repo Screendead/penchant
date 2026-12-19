@@ -97,6 +97,12 @@ public actor FirestoreStore {
     var refused: [Refusal] = []
     var observers: [UUID: AsyncStream<SyncState>.Continuation] = [:]
     nonisolated let streams = LiveStreams()
+    /// Coach state callers still waiting on their intent, by its sequence (CoachStateStore.swift).
+    var callers: [Int64: Claim] = [:]
+    var drain: Task<Void, Never>?
+    var drainHeld = false
+    var reconnectWatch: Registration?
+    var landedLast: CoachStateRead?
 
     public init(handles: FirebaseHandles, uid: String, sealer: Sealer, outboxDirectory: URL) throws {
         self.uid = uid
@@ -247,6 +253,7 @@ public actor FirestoreStore {
     /// their lines are dropped.
     public func reconcile() async {
         guard !streams.isClosed else { return }
+        await drainCoachState()
         let lines = outbox.lines().filter { !waiting.contains($0.sequence) }
         guard !lines.isEmpty else { return }
         do { try await db.waitForPendingWrites() } catch { return }
@@ -317,12 +324,17 @@ public actor FirestoreStore {
                     first.resume(false)
                 }
             }
-            if !drained {
-                let count = outbox.lines().count
+            // A coach state intent is not in Firestore's queue, so an empty queue does not cover it.
+            let intents = outbox.intents().count
+            if !drained || intents > 0 {
+                let count = outbox.lines().count + intents
                 if count > 0 { throw .unsynced(count) }
             }
         }
         streams.close()
+        reconnectWatch?.registration.remove()
+        reconnectWatch = nil
+        landedLast = nil
         for c in observers.values { c.finish() }
         observers = [:]
         try? auth.signOut()
