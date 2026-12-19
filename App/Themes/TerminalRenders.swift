@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Terminal's contact sheet: the main screens, three moments mid-play, the Watch and the widget faces.
 enum TerminalRenders {
-    /// The refresh band a third of the way down and the beam at half past one.
-    static let time: TimeInterval = 8.2
+    /// The beam at one o'clock, between refresh bands.
+    static let time: TimeInterval = 5.5
 
     @MainActor static var cases: [RenderCase] {
         let today = { @MainActor in Placed(.today) { RootView() } }

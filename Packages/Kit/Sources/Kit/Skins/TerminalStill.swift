@@ -37,11 +37,11 @@ public enum TerminalArt {
             AnyView(TermBrackets(stroke: 2, out: 3, serif: nil, glow: true, cursor: true, pressed: pressed))
         case .roundButton, .chip:
             AnyView(TermBrackets(stroke: 1.5, out: 2, serif: 5, glow: false, cursor: false, pressed: pressed))
-        case .quietButton:
+        case .quietButton, .linkRow:
             pressed ? AnyView(TermInvert()) : nil
         case .logButton:
             AnyView(TermLogBlock(pressed: pressed))
-        case .choiceRow, .linkRow, .field, .stepper, .undoBar:
+        case .choiceRow, .field, .stepper, .undoBar:
             AnyView(TermPane(pressed: pressed))
         case .bar:
             AnyView(TermStatusRule())
