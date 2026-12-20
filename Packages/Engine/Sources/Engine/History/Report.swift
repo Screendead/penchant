@@ -95,7 +95,7 @@ public struct ReportData: Hashable, Sendable {
         public var text: String { count == 0 ? "none" : Comparison.number(count) }
     }
 
-    /// One calendar month of the day grid, Monday first.
+    /// One calendar month of the day grid, Monday first, without the weeks the period does not reach.
     public struct Month: Hashable, Sendable {
         /// "December 2026".
         public let name: String
@@ -131,7 +131,7 @@ public struct ReportData: Hashable, Sendable {
         public let total: String
         /// "52.6 units"; nil without a strength.
         public let totalUnits: String?
-        /// "0.8 glasses a day".
+        /// "0.8 glasses a day"; a week ("24 vapes a week") where the top line already gives the day.
         public let average: String
         /// "6 glasses, Sat 5 Dec", or "none".
         public let peak: String
@@ -266,7 +266,9 @@ public struct ReportData: Hashable, Sendable {
         return Habit(
             id: habit.id, name: habit.name, topLine: topLine, total: ChartFigures.amount(total, words, locale: locale),
             totalUnits: strength.flatMap { s in unitsTotal.map { ReportWords.strength($0, s.unit) } },
-            average: "\(ChartFigures.amount(total / Double(n), words, locale: locale)) a day", peak: peak,
+            average: strength == nil
+                ? "\(ChartFigures.amount(total / Double(n / 7), words, locale: locale)) a week"
+                : "\(ChartFigures.amount(total / Double(n), words, locale: locale)) a day", peak: peak,
             daysWith: "\(dayTotals.filter { $0 > 0 }.count) of \(n)", line: lineWords,
             countHead: words?.other ?? habit.unitLabel,
             unitsHead: strength.map { ReportWords.strengthHead($0.unit) }, weeks: weeks, hours: hours,
@@ -288,6 +290,8 @@ public struct ReportData: Hashable, Sendable {
             var cells = [Day?](repeating: nil, count: monthStart.weekdayIndex)
             for d in 0..<length { cells.append(byDay[monthStart.adding(days: d)]) }
             while cells.count % 7 != 0 { cells.append(nil) }
+            cells = stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) }
+                .filter { $0.contains { $0 != nil } }.flatMap { $0 }
             result.append(Month(name: "\(ReportWords.months[monthStart.month - 1]) \(monthStart.year)", cells: cells))
             monthStart = monthStart.adding(days: length)
         }
