@@ -1877,6 +1877,64 @@
       },
       "stateless": null,
       "expect": "no_session"
+    },
+    {
+      "name": "a child the coach drafts, confirmed on its card",
+      "tool": "child.draft",
+      "input": {
+        "name": "Ali",
+        "born": "2024-05-01",
+        "texture": "soft"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a draft carrying a milk-ladder step",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "ladder": {
+          "step": 3
+        }
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a draft carrying allergies",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "ige"
+          }
+        ]
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a draft for a child who isn't there",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c9",
+        "dislikes": "Peas"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a child born in the future",
+      "tool": "child.draft",
+      "input": {
+        "name": "Ali",
+        "born": "2027-01-01"
+      },
+      "stateless": null,
+      "expect": "day"
     }
   ]
 }
