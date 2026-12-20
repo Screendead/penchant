@@ -358,7 +358,7 @@ enum AppGuide {
         case .letterWrite: "letter.write"
         case .markDate: "history.markDate"
         case .connectCalendar: nil
-        case .deleteAccount, .changeEmail, .debugBundle: nil
+        case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
         case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
             .addSession, .planProposal, .planDay:

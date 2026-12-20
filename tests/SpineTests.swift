@@ -50,13 +50,13 @@ import XCTest
     func testNothingToAddSavesYesterdayWithAnEntryBeforeFive() async throws {
         let journal = await PreviewJournal.model(.needsDue)
         let yesterday = journal.days.lateDay(of: journal.clock()).adding(days: -1)
-        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
+        let habit = try XCTUnwrap(journal.needs.needs.first { $0.kind == .yesterdaysGaps }?.subjects.first)
         let early = journal.days.start(of: yesterday).addingTimeInterval(2 * 3600)
-        let logged = await journal.run(EntryLog.self, .init(habitId: coffee.id, quantity: 1, at: early))
+        let logged = await journal.run(EntryLog.self, .init(habitId: habit, quantity: 1, at: early))
         XCTAssertEqual(logged?.outcome, .applied)
 
         let gaps = try XCTUnwrap(journal.needs.needs.first { $0.kind == .yesterdaysGaps })
-        XCTAssertTrue(gaps.subjects.contains(coffee.id))
+        XCTAssertTrue(gaps.subjects.contains(habit))
         let clean = await journal.run(DayMarkClean.self, .init(day: yesterday.text, habitIds: gaps.subjects))
         XCTAssertEqual(clean?.outcome, .applied)
         XCTAssertNil(journal.needs.needs.first { $0.kind == .yesterdaysGaps })
