@@ -92,6 +92,7 @@ struct HabitScreen: View {
 
         VStack(alignment: .leading, spacing: 0) {
             LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
+            LinkRow("Patterns") { navigator.open(.patterns(habitID: habit.id)) }
             if habit.strength != nil { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
         }
         .padding(.top, Space.xl)

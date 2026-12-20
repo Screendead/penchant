@@ -41,7 +41,7 @@
         "my average",
         "how much have i had"
       ],
-      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, the Journal, Mood and a report.",
+      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, Patterns, the Journal, Mood, Look back and a report.",
       "route" : "history",
       "title" : "History"
     },
@@ -444,6 +444,44 @@
     },
     {
       "asks" : [
+        "patterns",
+        "findings",
+        "insights",
+        "what your journal shows",
+        "what changed",
+        "what leads to",
+        "which day do i"
+      ],
+      "body" : "History, then Patterns: what your journal shows about each habit, and what changed and when.",
+      "route" : "history.patterns",
+      "title" : "Patterns"
+    },
+    {
+      "asks" : [
+        "look back",
+        "letters",
+        "saved letters",
+        "my letters",
+        "marked dates",
+        "past weeks"
+      ],
+      "body" : "History, then Look back: your year, your letters, past weeks and the dates you marked.",
+      "route" : "history.lookBack",
+      "title" : "Look back"
+    },
+    {
+      "asks" : [
+        "your year",
+        "my year",
+        "the year",
+        "year in review"
+      ],
+      "body" : "History, then Look back, then your year: the year in cards, made on this phone.",
+      "route" : "history.year",
+      "title" : "Your year"
+    },
+    {
+      "asks" : [
         "day's food",
         "what i ate today",
         "calories today",
@@ -740,6 +778,54 @@
       "body" : "Settings, then You, then Email. A link goes to the new address; your email changes when you open it.",
       "route" : "settings.you",
       "title" : "Change your email"
+    },
+    {
+      "asks" : [
+        "my week",
+        "your week",
+        "weekly review",
+        "last week",
+        "the weekly card",
+        "call it",
+        "guess this week"
+      ],
+      "body" : "Each finished week gets a card from Sunday evening: each habit against its usual, your training, and Call it, where you guess this week's total as a range. It waits on Today until you open it.",
+      "route" : "week",
+      "title" : "Your week"
+    },
+    {
+      "asks" : [
+        "letter",
+        "a letter",
+        "write a letter",
+        "write my year",
+        "a letter about my year"
+      ],
+      "body" : "History, then Look back, then Write a letter: a few hundred words from your coach about 1, 3, 6 or 12 months, or this year. You see what would be sent before anything is.",
+      "route" : "letter.write",
+      "title" : "A letter"
+    },
+    {
+      "asks" : [
+        "mark a date",
+        "a marked date",
+        "life event",
+        "new job"
+      ],
+      "body" : "History, then Look back, then Mark a date: a day and a name. Each habit then shows its four weeks before and after.",
+      "route" : "history.markDate",
+      "title" : "Mark a date"
+    },
+    {
+      "asks" : [
+        "calendar",
+        "connect my calendar",
+        "connect calendar",
+        "busy days"
+      ],
+      "body" : "Penchant reads when you are busy, never what an event is. It asks when a pattern or a meal plan needs it.",
+      "route" : null,
+      "title" : "Connect your calendar"
     },
     {
       "asks" : [

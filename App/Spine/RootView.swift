@@ -48,7 +48,7 @@ extension View {
     /// Everything a signed-in screen reads: the session, its navigator, the journal, the settings, the
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
-        environment(app).environment(app.navigator).environment(journal).environment(app.settings)
+        environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
             .environment(app.sessionHost).environment(\.householdDoor, journal.householdDoor)
             .services(app.services)
@@ -304,6 +304,10 @@ extension Route {
         case .settingsAppLock: AppLockScreen()
         case .settingsLicences: LicencesScreen()
         case .settingsDiagnostics: DiagnosticsScreen()
+        case .patterns(let habitID): PatternsScreen(habitID: habitID)
+        case .lookBack: LookBackScreen()
+        case .year(let year): YearScreen(year: year)
+        case .letter(let id): LetterScreen(letterID: id)
         }
     }
 }
@@ -361,6 +365,10 @@ extension FlowRoute {
         case .deleteAccount: DeleteAccountFlow()
         case .changeEmail: ChangeEmailFlow()
         case .debugBundle: DebugBundleFlow()
+        case .week(let week, let at): WeekFlow(week: week, step: at)
+        case .markDate(let habitID): MarkDateFlow(habitID: habitID)
+        case .letterWrite(let span): LetterFlow(span: span)
+        case .connectCalendar: ConnectCalendarFlow()
         }
     }
 }

@@ -1,0 +1,93 @@
+import Engine
+import Foundation
+import Observation
+import Store
+import SwiftUI
+
+// M6's seams: the kept report, the two new records and the calendar. Each is a protocol here with a memory or
+// preview stand-in; the owners bring the real ones.
+
+/// Marked dates and Call it's calls. The records owner brings the Firestore one with the collections' rules; until
+/// then these live in memory and are gone at the next launch.
+protocol LookBackRecords: Sendable {
+    func markers() async -> [DateMarker]
+    func calls() async -> [WeekCalls]
+    func save(_ marker: DateMarker) async
+    func remove(markerID: String) async
+    func save(_ week: WeekCalls) async
+}
+
+actor MemoryLookBackRecords: LookBackRecords {
+    private var held: [DateMarker]
+    private var weeks: [WeekCalls]
+
+    init(markers: [DateMarker] = [], calls: [WeekCalls] = []) {
+        held = markers
+        weeks = calls
+    }
+
+    func markers() -> [DateMarker] { held.sorted { $0.day > $1.day } }
+    func calls() -> [WeekCalls] { weeks.sorted { $0.week > $1.week } }
+
+    func save(_ marker: DateMarker) {
+        held.removeAll { $0.id == marker.id }
+        held.append(marker)
+    }
+
+    func remove(markerID: String) { held.removeAll { $0.id == markerID } }
+
+    func save(_ week: WeekCalls) {
+        weeks.removeAll { $0.week == week.week }
+        weeks.append(week)
+    }
+}
+
+enum CalendarAccess: Sendable { case notAsked, allowed, denied }
+
+/// The calendar as the engine may read it: busy times and head counts, never a title or a name. Read each time the
+/// engine runs; nothing of it is stored.
+protocol CalendarSource: Sendable {
+    func access() -> CalendarAccess
+    /// Raises the system's full-access sheet.
+    func ask() async -> CalendarAccess
+    func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay]
+}
+
+struct PreviewCalendar: CalendarSource {
+    var state: CalendarAccess = .notAsked
+    func access() -> CalendarAccess { state }
+    func ask() async -> CalendarAccess { .allowed }
+    func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay] { [] }
+}
+
+/// What Patterns, Look back, the weekly card and Call it show. One per signed-in person, read from the environment.
+/// It holds state only: each owner's methods are an extension in that owner's own file.
+@MainActor @Observable final class PatternsModel {
+    /// The kept report; nil before the first run.
+    var report: InsightsReport?
+    var markers: [DateMarker] = []
+    var calls: [WeekCalls] = []
+    var letters: [SavedLetter] = []
+    /// The latest week whose card was built, and the weeks whose card was opened.
+    var lastWeekBuilt: DayKey?
+    var weeksOpened: Set<DayKey> = []
+    var calendarAccess: CalendarAccess
+
+    @ObservationIgnored let records: any LookBackRecords
+    @ObservationIgnored let calendar: any CalendarSource
+
+    init(records: any LookBackRecords = MemoryLookBackRecords(), calendar: any CalendarSource = PreviewCalendar()) {
+        self.records = records
+        self.calendar = calendar
+        calendarAccess = calendar.access()
+    }
+
+    /// For renders: a model already holding what a page shows.
+    convenience init(report: InsightsReport?, markers: [DateMarker] = [], calls: [WeekCalls] = [], lastWeekBuilt: DayKey? = nil) {
+        self.init(records: MemoryLookBackRecords(markers: markers, calls: calls))
+        self.report = report
+        self.markers = markers
+        self.calls = calls
+        self.lastWeekBuilt = lastWeekBuilt
+    }
+}

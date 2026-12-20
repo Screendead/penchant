@@ -52,6 +52,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private(set) var surfaces: SurfaceFeed?
     @ObservationIgnored private var midnights: Task<Void, Never>?
     let navigator = Navigator()
+    /// M6's kept report, marked dates and calls: one per signed-in person, replaced when the journal closes.
+    private(set) var patterns = PatternsModel()
     let services: Services
     /// Above the root from the first frame.
     let appLock: AppLockModel
@@ -156,6 +158,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         conversation?.stop()
         conversation = nil
         coach = nil
+        patterns = PatternsModel()
         sessionHost.refusesSaves = true
         phase = .erasing
     }
@@ -317,6 +320,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         conversation = nil
         coach = nil
         accountFeed = nil
+        patterns = PatternsModel()
         source = nil
         record = nil
         person = next
