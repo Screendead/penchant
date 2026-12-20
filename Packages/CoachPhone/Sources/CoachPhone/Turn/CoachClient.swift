@@ -22,11 +22,37 @@ public struct AttachedPart: Sendable, Equatable {
     public var area: CoachArea
     public var value: WireValue
     public var count: String
+    public var rows: RowGate?
 
-    public init(_ area: CoachArea, _ value: WireValue, count: String) {
+    public init(_ area: CoachArea, _ value: WireValue, count: String, rows: RowGate? = nil) {
         self.area = area
         self.value = value
         self.count = count
+        self.rows = rows
+    }
+
+    /// For a part whose value is an array: the areas each row quotes beyond the part's own, in order, and the words
+    /// that count the rows left.
+    public struct RowGate: Sendable, Equatable {
+        public var areas: [Set<CoachArea>]
+        public var one: String
+        public var many: String
+
+        public init(areas: [Set<CoachArea>], one: String, many: String) {
+            self.areas = areas
+            self.one = one
+            self.many = many
+        }
+    }
+
+    /// The part as it may leave under `ticked`: nil when its area is unticked, or when every row quotes an
+    /// unticked one.
+    public func sendable(under ticked: Set<CoachArea>) -> AttachedPart? {
+        guard ticked.contains(area) else { return nil }
+        guard let rows, let all = value.array, rows.areas.count == all.count else { return rows == nil ? self : nil }
+        let kept = zip(all, rows.areas).filter { $0.1.isSubset(of: ticked) }.map(\.0)
+        guard !kept.isEmpty else { return nil }
+        return AttachedPart(area, .array(kept), count: "\(kept.count) \(kept.count == 1 ? rows.one : rows.many)")
     }
 }
 
@@ -118,7 +144,7 @@ public actor CoachClient {
         into continuation: AsyncStream<TurnUpdate>.Continuation
     ) async {
         // A part or stored turn whose area is not ticked never leaves, whoever attached it.
-        let parts = input.parts.filter { consent.areas.contains($0.value.area) }
+        let parts = input.parts.compactMapValues { $0.sendable(under: consent.areas) }
         var card = input.card
         card.areas = CoachArea.allCases.filter(consent.areas.contains)
         card.recent = card.recent.filter { Set($0.areas).isSubset(of: consent.areas) }

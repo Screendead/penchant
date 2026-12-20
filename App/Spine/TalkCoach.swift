@@ -13,6 +13,9 @@ struct TalkCoach: AbilityHandling {
 
     func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart] {
         var out = await general.parts(ask, attach: attach, context: context)
+        if ask.trigger != .planDay {
+            for (name, part) in await GeneralCoach.talkParts(journal: context.journal) { out[name] = part }
+        }
         for (name, part) in await training.parts(ask, attach: attach, context: context) { out[name] = part }
         for (name, part) in await food.parts(ask, attach: attach, context: context) { out[name] = part }
         return out

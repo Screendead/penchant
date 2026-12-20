@@ -4,4 +4,7 @@ extension CoachCaps {
     public static let patternRoutes: [String] = [
         "history.patterns", "history.lookBack", "history.year", "week", "letter.write", "history.markDate",
     ]
+    /// This build applies `marker.add`, `marker.remove` and `callIt.guess` from a talk reply, and sends the parts
+    /// they name (`parts.markers`, `parts.findings`, `parts.descriptions`, `parts.letters`, habit ids).
+    public static let patternActions: [String] = ["patterns1"]
 }

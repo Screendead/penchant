@@ -33,7 +33,17 @@ import SwiftUI
     }
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
-        Self.blocks(outcome.reply, messageID: ask.messageID ?? "", journal: context.journal, settings: context.settings)
+        let ran = await Self.runPatternActions(outcome.reply?.actions ?? [], journal: context.journal)
+        return Self.blocks(
+            outcome.reply, messageID: ask.messageID ?? "", journal: context.journal, settings: context.settings, ran: ran)
+    }
+
+    /// A talk turn's round 0 parts for the pattern abilities: the habits with their ids, which `call_it` and
+    /// `mark_date` name, and `PatternParts`.
+    static func talkParts(journal: JournalModel) async -> [String: AttachedPart] {
+        var out = await PatternParts.all(journal)
+        if !journal.habits.isEmpty { out["habits"] = habitTotals(days: partDays, journal: journal) }
+        return out
     }
 
     /// Each habit's daily totals, oldest day first; habits by their card number. A day is an evening's day, as on
@@ -50,6 +60,7 @@ import SwiftUI
         let habits = journal.habits.enumerated().map { index, habit -> WireValue in
             .object([
                 "n": .number(Double(index + 1)),
+                "id": .string(habit.id),
                 "totals": .array((totals[habit.id] ?? Array(repeating: 0, count: days)).map { .number($0) }),
             ])
         }
@@ -60,7 +71,10 @@ import SwiftUI
     // MARK: The reply as blocks
 
     /// Never empty: a reply with nothing drawable becomes the failure card, so an `ok` turn never lands blank.
-    static func blocks(_ reply: Reply?, messageID: String, journal: JournalModel, settings: SettingsModel) -> [CoachBlock] {
+    /// `ran`: what became of the pattern actions, already run; the rest of the reply's actions are decided here.
+    static func blocks(
+        _ reply: Reply?, messageID: String, journal: JournalModel, settings: SettingsModel, ran: PatternRun = PatternRun()
+    ) -> [CoachBlock] {
         guard let reply else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         var out: [CoachBlock] = []
         let prose = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,7 +82,8 @@ import SwiftUI
         for wire in reply.blocks {
             if let block = block(wire, journal: journal) { out.append(block) }
         }
-        out += actions(reply.actions, settings: settings)
+        out += ran.receipts
+        out += actions(reply.actions.filter { !patternTools.contains($0.tool) || !ran.handled }, settings: settings)
         guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         return Array(out.prefix(maxBlocks))
     }
@@ -119,6 +134,41 @@ import SwiftUI
     }
 
     // MARK: Proposed actions
+
+    /// The pattern actions a talk reply may propose (`patterns1`).
+    static let patternTools: Set<String> = [MarkerAdd.id.rawValue, MarkerRemove.id.rawValue, CallItGuess.id.rawValue]
+
+    struct PatternRun: Equatable {
+        var receipts: [CoachBlock] = []
+        /// False before the run, so a reply drawn without one refuses them as any unknown action.
+        var handled = false
+    }
+
+    /// Each pattern action through the catalogue, as Look back and the week card run it: each applies at once and
+    /// its receipt carries Undo, or says why it was refused.
+    static func runPatternActions(_ actions: [ProposedAction], journal: JournalModel) async -> PatternRun {
+        var run = PatternRun(handled: true)
+        for action in actions where patternTools.contains(action.tool) {
+            let (words, undo, refused) = await runOne(action, journal: journal)
+            run.receipts.append(CoachBlock(.receipt(words: words, undo: undo, refused: refused)))
+        }
+        if !run.receipts.isEmpty { await journal.patterns?.loadRecords() }
+        return run
+    }
+
+    private static func runOne(_ action: ProposedAction, journal: JournalModel) async -> (String, String?, Bool) {
+        guard let data = try? JSONEncoder().encode(action.input),
+            let receipt = try? await journal.runner.run(tool: action.tool, input: data, ctx: journal.context(via: .coach))
+        else { return ("That wasn't saved. Try it again.", nil, true) }
+        switch receipt.outcome {
+        case .applied:
+            journal.refreshWhole(receipt.refs)
+            return (receipt.words, receipt.undo?.id, false)
+        case .refused: return (receipt.words, nil, true)
+        // None of the three waits for a confirm today; one that comes to is not made.
+        case .needsConfirm: return ("That change wasn't made.", nil, true)
+        }
+    }
 
     /// Settings changes wait on a confirm card, whose tap is the write. Any other proposed action is not run until
     /// the shared action check exists, and says so, so prose never stands in for a change.
