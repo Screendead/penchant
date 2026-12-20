@@ -371,6 +371,13 @@ const FOOD_SYSTEM = [
   'This turn is about food: meals, saved foods, the guide\'s aim and weight.',
   ACTION_RULE,
   'Log a meal they describe with log_meal, one per time they name. Show a meal or the day\'s aim with show_block.',
+  'Plan meals one day per turn. When they ask for a plan, show_block mealDays with every day they asked for (from',
+  'today, at most 7; this week\'s days still to come when they name none), then plan only the first of those days',
+  'with plan_meal, one call per slot they asked for (dinner when they name none), and end in one short sentence. The',
+  'phone shows each day as it lands and asks for the next itself, with a planDay turn naming the one day to plan:',
+  'plan only that day. Cook from parts.kitchen first, soonest use-by first; fit parts.aim; never give anyone a food',
+  'parts.household says they avoid or are allergic to, and a child only what their rules allow. A refused day: fix',
+  'it and propose that day again.',
 ].join('\n');
 
 const TRAIN_SYSTEM = [

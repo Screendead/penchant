@@ -6,7 +6,7 @@ const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
 const { NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, logSpec, settingValue } = require('./abilities.js');
-const { FOOD_TOOLS, blockFields, checkView } = require('./variants.js');
+const { FOOD_TOOLS, blockFields, checkView, planDayRefusal } = require('./variants.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
 const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
@@ -24,6 +24,8 @@ const MAX_ACTIONS = 12;
 // A phone holding these is a switch build, which applies the variant's actions; any other gets today's talk.
 const VARIANT_CAPS = { food: 'route.food', train: 'route.training' };
 const PLAN_TRIGGERS = ['weekStart', 'intakeDone'];
+// The phone asks for each further day of a meal plan with this trigger; the food variant answers it unrouted.
+const PLAN_DAY = 'planDay';
 const PHOTO_SEEN = '(the label photo, seen in an earlier round)';
 const WHY_NONE = { not_about_journal_or_app: 'notAboutJournalOrApp', unsafe: 'unsafe', unclear: 'unclear' };
 
@@ -395,8 +397,13 @@ async function runTools(ctx, req, ability, short) {
   const view = byName.size > 0 ? checkView(req) : null;
   let nudged = false;
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
+  const today = localNow(req.card.now, req.card.timeZone).day;
   for (;;) {
-    if (++calls > MAX_CALLS) return { reason: 'other' };
+    if (++calls > MAX_CALLS) {
+      // A planning turn that runs out keeps the day it proposed; the phone asks for the rest.
+      if (variant === 'food' && actions.length > 0) return { reason: 'ok', reply: { v: 1, text: 'Change this?', blocks, actions } };
+      return { reason: 'other' };
+    }
     const message = await callModel(ctx, spec, messages, { stream: spec.streams && !shortened });
     if (!message || message.stop_reason === 'refusal') return { reason: 'refusal' };
     if (message.stop_reason === 'max_tokens') return { reason: 'other' };
@@ -446,9 +453,18 @@ async function runTools(ctx, req, ability, short) {
         if (act) {
           if (!req.caps.includes('block.confirm')) return refuse('needs_update: this app cannot confirm a change');
           if (actions.length >= MAX_ACTIONS) return refuse('too_many');
+          if (act.cap && !req.caps.includes(act.cap)) return refuse('needs_update: this app cannot make that change');
           if (act.id === 'session.decide' && actions.some((a) => a.tool === 'session.decide')) return refuse('one_decide');
           const why = act.check(c.input, view);
           if (why != null) return refuse(`refused: ${why}`);
+          if (act.id === 'mealPlan.editMeal') {
+            const dayWhy = planDayRefusal(c.input.day, today);
+            if (dayWhy != null) return refuse(`refused: ${dayWhy}`);
+            const planned = actions.find((a) => a.tool === 'mealPlan.editMeal')?.input.day;
+            if (planned != null && planned !== c.input.day) return refuse(`one_day: this turn plans ${planned}; the phone asks for the next day`);
+            actions.push({ tool: act.id, input: c.input });
+            return res('proposed: the person sees this day; plan another slot of it or end your turn in one short sentence');
+          }
           actions.push({ tool: act.id, input: c.input });
           return res(act.id === 'session.decide' ? 'decided' : 'proposed: the person confirms it on a card');
         }
@@ -467,7 +483,7 @@ async function runTools(ctx, req, ability, short) {
           return res('shown');
         }
         if (c.name === 'show_block' && (variant === 'food' || variant === 'train' || variant === 'plan')) {
-          const { fields, why } = blockFields(variant === 'food' ? 'food' : 'train', c.input);
+          const { fields, why } = blockFields(variant === 'food' ? 'food' : 'train', c.input, today);
           if (why) return refuse(why);
           if (!req.caps.includes(`block.${c.input.kind}`)) return refuse('needs_update: this app cannot show that');
           const alt = plainText(c.input.alt || '').slice(0, 200);
@@ -657,6 +673,7 @@ async function coachTurn(request, response, deps) {
   ctx.variant = 'general';
   if (req.round > 0 && req.ability === 'talk') ctx.variant = decodeCarry(req.carry)?.v ?? 'general';
   else if (TRAIN_TRIGGERS.includes(req.trigger)) ctx.variant = variantFor(req, 'train');
+  else if (req.trigger === PLAN_DAY) ctx.variant = variantFor(req, 'food');
   ctx.mealsOn = req.caps.includes('block.review') && req.caps.includes(VARIANT_CAPS.food) && ticked.includes('food');
   const variantArea = (ability) => (ability === 'talk' ? VARIANTS[ctx.variant]?.area : undefined);
   const missing = (ability) =>

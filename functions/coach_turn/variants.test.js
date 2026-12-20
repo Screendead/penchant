@@ -282,3 +282,126 @@ test('the vendored catalogue is the shared fixture, and its check gives each cas
 test('the log keeps variant and opus as codes', () => {
   assert.deepEqual(logFields({ variant: 'breach', model: 'claude-opus-5-5', trigger: 'weekStart' }), { variant: 'breach', model: 'claude-opus-5-5', trigger: 'weekStart' });
 });
+
+// Week planning: the meal plan's actions, a day a turn.
+const MEAL_CAPS = [...SWITCH_CAPS, 'meals1', 'block.mealDays'];
+const dish = (name) => ({
+  name, servings: 2, per: { kcal: 550, proteinG: 38, carbG: 45, fatG: 20, fibreG: 5 }, minutes: 30,
+  ingredients: [{ name: 'Cod', amount: 400, unit: 'g' }], steps: ['Heat the oven.', 'Bake the fish.', 'Serve.'],
+});
+const planMeal = (day, name = 'Fish pie', slot = 'dinner') => ({ day, slot, dish: dish(name) });
+
+test('food: the frozen tools the food variant had keep their definitions', () => {
+  const coachTalk = require('../coach_talk.js');
+  const frozen = new Map(coachTalk.TOOLS6.map((t) => [t.name, t]));
+  const tools = new Map(VARIANTS.food.tools.map((t) => [t.name, t]));
+  for (const n of ['log_meal', 'fix_meal', 'save_food']) {
+    assert.deepEqual(tools.get(n).input_schema, frozen.get(n).input_schema, n);
+    assert.equal(tools.get(n).description, frozen.get(n).description, n);
+  }
+  for (const n of ['weight_log', 'set_area']) assert.ok(tools.has(n), n);
+});
+
+test('food: the meal plan, kitchen and child tools come from the catalogue, and no shopping or spend tool is offered', () => {
+  const ids = VARIANTS.food.actionTools.map((t) => t.id);
+  for (const id of ['mealPlan.editMeal', 'mealPlan.had', 'mealPlan.setCook', 'kitchen.add', 'kitchen.set', 'kitchen.edit', 'kitchen.use', 'kitchen.remove', 'child.draft']) {
+    const t = VARIANTS.food.actionTools.find((a) => a.id === id);
+    assert.ok(t, id);
+    assert.equal(t.cap, 'meals1', id);
+    assert.deepEqual(t.tool.input_schema, catalogue.modelSchema(catalogue.entry(id).input), id);
+    assert.ok(!t.tool.description.startsWith('Propose '), `${id} has its own words`);
+  }
+  assert.ok(!ids.some((id) => id.startsWith('shopping.') || id.startsWith('spend.') || id === 'mealPlan.set'));
+});
+
+test('food: a plan shows its days and proposes one day; a second day in the turn is refused in words', async () => {
+  const r = await run({
+    reqData: data({ caps: MEAL_CAPS, text: 'plan dinners Saturday to Monday' }),
+    replies: [
+      routed('talk', 'food'),
+      uses(
+        ['b1', 'show_block', { kind: 'mealDays', days: ['2026-12-21', '2026-12-19', '2026-12-20'], alt: 'Dinners for three days' }],
+        ['p1', 'plan_meal', planMeal('2026-12-19')],
+        ['p2', 'plan_meal', planMeal('2026-12-20', 'Chilli')],
+      ),
+      uses(['p3', 'plan_meal', planMeal('2026-12-19', 'Fruit salad', 'snack')]),
+      text('Saturday is fish pie.'),
+    ],
+  });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.equal(r.result.done.variant, 'food');
+  assert.deepEqual(r.result.done.reply.blocks, [{ type: 'mealDays', id: 'b1', alt: 'Dinners for three days', days: ['2026-12-19', '2026-12-20', '2026-12-21'] }]);
+  assert.deepEqual(r.result.done.reply.actions, [
+    { tool: 'mealPlan.editMeal', input: planMeal('2026-12-19') },
+    { tool: 'mealPlan.editMeal', input: planMeal('2026-12-19', 'Fruit salad', 'snack') },
+  ]);
+  const results = r.client.requests[2].messages.at(-1).content.map((x) => x.content);
+  assert.equal(results[0], 'shown');
+  assert.match(results[1], /^proposed/);
+  assert.equal(results[2], 'one_day: this turn plans 2026-12-19; the phone asks for the next day');
+  assert.ok(r.client.requests[1].system[0].text.includes('one day per turn'));
+});
+
+test('food: a plan day before today or past two weeks is refused, and so are days a block cannot show', async () => {
+  const r = await run({
+    reqData: data({ caps: MEAL_CAPS }),
+    replies: [
+      routed('talk', 'food'),
+      uses(
+        ['p1', 'plan_meal', planMeal('2026-12-18')],
+        ['p2', 'plan_meal', planMeal('2027-01-02')],
+        ['p3', 'plan_meal', planMeal('2027-01-01')],
+        ['b1', 'show_block', { kind: 'mealDays', days: ['2026-12-18'], alt: 'Days' }],
+        ['b2', 'show_block', { kind: 'mealDays', days: ['2026-12-19', '2026-12-19'], alt: 'Days' }],
+        ['b3', 'show_block', { kind: 'mealDays', days: [], alt: 'Days' }],
+      ),
+      text('New Year\'s Day is fish pie.'),
+    ],
+  });
+  const results = r.client.requests[2].messages.at(-1).content.map((x) => x.content);
+  assert.deepEqual(results.slice(0, 2), ['refused: day: plan from today to two weeks ahead', 'refused: day: plan from today to two weeks ahead']);
+  assert.match(results[2], /^proposed/);
+  assert.deepEqual(results.slice(3), ['invalid: day: plan from today to two weeks ahead', 'invalid: one to seven different days', 'invalid: one to seven different days']);
+  assert.deepEqual(r.result.done.reply.actions.map((a) => a.input.day), ['2027-01-01']);
+});
+
+test('food: a switch build without the meal plan cap is refused the new tools; a draft child with a ladder step is clinical', async () => {
+  const old = await run({ replies: [routed('talk', 'food'), uses(['p1', 'plan_meal', planMeal('2026-12-19')], ['k1', 'kitchen_add', { items: [{ name: 'Rice', place: 'cupboard' }] }]), text('Fish pie?')] });
+  assert.deepEqual(old.client.requests[2].messages.at(-1).content.map((x) => x.content), [
+    'needs_update: this app cannot make that change', 'needs_update: this app cannot make that change',
+  ]);
+  assert.deepEqual(old.result.done.reply.actions, []);
+
+  const r = await run({
+    reqData: data({ caps: MEAL_CAPS }),
+    replies: [routed('talk', 'food'), uses(['c1', 'child_draft', { childId: 'c1', ladder: { step: 3 } }], ['k1', 'kitchen_add', { items: [{ name: 'Rice', place: 'cupboard', amount: 1000, unit: 'g' }] }]), text('Added.')],
+  });
+  assert.deepEqual(r.client.requests[2].messages.at(-1).content.map((x) => x.content), ['refused: clinical', 'proposed: the person confirms it on a card']);
+  assert.deepEqual(r.result.done.reply.actions.map((a) => a.tool), ['kitchen.add']);
+});
+
+test('planDay: the phone\'s ask for the next day goes to the food variant unrouted, and needs words', async () => {
+  const ask = data({ caps: MEAL_CAPS, ability: 'talk', trigger: 'planDay', text: 'Plan Sunday 20 December (2026-12-20) only, as asked: "dinners to Monday".' });
+  const r = await run({ reqData: ask, replies: [uses(['p1', 'plan_meal', planMeal('2026-12-20', 'Chilli')]), text('Sunday is chilli.')] });
+  assert.equal(r.client.requests.length, 2);
+  assert.ok(r.client.requests[0].tools.some((t) => t.name === 'plan_meal'));
+  assert.equal(r.result.done.variant, 'food');
+  assert.deepEqual(r.result.done.reply.actions, [{ tool: 'mealPlan.editMeal', input: planMeal('2026-12-20', 'Chilli') }]);
+
+  for (const bad of [{ text: null }, { text: '  ' }, { ability: null }, { ability: 'ask' }]) {
+    assert.equal((await run({ reqData: { ...ask, ...bad } })).result.done.reason, 'invalid', JSON.stringify(bad));
+  }
+});
+
+test('food: a planning turn that runs out of model calls keeps the day it proposed', async () => {
+  const again = () => uses([`s${Math.random()}`, 'show_block', { kind: 'aim', alt: 'Your aim' }]);
+  const r = await run({
+    reqData: data({ caps: MEAL_CAPS, ability: 'talk', trigger: 'planDay', text: 'Plan Sunday (2026-12-20) only.' }),
+    replies: [uses(['p1', 'plan_meal', planMeal('2026-12-20')]), again(), again(), again(), again(), again()],
+  });
+  assert.equal(r.result.done.reason, 'ok');
+  assert.deepEqual(r.result.done.reply.actions.map((a) => a.tool), ['mealPlan.editMeal']);
+
+  const none = await run({ replies: [routed('talk', 'food'), again(), again(), again(), again(), again(), again()] });
+  assert.equal(none.result.done.reason, 'other');
+});
