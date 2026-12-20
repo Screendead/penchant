@@ -430,7 +430,7 @@ public enum IntakeCopyOnce: Action {
     public static let policy = ApplyPolicy.uiOnly
     public static let entryPoints: [EntryPoint] = [.route("launch")]
     public static let schema = Schema.object(properties: [], required: [])
-    public static let codes: [RefusalCode] = [.locked]
+    public static let codes: [RefusalCode] = [.shape, .locked]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         try await journal.appState()?.state.writable == false ? [.locked] : []
@@ -450,6 +450,10 @@ public enum IntakeCopyOnce: Action {
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Saved." }
 
     public static func words(_ code: RefusalCode) -> String? {
-        code == .locked ? "A newer version of Penchant wrote your answers. Update Penchant to change them." : TrainingWords.common(code)
+        switch code {
+        case .shape: "That isn't something to copy."
+        case .locked: "A newer version of Penchant wrote your answers. Update Penchant to change them."
+        default: TrainingWords.common(code)
+        }
     }
 }
