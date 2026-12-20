@@ -1,0 +1,116 @@
+{
+  "v": 1,
+  "charts": [
+    {
+      "id": "imap-milk-ladder",
+      "version": 1,
+      "edition": "October 2016",
+      "checked": false,
+      "source": "The iMAP Milk Ladder, October 2016. Venter C et al., Clin Transl Allergy 2017;7:26, Additional file 3. CC BY 4.0; steps excerpted.",
+      "citation": "Venter C, Brown T, Meyer R, Walsh J, Shah N, Nowak-Węgrzyn A, Chen T-X, Fleischer DM, Heine RG, Levin M, Vieira MC, Fox AT. Better recognition, diagnosis and management of non-IgE-mediated cow's milk allergy in infancy: iMAP—an international interpretation of the MAP (Milk Allergy in Primary Care) guideline. Clinical and Translational Allergy 2017;7:26. doi:10.1186/s13601-017-0162-y. Additional file 3: The iMAP Milk Ladder.",
+      "url": "https://doi.org/10.1186/s13601-017-0162-y",
+      "fileUrl": "https://media.springernature.com/original/springer-static/esm/art%3A10.1186%2Fs13601-017-0162-y/MediaObjects/13601_2017_162_MOESM3_ESM.pdf",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Excerpted: the step names, each step's amount text and the notes below, copied word for word. Left out: the ladder artwork, the recipes and the parents' pointers page. The forms are one id per step, made from the step's name; each step lists its own and every lower step's. The notes are not assigned to any step.",
+      "scope": "To be used only in children with Mild to Moderate Non-IgE Cow’s Milk Allergy Under the supervision of a healthcare professional",
+      "notes": [
+        "Once your child tolerates yoghurt, butter, spread, chocolate buttons, fromage frais, petit filous (be careful of the sugar content), you can introduce softer cheese like cream cheese and camembert/brie – remember to use pasteurised soft cheese for children",
+        "It may be advisable in some cases to start with a ¼ or a ½ of that particular food and then over a few days to gradually build up to a whole portion - Please ask your healthcare professional for guidance on this",
+        "THE LOWER STEPS ARE DESIGNED TO BE USED WITH HOME MADE RECIPES. THIS IS TO ENSURE THAT EACH STEP HAS THE APPROPRIATE MILK INTAKE. THE RECIPES WILL BE PROVIDED BY YOUR HEALTHCARE PROFESSIONAL"
+      ],
+      "steps": [
+        {
+          "name": "Cookie/Biscuit",
+          "words": "Amount - 1 and build up to 3 (see Recipe)",
+          "forms": [
+            "cookie-biscuit"
+          ],
+          "examples": [
+            "Cookie/Biscuit"
+          ]
+        },
+        {
+          "name": "Muffin",
+          "words": "Amount - ½ and build up to 1 (see Recipe)",
+          "forms": [
+            "cookie-biscuit",
+            "muffin"
+          ],
+          "examples": [
+            "Cookie/Biscuit",
+            "Muffin"
+          ]
+        },
+        {
+          "name": "Pancake",
+          "words": "Amount - 1/2 and build up to 1 (see Recipe)",
+          "forms": [
+            "cookie-biscuit",
+            "muffin",
+            "pancake"
+          ],
+          "examples": [
+            "Cookie/Biscuit",
+            "Muffin",
+            "Pancake"
+          ]
+        },
+        {
+          "name": "Cheese",
+          "words": "Amount 15g (1/2 fl oz) (hard cheese e.g. cheddar or parmesan) Once your child tolerates cheese, you can introduce 15g baked cheese on a pizza or baked on other food as well.",
+          "forms": [
+            "cookie-biscuit",
+            "muffin",
+            "pancake",
+            "cheese"
+          ],
+          "examples": [
+            "Cookie/Biscuit",
+            "Muffin",
+            "Pancake",
+            "Cheese"
+          ]
+        },
+        {
+          "name": "Yoghurt",
+          "words": "Amount - 125mls (4.5 fl oz)",
+          "forms": [
+            "cookie-biscuit",
+            "muffin",
+            "pancake",
+            "cheese",
+            "yoghurt"
+          ],
+          "examples": [
+            "Cookie/Biscuit",
+            "Muffin",
+            "Pancake",
+            "Cheese",
+            "Yoghurt"
+          ]
+        },
+        {
+          "name": "Pasteurised milk/suitable infant formula",
+          "words": "Amount – start with 100ml (3.5 fl oz) of pasteurised milk/infant formula and mix this with current milk replacement. Build up to 200 ml (7 fl oz). If this is tolerated switch all current milk replacements (bottle and in breakfast cereals) to pasteurised milk or suitable infant formula. Discuss what is an appropriate amount of milk/milk products with your healthcare professional. UHT and sterilised milk will be tolerated as well.",
+          "forms": [
+            "cookie-biscuit",
+            "muffin",
+            "pancake",
+            "cheese",
+            "yoghurt",
+            "pasteurised-milk-suitable-infant-formula"
+          ],
+          "examples": [
+            "Cookie/Biscuit",
+            "Muffin",
+            "Pancake",
+            "Cheese",
+            "Yoghurt",
+            "Pasteurised milk/suitable infant formula"
+          ]
+        }
+      ]
+    }
+  ]
+}
