@@ -46,8 +46,9 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
   place, and never before logging works. Jack's phone switches with the build that holds food logging and training
   (M7a and M8; his answer, 2026-12-18). Until then Jack sees Simulator clips and the browser prototype.
-- The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
-  account sign-in lapsed (For Jack to do).
+- The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed with "No Accounts". Xcode
+  is signed in (Jack, 2026-12-20, with a screenshot): the likely cause is `xcodebuild` run inside the sandbox, which
+  cannot see the account. Run the Ad Hoc export outside the sandbox before calling it a sign-in problem.
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
   off by default.
 
@@ -150,8 +151,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     app yes (2026-12-18); the background key read yes, haptics 8 of 10 good, reply-ready about 24 s of background time
     (2026-12-19; build-order.md M0, items 6-10). Done; Probe stays on his phone until he deletes it.
 
-1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
-   Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
+1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), run outside the
+   sandbox. Jack's own devices follow `master` after each merge.
 2. **Backup version 3** [cloud]. Add a device-files section to the backup, so chapter names (#504) and Call it's
    calls (#503) go through backup, restore and export. `BackupFile.version` to 3, `docs/backup-format.md` updated,
    and a restore test under a new key. Spec: Jack's round 34 answers ("Kept storage"; backup, restore and export:
@@ -276,8 +277,6 @@ Pitched on the second rebuild page as `orphans-1`:
 - **Request Apple's Family Controls distribution entitlement** for Penchant and its Screen Time extension, on the
   Apple developer site. Without it the second phone's Ad Hoc builds cannot carry Screen Time logging (Jack's phone,
   on development builds, does not need it). Approval can take days to weeks.
-- **Sign in to Xcode's developer account again** (Xcode shows "No Accounts"). Then Claude can install the Ad Hoc
-  build on the second person's iPhone.
 - **Send a Full debug bundle** from Diagnostics, once Mood has a few weeks of data. Mood stage 3's replay needs it.
 - **Try Train 2 on the iPhone and Watch**: one session started from the Watch and one from the iPhone. The checklist
   is in the history file, "Known gaps, Train 2". No live-workout check is recorded as done.
