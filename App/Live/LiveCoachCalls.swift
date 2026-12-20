@@ -2,6 +2,7 @@ import CoachPhone
 import FirebaseCore
 import FirebaseFunctions
 import Foundation
+import Store
 
 /// The coach's callables over Firebase, streamed. The only code that names a callable; `CoachClient` is its only
 /// caller. This build reaches the local emulators only.
@@ -27,6 +28,7 @@ struct LiveCoachCalls: CoachTransport {
             let task = Task {
                 guard let functions = functions() else { return continuation.finish(throwing: TransportError.other("no_app")) }
                 let call: Callable<TurnRequest, StreamResponse<WireEvent, WireEvent>> = functions.httpsCallable(callable.rawValue)
+                let started = Date()
                 do {
                     for try await response in try call.stream(request) {
                         let wire: WireEvent
@@ -36,9 +38,18 @@ struct LiveCoachCalls: CoachTransport {
                         }
                         if let event = wire.event { continuation.yield(event) }
                     }
+                    Diag.event(.claudeCall, ["function": .reason(callable.rawValue), "ms": Self.since(started)])
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: Task.isCancelled ? CancellationError() : Self.failure(error))
+                    if Task.isCancelled { return continuation.finish(throwing: CancellationError()) }
+                    let failure = Self.failure(error)
+                    let values: [String: DiagValue] = [
+                        "function": .reason(callable.rawValue), "code": .reason(checking: Self.code(failure)),
+                        "ms": Self.since(started),
+                    ]
+                    Diag.event(.claudeCallFailed, values)
+                    Diag.event(.coachTurnFailed, values)
+                    continuation.finish(throwing: failure)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -48,6 +59,19 @@ struct LiveCoachCalls: CoachTransport {
     func eraseAllowance() async throws {
         guard let functions = functions() else { throw TransportError.other("no_app") }
         do { _ = try await functions.httpsCallable("eraseAllowance").call() } catch { throw Self.failure(error) }
+    }
+
+    private static func since(_ start: Date) -> DiagValue { .milliseconds(Int(Date().timeIntervalSince(start) * 1000)) }
+
+    private static func code(_ failure: TransportError) -> String {
+        switch failure {
+        case .offline: "offline"
+        case .permissionDenied: "permissionDenied"
+        case .unavailable: "unavailable"
+        case .deadline: "deadline"
+        case .resourceExhausted: "resourceExhausted"
+        case .other(let s): s
+        }
     }
 
     private static func failure(_ error: Error) -> TransportError {

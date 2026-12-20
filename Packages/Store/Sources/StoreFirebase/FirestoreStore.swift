@@ -31,6 +31,14 @@ final class Registration: @unchecked Sendable {
     init(_ r: ListenerRegistration) { registration = r }
 }
 
+/// Ids a listener has already recorded, so a document that will not open is recorded once per listener.
+final class ReportedOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: Set<String> = []
+
+    func first(_ id: String) -> Bool { lock.withLock { seen.insert(id).inserted } }
+}
+
 /// The streams a store has handed out, so sign-out can end them all. Once closed, a new stream ends at once.
 final class LiveStreams: @unchecked Sendable {
     private let lock = NSLock()
@@ -230,6 +238,7 @@ public actor FirestoreStore {
                 continuation.finish()
                 return
             }
+            let unopened = ReportedOnce()
             let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 guard auth.currentUser?.uid == uid else {
                     continuation.finish()
@@ -244,7 +253,12 @@ public actor FirestoreStore {
                     let stored = FirestoreCoding.document(doc)
                     // A born-sealed record opens its own envelope (`SealedRecord`).
                     let opened = c.bornSealed ? nil : DocumentContent.open(stored, collection: c.rawValue, sealer: sealer)
-                    return Row(id: doc.documentID, value: make(stored, opened), pending: doc.metadata.hasPendingWrites)
+                    let value = make(stored, opened)
+                    let locked = (value as? SealedRecord)?.locked ?? (stored["sealed"] != nil && opened == nil)
+                    if locked, unopened.first(doc.documentID) {
+                        Diag.event(.sealedOpenFailed, ["collection": .reason(c.rawValue), "id": .id(checking: doc.documentID)])
+                    }
+                    return Row(id: doc.documentID, value: value, pending: doc.metadata.hasPendingWrites)
                 }
                 continuation.yield(.rows(cut(rows), fromCache: snapshot.metadata.isFromCache))
             }
@@ -334,7 +348,16 @@ public actor FirestoreStore {
         publish()
     }
 
-    func refuse(_ r: Refusal) { refused.append(r) }
+    func refuse(_ r: Refusal) {
+        refused.append(r)
+        Diag.event(
+            .writeRejected,
+            [
+                "collection": .reason(r.line.collection.rawValue), "id": .id(checking: r.line.id),
+                "op": .reason(r.line.op.rawValue), "code": .reason(r.code.rawValue),
+                "action": .reason(checking: r.line.action),
+            ])
+    }
 
     /// The person fixed or dismissed a refused change.
     public func dismiss(_ r: Refusal) {
