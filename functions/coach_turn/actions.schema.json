@@ -20,6 +20,38 @@
         "additionalProperties": false
       }
     },
+    "callIt.guess": {
+      "policy": "now",
+      "refusals": ["closed","locked","range","shape","unknown_habit","week_start"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "low": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-refusal": "range"
+          },
+          "high": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-refusal": "range"
+          }
+        },
+        "required": ["week","habitId","low","high"],
+        "additionalProperties": false
+      }
+    },
     "checkIn.answer": {
       "policy": "now",
       "refusals": ["closed","future","locked","shape"],
@@ -848,6 +880,47 @@
           }
         },
         "required": ["items"],
+        "additionalProperties": false
+      }
+    },
+    "marker.add": {
+      "policy": "now",
+      "refusals": ["locked","long","shape","unknown_habit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "name": {
+            "type": "string",
+            "x-maxUtf16": 60,
+            "x-refusal": "long"
+          },
+          "habitId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["day","name"],
+        "additionalProperties": false
+      }
+    },
+    "marker.remove": {
+      "policy": "confirm",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "markerId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["markerId"],
         "additionalProperties": false
       }
     },
