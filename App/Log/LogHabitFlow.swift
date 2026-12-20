@@ -91,7 +91,7 @@ struct EntryPages: View {
                 case .context:
                     if let entryID {
                         WhatWasGoingOn(
-                            entryID: entryID, page: 1, of: 2, back: { step = .amount }, done: { finish(entryID) }
+                            entryID: entryID, opened: editing, page: 1, of: 2, back: { step = .amount }, done: { finish(entryID) }
                         )
                         .transition(look.transition(.move(edge: .trailing)))
                     }

@@ -89,6 +89,8 @@ struct TrendsChart: View {
     var readout: (Int) -> BucketReadout? = { _ in nil }
     /// Opens a day bucket's day.
     var open: ((DayKey) -> Void)?
+    /// The first day this phone holds whole when the range is partial; buckets before it draw nothing.
+    var heldFrom: DayKey?
     @State private var picked: Int?
     @Environment(JournalModel.self) private var journal
 
@@ -101,8 +103,8 @@ struct TrendsChart: View {
             }
             .accessibilityHidden(true)
             ChartMarks(
-                figures: figures, spec: spec, rule: rule, under: under, picked: figures.empty ? nil : $picked,
-                tapped: { tap($0) }, height: 200)
+                figures: figures, spec: spec, rule: rule, under: under, heldFrom: heldFrom,
+                picked: figures.empty ? nil : $picked, tapped: { tap($0) }, height: 200)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(figures.summary)
@@ -163,6 +165,8 @@ struct ChartMarks: View {
     let spec: ChartSpec
     var rule: Double?
     var under: [Double?] = []
+    /// Buckets of a line view that start before this day are left out: the phone does not hold them.
+    var heldFrom: DayKey?
     /// The bucket under the finger; nil leaves the chart still.
     var picked: Binding<Int?>?
     var tapped: (Int) -> Void = { _ in }
@@ -313,6 +317,11 @@ struct ChartMarks: View {
         figures.series.enumerated().flatMap { i, s in
             s.values.indices.compactMap { x -> Mark? in
                 if !s.known.isEmpty, !s.known[x] { return nil }
+                if let heldFrom, figures.view == .line, !s.previous, figures.starts.indices.contains(x),
+                    figures.starts[x] < heldFrom
+                {
+                    return nil
+                }
                 return Mark(
                     id: "\(i)-\(x)", series: i, x: x, value: fit(s.values[x], from: i),
                     average: s.average.isEmpty ? nil : fit(s.average[x], from: i))

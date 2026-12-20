@@ -71,7 +71,7 @@ struct HabitScreen: View {
         .padding(.top, Space.xxxl)
 
         let lines = [
-            TrendsFigures.make(selection, book: book, locale: journal.locale).usual,
+            coverage.isComplete ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
         ].compactMap { $0 }
@@ -135,7 +135,7 @@ struct HabitScreen: View {
                     }
                     .frame(minHeight: Sizes.hitTarget)
                     // The chart's own gestures would take the tap meant for Trends.
-                    ChartMarks(figures: figures, spec: selection.spec)
+                    ChartMarks(figures: figures, spec: selection.spec, heldFrom: coverage.heldFrom)
                         .allowsHitTesting(false)
                         .vouched(coverage)
                 }

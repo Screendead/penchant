@@ -16,7 +16,8 @@ struct HabitEntriesScreen: View {
     @State private var loaded = false
     @State private var loading = false
     @State private var more = true
-    @State private var fromCache = false
+    /// The pages read so far: partial once any page was, until the screen is read again.
+    @State private var coverage: Coverage = .complete
     /// The entry whose edit flow is open, read again when it closes: one before the live window has no listener.
     @State private var opened: String?
 
@@ -24,9 +25,8 @@ struct HabitEntriesScreen: View {
         Page(journal.habit(habitID)?.name ?? "Habit", back: { navigator.back() }) {
             Text("Every entry").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             if let habit = journal.habit(habitID) {
-                if fromCache {
-                    CoverageLine(coverage: .partial(from: shown.last.map(day) ?? journal.today), range: "all of it")
-                        .padding(.top, Space.s)
+                if !coverage.isComplete {
+                    CoverageLine(coverage: coverage, range: "all of it").padding(.top, Space.s)
                 }
                 if !loaded {
                     Text("Loading all of it").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
@@ -101,7 +101,10 @@ struct HabitEntriesScreen: View {
         entries += fresh
         cursor = page.rows.last?.createdAt ?? cursor
         more = page.rows.count == Self.pageSize && !fresh.isEmpty
-        fromCache = page.fromCache
+        let pageCoverage = await journal.pageCoverage(page, limit: Self.pageSize)
+        if case .partial(let from) = pageCoverage {
+            coverage = .partial(from: max(from, coverage.heldFrom ?? from))
+        }
         loaded = true
     }
 
