@@ -10,7 +10,8 @@ settings:
     DEVELOPMENT_TEAM: 8N575942RT
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
+    # Above the Flutter app's 0.2.0. Installed builds take the build number from tools/build-version.sh.
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   Wire:
@@ -54,6 +55,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
           - CFBundleURLName: com.screendead.penchant
             CFBundleURLSchemes: [penchant]
@@ -65,7 +68,14 @@ targets:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
         com.apple.developer.family-controls: true
+        # App Check refuses an App Attest key from Apple's development environment, which a development-signed build
+        # uses without this.
+        com.apple.developer.devicecheck.appattest-environment: production
     settings:
+      configs:
+        # Debug builds talk to the emulators and must never carry the production options (LiveBackend).
+        Debug:
+          EXCLUDED_SOURCE_FILE_NAMES: GoogleService-Info.plist
       base:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
@@ -92,6 +102,8 @@ targets:
         product: ActionsFirebase
       - package: Firebase
         product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAppCheck
       - package: Firebase
         product: FirebaseCrashlytics
       - package: Firebase
@@ -155,6 +167,8 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
@@ -219,6 +233,8 @@ targets:
     info:
       path: WatchWidgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:

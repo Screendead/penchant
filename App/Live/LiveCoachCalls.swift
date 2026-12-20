@@ -5,21 +5,32 @@ import Foundation
 import Store
 
 /// The coach's callables over Firebase, streamed. The only code that names a callable; `CoachClient` is its only
-/// caller. This build reaches the local emulators only.
+/// caller. A debug build calls the functions emulator, any other production.
 struct LiveCoachCalls: CoachTransport {
-    static let region = "europe-west2"
-    let host: String
-    let port: Int
+    struct Emulator: Equatable {
+        let host: String
+        let port: Int
+    }
 
-    static func emulators(host: String = "127.0.0.1", port: Int = 5001) -> LiveCoachCalls {
-        LiveCoachCalls(host: host, port: port)
+    static let region = "europe-west2"
+    /// Nil: the production functions.
+    let emulator: Emulator?
+
+    static var forThisBuild: LiveCoachCalls {
+        #if DEBUG
+            LiveCoachCalls(emulator: Emulator(host: "127.0.0.1", port: 5001))
+        #else
+            LiveCoachCalls(emulator: nil)
+        #endif
     }
 
     private func functions() -> Functions? {
-        // Refuses anything but a `demo-` project, as the store's setup does.
-        guard let app = FirebaseApp.app(), app.options.projectID?.hasPrefix("demo-") == true else { return nil }
+        // The emulator only on a `demo-` project and production only off one, as the store's setup does.
+        guard let app = FirebaseApp.app(), let project = app.options.projectID,
+            project.hasPrefix("demo-") == (emulator != nil)
+        else { return nil }
         let functions = Functions.functions(app: app, region: Self.region)
-        functions.useEmulator(withHost: host, port: port)
+        if let emulator { functions.useEmulator(withHost: emulator.host, port: emulator.port) }
         return functions
     }
 

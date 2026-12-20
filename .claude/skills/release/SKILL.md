@@ -3,14 +3,16 @@ name: release
 description: Version numbers, build numbers and cutting a release of the tracker app (CHANGELOG, version bump, Release workflow). Use when building an IPA, bumping the version, or releasing.
 ---
 
-`version:` in `pubspec.yaml` is the user-facing semantic version (0.x until the first App
-Store release); its `+N` is a placeholder. The build number of any shipped build is the commit count on `master`, so it
-rises with every merge and App Store Connect never sees a repeat. Shipped builds take both from `tools/build-version.sh`,
-never by hand:
+`MARKETING_VERSION` in `project.yml` is the user-facing semantic version (0.x until the first App Store release; above
+the Flutter app's 0.2.0); `CURRENT_PROJECT_VERSION` there is a placeholder. The build number of any installed build is
+the commit count on HEAD, which on this branch is above every Flutter build's (the Flutter app counted master's commits
+the same way). Installed builds take both from `tools/build-version.sh`, never by hand; a setting on xcodebuild's command
+line reaches the app, the extensions and the Watch app alike:
 
 ```bash
-tools/build-version.sh flutter build ipa   # appends --build-name=0.1.0 --build-number=212 as two arguments (needs full history, not a shallow clone)
-tools/build-version.sh                     # no arguments: prints the flags; in zsh expand them with ${=flags}
+tools/archive-device.sh                    # archive for a generic iPhone, export for development, check it; installs nothing
+tools/build-version.sh xcodebuild archive ...  # appends MARKETING_VERSION=0.3.0 CURRENT_PROJECT_VERSION=4078 (needs full history)
+tools/build-version.sh                     # no arguments: prints the two settings
 ```
 
 To release: add the PR lines under `## [Unreleased]` in `CHANGELOG.md` as you go; in a release PR bump `version:`,

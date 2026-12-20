@@ -1,6 +1,8 @@
+@preconcurrency import FirebaseAppCheck
 @preconcurrency import FirebaseAuth
 @preconcurrency import FirebaseCore
 @preconcurrency import FirebaseFirestore
+import DeviceCheck
 import Foundation
 
 /// Where the app's Firebase talks to.
@@ -56,6 +58,9 @@ public enum FirebaseSetup {
     ) throws(FirebaseSetupError) -> FirebaseHandles {
         guard let options = options ?? FirebaseOptions.defaultOptions() else { throw .missingOptions }
         try check(target, projectID: options.projectID)
+        // Production enforces App Check on Firestore, Auth and every callable, and the factory is read only when an
+        // app is configured. The emulators check no token.
+        if target == .production { AppCheck.setAppCheckProviderFactory(AttestOrDeviceCheck()) }
         if let name {
             if FirebaseApp.app(name: name) == nil { FirebaseApp.configure(name: name, options: options) }
         } else if FirebaseApp.app() == nil {
@@ -79,5 +84,15 @@ public enum FirebaseSetup {
             ? PersistentCacheSettings(sizeBytes: NSNumber(value: cacheBytes))
             : MemoryCacheSettings()
         return settings
+    }
+}
+
+/// App Attest where the device offers it, else DeviceCheck: the Flutter app's provider
+/// (`appleAppAttestWithDeviceCheckFallback`), checked the same way, since the SDK only finds App Attest missing when
+/// a token is first asked for and would never fall back.
+final class AttestOrDeviceCheck: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> (any AppCheckProvider)? {
+        if DCAppAttestService.shared.isSupported, let attest = AppAttestProvider(app: app) { return attest }
+        return DeviceCheckProvider(app: app)
     }
 }

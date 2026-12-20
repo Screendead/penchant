@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
-# Runs a build command with the flutter build flags for the current commit: the version from
-# pubspec.yaml and the number of commits on HEAD as the build number.
-# Usage: tools/build-version.sh flutter build ipa
-# The flags are appended as two separate arguments, so no shell word-splitting is involved.
-# With no arguments it prints the flags instead, for a shell that splits them itself (bash: $flags;
-# zsh does not split $flags, and Flutter then takes the pair as one build name, so use ${=flags}).
+# Runs an xcodebuild command with the version settings for the current commit: MARKETING_VERSION from project.yml and
+# the number of commits on HEAD as CURRENT_PROJECT_VERSION. A setting given on the command line reaches every target,
+# so the Watch app and the extensions carry the same numbers as the app.
+# Usage: tools/build-version.sh xcodebuild archive ...
+# With no arguments it prints the two settings instead.
+# The Flutter app numbered its builds the same way on master; this branch holds all of master's history up to the fork
+# and every rebuild commit after it, so its count stays above any Flutter build's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-name=$(sed -n 's/^version: *\([0-9][0-9.]*\)\(+.*\)\{0,1\}$/\1/p' pubspec.yaml)
-[ -n "$name" ] || { echo "no version in pubspec.yaml" >&2; exit 1; }
+name=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9][0-9.]*\)"\{0,1\} *$/\1/p' project.yml | head -1)
+[ -n "$name" ] || { echo "no MARKETING_VERSION in project.yml" >&2; exit 1; }
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
   echo "shallow clone: fetch full history for a correct build number" >&2
   exit 1
 fi
 number=$(git rev-list --count HEAD)
 if [ $# -eq 0 ]; then
-  echo "--build-name=$name --build-number=$number"
+  echo "MARKETING_VERSION=$name CURRENT_PROJECT_VERSION=$number"
 else
-  exec "$@" "--build-name=$name" "--build-number=$number"
+  exec "$@" "MARKETING_VERSION=$name" "CURRENT_PROJECT_VERSION=$number"
 fi

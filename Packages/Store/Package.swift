@@ -25,6 +25,7 @@ let package = Package(
             name: "StoreFirebase",
             dependencies: [
                 "Store",
+                .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
             ]),

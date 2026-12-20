@@ -6,8 +6,9 @@ import Foundation
 import Store
 import StoreFirebase
 
-/// The Firebase backend. M1 builds reach only the local emulators under `demo-tracker`: no production options are
-/// compiled in, and `FirebaseSetup` refuses an emulator target on any project that is not `demo-`.
+/// The Firebase backend: the local emulators under `demo-tracker` in a debug build (the Simulator and the tests),
+/// production in any other. Each build compiles in only its own side, and `FirebaseSetup` refuses an emulator target on
+/// a project that is not `demo-`.
 struct LiveBackend: Backend {
     let firebase: LiveFirebase
     let auth: AccountAuth
@@ -18,18 +19,35 @@ struct LiveBackend: Backend {
         KeyResolver(store: KeychainJournalKeyStore(), directory: FirestoreKeyDirectory(handles.firestore))
     }
 
-    static func emulators(host: String = "127.0.0.1") -> LiveBackend? {
-        // The Flutter app's emulator ids (lib/firebase_init.dart): Firebase Auth keeps the signed-in user under a
-        // keychain service named for the app id, so only the same id opens signed in after an install over it.
-        let options = FirebaseOptions(googleAppID: "1:000000000000:ios:0000000000000000", gcmSenderID: "000000000000")
-        options.projectID = "demo-tracker"
-        // Not a real key. Firebase Installations, which Crashlytics starts, aborts on a key that does not look like
-        // one (39 characters starting with A).
-        options.apiKey = "AdemoKeyForTheLocalEmulatorsOnly0000000"
-        guard
-            let handles = try? FirebaseSetup.configure(
-                .emulators(host: host, firestorePort: 8080, authPort: 9099), options: options)
-        else { return nil }
+    static func forThisBuild() -> LiveBackend? {
+        #if DEBUG
+            emulators()
+        #else
+            production()
+        #endif
+    }
+
+    #if DEBUG
+        static func emulators(host: String = "127.0.0.1") -> LiveBackend? {
+            // The Flutter app's emulator ids (lib/firebase_init.dart): Firebase Auth keeps the signed-in user under a
+            // keychain service named for the app id, so only the same id opens signed in after an install over it.
+            let options = FirebaseOptions(
+                googleAppID: "1:000000000000:ios:0000000000000000", gcmSenderID: "000000000000")
+            options.projectID = "demo-tracker"
+            // Not a real key. Firebase Installations, which Crashlytics starts, aborts on a key that does not look like
+            // one (39 characters starting with A).
+            options.apiKey = "AdemoKeyForTheLocalEmulatorsOnly0000000"
+            return configured(.emulators(host: host, firestorePort: 8080, authPort: 9099), options: options)
+        }
+    #else
+        /// The Flutter app's own registration, from the bundled `GoogleService-Info.plist` (a copy of its file, kept out
+        /// of debug bundles): Auth keeps the signed-in user under the Google app id, so any other app id signs the
+        /// person out on upgrade.
+        static func production() -> LiveBackend? { configured(.production, options: nil) }
+    #endif
+
+    private static func configured(_ target: FirebaseTarget, options: FirebaseOptions?) -> LiveBackend? {
+        guard let handles = try? FirebaseSetup.configure(target, options: options) else { return nil }
         return LiveBackend(
             firebase: LiveFirebase(handles), auth: AccountAuth(handles),
             files: URL.applicationSupportDirectory.appending(path: "journal"))
