@@ -16,8 +16,8 @@ struct KitchenScreen: View {
             if kitchen.isEmpty {
                 Text("Nothing in it yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
             }
-            // With a plan this week, use-first rides in tonight's dinner instead (food-and-household.md section 12).
-            let soon = journal.mealPlan(weekOf: journal.today) == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
+            // With a dinner planned tonight, use-first rides in it instead (food-and-household.md section 12).
+            let soon = journal.tonight == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
             if !soon.isEmpty {
                 section("Use first", soon) { KitchenWords.useBy($0.item, journal) }
             }
@@ -112,7 +112,17 @@ struct KitchenItemFlow: View {
     private var adding: Bool { itemID == nil }
     private var trimmed: String { name.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     private var amount: Double? {
-        Double(amountText.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 && $0 <= 100_000 ? $0 : nil }
+        let f = NumberFormatter()
+        f.locale = journal.locale
+        f.numberStyle = .decimal
+        let text = amountText.trimmingCharacters(in: .whitespaces)
+        let n = f.number(from: text)?.doubleValue ?? Double(text.replacingOccurrences(of: ",", with: "."))
+        return n.flatMap { $0 > 0 && $0 <= 100_000 ? $0 : nil }
+    }
+
+    /// An amount as the field holds it: the person's decimal mark, no grouping, so it reads back as written.
+    private func fieldText(_ v: Double) -> String {
+        v.formatted(.number.grouping(.never).precision(.fractionLength(0...3)).locale(journal.locale))
     }
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
     private var nameValid: Bool { !trimmed.isEmpty && trimmed.utf16.count <= 60 }
@@ -130,7 +140,11 @@ struct KitchenItemFlow: View {
             }
         }
         .changes(on: step)
-        .onChange(of: entry, initial: true) { _, entry in seed(entry) }
+        .onChange(of: entry, initial: true) { _, entry in
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { seed(entry) }
+        }
     }
 
     // MARK: Pages
@@ -261,7 +275,7 @@ struct KitchenItemFlow: View {
         name = item.name
         place = item.place
         unit = item.unit
-        amountText = item.amount.map(journal.number) ?? ""
+        amountText = item.amount.map(fieldText) ?? ""
         useBy = item.useBy.flatMap(DayKey.init(parsing:)).map(journal.days.start(of:))
         if let held = item.amount { used = min(held, item.unit == .item ? 1 : 100) }
     }
@@ -275,11 +289,16 @@ struct KitchenItemFlow: View {
         if await journal.run(KitchenAdd.self, .init(items: [item]))?.outcome == .applied { navigator.endFlow() }
     }
 
+    /// Sends only what changed, so a use-by alone never rewrites the amount.
     private func saveAmount() async {
+        guard let item = entry?.item else { return }
+        let newAmount = unit == nil ? nil : amount
         await edit { e in
-            e.amount = unit == nil ? .clear : amount.map(Patch.set) ?? .keep
-            e.unit = unit.map { .set($0.rawValue) } ?? .clear
-            e.useBy = useByText.map(Patch.set) ?? .clear
+            if newAmount != item.amount || unit != item.unit {
+                e.amount = newAmount.map(Patch.set) ?? .clear
+                e.unit = unit.map { .set($0.rawValue) } ?? .clear
+            }
+            if useByText != item.useBy { e.useBy = useByText.map(Patch.set) ?? .clear }
         }
     }
 
@@ -303,8 +322,9 @@ struct KitchenItemFlow: View {
         guard let itemID else { return }
         saving = true
         defer { saving = false }
+        let all = amount >= (entry?.item.amount ?? 0) - 1e-9
         if await journal.run(KitchenUse.self, .init(items: [.init(itemId: itemID, amount: amount)]))?.outcome == .applied {
-            step = .item
+            if all { navigator.endFlow() } else { step = .item }
         }
     }
 

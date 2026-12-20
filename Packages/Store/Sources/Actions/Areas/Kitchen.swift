@@ -187,7 +187,7 @@ public enum KitchenRules {
 
     // MARK: Words
 
-    static func amountWords(_ v: Double, _ unit: KitchenUnit, locale: Locale) -> String {
+    public static func amountWords(_ v: Double, _ unit: KitchenUnit, locale: Locale) -> String {
         let f = NumberFormatter()
         f.locale = locale
         f.maximumFractionDigits = 1
