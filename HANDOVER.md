@@ -166,12 +166,28 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the alert or rewriting history is Jack's). Since then: #777 (coach aliases `you`/`partner`/`c<n>`, History by
     talk answered on the phone), #778 (server reads planned meals as `kitchen.plans`, deployed). Open: Create
     account's wording (call); device runs for everything since M4.
-0l. **M6, patterns** [local, in progress 2026-12-20]: spine #779 merged on `rebuild` (routes, stubs, owners file in
-    `tracker-tools/m6/owners.json`). Eight owners on `rebuild` (model, patterns, changes, week, callit, year, long,
-    records) and two on `master` (rules for `dateMarkers` and `calls`; `coachLong` with `look`, `letter`, `week`).
-    Order: merge the master rules and `coachLong`, merge `master` into `rebuild`, then one integration PR of the eight.
-    Built to the do-nothing side of the five patterns calls; `LinkModel.passedItsGates` stays false until Jack sees
-    the model on his journal.
+0l. **M6, patterns** [built 2026-12-20 on `rebuild`, merged, CI green]: spine #779; master: rules for `dateMarkers`
+    and `calls` #781 (deployed), `coachLong` with `look`, `letter`, `week` #783 (deployed; charges every trigger,
+    caps limit 120), sync #791; the eight pieces in #793 (replacing #782, #784 to #790): Patterns page and Today's
+    strip, chapters and Mark a date, the weekly card, Call it's range line and practice round, Look back and the
+    year, the letter, the deeper look, the weekly read, and both collections through sweep, backup, restore and
+    export. The statistics model is built and hidden (`passedItsGates`, `showsNotClear`, `comparesScreenTime` all
+    false): on 40 made-up people at 180 days it found 2% of strong planted links where its gate needs 37%, with no
+    false finds (#787's report; the floor and the false sign line both refuse). Built to the do-nothing side of the
+    five patterns calls. The plan disagrees on Call it's Need (insights-and-models 8 says a walk-through page;
+    today-and-needs and the Day 100 fixture say it opens from the strip's weekly card): built as the fixture says.
+    Then: coach tools on master for `mark_date`, `unmark_date`, `call_it` and the pattern blocks #795 (deployed); the
+    phone tier's pattern answers, a letter's left-out lines and the letter running in the background #796; the
+    report reading the whole journal, "new" until seen and the remaining description kinds #797; sealed device
+    files opened only by name, shut on close, sign-out and erase #798; the phone's coach wire for patterns #799 (with
+    #801, which fixed the two together); the moment block on the server #800 (deployed; offered only once the phone
+    sends `parts.moments`, which it does not yet); removing a marked date waits for a tap on Patterns and in Coach,
+    with a general confirm card for catalogue actions #802, master's schema copies #804; the store emulator suite's
+    flakes (cold Simulator boot starving short waits; the job now boots it first and every suite warms a transaction)
+    #803. Left: the phone sending `parts.moments`; the Habits consent row naming marked dates, letters and
+    descriptions; the weekly read's stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters,
+    Call it); the calibration workflow needs a copy on master before its schedule fires (it will run red until the
+    model passes); making the model pass its gate (research).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -223,21 +239,19 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20 (page https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, fifteen calls, superseding the ten-call
-page https://claude.ai/artifact/496qk88AK9DGRhWatd2vRH, which had no answers; answers in its `answers` collection).**
-New on it, about patterns: `falls-rises-1` (shown untested now, recommended and default); `not-clear-1` (name the
-closest pair and the check it failed, recommended; default: no lines); `screen-calendar-1` (Screen Time compared from
-90 days, recommended; default: later); `made-up-people-1` (a Swift generator checked against the Dart one,
-recommended and default); `model-gate-1` (the rest of patterns ships without the model, recommended and default).
-Carried over: `switch-install-3` (new app on his iPhone and Watch now,
-recommended); `intake-import-1` (copy his intake answers into `appState` once, recommended); `second-phone-1`
-(current `master` Ad Hoc on the second person's iPhone, recommended); `ladder-chart-1` (the dietitian's chart,
-recommended; until then no step acts); `typed-dinner-1` (the coach fills a typed dinner's recipe, recommended);
-`ladder-offline-1` (lowering a step offline acts at once, recommended); `milk-form-1` (carry a dish's confirmed form
-into hand-picked dinners, recommended); `saved-in-picker-1` (saved foods join the picker after the old app retires,
-recommended); `delete-proof-1` (a throwaway account deleted once on his phone after install, recommended; default:
-test servers only); `create-words-1` (Create account says "Couldn't create that account. If you already have one,
-sign in.", recommended; default: keep the current line). Until he answers, the rebuild stays on the Simulator.
+Nothing open.
+
+**Answered on the fifteen-call page** (https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, 2026-12-20, answers in its
+`answers` collection): `switch-install-3`, **install it now** (the new app over the old on his iPhone and Watch);
+`intake-import-1`, **copy them once** (first launch copies his intake answers into `appState`, then never reads the
+old file); `second-phone-1`, **update it** (current `master` Ad Hoc); `ladder-chart-1`, **a published UK chart**
+(not the dietitian's: one widely used published UK chart, copied word for word, checked by Jack before it acts);
+`typed-dinner-1`, **Coach fills the recipe**; `ladder-offline-1`, **act on it at once**; `milk-form-1`, **carry the
+form over**; `saved-in-picker-1`, **after the old app retires**; `delete-proof-1`, **hold it back** (Delete account
+stays out of his phone's build until a throwaway-account test runs on it); `create-words-1`, **point to sign-in**
+("Couldn't create that account. If you already have one, sign in."); `falls-rises-1`, **shown untested**;
+`not-clear-1`, **closest pair and why**; `screen-calendar-1`, **Screen Time from 90 days**; `made-up-people-1`,
+**rewrite it for the new app**; `model-gate-1`, **ship the rest**.
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);

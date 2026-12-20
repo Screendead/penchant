@@ -5,8 +5,8 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
-const { NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, logSpec, settingValue } = require('./abilities.js');
-const { FOOD_TOOLS, blockFields, checkView, planDayRefusal } = require('./variants.js');
+const { NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, generalTalk, logSpec, settingValue } = require('./abilities.js');
+const { FOOD_TOOLS, PATTERN_CAP, blockFields, checkView, patternBlock, patternRefusal, planDayRefusal } = require('./variants.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
 const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
@@ -123,9 +123,21 @@ function firstMessage(req) {
   return [{ role: 'user', content }];
 }
 
-// talk's spec for this turn's variant: general is today's talk.
-function specFor(ability, variant) {
-  return ability === 'talk' && variant in VARIANTS ? VARIANTS[variant] : SPECIALISTS[ability];
+// talk's spec for this turn's variant: general is today's talk, with M6's tools when caps and parts call for them.
+function specFor(ability, variant, caps, parts) {
+  if (ability === 'talk' && variant in VARIANTS) return VARIANTS[variant];
+  if (ability === 'talk' && caps != null) return generalTalk(caps, parts);
+  return SPECIALISTS[ability];
+}
+
+// The parts sent with round 0, which later rounds carry in the first message: the phone sends them once.
+function partsSent(messages) {
+  try {
+    const parts = JSON.parse(messages[0].content[0].text).parts;
+    return parts != null && typeof parts === 'object' && !Array.isArray(parts) ? parts : {};
+  } catch {
+    return {};
+  }
 }
 
 // The variant a talk turn gets. 'breach' and 'plan' are the train variant's no-text turns; the phone is told 'train'.
@@ -360,7 +372,6 @@ function checkMeals(raw, logInput, req, stats) {
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
 async function runTools(ctx, req, ability, short) {
   let variant = ability === 'talk' ? ctx.variant : 'general';
-  let spec = specFor(ability, variant);
   let messages;
   let shortened = false;
   let calls = 0;
@@ -372,7 +383,6 @@ async function runTools(ctx, req, ability, short) {
     if (ability === 'talk') {
       variant = carry.v;
       ctx.variant = variant;
-      spec = specFor(ability, variant);
     }
     short = carry.s;
     messages = carry.m;
@@ -391,6 +401,8 @@ async function runTools(ctx, req, ability, short) {
       }),
     });
   }
+  const sent = partsSent(messages);
+  const spec = specFor(ability, variant, req.caps, sent);
   const blocks = [];
   const actions = [];
   const byName = new Map((spec.actionTools || []).map((t) => [t.name, t]));
@@ -455,7 +467,7 @@ async function runTools(ctx, req, ability, short) {
           if (actions.length >= MAX_ACTIONS) return refuse('too_many');
           if (act.cap && !req.caps.includes(act.cap)) return refuse('needs_update: this app cannot make that change');
           if (act.id === 'session.decide' && actions.some((a) => a.tool === 'session.decide')) return refuse('one_decide');
-          const why = act.check(c.input, view);
+          const why = act.check(c.input, view) ?? (act.cap === PATTERN_CAP ? patternRefusal(act.id, c.input, sent, today) : null);
           if (why != null) return refuse(`refused: ${why}`);
           if (act.id === 'mealPlan.editMeal') {
             const dayWhy = planDayRefusal(c.input.day, today);
@@ -488,6 +500,12 @@ async function runTools(ctx, req, ability, short) {
           if (!req.caps.includes(`block.${c.input.kind}`)) return refuse('needs_update: this app cannot show that');
           const alt = plainText(c.input.alt || '').slice(0, 200);
           if (alt === '') return refuse('invalid: give alt');
+          blocks.push({ type: c.input.kind, id, alt, ...fields });
+          return res('shown');
+        }
+        if (c.name === 'show_block' && variant === 'general' && spec.patternKinds) {
+          const { fields, alt, why } = patternBlock(spec.patternKinds, c.input, sent);
+          if (why) return refuse(why);
           blocks.push({ type: c.input.kind, id, alt, ...fields });
           return res('shown');
         }
