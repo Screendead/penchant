@@ -1,16 +1,17 @@
+import Engine
 import Observation
 import Store
 import SwiftUI
 
-/// The bar's places. Training and Food show only for people who chose them (`JournalModel.chosen`). History joins
-/// at M5.
+/// The bar's places, in its order. Training and Food show only for people who chose them (`JournalModel.chosen`).
 enum Place: String, Hashable, Sendable {
-    case coach, today, training, food
+    case coach, today, history, training, food
 
     var name: String {
         switch self {
         case .coach: "Coach"
         case .today: "Today"
+        case .history: "History"
         case .training: "Training"
         case .food: "Food"
         }
@@ -46,6 +47,23 @@ enum Route: Hashable {
     case foods
     /// The protein aim and the guide's other items, with Why.
     case nutritionGoals
+    /// History › Ranges and views: the range, the bucket, the measure and the group Trends draws.
+    case trendsViews
+    /// History › Compare: other habits, mood, weight and one Health measure on Trends' chart.
+    case trendsCompare
+    /// History › When it happens: the hour ring and the average week over Trends' range.
+    case trendsWhen
+    /// History › What set it off: tagged entries by area over Trends' range.
+    case trendsTriggers
+    /// One day opened from a chart, read-only, with "Open on Today". `habitID`: the habit whose chart was tapped.
+    case historyDay(DayKey, habitID: String?)
+    /// Every entry of one habit, newest first, paged.
+    case habitEntries(id: String)
+    /// Everything the person wrote, with History's search at its top.
+    case journal
+    case moodHistory
+    /// "What's still in you": the 24 hours around now.
+    case stillInYou
 }
 
 /// What a label read is for: where its values go when the flow ends.
@@ -118,6 +136,8 @@ enum FlowRoute: Hashable, Identifiable {
     case addSession
     /// A week or block the coach proposed, with Use it.
     case planProposal(id: String)
+    /// The one-page report: its habits and period, the preview, Share. `habitID` presets it from where it was opened.
+    case report(habitID: String?)
 
     var id: Self { self }
 }
@@ -127,6 +147,8 @@ enum FlowRoute: Hashable, Identifiable {
     var place: Place = .coach
     var path: [Route] = []
     var flow: FlowRoute?
+    /// What Trends, History's root, is showing; nil until something chooses, when it shows the first habit.
+    var trends: TrendsSelection?
     /// The last notification tap, with any Lock Screen answer, for the flow it opened to read.
     private(set) var lastTap: NotificationTap?
 
@@ -137,6 +159,13 @@ enum FlowRoute: Hashable, Identifiable {
     }
 
     func open(_ route: Route) { path.append(route) }
+
+    /// History at Trends on `selection`: a habit page's chart, a coach chart's tap, a strip line.
+    func showTrends(_ selection: TrendsSelection) {
+        trends = selection
+        flow = nil
+        show(.history)
+    }
 
     /// Back from a pushed page.
     func back() { if !path.isEmpty { path.removeLast() } }

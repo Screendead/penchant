@@ -1,5 +1,6 @@
 import Actions
 import CoachPhone
+import Engine
 import Kit
 import Store
 import SwiftUI
@@ -35,13 +36,14 @@ import SwiftUI
         Self.blocks(outcome.reply, messageID: ask.messageID ?? "", journal: context.journal, settings: context.settings)
     }
 
-    /// Each habit's daily totals, oldest day first; habits by their card number.
+    /// Each habit's daily totals, oldest day first; habits by their card number. A day is an evening's day, as on
+    /// Trends, so a figure the coach works out from these agrees with the chart.
     static func habitTotals(days: Int, journal: JournalModel) -> AttachedPart {
         let model = journal.days
         let first = journal.today.adding(days: -(days - 1))
         var totals: [String: [Double]] = [:]
         for entry in journal.entries {
-            let offset = first.days(to: model.day(containing: entry.createdAt.date))
+            let offset = first.days(to: model.day(of: HabitUse(entry: entry), counting: .evening))
             guard offset >= 0, offset < days else { continue }
             totals[entry.viceID, default: Array(repeating: 0, count: days)][offset] += journal.amount(of: entry)
         }

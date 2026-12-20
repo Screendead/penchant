@@ -230,6 +230,13 @@ struct PreviewSource: JournalSource {
         store.recordStream(collection, from: from)
     }
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { store.dayNoteStream() }
+    func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry> {
+        let rows = await store.entries().filter { e in
+            e.viceID == habitID
+                && through.map { (e.createdAt.seconds, e.createdAt.nanoseconds) <= ($0.seconds, $0.nanoseconds) } ?? true
+        }
+        return Snapshot(rows: Array(rows.reversed().prefix(limit)))
+    }
 
     func refusedChanges() -> AsyncStream<[RefusedChange]> { account.refusedChanges() }
     func dismiss(_ change: RefusedChange) async { await account.dismiss(change) }
@@ -336,6 +343,9 @@ enum PreviewJournal {
         /// `threeHabits`, with a training profile (three mornings a week, entered at programme week 5) and a
         /// breakfast logged: Training and Food are both in the bar.
         case switchBuild
+        /// `fullDay` over fourteen months (`HistorySeed`): Coffee with its caffeine, Wine with a strength and a
+        /// price, wine after midnight on Sundays, notes, and moods across the last three weeks.
+        case longHistory
     }
 
     static var today: DayKey { DayModel(timeZone: timeZone).day(containing: now) }
@@ -351,14 +361,24 @@ enum PreviewJournal {
     /// A loaded journal. Changes made to it go through the same actions and Undo as the real one.
     @MainActor static func model(_ seed: Seed = .threeHabits) async -> JournalModel {
         let sealer = try! Sealer(key: Data(repeating: 7, count: 32))
-        let store = PreviewStore(sealer: sealer, start: now.addingTimeInterval(-60 * 86400))
+        let store = PreviewStore(
+            sealer: sealer, start: now.addingTimeInterval(-Double(seed == .longHistory ? HistorySeed.days : 60) * 86400))
         let runner = ActionRunner(journal: store, sealer: sealer)
         let ctx = ActionContext(person: uid, locale: locale, timeZone: timeZone, now: now, via: .sheet)
         if seed != .firstRun {
             for (name, label, one) in [("Coffee", "cups", "cup"), ("Wine", "glasses", "glass"), ("Vape", "vapes", "vape")] {
-                let made = try? await runner.run(
-                    HabitCreate.self, .init(name: name, unit: "item", unitLabel: label, unitSingular: one), ctx: ctx,
-                    confirmed: true)
+                var input = HabitCreate.Input(name: name, unit: "item", unitLabel: label, unitSingular: one)
+                if seed == .longHistory, name == "Coffee" {
+                    input.category = "caffeine"
+                    input.strength = StrengthInput(unit: "mg", caffeineMg: 95)
+                }
+                if seed == .longHistory, name == "Wine" {
+                    input.category = "alcohol"
+                    input.costPerUnit = 6.5
+                    input.currency = "GBP"
+                    input.strength = StrengthInput(unit: "ukUnit", servingMl: 175, abv: 13)
+                }
+                let made = try? await runner.run(HabitCreate.self, input, ctx: ctx, confirmed: true)
                 assert(made?.outcome == .applied, "preview seed: \(name) \(String(describing: made))")
             }
             let ids = Dictionary(
@@ -398,7 +418,29 @@ enum PreviewJournal {
             _ = try? await runner.run(
                 UrgeLog.self, .init(habitId: ids["Vape"] ?? "", level: 4, at: now.addingTimeInterval(-20 * 60)), ctx: ctx)
         }
-        if seed == .fullDay {
+        if seed == .longHistory {
+            let all = (try? await store.habits()) ?? []
+            let ids = ["Coffee", "Wine", "Vape"].compactMap { name in all.first { $0.name == name }?.id }
+            for write in HistorySeed.writes(uid: uid, habits: ids, now: now, timeZone: timeZone, sealer: sealer) {
+                try? await store.apply(write, action: "seed")
+            }
+            let moods: [(String, String, Int64, Double, String?)] = [
+                ("fear", "anxious", 4, 1.5, "Review tomorrow. Can't switch off."), ("fear", "anxious", 3, 3.4, nil),
+                ("joy", "content", 3, 4.6, nil), ("sadness", "sad", 2, 6.4, "Nothing wrong, just flat."),
+                ("fear", "anxious", 4, 8.5, nil), ("joy", "content", 4, 11.6, nil), ("fear", "worried", 3, 13.4, nil),
+                ("anger", "irritable", 3, 17.5, nil), ("joy", "content", 3, 20.6, nil),
+            ]
+            for (family, word, strength, daysBack, note) in moods {
+                _ = try? await runner.run(
+                    MoodNew.self,
+                    .init(family: family, word: word, strength: strength, note: note, at: now.addingTimeInterval(-daysBack * 86400)),
+                    ctx: ctx)
+            }
+            for (back, text) in [(3, "Slept badly. Two coffees before nine."), (9, "Good run this morning."), (40, "Manager moved the deadline again.")] {
+                _ = try? await runner.run(DayNoteSet.self, .init(day: ctx.today.adding(days: -back).text, text: text), ctx: ctx)
+            }
+        }
+        if seed == .fullDay || seed == .longHistory {
             let ids = Dictionary(uniqueKeysWithValues: ((try? await store.habits()) ?? []).map { ($0.name, $0.id) })
             _ = try? await runner.run(
                 MoodNew.self, .init(family: "joy", word: "content", strength: 4, at: now.addingTimeInterval(-50 * 60)), ctx: ctx)

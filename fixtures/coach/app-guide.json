@@ -32,11 +32,26 @@
     },
     {
       "asks" : [
+        "history",
+        "trends",
+        "my trends",
+        "charts",
+        "a chart",
+        "graphs",
+        "my average",
+        "how much have i had"
+      ],
+      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, the Journal, Mood and a report.",
+      "route" : "history",
+      "title" : "History"
+    },
+    {
+      "asks" : [
         "habit page",
         "a habit",
         "habit history"
       ],
-      "body" : "Tap a habit's row on Today. Its page has its totals, its line and its history.",
+      "body" : "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit.",
       "route" : "today",
       "title" : "A habit's page"
     },
@@ -187,6 +202,99 @@
       "body" : "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
       "route" : "food.goals",
       "title" : "Food goals"
+    },
+    {
+      "asks" : [
+        "ranges",
+        "all time",
+        "the whole year",
+        "90 days",
+        "by week",
+        "units",
+        "spend",
+        "what i spent",
+        "all alcohol"
+      ],
+      "body" : "History, then Ranges and views: 30 days, 90 days, 1 year or All time, by day or by week, as a count, units or spend, for one habit or a group such as all alcohol.",
+      "route" : "history.views",
+      "title" : "Ranges and views"
+    },
+    {
+      "asks" : [
+        "compare",
+        "compare habits",
+        "mood on the chart",
+        "weight on the chart",
+        "sleep on the chart",
+        "connect health"
+      ],
+      "body" : "History, then Ranges and views, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
+      "route" : "history.compare",
+      "title" : "Compare"
+    },
+    {
+      "asks" : [
+        "when it happens",
+        "what time of day",
+        "which days",
+        "by weekday",
+        "by hour",
+        "the hour ring"
+      ],
+      "body" : "History, then Ranges and views, then When it happens: the hours of the day and the days of the week a habit is logged on.",
+      "route" : "history.when",
+      "title" : "When it happens"
+    },
+    {
+      "asks" : [
+        "what set it off",
+        "triggers",
+        "my triggers",
+        "my tags",
+        "why do i"
+      ],
+      "body" : "History, then Ranges and views, then What set it off: your tagged entries by area, counted in entries.",
+      "route" : "history.triggers",
+      "title" : "What set it off"
+    },
+    {
+      "asks" : [
+        "journal",
+        "my notes",
+        "search",
+        "search my notes",
+        "find a note",
+        "find a day",
+        "what i wrote"
+      ],
+      "body" : "History, then Journal: every note you wrote, newest first. Search finds words in notes, feelings, a habit by name or a date such as 18 November.",
+      "route" : "history.journal",
+      "title" : "Journal"
+    },
+    {
+      "asks" : [
+        "mood history",
+        "my moods",
+        "mood calendar",
+        "mood map",
+        "how have i been feeling"
+      ],
+      "body" : "History, then Mood: the last two weeks in a sentence, the map of energy and pleasantness, a month as a calendar and each day's logs.",
+      "route" : "history.mood",
+      "title" : "Mood history"
+    },
+    {
+      "asks" : [
+        "what's still in me",
+        "still in you",
+        "caffeine at bedtime",
+        "how much caffeine",
+        "how much alcohol is left",
+        "what if i have a coffee"
+      ],
+      "body" : "The caffeine and alcohol left over the 24 hours around now, with a range, your bedtime marked, and What if for a drink you have not had. It opens from a habit's page.",
+      "route" : "history.stillInYou",
+      "title" : "What's still in you"
     },
     {
       "asks" : [
@@ -393,6 +501,19 @@
       "body" : "Training › This week › Add a session. A walk, a run or a stretch on any of the next seven days.",
       "route" : null,
       "title" : "Add a session"
+    },
+    {
+      "asks" : [
+        "report",
+        "make a report",
+        "a report for my doctor",
+        "a report for my gp",
+        "share my numbers",
+        "pdf"
+      ],
+      "body" : "History, then Make a report: one page for the last 4 weeks to 12 months, with totals, the weekly table and a month grid. You see it before you share it.",
+      "route" : "report",
+      "title" : "Make a report"
     },
     {
       "asks" : [

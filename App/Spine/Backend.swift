@@ -104,6 +104,9 @@ protocol JournalSource: AccountSource {
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>>
     /// A born-sealed collection's records with `createdAt >= from`, oldest first.
     func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>>
+    /// One page of a habit's entries, newest first, at or before `through` (nil: from the newest), read once. The
+    /// next page asks `through` the last row's `createdAt`; the caller drops ids it already holds.
+    func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry>
     /// Every day note, listened whole.
     func dayNotes() -> AsyncStream<Snapshot<DayNote>>
     /// Where this journal's sealed device files live; sign-out deletes it. Nil keeps them in memory.

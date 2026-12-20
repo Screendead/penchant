@@ -91,7 +91,7 @@ public enum CoachCallable: String, Sendable { case coachTurn, coachLong }
 public enum CoachCaps {
     public static let version = 1
     public static let family = "coach1"
-    /// Block types this build draws. `chart` has no tap target until Trends exists.
+    /// Block types this build draws.
     public static let blocks = [
         "text", "receipt", "confirm", "review", "link", "stat", "replies", "flow", "checkIn", "day", "needs", "notice",
         "consent", "chart", "table", "note", "question",
@@ -103,7 +103,8 @@ public enum CoachCaps {
         "tagTidy",
     ]
     public static var all: [String] {
-        [family] + (blocks + switchBlocks).map { "block." + $0 } + (routes + switchRoutes).map { "route." + $0 }
+        [family] + (blocks + switchBlocks).map { "block." + $0 }
+            + (routes + switchRoutes + historyRoutes).map { "route." + $0 }
     }
 }
 

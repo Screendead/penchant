@@ -5,101 +5,8 @@ import Kit
 import Store
 import SwiftUI
 
-// Owner 8. The Trends chart component and its place in a reply. Every mark and the caption come from the engine's
-// figure functions; the model names a spec and never a number. No tap target until Trends exists (M5).
-
-/// What a chart reads beyond the live window: entries from the first day its figures need, and mood and weight as
-/// one value a day.
-struct ChartHistory {
-    var entries: [Entry]
-    var moods: [DayValue]
-    var weights: [DayValue]
-}
-
-extension JournalModel {
-    /// From `history` once read, else from the live window alone.
-    func chartFigures(_ spec: ChartSpec, history: ChartHistory? = nil, units: MassUnits = .kilograms) -> ChartFigures {
-        let entries = history?.entries ?? self.entries
-        let book = FigureBook(
-            days: JournalDays(
-                dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:))),
-            habits: habits.map(FigureHabit.init(habit:)), today: days.day(containing: clock()),
-            moods: history?.moods ?? moodDays(records[.moods] ?? []),
-            weights: history?.weights ?? weightDays(records[.weighIns] ?? [], units: units))
-        return ChartFigures(spec, book: book, locale: locale)
-    }
-
-    /// Everything `spec` reads, the journal before the window included: the range, the span before it, and the four
-    /// weeks before that the comparison line reads.
-    func chartHistory(_ spec: ChartSpec, units: MassUnits) async -> ChartHistory {
-        let today = days.day(containing: clock())
-        let read: [Entry]
-        if let n = spec.rangeDays(today: today) {
-            var from = today.adding(days: -(max(1, n) - 1 + 28))
-            if spec.comparePrevious, let before = spec.previousRange(today: today) { from = min(from, before.start) }
-            read = await entries(from: from)
-        } else {
-            read = await allEntries()
-        }
-        let kinds = Set((spec.series + (spec.compare.map { [$0] } ?? [])).map(\.kind))
-        let moods = kinds.contains(.mood) ? moodDays(await allRecords(.moods)) : []
-        let weights = kinds.contains(.weight) ? weightDays(await allRecords(.weighIns), units: units) : []
-        return ChartHistory(entries: read, moods: moods, weights: weights)
-    }
-
-    /// Each day's mean pleasantness, -1 to 1, over its logs: a log's is the mean of its known feelings', a word's
-    /// own else its family's. "Can't say", a locked log and an unanswered prompt give none.
-    func moodDays(_ records: [SealedRecord]) -> [DayValue] {
-        let vocabulary = MoodVocabulary.shared
-        var byDay: [DayKey: [Double]] = [:]
-        for record in records {
-            guard let mood = record.mood, case .log(let log)? = mood.content, !log.cantSay else { continue }
-            let points = log.feelings.compactMap { f -> Double? in
-                if let word = f.word, let w = MoodValence.words[word], w.family == f.family { return w.valence }
-                return vocabulary.family(f.family)?.valence
-            }
-            guard !points.isEmpty else { continue }
-            let described = log.span == .today ? log.day.flatMap(DayKey.init(parsing:)) : nil
-            let day = described ?? days.day(containing: mood.createdAt.date)
-            byDay[day, default: []].append(points.reduce(0, +) / Double(points.count))
-        }
-        return byDay.keys.sorted().map { DayValue(day: $0, value: byDay[$0]!.reduce(0, +) / Double(byDay[$0]!.count)) }
-    }
-
-    /// Each day's mean weigh-in in the person's units.
-    func weightDays(_ records: [SealedRecord], units: MassUnits) -> [DayValue] {
-        var byDay: [DayKey: [Double]] = [:]
-        for record in records {
-            guard let w = record.weighIn else { continue }
-            let at = Date(timeIntervalSince1970: Double(w.atMs) / 1000)
-            byDay[days.day(containing: at), default: []].append(units == .pounds ? w.kg / 0.45359237 : w.kg)
-        }
-        return byDay.keys.sorted().map { DayValue(day: $0, value: byDay[$0]!.reduce(0, +) / Double(byDay[$0]!.count)) }
-    }
-
-    func chartDay(_ day: DayKey) -> String {
-        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated)
-        style.calendar = Calendar(identifier: .gregorian)
-        return days.start(of: day).addingTimeInterval(12 * 3600).formatted(style)
-    }
-}
-
-/// Each word's pleasantness as `mood-vocabulary.json` holds it; `MoodVocabulary.Word` does not carry it.
-private enum MoodValence {
-    struct Word: Decodable {
-        let id: String
-        let family: String
-        let valence: Double?
-    }
-    private struct File: Decodable { let words: [Word] }
-
-    static let words: [String: (family: String, valence: Double)] = {
-        let file = try? JSONDecoder().decode(File.self, from: MoodVocabulary.shared.json)
-        return Dictionary(
-            (file?.words ?? []).compactMap { w in w.valence.map { (w.id, (w.family, $0)) } },
-            uniquingKeysWith: { a, _ in a })
-    }()
-}
+// The Trends chart component and its place in a reply. Every mark and the caption come from the engine's figure
+// functions; the model names a spec and never a number. What it reads is in `App/Spine/HistoryReads.swift`.
 
 /// The chart's figures, from the live window on the first frame and from everything the spec reads once that is in.
 private struct ChartReading<Content: View>: View {
@@ -136,6 +43,8 @@ private struct ChartReading<Content: View>: View {
 struct ChartBlock: View {
     let spec: ChartSpec
     @Environment(\.look) private var look
+    @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
 
     var body: some View {
         ChartReading(spec: spec) { figures, whole in
@@ -159,6 +68,11 @@ struct ChartBlock: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(figures.summary)
             .accessibilityIdentifier("coach.chart")
+            // A habit's or a group's chart opens Trends on what the card drew; mood and weight alone have no Trends.
+            .onTapGesture {
+                if let selection = TrendsSelection(spec, today: journal.today) { navigator.showTrends(selection) }
+            }
+            .accessibilityAddTraits(TrendsSelection(spec, today: journal.today) == nil ? [] : .isButton)
         }
     }
 }

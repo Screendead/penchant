@@ -70,7 +70,7 @@ public struct ChartFigures: Hashable, Sendable {
     public init(_ spec: ChartSpec, book: FigureBook, locale: Locale = Locale(identifier: "en_GB")) {
         let drawn = spec.series + (spec.compare.map { [$0] } ?? [])
         let rangeDays = spec.rangeDays(today: book.today)
-        let range = book.range(rangeDays, drawn)
+        let range = book.range(rangeDays, drawn, bucket: spec.bucket)
         let first = spec.series.first
         view = spec.view
         stepDays = range.stepDays

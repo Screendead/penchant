@@ -72,11 +72,29 @@ extension DayKey {
     public var monday: DayKey { adding(days: -weekdayIndex) }
 }
 
+/// Which day a use adds to in a total.
+public enum DayCounting: Sendable {
+    /// Its calendar day: Today's tally and dial, and the frozen app's Trends, whose vectors pin it.
+    case calendar
+    /// `DayModel.day(of:)`: before 05:00 it counts to the evening before. Trends, a habit's page, the report and the
+    /// coach's figures all count this way, so one night reads the same on each.
+    case evening
+}
+
 extension DayModel {
     /// The day a use counts on: `lateDay(of:)` its time, or for a caught-up use its calendar day, since only the hour
     /// that would move it is guessed.
     public func day(of use: HabitUse) -> DayKey {
         use.caughtUp ? day(containing: use.at) : lateDay(of: use.at)
+    }
+
+    /// The one place a total picks a use's day. The hour profile and weekday grid never call this: they plot when
+    /// things happen, on the clock.
+    public func day(of use: HabitUse, counting: DayCounting) -> DayKey {
+        switch counting {
+        case .calendar: day(containing: use.at)
+        case .evening: day(of: use)
+        }
     }
 }
 

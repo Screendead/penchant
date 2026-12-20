@@ -129,6 +129,35 @@ public actor FirestoreStore {
         return listen(q, .activities) { Entry(id: $0.id, document: $0, opened: $1) }
     }
 
+    /// One page of a habit's entries, newest first, at or before `through`: the activities `viceID, ownerID,
+    /// createdAt` descending index. Read once, from the server when it answers and else from this phone's cache,
+    /// and the state says which. A page ends at a `createdAt`, so the next asks `through` that and the caller drops
+    /// the ids it already holds.
+    public nonisolated func habitEntries(habitID: String, through: Store.Timestamp?, limit: Int) async -> ReadState<Entry> {
+        var q = db.collection(StoreCollection.activities.rawValue).whereField("viceID", isEqualTo: habitID)
+            .whereField("ownerID", isEqualTo: uid)
+        if let through {
+            q = q.whereField(
+                "createdAt",
+                isLessThanOrEqualTo: FirebaseFirestore.Timestamp(seconds: through.seconds, nanoseconds: Int32(through.nanoseconds)))
+        }
+        q = q.order(by: "createdAt", descending: true).limit(to: limit)
+        let sealer = sealer
+        do {
+            let snapshot = try await q.getDocuments()
+            let rows = snapshot.documents.map { doc -> Row<Entry> in
+                let stored = FirestoreCoding.document(doc)
+                let opened = DocumentContent.open(stored, collection: StoreCollection.activities.rawValue, sealer: sealer)
+                return Row(
+                    id: doc.documentID, value: Entry(id: doc.documentID, document: stored, opened: opened),
+                    pending: doc.metadata.hasPendingWrites)
+            }
+            return .rows(rows, fromCache: snapshot.metadata.isFromCache)
+        } catch {
+            return .failed(code: (error as NSError).code)
+        }
+    }
+
     /// Day notes are listened whole, by `ownerID` alone, as today.
     public nonisolated func dayNotes() -> AsyncStream<ReadState<DayNote>> {
         let q = db.collection(StoreCollection.dayNotes.rawValue).whereField("ownerID", isEqualTo: uid)

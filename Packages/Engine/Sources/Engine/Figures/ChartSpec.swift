@@ -58,6 +58,9 @@ public struct ChartSpec: Codable, Hashable, Sendable {
 
     public enum View: String, Codable, Sendable { case line, hours, weekdays }
 
+    /// A line view's bucket. Weeks are whole weeks back from today, never Monday to Sunday.
+    public enum Bucket: String, Codable, Sendable { case day, week }
+
     /// A range that starts at the calendar unit's first day and runs to today ("this month").
     public enum CalendarSpan: String, Codable, Sendable { case week, month, year }
 
@@ -87,6 +90,8 @@ public struct ChartSpec: Codable, Hashable, Sendable {
     public var comparePrevious: Bool
     /// Phone-written; never on the wire from the server.
     public var snapshot: Snapshot?
+    /// Nil: a day up to `FigureBook.dailyStepMaxDays`, then a week.
+    public var bucket: Bucket?
 
     public init(series: [Series], rangeDays: Int? = 30, view: View = .line, compare: Series? = nil, line: Bool = false) {
         self.init(series: series, rangeDays: rangeDays, view: view, compare: compare, line: line, span: nil)
@@ -94,8 +99,9 @@ public struct ChartSpec: Codable, Hashable, Sendable {
 
     public init(
         series: [Series], rangeDays: Int? = 30, view: View = .line, compare: Series? = nil, line: Bool = false,
-        span: CalendarSpan?, comparePrevious: Bool = false, snapshot: Snapshot? = nil
+        span: CalendarSpan?, comparePrevious: Bool = false, snapshot: Snapshot? = nil, bucket: Bucket? = nil
     ) {
+        self.bucket = bucket
         self.series = series
         self.rangeDays = rangeDays
         self.view = view
@@ -136,7 +142,7 @@ public struct ChartSpec: Codable, Hashable, Sendable {
     // MARK: Codable
 
     private enum Keys: String, CodingKey {
-        case series, range, rangeDays, view, compare, previous, line, snapshot
+        case series, range, rangeDays, view, compare, previous, line, snapshot, bucket
     }
 
     public init(from decoder: Decoder) throws {
@@ -145,6 +151,8 @@ public struct ChartSpec: Codable, Hashable, Sendable {
         view = try c.decodeIfPresent(View.self, forKey: .view) ?? .line
         line = try c.decodeIfPresent(Bool.self, forKey: .line) ?? false
         snapshot = try c.decodeIfPresent(Snapshot.self, forKey: .snapshot)
+        // An unknown bucket word draws the automatic one rather than losing the chart.
+        bucket = (try? c.decodeIfPresent(Bucket.self, forKey: .bucket)) ?? nil
         span = nil
         if c.contains(.range) {
             if let days = try? c.decode(Int.self, forKey: .range) {
@@ -187,6 +195,7 @@ public struct ChartSpec: Codable, Hashable, Sendable {
         }
         if line { try c.encode(true, forKey: .line) }
         try c.encodeIfPresent(snapshot, forKey: .snapshot)
+        try c.encodeIfPresent(bucket, forKey: .bucket)
     }
 
     /// The wire's `range`.

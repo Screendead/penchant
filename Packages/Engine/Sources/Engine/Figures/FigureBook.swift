@@ -136,7 +136,8 @@ public struct FigureBook: Sendable {
         return zip(sums, counts).map { $1 == 0 ? nil : $0 / Double($1) }
     }
 
-    public var figures: Figures { Figures(dayModel: days.dayModel) }
+    /// Counts as `days` does, so a chart's buckets and its comparison line agree.
+    public var figures: Figures { Figures(dayModel: days.dayModel, counting: days.counting) }
 
     /// The habits a series reads; empty for kinds the journal's uses do not hold (mood, weight).
     public func habitIDs(_ series: ChartSpec.Series) -> [String] {
@@ -179,10 +180,12 @@ public struct FigureBook: Sendable {
     }
 
     /// `rangeDays` back from today, or from the series' first day (its first use or creation) for the whole journal.
-    public func range(_ rangeDays: Int?, _ series: [ChartSpec.Series]) -> UsageRange {
+    /// `bucket` nil: a bucket a day up to `dailyStepMaxDays`, then a week.
+    public func range(_ rangeDays: Int?, _ series: [ChartSpec.Series], bucket: ChartSpec.Bucket? = nil) -> UsageRange {
         let n = rangeDays ?? wholeDays(series)
         let days = max(1, n)
-        return UsageRange(today: today, rangeDays: days, stepDays: days > Self.dailyStepMaxDays ? 7 : 1)
+        let step = bucket.map { $0 == .week ? 7 : 1 } ?? (days > Self.dailyStepMaxDays ? 7 : 1)
+        return UsageRange(today: today, rangeDays: days, stepDays: step)
     }
 
     private func wholeDays(_ series: [ChartSpec.Series]) -> Int {
@@ -201,7 +204,7 @@ public struct FigureBook: Sendable {
             uses: uses(series).map {
                 HabitUse(habitID: Self.mergedID, at: $0.at, measure: $0.measure, triggers: $0.triggers,
                          caughtUp: $0.caughtUp, abv: $0.abv, caffeineMg: $0.caffeineMg)
-            })
+            }, counting: days.counting)
     }
 
     static let mergedID = "~series"
@@ -228,7 +231,7 @@ public struct FigureBook: Sendable {
             uses: picked.flatMap(uses).sorted { $0.at < $1.at }.map {
                 HabitUse(habitID: Self.mergedID, at: $0.at, measure: $0.measure, triggers: $0.triggers,
                          caughtUp: $0.caughtUp, abv: $0.abv, caffeineMg: $0.caffeineMg)
-            })
+            }, counting: days.counting)
         return merged.plainComparison(Self.mergedID, span: range.start...today)
     }
 
