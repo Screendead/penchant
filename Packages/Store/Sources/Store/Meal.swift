@@ -18,6 +18,33 @@ public enum Nutrient: String, CaseIterable, Sendable {
 public struct Nutrients: Equatable, Sendable {
     public var values: [Nutrient: Double]
 
+    /// nutrients.dart `figure`, `double.parse(v.toStringAsPrecision(5))`: five significant figures, an exact tie
+    /// rounded away from zero, where `%.5g` would round it to even (10.0625 is 10.063, not 10.062).
+    public static func figure(_ v: Double) -> Double {
+        guard v.isFinite, v != 0 else { return v }
+        // 61 significant digits hold every exact tie at the fifth.
+        let text = String(format: "%.60e", abs(v))
+        guard let e = text.firstIndex(of: "e"), let exponent = Int(text[text.index(after: e)...]) else { return v }
+        let digits = text[..<e].filter(\.isNumber).map { Int(String($0))! }
+        var kept = Array(digits.prefix(5))
+        var shift = exponent
+        if digits[5] >= 5 {
+            var i = 4
+            while i >= 0 {
+                kept[i] += 1
+                if kept[i] < 10 { break }
+                kept[i] = 0
+                i -= 1
+            }
+            if i < 0 {
+                kept = [1, 0, 0, 0, 0]
+                shift += 1
+            }
+        }
+        let mantissa = "\(kept[0]).\(kept[1...].map(String.init).joined())"
+        return (v < 0 ? -1 : 1) * (Double("\(mantissa)e\(shift)") ?? abs(v))
+    }
+
     /// `Nutrients.fromJson`: whatever will not read is not known.
     static func read(_ v: JSONValue?) -> Nutrients {
         let m = CoachRead.map(v)

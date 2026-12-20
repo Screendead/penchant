@@ -21,6 +21,8 @@ TZ=Europe/London flutter test test/known_answers_parser_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_figures_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_session_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
 Without the define all four are skipped, so the normal suite writes nothing. The day vectors need the zone above,
@@ -82,6 +84,8 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `27-live-from-watch.json` | `liveEventFrom` over every kind the live channel forwards from the Watch, at and past each bound. |
 | `28-watch-context.json` | Not Dart: `tools/known-answers-watch/generate.sh` compiles the frozen app's `ios/PenchantWatch/WatchModel.swift` beside `Packages/Wire`. What the frozen Watch reads from the context the rebuild's phone sends (new `caps`, `checkin`, `theme` keys beside `context` v1), the frozen Watch's log and undo (`at` in milliseconds), and what the frozen phone makes of the rebuild Watch's log and check-in answer. |
 | `29-figure-registry.json` | The figure registry's Dart counterparts over two synthetic journals with prices, strengths and categories: range total, average and peak bucket, total in strength units (and entries without one), spend over the range and the last 7 days, hour profile, weekday grid, trigger shares, category totals, and the comparison line's two numbers (the reviewed week's total and the usual). The usual by now and the comparison band have no Dart counterpart. |
+| `30-session-engine.json` | The session engine, each case under its `part`: `stepKind` over each session kind, place and target (band edges a hair under); `defaultBounds` for every step kind with and without cardio, pregnant and on a heart-rate medicine, own heart-rate targets, and rep texts and loads; `liveBounds` at three maximums and none, with the coach's bounds; the stop ceiling (`hrStopPct`, `stopBpmOf`, `bpmOfPct`); `playerSteps` over each distinct session of programme weeks 1, 8 and 16 with each step's live bounds at 190; `BoundsWatch` fed scripted steps, readings and sets; `BreachBook.answer`. See "Session engine and foods" below. |
+| `31-foods.json` | Foods, each case under its `part`: `SaveFood.per100`; `checkNutrients(per100, weight: 100)`; `withFood`, `withoutFood` and `usedFood` at the 200-food and 80 KB limits; `Food.amountOf` and `nutrientsFor` in g, ml, servings and packs; `dayTotals` over stored meals; `nutritionFor` over sixteen intakes. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version
@@ -100,6 +104,32 @@ epoch milliseconds; in `Europe/London` in January those equal UTC. A log the cas
 its day at 18:00. Case names say what the input is; the outputs are what the Dart engine gives, whatever the name
 expects. Plans and ledger entries are written with their own `toJson` (`snapshotOf(plan).toJson()`,
 `LedgerEntry.toJson`).
+
+## Session engine and foods (`30`, `31`)
+
+Made by `test/known_answers_session_test.dart` from `lib/train/bounds.dart`, `bounds_watch.dart`,
+`player/session_run.dart` (`playerSteps`), `player/breach_flow.dart` (`BreachBook`), `food/food.dart`,
+`food/nutrients.dart`, `food/meal.dart`, `coach/actions.dart` (`SaveFood`) and `nutrition.dart`. No key, no
+`Random`, no clock. Each file is one `cases` list; a case's `part` says which function it pins.
+
+- A block is given only by the fields the bounds read: `seconds`, `sets`, `reps`, `restSeconds`, `kg`, `variant`,
+  `target` (`type`, `low`, `high`) and the coach's `bounds`, which Swift passes as `coach:`.
+- A `watch` case is a script: each event has `op` (`enter`, `began`, `pause`, `resume`, `rangeMoved`, `reading`,
+  `setDone`, `setDoneAt`, `loosen`, `retract`, `watchStop`) and `atMs`, milliseconds from the start, with the
+  breach it made (`outsideMs` is how long the heart rate had stayed outside) and the count after it. `loosen` and
+  `retract` name a breach in `of`, by its index among those the script made. `boundsAtEnd` is the step's bounds as judged
+  at the end, widened by each carry on.
+- `recovery-over-its-high-end` is today's answer, a breach. The rebuild changes it on purpose: over a recovery
+  step's high end holds the rest on instead (`watch-and-system.md`, "Live heart-rate bounds").
+- `deviceAnswers` lists the device's own answer to each breach of one session in turn: verdict, rest seconds and
+  the words.
+- `lists` cases give the saved foods as stored (`Food.toJson`) and the names kept, in order. The 80 KB case counts
+  each food's bytes as `jsonEncode` writes them.
+- A `guide` case records the intake as `IntakeState.toJson`, the profile's weight and birth year, and the whole
+  guide. Every answer was given at 09:00 on 2025-11-20 and the guide is made at noon on 2026-01-05, in
+  `Europe/London`. The frozen guide takes its weight from the caller (the latest weigh-in, else the profile's), so
+  no case gives a `body.weight` answer: the rebuild's `body.currentKg()` reads that answer too
+  (`food-and-household.md`).
 
 ## Coach reply checks
 
@@ -376,6 +406,8 @@ named.
   (`AuthoredWeek`, `MemoryNote`, `LedgerEntry`, medals, verdicts and the rest), `ChildAllergyEntry`, `LadderStep`,
   `MainMilk`, `PlanDay` beyond its fields' paths, `ShopTick`, `PendingKitchen`, and the summary's diet, targets and
   cooking.
+- The breach panel's flow (`BreachFlow`: the "Wrong number? Fix it" seconds, the coach's wait, why the device
+  answered) and `SessionEngine` as a whole. `30` pins the parts they are built from.
 - Training: `planHeadline` (no Dart function of that name was found),
   medals and the rewards report, owed sessions as `rewardsReport` lists them, and the two-client close under `rev`
   (that one needs the Swift closer). Readiness at its thresholds: the cases here show each

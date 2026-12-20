@@ -1,0 +1,77 @@
+import Foundation
+import Store
+import Testing
+
+@testable import Actions
+
+// fixtures/known-answers/31-foods.json, made by the frozen app (README, "Session engine and foods"): the saved
+// foods' parts. The day's totals and the meal guide are checked in Packages/Engine.
+
+private let foodCases: [JSONObject] = {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("fixtures/known-answers/31-foods.json")
+    guard let data = try? Data(contentsOf: url), let top = try? JSON.decode(data) else { return [] }
+    return (top.object?["cases"]?.array ?? []).compactMap(\.object)
+}()
+
+private func part(_ name: String) -> [JSONObject] { foodCases.filter { $0["part"]?.string == name } }
+
+private func numbers(_ v: JSONValue?) -> [String: Double] {
+    var out = [String: Double]()
+    for (k, x) in v?.object ?? JSONObject() { if let n = x.number { out[k] = n } }
+    return out
+}
+
+@Test func savedFiguresPer100MatchTheFrozenApp() throws {
+    let all = part("per100")
+    #expect(all.count == 11)
+    for c in all {
+        let f = FoodFigures(unit: "g", basis: c["basis"]!.number!, nutrients: numbers(c["nutrients"]))
+        #expect(f.per100 == numbers(c["per100"]), "\(c["name"]!.string!)")
+    }
+}
+
+@Test func figureChecksMatchTheFrozenApp() throws {
+    let all = part("check")
+    #expect(all.count == 17)
+    for c in all {
+        let want: Actions.RefusalCode? =
+            switch c["refusal"]?.string {
+            case "nutrients": .amount
+            case "energy": .changed
+            default: nil
+            }
+        #expect(FoodRules.check(per100: numbers(c["per100"])) == want, "\(c["name"]!.string!)")
+    }
+}
+
+@Test func savedFoodsListMatchesTheFrozenApp() throws {
+    let all = part("lists")
+    #expect(all.count == 8)
+    func foods(_ v: JSONValue?) -> [CoachState.Food] {
+        CoachState.read(.object(JSONObject(["foods": v ?? .array([])]))).foods
+    }
+    for c in all {
+        let name = c["name"]!.string!
+        let list = foods(c["foods"])
+        #expect(list.count == c["foods"]!.array!.count, "\(name): every food reads")
+        let got: [CoachState.Food]
+        switch c["op"]!.string! {
+        case "with":
+            let food = try #require(foods(.array([c["food"]!])).first)
+            got = FoodRules.with(food, in: list, replacing: c["replacing"]?.string)
+        case "without":
+            // `food.delete`'s removal.
+            var s = CoachState()
+            s.foods = list
+            s.foods.removeAll { FoodRules.same($0.name, c["named"]!.string!) }
+            got = s.foods
+        default:
+            // `usedFood`: nothing in the rebuild moves a food to the most recently used yet.
+            continue
+        }
+        #expect(got.map(\.name) == c["kept"]!.array!.map { $0.string! }, "\(name)")
+    }
+}

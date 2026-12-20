@@ -28,7 +28,11 @@ public struct FoodFigures: Codable, Sendable, Equatable {
         self.nutrients = nutrients
     }
 
-    var per100: [String: Double] { nutrients.mapValues { $0 * 100 / basis } }
+    /// The frozen app's `nutrients.scaled(100 / basis)`.
+    var per100: [String: Double] {
+        let by = 100 / basis
+        return nutrients.mapValues { Nutrients.figure($0 * by) }
+    }
 }
 
 /// The frozen app's rules for the foods list (lib/train/food/food.dart) and the one write path.

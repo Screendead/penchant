@@ -4,8 +4,8 @@ import Testing
 
 @testable import Engine
 
-// No known-answer vector covers the day's totals or the meal guide; these cases are worked by hand from master's
-// `NutrientTotals.of` and `nutritionFor`.
+// Worked by hand from master's `NutrientTotals.of` and `nutritionFor`; FoodVectorTests holds the frozen app's own
+// answers.
 
 private func meal(_ day: String, time: String?, at: Int64, items: [(Double?, Double?, Double?, Bool)]) -> Meal {
     var o = JSONObject([

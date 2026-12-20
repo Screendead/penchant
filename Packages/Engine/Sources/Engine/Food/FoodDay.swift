@@ -43,13 +43,10 @@ public struct FoodDay: Equatable, Sendable {
                 if item.est { est = true }
             }
             guard any else { continue }
-            out.totals[n] = figure(total)
+            out.totals[n] = Nutrients.figure(total)
             out.known[n] = (share / weight * 100).rounded() / 100
             if est { out.estimated.insert(n) }
         }
         return out
     }
-
-    /// Dart's `double.parse(v.toStringAsPrecision(5))`.
-    static func figure(_ v: Double) -> Double { Double(String(format: "%.5g", v)) ?? v }
 }
