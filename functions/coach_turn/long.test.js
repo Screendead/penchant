@@ -306,3 +306,11 @@ test('the look: the last round asks for the finding, and a carry from another ab
   const wrong = await run({ reqData: { ...last, round: 1, carry: asks }, replies: [] });
   assert.equal(wrong.result.done.reason, 'invalid');
 });
+
+test('coachLong charges a retry once, unlike coachTurn', async () => {
+  const reqData = data({ ability: 'week', trigger: 'retry', text: null, parts: { week: weekPart() } });
+  const ok = json({ verdict: 'Heavier: 14 glasses, usually 9', text: 'You guessed 10.' });
+  const { result, db } = await run({ reqData, replies: [ok] });
+  assert.equal(result.done.reason, 'ok');
+  assert.equal(used(db), 4);
+});

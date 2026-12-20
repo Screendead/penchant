@@ -8,7 +8,7 @@ const letter = require('../letter.js');
 const analyst = require('../analyst.js');
 const allowance = require('./allowance.js');
 const { DATA_RULE, JOURNAL_TABLES, OPUS, TERSE } = require('./abilities.js');
-const { MAX_CARRY_CHARS, MAX_PAYLOAD_CHARS, MAX_TEXT, MAX_TOOL_RESULTS, validCard, validToolResult } = require('./wire.js');
+const { MAX_CAPS, MAX_CARRY_CHARS, MAX_PAYLOAD_CHARS, MAX_TEXT, MAX_TOOL_RESULTS, validCard, validToolResult } = require('./wire.js');
 const { callModel, capQueries, countQueries, decodeCarry, encodeCarry, invoke, parseJson, plainText } = require('./turn.js');
 
 const LONG_ABILITIES = ['look', 'letter', 'week'];
@@ -483,7 +483,7 @@ function validLong(raw) {
   if (!isObj(raw) || raw.v !== 1) return null;
   const carry = raw.carry ?? null;
   const text = raw.text ?? null;
-  if (!Array.isArray(raw.caps) || raw.caps.length > 80 || !raw.caps.every((c) => isStr(c, 60))) return null;
+  if (!Array.isArray(raw.caps) || raw.caps.length > MAX_CAPS || !raw.caps.every((c) => isStr(c, 60))) return null;
   if (!isStr(raw.turnId, 64) || !/^[0-9A-Fa-f-]{32,36}$/.test(raw.turnId)) return null;
   if (!Number.isInteger(raw.round) || raw.round < 0 || raw.round > LOOK_ROUNDS) return null;
   if (!LONG_ABILITIES.includes(raw.ability) || !LONG_TRIGGERS.includes(raw.trigger)) return null;
@@ -518,6 +518,8 @@ const RUNNERS = { look: runLook, letter: runLetter, week: runWeek };
 
 const LONG = {
   validate: validLong,
+  // A modified app could send retry forever for free letters and looks; a turnId is still charged once.
+  uncharged: [],
   setup(ctx, req) {
     ctx.longAreas = req.letter ? letterAreas(req.letter) : req.week ? weekAreas(req.week) : [];
   },

@@ -36,7 +36,7 @@ const PART_AREAS = {
 };
 
 const MAX_TEXT = 2000;
-const MAX_CAPS = 80;
+const MAX_CAPS = 120;
 const MAX_HABITS = 200;
 const MAX_RECENT = 6;
 const MAX_RECENT_TEXT = 2000;
@@ -189,6 +189,7 @@ module.exports = {
   ABILITIES,
   AREAS,
   CAPS_FAMILY,
+  MAX_CAPS,
   MAX_CARRY_CHARS,
   MAX_PAYLOAD_CHARS,
   MAX_TEXT,

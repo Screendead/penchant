@@ -707,7 +707,7 @@ async function invoke(request, response, deps, kind) {
     if (out.reason !== 'ok') return done(out.reason, { ability, more: out.more });
     if (ctx.timedOut) return done('timeout', { ability });
     if (ctx.signal?.aborted) return done('stopped', { ability });
-    if (!UNCHARGED_TRIGGERS.includes(req.trigger)) {
+    if (!(kind.uncharged ?? UNCHARGED_TRIGGERS).includes(req.trigger)) {
       state = await allowance.charge(deps.db, uid, req.turnId, allowance.WEIGHTS[ability], now);
       stats.charged = true;
     }

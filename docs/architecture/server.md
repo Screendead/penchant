@@ -46,8 +46,8 @@ The Swift app's coach (`docs/rebuild/plan/coach-brain.md` sections 5 to 8 and 14
 are streaming callables over one shell, `invoke` in `turn.js`: App Check, signed in, not a guest, a verified caller
 (`verifiedCaller`), a valid request carrying `coach1`, a configured client, the consent record on
 `accountState/{uid}`, every area the request carries ticked, then the daily allowance (`allowance.js`: 200 points a
-UTC day, exact, in `allowances/{uid}`, charged once per `turnId` when a turn ends `ok`, never on `retry` or
-`notWhatIMeant`). Refusals end in a `done` event with a reason from `wire.REASONS`, never an error, so the phone has
+UTC day, exact, in `allowances/{uid}`, charged once per `turnId` when a turn ends `ok`; `coachTurn` never charges `retry` or
+`notWhatIMeant`, `coachLong` charges every trigger). A request carries at most 120 caps. Refusals end in a `done` event with a reason from `wire.REASONS`, never an error, so the phone has
 words for each. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
 else).
 
