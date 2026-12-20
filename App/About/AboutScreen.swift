@@ -164,15 +164,18 @@ private struct AreaFilter: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.xs) {
-                pill("All", on: chosen == nil) { chosen = nil }
-                ForEach(areas, id: \.self) { a in
-                    pill(DiagnosticsWords.area(a), on: chosen == a) { chosen = a }
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.xs) {
+                    pill("All", on: chosen == nil) { chosen = nil }
+                    ForEach(areas, id: \.self) { a in
+                        pill(DiagnosticsWords.area(a), on: chosen == a) { chosen = a }.id(a)
+                    }
                 }
             }
+            .scrollClipDisabled()
+            .onAppear { if let chosen { reader.scrollTo(chosen, anchor: .center) } }
         }
-        .scrollClipDisabled()
     }
 
     private func pill(_ words: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -289,10 +292,14 @@ enum DiagnosticsWords {
         }
     }
 
-    /// `collection activities · code permission-denied · ms 840 ms`; nil when the event carried nothing.
+    /// `collection activities · code permission-denied · 840 ms`; nil when the event carried nothing.
     static func carried(_ values: [String: DiagValue]) -> String? {
         guard !values.isEmpty else { return nil }
-        return values.keys.sorted().map { "\($0) \(words(values[$0]!))" }.joined(separator: " · ")
+        return values.keys.sorted().map { key in
+            let value = values[key]!
+            if key == "ms", case .milliseconds = value { return words(value) }
+            return "\(key) \(words(value))"
+        }.joined(separator: " · ")
     }
 
     static func words(_ value: DiagValue) -> String {
