@@ -72,10 +72,11 @@ extension HouseholdSummary {
     }
 }
 
-/// Whether every member of a household writes at a level above 1, so shapes the frozen app refuses may be written
-/// and a milk-ladder step may act. A member with no summary, or one with no `level`, is on the frozen app.
+/// Whether no member of a household runs the frozen app, so a milk-ladder step may act. A member with no summary,
+/// or one whose summary has no `level`, is on the frozen app. It does not let a shelf be written in a newer shape:
+/// that waits for the level itself to rise.
 public enum SchemaGate {
     public static func passed(members: [String], summaries: [String: HouseholdSummary]) -> Bool {
-        !members.isEmpty && members.allSatisfy { (summaries[$0]?.level ?? 1) > 1 }
+        !members.isEmpty && members.allSatisfy { summaries[$0]?.level != nil }
     }
 }

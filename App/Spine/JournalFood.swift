@@ -97,11 +97,17 @@ extension JournalModel {
         return household?.summaries[id]?.name ?? "Partner"
     }
 
-    /// Whether shapes the frozen app refuses may be written and a ladder step may act: at once for a person alone,
-    /// in a household only once every member's summary carries a level above 1.
+    /// Whether a ladder step may act. Shut until the shelves have been heard from the server, so a phone that has
+    /// not yet learned it is in a household never opens it; then open for a person alone, and in a household only
+    /// once no member's phone runs the frozen app.
     var ladderGate: LadderGate {
-        guard case .household(_, let members) = shelfHome else { return .open }
-        return SchemaGate.passed(members: members, summaries: household?.summaries ?? [:]) ? .open : .closed
+        guard let shelves = foodShelves, shelves.fromServer else { return .closed }
+        switch shelves.home {
+        case .own: return .open
+        case .household(_, let members):
+            guard let household, household.fromServer else { return .closed }
+            return SchemaGate.passed(members: members, summaries: household.summaries) ? .open : .closed
+        }
     }
 }
 

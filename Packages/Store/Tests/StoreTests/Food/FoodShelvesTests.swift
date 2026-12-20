@@ -75,7 +75,7 @@ import Testing
 
     @Test func theGateStaysShutWhileAMemberIsOnTheFrozenApp() throws {
         var mine = try Self.summary(#"{"v":1,"words":1,"at":"2026-12-10"}"#)
-        mine.level = 2
+        mine.level = 1
         let theirs = try Self.summary(#"{"v":1,"words":1,"at":"2026-12-10"}"#)
         #expect(!SchemaGate.passed(members: ["a", "b"], summaries: ["a": mine, "b": theirs]))
         #expect(!SchemaGate.passed(members: ["a", "b"], summaries: ["a": mine]))

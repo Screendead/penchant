@@ -26,7 +26,7 @@ struct ShoppingScreen: View {
     }
 }
 
-/// "Shops this week: 2, £59.68 so far". Drawn on the Week and on Food.
+/// The week's shops as one line: how many, and their total so far. Drawn on the Week.
 struct ShopsLine: View {
     @Environment(JournalModel.self) private var journal
 

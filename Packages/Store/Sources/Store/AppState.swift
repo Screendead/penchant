@@ -12,6 +12,13 @@ public struct AppState: Equatable, Sendable {
     public var intake = CoachState.Intake()
     /// The areas whose places the person chose for the bar; nil until they ever chose, empty when they chose none.
     public var areas: Set<String>?
+    /// A person alone's dinner time, minutes after midnight; a household keeps its own (`DinnerSettings`).
+    public var dinnerMinute: Int?
+    /// What a person with no training profile shares with their household, the words version they agreed to and
+    /// the name the household calls them; with a profile these stay on it, where the frozen app reads them.
+    public var householdShares: [HouseholdShare] = []
+    public var householdShareSeen: Int64 = 0
+    public var householdName: String?
 
     public init() {}
 
@@ -29,6 +36,12 @@ public struct AppState: Equatable, Sendable {
         s.v = CoachRead.int(m["v"], 1, 1 << 20) ?? version
         s.intake = CoachState.Intake.read(m["intake"])
         if let list = m["areas"]?.array { s.areas = Set(list.compactMap(\.string)) }
+        s.dinnerMinute = CoachRead.int(m["dinnerMinute"], 0, 1439).map(Int.init)
+        if let h = m["household"]?.object {
+            s.householdShares = (h["shares"]?.array ?? []).compactMap { $0.string.flatMap(HouseholdShare.init(rawValue:)) }
+            s.householdShareSeen = CoachRead.int(h["seen"], 0, 100) ?? 0
+            s.householdName = h["name"]?.string
+        }
         return s
     }
 

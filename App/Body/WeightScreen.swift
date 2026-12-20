@@ -37,6 +37,8 @@ struct WeightScreen: View {
 enum BodyNeeds {
     /// `.weighIn` joins once its page saves a weigh-in.
     static let built: Set<NeedKind> = []
+    /// The Day page shows its "When you eat" row once this is true.
+    static let whenYouEatBuilt = false
 }
 
 enum BodyWords {

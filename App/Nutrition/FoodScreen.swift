@@ -83,9 +83,12 @@ struct FoodScreen: View {
             openDay: { navigator.open(.foodDay(today)) },
             openFoods: { navigator.open(.foods) },
             openGoals: { navigator.open(.nutritionGoals) },
-            more: FoodPlaceRows(
-                tonight: journal.tonight?.meal.name,
-                open: { navigator.open($0) }, logShop: { navigator.start(.shop(id: nil)) }))
+            // Only once the shelves are read: before that the rows would lead to empty pages.
+            more: journal.foodShelves == nil
+                ? nil
+                : FoodPlaceRows(
+                    tonight: journal.tonight?.meal.name,
+                    open: { navigator.open($0) }, logShop: { navigator.start(.shop(id: nil)) }))
     }
 }
 
@@ -173,7 +176,7 @@ struct FoodDayScreen: View {
                 food: journal.foodDay(day), guide: journal.mealGuide, dayWords: journal.dayWords(day),
                 openMeal: { navigator.start(.mealEdit(id: $0)) }, mealIDs: mealIDs,
                 openGoals: { navigator.open(.nutritionGoals) })
-            LinkRow("When you eat") { navigator.open(.whenYouEat) }.padding(.top, Space.l)
+            if BodyNeeds.whenYouEatBuilt { LinkRow("When you eat") { navigator.open(.whenYouEat) }.padding(.top, Space.l) }
         }
     }
 
