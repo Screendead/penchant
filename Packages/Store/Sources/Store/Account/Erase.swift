@@ -125,6 +125,11 @@ public struct EraseProgress: Equatable, Sendable {
     public let step: EraseStep
     /// Collections swept so far, of `EraseTable.ownedCollections.count`.
     public let collectionsDone: Int
+
+    public init(step: EraseStep, collectionsDone: Int) {
+        self.step = step
+        self.collectionsDone = collectionsDone
+    }
 }
 
 public enum EraseOutcome: Equatable, Sendable {

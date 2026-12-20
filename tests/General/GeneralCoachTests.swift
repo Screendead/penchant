@@ -14,9 +14,9 @@ import XCTest
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: export) as? [String: [[String: Any]]])
         let routes = try XCTUnwrap(object["entries"]).compactMap { $0["route"] as? String }
         XCTAssertFalse(routes.isEmpty)
-        let declared = Set(CoachCaps.routes + CoachCaps.switchRoutes + CoachCaps.historyRoutes + CoachCaps.mealPlanRoutes)
+        let declared = Set(CoachCaps.routes + CoachCaps.switchRoutes + CoachCaps.historyRoutes + CoachCaps.mealPlanRoutes + CoachCaps.accountRoutes)
         XCTAssertTrue(Set(routes).isSubset(of: declared), "\(Set(routes).subtracting(declared))")
-        for name in CoachCaps.routes + CoachCaps.historyRoutes + CoachCaps.mealPlanRoutes where name != "habit" {
+        for name in CoachCaps.routes + CoachCaps.historyRoutes + CoachCaps.mealPlanRoutes + CoachCaps.accountRoutes where name != "habit" {
             XCTAssertNotNil(AppGuide.target(named: name, today: day), name)
         }
     }

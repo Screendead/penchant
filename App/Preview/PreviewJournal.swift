@@ -332,7 +332,7 @@ struct PreviewBackend: Backend {
     func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? { nil }
     func sendVerificationEmail() async -> Bool { true }
     func reloadPerson() async -> Person? { nil }
-    var account: (any AccountBackend)? { PreviewAccount() }
+    var account: (any AccountBackend)? { PreviewAccountBackend() }
 }
 
 /// The journals previews and renders draw from. The same seed gives the same journal every time: Thursday
