@@ -35,7 +35,7 @@ extension ConversationModel {
             return
         }
         let tools = HandlerTools { @MainActor [context] call, areas, _ in await LookTools.run(call, areas: areas, context: context) }
-        guard let outcome = await turn.run(coach: coach, context: context, text: question, tools: tools) else { return }
+        guard let outcome = await turn.run(coach: coach, context: context, trigger: .escalate, text: question, tools: tools) else { return }
         guard outcome.reason == .ok, let reading = LookReply(outcome.reply) else {
             replace(offerID, with: .gate(.failed(outcome.reason, messageID: messageID)))
             return

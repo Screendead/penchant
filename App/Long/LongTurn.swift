@@ -21,14 +21,14 @@ import Store
     /// Nil when stopped. `parts` holds the ability's one part, already checked against the consent.
     func run(
         coach: CoachCenter, context: PhoneTierContext, trigger: Trigger = .message, text: String? = nil,
-        parts: [String: AttachedPart] = [:], tools: any PhoneTools = NoPhoneTools()
+        parts: [String: AttachedPart] = [:], tools: any PhoneTools = NoPhoneTools(), turnId: String = UUID().uuidString
     ) async -> TurnOutcome? {
         guard task == nil, let consent = coach.consent.record else { return nil }
         stages = []
         startedAt = context.journal.clock()
         let input = TurnInput(
             callable: .coachLong, ability: ability, trigger: trigger, text: text,
-            card: coach.card(hint: nil, thread: [], context: context), parts: parts)
+            card: coach.card(hint: nil, thread: [], context: context), parts: parts, turnId: turnId)
         let stream = coach.client.run(input, consent: consent, tools: tools)
         let running = Task { [weak self] () -> TurnOutcome? in
             for await update in stream {

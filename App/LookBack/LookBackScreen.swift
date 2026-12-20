@@ -47,7 +47,7 @@ struct LookBackScreen: View {
                 .padding(.top, Space.s)
             }
 
-            PatternsHeading("Marked dates")
+            PatternsHeading("What changed and when")
             MarkedDates()
         }
         .task { await patterns.refresh(journal) }

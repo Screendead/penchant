@@ -41,7 +41,6 @@ struct TodayScreen: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .simultaneousGesture(swipe)
-        .patternsUpkeep()
         .ground()
     }
 

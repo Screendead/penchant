@@ -1,11 +1,8 @@
 import CoachPhone
 import Foundation
 
-// The long replies as the phone reads them. The server sends each one's own field beside the envelope
-// (`reply.letter`, `reply.week`, `reply.finding`; `docs/architecture/server.md`), but this build's `Reply` keeps only
-// `text`, `blocks` and `actions`, so each is read back from `text`, which the server writes from the checked
-// value: a letter's sections as "heading\nbody" joined by a blank line, a week as "verdict\n\ntext", a look as
-// "headline\n\nbody". When `Reply` carries the fields, these read them instead.
+// The long replies as the phone reads them: each from its own checked field beside the envelope (`reply.letter`,
+// `reply.week`, `reply.finding`; `docs/architecture/server.md`). A reply without its field reads as none.
 
 struct LetterReply: Equatable {
     var sections: [(heading: String, body: String)]
@@ -18,18 +15,21 @@ struct LetterReply: Equatable {
             && a.toTest.map { [$0.title, $0.why] } == b.toTest.map { [$0.title, $0.why] }
     }
 
-    /// Nil when the text holds under two sections: the server never sends a letter that short.
+    /// Nil under two sections: the server never sends a letter that short.
     init?(_ reply: Reply?) {
-        guard let reply else { return nil }
-        let parts = reply.text.components(separatedBy: "\n\n").compactMap { chunk -> (String, String)? in
-            let lines = chunk.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-            guard lines.count == 2 else { return nil }
-            let heading = lines[0].trimmingCharacters(in: .whitespaces)
-            let body = lines[1].trimmingCharacters(in: .whitespacesAndNewlines)
-            return heading.isEmpty || body.isEmpty ? nil : (heading, body)
+        guard let letter = reply?.letter else { return nil }
+        let sections = (letter["sections"]?.array ?? []).compactMap { s -> (heading: String, body: String)? in
+            guard let heading = s["heading"]?.string, let body = s["body"]?.string, !heading.isEmpty, !body.isEmpty
+            else { return nil }
+            return (heading, body)
         }
-        guard parts.count >= 2 else { return nil }
-        sections = parts.map { (heading: $0.0, body: $0.1) }
+        guard sections.count >= 2 else { return nil }
+        self.sections = sections
+        toTest = (letter["toTest"]?.array ?? []).compactMap { t -> (title: String, why: String)? in
+            guard let title = t["title"]?.string, let why = t["why"]?.string else { return nil }
+            return (title, why)
+        }
+        withheld = (letter["left"]?.array ?? []).compactMap { $0["kind"]?.string }
     }
 }
 
@@ -39,12 +39,11 @@ struct WeekReply: Equatable {
     var text: String
 
     init?(_ reply: Reply?) {
-        guard let reply else { return nil }
-        let parts = reply.text.components(separatedBy: "\n\n")
-        guard parts.count >= 2 else { return nil }
-        verdict = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
-        text = parts.dropFirst().joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        if verdict.isEmpty || text.isEmpty { return nil }
+        guard let week = reply?.week, let verdict = week["verdict"]?.string, let text = week["text"]?.string,
+            !verdict.isEmpty, !text.isEmpty
+        else { return nil }
+        self.verdict = verdict
+        self.text = text
     }
 
     init(verdict: String, text: String) {
@@ -73,11 +72,9 @@ struct LookReply: Equatable {
     var restsOn: [String]
 
     init?(_ reply: Reply?) {
-        guard let reply else { return nil }
-        let parts = reply.text.components(separatedBy: "\n\n")
-        guard let first = parts.first?.trimmingCharacters(in: .whitespacesAndNewlines), !first.isEmpty else { return nil }
-        headline = first
-        body = parts.dropFirst().joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        restsOn = reply.blocks.filter { $0.type == "table" }.compactMap { $0.fields["query"]?.string }
+        guard let finding = reply?.finding, let headline = finding["headline"]?.string, !headline.isEmpty else { return nil }
+        self.headline = headline
+        body = finding["body"]?.string ?? ""
+        restsOn = (finding["restsOn"]?.array ?? []).compactMap(\.string)
     }
 }

@@ -150,12 +150,18 @@ extension View {
     func patternsUpkeep() -> some View { modifier(PatternsUpkeep()) }
 }
 
+private struct UpkeepKey: Hashable {
+    let confirmed: Bool
+    let model: ObjectIdentifier
+}
+
 private struct PatternsUpkeep: ViewModifier {
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
 
     func body(content: Content) -> some View {
-        content.task(id: journal.windowConfirmed) {
+        // A new patterns model (an abandoned erase builds one) starts its own upkeep.
+        content.task(id: UpkeepKey(confirmed: journal.windowConfirmed, model: ObjectIdentifier(patterns))) {
             journal.patterns = patterns
             guard journal.windowConfirmed else { return }
             await patterns.refresh(journal)

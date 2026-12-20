@@ -103,7 +103,7 @@ struct Flash: Equatable {
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
     /// When this journal's insights report last ran (`PatternsModel.runReport`).
     @ObservationIgnored let reportUpkeep = ReportUpkeep()
-    /// This person's patterns, which the Needs and the strip read. Set when Today appears (`patternsUpkeep`).
+    /// This person's patterns, which the Needs and the strip read. Set by the shell's `patternsUpkeep`.
     @ObservationIgnored weak var patterns: PatternsModel?
     /// The urge each live `urge.log` token made, so its Undo can drop the urge's "Still there?".
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]

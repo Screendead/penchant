@@ -5,10 +5,9 @@ import Store
 import SwiftUI
 
 // M6's seams: the kept report, the two new records and the calendar. Each is a protocol here with a memory or
-// preview stand-in; the owners bring the real ones.
+// preview stand-in for previews and renders; the app uses `JournalLookBackRecords` and `LiveCalendar`.
 
-/// Marked dates and Call it's calls. The records owner brings the Firestore one with the collections' rules; until
-/// then these live in memory and are gone at the next launch. Each write says whether it landed.
+/// Marked dates and Call it's calls. Each write says whether it landed.
 protocol LookBackRecords: Sendable {
     func markers() async -> [DateMarker]
     func calls() async -> [WeekCalls]
@@ -79,6 +78,8 @@ struct PreviewCalendar: CalendarSource {
     /// Weeks that finished with no open before the next one did: no grade.
     var weeksSkipped: Set<DayKey> = []
     var calendarAccess: CalendarAccess
+    /// The coach's read of each week's card this launch, so reopening it sends nothing again.
+    @ObservationIgnored var weekReads: [DayKey: WeekCoachWords] = [:]
 
     @ObservationIgnored let records: any LookBackRecords
     @ObservationIgnored let calendar: any CalendarSource
