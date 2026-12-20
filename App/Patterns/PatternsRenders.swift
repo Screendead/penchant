@@ -11,6 +11,9 @@ enum PatternsRenders {
             RenderCase("patterns-habit", seed: .longHistory, prepare: held) { journal in
                 PatternsScreen(habitID: wine(journal)).environment(seeded(journal))
             },
+            RenderCase("patterns-remove", seed: .longHistory, prepare: held) { journal in
+                PatternsScreen().environment(seeded(journal)).environment(\.removingMarker, "m1")
+            },
             RenderCase("patterns-new-journal") { _ in PatternsScreen() },
             RenderCase("patterns-finding", seed: .longHistory, prepare: held) { journal in
                 PatternsScreen().environment(seeded(journal, found: true))

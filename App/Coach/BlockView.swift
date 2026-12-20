@@ -35,13 +35,7 @@ struct BlockView: View {
                 await conversation.pickMood(block, word)
             }
         case .confirm(let proposal):
-            CoachCard {
-                Text(proposal.line).type(TypeScale.rowTitle)
-                AdaptiveRow(spacing: Space.l) {
-                    Pill("Save", filled: true) { conversation.confirm(block) }
-                    QuietButton("Change") { conversation.open(.route(proposal.key.route)) }
-                }
-            }
+            confirm(proposal)
         case .link(let label, let target, let button):
             if button {
                 Pill(label, filled: false, wide: true) { conversation.open(target) }
@@ -110,6 +104,22 @@ struct BlockView: View {
             NoteQuote(note: note)
         case .question(let followUp):
             FollowUpCard(block: block, followUp: followUp)
+        }
+    }
+
+    @ViewBuilder private func confirm(_ proposal: Proposal) -> some View {
+        CoachCard {
+            Text(proposal.line).type(TypeScale.rowTitle)
+            switch proposal {
+            case .settings(let p):
+                AdaptiveRow(spacing: Space.l) {
+                    Pill("Save", filled: true) { Task { await conversation.confirm(block) } }
+                    QuietButton("Change") { conversation.open(.route(p.key.route)) }
+                }
+            case .action(let p):
+                Pill(p.button, filled: true) { Task { await conversation.confirm(block) } }
+                    .disabled(conversation.confirming.contains(block.id))
+            }
         }
     }
 

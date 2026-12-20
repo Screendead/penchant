@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Kit
 import SwiftUI
 
@@ -36,13 +37,26 @@ enum CoachRenders {
                     .person("turn off check-ins"),
                     .coach(
                         .confirm(
-                            SettingProposal(
-                                key: .checkInPace, value: .name(CheckInPace.off.rawValue), line: "Check-ins: once a day → off"))),
+                            .settings(
+                                SettingProposal(
+                                    key: .checkInPace, value: .name(CheckInPace.off.rawValue),
+                                    line: "Check-ins: once a day → off")))),
                     .person("had a glass of wine"),
                     .coach(
                         .text("Saved."),
                         .receipt(words: "Wine · 1 glass · \(clock(journal))\nToday: 0 → 1 glass", undo: nil, refused: false),
                         .link(label: "Wine", target: habitTarget(journal, 1), button: false)),
+                ]) { Shell() }
+            },
+            RenderCase("coach-remove-date") { journal in
+                Seeded([
+                    .person("take the new job date off"),
+                    .coach(
+                        .confirm(
+                            .action(
+                                ActionProposal(
+                                    action: ProposedAction(tool: MarkerRemove.id.rawValue, input: .object(["markerId": .string("m1")])),
+                                    line: "Remove New job, \(journal.dayWords(journal.today.adding(days: -45)))?", button: "Remove")))),
                 ]) { Shell() }
             },
             RenderCase("coach-unknown") { _ in

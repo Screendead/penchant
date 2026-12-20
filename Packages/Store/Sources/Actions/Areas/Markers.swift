@@ -73,7 +73,8 @@ public enum MarkerAdd: Action {
     }
 }
 
-/// `marker.remove`: Undo puts it back as it was.
+/// `marker.remove`: waits for a tap, since it deletes what the person made (Jack, 2026-12-18); Undo puts it back as
+/// it was.
 public enum MarkerRemove: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var markerId: String
@@ -81,7 +82,7 @@ public enum MarkerRemove: Action {
     }
 
     public static let id = ActionID("marker.remove")
-    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("history.lookBack"), .route("history.patterns"), .coach]
     public static let schema = Schema.object(properties: [("markerId", RecordRules.id)], required: ["markerId"])
     public static let codes: [RefusalCode] = [.shape, .gone, .locked]

@@ -68,6 +68,24 @@ import XCTest
         XCTAssertEqual(blocks.filter { if case .receipt = $0.kind { true } else { false } }.count, 2)
     }
 
+    /// Removing deletes what the person made, so a proposed removal waits for the card's tap.
+    func testARemovalProposedInTalkWaitsForItsTap() async throws {
+        let journal = await PreviewJournal.model(.longHistory)
+        let model = PatternsModel(records: JournalLookBackRecords(journal: journal))
+        journal.patterns = model
+        let mark = ProposedAction(
+            tool: "marker.add", input: .object(["day": .string(journal.today.text), "name": .string("New job")]))
+        _ = await GeneralCoach.runPatternActions([mark], journal: journal)
+        let id = try XCTUnwrap(model.markers.first { $0.name == "New job" }?.id)
+
+        let remove = ProposedAction(tool: "marker.remove", input: .object(["markerId": .string(id)]))
+        let run = await GeneralCoach.runPatternActions([remove], journal: journal)
+        let line = "Remove New job, \(journal.dayWords(journal.today))?"
+        XCTAssertEqual(run.receipts.map(\.kind), [.confirm(.action(ActionProposal(action: remove, line: line, button: "Remove")))])
+        await model.loadRecords()
+        XCTAssertTrue(model.markers.contains { $0.id == id })
+    }
+
     private func ms(_ d: Date) -> Int64 { Int64(d.timeIntervalSince1970 * 1000) }
 }
 

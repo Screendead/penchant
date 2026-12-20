@@ -147,7 +147,8 @@ for every row. Existing coach action names are kept as aliases in the server's t
 | `day.note` | day, text ≤2000 (empty clears) | `future`, `long` | restore | now | The day › Add a note about this day; Log › Something else › Note |
 | `day.markClean` | day, habitIds? (all habits when absent) | `has_entries` (one of those habits has an entry that day) | delete mark | now | Needs "anything to add to yesterday?" |
 | *(cut, logging 31; `cut-list.md`)* `nightOut.start` / `.end` | habitId | `running`, `no_night` | end / restart | now | Tile long press; Live Activity End; Watch. Its +1 is `entry.log` with `via: night` |
-| `marker.add` / `.remove` | date, name | `long` | inverse | now | History › Look back and Patterns |
+| `marker.add` | date, name | `long` | inverse | now | History › Look back and Patterns |
+| `marker.remove` | markerId | `gone` | restore | confirm (it deletes what the person made: Jack, 2026-12-18) | History › Look back and Patterns |
 
 Each habit row carries a +1 that runs `entry.log` (Jack, 2026-12-17), so the row is one of its entry points.
 "Clean day" is saved (Jack, 2026-12-17): `day.markClean` writes a `dayStates` mark the models read as a day with
