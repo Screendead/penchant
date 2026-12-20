@@ -30,6 +30,7 @@ import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
 import 'known_answers_search_test.dart' as search;
 import 'known_answers_session_test.dart' as session;
+import 'known_answers_shopping_test.dart' as shopping;
 import 'known_answers_test.dart' as generator;
 import 'known_answers_training_test.dart' as training;
 import 'known_answers_wire_test.dart' as wire;
@@ -79,6 +80,9 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
         e.key: () async => e.value(),
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in kitchen_take.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in shopping.sets.entries)
         e.key: () async => e.value(),
     };
 

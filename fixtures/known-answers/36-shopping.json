@@ -1,0 +1,2868 @@
+{
+  "generator": "test/known_answers_shopping_test.dart",
+  "pins": "The shopping list: shoppingList over one plan (week from 2026-12-14) and kitchens, each line with its key, amounts and words; amountWords; shareText with and without ticks; kitchenWithPending then kitchenBeforeTicks; tickInto and untickedItem; readReceipt. Numbers in en_GB; the clock fixed at 2026-12-16T09:30:00.000 local; each case names its part",
+  "plan": {
+    "v": 1,
+    "weekStart": "2026-12-14",
+    "kcal": 2200,
+    "days": [
+      {
+        "day": "2026-12-14",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Chilli",
+            "servings": 2,
+            "per": {
+              "kcal": 600,
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20,
+              "fibreG": 8
+            },
+            "minutes": 30,
+            "ingredients": [
+              {
+                "name": "Onion",
+                "amount": 1,
+                "unit": "item"
+              },
+              {
+                "name": "beef mince",
+                "amount": 500,
+                "unit": "g"
+              },
+              {
+                "name": "Chilli powder",
+                "amount": 2,
+                "unit": "tsp"
+              }
+            ],
+            "steps": [
+              "Prepare.",
+              "Cook.",
+              "Serve."
+            ]
+          }
+        ]
+      },
+      {
+        "day": "2026-12-15",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Dal",
+            "servings": 2,
+            "per": {
+              "kcal": 600,
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20,
+              "fibreG": 8
+            },
+            "minutes": 30,
+            "ingredients": [
+              {
+                "name": "Red lentils",
+                "amount": 300,
+                "unit": "g"
+              },
+              {
+                "name": "onion",
+                "amount": 0.5,
+                "unit": "item"
+              }
+            ],
+            "steps": [
+              "Prepare.",
+              "Cook.",
+              "Serve."
+            ]
+          }
+        ]
+      },
+      {
+        "day": "2026-12-16",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Salmon traybake",
+            "servings": 2,
+            "per": {
+              "kcal": 600,
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20,
+              "fibreG": 8
+            },
+            "minutes": 30,
+            "ingredients": [
+              {
+                "name": "Salmon fillets",
+                "amount": 2,
+                "unit": "item"
+              },
+              {
+                "name": "Olive oil",
+                "amount": 1,
+                "unit": "tbsp"
+              },
+              {
+                "name": "  Spinach ",
+                "amount": 150,
+                "unit": "g"
+              },
+              {
+                "name": "Lemon",
+                "amount": 0.5,
+                "unit": "item"
+              }
+            ],
+            "steps": [
+              "Prepare.",
+              "Cook.",
+              "Serve."
+            ]
+          }
+        ]
+      },
+      {
+        "day": "2026-12-17",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Risotto",
+            "servings": 2,
+            "per": {
+              "kcal": 600,
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20,
+              "fibreG": 8
+            },
+            "minutes": 30,
+            "ingredients": [
+              {
+                "name": "Arborio rice",
+                "amount": 999.2,
+                "unit": "g"
+              },
+              {
+                "name": "Stock",
+                "amount": 1200,
+                "unit": "ml"
+              },
+              {
+                "name": "olive oil",
+                "amount": 2,
+                "unit": "tsp"
+              },
+              {
+                "name": "Parmesan",
+                "amount": 40,
+                "unit": "g"
+              },
+              {
+                "name": "Thyme",
+                "amount": 0.5,
+                "unit": "tsp"
+              }
+            ],
+            "steps": [
+              "Prepare.",
+              "Cook.",
+              "Serve."
+            ]
+          }
+        ]
+      },
+      {
+        "day": "2026-12-18",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Risotto",
+            "leftover": "2026-12-17"
+          }
+        ]
+      },
+      {
+        "day": "2026-12-19",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Tacos",
+            "servings": 2,
+            "per": {
+              "kcal": 600,
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20,
+              "fibreG": 8
+            },
+            "minutes": 30,
+            "ingredients": [
+              {
+                "name": "Tortillas",
+                "amount": 8,
+                "unit": "item"
+              },
+              {
+                "name": "Milk",
+                "amount": 300,
+                "unit": "ml"
+              },
+              {
+                "name": "Cumin",
+                "amount": 3,
+                "unit": "tsp"
+              },
+              {
+                "name": "Garlic",
+                "amount": 1.5,
+                "unit": "tbsp"
+              },
+              {
+                "name": "Spinach",
+                "amount": 100,
+                "unit": "g"
+              },
+              {
+                "name": "Peppers",
+                "amount": 2.5,
+                "unit": "item"
+              }
+            ],
+            "steps": [
+              "Prepare.",
+              "Cook.",
+              "Serve."
+            ]
+          }
+        ]
+      },
+      {
+        "day": "2026-12-20",
+        "meals": [
+          {
+            "slot": "dinner",
+            "name": "Roast chicken",
+            "servings": 2,
+            "per": {
+              "kcal": 600,
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20,
+              "fibreG": 8
+            },
+            "minutes": 30,
+            "ingredients": [
+              {
+                "name": "Whole chicken",
+                "amount": 1,
+                "unit": "item"
+              },
+              {
+                "name": "Potatoes",
+                "amount": 1500,
+                "unit": "g"
+              },
+              {
+                "name": "Salt",
+                "amount": 4.5,
+                "unit": "tsp"
+              }
+            ],
+            "steps": [
+              "Prepare.",
+              "Cook.",
+              "Serve."
+            ]
+          }
+        ]
+      }
+    ],
+    "prices": [
+      {
+        "name": "arborio RICE",
+        "price": 1.8
+      },
+      {
+        "name": "Salmon fillets",
+        "price": 4.5
+      },
+      {
+        "name": "Olive oil",
+        "price": 3
+      }
+    ],
+    "currency": "GBP",
+    "at": 1765800000000
+  },
+  "cases": [
+    {
+      "part": "list",
+      "name": "before-the-week",
+      "today": "2026-12-13",
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Red lentils",
+            "place": "cupboard",
+            "amount": 300,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 100,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Olive oil",
+            "place": "cupboard",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Stock",
+            "place": "cupboard",
+            "amount": 2,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Parmesan",
+            "place": "fridge",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Salt",
+            "place": "cupboard",
+            "amount": 500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "potatoes",
+            "place": "cupboard",
+            "amount": 1500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Peppers",
+            "place": "fridge",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k11",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 200,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k12",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 0.25,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        }
+      ],
+      "ticks": null,
+      "withPending": null,
+      "beforeTicks": null,
+      "list": {
+        "buy": [
+          {
+            "name": "Arborio rice",
+            "measure": "g",
+            "need": 999.2,
+            "have": 0.0,
+            "held": null,
+            "price": 1.8,
+            "key": "arborio rice|g",
+            "toBuy": 999.2,
+            "tickAmount": 999.2,
+            "buyWords": "1,000 g",
+            "needWords": "1,000 g",
+            "haveWords": "0 g",
+            "shareWords": "Arborio rice, 1,000 g"
+          },
+          {
+            "name": "beef mince",
+            "measure": "g",
+            "need": 500.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "beef mince|g",
+            "toBuy": 500.0,
+            "tickAmount": 500.0,
+            "buyWords": "500 g",
+            "needWords": "500 g",
+            "haveWords": "0 g",
+            "shareWords": "beef mince, 500 g"
+          },
+          {
+            "name": "Lemon",
+            "measure": "item",
+            "need": 0.5,
+            "have": 0.25,
+            "held": null,
+            "price": null,
+            "key": "lemon|item",
+            "toBuy": 0.25,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "0.5",
+            "haveWords": "0.5",
+            "shareWords": "Lemon, 1"
+          },
+          {
+            "name": "Onion",
+            "measure": "item",
+            "need": 1.5,
+            "have": 1.0,
+            "held": null,
+            "price": null,
+            "key": "onion|item",
+            "toBuy": 0.5,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "1.5",
+            "haveWords": "1",
+            "shareWords": "Onion, 1"
+          },
+          {
+            "name": "Peppers",
+            "measure": "item",
+            "need": 2.5,
+            "have": 1.0,
+            "held": null,
+            "price": null,
+            "key": "peppers|item",
+            "toBuy": 1.5,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2.5",
+            "haveWords": "1",
+            "shareWords": "Peppers, 2"
+          },
+          {
+            "name": "Salmon fillets",
+            "measure": "item",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": 4.5,
+            "key": "salmon fillets|item",
+            "toBuy": 2.0,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2",
+            "haveWords": "0",
+            "shareWords": "Salmon fillets, 2"
+          },
+          {
+            "name": "Spinach",
+            "measure": "g",
+            "need": 250.0,
+            "have": 100.0,
+            "held": null,
+            "price": null,
+            "key": "spinach|g",
+            "toBuy": 150.0,
+            "tickAmount": 150.0,
+            "buyWords": "150 g",
+            "needWords": "250 g",
+            "haveWords": "100 g",
+            "shareWords": "Spinach, 150 g"
+          },
+          {
+            "name": "Tortillas",
+            "measure": "item",
+            "need": 8.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "tortillas|item",
+            "toBuy": 8.0,
+            "tickAmount": 8.0,
+            "buyWords": "8",
+            "needWords": "8",
+            "haveWords": "0",
+            "shareWords": "Tortillas, 8"
+          },
+          {
+            "name": "Whole chicken",
+            "measure": "item",
+            "need": 1.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "whole chicken|item",
+            "toBuy": 1.0,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "1",
+            "haveWords": "0",
+            "shareWords": "Whole chicken, 1"
+          }
+        ],
+        "check": [
+          {
+            "name": "Chilli powder",
+            "measure": "spoon",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "chilli powder|spoon",
+            "toBuy": 2.0,
+            "tickAmount": null,
+            "buyWords": "2 tsp",
+            "needWords": "2 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Chilli powder, 2 tsp"
+          },
+          {
+            "name": "Cumin",
+            "measure": "spoon",
+            "need": 3.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "cumin|spoon",
+            "toBuy": 3.0,
+            "tickAmount": null,
+            "buyWords": "1 tbsp",
+            "needWords": "1 tbsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Cumin, 1 tbsp"
+          },
+          {
+            "name": "Garlic",
+            "measure": "spoon",
+            "need": 4.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "garlic|spoon",
+            "toBuy": 4.5,
+            "tickAmount": null,
+            "buyWords": "4.5 tsp",
+            "needWords": "4.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Garlic, 4.5 tsp"
+          },
+          {
+            "name": "Parmesan",
+            "measure": "g",
+            "need": 40.0,
+            "have": 0.0,
+            "held": "some",
+            "price": null,
+            "key": "parmesan|g",
+            "toBuy": 40.0,
+            "tickAmount": 40.0,
+            "buyWords": "40 g",
+            "needWords": "40 g",
+            "haveWords": "0 g",
+            "shareWords": "Parmesan, 40 g"
+          },
+          {
+            "name": "Stock",
+            "measure": "ml",
+            "need": 1200.0,
+            "have": 0.0,
+            "held": "2",
+            "price": null,
+            "key": "stock|ml",
+            "toBuy": 1200.0,
+            "tickAmount": 1200.0,
+            "buyWords": "1.2 L",
+            "needWords": "1.2 L",
+            "haveWords": "0 ml",
+            "shareWords": "Stock, 1.2 L"
+          },
+          {
+            "name": "Thyme",
+            "measure": "spoon",
+            "need": 0.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "thyme|spoon",
+            "toBuy": 0.5,
+            "tickAmount": null,
+            "buyWords": "0.5 tsp",
+            "needWords": "0.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Thyme, 0.5 tsp"
+          }
+        ],
+        "covered": 5,
+        "from": "2026-12-14",
+        "to": "2026-12-20",
+        "currency": "GBP",
+        "estimatedCost": 6.3,
+        "shareText": "Shopping for meals from 14 Dec\n\nArborio rice, 1,000 g\nbeef mince, 500 g\nLemon, 1\nOnion, 1\nPeppers, 2\nSalmon fillets, 2\nSpinach, 150 g\nTortillas, 8\nWhole chicken, 1\n\nCheck there is enough:\nChilli powder\nCumin\nGarlic\nParmesan\nStock\nThyme",
+        "shareTextTicked": null
+      }
+    },
+    {
+      "part": "list",
+      "name": "mid-week",
+      "today": "2026-12-16",
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Red lentils",
+            "place": "cupboard",
+            "amount": 300,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 100,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Olive oil",
+            "place": "cupboard",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Stock",
+            "place": "cupboard",
+            "amount": 2,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Parmesan",
+            "place": "fridge",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Salt",
+            "place": "cupboard",
+            "amount": 500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "potatoes",
+            "place": "cupboard",
+            "amount": 1500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Peppers",
+            "place": "fridge",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k11",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 200,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k12",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 0.25,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        }
+      ],
+      "ticks": null,
+      "withPending": null,
+      "beforeTicks": null,
+      "list": {
+        "buy": [
+          {
+            "name": "Arborio rice",
+            "measure": "g",
+            "need": 999.2,
+            "have": 0.0,
+            "held": null,
+            "price": 1.8,
+            "key": "arborio rice|g",
+            "toBuy": 999.2,
+            "tickAmount": 999.2,
+            "buyWords": "1,000 g",
+            "needWords": "1,000 g",
+            "haveWords": "0 g",
+            "shareWords": "Arborio rice, 1,000 g"
+          },
+          {
+            "name": "Lemon",
+            "measure": "item",
+            "need": 0.5,
+            "have": 0.25,
+            "held": null,
+            "price": null,
+            "key": "lemon|item",
+            "toBuy": 0.25,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "0.5",
+            "haveWords": "0.5",
+            "shareWords": "Lemon, 1"
+          },
+          {
+            "name": "Peppers",
+            "measure": "item",
+            "need": 2.5,
+            "have": 1.0,
+            "held": null,
+            "price": null,
+            "key": "peppers|item",
+            "toBuy": 1.5,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2.5",
+            "haveWords": "1",
+            "shareWords": "Peppers, 2"
+          },
+          {
+            "name": "Salmon fillets",
+            "measure": "item",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": 4.5,
+            "key": "salmon fillets|item",
+            "toBuy": 2.0,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2",
+            "haveWords": "0",
+            "shareWords": "Salmon fillets, 2"
+          },
+          {
+            "name": "Spinach",
+            "measure": "g",
+            "need": 250.0,
+            "have": 100.0,
+            "held": null,
+            "price": null,
+            "key": "spinach|g",
+            "toBuy": 150.0,
+            "tickAmount": 150.0,
+            "buyWords": "150 g",
+            "needWords": "250 g",
+            "haveWords": "100 g",
+            "shareWords": "Spinach, 150 g"
+          },
+          {
+            "name": "Tortillas",
+            "measure": "item",
+            "need": 8.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "tortillas|item",
+            "toBuy": 8.0,
+            "tickAmount": 8.0,
+            "buyWords": "8",
+            "needWords": "8",
+            "haveWords": "0",
+            "shareWords": "Tortillas, 8"
+          },
+          {
+            "name": "Whole chicken",
+            "measure": "item",
+            "need": 1.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "whole chicken|item",
+            "toBuy": 1.0,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "1",
+            "haveWords": "0",
+            "shareWords": "Whole chicken, 1"
+          }
+        ],
+        "check": [
+          {
+            "name": "Cumin",
+            "measure": "spoon",
+            "need": 3.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "cumin|spoon",
+            "toBuy": 3.0,
+            "tickAmount": null,
+            "buyWords": "1 tbsp",
+            "needWords": "1 tbsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Cumin, 1 tbsp"
+          },
+          {
+            "name": "Garlic",
+            "measure": "spoon",
+            "need": 4.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "garlic|spoon",
+            "toBuy": 4.5,
+            "tickAmount": null,
+            "buyWords": "4.5 tsp",
+            "needWords": "4.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Garlic, 4.5 tsp"
+          },
+          {
+            "name": "Parmesan",
+            "measure": "g",
+            "need": 40.0,
+            "have": 0.0,
+            "held": "some",
+            "price": null,
+            "key": "parmesan|g",
+            "toBuy": 40.0,
+            "tickAmount": 40.0,
+            "buyWords": "40 g",
+            "needWords": "40 g",
+            "haveWords": "0 g",
+            "shareWords": "Parmesan, 40 g"
+          },
+          {
+            "name": "Stock",
+            "measure": "ml",
+            "need": 1200.0,
+            "have": 0.0,
+            "held": "2",
+            "price": null,
+            "key": "stock|ml",
+            "toBuy": 1200.0,
+            "tickAmount": 1200.0,
+            "buyWords": "1.2 L",
+            "needWords": "1.2 L",
+            "haveWords": "0 ml",
+            "shareWords": "Stock, 1.2 L"
+          },
+          {
+            "name": "Thyme",
+            "measure": "spoon",
+            "need": 0.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "thyme|spoon",
+            "toBuy": 0.5,
+            "tickAmount": null,
+            "buyWords": "0.5 tsp",
+            "needWords": "0.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Thyme, 0.5 tsp"
+          }
+        ],
+        "covered": 4,
+        "from": "2026-12-16",
+        "to": "2026-12-20",
+        "currency": "GBP",
+        "estimatedCost": 6.3,
+        "shareText": "Shopping for meals from 16 Dec\n\nArborio rice, 1,000 g\nLemon, 1\nPeppers, 2\nSalmon fillets, 2\nSpinach, 150 g\nTortillas, 8\nWhole chicken, 1\n\nCheck there is enough:\nCumin\nGarlic\nParmesan\nStock\nThyme",
+        "shareTextTicked": null
+      }
+    },
+    {
+      "part": "list",
+      "name": "sunday",
+      "today": "2026-12-20",
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Red lentils",
+            "place": "cupboard",
+            "amount": 300,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 100,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Olive oil",
+            "place": "cupboard",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Stock",
+            "place": "cupboard",
+            "amount": 2,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Parmesan",
+            "place": "fridge",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Salt",
+            "place": "cupboard",
+            "amount": 500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "potatoes",
+            "place": "cupboard",
+            "amount": 1500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Peppers",
+            "place": "fridge",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k11",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 200,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k12",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 0.25,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        }
+      ],
+      "ticks": null,
+      "withPending": null,
+      "beforeTicks": null,
+      "list": {
+        "buy": [
+          {
+            "name": "Whole chicken",
+            "measure": "item",
+            "need": 1.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "whole chicken|item",
+            "toBuy": 1.0,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "1",
+            "haveWords": "0",
+            "shareWords": "Whole chicken, 1"
+          }
+        ],
+        "check": [],
+        "covered": 2,
+        "from": "2026-12-20",
+        "to": "2026-12-20",
+        "currency": "GBP",
+        "estimatedCost": null,
+        "shareText": "Shopping for meals from 20 Dec\n\nWhole chicken, 1",
+        "shareTextTicked": null
+      }
+    },
+    {
+      "part": "list",
+      "name": "after-the-week",
+      "today": "2026-12-21",
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Red lentils",
+            "place": "cupboard",
+            "amount": 300,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 100,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Olive oil",
+            "place": "cupboard",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Stock",
+            "place": "cupboard",
+            "amount": 2,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Parmesan",
+            "place": "fridge",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Salt",
+            "place": "cupboard",
+            "amount": 500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "potatoes",
+            "place": "cupboard",
+            "amount": 1500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Peppers",
+            "place": "fridge",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k11",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 200,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k12",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 0.25,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        }
+      ],
+      "ticks": null,
+      "withPending": null,
+      "beforeTicks": null,
+      "list": {
+        "buy": [],
+        "check": [],
+        "covered": 0,
+        "from": "2026-12-21",
+        "to": "2026-12-20",
+        "currency": "GBP",
+        "estimatedCost": null,
+        "shareText": "Shopping for meals from 21 Dec",
+        "shareTextTicked": null
+      }
+    },
+    {
+      "part": "list",
+      "name": "empty-kitchen",
+      "today": "2026-12-14",
+      "kitchen": [],
+      "ticks": null,
+      "withPending": null,
+      "beforeTicks": null,
+      "list": {
+        "buy": [
+          {
+            "name": "Arborio rice",
+            "measure": "g",
+            "need": 999.2,
+            "have": 0.0,
+            "held": null,
+            "price": 1.8,
+            "key": "arborio rice|g",
+            "toBuy": 999.2,
+            "tickAmount": 999.2,
+            "buyWords": "1,000 g",
+            "needWords": "1,000 g",
+            "haveWords": "0 g",
+            "shareWords": "Arborio rice, 1,000 g"
+          },
+          {
+            "name": "beef mince",
+            "measure": "g",
+            "need": 500.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "beef mince|g",
+            "toBuy": 500.0,
+            "tickAmount": 500.0,
+            "buyWords": "500 g",
+            "needWords": "500 g",
+            "haveWords": "0 g",
+            "shareWords": "beef mince, 500 g"
+          },
+          {
+            "name": "Lemon",
+            "measure": "item",
+            "need": 0.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "lemon|item",
+            "toBuy": 0.5,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "0.5",
+            "haveWords": "0",
+            "shareWords": "Lemon, 1"
+          },
+          {
+            "name": "Milk",
+            "measure": "ml",
+            "need": 300.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "milk|ml",
+            "toBuy": 300.0,
+            "tickAmount": 300.0,
+            "buyWords": "300 ml",
+            "needWords": "300 ml",
+            "haveWords": "0 ml",
+            "shareWords": "Milk, 300 ml"
+          },
+          {
+            "name": "Onion",
+            "measure": "item",
+            "need": 1.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "onion|item",
+            "toBuy": 1.5,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "1.5",
+            "haveWords": "0",
+            "shareWords": "Onion, 2"
+          },
+          {
+            "name": "Parmesan",
+            "measure": "g",
+            "need": 40.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "parmesan|g",
+            "toBuy": 40.0,
+            "tickAmount": 40.0,
+            "buyWords": "40 g",
+            "needWords": "40 g",
+            "haveWords": "0 g",
+            "shareWords": "Parmesan, 40 g"
+          },
+          {
+            "name": "Peppers",
+            "measure": "item",
+            "need": 2.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "peppers|item",
+            "toBuy": 2.5,
+            "tickAmount": 3.0,
+            "buyWords": "3",
+            "needWords": "2.5",
+            "haveWords": "0",
+            "shareWords": "Peppers, 3"
+          },
+          {
+            "name": "Potatoes",
+            "measure": "g",
+            "need": 1500.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "potatoes|g",
+            "toBuy": 1500.0,
+            "tickAmount": 1500.0,
+            "buyWords": "1.5 kg",
+            "needWords": "1.5 kg",
+            "haveWords": "0 g",
+            "shareWords": "Potatoes, 1.5 kg"
+          },
+          {
+            "name": "Red lentils",
+            "measure": "g",
+            "need": 300.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "red lentils|g",
+            "toBuy": 300.0,
+            "tickAmount": 300.0,
+            "buyWords": "300 g",
+            "needWords": "300 g",
+            "haveWords": "0 g",
+            "shareWords": "Red lentils, 300 g"
+          },
+          {
+            "name": "Salmon fillets",
+            "measure": "item",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": 4.5,
+            "key": "salmon fillets|item",
+            "toBuy": 2.0,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2",
+            "haveWords": "0",
+            "shareWords": "Salmon fillets, 2"
+          },
+          {
+            "name": "Spinach",
+            "measure": "g",
+            "need": 250.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "spinach|g",
+            "toBuy": 250.0,
+            "tickAmount": 250.0,
+            "buyWords": "250 g",
+            "needWords": "250 g",
+            "haveWords": "0 g",
+            "shareWords": "Spinach, 250 g"
+          },
+          {
+            "name": "Stock",
+            "measure": "ml",
+            "need": 1200.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "stock|ml",
+            "toBuy": 1200.0,
+            "tickAmount": 1200.0,
+            "buyWords": "1.2 L",
+            "needWords": "1.2 L",
+            "haveWords": "0 ml",
+            "shareWords": "Stock, 1.2 L"
+          },
+          {
+            "name": "Tortillas",
+            "measure": "item",
+            "need": 8.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "tortillas|item",
+            "toBuy": 8.0,
+            "tickAmount": 8.0,
+            "buyWords": "8",
+            "needWords": "8",
+            "haveWords": "0",
+            "shareWords": "Tortillas, 8"
+          },
+          {
+            "name": "Whole chicken",
+            "measure": "item",
+            "need": 1.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "whole chicken|item",
+            "toBuy": 1.0,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "1",
+            "haveWords": "0",
+            "shareWords": "Whole chicken, 1"
+          }
+        ],
+        "check": [
+          {
+            "name": "Chilli powder",
+            "measure": "spoon",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "chilli powder|spoon",
+            "toBuy": 2.0,
+            "tickAmount": null,
+            "buyWords": "2 tsp",
+            "needWords": "2 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Chilli powder, 2 tsp"
+          },
+          {
+            "name": "Cumin",
+            "measure": "spoon",
+            "need": 3.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "cumin|spoon",
+            "toBuy": 3.0,
+            "tickAmount": null,
+            "buyWords": "1 tbsp",
+            "needWords": "1 tbsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Cumin, 1 tbsp"
+          },
+          {
+            "name": "Garlic",
+            "measure": "spoon",
+            "need": 4.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "garlic|spoon",
+            "toBuy": 4.5,
+            "tickAmount": null,
+            "buyWords": "4.5 tsp",
+            "needWords": "4.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Garlic, 4.5 tsp"
+          },
+          {
+            "name": "Olive oil",
+            "measure": "spoon",
+            "need": 5.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "olive oil|spoon",
+            "toBuy": 5.0,
+            "tickAmount": null,
+            "buyWords": "5 tsp",
+            "needWords": "5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Olive oil, 5 tsp"
+          },
+          {
+            "name": "Salt",
+            "measure": "spoon",
+            "need": 4.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "salt|spoon",
+            "toBuy": 4.5,
+            "tickAmount": null,
+            "buyWords": "4.5 tsp",
+            "needWords": "4.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Salt, 4.5 tsp"
+          },
+          {
+            "name": "Thyme",
+            "measure": "spoon",
+            "need": 0.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "thyme|spoon",
+            "toBuy": 0.5,
+            "tickAmount": null,
+            "buyWords": "0.5 tsp",
+            "needWords": "0.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Thyme, 0.5 tsp"
+          }
+        ],
+        "covered": 0,
+        "from": "2026-12-14",
+        "to": "2026-12-20",
+        "currency": "GBP",
+        "estimatedCost": 6.3,
+        "shareText": "Shopping for meals from 14 Dec\n\nArborio rice, 1,000 g\nbeef mince, 500 g\nLemon, 1\nMilk, 300 ml\nOnion, 2\nParmesan, 40 g\nPeppers, 3\nPotatoes, 1.5 kg\nRed lentils, 300 g\nSalmon fillets, 2\nSpinach, 250 g\nStock, 1.2 L\nTortillas, 8\nWhole chicken, 1\n\nCheck there is enough:\nChilli powder\nCumin\nGarlic\nOlive oil\nSalt\nThyme",
+        "shareTextTicked": null
+      }
+    },
+    {
+      "part": "list",
+      "name": "ticked",
+      "today": "2026-12-14",
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Red lentils",
+            "place": "cupboard",
+            "amount": 300,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 100,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Olive oil",
+            "place": "cupboard",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Stock",
+            "place": "cupboard",
+            "amount": 2,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Parmesan",
+            "place": "fridge",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Salt",
+            "place": "cupboard",
+            "amount": 500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "potatoes",
+            "place": "cupboard",
+            "amount": 1500,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Peppers",
+            "place": "fridge",
+            "amount": 1,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k11",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 200,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k12",
+          "createdAt": 1765700000000,
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 0.25,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        }
+      ],
+      "ticks": {
+        "v": 1,
+        "planAt": 1765800000000,
+        "lines": {
+          "onion|item": {
+            "item": "k1",
+            "added": 1,
+            "unit": "item"
+          },
+          "salmon fillets|item": {
+            "item": "new1",
+            "added": 2,
+            "unit": "item"
+          },
+          "thyme|spoon": {
+            "item": "new2"
+          }
+        },
+        "pending": [
+          {
+            "id": "p1",
+            "item": "new1",
+            "take": false,
+            "name": "Salmon fillets",
+            "place": "fridge",
+            "added": 2,
+            "unit": "item"
+          },
+          {
+            "id": "p2",
+            "item": "k3",
+            "take": false,
+            "name": "Spinach",
+            "place": "fridge",
+            "added": 50,
+            "unit": "g"
+          },
+          {
+            "id": "p3",
+            "item": "k7",
+            "take": true,
+            "name": "Milk",
+            "place": "fridge",
+            "added": 1000,
+            "unit": "ml"
+          },
+          {
+            "id": "p4",
+            "item": "k6",
+            "take": true,
+            "name": "Parmesan",
+            "place": "fridge"
+          }
+        ]
+      },
+      "withPending": [
+        {
+          "id": "k1",
+          "item": {
+            "v": 1,
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k2",
+          "item": {
+            "v": 1,
+            "name": "Red lentils",
+            "place": "cupboard",
+            "amount": 300.0,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k3",
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 150.0,
+            "unit": "g",
+            "at": 1797413400000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k4",
+          "item": {
+            "v": 1,
+            "name": "Olive oil",
+            "place": "cupboard",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k5",
+          "item": {
+            "v": 1,
+            "name": "Stock",
+            "place": "cupboard",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k8",
+          "item": {
+            "v": 1,
+            "name": "Salt",
+            "place": "cupboard",
+            "amount": 500.0,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k9",
+          "item": {
+            "v": 1,
+            "name": "potatoes",
+            "place": "cupboard",
+            "amount": 1500.0,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k10",
+          "item": {
+            "v": 1,
+            "name": "Peppers",
+            "place": "fridge",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k11",
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 200.0,
+            "unit": "g",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "k12",
+          "item": {
+            "v": 1,
+            "name": "Lemon",
+            "place": "fridge",
+            "amount": 0.25,
+            "unit": "item",
+            "at": 1765700000000,
+            "via": "person"
+          }
+        },
+        {
+          "id": "new1",
+          "item": {
+            "v": 1,
+            "name": "Salmon fillets",
+            "place": "fridge",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1797413400000,
+            "via": "person"
+          }
+        }
+      ],
+      "beforeTicks": [
+        {
+          "v": 1,
+          "name": "Red lentils",
+          "place": "cupboard",
+          "amount": 300.0,
+          "unit": "g",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Spinach",
+          "place": "fridge",
+          "amount": 150.0,
+          "unit": "g",
+          "at": 1797413400000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Olive oil",
+          "place": "cupboard",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Stock",
+          "place": "cupboard",
+          "amount": 2.0,
+          "unit": "item",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Salt",
+          "place": "cupboard",
+          "amount": 500.0,
+          "unit": "g",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "potatoes",
+          "place": "cupboard",
+          "amount": 1500.0,
+          "unit": "g",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Peppers",
+          "place": "fridge",
+          "amount": 1.0,
+          "unit": "item",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Lemon",
+          "place": "fridge",
+          "amount": 200.0,
+          "unit": "g",
+          "at": 1765700000000,
+          "via": "person"
+        },
+        {
+          "v": 1,
+          "name": "Lemon",
+          "place": "fridge",
+          "amount": 0.25,
+          "unit": "item",
+          "at": 1765700000000,
+          "via": "person"
+        }
+      ],
+      "list": {
+        "buy": [
+          {
+            "name": "Arborio rice",
+            "measure": "g",
+            "need": 999.2,
+            "have": 0.0,
+            "held": null,
+            "price": 1.8,
+            "key": "arborio rice|g",
+            "toBuy": 999.2,
+            "tickAmount": 999.2,
+            "buyWords": "1,000 g",
+            "needWords": "1,000 g",
+            "haveWords": "0 g",
+            "shareWords": "Arborio rice, 1,000 g"
+          },
+          {
+            "name": "beef mince",
+            "measure": "g",
+            "need": 500.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "beef mince|g",
+            "toBuy": 500.0,
+            "tickAmount": 500.0,
+            "buyWords": "500 g",
+            "needWords": "500 g",
+            "haveWords": "0 g",
+            "shareWords": "beef mince, 500 g"
+          },
+          {
+            "name": "Lemon",
+            "measure": "item",
+            "need": 0.5,
+            "have": 0.25,
+            "held": null,
+            "price": null,
+            "key": "lemon|item",
+            "toBuy": 0.25,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "0.5",
+            "haveWords": "0.5",
+            "shareWords": "Lemon, 1"
+          },
+          {
+            "name": "Milk",
+            "measure": "ml",
+            "need": 300.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "milk|ml",
+            "toBuy": 300.0,
+            "tickAmount": 300.0,
+            "buyWords": "300 ml",
+            "needWords": "300 ml",
+            "haveWords": "0 ml",
+            "shareWords": "Milk, 300 ml"
+          },
+          {
+            "name": "Onion",
+            "measure": "item",
+            "need": 1.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "onion|item",
+            "toBuy": 1.5,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "1.5",
+            "haveWords": "0",
+            "shareWords": "Onion, 2"
+          },
+          {
+            "name": "Parmesan",
+            "measure": "g",
+            "need": 40.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "parmesan|g",
+            "toBuy": 40.0,
+            "tickAmount": 40.0,
+            "buyWords": "40 g",
+            "needWords": "40 g",
+            "haveWords": "0 g",
+            "shareWords": "Parmesan, 40 g"
+          },
+          {
+            "name": "Peppers",
+            "measure": "item",
+            "need": 2.5,
+            "have": 1.0,
+            "held": null,
+            "price": null,
+            "key": "peppers|item",
+            "toBuy": 1.5,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2.5",
+            "haveWords": "1",
+            "shareWords": "Peppers, 2"
+          },
+          {
+            "name": "Salmon fillets",
+            "measure": "item",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": 4.5,
+            "key": "salmon fillets|item",
+            "toBuy": 2.0,
+            "tickAmount": 2.0,
+            "buyWords": "2",
+            "needWords": "2",
+            "haveWords": "0",
+            "shareWords": "Salmon fillets, 2"
+          },
+          {
+            "name": "Spinach",
+            "measure": "g",
+            "need": 250.0,
+            "have": 150.0,
+            "held": null,
+            "price": null,
+            "key": "spinach|g",
+            "toBuy": 100.0,
+            "tickAmount": 100.0,
+            "buyWords": "100 g",
+            "needWords": "250 g",
+            "haveWords": "150 g",
+            "shareWords": "Spinach, 100 g"
+          },
+          {
+            "name": "Tortillas",
+            "measure": "item",
+            "need": 8.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "tortillas|item",
+            "toBuy": 8.0,
+            "tickAmount": 8.0,
+            "buyWords": "8",
+            "needWords": "8",
+            "haveWords": "0",
+            "shareWords": "Tortillas, 8"
+          },
+          {
+            "name": "Whole chicken",
+            "measure": "item",
+            "need": 1.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "whole chicken|item",
+            "toBuy": 1.0,
+            "tickAmount": 1.0,
+            "buyWords": "1",
+            "needWords": "1",
+            "haveWords": "0",
+            "shareWords": "Whole chicken, 1"
+          }
+        ],
+        "check": [
+          {
+            "name": "Chilli powder",
+            "measure": "spoon",
+            "need": 2.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "chilli powder|spoon",
+            "toBuy": 2.0,
+            "tickAmount": null,
+            "buyWords": "2 tsp",
+            "needWords": "2 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Chilli powder, 2 tsp"
+          },
+          {
+            "name": "Cumin",
+            "measure": "spoon",
+            "need": 3.0,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "cumin|spoon",
+            "toBuy": 3.0,
+            "tickAmount": null,
+            "buyWords": "1 tbsp",
+            "needWords": "1 tbsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Cumin, 1 tbsp"
+          },
+          {
+            "name": "Garlic",
+            "measure": "spoon",
+            "need": 4.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "garlic|spoon",
+            "toBuy": 4.5,
+            "tickAmount": null,
+            "buyWords": "4.5 tsp",
+            "needWords": "4.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Garlic, 4.5 tsp"
+          },
+          {
+            "name": "Stock",
+            "measure": "ml",
+            "need": 1200.0,
+            "have": 0.0,
+            "held": "2",
+            "price": null,
+            "key": "stock|ml",
+            "toBuy": 1200.0,
+            "tickAmount": 1200.0,
+            "buyWords": "1.2 L",
+            "needWords": "1.2 L",
+            "haveWords": "0 ml",
+            "shareWords": "Stock, 1.2 L"
+          },
+          {
+            "name": "Thyme",
+            "measure": "spoon",
+            "need": 0.5,
+            "have": 0.0,
+            "held": null,
+            "price": null,
+            "key": "thyme|spoon",
+            "toBuy": 0.5,
+            "tickAmount": null,
+            "buyWords": "0.5 tsp",
+            "needWords": "0.5 tsp",
+            "haveWords": "0 tsp",
+            "shareWords": "Thyme, 0.5 tsp"
+          }
+        ],
+        "covered": 4,
+        "from": "2026-12-14",
+        "to": "2026-12-20",
+        "currency": "GBP",
+        "estimatedCost": 6.3,
+        "shareText": "Shopping for meals from 14 Dec\n\nArborio rice, 1,000 g\nbeef mince, 500 g\nLemon, 1\nMilk, 300 ml\nOnion, 2\nParmesan, 40 g\nPeppers, 2\nSalmon fillets, 2\nSpinach, 100 g\nTortillas, 8\nWhole chicken, 1\n\nCheck there is enough:\nChilli powder\nCumin\nGarlic\nStock\nThyme",
+        "shareTextTicked": "Shopping for meals from 14 Dec\n\nArborio rice, 1,000 g\nbeef mince, 500 g\nLemon, 1\nMilk, 300 ml\nParmesan, 40 g\nPeppers, 2\nSpinach, 100 g\nTortillas, 8\nWhole chicken, 1\n\nCheck there is enough:\nChilli powder\nCumin\nGarlic\nStock"
+      }
+    },
+    {
+      "part": "amount",
+      "value": 0,
+      "measure": "g",
+      "words": "0 g"
+    },
+    {
+      "part": "amount",
+      "value": 0.2,
+      "measure": "g",
+      "words": "1 g"
+    },
+    {
+      "part": "amount",
+      "value": 999.2,
+      "measure": "g",
+      "words": "1,000 g"
+    },
+    {
+      "part": "amount",
+      "value": 999,
+      "measure": "g",
+      "words": "999 g"
+    },
+    {
+      "part": "amount",
+      "value": 1000,
+      "measure": "g",
+      "words": "1 kg"
+    },
+    {
+      "part": "amount",
+      "value": 1234.5,
+      "measure": "g",
+      "words": "1.23 kg"
+    },
+    {
+      "part": "amount",
+      "value": 12500,
+      "measure": "g",
+      "words": "12.5 kg"
+    },
+    {
+      "part": "amount",
+      "value": 250,
+      "measure": "ml",
+      "words": "250 ml"
+    },
+    {
+      "part": "amount",
+      "value": 1500,
+      "measure": "ml",
+      "words": "1.5 L"
+    },
+    {
+      "part": "amount",
+      "value": 1005,
+      "measure": "ml",
+      "words": "1 L"
+    },
+    {
+      "part": "amount",
+      "value": 0.2,
+      "measure": "item",
+      "words": "0.5"
+    },
+    {
+      "part": "amount",
+      "value": 0.5,
+      "measure": "item",
+      "words": "0.5"
+    },
+    {
+      "part": "amount",
+      "value": 1.25,
+      "measure": "item",
+      "words": "1.5"
+    },
+    {
+      "part": "amount",
+      "value": 3,
+      "measure": "item",
+      "words": "3"
+    },
+    {
+      "part": "amount",
+      "value": 1,
+      "measure": "spoon",
+      "words": "1 tsp"
+    },
+    {
+      "part": "amount",
+      "value": 1.5,
+      "measure": "spoon",
+      "words": "1.5 tsp"
+    },
+    {
+      "part": "amount",
+      "value": 2.25,
+      "measure": "spoon",
+      "words": "2.3 tsp"
+    },
+    {
+      "part": "amount",
+      "value": 3,
+      "measure": "spoon",
+      "words": "1 tbsp"
+    },
+    {
+      "part": "amount",
+      "value": 4.5,
+      "measure": "spoon",
+      "words": "4.5 tsp"
+    },
+    {
+      "part": "amount",
+      "value": 6,
+      "measure": "spoon",
+      "words": "2 tbsp"
+    },
+    {
+      "part": "tick",
+      "name": "into-same-unit",
+      "line": "onion",
+      "amount": 2.0,
+      "unit": "item",
+      "id": "k1",
+      "creates": false,
+      "entry": {
+        "v": 1,
+        "name": "Onion",
+        "place": "cupboard",
+        "amount": 3.0,
+        "unit": "item",
+        "at": 1797413400000,
+        "via": "person"
+      },
+      "tick": {
+        "item": "k1",
+        "added": 2.0,
+        "unit": "item"
+      }
+    },
+    {
+      "part": "tick",
+      "name": "new-other-unit",
+      "line": "Lemon",
+      "amount": 300.0,
+      "unit": "ml",
+      "id": "newId",
+      "creates": true,
+      "entry": {
+        "v": 1,
+        "name": "Lemon",
+        "place": "fridge",
+        "amount": 300.0,
+        "unit": "ml",
+        "at": 1797413400000,
+        "via": "person"
+      },
+      "tick": {
+        "item": "newId",
+        "added": 300.0,
+        "unit": "ml"
+      }
+    },
+    {
+      "part": "tick",
+      "name": "unmeasured-new",
+      "line": "Thyme",
+      "amount": null,
+      "unit": null,
+      "id": "newId",
+      "creates": true,
+      "entry": {
+        "v": 1,
+        "name": "Thyme",
+        "place": "cupboard",
+        "at": 1797413400000,
+        "via": "person"
+      },
+      "tick": {
+        "item": "newId"
+      }
+    },
+    {
+      "part": "tick",
+      "name": "place-of-same-name",
+      "line": "MILK",
+      "amount": null,
+      "unit": null,
+      "id": "newId",
+      "creates": true,
+      "entry": {
+        "v": 1,
+        "name": "MILK",
+        "place": "fridge",
+        "at": 1797413400000,
+        "via": "person"
+      },
+      "tick": {
+        "item": "newId"
+      }
+    },
+    {
+      "part": "tick",
+      "name": "over-the-cap",
+      "line": "Potatoes",
+      "amount": 99000.0,
+      "unit": "g",
+      "id": "newId",
+      "creates": true,
+      "entry": {
+        "v": 1,
+        "name": "Potatoes",
+        "place": "cupboard",
+        "amount": 99000.0,
+        "unit": "g",
+        "at": 1797413400000,
+        "via": "person"
+      },
+      "tick": {
+        "item": "newId",
+        "added": 99000.0,
+        "unit": "g"
+      }
+    },
+    {
+      "part": "tick",
+      "name": "first-of-two",
+      "line": "lemon",
+      "amount": 0.5,
+      "unit": "item",
+      "id": "k12",
+      "creates": false,
+      "entry": {
+        "v": 1,
+        "name": "Lemon",
+        "place": "fridge",
+        "amount": 0.75,
+        "unit": "item",
+        "at": 1797413400000,
+        "via": "person"
+      },
+      "tick": {
+        "item": "k12",
+        "added": 0.5,
+        "unit": "item"
+      }
+    },
+    {
+      "part": "untick",
+      "name": "takes-off",
+      "item": "k2",
+      "tick": {
+        "item": "k2",
+        "added": 100,
+        "unit": "g"
+      },
+      "left": {
+        "v": 1,
+        "name": "Red lentils",
+        "place": "cupboard",
+        "amount": 200.0,
+        "unit": "g",
+        "at": 1765700000000,
+        "via": "person"
+      },
+      "unchanged": false
+    },
+    {
+      "part": "untick",
+      "name": "takes-all",
+      "item": "k1",
+      "tick": {
+        "item": "k1",
+        "added": 1,
+        "unit": "item"
+      },
+      "left": null,
+      "unchanged": false
+    },
+    {
+      "part": "untick",
+      "name": "unit-changed",
+      "item": "k3",
+      "tick": {
+        "item": "k3",
+        "added": 1,
+        "unit": "item"
+      },
+      "left": {
+        "v": 1,
+        "name": "Spinach",
+        "place": "fridge",
+        "amount": 100.0,
+        "unit": "g",
+        "at": 1765700000000,
+        "via": "person"
+      },
+      "unchanged": true
+    },
+    {
+      "part": "untick",
+      "name": "unmeasured",
+      "item": "k4",
+      "tick": {
+        "item": "k4"
+      },
+      "left": null,
+      "unchanged": false
+    },
+    {
+      "part": "untick",
+      "name": "more-than-held",
+      "item": "k10",
+      "tick": {
+        "item": "k10",
+        "added": 2,
+        "unit": "item"
+      },
+      "left": null,
+      "unchanged": false
+    },
+    {
+      "part": "receipt",
+      "name": "one-total",
+      "lines": [
+        "MILK 1.20",
+        "BREAD 1.45",
+        "TOTAL 2.65",
+        "CARD 2.65"
+      ],
+      "choices": [
+        2.65
+      ],
+      "proposed": 2.65
+    },
+    {
+      "part": "receipt",
+      "name": "total-next-line",
+      "lines": [
+        "Bananas 0.95",
+        "TOTAL",
+        "£0.95",
+        "VISA"
+      ],
+      "choices": [
+        0.95
+      ],
+      "proposed": 0.95
+    },
+    {
+      "part": "receipt",
+      "name": "subtotal-and-savings",
+      "lines": [
+        "SUBTOTAL 30.00",
+        "Savings 2.50",
+        "Total to pay £27.50"
+      ],
+      "choices": [
+        27.5
+      ],
+      "proposed": 27.5
+    },
+    {
+      "part": "receipt",
+      "name": "two-totals",
+      "lines": [
+        "TOTAL 12.40",
+        "Balance due 10.40"
+      ],
+      "choices": [
+        12.4,
+        10.4
+      ],
+      "proposed": null
+    },
+    {
+      "part": "receipt",
+      "name": "same-twice",
+      "lines": [
+        "Total 8.99",
+        "Amount paid 8,99"
+      ],
+      "choices": [
+        8.99
+      ],
+      "proposed": 8.99
+    },
+    {
+      "part": "receipt",
+      "name": "vat-line",
+      "lines": [
+        "VAT total 1.20",
+        "Grand total 7.20"
+      ],
+      "choices": [
+        7.2
+      ],
+      "proposed": 7.2
+    },
+    {
+      "part": "receipt",
+      "name": "none",
+      "lines": [
+        "Thank you for shopping",
+        "Change 0.00"
+      ],
+      "choices": [],
+      "proposed": null
+    },
+    {
+      "part": "receipt",
+      "name": "out-of-bounds",
+      "lines": [
+        "TOTAL 123456.00",
+        "Total 0.00"
+      ],
+      "choices": [],
+      "proposed": null
+    },
+    {
+      "part": "receipt",
+      "name": "digits-glued",
+      "lines": [
+        "total 1234.567",
+        "TOTAL DUE 45.10"
+      ],
+      "choices": [
+        45.1
+      ],
+      "proposed": 45.1
+    },
+    {
+      "part": "receipt",
+      "name": "currency-sign",
+      "lines": [
+        "Grand Total €19,05"
+      ],
+      "choices": [
+        19.05
+      ],
+      "proposed": 19.05
+    }
+  ]
+}
