@@ -90,6 +90,8 @@ struct HabitScreen: View {
 
         lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, Space.xxl)
 
+        HabitPatterns(habitID: habit.id)
+
         VStack(alignment: .leading, spacing: 0) {
             LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
             LinkRow("Patterns") { navigator.open(.patterns(habitID: habit.id)) }

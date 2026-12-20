@@ -8,6 +8,10 @@ public struct Description: Hashable, Sendable {
         case busiestWeekday(Int)
         case busiestHour(Int)
         case triggerShare(String)
+        /// The habit's average a day on days with a training session done, and on days without.
+        case sessionDays
+        /// The same on days with an hour or more of the calendar busy from 17:00, and on other days.
+        case busyEvenings
     }
 
     public static let label = "Description, not a finding"
@@ -23,6 +27,9 @@ public struct Description: Hashable, Sendable {
     public let sliceEntries: Int
     public let entries: Int
     public let text: String
+
+    /// Busy minutes from 17:00 that make a busy evening.
+    public static let busyEveningMinutes = 60
 
     static let weekdays = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"]
 }
@@ -75,5 +82,63 @@ extension JournalDays {
                 .compactMap { $0 }
         }
         return out
+    }
+}
+
+extension InsightsInput {
+    /// The whole catalogue for one habit: what an entry alone answers, then the days with and without a session or
+    /// a busy evening. A source not connected adds nothing.
+    public func descriptions(_ habit: String) -> [Description] {
+        guard journal.hasDescriptionFloor(habit, today: today) else { return [] }
+        let base = journal.descriptions(habit, today: today)
+        let sessionDays = Set(sessions.filter { $0.state != .skipped }.map(\.day))
+        var out = base
+        if let made = journal.split(habit, today: today, kind: .sessionDays, on: sessionDays.contains, words: { with, without in
+            "On days with a session: \(with) a day. Without one: \(without) a day. Last 90 days."
+        }) { out.append(made) }
+        if let calendar {
+            let busy = Set(calendar.filter { $0.eveningBusyMinutes >= Description.busyEveningMinutes }.map(\.day))
+            let known = Set(calendar.map(\.day))
+            if let made = journal.split(habit, today: today, kind: .busyEvenings, on: busy.contains, among: known.contains,
+                                        words: { with, without in
+                "On days with an hour or more booked after 17:00: \(with) a day. Other days: \(without) a day."
+            }) { out.append(made) }
+        }
+        return out
+    }
+}
+
+extension JournalDays {
+    func hasDescriptionFloor(_ habit: String, today: DayKey) -> Bool {
+        let from = today.adding(days: 1 - Description.lookbackDays)
+        let days = Set(uses.filter { $0.habitID == habit && $0.measure > 0 }.map { dayModel.day(containing: $0.at) })
+        return days.filter { $0 >= from && $0 <= today }.count >= Description.minimumDays
+    }
+
+    /// The habit's average a day on the days `on` picks against the rest, over the lookback days since the habit
+    /// began and `among` knows; nil unless each side has the slice floor of days.
+    func split(
+        _ habit: String, today: DayKey, kind: Description.Kind, on: (DayKey) -> Bool,
+        among: (DayKey) -> Bool = { _ in true }, words: (String, String) -> String
+    ) -> Description? {
+        guard let start = startDay(of: habit) else { return nil }
+        let from = max(start, today.adding(days: 1 - Description.lookbackDays))
+        guard from <= today else { return nil }
+        var with: [Double] = []
+        var without: [Double] = []
+        var day = from
+        while day <= today {
+            if among(day) {
+                let total = total(habit, from: day, through: day)
+                if on(day) { with.append(total) } else { without.append(total) }
+            }
+            day = day.adding(days: 1)
+        }
+        let floor = Description.minimumSliceEntries
+        guard with.count >= floor, without.count >= floor else { return nil }
+        let a: Double = with.reduce(0, +) / Double(with.count)
+        let b: Double = without.reduce(0, +) / Double(without.count)
+        let text = words(Comparison.number(a), Comparison.number(b))
+        return Description(habitID: habit, kind: kind, sliceEntries: with.count, entries: with.count + without.count, text: text)
     }
 }

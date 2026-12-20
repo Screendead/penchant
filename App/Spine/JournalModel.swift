@@ -101,6 +101,10 @@ struct Flash: Equatable {
     @ObservationIgnored private var offerTask: Task<Void, Never>?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
+    /// When this journal's insights report last ran (`PatternsModel.runReport`).
+    @ObservationIgnored let reportUpkeep = ReportUpkeep()
+    /// This person's patterns, which the Needs and the strip read. Set when Today appears (`patternsUpkeep`).
+    @ObservationIgnored weak var patterns: PatternsModel?
     /// The urge each live `urge.log` token made, so its Undo can drop the urge's "Still there?".
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]
     @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
@@ -410,6 +414,7 @@ struct Flash: Equatable {
             },
             account: account)
         FoodNeeds.fill(&input, self)
+        input.models = modelOutputs
         return Needs.needs(input, state: needState, now: clock(), dayModel: days)
     }
 
