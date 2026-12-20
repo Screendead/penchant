@@ -239,21 +239,19 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20 (page https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, fifteen calls, superseding the ten-call
-page https://claude.ai/artifact/496qk88AK9DGRhWatd2vRH, which had no answers; answers in its `answers` collection).**
-New on it, about patterns: `falls-rises-1` (shown untested now, recommended and default); `not-clear-1` (name the
-closest pair and the check it failed, recommended; default: no lines); `screen-calendar-1` (Screen Time compared from
-90 days, recommended; default: later); `made-up-people-1` (a Swift generator checked against the Dart one,
-recommended and default); `model-gate-1` (the rest of patterns ships without the model, recommended and default).
-Carried over: `switch-install-3` (new app on his iPhone and Watch now,
-recommended); `intake-import-1` (copy his intake answers into `appState` once, recommended); `second-phone-1`
-(current `master` Ad Hoc on the second person's iPhone, recommended); `ladder-chart-1` (the dietitian's chart,
-recommended; until then no step acts); `typed-dinner-1` (the coach fills a typed dinner's recipe, recommended);
-`ladder-offline-1` (lowering a step offline acts at once, recommended); `milk-form-1` (carry a dish's confirmed form
-into hand-picked dinners, recommended); `saved-in-picker-1` (saved foods join the picker after the old app retires,
-recommended); `delete-proof-1` (a throwaway account deleted once on his phone after install, recommended; default:
-test servers only); `create-words-1` (Create account says "Couldn't create that account. If you already have one,
-sign in.", recommended; default: keep the current line). Until he answers, the rebuild stays on the Simulator.
+Nothing open.
+
+**Answered on the fifteen-call page** (https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, 2026-12-20, answers in its
+`answers` collection): `switch-install-3`, **install it now** (the new app over the old on his iPhone and Watch);
+`intake-import-1`, **copy them once** (first launch copies his intake answers into `appState`, then never reads the
+old file); `second-phone-1`, **update it** (current `master` Ad Hoc); `ladder-chart-1`, **a published UK chart**
+(not the dietitian's: one widely used published UK chart, copied word for word, checked by Jack before it acts);
+`typed-dinner-1`, **Coach fills the recipe**; `ladder-offline-1`, **act on it at once**; `milk-form-1`, **carry the
+form over**; `saved-in-picker-1`, **after the old app retires**; `delete-proof-1`, **hold it back** (Delete account
+stays out of his phone's build until a throwaway-account test runs on it); `create-words-1`, **point to sign-in**
+("Couldn't create that account. If you already have one, sign in."); `falls-rises-1`, **shown untested**;
+`not-clear-1`, **closest pair and why**; `screen-calendar-1`, **Screen Time from 90 days**; `made-up-people-1`,
+**rewrite it for the new app**; `model-gate-1`, **ship the rest**.
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
