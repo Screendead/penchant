@@ -110,7 +110,7 @@ struct LiveBackend: Backend {
 struct LiveSource: JournalSource {
     let store: FirestoreStore
     let sealer: Sealer
-    /// For backups only: a file carries the key wrapped, and is opened again with it before it is offered.
+    /// For backups, whose file carries the key wrapped, and for opening the household's key.
     let journalKey: JournalKey
     let firestore: Firestore
     let directory: FirestoreKeyDirectory
@@ -138,6 +138,19 @@ struct LiveSource: JournalSource {
     }
 
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { mapped(store.dayNotes()) { Self.snapshot($0) } }
+
+    func household(sinceWeek: String) -> AsyncStream<HouseholdView>? {
+        store.household(journalKey: journalKey, sinceWeek: sinceWeek)
+    }
+
+    func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool {
+        do {
+            try await store.putHouseholdSummary(summary, in: opened, exists: exists)
+            return true
+        } catch {
+            return false
+        }
+    }
 
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? {
         LiveConsentStore(

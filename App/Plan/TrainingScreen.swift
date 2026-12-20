@@ -276,6 +276,7 @@ struct PlanDayRow: View {
         .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(today ? "plan.today" : "plan.\(day.text)")
     }
 }
 

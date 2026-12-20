@@ -12,7 +12,7 @@ extension LiveSource {
 }
 
 /// Backups from the server's copy: every owned collection the old app saves, plus this app's under `more`. A
-/// household's shelves are not read yet, so a member's file holds only their own documents; a file the old app made
+/// household's shelves are not carried yet, so a member's file holds only their own documents; a file the old app made
 /// restores them.
 struct LiveBackups: BackupSource, @unchecked Sendable {
     let uid: String
