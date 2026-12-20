@@ -11,9 +11,10 @@ extension LiveSource {
     }
 }
 
-/// Backups from the server's copy: every owned collection the old app saves, plus this app's under `more`. A
-/// household's shelves are not carried yet, so a member's file holds only their own documents; a file the old app made
-/// restores them.
+/// Backups from the server's copy: every owned collection the old app saves, plus this app's under `more`, and the
+/// household as the old app's backup carries it (`FirestoreStore.householdBackups`), so the file opens in either app.
+/// A restore lands the household's kitchen, plans and children in the account's own collections and its batches in
+/// the coach state's foods, and never writes under `households/`.
 struct LiveBackups: BackupSource, @unchecked Sendable {
     let uid: String
     let store: FirestoreStore
@@ -47,12 +48,20 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                 return .failure(.offline)
             }
         }
+        let households: [HouseholdBackup]
+        do {
+            households = try await store.householdBackups(journalKey: journalKey)
+        } catch {
+            return .failure(.offline)
+        }
         let (collections, more) = BackupFile.split(all)
         let now = Date()
         let file = BackupFile.write(
-            uid: uid, journalKey: journalKey, wrapped: record.wrapped, collections: collections, more: more,
-            createdAtMs: Int64(now.timeIntervalSince1970 * 1000))
-        guard (try? BackupFile.open(file, recoveryKey: recoveryKey)) != nil else { return .failure(.failed) }
+            uid: uid, journalKey: journalKey, wrapped: record.wrapped, collections: collections, households: households,
+            more: more, createdAtMs: Int64(now.timeIntervalSince1970 * 1000))
+        guard let reopened = try? BackupFile.open(file, recoveryKey: recoveryKey),
+            reopened.households.map(\.documentCount) == households.map(\.documentCount)
+        else { return .failure(.failed) }
         let day = now.formatted(.iso8601.year().month().day())
         return .success(
             BackupDraft(

@@ -89,22 +89,73 @@ public enum HouseholdResolve {
     public static func resolve(_ records: [HouseholdRecord], uid: String, journalKey: JournalKey, wrap: (String) async throws -> Data?)
         async rethrows -> HouseholdStanding
     {
-        guard var target = records.first else { return .none }
+        guard let (target, _) = targets(records, journalKey: journalKey) else { return .none }
+        return try await open(target, uid: uid, journalKey: journalKey, wrap: wrap).standing
+    }
+
+    /// `ServiceAccountHouseholds.stored`'s households: the resolved one, then while a move is unfinished the one it
+    /// moved from, each with this member's wrap. Empty unless the resolved one opens; the one moved from is left out
+    /// when it does not.
+    public static func backedUp(_ records: [HouseholdRecord], uid: String, journalKey: JournalKey, wrap: (String) async throws -> Data?)
+        async rethrows -> [(opened: HouseholdOpened, wrapped: Data)]
+    {
+        guard let (target, from) = targets(records, journalKey: journalKey) else { return [] }
+        let fresh = try await open(target, uid: uid, journalKey: journalKey, wrap: wrap)
+        guard case .open(let opened) = fresh.standing, let wrapped = fresh.wrapped else { return [] }
+        var out = [(opened, wrapped)]
+        if let from {
+            let old = try await open(from, uid: uid, journalKey: journalKey, wrap: wrap)
+            if case .open(let o) = old.standing, let w = old.wrapped { out.append((o, w)) }
+        }
+        return out
+    }
+
+    /// The household a move went to when this account's journal key names one, with the one it moved from; else the
+    /// newest.
+    static func targets(_ records: [HouseholdRecord], journalKey: JournalKey) -> (target: HouseholdRecord, from: HouseholdRecord?)? {
+        guard var target = records.first else { return nil }
         for r in records.dropFirst() where (r.createdAtMs ?? .max) > (target.createdAtMs ?? .max) { target = r }
         for a in records {
             let moved = HouseholdIDs.moved(journalKey: journalKey, oldHid: a.hid)
-            if let b = records.first(where: { $0.hid == moved }) {
-                target = b
-                break
-            }
+            if let b = records.first(where: { $0.hid == moved }) { return (b, a) }
         }
-        guard let wrapped = try await wrap(target.hid) else { return .locked(hid: target.hid, reason: "no_wrap") }
-        guard let key = try? HouseholdKey.unwrap(wrapped, journalKey: journalKey, hid: target.hid, uid: uid) else {
-            return .locked(hid: target.hid, reason: "wrap_wont_open")
-        }
-        guard key.keyID == target.keyID else { return .locked(hid: target.hid, reason: "key_mismatch") }
-        return .open(HouseholdOpened(record: target, key: key))
+        return (target, nil)
     }
+
+    static func open(_ target: HouseholdRecord, uid: String, journalKey: JournalKey, wrap: (String) async throws -> Data?)
+        async rethrows -> (standing: HouseholdStanding, wrapped: Data?)
+    {
+        guard let wrapped = try await wrap(target.hid) else { return (.locked(hid: target.hid, reason: "no_wrap"), nil) }
+        guard let key = try? HouseholdKey.unwrap(wrapped, journalKey: journalKey, hid: target.hid, uid: uid) else {
+            return (.locked(hid: target.hid, reason: "wrap_wont_open"), wrapped)
+        }
+        guard key.keyID == target.keyID else { return (.locked(hid: target.hid, reason: "key_mismatch"), wrapped) }
+        return (.open(HouseholdOpened(record: target, key: key)), wrapped)
+    }
+}
+
+extension HouseholdBackup {
+    /// `ServiceAccountHouseholds.stored`: every shelf in `HouseholdShelf` order, empty ones included, each document as
+    /// `SealedRecord` reads it (none without an int `rev` and a bytes `sealed`) and writes it back: `rev`, `sealed`,
+    /// then `createdAt` through a Dart `DateTime`, so to the microsecond. Nothing else of a document is carried.
+    public static func stored(
+        _ opened: HouseholdOpened, wrapped: Data, summary: Data?, shelves: [HouseholdShelfName: [StoredDocument]]
+    ) -> HouseholdBackup {
+        HouseholdBackup(
+            hid: opened.hid, keyID: opened.record.keyID, wrapped: wrapped, summary: summary,
+            shelves: HouseholdShelfName.allCases.map { shelf in
+                (shelf.rawValue, (shelves[shelf] ?? []).compactMap { d -> StoredDocument? in
+                    guard case .int(let rev)? = d["rev"], case .bytes(let sealed)? = d["sealed"] else { return nil }
+                    var data: StoredFields = [("rev", .int(rev)), ("sealed", .bytes(sealed))]
+                    if case .timestamp(let s, let n)? = d["createdAt"] {
+                        data.append(("createdAt", .timestamp(seconds: s, nanoseconds: n / 1000 * 1000)))
+                    }
+                    return StoredDocument(id: d.id, data: data)
+                })
+            })
+    }
+
+    public var documentCount: Int { shelves.reduce(0) { $0 + $1.documents.count } }
 }
 
 /// The household as this member's phone sees it: where they stand, every member's summary, the food settings and the

@@ -227,5 +227,23 @@ struct HouseholdEmulatorTests {
         #expect(reread.targets?.targets.proteinAimLowG == 95)
         #expect(reread.rest == JSONObject(["level": .int(1)]))
         #expect(reread.sameAs(next))
+
+        // A backup holds the household as the frozen app's does: every shelf as stored, the member's own summary only.
+        let backups = try await store.householdBackups(journalKey: myKey)
+        #expect(backups.count == 1)
+        let backup = try #require(backups.first)
+        #expect(backup.hid == hid && backup.keyID == key.keyID)
+        #expect(try HouseholdKey.unwrap(backup.wrapped, journalKey: myKey, hid: hid, uid: me) == key)
+        #expect(backup.summary == sealedNow)
+        #expect(backup.shelves.map(\.name) == HouseholdShelfName.allCases.map(\.rawValue))
+        for (name, documents) in backup.shelves {
+            let stored = after.filter { $0.key.hasPrefix("households/\(hid)/\(name)/") }
+            #expect(Set(documents.map { "households/\(hid)/\(name)/\($0.id)" }) == Set(stored.keys), "\(name)")
+            for d in documents {
+                let was = try #require(stored["households/\(hid)/\(name)/\(d.id)"])
+                #expect(d.data.map(\.key) == ["rev", "sealed", "createdAt"])
+                for (k, v) in d.data { #expect(was[k] == v, "\(name)/\(d.id).\(k)") }
+            }
+        }
     }
 }
