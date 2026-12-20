@@ -149,6 +149,14 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     on master (#745, #738). Open: the M5 follow-ups PR (partial Trends chart, habit coverage, follow-up answers in
     search, old records opening, mood palette into Kit, the whole-journal cache on writes, Terminal's five-place
     bar); the coach by talk for History; the strip's lines into History and the bedtime line; device runs.
+0j. **M7b, the meal plan and the household** [built 2026-12-20 on `rebuild`, all merged, CI green]: spine #750;
+    shelves on Firestore #756; kitchen with Undo #759; household pages and door #760; shopping and Log a shop #757;
+    children and the milk ladder, the week with "I had this", dinners and dinner time, weight and When you eat, and
+    the spine wiring #765 (replacing #758, #762, #761, #763). Master: rules #751 (deployed), vectors 34 to 37 and 39
+    (#752, #764), the coach server's guide and unknown-key rule #766. Open: week planning by the coach (server S3b
+    and the phone's second wave); undo for shopping, children and dinners (UI-only actions get no token); a lasting
+    "Needs a swap" marker; the coach schema copies behind `rebuild`'s; device runs (the mixed household with a plan,
+    the QR join, the calendar link, the receipt reader, lowering a step offline). The five open M7b calls above.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -200,12 +208,16 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20 (morning page https://claude.ai/artifact/BWnDDZT1Vp92gqNCa5bnMg, replaces the switch page):**
-`switch-install-2`, should the new app replace the old one on his iPhone and Watch now (recommended), after another
-clip, or after the meal plan; `intake-import-1`, copy his existing intake answers from `coachState.intake` into
-`appState` once on first launch (recommended) or ask the six questions again; `second-phone-1`, install the current
-`master` Ad Hoc build on the second person's iPhone (it carries the Delete my account change #716; recommended) or
-leave it. Until he answers, the rebuild stays on the Simulator.
+**Open, 2026-12-20 (page https://claude.ai/artifact/BWnDDZT1Vp92gqNCa5bnMg superseded by
+https://claude.ai/artifact/Pww8C37vXpn3TiaYMaNgUn, eight calls; answers in its `answers` collection):**
+`switch-install-2` (new app on his iPhone and Watch now, recommended); `intake-import-1` (copy his intake answers
+from `coachState.intake` into `appState` once, recommended); `second-phone-1` (current `master` Ad Hoc build on the
+second person's iPhone, recommended); `ladder-chart-1` (which milk-ladder chart: the dietitian's, recommended; until
+then no step acts); `typed-dinner-1` (a typed dinner name: the coach fills the recipe, recommended; until then no
+"Type a name"); `ladder-offline-1` (lowering a step offline in a household acts at once, recommended);
+`milk-form-1` (carry a dish's confirmed milk-free form into hand-picked dinners, recommended); `saved-in-picker-1`
+(saved foods join the picker after the old app retires, recommended). Until he answers, the rebuild stays on the
+Simulator.
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
