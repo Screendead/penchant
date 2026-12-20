@@ -19,15 +19,18 @@ struct StillInYouScreen: View {
     @Environment(\.look) private var look
     @State private var pretend: [PretendDose]
     @State private var pretendTime: Date?
+    private let bedtimeMinute: Int?
 
-    init(pretend: [PretendDose] = []) {
+    /// `bedtimeMinute` stands in for the setting where there is none, as in renders.
+    init(pretend: [PretendDose] = [], bedtimeMinute: Int? = nil) {
         _pretend = State(initialValue: pretend)
+        self.bedtimeMinute = bedtimeMinute
     }
 
     var body: some View {
         let now = journal.clock()
         let bedtime = BodyLoad.nextBedtime(
-            after: now, minute: settings?.number(.bedtime) ?? 23 * 60, timeZone: journal.timeZone)
+            after: now, minute: bedtimeMinute ?? settings?.number(.bedtime) ?? 23 * 60, timeZone: journal.timeZone)
         let real = journal.bodyLoad(bedtime: bedtime)
         let whatIf = pretend.isEmpty ? [] : journal.bodyLoad(bedtime: bedtime, pretend: pretend)
         Page("Habit", back: { navigator.back() }) {
@@ -64,7 +67,7 @@ struct StillInYouScreen: View {
             }
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(journal.servings, id: \.id) { habit in
-                    ChoiceRow("Add a \(habit.name.lowercased())", habitSlot: journal.slot(of: habit.id)) {
+                    ChoiceRow(habit.name, habitSlot: journal.slot(of: habit.id)) {
                         pretend.append(
                             PretendDose(
                                 habitID: habit.id,
@@ -213,7 +216,11 @@ private struct BandView: View {
                 RuleMark(x: .value("Bed", bedtime))
                     .foregroundStyle(look.palette.muted.color)
                     .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
-                    .annotation(position: .top, alignment: .leading, spacing: Space.xxs) {
+                    // Toward the right edge the label ends at its line instead of starting there.
+                    .annotation(
+                        position: .top, alignment: bedtime > now.addingTimeInterval(8 * 3600) ? .trailing : .leading,
+                        spacing: Space.xxs
+                    ) {
                         Text("Bed \(clock(bedtime))").type(chart.axis).foregroundStyle(chart.axisInk)
                     }
             }
@@ -258,11 +265,12 @@ private struct BandView: View {
 }
 
 extension JournalModel {
-    /// A band for each substance some unarchived habit has a strength in, from the last two days' entries; those
+    /// A band for each substance some unarchived habit has a strength in, from the last two days' entries of
+    /// unarchived habits, as the frozen app read them; those
     /// with no strength are counted from today's alone. `pretend` adds What if's servings.
     func bodyLoad(bedtime: Date?, pretend: [PretendDose] = []) -> [BodyLoad.Band] {
         let now = clock()
-        let figureHabits = habits.map(FigureHabit.init(habit:))
+        let figureHabits = habits.filter { !$0.archived }.map(FigureHabit.init(habit:))
         let uses = entries.filter { $0.createdAt.date > now.addingTimeInterval(-48 * 3600) }.map(HabitUse.init(entry:))
         let startOfToday = days.start(of: today)
         let todays = uses.filter { $0.at >= startOfToday }

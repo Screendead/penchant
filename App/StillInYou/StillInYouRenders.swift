@@ -8,6 +8,10 @@ enum StillInYouRenders {
             RenderCase("still-in-you-what-if", seed: .longHistory) { journal in
                 StillInYouScreen(pretend: whatIf(journal))
             },
+            // Bed at 20:45, near the window's right edge, and the whole page down to What if's list.
+            RenderCase("still-in-you-whole", seed: .longHistory, size: CGSize(width: 402, height: 1900)) { journal in
+                StillInYouScreen(pretend: whatIf(journal), bedtimeMinute: 20 * 60 + 45)
+            },
             RenderCase("still-in-you-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
                 StillInYouScreen(pretend: whatIf(journal))
             },
