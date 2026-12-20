@@ -11,15 +11,17 @@ struct EmailSignInScreen: View {
     @State private var password = ""
     @State private var busy = false
     @State private var problem: String?
+    @State private var note: String?
     @FocusState private var focused: Bool
 
     init(back: @escaping () -> Void) { self.init(back: back, page: 0) }
 
-    init(back: @escaping () -> Void, page: Int, email: String = "", problem: String? = nil) {
+    init(back: @escaping () -> Void, page: Int, email: String = "", problem: String? = nil, note: String? = nil) {
         self.back = back
         _page = State(initialValue: page)
         _email = State(initialValue: email)
         _problem = State(initialValue: problem)
+        _note = State(initialValue: note)
     }
 
     private var trimmed: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -61,12 +63,20 @@ struct EmailSignInScreen: View {
                     .focused($focused)
                     .onSubmit { if !password.isEmpty { submit(create: false) } }
                 ProblemLine(text: problem)
+                if let note {
+                    Text(note).type(TypeScale.body, .muted).fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Space.s)
+                }
+                QuietButton("Forgot password") { Task { await forgot() } }
+                    .disabled(busy)
+                    .padding(.top, Space.m)
             }
         }
     }
 
     private func turn(to next: Int) {
         problem = nil
+        note = nil
         page = next
         focused = true
     }
@@ -74,13 +84,29 @@ struct EmailSignInScreen: View {
     private func submit(create: Bool) {
         busy = true
         problem = nil
+        note = nil
         Task {
             let failure =
                 create
                 ? await app.createAccount(email: trimmed, password: password)
                 : await app.signIn(email: trimmed, password: password)
             busy = false
-            problem = failure?.words
+            problem = failure.map(Self.words)
+        }
+    }
+
+    /// Answers the same whether or not an account uses the email.
+    private func forgot() async {
+        problem = nil
+        note = AccountWords.resetSent
+        await app.account?.sendPasswordReset(email: trimmed)
+    }
+
+    /// A wrong password and an email with no account read the same, so the page never tells whether one exists.
+    static func words(_ failure: SignInFailure) -> String {
+        switch failure {
+        case .wrongPassword, .noAccount: "Wrong email or password."
+        default: failure.words
         }
     }
 }

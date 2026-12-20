@@ -9,6 +9,8 @@ import UIKit
         let idToken: String
         let rawNonce: String
         let fullName: PersonNameComponents?
+        /// One use, short-lived: revokes Apple's token when the account is deleted. Never stored or logged.
+        let authorizationCode: String?
     }
 
     enum Outcome {
@@ -63,7 +65,10 @@ extension AppleSignIn: ASAuthorizationControllerDelegate {
         guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
             let data = credential.identityToken, let token = String(data: data, encoding: .utf8)
         else { return finish(.failed) }
-        finish(.signedIn(Credential(idToken: token, rawNonce: rawNonce, fullName: credential.fullName)))
+        let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+        finish(
+            .signedIn(
+                Credential(idToken: token, rawNonce: rawNonce, fullName: credential.fullName, authorizationCode: code)))
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error) {
