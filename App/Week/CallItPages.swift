@@ -90,9 +90,9 @@ struct CallItGuessPage: View {
         if let id = headline?.habitID ?? journal.activeHabits.first?.id, let habit = journal.habit(id) {
             let days = patterns.input(journal).journal
             let made = patterns.calls.first { $0.week == open.text }?.guesses.first { $0.habitID == id }
-            let start = CallIt.start(id, week: open, journal: days)
             let top = max(CallIt.lineTop(id, journal: days, today: journal.today), made?.high ?? 0)
-            let range = CallRange(low: made?.low ?? start.low, high: made?.high ?? start.high, top: top)
+            let range = made.map { CallRange(low: $0.low, high: $0.high, top: top) }
+                ?? CallIt.startRange(id, week: open, journal: days, top: top)
             let mark = CallIt.total(id, week: open.adding(days: -7), journal: days)
             CallItGuess(
                 habit: habit, week: open, initial: range, mark: mark,

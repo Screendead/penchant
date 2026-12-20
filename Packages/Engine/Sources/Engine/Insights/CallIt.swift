@@ -142,6 +142,14 @@ public enum CallIt {
         return (low, max(low, high))
     }
 
+    /// The handles' start on a line to `top`: `start`, or a quarter to a half of the line when the 8 weeks before
+    /// `week` hold nothing.
+    public static func startRange(_ habitID: String, week: DayKey, journal: JournalDays, top: Int) -> CallRange {
+        let start = start(habitID, week: week, journal: journal)
+        if start.high == 0 { return CallRange(low: top / 4, high: top / 2, top: top) }
+        return CallRange(low: start.low, high: start.high, top: top)
+    }
+
     /// Every finished week with a guess for the habit; a week with none is skipped, never a miss.
     public static func score(_ habitID: String, calls: [WeekCalls], journal: JournalDays, today: DayKey) -> CallScore {
         let weeks = calls.compactMap { week -> ScoredCall? in

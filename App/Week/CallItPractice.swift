@@ -45,8 +45,7 @@ struct CallItPractice: View {
         if let shown { return CallRange(low: shown.low, high: shown.high, top: top) }
         let weeks = CallIt.practice(today: today)
         guard weeks.indices.contains(index) else { return CallRange(low: 0, high: 0, top: top) }
-        let start = CallIt.start(habit.id, week: weeks[index], journal: days)
-        return CallRange(low: start.low, high: start.high, top: top)
+        return CallIt.startRange(habit.id, week: weeks[index], journal: days, top: top)
     }
 
     var body: some View {

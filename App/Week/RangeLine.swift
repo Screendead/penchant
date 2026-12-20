@@ -131,16 +131,17 @@ struct RangeLine: View {
         let fill = look.palette.bg.color
         let ink = look.palette.text.color
         let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
+        let left: CGFloat = x(n, width) - Self.inset
         return shape.fill(fill)
-            .overlay(shape.strokeBorder(ink, lineWidth: 3))
+            .overlay(shape.stroke(ink, lineWidth: 3).padding(1.5))
             .frame(width: Self.knob, height: Self.knob)
             .frame(width: Self.handle, height: Self.handle)
-            .offset(x: x(n, width) - Self.inset, y: Self.trackY - Self.inset)
+            .offset(x: left, y: Self.trackY - Self.inset)
             .accessibilityElement()
             .accessibilityLabel(end == .low ? "At least" : "At most")
             .accessibilityValue(words(n))
             .accessibilityAdjustableAction { direction in
-                let step = direction == .increment ? 1 : direction == .decrement ? -1 : 0
+                let step: Int = direction == .increment ? 1 : direction == .decrement ? -1 : 0
                 range = range.moving(end, to: n + step)
             }
     }
