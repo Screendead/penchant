@@ -58,7 +58,9 @@ else).
     `callIt.guess` (`call_it`), schemas from the catalogue, needing `block.confirm` as every action does. Beyond
     the schema the server makes the phone's own checks against what round 0 sent: a real day and a non-blank
     name; `markerId` listed in `parts.markers` (else `gone`); the week is the person's current Monday (`week_start`,
-    `closed`), `low <= high` (`range`); every `habitId` listed in `parts.habits.habits[].id` (`unknown_habit`).
+    `closed`), `low <= high` (`range`); every `habitId` listed in `parts.habits.habits[].id` (`unknown_habit`), so a
+    `patterns1` build attaches `parts.habits` with each habit's `id` beside its `n` (ids in a `look_up` result
+    are not taken).
     A `show_block` tool is offered for each of `finding`, `description` and `letter` whose `block.` cap the request
     carries and whose part lists one: `parts.findings` `[{id, text}]` (area Findings), `parts.descriptions`
     `[{id, text}]` and `parts.letters` `[{id, from, to}]` (both Habits; `parts.markers` `[{id, day, name}]` too).

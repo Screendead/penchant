@@ -207,6 +207,12 @@ test('a later round keeps the tools and checks ids against the parts round 0 sen
 });
 
 test('the new parts are accepted and draw on the habits area', async () => {
-  const noHabits = await run({ replies: [routed('talk', 'general')], docs: consent(['findings']) });
-  assert.equal(noHabits.result.done.reason, 'areaMissing');
+  const card = { ...data().card, habits: null, areas: ['findings'] };
+  for (const part of ['markers', 'descriptions', 'letters']) {
+    const reqData = data({ card, parts: { [part]: PARTS[part] } });
+    const noHabits = await run({ reqData, replies: [routed('talk', 'general')], docs: consent(['findings']) });
+    assert.equal(noHabits.result.done.reason, 'areaMissing', part);
+  }
+  const ok = await run({ reqData: data({ card, parts: { findings: PARTS.findings } }), replies: [routed('talk', 'general'), text('Fine.')], docs: consent(['findings']) });
+  assert.equal(ok.result.done.reason, 'ok');
 });

@@ -213,9 +213,10 @@ function blockFields(variant, input, today) {
   return { fields: {} };
 }
 
-// The ids a part lists: [{id, ...}], or under parts.habits.habits for habits.
-const ID = /^[A-Za-z0-9_.:-]{1,200}$/;
-const listed = (list) => (Array.isArray(list) ? list.filter((r) => r != null && typeof r === 'object' && typeof r.id === 'string' && ID.test(r.id)) : []);
+// The ids a part lists: [{id, ...}], or under parts.habits.habits for habits. Bounded as the catalogue bounds a
+// record id, in UTF-16 units.
+const isId = (v) => typeof v === 'string' && v.length >= 1 && v.length <= 1500;
+const listed = (list) => (Array.isArray(list) ? list.filter((r) => r != null && typeof r === 'object' && isId(r.id)) : []);
 const habitIds = (parts) => new Set(listed(parts?.habits?.habits).map((h) => h.id));
 const mondayOf = (day) => {
   const d = realDay(day);
