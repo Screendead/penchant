@@ -5,7 +5,7 @@ import Store
 
 private let nodes: [LinkNode] = [
     .sleepAmount, .sleepTiming, .recovery, .movement, .training, .eatingEnergy, .eatingTiming, .caffeine, .alcohol,
-    .habit("wine"), .moodPleasantness, .moodEnergy, .weightTrend, .load, .urge,
+    .habit("wine"), .moodPleasantness, .moodEnergy, .weightTrend, .load, .screenTime, .urge,
 ]
 
 private func link(_ source: LinkNode, _ target: LinkNode, lag: LagWindow?, effect: Double, failed: [LinkCheck] = []) -> Link {

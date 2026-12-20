@@ -78,6 +78,7 @@ public enum PatternWords {
         case .moodEnergy: "energy"
         case .weightTrend: "weight"
         case .load: "busy time"
+        case .screenTime: "screen time"
         case .urge: "urges"
         }
     }
@@ -97,7 +98,7 @@ public enum PatternWords {
     static func size(_ effect: Double, of node: LinkNode) -> String {
         let x = abs(effect)
         switch node {
-        case .sleepAmount, .sleepTiming, .eatingTiming, .load:
+        case .sleepAmount, .sleepTiming, .eatingTiming, .load, .screenTime:
             let minutes = Int(x.rounded())
             return minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"
         case .movement: return "\(Int((x / 100).rounded()) * 100)"

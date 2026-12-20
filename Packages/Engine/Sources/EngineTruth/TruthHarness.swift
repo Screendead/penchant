@@ -1,4 +1,5 @@
 import Foundation
+import Engine
 import Store
 
 // The planted-link harness (`docs/design/mood/stage-3.md` sections 10 and 11): any engine that turns an input into

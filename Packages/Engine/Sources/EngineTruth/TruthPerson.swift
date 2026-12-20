@@ -1,4 +1,5 @@
 import Foundation
+import Engine
 import Store
 
 // A made-up person whose truth is known (`docs/design/mood/stage-3.md` section 11): every stream the model reads,

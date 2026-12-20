@@ -3,7 +3,7 @@ import Foundation
 // The link model's arithmetic (`docs/design/mood/engine.md` 3.3: no linear-algebra package, a Cholesky solve).
 // Matrices are row-major and square.
 
-enum Algebra {
+package enum Algebra {
     /// Replaces symmetric `a` (n by n) with its lower Cholesky factor. False when `a` is not positive definite.
     static func factor(_ a: inout [Double], n: Int) -> Bool {
         a.withUnsafeMutableBufferPointer { m in
@@ -69,17 +69,17 @@ enum Algebra {
     }
 
     /// A t statistic as the normal score with the same tail (Wallace 1959), so every pair sits on one scale.
-    static func score(t: Double, df: Double) -> Double {
+    package static func score(t: Double, df: Double) -> Double {
         guard df > 0, t.isFinite else { return 0 }
         let z = (df * log(1 + t * t / df)).squareRoot() * (8 * df + 1) / (8 * df + 3)
         return t < 0 ? -z : z
     }
 
-    static func twoSidedP(z: Double) -> Double { 2 * normalCDF(-abs(z)) }
+    package static func twoSidedP(z: Double) -> Double { 2 * normalCDF(-abs(z)) }
 
-    static func mean(_ v: [Double]) -> Double { v.isEmpty ? 0 : v.reduce(0, +) / Double(v.count) }
+    package static func mean(_ v: [Double]) -> Double { v.isEmpty ? 0 : v.reduce(0, +) / Double(v.count) }
 
-    static func spread(_ v: [Double]) -> Double {
+    package static func spread(_ v: [Double]) -> Double {
         guard v.count > 1 else { return 0 }
         let m = mean(v)
         let ss = v.reduce(0) { $0 + ($1 - m) * ($1 - m) }
@@ -89,17 +89,17 @@ enum Algebra {
 
 extension SplitMix64 {
     /// In [0, 1). Every draw is built on `next()` alone, so a seed gives the same run on any toolchain.
-    mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
+    package mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
 
-    mutating func below(_ n: Int) -> Int { min(n - 1, Int(unit() * Double(n))) }
+    package mutating func below(_ n: Int) -> Int { min(n - 1, Int(unit() * Double(n))) }
 
-    mutating func normal() -> Double {
+    package mutating func normal() -> Double {
         let a = unit()
         let b = unit()
         return (-2 * log(1 - a)).squareRoot() * cos(2 * Double.pi * b)
     }
 
-    mutating func poisson(_ rate: Double) -> Int {
+    package mutating func poisson(_ rate: Double) -> Int {
         let limit = exp(-rate)
         var product = unit()
         var n = 0
