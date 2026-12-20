@@ -77,24 +77,96 @@ struct ChartBlock: View {
     }
 }
 
+/// Trends' chart: the marks, a readout of the bucket under the finger, VoiceOver's adjust and audio graph, and a tap
+/// on a day's bucket. It draws only the figures it is given, so Trends hands it figures from a complete range.
 struct TrendsChart: View {
+    let figures: ChartFigures
     let spec: ChartSpec
+    /// The habit's own line in each bucket's terms, drawn dashed.
+    var rule: Double?
+    /// A Health measure per bucket, drawn dashed under the marks on its own scale.
+    var under: [Double?] = []
+    var readout: (Int) -> BucketReadout? = { _ in nil }
+    /// Opens a day bucket's day.
+    var open: ((DayKey) -> Void)?
+    @State private var picked: Int?
+    @Environment(JournalModel.self) private var journal
 
     var body: some View {
-        ChartReading(spec: spec) { figures, _ in
-            ChartMarks(figures: figures, spec: spec).accessibilityElement(children: .ignore)
-                .accessibilityLabel(figures.summary)
+        let words = picked.flatMap(readout)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(words.map { "\($0.when) · \($0.amount)" } ?? " ").type(TypeScale.bodyL)
+                if let late = words?.late { Text(late).type(TypeScale.bodyS, .muted) }
+            }
+            .accessibilityHidden(true)
+            ChartMarks(
+                figures: figures, spec: spec, rule: rule, under: under, picked: figures.empty ? nil : $picked,
+                tapped: { tap($0) }, height: 200)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(figures.summary)
+        .accessibilityValue(words.map { "\($0.when), \($0.amount)" + ($0.late.map { ", \($0)" } ?? "") } ?? "")
+        .accessibilityAdjustableAction { direction in
+            let count = figures.series.first?.values.count ?? 0
+            guard count > 0 else { return }
+            switch direction {
+            case .increment: picked = min(count - 1, (picked ?? -1) + 1)
+            case .decrement: picked = max(0, (picked ?? count) - 1)
+            @unknown default: break
+            }
+        }
+        .accessibilityAction(named: "Open this day") { if let picked { tap(picked) } }
+        .accessibilityChartDescriptor(
+            TrendsAudioGraph(figures: figures, labels: figures.starts.map(journal.chartDay)))
+    }
+
+    private func tap(_ bucket: Int) {
+        picked = bucket
+        guard figures.view == .line, figures.stepDays == 1, figures.starts.indices.contains(bucket) else { return }
+        open?(figures.starts[bucket])
+    }
+}
+
+/// The audio graph VoiceOver plays for Trends' chart: the first series' values over its buckets.
+struct TrendsAudioGraph: AXChartDescriptorRepresentable {
+    let figures: ChartFigures
+    let labels: [String]
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let values = figures.series.first?.values ?? []
+        let names: [String] =
+            switch figures.view {
+            case .line: values.indices.map { labels.indices.contains($0) ? labels[$0] : "" }
+            case .hours: values.indices.map { String(format: "%02d:00", $0) }
+            case .weekdays: Array(Calendar(identifier: .gregorian).weekdaySymbols.dropFirst() + ["Sunday"]).prefix(values.count).map { $0 }
+            }
+        let x = AXCategoricalDataAxisDescriptor(title: "When", categoryOrder: names)
+        let top = max(1, values.max() ?? 1)
+        let y = AXNumericDataAxisDescriptor(title: "Amount", range: 0...top, gridlinePositions: []) {
+            Comparison.number($0)
+        }
+        let series = AXDataSeriesDescriptor(
+            name: figures.series.first?.name ?? "", isContinuous: false,
+            dataPoints: values.indices.map { AXDataPoint(x: names[$0], y: values[$0]) })
+        return AXChartDescriptor(title: figures.label, summary: figures.summary, xAxis: x, yAxis: y, series: [series])
     }
 }
 
 /// Bars for each bucket, hour or weekday of the first series with its average as a line over them; a compared
 /// series as a line in its own ink, and the span before, over the same days, as a dashed line in the muted ink. Mood and weight
 /// draw as a line through the buckets that have a value; one on a chart of another scale is drawn to fit that
-/// scale's height.
+/// scale's height. A rule is the habit's own line, dashed; `under` is a Health measure, dashed beneath the marks and
+/// fitted to the chart's height.
 struct ChartMarks: View {
     let figures: ChartFigures
     let spec: ChartSpec
+    var rule: Double?
+    var under: [Double?] = []
+    /// The bucket under the finger; nil leaves the chart still.
+    var picked: Binding<Int?>?
+    var tapped: (Int) -> Void = { _ in }
+    var height: CGFloat = 160
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
@@ -129,29 +201,25 @@ struct ChartMarks: View {
     }
 
     private func chartView(_ chart: ChartLook) -> some View {
-        Chart(marks) { mark in
-            if mark.series == 0, scale(0) == .count {
-                BarMark(x: .value("When", mark.x), y: .value("Amount", mark.value))
-                    .foregroundStyle(ink(0).opacity(mark.average == nil ? 1 : 0.35))
-                    .cornerRadius(chart.barCorner)
-                if let average = mark.average {
-                    LineMark(x: .value("When", mark.x), y: .value("Average", average), series: .value("Line", "0"))
-                        .foregroundStyle(ink(0))
-                        .lineStyle(StrokeStyle(lineWidth: chart.lineWidth))
-                        .interpolationMethod(chart.interpolation)
-                }
-            } else {
-                LineMark(
-                    x: .value("When", mark.x), y: .value("Amount", mark.average ?? mark.value),
-                    series: .value("Line", "\(mark.series)"))
-                    .foregroundStyle(ink(mark.series))
-                    .lineStyle(StrokeStyle(lineWidth: chart.lineWidth, dash: figures.series[mark.series].previous ? [4, 3] : []))
+        Chart {
+            ForEach(underMarks, id: \.x) { point in
+                LineMark(x: .value("When", point.x), y: .value("Health", point.y), series: .value("Line", "health"))
+                    .foregroundStyle(look.palette.muted.color)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
                     .interpolationMethod(chart.interpolation)
-                if scale(mark.series) != .count {
-                    PointMark(x: .value("When", mark.x), y: .value("Amount", mark.value))
-                        .foregroundStyle(ink(mark.series))
-                        .symbolSize(mark.series == 0 ? 24 : 14)
-                }
+            }
+            if let picked = picked?.wrappedValue {
+                RuleMark(x: .value("When", picked))
+                    .foregroundStyle(look.palette.line.color)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+            }
+            ForEach(marks) { mark in
+                self.mark(mark, chart)
+            }
+            if let rule, scale(0) == .count {
+                RuleMark(y: .value("Line", rule))
+                    .foregroundStyle(look.palette.text.color.opacity(0.7))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             }
         }
         .chartXAxis {
@@ -177,7 +245,66 @@ struct ChartMarks: View {
         .chartXScale(domain: -1...max(1, xCount))
         .chartYScale(domain: domain(0))
         .chartLegend(.hidden)
-        .frame(height: 160)
+        .chartOverlay { proxy in
+            if let picked {
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 10).onChanged { drag in
+                                picked.wrappedValue = bucket(at: drag.location, proxy, geo)
+                            }
+                        )
+                        .onTapGesture { location in
+                            if let x = bucket(at: location, proxy, geo) { tapped(x) }
+                        }
+                }
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func bucket(at location: CGPoint, _ proxy: ChartProxy, _ geo: GeometryProxy) -> Int? {
+        guard let frame = proxy.plotFrame, let count = figures.series.first?.values.count, count > 0,
+            let x = proxy.value(atX: location.x - geo[frame].minX, as: Double.self)
+        else { return nil }
+        return min(count - 1, max(0, Int(x.rounded())))
+    }
+
+    @ChartContentBuilder private func mark(_ mark: Mark, _ chart: ChartLook) -> some ChartContent {
+        if mark.series == 0, scale(0) == .count {
+            BarMark(x: .value("When", mark.x), y: .value("Amount", mark.value))
+                .foregroundStyle(ink(0).opacity(mark.average == nil ? 1 : 0.35))
+                .cornerRadius(chart.barCorner)
+            if let average = mark.average {
+                LineMark(x: .value("When", mark.x), y: .value("Average", average), series: .value("Line", "0"))
+                    .foregroundStyle(ink(0))
+                    .lineStyle(StrokeStyle(lineWidth: chart.lineWidth))
+                    .interpolationMethod(chart.interpolation)
+            }
+        } else {
+            LineMark(
+                x: .value("When", mark.x), y: .value("Amount", mark.average ?? mark.value),
+                series: .value("Line", "\(mark.series)"))
+                .foregroundStyle(ink(mark.series))
+                .lineStyle(StrokeStyle(lineWidth: chart.lineWidth, dash: figures.series[mark.series].previous ? [4, 3] : []))
+                .interpolationMethod(chart.interpolation)
+            if scale(mark.series) != .count {
+                PointMark(x: .value("When", mark.x), y: .value("Amount", mark.value))
+                    .foregroundStyle(ink(mark.series))
+                    .symbolSize(mark.series == 0 ? 24 : 14)
+            }
+        }
+    }
+
+    /// The Health measure fitted to the chart's height, under its marks; buckets without a value are left out.
+    private var underMarks: [(x: Int, y: Double)] {
+        let known = under.enumerated().compactMap { i, v in v.map { (x: i, y: $0) } }
+        guard let lo = known.map(\.y).min(), let hi = known.map(\.y).max() else { return [] }
+        let to = domain(0)
+        return known.map { p in
+            let share = hi > lo ? (p.y - lo) / (hi - lo) : 0.5
+            return (p.x, to.lowerBound + (0.1 + 0.8 * share) * (to.upperBound - to.lowerBound))
+        }
     }
 
     /// Every bucket of every series, each in the first series' scale; a mood or weight bucket with no value is
@@ -223,7 +350,7 @@ struct ChartMarks: View {
             let top = figures.series.indices.filter { scale($0) == .count }.flatMap {
                 figures.series[$0].values + figures.series[$0].average
             }.max() ?? 0
-            return 0...max(1, top * 1.1)
+            return 0...max(1, max(top, rule ?? 0) * 1.1)
         }
     }
 
