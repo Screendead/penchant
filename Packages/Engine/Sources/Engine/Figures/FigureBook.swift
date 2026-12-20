@@ -152,8 +152,9 @@ public struct FigureBook: Sendable {
     }
 
     /// The series' uses in journal order, each carrying the series' measure: `measureOf` for count; the strength's
-    /// units for units (a use with no strength left out; a habit with none counts `measureOf`); times the habit's
-    /// price for spend (a habit with no price is left out).
+    /// units for units (a use with no strength left out; a habit with none counts `measureOf` alone, and is left out
+    /// of a group, which never adds unlike units); times the habit's price for spend (a habit with no price is left
+    /// out).
     public func uses(_ series: ChartSpec.Series) -> [HabitUse] {
         let ids = Set(habitIDs(series))
         let byID = Dictionary(habits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -167,6 +168,7 @@ public struct FigureBook: Sendable {
                     guard let units = strength.of(use) else { return nil }
                     measure = units
                 } else {
+                    guard series.kind == .habit else { return nil }
                     measure = use.measure
                 }
             case .spend:
@@ -258,9 +260,9 @@ public struct FigureBook: Sendable {
         case .groupTotals:
             return .groups(groupTotals(range, measure: series.measure))
         case .hourProfile:
-            return .hours(figures.hourProfile(range, uses))
+            return .hours(figures.hourProfile(range, uses, capped: false))
         case .weekdayGrid:
-            return .week(figures.weekdayHours(range, uses))
+            return .week(figures.weekdayHours(range, uses, capped: false))
         case .triggerShares:
             return .shares(figures.triggerShares(range, uses))
         case .comparison:

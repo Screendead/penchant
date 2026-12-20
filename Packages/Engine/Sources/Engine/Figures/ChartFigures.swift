@@ -190,9 +190,9 @@ public struct ChartFigures: Hashable, Sendable {
                 window: UsageRange.effectiveWindow(
                     UsageRange.defaultWindow(stepDays: range.stepDays), bucketCount: values.count))
         case .hours:
-            values = book.figures.hourProfile(range, uses).hours
+            values = book.figures.hourProfile(range, uses, capped: false).hours
         case .weekdays:
-            values = book.figures.weekdayHours(range, uses).days
+            values = book.figures.weekdayHours(range, uses, capped: false).days
         }
         return Series(
             name: name, habitID: book.habitIDs(s).first, values: values, average: average, previous: previous,
@@ -225,8 +225,9 @@ public struct ChartFigures: Hashable, Sendable {
         case .spend:
             let codes = Set(habits.compactMap(\.currency))
             return codes.count == 1 ? Words(one: codes.first!, other: codes.first!, currency: true) : nil
-        case .units where !habits.isEmpty && habits.allSatisfy({ $0.strength != nil }):
-            let units = Set(habits.map { $0.strength!.unit })
+        case .units where habits.contains(where: { $0.strength != nil }):
+            // A habit with no strength is left out of a units group (`FigureBook.uses`).
+            let units = Set(habits.compactMap { $0.strength?.unit })
             guard units.count == 1 else { return nil }
             switch units.first! {
             case .ukUnit: return Words(one: "unit", other: "units")
