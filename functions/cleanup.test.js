@@ -366,16 +366,18 @@ describe('sweepHouseholds', () => {
 });
 
 describe('OWNED_COLLECTIONS', () => {
-  it('names every collection of owned documents, day notes, check-ins, moods, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans, food shops, children and the Swift app\'s (shopping lists and meal extras too) included', () => {
+  it('names every collection of owned documents, day notes, check-ins, moods, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans, food shops, children and the Swift app\'s (shopping lists, meal extras, date markers and calls too) included', () => {
     assert.deepEqual([...OWNED_COLLECTIONS].sort(), [
       'accountState',
       'activities',
       'appState',
+      'calls',
       'checkIns',
       'coachMessages',
       'coachPhotos',
       'coachState',
       'coachThread',
+      'dateMarkers',
       'dayNotes',
       'dayStates',
       'dependents',

@@ -2676,6 +2676,166 @@ describe('screenDays', () => {
   });
 });
 
+describe('dateMarkers', () => {
+  const at = new Date('2026-12-20T09:00:00Z');
+  const newMarker = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    createdAt: at,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'dateMarkers/aliceMarker'), newMarker());
+      await setDoc(doc(db, 'dateMarkers/bobMarker'), newMarker({ ownerID: BOB }));
+    });
+  });
+
+  it('allows the owner a sealed marker', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), 'dateMarkers/new'), newMarker()));
+    await assertSucceeds(addDoc(collection(asAlice(), 'dateMarkers'), newMarker()));
+  });
+
+  it('denies a marker owned by someone else, or written signed out', async () => {
+    await assertFails(setDoc(doc(asAlice(), 'dateMarkers/new'), newMarker({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asGuest(), 'dateMarkers/new'), newMarker()));
+  });
+
+  it('denies a plaintext day or name, a missing, extra or mistyped field', async () => {
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ day: '2026-12-20' })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ name: 'Moved house' })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ habit: 'aliceVice' })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), { ...without(newMarker(), 'sealed'), name: 'Moved house' }));
+    for (const key of ['sealed', 'ownerID', 'createdAt']) {
+      await assertFails(setDoc(doc(db, 'dateMarkers/new'), without(newMarker(), key)));
+    }
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ updatedAt: serverTimestamp() })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ createdAt: '2026-12-20' })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ sealed: 'not bytes' })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ sealed: bytesOf(29) })));
+    await assertFails(setDoc(doc(db, 'dateMarkers/new'), newMarker({ sealed: bytesOf(4126) })));
+  });
+
+  it('lets the owner read their markers by ownerID and nobody else', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), 'dateMarkers/aliceMarker')));
+    await assertSucceeds(getDocs(query(collection(asAlice(), 'dateMarkers'), where('ownerID', '==', ALICE))));
+    await assertFails(getDoc(doc(asAlice(), 'dateMarkers/bobMarker')));
+    await assertFails(getDoc(doc(asGuest(), 'dateMarkers/aliceMarker')));
+    await assertFails(getDocs(collection(asAlice(), 'dateMarkers')));
+    await assertFails(getDocs(query(collection(asAlice(), 'dateMarkers'), where('ownerID', '==', BOB))));
+  });
+
+  it('lets the owner replace the envelope, and nothing else', async () => {
+    const db = asAlice();
+    await assertSucceeds(updateDoc(doc(db, 'dateMarkers/aliceMarker'), { sealed: bytesOf(29 + 128, 2) }));
+    await assertFails(updateDoc(doc(db, 'dateMarkers/aliceMarker'), { name: 'Moved house' }));
+    await assertFails(updateDoc(doc(db, 'dateMarkers/aliceMarker'), { ownerID: BOB }));
+    await assertFails(updateDoc(doc(db, 'dateMarkers/aliceMarker'), { createdAt: new Date() }));
+    await assertFails(updateDoc(doc(db, 'dateMarkers/aliceMarker'), { sealed: deleteField() }));
+    await assertFails(updateDoc(doc(db, 'dateMarkers/aliceMarker'), { sealed: bytesOf(4126) }));
+    await assertFails(updateDoc(doc(db, 'dateMarkers/bobMarker'), { sealed: envelope }));
+    await assertFails(updateDoc(doc(asGuest(), 'dateMarkers/aliceMarker'), { sealed: envelope }));
+  });
+
+  it('lets the owner delete their marker, and nobody else', async () => {
+    await assertFails(deleteDoc(doc(asBob(), 'dateMarkers/aliceMarker')));
+    await assertFails(deleteDoc(doc(asAlice(), 'dateMarkers/bobMarker')));
+    await assertSucceeds(deleteDoc(doc(asAlice(), 'dateMarkers/aliceMarker')));
+  });
+});
+
+describe('calls', () => {
+  const at = new Date('2026-12-14T08:00:00Z');
+  const aliceWeek = `calls/${ALICE}_2026-12-14`;
+  const bobWeek = `calls/${BOB}_2026-12-14`;
+  const newWeek = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    createdAt: at,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, aliceWeek), newWeek());
+      await setDoc(doc(db, bobWeek), newWeek({ ownerID: BOB }));
+    });
+  });
+
+  it('allows the owner a sealed week under their uid and a day', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), `calls/${ALICE}_2026-12-21`), newWeek()));
+  });
+
+  it('denies a week under another id, for someone else, or signed out', async () => {
+    const db = asAlice();
+    for (const id of [
+      `${BOB}_2026-12-21`,
+      `${ALICE}2026-12-21`,
+      `${ALICE}_2026-12-2`,
+      `${ALICE}_2026-12-21x`,
+      `x${ALICE}_2026-12-21`,
+      `${ALICE}_20261221`,
+      `${ALICE}_2026-12-21_2026-12-21`,
+      '2026-12-21',
+      ALICE,
+    ]) {
+      await assertFails(setDoc(doc(db, `calls/${id}`), newWeek()));
+    }
+    await assertFails(setDoc(doc(db, `calls/${BOB}_2026-12-21`), newWeek({ ownerID: BOB })));
+    await assertFails(setDoc(doc(db, `calls/${ALICE}_2026-12-21`), newWeek({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asGuest(), `calls/${ALICE}_2026-12-21`), newWeek()));
+  });
+
+  it('denies plaintext guesses, a missing, extra or mistyped field', async () => {
+    const db = asAlice();
+    const path = `calls/${ALICE}_2026-12-21`;
+    await assertFails(setDoc(doc(db, path), newWeek({ week: '2026-12-21' })));
+    await assertFails(setDoc(doc(db, path), newWeek({ guesses: [] })));
+    await assertFails(setDoc(doc(db, path), { ...without(newWeek(), 'sealed'), guesses: [] }));
+    for (const key of ['sealed', 'ownerID', 'createdAt']) {
+      await assertFails(setDoc(doc(db, path), without(newWeek(), key)));
+    }
+    await assertFails(setDoc(doc(db, path), newWeek({ createdAt: '2026-12-21' })));
+    await assertFails(setDoc(doc(db, path), newWeek({ sealed: 'not bytes' })));
+    await assertFails(setDoc(doc(db, path), newWeek({ sealed: bytesOf(4126) })));
+  });
+
+  it('lets the owner get a week by id, existing or not, and list theirs by ownerID', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), aliceWeek)));
+    await assertSucceeds(getDoc(doc(asAlice(), `calls/${ALICE}_2027-01-04`)));
+    await assertSucceeds(getDocs(query(collection(asAlice(), 'calls'), where('ownerID', '==', ALICE))));
+  });
+
+  it('denies anyone else reading a week', async () => {
+    await assertFails(getDoc(doc(asAlice(), bobWeek)));
+    await assertFails(getDoc(doc(asAlice(), `calls/${BOB}_2027-01-04`)));
+    await assertFails(getDoc(doc(asGuest(), aliceWeek)));
+    await assertFails(getDocs(collection(asAlice(), 'calls')));
+    await assertFails(getDocs(query(collection(asAlice(), 'calls'), where('ownerID', '==', BOB))));
+  });
+
+  it('lets the owner replace the envelope as guesses are made, and nothing else', async () => {
+    const db = asAlice();
+    await assertSucceeds(updateDoc(doc(db, aliceWeek), { sealed: bytesOf(29 + 256, 2) }));
+    await assertFails(updateDoc(doc(db, aliceWeek), { guesses: [] }));
+    await assertFails(updateDoc(doc(db, aliceWeek), { ownerID: BOB }));
+    await assertFails(updateDoc(doc(db, aliceWeek), { createdAt: new Date() }));
+    await assertFails(updateDoc(doc(db, aliceWeek), { sealed: deleteField() }));
+    await assertFails(updateDoc(doc(db, bobWeek), { sealed: envelope }));
+    await assertFails(updateDoc(doc(asGuest(), aliceWeek), { sealed: envelope }));
+  });
+
+  it('lets the owner delete their week, and nobody else', async () => {
+    await assertFails(deleteDoc(doc(asBob(), aliceWeek)));
+    await assertFails(deleteDoc(doc(asAlice(), bobWeek)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), aliceWeek)));
+  });
+});
+
 describe('appState', () => {
   const at = new Date('2026-12-19T21:00:00Z');
   const fileEnvelope = (bucket = 4096) => bytesOf(29 + bucket);
