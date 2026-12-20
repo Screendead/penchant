@@ -39,7 +39,7 @@ private struct NameMemory: Codable, Equatable {
     init(journal: JournalModel, coach: CoachCenter) {
         self.journal = journal
         self.coach = coach
-        file = journal.deviceFile("habit-other-names")
+        file = journal.deviceFile(.habitOtherNames)
         memory = file?.read(NameMemory.self)
     }
 

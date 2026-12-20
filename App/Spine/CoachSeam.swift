@@ -305,8 +305,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
         journal.account.consentGivenAt = Self.givenAt(self.consent.record) ?? journal.account.consentGivenAt
         self.consent.changed = { [weak journal] record in journal?.account.consentGivenAt = Self.givenAt(record) }
         // Both hold journal content (what was typed, what was read), so both are sealed.
-        readFile = journal.deviceFile("coach-read-lines")
-        keptFile = journal.deviceFile("coach-waiting")
+        readFile = journal.deviceFile(.coachReadLines)
+        keptFile = journal.deviceFile(.coachWaiting)
         readLines = readFile?.read([ReadEntry].self) ?? []
         kept = keptFile?.read([KeptMessage].self) ?? []
     }

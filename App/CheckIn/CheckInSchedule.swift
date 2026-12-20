@@ -136,18 +136,16 @@ import SwiftUI
         var drawn: Set<String> = []
     }
 
-    private static let promptFileName = "checkin-prompts"
-
     /// The moments as they stand, drawing nothing: the published facts, else the sealed file, since a process woken
     /// in the background has not refreshed.
     static func moments(_ journal: JournalModel) -> [CheckInMoment] {
         if let facts = journal.checkInFacts { return facts.moments }
-        return (journal.deviceFile(promptFileName)?.read(File.self)?.moments ?? []).map {
+        return (journal.deviceFile(.checkInPrompts)?.read(File.self)?.moments ?? []).map {
             CheckInMoment(id: $0.id, at: $0.at, withdrawn: $0.withdrawn)
         }
     }
 
-    private var promptFile: SealedDeviceFile? { journal.deviceFile(Self.promptFileName) }
+    private var promptFile: SealedDeviceFile? { journal.deviceFile(.checkInPrompts) }
 
     private func load() -> File { promptFile?.read(File.self) ?? File() }
 

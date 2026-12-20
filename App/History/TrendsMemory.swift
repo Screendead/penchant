@@ -9,7 +9,7 @@ enum TrendsMemory {
 
     /// The kept selection, with habits that are gone or archived dropped; nil when its subject is gone.
     @MainActor static func restore(_ journal: JournalModel) -> TrendsSelection? {
-        guard var kept = journal.deviceFile(file)?.read(TrendsSelection.self) else { return nil }
+        guard var kept = journal.deviceFile(.trendsSelection)?.read(TrendsSelection.self) else { return nil }
         let active = Set(journal.activeHabits.map(\.id))
         switch kept.subject.kind {
         case .habit:
@@ -24,7 +24,7 @@ enum TrendsMemory {
     }
 
     @MainActor static func keep(_ selection: TrendsSelection, _ journal: JournalModel) {
-        journal.deviceFile(file)?.write(selection)
+        journal.deviceFile(.trendsSelection)?.write(selection)
     }
 }
 

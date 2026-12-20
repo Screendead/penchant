@@ -226,11 +226,11 @@ struct OlderNotesProgress: Codable, Equatable, Sendable {
     static let dailyCap = 40
 
     static func progress(_ journal: JournalModel) -> OlderNotesProgress {
-        journal.deviceFile("older-notes")?.read(OlderNotesProgress.self) ?? OlderNotesProgress()
+        journal.deviceFile(.olderNotes)?.read(OlderNotesProgress.self) ?? OlderNotesProgress()
     }
 
     static func save(_ progress: OlderNotesProgress, _ journal: JournalModel) {
-        journal.deviceFile("older-notes")?.write(progress)
+        journal.deviceFile(.olderNotes)?.write(progress)
     }
 
     /// Unlocked entries with a note, not read yet and with room for a tag, newest first. Day notes are never

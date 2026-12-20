@@ -86,7 +86,7 @@ struct LiveBackend: Backend {
             deviceFiles: deviceFiles(uid))
     }
 
-    private func deviceFiles(_ uid: String) -> URL { files.appending(path: "device").appending(path: uid) }
+    private func deviceFiles(_ uid: String) -> URL { DeviceFileName.directory(in: files, uid: uid) }
 
     func sendVerificationEmail() async -> Bool { (try? await auth.sendVerificationEmail()) != nil }
 

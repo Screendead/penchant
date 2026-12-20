@@ -101,6 +101,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var offerTask: Task<Void, Never>?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
+    /// Every device file this journal hands out writes through it.
+    @ObservationIgnored private let fileGate: DeviceFileGate
     /// When this journal's insights report last ran (`PatternsModel.runReport`).
     @ObservationIgnored let reportUpkeep = ReportUpkeep()
     /// This person's patterns, which the Needs and the strip read. Set by the shell's `patternsUpkeep`.
@@ -134,12 +136,14 @@ struct Flash: Equatable {
         let today = DayModel(timeZone: timeZone).day(containing: clock())
         day = today
         windowStart = today.adding(days: -Self.windowDays)
+        let gate = DeviceFileGate()
+        fileGate = gate
         needStateFile = source.deviceFiles.map {
-            SealedDeviceFile(directory: $0, uid: source.uid, name: "need-state", sealer: source.sealer)
+            SealedDeviceFile(directory: $0, uid: source.uid, name: .needState, sealer: source.sealer, gate: gate)
         }
         if let saved = needStateFile?.read(NeedStateFile.self) { needState = saved.state }
         let planUndoFile = source.deviceFiles.map {
-            SealedDeviceFile(directory: $0, uid: source.uid, name: "plan-undo", sealer: source.sealer)
+            SealedDeviceFile(directory: $0, uid: source.uid, name: .planUndo, sealer: source.sealer, gate: gate)
         }
         runner.shelf.keepPlanTokens(planUndoFile?.read(), now: clock()) { [weak self] bytes in
             planUndoFile?.write(bytes)
@@ -240,6 +244,9 @@ struct Flash: Equatable {
 
     /// Stops listening. The model is dropped after this.
     func close() {
+        fileGate.shut()
+        reportUpkeep.waiting?.cancel()
+        reportUpkeep.waiting = nil
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
         offerTask?.cancel()
@@ -279,9 +286,15 @@ struct Flash: Equatable {
     var backups: (any BackupSource)? { source.backups }
 
     /// A sealed file of this sign-in's on this phone, which sign-out deletes; nil where the source keeps no files.
-    func deviceFile(_ name: String) -> SealedDeviceFile? {
-        source.deviceFiles.map { SealedDeviceFile(directory: $0, uid: uid, name: name, sealer: source.sealer) }
+    func deviceFile(_ name: DeviceFileName) -> SealedDeviceFile? {
+        source.deviceFiles.map { SealedDeviceFile(directory: $0, uid: uid, name: name, sealer: source.sealer, gate: fileGate) }
     }
+
+    /// An erase began: nothing more is written to this phone for the journal, whose folder the erase removes.
+    func shutDeviceFiles() { fileGate.shut() }
+
+    /// The erase stopped before anything was removed and the journal is back.
+    func reopenDeviceFiles() { fileGate.reopen() }
 
     func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
 

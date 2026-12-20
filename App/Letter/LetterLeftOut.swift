@@ -59,13 +59,12 @@ struct LeftOut: Codable, Hashable, Sendable {
 /// What each saved letter's checks left out, by letter id, in its own sealed device file: the letters file keeps
 /// the frozen app's format, which holds only a count.
 enum LettersLeftFile {
-    static let file = "letters-left"
 
     @MainActor static func read(_ journal: JournalModel) -> [String: [LeftOut]] {
-        journal.deviceFile(file)?.read([String: [LeftOut]].self) ?? [:]
+        journal.deviceFile(.lettersLeft)?.read([String: [LeftOut]].self) ?? [:]
     }
 
     @MainActor static func write(_ all: [String: [LeftOut]], _ journal: JournalModel) {
-        journal.deviceFile(file)?.write(all)
+        journal.deviceFile(.lettersLeft)?.write(all)
     }
 }

@@ -9,7 +9,6 @@ import Wire
 /// the Watch's cue, the Lock Screen player, the iPhone workout with no Watch, and the log saved at the end.
 /// `SessionHost` calls these and nothing else does.
 @MainActor enum SessionRuntime {
-    static let fileName = "session-run"
     /// Heart readings arrive every few seconds; the file takes them at most this often.
     static let heartWriteGap: TimeInterval = 30
 
@@ -21,7 +20,7 @@ import Wire
 
     static func resume(_ host: SessionHost, journal: JournalModel) {
         self.host = host
-        guard host.run == nil, let file = journal.deviceFile(fileName), let stored = file.read(RunTape.self) else {
+        guard host.run == nil, let file = journal.deviceFile(.sessionRun), let stored = file.read(RunTape.self) else {
             return
         }
         guard let run = stored.replay() else {
@@ -84,7 +83,7 @@ import Wire
         _ = await watch.send(end)
         await workouts.end(save: log != nil)
         await endActivities()
-        journal.deviceFile(fileName)?.delete()
+        journal.deviceFile(.sessionRun)?.delete()
         tape = nil
         last = nil
         return saved
@@ -99,7 +98,7 @@ import Wire
 
     private static func write(_ journal: JournalModel) {
         guard let tape else { return }
-        journal.deviceFile(fileName)?.write(tape)
+        journal.deviceFile(.sessionRun)?.write(tape)
         lastWrite = journal.clock()
     }
 

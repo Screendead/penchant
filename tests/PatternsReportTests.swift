@@ -71,4 +71,31 @@ import XCTest
             .patterns.first?.isNew, false)
         again.close()
     }
+
+    func testAHealthRefreshWithinTheHourWaitsForItAndOneDuringARunIsKeptForAfter() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let sealer = try Sealer(key: Data(repeating: 7, count: 32))
+        let source = PreviewSource(uid: "u", store: PreviewStore(sealer: sealer, start: Date()), deviceFiles: dir)
+        let journal = JournalModel(source: source)
+        defer { journal.close() }
+        let patterns = PatternsModel()
+        journal.patterns = patterns
+        let upkeep = journal.reportUpkeep
+        upkeep.ranAt = journal.clock().addingTimeInterval(-600)
+        journal.healthFiles.daily?.write(HealthDaily(days: ["2026-12-18": ["stepCount": 8000]]))
+
+        upkeep.running = true
+        journal.healthFiles.refreshed()
+        for _ in 0..<200 where !upkeep.healthPending { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(upkeep.healthPending)
+        XCTAssertNil(upkeep.waiting)
+
+        upkeep.running = false
+        upkeep.healthPending = false
+        await patterns.healthChanged(journal)
+        let waiting = try XCTUnwrap(upkeep.waiting)
+        await patterns.healthChanged(journal)
+        XCTAssertTrue(upkeep.waiting == waiting)
+    }
 }

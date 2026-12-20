@@ -130,7 +130,12 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// Signs out. `.unsynced` means changes would be lost: ask, then call again with `discardUnsynced`.
     func signOut(discardUnsynced: Bool = false) async -> SignOutFailure? {
-        await backend.signOut(source, discardUnsynced: discardUnsynced)
+        // Shut before the folder goes, so a write finishing during sign-out cannot make it again.
+        let open = journal
+        open?.shutDeviceFiles()
+        let failure = await backend.signOut(source, discardUnsynced: discardUnsynced)
+        if failure != nil, journal === open { open?.reopenDeviceFiles() }
+        return failure
     }
 
     // MARK: The account
@@ -160,6 +165,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         coach = nil
         patterns = PatternsModel(calendar: LiveCalendar())
         sessionHost.refusesSaves = true
+        journal?.shutDeviceFiles()
         phase = .erasing
     }
 
@@ -184,6 +190,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         guard phase == .erasing, let journal, backend.account?.pendingErase() == nil else { return }
         erasingUID = nil
         sessionHost.refusesSaves = false
+        journal.reopenDeviceFiles()
         patterns = PatternsModel(records: JournalLookBackRecords(journal: journal), calendar: LiveCalendar())
         if let settings, let source, let person {
             let conversation = talk(journal, source, settings, uid: person.uid)
@@ -405,7 +412,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         model.notifier = services.notifier
-        services.diagnostics.attach(model.deviceFile(DiagLogFile.name))
+        services.diagnostics.attach(model.deviceFile(.diagEvents))
         MoodVocabulary.shared.install(on: model)
         self.source = source
         journal = model

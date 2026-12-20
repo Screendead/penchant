@@ -93,7 +93,7 @@ final class LiveDiagnostics: DiagnosticsLogging, @unchecked Sendable {
     func logJSON() -> JSONValue { lock.withLock { DiagLogFile.json(rings, runs: runs) } }
 
     func bundle(_ scope: DiagScope, journal: JournalModel?) async -> URL? {
-        let file: SealedDeviceFile? = await MainActor.run { journal?.deviceFile(DiagLogFile.name) }
+        let file: SealedDeviceFile? = await MainActor.run { journal?.deviceFile(.diagEvents) }
         attach(file)
         let log = logJSON()
         let (run, build, version) = (run, build, version)
