@@ -130,6 +130,32 @@
     },
     {
       "part": "per100",
+      "name": "exact-ties",
+      "basis": 100.0,
+      "nutrients": {
+        "proteinG": 10.0625,
+        "fatG": 1.03125,
+        "saltG": 0.0103125
+      },
+      "per100": {
+        "proteinG": 10.063,
+        "fatG": 1.0313,
+        "saltG": 0.010313
+      }
+    },
+    {
+      "part": "per100",
+      "name": "exact-tie-doubled",
+      "basis": 50.0,
+      "nutrients": {
+        "proteinG": 5.03125
+      },
+      "per100": {
+        "proteinG": 10.063
+      }
+    },
+    {
+      "part": "per100",
       "name": "long-fraction",
       "basis": 45.0,
       "nutrients": {
@@ -10123,6 +10149,49 @@
         "carbG": 0.17,
         "fibreG": 0.75,
         "ironMg": 0.08
+      }
+    },
+    {
+      "part": "dayTotals",
+      "name": "exact-tie",
+      "day": "2026-01-05",
+      "meals": [
+        {
+          "v": 1,
+          "day": "2026-01-05",
+          "text": "Meal",
+          "items": [
+            {
+              "name": "Item",
+              "amount": 1,
+              "unit": "serving",
+              "est": false,
+              "nutrients": {
+                "kcal": 100,
+                "proteinG": 10
+              }
+            },
+            {
+              "name": "Item",
+              "amount": 1,
+              "unit": "serving",
+              "est": false,
+              "nutrients": {
+                "kcal": 1,
+                "proteinG": 0.0625
+              }
+            }
+          ],
+          "at": 1767600000000
+        }
+      ],
+      "totals": {
+        "kcal": 101,
+        "proteinG": 10.063
+      },
+      "known": {
+        "kcal": 1,
+        "proteinG": 1
       }
     },
     {

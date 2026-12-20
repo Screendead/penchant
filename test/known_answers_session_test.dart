@@ -1042,6 +1042,16 @@ Map<String, Object?> _per100() {
       },
     ),
     (
+      'exact-ties',
+      100,
+      <String, Object?>{
+        'proteinG': 10.0625,
+        'fatG': 1.03125,
+        'saltG': 0.0103125,
+      },
+    ),
+    ('exact-tie-doubled', 50, <String, Object?>{'proteinG': 5.03125}),
+    (
       'long-fraction',
       45,
       <String, Object?>{
@@ -1419,6 +1429,16 @@ Map<String, Object?> _dayTotals() {
         ]),
         _meal('2026-01-05', ms + 1, <Map<String, Object?>>[
           _item(<String, Object?>{'kcal': 100, 'proteinG': 2.5, 'ironMg': 3}),
+        ]),
+      ],
+    ),
+    (
+      'exact-tie',
+      '2026-01-05',
+      <Map<String, Object?>>[
+        _meal('2026-01-05', ms, <Map<String, Object?>>[
+          _item(<String, Object?>{'kcal': 100, 'proteinG': 10}),
+          _item(<String, Object?>{'kcal': 1, 'proteinG': 0.0625}),
         ]),
       ],
     ),
