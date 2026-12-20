@@ -54,14 +54,22 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
 fi
 [ -n "$DEST" ] || { echo "No simulator named ${STORE_DEVICE_NAME:-iPhone 18 Pro}; set STORE_DEST." >&2; exit 1; }
 
+# A Simulator's first minutes after boot are busy with its own start-up work, which on a 3-core CI runner left a
+# test idle for over a minute. Booting here (CI boots it earlier, before the build) keeps that out of the tests.
+xcrun simctl boot "$DEST" 2>/dev/null || true
+xcrun simctl bootstatus "$DEST" -b >/dev/null
+
 HOST="$ROOT/build/store-emulator-host"
 rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
 sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
 (cd "$HOST" && xcodegen generate --quiet)
+# One test at a time: run side by side, the suites shared the runner's 3 cores with each other, and a test's own
+# bounds (the store's 4 s wait for a transaction, the suites' time limits) measured the others' work as well.
 RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
 TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
 -project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$DEST' \
--derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -quiet"
+-derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' \
+-parallel-testing-enabled NO -quiet"
 rm -rf "$ROOT/build/store-tests.xcresult"
 
 cd "$CONFIG_DIR"

@@ -23,6 +23,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Pick an iPhone Simulator
+        run: |
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items()):
+              if "iOS" in runtime:
+                  for d in devices:
+                      if d["name"].startswith("iPhone"):
+                          print(d["udid"]); sys.exit()
+          ')"
+          [ -n "$udid" ] || { echo "No iPhone Simulator available" >&2; exit 1; }
+          echo "STORE_DEST=$udid" >> "$GITHUB_ENV"
+          # Boots while the steps below run, so its start-up work is over before the tests (the script waits for it).
+          xcrun simctl boot "$udid"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.13.1'
@@ -47,18 +61,6 @@ jobs:
       # The firebase-tools version pinned for the rules tests.
       - run: npm ci
         working-directory: tests/firestore-rules
-      - name: Pick an iPhone Simulator
-        run: |
-          udid="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items()):
-              if "iOS" in runtime:
-                  for d in devices:
-                      if d["name"].startswith("iPhone"):
-                          print(d["udid"]); sys.exit()
-          ')"
-          [ -n "$udid" ] || { echo "No iPhone Simulator available" >&2; exit 1; }
-          echo "STORE_DEST=$udid" >> "$GITHUB_ENV"
       - name: Store emulator tests
         run: |
           export PATH="$PWD/tests/firestore-rules/node_modules/.bin:$PATH"
