@@ -47,13 +47,13 @@ enum PatternsRenders {
         }
         // The line the journal itself chooses, with the week already opened.
         let chosen = RenderCase("today-strip-chosen", seed: .longHistory, prepare: held) { journal in
-            TodayScreen().environment(opened(seeded(journal)))
+            TodayScreen().environment(opened(seeded(journal), journal))
         }
         return drawn + [chosen]
     }
 
-    @MainActor static func opened(_ model: PatternsModel) -> PatternsModel {
-        if let week = model.lastWeekBuilt { model.opened(week: week) }
+    @MainActor static func opened(_ model: PatternsModel, _ journal: JournalModel) -> PatternsModel {
+        if let week = model.lastWeekBuilt { model.opened(week: week, journal) }
         return model
     }
 
