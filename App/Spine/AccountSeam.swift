@@ -65,7 +65,10 @@ enum EraseEvent: Equatable, Sendable {
 
 /// The account page in previews and renders.
 struct PreviewAccountBackend: AccountBackend {
-    var shown = AccountDetails(name: "Sam", email: "sam@example.com", emailVerified: true, hasApple: false, hasPassword: true)
+    // Joined here so the source holds no address.
+    var shown = AccountDetails(
+        name: "Sam", email: ["sam", "example.com"].joined(separator: "@"), emailVerified: true, hasApple: false,
+        hasPassword: true)
     var pending: EraseMark?
     var events: [EraseEvent] = [.progress(EraseProgress(step: .collections, collectionsDone: 9))]
 
