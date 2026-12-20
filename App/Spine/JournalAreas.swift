@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Foundation
 import Store
@@ -35,8 +36,33 @@ extension JournalModel {
     var chosen: Set<Area> {
         var out: Set<Area> = []
         if trainingProfile != nil { out.insert(.training) }
-        if appState.areas.map({ $0.contains(Area.food.rawValue) }) ?? foodInUse { out.insert(.food) }
+        if foodSwitched ?? storedFood { out.insert(.food) }
         return out
+    }
+
+    /// Food as the app state holds it.
+    var storedFood: Bool { appState.areas.map { $0.contains(Area.food.rawValue) } ?? foodInUse }
+
+    /// Puts Food in the bar or takes it out at once; a refused write puts it back, the refusal's words showing.
+    func switchFood(_ on: Bool) async {
+        foodSwitches += 1
+        let mine = foodSwitches
+        foodSwitched = on
+        foodSwitchLanded = false
+        let receipt = await run(AreasSet.self, .init(area: .food, on: on))
+        guard mine == foodSwitches else { return }
+        if receipt?.outcome == .applied && storedFood != on {
+            foodSwitchLanded = true
+        } else {
+            foodSwitched = nil
+        }
+    }
+
+    /// The app state heard again: the switch gives way once it agrees, or once the write has landed.
+    func heardFoodSwitch() {
+        guard let switched = foodSwitched, foodSwitchLanded || storedFood == switched else { return }
+        foodSwitched = nil
+        foodSwitchLanded = false
     }
 
     /// The rule before areas were chosen: a meal in the window or a saved food.

@@ -45,6 +45,11 @@ public struct Nutrients: Equatable, Sendable {
         return (v < 0 ? -1 : 1) * (Double("\(mantissa)e\(shift)") ?? abs(v))
     }
 
+    /// nutrients.dart `scaled`: each amount times `by`, to five significant figures.
+    public func scaled(_ by: Double) -> Nutrients {
+        Nutrients(values: values.mapValues { Nutrients.figure($0 * by) })
+    }
+
     /// `Nutrients.fromJson`: whatever will not read is not known.
     static func read(_ v: JSONValue?) -> Nutrients {
         let m = CoachRead.map(v)

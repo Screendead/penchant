@@ -134,6 +134,14 @@ enum FoodRules {
         fitting(foods.filter { f in !same(f.name, food.name) && !(replacing.map { same(f.name, $0) } ?? false) } + [food])
     }
 
+    /// food.dart `usedFood`: the first food called `name` moved to the end, the most recently used.
+    static func used(_ name: String, in foods: [CoachState.Food]) -> [CoachState.Food] {
+        guard let at = foods.firstIndex(where: { same($0.name, name) }) else { return foods }
+        var out = foods
+        out.append(out.remove(at: at))
+        return out
+    }
+
     static func fitting(_ foods: [CoachState.Food]) -> [CoachState.Food] {
         var room = maxBytes
         var from = foods.count
