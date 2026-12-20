@@ -131,7 +131,8 @@ public struct ModelTable: Sendable {
         add(.training, byDay(efforts, mean: true), phase: 2)
         add(.eatingEnergy, byDay(input.meals.map { (index($0.at), $0.kcal) }), phase: 2)
         var lastMeal = empty
-        for meal in input.meals {
+        // A meal logged with no time of day says nothing about when the day's eating ended.
+        for meal in input.meals where meal.timed {
             guard let i = index(meal.at) else { continue }
             let minutes = Double(zone.clockMinutes(of: meal.at))
             lastMeal[i] = lastMeal[i].isFinite ? max(lastMeal[i], minutes) : minutes

@@ -5,6 +5,32 @@ import Foundation
 // lib/letter/letter_store.dart (LetterFile.load). Each takes the opened payload, nil when the file is absent, and
 // reads anything it cannot use as nothing.
 
+/// Every sealed file a journal keeps on this phone. All sit in `directory(in:uid:)`, which sign-out and erase remove
+/// whole, so a file opened by any other name could outlive them.
+public enum DeviceFileName: String, CaseIterable, Sendable {
+    case needState = "need-state"
+    case planUndo = "plan-undo"
+    case diagEvents = "diag-events"
+    case habitOtherNames = "habit-other-names"
+    case coachReadLines = "coach-read-lines"
+    case coachWaiting = "coach-waiting"
+    case healthAsked = "health-asked"
+    case healthDaily = "health-daily"
+    case screenDays = "screen-days"
+    case trendsSelection = "trends-selection"
+    case checkInPrompts = "checkin-prompts"
+    case sessionRun = "session-run"
+    case olderNotes = "older-notes"
+    case insightsReport = "insights-report"
+    case patternsSeen = "patterns-seen"
+    case weeks
+    case letters
+    case lettersLeft = "letters-left"
+
+    /// One sign-in's folder under the app's files.
+    public static func directory(in files: URL, uid: String) -> URL { files.appending(path: "device").appending(path: uid) }
+}
+
 /// Dart's `DateTime.tryParse` on the formats the stores wrote: out-of-range fields roll over, as Dart's do. A
 /// time with no zone is local to `zone`.
 enum DartDateTime {
@@ -219,7 +245,7 @@ public struct SavedLetter: Equatable, Sendable {
 
 /// `letters`: the saved letters, newest first as stored; any malformed file reads as none.
 public enum LettersFile {
-    public static let file = "letters"
+    public static let file = DeviceFileName.letters.rawValue
     /// Dart's DateTime range: a time past it throws, and the load reads the whole file as none.
     static let maxMs: Int64 = 8_640_000_000_000_000
 

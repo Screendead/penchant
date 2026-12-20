@@ -84,7 +84,7 @@ enum StateSections {
     @MainActor static func sealing(_ c: DiagContext) throws -> JSONValue {
         guard let journal = c.journal else { return .object(JSONObject(["journalOpen": .bool(false)])) }
         var o = JSONObject(["journalOpen": .bool(true)])
-        if let directory = journal.deviceFile(DiagLogFile.name)?.url.deletingLastPathComponent() {
+        if let directory = journal.deviceFile(.diagEvents)?.url.deletingLastPathComponent() {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
             o["deviceFiles"] = .array(names.sorted().map(JSONValue.string))
         }

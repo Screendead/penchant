@@ -228,9 +228,6 @@ private struct ScreenTimePicker: ViewModifier {
 
 /// Where sealed days are kept: `screenDays` in the journal, one record per local day, which syncs and is backed up.
 @MainActor enum ScreenDayStore {
-    /// The sealed device file days were kept in before they moved into the journal.
-    static let oldFileName = "screen-days"
-
     /// The window's days, by `yyyy-MM-dd`.
     static func days(_ journal: JournalModel) -> ScreenDays {
         var out = ScreenDays()
@@ -267,7 +264,7 @@ private struct ScreenTimePicker: ViewModifier {
 
     /// Moves the days an earlier build kept on this phone into the journal, then removes the file.
     static func moveDeviceFile(_ journal: JournalModel) async {
-        guard let file = journal.deviceFile(oldFileName), let days = file.read(ScreenDays.self) else { return }
+        guard let file = journal.deviceFile(.screenDays), let days = file.read(ScreenDays.self) else { return }
         if await keep(days, in: journal) { file.delete() }
     }
 }

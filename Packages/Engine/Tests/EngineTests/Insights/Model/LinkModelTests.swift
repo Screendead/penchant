@@ -128,3 +128,23 @@ import Store
     let held = { (t: ModelTable) in t.values[.moodPleasantness]!.filter(\.isFinite).count }
     #expect(held(on) > held(off))
 }
+
+@Test func anUntimedMealNeverSetsWhenTheDayEndedEating() throws {
+    var input = InsightsInput(today: insightsToday, journal: insightsJournal(days: 200))
+    let mixed = insightsToday.adding(days: -10)
+    let untimedOnly = insightsToday.adding(days: -5)
+    var meals: [MealMoment] = []
+    for n in 0..<200 {
+        let day = insightsToday.adding(days: -n)
+        if day != untimedOnly { meals.append(MealMoment(at: insightsWhen(day, 18 + n % 4))) }
+    }
+    meals.append(MealMoment(at: insightsWhen(mixed, 23), timed: false))
+    meals.append(MealMoment(at: insightsWhen(untimedOnly, 23), timed: false))
+    input.meals = meals
+    let table = ModelTable(input)
+    let column = try #require(table.values[.eatingTiming])
+    let mixedAt = try #require(table.days.firstIndex(of: mixed))
+    let untimedAt = try #require(table.days.firstIndex(of: untimedOnly))
+    #expect(column[mixedAt] == Double((18 + 10 % 4) * 60))
+    #expect(column[untimedAt].isNaN)
+}

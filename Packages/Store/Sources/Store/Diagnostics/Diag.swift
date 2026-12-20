@@ -220,7 +220,7 @@ public struct DiagRun: Equatable, Sendable {
 /// `{v, runs: {id: {build, at}}, events, timings}`, so `tools/debug-bundle/` reads either app's log.
 public enum DiagLogFile {
     public static let version = 1
-    public static let name = "diag-events"
+    public static let name = DeviceFileName.diagEvents.rawValue
 
     public static func json(_ rings: DiagRings, runs: [String: DiagRun]) -> JSONValue {
         let named = Set((rings.events + rings.timings).map(\.run))

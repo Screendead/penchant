@@ -159,6 +159,7 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         file.write(daily)
         guard file.read(HealthDaily.self) == daily else { return }
         for (id, anchor) in advanced { anchors.save(anchor, id) }
+        files.refreshed()
     }
 
     /// Replaces `metric`'s values for every day in `[lo, hi]`, so a day whose samples are gone loses its value.

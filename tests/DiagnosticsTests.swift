@@ -13,7 +13,7 @@ import XCTest
     func testTheLogIsKeptSealedReloadedAndForgotten() async throws {
         let dir = temporary()
         let sealer = try Sealer(key: Data(repeating: 7, count: 32))
-        let file = SealedDeviceFile(directory: dir, uid: "u", name: DiagLogFile.name, sealer: sealer)
+        let file = SealedDeviceFile(directory: dir, uid: "u", name: .diagEvents, sealer: sealer)
         let first = LiveDiagnostics(folder: dir.appending(path: "bundles"), flushDelay: 0)
         // Before the key loads: kept in memory, then joins the file on attach.
         first.record(DiagEvent(at: Date(), code: .writeRejected, values: ["collection": .reason("activities")]))
@@ -45,9 +45,9 @@ import XCTest
         let dir = temporary()
         let sealer = try Sealer(key: Data(repeating: 7, count: 32))
         let diagnostics = LiveDiagnostics(folder: dir.appending(path: "bundles"), flushDelay: 0)
-        diagnostics.attach(SealedDeviceFile(directory: dir.appending(path: "a"), uid: "a", name: DiagLogFile.name, sealer: sealer))
+        diagnostics.attach(SealedDeviceFile(directory: dir.appending(path: "a"), uid: "a", name: .diagEvents, sealer: sealer))
         diagnostics.record(DiagEvent(at: Date(), code: .healthSync))
-        diagnostics.attach(SealedDeviceFile(directory: dir.appending(path: "b"), uid: "b", name: DiagLogFile.name, sealer: sealer))
+        diagnostics.attach(SealedDeviceFile(directory: dir.appending(path: "b"), uid: "b", name: .diagEvents, sealer: sealer))
         let recent = await diagnostics.recent(area: nil)
         XCTAssertTrue(recent.isEmpty)
     }

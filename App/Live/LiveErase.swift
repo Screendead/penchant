@@ -47,7 +47,7 @@ extension LiveAccount {
         FirestoreEraseDoor(
             handles: backend.handles, uid: uid, store: store,
             files: EraseFiles(
-                outbox: files.appending(path: "outbox"), deviceFiles: files.appending(path: "device").appending(path: uid)),
+                outbox: files.appending(path: "outbox"), deviceFiles: DeviceFileName.directory(in: files, uid: uid)),
             keys: KeychainJournalKeyStore(),
             allowance: { () async throws(EraseFailure) in
                 do { try await LiveCoachCalls.emulators().eraseAllowance() } catch {

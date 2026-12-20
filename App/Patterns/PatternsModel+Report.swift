@@ -12,7 +12,8 @@ import Store
     var healthStamp: Date?
     /// The one run waiting for the hour to pass after Health changed.
     var waiting: Task<Void, Never>?
-    var watching = false
+    /// Health changed while a run was under way; looked at again when it ends.
+    var healthPending = false
     /// Findings whose card has been shown while new; read from the sealed file on first use.
     var seen: Set<String>?
 }
@@ -23,8 +24,6 @@ extension PatternsModel {
     nonisolated static let reportEvery: TimeInterval = 3600
     /// Calendar busy times are read back this far each run, and never stored.
     static let calendarDays = 180
-    /// How often the Health file is checked for a change.
-    static let healthCheckEvery: Duration = .seconds(120)
 
     /// The window the journal holds, for what a page computes in passing (a marked date's four weeks) and renders.
     func input(_ journal: JournalModel) -> InsightsInput {
@@ -106,9 +105,8 @@ extension PatternsModel {
     /// while a run is under way, or within the hour unless `force`. The kept report answers at once meanwhile.
     func runReport(_ journal: JournalModel, force: Bool = false) async {
         let upkeep = journal.reportUpkeep
-        let file = journal.deviceFile("insights-report")
+        let file = journal.deviceFile(.insightsReport)
         if report == nil, let kept = file?.read().flatMap(KeptReport.decode) { report = kept }
-        watchHealth(journal)
         guard !upkeep.running else { return }
         if !force, Self.waitUntil(ranAt: upkeep.ranAt, now: journal.clock()) != nil { return }
         upkeep.running = true
@@ -128,6 +126,11 @@ extension PatternsModel {
         report = made
         if let data = KeptReport.encode(made) { file?.write(data) }
         keepSeen(made, journal)
+        upkeep.running = false
+        if upkeep.healthPending {
+            upkeep.healthPending = false
+            await healthChanged(journal)
+        }
     }
 
     /// Nil when a run may start now; otherwise when the hour since the last run is up.
@@ -143,24 +146,15 @@ extension PatternsModel {
 
     // MARK: Health
 
-    /// Checks the Health file every few minutes while this journal is open.
-    private func watchHealth(_ journal: JournalModel) {
-        let upkeep = journal.reportUpkeep
-        guard !upkeep.watching, journal.healthFiles.daily != nil else { return }
-        upkeep.watching = true
-        Task { [weak self, weak journal] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: Self.healthCheckEvery)
-                guard let self, let journal, journal.reportUpkeep === upkeep else { return }
-                await self.healthChanged(journal)
-            }
-        }
-    }
-
-    /// After Health's file changes: when what the report reads from it differs, the report runs again, now if the
+    /// After a Health refresh wrote its file: when what the report reads from it differs, the report runs again, now if the
     /// hour since the last run is up, else once when it is.
     func healthChanged(_ journal: JournalModel) async {
         let upkeep = journal.reportUpkeep
+        if upkeep.running {
+            upkeep.healthPending = true
+            return
+        }
+        // Before the first run nothing waits on Health: that run reads the file.
         guard upkeep.ranAt != nil, let file = journal.healthFiles.daily else { return }
         let stamp = Self.stamp(file)
         guard stamp != upkeep.healthStamp else { return }
@@ -189,7 +183,7 @@ extension PatternsModel {
     func seen(_ journal: JournalModel) -> Set<String> {
         let upkeep = journal.reportUpkeep
         if let held = upkeep.seen { return held }
-        let read = journal.deviceFile("patterns-seen")?.read([String].self).map(Set.init) ?? []
+        let read = journal.deviceFile(.patternsSeen)?.read([String].self).map(Set.init) ?? []
         upkeep.seen = read
         return read
     }
@@ -200,11 +194,11 @@ extension PatternsModel {
         var held = seen(journal)
         guard held.insert(pattern.id).inserted else { return }
         journal.reportUpkeep.seen = held
-        journal.deviceFile("patterns-seen")?.write(held.sorted())
+        journal.deviceFile(.patternsSeen)?.write(held.sorted())
         guard let report else { return }
         let next = Self.marking(report, seen: held)
         self.report = next
-        if let data = KeptReport.encode(next) { journal.deviceFile("insights-report")?.write(data) }
+        if let data = KeptReport.encode(next) { journal.deviceFile(.insightsReport)?.write(data) }
     }
 
     /// The report with every seen finding no longer new.
@@ -225,6 +219,6 @@ extension PatternsModel {
         let kept = held.intersection(made.patterns.filter(\.isNew).map(\.id))
         guard kept != held else { return }
         journal.reportUpkeep.seen = kept
-        journal.deviceFile("patterns-seen")?.write(kept.sorted())
+        journal.deviceFile(.patternsSeen)?.write(kept.sorted())
     }
 }

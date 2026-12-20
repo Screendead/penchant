@@ -94,9 +94,12 @@ import XCTest
         XCTAssertNotNil(conversation)
         XCTAssertNotNil(coach)
 
+        let weeks = try XCTUnwrap(app.journal?.deviceFile(.weeks))
         app.beginErase(appleCode: nil)
         XCTAssertEqual(app.phase, .erasing)
         XCTAssertTrue(app.sessionHost.refusesSaves)
+        weeks.write(Data("x".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: weeks.url.path))
         for _ in 0..<400 where conversation != nil || coach != nil { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertNil(conversation)
         XCTAssertNil(coach)
@@ -105,6 +108,8 @@ import XCTest
         XCTAssertEqual(app.phase, .ready)
         XCTAssertNotNil(app.conversation)
         XCTAssertFalse(app.sessionHost.refusesSaves)
+        weeks.write(Data("x".utf8))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: weeks.url.path))
     }
 
     func testNeedStateIsKeptSealedOnThePhoneForEachSignIn() throws {
