@@ -71,6 +71,8 @@ struct PreviewCalendar: CalendarSource {
     /// The latest week whose card was built, and the weeks whose card was opened.
     var lastWeekBuilt: DayKey?
     var weeksOpened: Set<DayKey> = []
+    /// Weeks that finished with no open before the next one did: no grade.
+    var weeksSkipped: Set<DayKey> = []
     var calendarAccess: CalendarAccess
 
     @ObservationIgnored let records: any LookBackRecords

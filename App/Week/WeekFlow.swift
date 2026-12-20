@@ -109,7 +109,7 @@ struct WeekFlow: View {
     }
 
     private func load() async {
-        let mark = forcedSkipped ?? patterns.skipped(week: week, journal)
+        let mark = forcedSkipped ?? patterns.skipped(week: week)
         let figures = await WeekReads.card(week, journal: journal, skipped: mark)
         read = figures
         if words == nil { words = await wordsSource(figures) }
