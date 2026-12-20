@@ -23,6 +23,7 @@ import 'package:tracker/household/household_lifecycle.dart'
     show HouseholdBackup;
 
 import 'known_answers_body_load_test.dart' as body_load;
+import 'known_answers_body_test.dart' as body;
 import 'known_answers_figures_test.dart' as figures;
 import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
@@ -71,6 +72,9 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
         e.key: () async => e.value(),
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in body_load.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in body.sets.entries)
         e.key: () async => e.value(),
     };
 
@@ -288,7 +292,11 @@ void main() {
 // Sets whose figures pass through exp: glibc and macOS's libm can differ in
 // the last bit, and the files are made on macOS, where the Swift rebuild
 // checks them exactly. Here a double may differ by one part in 10^12.
-const Set<String> _libmSets = <String>{'33-body-load'};
+const Set<String> _libmSets = <String>{
+  '33-body-load',
+  '34-eating-clock',
+  '35-weight-trend',
+};
 
 void _expectClose(Object? actual, Object? expected, String at) {
   if (actual is num && expected is num) {
