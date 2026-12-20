@@ -26,7 +26,7 @@ public actor ActionRunner {
     public func run(tool: String, input: Data, ctx: ActionContext, confirmed: Bool = false) async throws
         -> ActionReceipt
     {
-        guard let a = Catalogue.action(ActionID(tool)) else {
+        guard let a = Catalogue.action(ActionID(tool)), a.policy != .uiOnly else {
             return ActionReceipt(
                 id: ctx.newID(), action: ActionID(tool), outcome: .refused([.shape]),
                 words: "That isn't something Penchant can do.", undo: nil)

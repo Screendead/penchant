@@ -1,0 +1,370 @@
+{
+  "cases": [
+    {
+      "part": "navy",
+      "name": "man",
+      "sex": "male",
+      "heightCm": 180.0,
+      "waistCm": 90.0,
+      "neckCm": 38.0,
+      "hipsCm": null,
+      "pct": 19.92711643538461
+    },
+    {
+      "part": "navy",
+      "name": "man-lean",
+      "sex": "male",
+      "heightCm": 175.0,
+      "waistCm": 76.0,
+      "neckCm": 39.0,
+      "hipsCm": 95.0,
+      "pct": 8.071612698261724
+    },
+    {
+      "part": "navy",
+      "name": "man-no-neck",
+      "sex": "male",
+      "heightCm": 180.0,
+      "waistCm": 90.0,
+      "neckCm": null,
+      "hipsCm": null,
+      "pct": null
+    },
+    {
+      "part": "navy",
+      "name": "man-waist-under-neck",
+      "sex": "male",
+      "heightCm": 180.0,
+      "waistCm": 40.0,
+      "neckCm": 45.0,
+      "hipsCm": null,
+      "pct": null
+    },
+    {
+      "part": "navy",
+      "name": "man-under-two",
+      "sex": "male",
+      "heightCm": 200.0,
+      "waistCm": 60.0,
+      "neckCm": 45.0,
+      "hipsCm": null,
+      "pct": null
+    },
+    {
+      "part": "navy",
+      "name": "man-over-sixty",
+      "sex": "male",
+      "heightCm": 150.0,
+      "waistCm": 200.0,
+      "neckCm": 30.0,
+      "hipsCm": null,
+      "pct": null
+    },
+    {
+      "part": "navy",
+      "name": "woman",
+      "sex": "female",
+      "heightCm": 165.0,
+      "waistCm": 72.0,
+      "neckCm": 32.0,
+      "hipsCm": 98.0,
+      "pct": 27.714154742867635
+    },
+    {
+      "part": "navy",
+      "name": "woman-no-hips",
+      "sex": "female",
+      "heightCm": 165.0,
+      "waistCm": 72.0,
+      "neckCm": 32.0,
+      "hipsCm": null,
+      "pct": null
+    },
+    {
+      "part": "navy",
+      "name": "woman-tall",
+      "sex": "female",
+      "heightCm": 185.0,
+      "waistCm": 80.0,
+      "neckCm": 34.0,
+      "hipsCm": 104.0,
+      "pct": 28.770460870207472
+    },
+    {
+      "part": "navy",
+      "name": "no-height",
+      "sex": "male",
+      "heightCm": 0.0,
+      "waistCm": 90.0,
+      "neckCm": 38.0,
+      "hipsCm": null,
+      "pct": null
+    },
+    {
+      "part": "series",
+      "name": "weigh-ins-only",
+      "weighIns": [
+        {
+          "atMs": 1767598200000,
+          "atLocal": "2026-01-05T07:30",
+          "kg": 82.4
+        },
+        {
+          "atMs": 1768203900000,
+          "atLocal": "2026-01-12T07:45",
+          "kg": 82.0
+        },
+        {
+          "atMs": 1768338600000,
+          "atLocal": "2026-01-13T21:10",
+          "kg": 83.1
+        },
+        {
+          "atMs": 1770015900000,
+          "atLocal": "2026-02-02T07:05",
+          "kg": 81.25
+        }
+      ],
+      "healthDays": [],
+      "series": [
+        {
+          "atMs": 1767598200000,
+          "atLocal": "2026-01-05T07:30",
+          "kg": 82.4,
+          "health": false
+        },
+        {
+          "atMs": 1768203900000,
+          "atLocal": "2026-01-12T07:45",
+          "kg": 82.0,
+          "health": false
+        },
+        {
+          "atMs": 1768338600000,
+          "atLocal": "2026-01-13T21:10",
+          "kg": 83.1,
+          "health": false
+        },
+        {
+          "atMs": 1770015900000,
+          "atLocal": "2026-02-02T07:05",
+          "kg": 81.25,
+          "health": false
+        }
+      ],
+      "trend": [
+        82.4,
+        82.19979381255253,
+        82.32856894383067,
+        81.40776016892397
+      ]
+    },
+    {
+      "part": "series",
+      "name": "health-days-joined",
+      "weighIns": [
+        {
+          "atMs": 1767598200000,
+          "atLocal": "2026-01-05T07:30",
+          "kg": 82.4
+        },
+        {
+          "atMs": 1767981600000,
+          "atLocal": "2026-01-09T18:00",
+          "kg": 81.9
+        }
+      ],
+      "healthDays": [
+        {
+          "day": "2026-01-03",
+          "kg": 82.9
+        },
+        {
+          "day": "2026-01-05",
+          "kg": 79.0
+        },
+        {
+          "day": "2026-01-07",
+          "kg": 82.456
+        },
+        {
+          "day": "2026-01-08",
+          "kg": 19.99
+        },
+        {
+          "day": "2026-01-10",
+          "kg": 400.01
+        },
+        {
+          "day": "2026-01-11",
+          "kg": 400.004
+        }
+      ],
+      "series": [
+        {
+          "atMs": 1767441600000,
+          "atLocal": "2026-01-03T12:00",
+          "kg": 82.9,
+          "health": true
+        },
+        {
+          "atMs": 1767598200000,
+          "atLocal": "2026-01-05T07:30",
+          "kg": 82.4,
+          "health": false
+        },
+        {
+          "atMs": 1767787200000,
+          "atLocal": "2026-01-07T12:00",
+          "kg": 82.46,
+          "health": true
+        },
+        {
+          "atMs": 1767981600000,
+          "atLocal": "2026-01-09T18:00",
+          "kg": 81.9,
+          "health": false
+        },
+        {
+          "atMs": 1768132800000,
+          "atLocal": "2026-01-11T12:00",
+          "kg": 400.0,
+          "health": true
+        }
+      ],
+      "trend": [
+        82.9,
+        82.81785416712293,
+        82.74816033819961,
+        82.57876324708886,
+        133.08161988907642
+      ]
+    },
+    {
+      "part": "series",
+      "name": "across-the-clock-change",
+      "weighIns": [
+        {
+          "atMs": 1774684800000,
+          "atLocal": "2026-03-28T08:00",
+          "kg": 70.0
+        },
+        {
+          "atMs": 1774854000000,
+          "atLocal": "2026-03-30T08:00",
+          "kg": 71.0
+        },
+        {
+          "atMs": 1792825200000,
+          "atLocal": "2026-10-24T08:00",
+          "kg": 69.5
+        },
+        {
+          "atMs": 1793001600000,
+          "atLocal": "2026-10-26T08:00",
+          "kg": 69.0
+        }
+      ],
+      "healthDays": [
+        {
+          "day": "2026-03-29",
+          "kg": 70.4
+        },
+        {
+          "day": "2026-10-25",
+          "kg": 69.2
+        }
+      ],
+      "series": [
+        {
+          "atMs": 1774684800000,
+          "atLocal": "2026-03-28T08:00",
+          "kg": 70.0,
+          "health": false
+        },
+        {
+          "atMs": 1774782000000,
+          "atLocal": "2026-03-29T12:00",
+          "kg": 70.4,
+          "health": true
+        },
+        {
+          "atMs": 1774854000000,
+          "atLocal": "2026-03-30T08:00",
+          "kg": 71.0,
+          "health": false
+        },
+        {
+          "atMs": 1792825200000,
+          "atLocal": "2026-10-24T08:00",
+          "kg": 69.5,
+          "health": false
+        },
+        {
+          "atMs": 1792929600000,
+          "atLocal": "2026-10-25T12:00",
+          "kg": 69.2,
+          "health": true
+        },
+        {
+          "atMs": 1793001600000,
+          "atLocal": "2026-10-26T08:00",
+          "kg": 69.0,
+          "health": false
+        }
+      ],
+      "trend": [
+        70.0,
+        70.04216718035799,
+        70.11803203765183,
+        69.50000000070165,
+        69.46616916647315,
+        69.42924637936036
+      ]
+    },
+    {
+      "part": "series",
+      "name": "health-only-a-fortnight-apart",
+      "weighIns": [],
+      "healthDays": [
+        {
+          "day": "2026-04-01",
+          "kg": 90.0
+        },
+        {
+          "day": "2026-04-15",
+          "kg": 88.0
+        },
+        {
+          "day": "2026-04-16",
+          "kg": 88.5
+        }
+      ],
+      "series": [
+        {
+          "atMs": 1775041200000,
+          "atLocal": "2026-04-01T12:00",
+          "kg": 90.0,
+          "health": true
+        },
+        {
+          "atMs": 1776250800000,
+          "atLocal": "2026-04-15T12:00",
+          "kg": 88.0,
+          "health": true
+        },
+        {
+          "atMs": 1776337200000,
+          "atLocal": "2026-04-16T12:00",
+          "kg": 88.5,
+          "health": true
+        }
+      ],
+      "trend": [
+        90.0,
+        88.5,
+        88.5
+      ]
+    }
+  ]
+}

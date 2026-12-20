@@ -13,7 +13,7 @@ struct ShelfPlace: Sendable {
     let uid: String
 
     /// `foodSpend` is always the person's own, in a household too.
-    func ownRouted(_ shelf: FoodShelf) -> Bool { shelf == .foodSpend || !home.shared }
+    func ownRouted(_ shelf: FoodShelf) -> Bool { !shelf.sharedIn(home) }
 
     static func collection(_ shelf: FoodShelf) -> StoreCollection? {
         switch shelf {
@@ -221,20 +221,6 @@ public struct FirestoreFoodShelves: FoodShelves {
         // The completion form, so an offline phone queues the tick and returns at once.
         db.collection("households").document(opened.hid).collection(FoodShelf.mealPlans.rawValue).document(planID)
             .updateData(["ticks": sealed]) { _ in }
-    }
-}
-
-extension ShelfChange {
-    var shelf: FoodShelf {
-        switch self {
-        case .put(let s, _, _, _, _), .delete(let s, _, _): s
-        }
-    }
-
-    var id: String {
-        switch self {
-        case .put(_, let id, _, _, _), .delete(_, let id, _): id
-        }
     }
 }
 

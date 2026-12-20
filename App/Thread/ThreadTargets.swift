@@ -171,7 +171,7 @@ extension ThreadCoding {
         case .householdStart: ("householdStart", nil, nil)
         case .householdJoin: ("householdJoin", nil, nil)
         case .householdLeave: ("householdLeave", nil, nil)
-        case .childEdit(let id): ("childEdit", id, nil)
+        case .childEdit(let id, _): ("childEdit", id, nil)
         case .ladderStep(let id): ("ladderStep", id, nil)
         }
     }

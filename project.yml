@@ -50,6 +50,13 @@ targets:
         includes: ["*.otf"]
         buildPhase: resources
         optional: true
+    # The penchant:// scheme: a calendar block's link opens the recipe page (RecipeLink). No associated domain.
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.screendead.penchant
+            CFBundleURLSchemes: [penchant]
     entitlements:
       path: App/Penchant.entitlements
       properties:

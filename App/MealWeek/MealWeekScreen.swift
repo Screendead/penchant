@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -16,15 +17,16 @@ struct MealWeekScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(0..<7, id: \.self) { offset in
                     let day = today.monday.adding(days: offset)
-                    let dinner = plan?.value.days.first { $0.day == day.text }?.meals.first { $0.slot == .dinner }
+                    let dinner = plan.flatMap { MealWeekWords.dinner(on: day, in: $0.value) }
+                    let open = dinner != nil || day >= today
                     LinkRow(
-                        dinner?.name ?? "Nothing planned", lead: MealWeekWords.weekdays[offset],
-                        value: dinner?.made != nil ? "Had" : nil, ink: dinner == nil ? .muted : .text
+                        dinner?.name ?? (day < today ? "Nothing planned" : "Add a dinner"), lead: MealWeekWords.weekdays[offset],
+                        value: MealWeekWords.value(dinner, day: day, today: today), ink: dinner == nil ? .muted : .text, chevron: open
                     ) {
                         if let plan, let dinner {
                             let ref = PlannedMealRef(week: plan.value.weekStart, day: day.text, slot: .dinner, name: dinner.name)
                             navigator.open(.recipe(planID: plan.id, mealID: ref.id))
-                        } else {
+                        } else if open {
                             navigator.start(.planSlot(day: day, slot: MealSlot.dinner.rawValue))
                         }
                     }
@@ -42,47 +44,269 @@ struct MealWeekScreen: View {
 }
 
 enum MealWeekNeeds {
-    /// `.tonight` joins once its page logs the meal and takes the kitchen.
-    static let built: Set<NeedKind> = []
+    static let built: Set<NeedKind> = [.tonight]
 }
 
 enum MealWeekWords {
     static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    /// A day's first dinner that is not a child's alone.
+    static func dinner(on day: DayKey, in plan: MealPlan) -> PlannedMeal? {
+        plan.days.first { $0.day == day.text }?.meals.first { $0.slot == .dinner && !$0.childOnly }
+    }
+
+    static func value(_ dinner: PlannedMeal?, day: DayKey, today: DayKey) -> String? {
+        guard let dinner else { return nil }
+        if dinner.made != nil { return "Had" }
+        if dinner.leftover != nil { return "Leftovers" }
+        return day == today ? "Tonight" : nil
+    }
+
+    static let kitchenLeft = "Logged. The shared kitchen wasn't reached, so nothing was taken out."
 }
 
-/// What to have in one slot, by hand: dishes you've had, saved foods, or a name.
+// MARK: What the plan actions read from the engine
+
+/// The plan checks' refusal, kept from inside an action's check so the page can say it in the check's own words.
+final class PlanRefusalBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: MealPlanRefusal?
+    var value: MealPlanRefusal? { lock.withLock { held } }
+    func set(_ r: MealPlanRefusal?) { lock.withLock { held = r } }
+}
+
+extension JournalModel {
+    /// The engine's halves of the plan actions: the plan checks and the kitchen's takes. Every surface that runs
+    /// `mealPlan.editMeal` or `mealPlan.had`, the coach's included, needs these on its context.
+    func foodContext(_ ctx: inout ActionContext) {
+        let input = planCheckInput()
+        let extras = Dictionary(mealPlans.map { ($0.id, mealExtras(planID: $0.id)) }, uniquingKeysWith: { a, _ in a })
+        ctx.mealPlanCheck = { plan, planID, byHand in
+            var i = input
+            i.byHand = byHand
+            i.extras = planID.flatMap { extras[$0] ?? nil }
+            return PlanCheck.refusal(plan, i)?.code
+        }
+        ctx.recipeTakes = { meal, kitchen, maxItems in
+            KitchenTake.recipeTakes(
+                meal, kitchen: kitchen.map { KitchenEntry(id: $0.id, item: $0.item, createdAtMs: $0.createdAtMs) }, maxItems: maxItems
+            ).uses.map { ($0.id, $0.amount) }
+        }
+    }
+
+    /// What the plan checks know of this person, their household and children.
+    func planCheckInput() -> PlanCheckInput {
+        var input = PlanCheckInput(now: clock(), zone: timeZone, person: uid)
+        if shelfHome.shared { input.household = shelfHome }
+        input.children = children.map { ($0.id, $0.value) }
+        let dairyFree = appState.intake.answers.first { $0.id == "body.dairyFree" }?.answer
+        if dairyFree?.yes == true || dairyFree?.choices?.contains("Yes") == true { input.milkFree.insert(uid) }
+        if let partnerID, household?.summaries[partnerID]?.diet?.dairyFree == true { input.milkFree.insert(partnerID) }
+        input.ladderTable = LadderCharts.table
+        input.ladder = ladderGate
+        return input
+    }
+
+    /// A plan action from the person's tap, with the engine's halves on its context; an applied change goes in the
+    /// Undo bar. A refusal is the page's to say.
+    @discardableResult
+    func runPlan<A: Action>(_ action: A.Type, _ input: A.Input, adjust: (inout ActionContext) -> Void = { _ in }) async
+        -> ActionReceipt?
+    {
+        var ctx = context(via: .sheet)
+        adjust(&ctx)
+        guard let receipt = try? await runner.run(action, input, ctx: ctx, confirmed: true) else { return nil }
+        if receipt.outcome == .applied {
+            refreshWhole(receipt.refs)
+            if let token = receipt.undo {
+                offer(SettingChange(changes: [:], previous: [:]), words: receipt.words) {
+                    Task { _ = await self.undo(token, via: .sheet) }
+                }
+            }
+        }
+        return receipt
+    }
+}
+
+// MARK: A slot chosen by hand
+
+/// What to have in one slot, by hand: the dishes the plans have held, newest recipe of each. A dish a child on the
+/// slot may not have is left out.
 struct PlanSlotFlow: View {
     let day: DayKey
     let slot: String
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @State private var refused: String?
+    @State private var saving = false
 
     var body: some View {
-        FlowPage("What's for dinner?", eyebrow: journal.longDayWords(day), leave: FlowAction("Close") { navigator.endFlow() }) {
-            VStack(spacing: ChoiceRow.gap) {
-                ChoiceRow("Dishes you've had") {}
-                ChoiceRow("Saved foods") {}
-                ChoiceRow("Type a name") {}
+        let replacing = replaced
+        let all = DishesHad.of(journal.mealPlans.map(\.value), today: journal.today)
+            .filter { sameName($0.meal.name) != replacing.map { sameName($0.meal.name) } }
+        let dishes = all.filter { allowed($0.meal, replacing: replacing) }
+        FlowPage(
+            replacing.map { "Instead of \($0.meal.name)" } ?? "What's for dinner?", eyebrow: journal.longDayWords(day),
+            leave: FlowAction("Close") { navigator.endFlow() }
+        ) {
+            VStack(alignment: .leading, spacing: ChoiceRow.gap) {
+                if dishes.isEmpty {
+                    Text(all.isEmpty ? "No dishes yet" : "Nothing \(eaters(replacing)) can have yet").type(TypeScale.body, .muted)
+                } else {
+                    Text("Dishes you've had").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.bottom, Space.xs)
+                    ForEach(dishes) { dish in
+                        ChoiceRow(dish.meal.name) { pick(dish.meal, replacing: replacing) }.disabled(saving)
+                    }
+                }
+                if let refused { Text(refused).type(TypeScale.body, .danger).padding(.top, Space.s) }
+            }
+        }
+    }
+
+    typealias Slot = (planID: String, id: String, meal: PlannedMeal)
+
+    /// The slot's current meal, which a pick replaces.
+    private var replaced: Slot? {
+        guard let plan = journal.mealPlan(weekOf: day), let mealSlot = MealSlot(rawValue: slot),
+            let meal = plan.value.days.first(where: { $0.day == day.text })?.meals
+                .first(where: { $0.slot == mealSlot && $0.leftover == nil && !$0.childOnly })
+        else { return nil }
+        return (plan.id, PlannedMealRef(week: plan.value.weekStart, day: day.text, slot: mealSlot, name: meal.name).id, meal)
+    }
+
+    private func children(_ slot: Slot?) -> [Shelved<Dependent>] {
+        guard let kids = slot?.meal.children, !kids.isEmpty else { return [] }
+        return journal.children.filter { c in kids.contains { $0.id == c.id } }
+    }
+
+    private func eaters(_ slot: Slot?) -> String {
+        let names = children(slot).map(\.value.name)
+        return names.count == 1 ? names[0] : "the children"
+    }
+
+    /// The child rules over the dish as it would sit in the slot, so no dish is offered that the checks refuse. A
+    /// dish chosen by hand carries no milk form, so the ladder offers none of them to a child allergic to milk.
+    private func allowed(_ dish: PlannedMeal, replacing: Slot?) -> Bool {
+        let names = [dish.name] + dish.ingredients.map(\.name)
+        return children(replacing).allSatisfy { c in
+            names.allSatisfy { ChildFood.refusal($0, child: c.value, today: journal.today) == nil }
+                && MilkLadder.ladderAllows(c.value, LadderFood(milkForm: nil), table: LadderCharts.table, gate: journal.ladderGate)
+        }
+    }
+
+    private func pick(_ dish: PlannedMeal, replacing: Slot?) {
+        let input = MealPlanEditMeal.Input(day: day.text, slot: slot, mealID: replacing?.id, dish: .init(dish))
+        let box = PlanRefusalBox()
+        let check = journal.planCheckInput()
+        let extras = replacing.flatMap { journal.mealExtras(planID: $0.planID) }
+        saving = true
+        refused = nil
+        Task {
+            defer { saving = false }
+            let receipt = await journal.runPlan(MealPlanEditMeal.self, input) { ctx in
+                ctx.mealPlanCheck = { plan, _, byHand in
+                    var i = check
+                    i.byHand = byHand
+                    i.extras = extras
+                    let r = PlanCheck.refusal(plan, i)
+                    box.set(r)
+                    return r?.code
+                }
+            }
+            switch receipt?.outcome {
+            case .applied: navigator.endFlow()
+            case .refused:
+                refused =
+                    box.value.flatMap { PlanCheck.words($0, childName: { id in journal.children.first { $0.id == id }?.value.name }) }
+                    ?? receipt?.words
+            default: refused = "That wasn't saved. Try it again."
             }
         }
     }
 }
 
-/// The Tonight Need's page: the dish, "I had this", "Had something else".
+// MARK: Tonight
+
+/// The Tonight Need's page: the dish, "I had this", "Change", who cooks, and what to use first.
 struct TonightPage: View {
     let done: () -> Void
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
     @Environment(\.walkThroughStep) private var step
+    @State private var line: String?
+    @State private var busy = false
+
+    init(done: @escaping () -> Void, line: String? = nil) {
+        self.done = done
+        _line = State(initialValue: line)
+    }
 
     var body: some View {
+        let tonight = journal.tonight
         FlowPage(
-            journal.tonight?.meal.name ?? "Nothing planned", eyebrow: "Tonight", page: step?.page ?? 0, of: step?.pages ?? 1,
-            back: step?.back, leave: WalkThroughStep.leave(step, done: done), secondary: step?.more
+            tonight?.meal.name ?? "Nothing planned", eyebrow: "Tonight", page: step?.page ?? 0, of: step?.pages ?? 1,
+            back: step?.back, leave: WalkThroughStep.leave(step, done: done),
+            primary: line == nil ? nil : FlowAction("Done", ink: .text) { done() }, secondary: step?.more
         ) {
-            VStack(spacing: ChoiceRow.gap) {
-                ChoiceRow("I had this") {}
-                ChoiceRow("Had something else", quiet: true) {}
+            VStack(alignment: .leading, spacing: ChoiceRow.gap) {
+                if let line {
+                    Text(line).type(TypeScale.body, .muted)
+                } else if let tonight {
+                    if !tonight.eaten { ChoiceRow("I had this") { had(tonight) }.disabled(busy) }
+                    ChoiceRow("Change", quiet: true) { navigator.start(.planSlot(day: journal.today, slot: MealSlot.dinner.rawValue)) }
+                    ChoiceRow("Had something else", quiet: true) { navigator.start(.meal(day: journal.today)) }
+                    TonightRows(tonight: tonight).padding(.top, Space.l)
+                }
             }
         }
+    }
+
+    private func had(_ tonight: Tonight) {
+        busy = true
+        Task {
+            defer { busy = false }
+            guard await journal.runPlan(MealPlanHad.self, .init(planID: tonight.planID, mealID: tonight.ref.id))?.outcome == .applied
+            else { return }
+            if await TonightRows.kitchenLeft(tonight, journal: journal) { line = MealWeekWords.kitchenLeft } else { done() }
+        }
+    }
+}
+
+/// Who cooks, one tap to swap, and the kitchen's use-first items.
+struct TonightRows: View {
+    let tonight: Tonight
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let partner = journal.partnerID {
+                LinkRow("Cooking", value: cookWords, chevron: false) {
+                    let next = tonight.cooks == [journal.uid] ? [partner] : [journal.uid]
+                    Task { await journal.runPlan(MealPlanSetCook.self, .init(planID: tonight.planID, mealID: tonight.ref.id, cooks: next)) }
+                }
+            }
+            if !tonight.useFirst.isEmpty {
+                LinkRow("Use first", value: tonight.useFirst.map(\.item.name).joined(separator: ", ")) { navigator.open(.kitchen) }
+            }
+        }
+    }
+
+    private var cookWords: String {
+        switch tonight.cooks.count {
+        case 0: "Not set"
+        case 1: journal.memberName(tonight.cooks[0])
+        default: "Both of you"
+        }
+    }
+
+    /// A household's mark needs the server: when the meal is logged and the stored plan still holds no mark, the
+    /// kitchen was left.
+    @MainActor static func kitchenLeft(_ tonight: Tonight, journal: JournalModel) async -> Bool {
+        guard journal.shelfHome.shared, tonight.meal.leftover == nil, tonight.meal.made == nil,
+            let shelves = try? await journal.runner.journal.foodShelves(),
+            let doc = try? await shelves.doc(.mealPlans, id: tonight.planID), let plan = MealPlan.read(.object(doc.body))
+        else { return false }
+        return PlannedMealRef.find(tonight.ref.id, in: plan)?.meal.made == nil
     }
 }

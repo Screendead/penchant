@@ -2067,6 +2067,164 @@
       },
       "stateless": "shape",
       "expect": "shape"
+    },
+    {
+      "name": "a child the coach drafts, confirmed on its card",
+      "tool": "child.draft",
+      "input": {
+        "name": "Ali",
+        "born": "2024-05-01",
+        "texture": "soft"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a draft carrying a milk-ladder step",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "ladder": {
+          "step": 3
+        }
+      },
+      "stateless": "clinical",
+      "expect": "clinical"
+    },
+    {
+      "name": "a draft carrying allergies",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "ige"
+          }
+        ]
+      },
+      "stateless": "clinical",
+      "expect": "clinical"
+    },
+    {
+      "name": "a draft for a child who isn't there",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c9",
+        "dislikes": "Peas"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a child born in the future",
+      "tool": "child.draft",
+      "input": {
+        "name": "Ali",
+        "born": "2027-01-01"
+      },
+      "stateless": null,
+      "expect": "day"
+    },
+    {
+      "name": "I had a meal no plan holds",
+      "tool": "mealPlan.had",
+      "input": {
+        "planID": "p-none",
+        "mealID": "2026-12-18.dinner.0badf00d"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "I had this with no meal named",
+      "tool": "mealPlan.had",
+      "input": {
+        "planID": "p-none"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a cook for a person alone",
+      "tool": "mealPlan.setCook",
+      "input": {
+        "planID": "p-none",
+        "mealID": "2026-12-18.dinner.0badf00d",
+        "cooks": [
+          "uid-1"
+        ]
+      },
+      "stateless": null,
+      "expect": "not_household"
+    },
+    {
+      "name": "a dish by hand on a phone that cannot check the plan",
+      "tool": "mealPlan.editMeal",
+      "input": {
+        "day": "2026-12-19",
+        "slot": "dinner",
+        "dish": {
+          "name": "Fish pie",
+          "servings": 2,
+          "per": {
+            "kcal": 550,
+            "proteinG": 38,
+            "carbG": 45,
+            "fatG": 20,
+            "fibreG": 5
+          },
+          "minutes": 40,
+          "ingredients": [
+            {
+              "name": "Cod",
+              "amount": 300,
+              "unit": "g"
+            }
+          ],
+          "steps": [
+            "Boil the potatoes.",
+            "Mash them.",
+            "Bake with the fish."
+          ]
+        }
+      },
+      "stateless": null,
+      "expect": "plan_check"
+    },
+    {
+      "name": "a dish by hand on a day that is no date",
+      "tool": "mealPlan.editMeal",
+      "input": {
+        "day": "Saturday",
+        "slot": "dinner",
+        "dish": {
+          "name": "Fish pie",
+          "servings": 2,
+          "per": {
+            "kcal": 550,
+            "proteinG": 38,
+            "carbG": 45,
+            "fatG": 20,
+            "fibreG": 5
+          },
+          "minutes": 40,
+          "ingredients": [
+            {
+              "name": "Cod",
+              "amount": 300,
+              "unit": "g"
+            }
+          ],
+          "steps": [
+            "Boil the potatoes.",
+            "Mash them.",
+            "Bake with the fish."
+          ]
+        }
+      },
+      "stateless": "day",
+      "expect": "day"
     }
   ]
 }
