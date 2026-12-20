@@ -125,12 +125,17 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     Lock Screen player, the Watch workout, progress; intake answers and chosen areas in `appState/{uid}` (never the old
     app's `coachState`), the Food tab kept by choice (first run, Settings › What you track, or Coach's `areas.set`).
     PRs #693, #699, #711 (eleven pieces), #713 on `rebuild`; server #694 and #714, rules #712 on master, all deployed.
-    Open: plan actions (move, skip, do today, add, setWeek and the rest) on the phone; streak and medal write-back; an
-    Undo step for coach-state edits; guide entries for foods, plan, progress and Food landing; meal guide items beyond
-    protein and the split; Dart vectors for the session engine and foods; the server's food variant still offers the
-    frozen meal and food tools (only `areas.set` comes from the catalogue); account deletion and the orphan sweep skip
-    `coachThread`, `dayStates`, `screenDays` and `appState`; a Food toggle waits for its transaction before the bar
-    changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed build).
+    Then (2026-12-20): plan and session actions with Undo until midnight and coach proposals through them (#721),
+    medal and longest-run write-back with a medal card in Coach (#721), Undo for saved foods and the rest of the meal
+    guide (#717), guide entries for Food, the plan, Progress and medals (#721, server copy #722), account deletion and
+    the orphan sweep reach the Swift collections (#716), `eraseAllowance` (#720).
+    Open: closing days into the ledger (needs a Swift `dayPlanFor`; until then streaks and the weekly medals move only
+    when the frozen app closes days); the plan page's "Changed today" list; strength items in Add a session; the
+    medal card on Today's strip; distance medals (no Health distance read); the Swift app's own Delete account
+    (`history-and-settings.md`); Dart vectors for the session engine and foods; the server's food variant still offers
+    the frozen meal and food tools (only `areas.set` comes from the catalogue); a Food toggle waits for its transaction
+    before the bar changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed
+    build).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
