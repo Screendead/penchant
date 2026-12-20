@@ -7,6 +7,9 @@ public enum StoreCollection: String, CaseIterable, Sendable {
     case dayStates
     case meals, trainingProfiles, coachState, coachThread
     case screenDays, appState
+    /// The food shelves of a person alone (`FoodShelves`, own home). Written only through `FirestoreFoodShelves`; never
+    /// listened by the journal, whose shelves view reads them.
+    case kitchenItems, mealPlans, dependents, foodSpend, shoppingLists, mealExtras
 
     /// Born sealed with nothing readable but owner, time and (urges) the habit: read as `SealedRecord`.
     public var bornSealed: Bool {
@@ -14,6 +17,7 @@ public enum StoreCollection: String, CaseIterable, Sendable {
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates: true
         case .meals, .trainingProfiles, .coachState, .coachThread: true
         case .screenDays, .appState: true
+        case .kitchenItems, .mealPlans, .dependents, .foodSpend, .shoppingLists, .mealExtras: true
         case .vices, .activities, .dayNotes, .keys: false
         }
     }
@@ -27,19 +31,29 @@ public enum StoreCollection: String, CaseIterable, Sendable {
         case .weighIns: 4096
         case .meals, .coachThread: 16384
         case .coachState, .appState: 262_144
+        case .kitchenItems, .foodSpend: 4096
+        case .dependents: 16384
+        case .mealPlans, .mealExtras, .shoppingLists: 262_144
         default: nil
         }
     }
 
     /// One document per person, under their uid.
-    public var perPerson: Bool { self == .trainingProfiles || self == .coachState || self == .appState || self == .keys }
+    public var perPerson: Bool {
+        [.trainingProfiles, .coachState, .appState, .keys, .shoppingLists].contains(self)
+    }
 
     /// One document per person, written whole only in a transaction over the `rev` it was read at.
     public var revChecked: Bool { self == .coachState || self == .appState }
 
     /// Listened whole or by window for as long as the journal is open. The conversation is read in pages by its
     /// own store instead.
-    public var listened: Bool { bornSealed && self != .coachThread }
+    public var listened: Bool { bornSealed && self != .coachThread && !foodShelf }
+
+    /// Read and written as `FoodShelves`, not as journal records.
+    public var foodShelf: Bool {
+        [.kitchenItems, .mealPlans, .dependents, .foodSpend, .shoppingLists, .mealExtras].contains(self)
+    }
 }
 
 /// What master's `firestore.rules` accept for one collection. The single source the writers, the table test and the
@@ -107,6 +121,17 @@ public enum CollectionTable {
                 createAllowed: ["sealed", "ownerID", "createdAt", "rev"],
                 updateAllowed: ["sealed", "rev"], legacyContent: [], stamped: false, fieldEnvelope: false,
                 ownedByField: true)
+        case .mealPlans:
+            // `createdAt` is the plan's Monday at local midnight; `ticks`, a second file envelope, only ever arrives
+            // by an update.
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: ["sealed", "ticks"], legacyContent: [], stamped: false, fieldEnvelope: false,
+                ownedByField: true)
+        case .kitchenItems, .dependents, .foodSpend, .shoppingLists, .mealExtras:
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: false, ownedByField: true)
         case .meals, .coachThread:
             CollectionRule(
                 createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],

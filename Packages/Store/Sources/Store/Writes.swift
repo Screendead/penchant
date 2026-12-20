@@ -289,6 +289,20 @@ package enum Writes {
         return DocumentWrite(collection: c, id: uid, op: .update, fields: [("sealed", envelope), ("rev", .value(.int(rev)))])
     }
 
+    // MARK: A plan's shopping ticks
+
+    /// The rules' bound on a `ticks` envelope's plaintext bucket.
+    package static let ticksCap = 65536
+
+    /// A person's own plan's `ticks` alone, a second file envelope bound to the plan's path plus `/ticks`
+    /// (`writeTicks` in meal_plan_store.dart): `sealed` is left as it is.
+    package static func planTicks(id: String, ticks: JSONObject, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
+        let context = SealContext.ticks(ofPath: SealContext.document(StoreCollection.mealPlans.rawValue, id))
+        let envelope = sealer.sealFile(JSON.encode(ticks), context: context)
+        guard envelope.count <= ticksCap + 29 else { throw .tooLarge }
+        return DocumentWrite(collection: .mealPlans, id: id, op: .update, fields: [("ticks", .value(.bytes(envelope)))])
+    }
+
     // MARK: Deletes and the key record
 
     package static func delete(_ c: StoreCollection, id: String) -> DocumentWrite {

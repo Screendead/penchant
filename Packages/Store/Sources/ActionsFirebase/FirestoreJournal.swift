@@ -7,8 +7,13 @@ import StoreFirebase
 /// store's cache-first point reads; a write goes through its outbox and returns once the ledger line is on disk.
 public struct FirestoreJournal: Journal {
     public let store: FirestoreStore
+    /// Opens the household's key for the food shelves; without it they are unavailable.
+    let journalKey: JournalKey?
 
-    public init(_ store: FirestoreStore) { self.store = store }
+    public init(_ store: FirestoreStore, journalKey: JournalKey? = nil) {
+        self.store = store
+        self.journalKey = journalKey
+    }
 
     public func habits() async throws -> [Habit] { try await store.currentHabits() }
 
@@ -51,5 +56,11 @@ public struct FirestoreJournal: Journal {
         case .stale: throw CoachStateWriteError.stale
         case .refused: throw WriteRefusal.badShape
         }
+    }
+
+    /// The home this account is in now, resolved afresh for each action.
+    public func foodShelves() async throws -> any FoodShelves {
+        guard let journalKey else { throw ShelfError.unavailable }
+        return try await store.foodShelves(journalKey: journalKey)
     }
 }
