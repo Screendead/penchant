@@ -6,6 +6,11 @@ import SwiftUI
 /// Apple again for an account with Apple), then confirms on a page naming what goes. Confirming calls
 /// `AppModel.beginErase`, and the erase itself is `ErasingScreen`.
 struct DeleteAccountFlow: View {
+    /// The one switch for every way in: Settings › You's row, and the app guide's entry and its line in You's, which
+    /// the phone and the coach answer from. Off until a throwaway account has been deleted on Jack's phone (Jack,
+    /// 2026-12-20). Turning it on changes `AppGuide.export`, so both copies of the app guide fixture follow.
+    static let offered = false
+
     enum Page { case start, export, prove, confirm }
 
     @Environment(Navigator.self) private var navigator

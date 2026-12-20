@@ -86,6 +86,9 @@ struct Flash: Equatable {
     @ObservationIgnored private var windowStart: DayKey
     @ObservationIgnored private var heardFromServer: Set<StoreCollection> = []
     @ObservationIgnored private var areasRecorded = false
+    @ObservationIgnored private var intakeCopyStarted = false
+    /// The launch's one-off app state writes, one after another: each makes the document from the same snapshot.
+    @ObservationIgnored private var launchWrites: Task<Void, Never>?
     /// Food switched on or off here, shown until the app state says the same or the write is refused.
     var foodSwitched: Bool?
     @ObservationIgnored var foodSwitches = 0
@@ -197,6 +200,7 @@ struct Flash: Equatable {
                         if !snapshot.fromCache {
                             self.heardFromServer.insert(collection)
                             self.recordAreasOnce()
+                            self.copyIntakeOnce()
                         }
                         self.keepHouseholdSummary()
                     }
@@ -213,12 +217,34 @@ struct Flash: Equatable {
         else { return }
         areasRecorded = true
         let food = foodInUse
-        tasks.append(
-            Task { [weak self] in
-                guard let self else { return }
-                _ = try? await self.runner.run(
-                    AreasFirstChoice.self, .init(food: food), ctx: self.context(via: .sheet), confirmed: true)
-            })
+        afterLaunchWrites { model in
+            _ = try? await model.runner.run(
+                AreasFirstChoice.self, .init(food: food), ctx: model.context(via: .sheet), confirmed: true)
+        }
+    }
+
+    /// Copies the frozen app's intake answers into the app state, once per account. Waits for the server's word on
+    /// both documents: a cached "no coach state" would mark the copy made with nothing copied.
+    private func copyIntakeOnce() {
+        guard !intakeCopyStarted, heardFromServer.isSuperset(of: [.appState, .coachState]),
+            records[.appState]?.first?.locked != true, records[.coachState]?.first?.locked != true,
+            !appState.intakeCopied
+        else { return }
+        intakeCopyStarted = true
+        afterLaunchWrites { model in
+            _ = try? await model.runner.run(IntakeCopyOnce.self, .init(), ctx: model.context(via: .sheet), confirmed: true)
+        }
+    }
+
+    private func afterLaunchWrites(_ work: @escaping @MainActor (JournalModel) async -> Void) {
+        let previous = launchWrites
+        let next = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            await work(self)
+        }
+        launchWrites = next
+        tasks.append(next)
     }
 
     func heardFromServer(_ collections: Set<StoreCollection>) -> Bool { heardFromServer.isSuperset(of: collections) }
