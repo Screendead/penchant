@@ -63,13 +63,10 @@ HOST="$ROOT/build/store-emulator-host"
 rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
 sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
 (cd "$HOST" && xcodegen generate --quiet)
-# One test at a time: run side by side, the suites shared the runner's 3 cores with each other, and a test's own
-# bounds (the store's 4 s wait for a transaction, the suites' time limits) measured the others' work as well.
 RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
 TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
 -project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$DEST' \
--derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' \
--parallel-testing-enabled NO -quiet"
+-derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -quiet"
 rm -rf "$ROOT/build/store-tests.xcresult"
 
 cd "$CONFIG_DIR"
