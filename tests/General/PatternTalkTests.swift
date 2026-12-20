@@ -6,6 +6,8 @@ import XCTest
 @testable import Penchant
 
 @MainActor final class PatternTalkTests: XCTestCase {
+    // The journal holds its patterns weakly, so each test keeps its own.
+
     func context(_ journal: JournalModel) -> PhoneTierContext {
         PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
     }
@@ -76,12 +78,14 @@ import XCTest
         let report = PhoneTierRenders.describing(
             InsightsReport(asOf: journal.today), [(id, "trigger:social.friends", share), (id, "hour:20", "Most at 20:00.")])
         XCTAssertEqual(report.descriptions.count, 2)
-        journal.patterns = PatternsModel(report: report)
+        let held1 = PatternsModel(report: report)
+        journal.patterns = held1
         let reply = await PhoneTier().answer("what leads to wine?", spoken: false, context: context(journal))
         XCTAssertEqual(reply.blocks.map(\.kind), [.pattern(.description(share))])
         XCTAssertTrue(words(reply.blocks).hasPrefix(Description.label.lowercased()))
 
-        journal.patterns = PatternsModel(report: InsightsReport(asOf: journal.today))
+        let held2 = PatternsModel(report: InsightsReport(asOf: journal.today))
+        journal.patterns = held2
         let none = await PhoneTier().answer("what leads to wine?", spoken: false, context: context(journal))
         XCTAssertTrue(offers(none.blocks))
     }
@@ -96,7 +100,8 @@ import XCTest
                     levels: [Chapter.Level(series: wine(journal), value: 1)]),
         ]
         let marker = DateMarker(id: "m", day: october.adding(days: 10), name: "New job")
-        journal.patterns = PatternsModel(report: InsightsReport(asOf: today, changes: chapters), markers: [marker])
+        let held3 = PatternsModel(report: InsightsReport(asOf: today, changes: chapters), markers: [marker])
+        journal.patterns = held3
         let reply = await PhoneTier().answer("What changed in October?", spoken: false, context: context(journal))
         let said = words(reply.blocks)
         XCTAssertTrue(said.contains("changed around"), said)
@@ -111,7 +116,8 @@ import XCTest
     /// The phone's own lines claim no cause.
     func testNoAnswerUsesABannedWord() async {
         let journal = await PreviewJournal.model(.longHistory)
-        journal.patterns = PatternsModel(report: InsightsReport(asOf: journal.today))
+        let held4 = PatternsModel(report: InsightsReport(asOf: journal.today))
+        journal.patterns = held4
         for said in ["does wine affect my sleep", "what leads to vaping", "what changed in october", "did anything change"] {
             let reply = await PhoneTier().answer(said, spoken: false, context: context(journal))
             let text = words(reply.blocks.filter { if case .text = $0.kind { true } else { false } })
