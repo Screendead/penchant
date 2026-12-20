@@ -21,6 +21,17 @@
     },
     {
       "asks" : [
+        "food page",
+        "food place",
+        "my food",
+        "protein today"
+      ],
+      "body" : "Today's meals and protein, Log a meal, the day, saved foods and goals. Put Food in the bar from Settings, then What you track.",
+      "route" : "food",
+      "title" : "Food"
+    },
+    {
+      "asks" : [
         "habit page",
         "a habit",
         "habit history"
@@ -125,6 +136,85 @@
       "body" : "The version and build.",
       "route" : "settings.about",
       "title" : "About"
+    },
+    {
+      "asks" : [
+        "training plan",
+        "my plan",
+        "this week's sessions",
+        "next week"
+      ],
+      "body" : "Training › This week. A day a row, this week and next. Tap a session to move it, skip it or change it.",
+      "route" : "training.plan",
+      "title" : "Your training plan"
+    },
+    {
+      "asks" : [
+        "progress",
+        "my progress",
+        "training history",
+        "my lifts",
+        "lifts",
+        "weekly grades",
+        "past sessions"
+      ],
+      "body" : "Training › Progress: weeks kept in a row, sessions you owe, your lifts, weekly grades, medals and every session.",
+      "route" : "training.progress",
+      "title" : "Progress"
+    },
+    {
+      "asks" : [
+        "saved foods",
+        "my foods",
+        "save a food",
+        "add a food",
+        "change a food",
+        "delete a food"
+      ],
+      "body" : "Food, then Saved foods. Add a food by hand or from a label; tap one to change its figures or delete it.",
+      "route" : "foods",
+      "title" : "Saved foods"
+    },
+    {
+      "asks" : [
+        "protein aim",
+        "protein goal",
+        "nutrition goals",
+        "food goals",
+        "meal guide",
+        "how much protein"
+      ],
+      "body" : "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
+      "route" : "food.goals",
+      "title" : "Food goals"
+    },
+    {
+      "asks" : [
+        "day's food",
+        "what i ate today",
+        "calories today",
+        "energy today",
+        "nutrients",
+        "vitamins"
+      ],
+      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient with how much of it is known.",
+      "route" : "food.day",
+      "title" : "The day's food"
+    },
+    {
+      "asks" : [
+        "medals",
+        "my medals",
+        "streak",
+        "my streak",
+        "weeks in a row",
+        "owed",
+        "owed sessions",
+        "what i owe"
+      ],
+      "body" : "Progress shows your weeks kept in a row, anything you owe, and your medals. A medal is never taken away.",
+      "route" : "training.progress",
+      "title" : "Medals and weeks kept"
     },
     {
       "asks" : [
@@ -279,6 +369,30 @@
       "body" : "Tap Log, then Something else, then A meal. Type it, pick a recent one or read a label.",
       "route" : "log.meal",
       "title" : "Log a meal"
+    },
+    {
+      "asks" : [
+        "today's session",
+        "my session",
+        "move a session",
+        "skip a session",
+        "swap an exercise",
+        "do it today"
+      ],
+      "body" : "Tap the session on Today or Training to start it. Its page has Move it, Skip it, Do it today, Swap an exercise and Change a step.",
+      "route" : null,
+      "title" : "Today's session"
+    },
+    {
+      "asks" : [
+        "add a session",
+        "add a walk",
+        "add a run",
+        "add a stretch"
+      ],
+      "body" : "Training › This week › Add a session. A walk, a run or a stretch on any of the next seven days.",
+      "route" : null,
+      "title" : "Add a session"
     },
     {
       "asks" : [
