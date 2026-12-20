@@ -67,25 +67,27 @@ import Wire
         updateActivity(run, at: now)
     }
 
-    static func ended(
+    /// True when the log was saved. A run with nothing worth saving leaves no log, and its workout is discarded.
+    @discardableResult static func ended(
         _ run: SessionRun, save: Bool, journal: JournalModel, workouts: any WorkoutRunning,
         watch: any WatchWorkoutLinking
-    ) async {
+    ) async -> Bool {
         ticker?.cancel()
         ticker = nil
         let now = journal.clock()
-        if save, let log = run.log(outcome: run.outcome, at: now, zone: .current) {
-            await journal.run(SessionEnd.self, .init(log), via: .sheet)
-        }
+        let log = save ? run.log(outcome: run.outcome, at: now, zone: .current) : nil
+        var saved = false
+        if let log { saved = await journal.run(SessionEnd.self, .init(log), via: .sheet)?.outcome == .applied }
         var end = LiveMessage(.end)
         end.id = run.id
-        end.save = save
+        end.save = log != nil
         _ = await watch.send(end)
-        await workouts.end(save: save)
+        await workouts.end(save: log != nil)
         await endActivities()
         journal.deviceFile(fileName)?.delete()
         tape = nil
         last = nil
+        return saved
     }
 
     // MARK: Inside

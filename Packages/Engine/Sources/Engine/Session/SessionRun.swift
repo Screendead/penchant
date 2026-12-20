@@ -29,6 +29,8 @@ public struct SessionRun: Equatable, Sendable {
     public static let coachWaitSeconds = 30
     public static let deviceRestSeconds = 60
     public static let maxBreachAsks = 6
+    /// The frozen player's `worthSaving`: with no set kept and less than this done, a session leaves no log.
+    public static let worthSavingSeconds: TimeInterval = 60
 
     public let id: String
     public let ref: SessionRef?
@@ -93,6 +95,14 @@ public struct SessionRun: Equatable, Sendable {
     public var outcome: SessionOutcome { finished && !endedEarly && !cut ? .done : .partial }
 
     public var sets: [SetLog] { confirmed.sorted().compactMap { entries[$0] } }
+
+    /// Since the start, less the time paused; it stops at the finish.
+    public func elapsed(at now: Date) -> TimeInterval {
+        (finishedAt ?? pausedAt ?? now).timeIntervalSince(startedAt) - pausedFor
+    }
+
+    /// Whether `log` has anything to save: a set kept, or a minute done however it finished.
+    public func worthSaving(at now: Date) -> Bool { !sets.isEmpty || elapsed(at: now) >= Self.worthSavingSeconds }
 
     public func remaining(at now: Date) -> TimeInterval? {
         if let leftWhenPaused { return leftWhenPaused }
@@ -456,8 +466,10 @@ public struct SessionRun: Equatable, Sendable {
         b.sets == nil ? b.name : b.name.replacing(/\s+\d+×.*$/, with: "")
     }
 
-    /// The log `session.end` saves; nil before anything was done.
+    /// The log `session.end` saves, as the frozen `loggedRun` writes it: logged when the run finished, with the plan
+    /// as served. Nil while nothing is worth saving.
     public func log(outcome: SessionOutcome, at now: Date, zone: TimeZone) -> SessionLog? {
+        guard worthSaving(at: now) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let c = calendar.dateComponents([.year, .month, .day], from: startedAt)
@@ -469,8 +481,8 @@ public struct SessionRun: Equatable, Sendable {
             timeline = Array(work.prefix(StepMark.maxPerLog))
         }
         return SessionLog(
-            id: id, sessionKey: plan.key, plannedFor: day, outcome: outcome, loggedAtMs: ms(now),
-            zone: zone.identifier, ref: ref?.description, results: Array(sets.prefix(SetLog.maxPerLog)),
-            breaches: breaches, startedAtMs: ms(startedAt), timeline: timeline)
+            id: id, sessionKey: plan.key, plannedFor: day, outcome: outcome, loggedAtMs: ms(finishedAt ?? now),
+            zone: zone.identifier, served: snapshotOf(plan), ref: ref?.description,
+            results: Array(sets.prefix(SetLog.maxPerLog)), breaches: breaches, startedAtMs: ms(startedAt), timeline: timeline)
     }
 }
