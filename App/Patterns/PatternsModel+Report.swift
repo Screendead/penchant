@@ -20,7 +20,7 @@ import Store
 /// The kept report: what the engine reads and when it runs.
 extension PatternsModel {
     /// A run at most this often while the app is in use; launch after a sync always runs.
-    static let reportEvery: TimeInterval = 3600
+    nonisolated static let reportEvery: TimeInterval = 3600
     /// Calendar busy times are read back this far each run, and never stored.
     static let calendarDays = 180
     /// How often the Health file is checked for a change.
