@@ -89,6 +89,34 @@ import XCTest
         XCTAssertEqual(back, m)
     }
 
+    /// Stored flat, a moment's week or year sits under `ref`, so the block keeps its own id through the JSON.
+    func testAMomentKeepsItsIDThroughTheJSON() throws {
+        let blocks = [CoachBlock(.pattern(.week(day)), id: "b1"), CoachBlock(.pattern(.year(2026)), id: "b2")]
+        let m = CoachMessage(id: "m3", from: .coach, at: at, blocks: blocks, answeredBy: .claude(.talk), answers: "m1")
+        let text = try XCTUnwrap(ThreadCoding.text(of: m))
+        let o = try XCTUnwrap(try JSON.decode(Data(text.utf8)).object)
+        let back = try XCTUnwrap(ThreadCoding.message(try XCTUnwrap(ThreadMessage.read(o)), id: m.id, at: at))
+        XCTAssertEqual(back.blocks, blocks)
+    }
+
+    /// A moment stored before `ref` wrote its week or year as `id`, over the block's own.
+    func testAMomentStoredWithItsWeekAsIDStillReads() {
+        let week = ThreadCoding.block(
+            ThreadMessage.Block(type: "moment", id: day.text, alt: "The week.", fields: JSONObject(["kind": .string("week card")])))
+        XCTAssertEqual(week?.kind, .pattern(.week(day)))
+        let year = ThreadCoding.block(
+            ThreadMessage.Block(type: "moment", id: "2025", alt: "Your 2025.", fields: JSONObject(["kind": .string("year card")])))
+        XCTAssertEqual(year?.kind, .pattern(.year(2025)))
+    }
+
+    func testAMomentOnTheWireReadsRef() throws {
+        let json = #"{"type":"moment","id":"b4","alt":"The week.","kind":"week card","ref":"2026-12-14"}"#
+        let wire = try JSONDecoder().decode(WireBlock.self, from: Data(json.utf8))
+        let block = try XCTUnwrap(PatternBlock.block(wire))
+        XCTAssertEqual(block.id, "b4")
+        XCTAssertEqual(block.kind, .pattern(.week(DayKey(year: 2026, month: 12, day: 14)!)))
+    }
+
     func testAnUnknownBlockShowsItsAlt() {
         let b = ThreadCoding.block(ThreadMessage.Block(type: "photo", id: "b9", alt: "Dinner photo, Tuesday."))
         XCTAssertEqual(b?.kind, .text("Dinner photo, Tuesday."))
