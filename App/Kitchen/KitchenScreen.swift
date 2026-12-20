@@ -263,6 +263,7 @@ struct KitchenItemFlow: View {
         unit = item.unit
         amountText = item.amount.map(journal.number) ?? ""
         useBy = item.useBy.flatMap(DayKey.init(parsing:)).map(journal.days.start(of:))
+        if let held = item.amount { used = min(held, item.unit == .item ? 1 : 100) }
     }
 
     private func add() async {
