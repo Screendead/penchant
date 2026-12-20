@@ -444,13 +444,14 @@ public struct RestoreNotEmpty: Error, Equatable, Sendable {
 public enum BackupRestore {
     static let fileSealed: Set<String> = [
         "coachState", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents", "appState",
+        "shoppingLists", "mealExtras",
     ]
     public static let restorable = [
         "vices", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
         "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
     ]
     /// What this build restores from `more`, after everything the old app restores.
-    public static let restorableMore = ["dayStates", "screenDays", "appState"]
+    public static let restorableMore = ["dayStates", "screenDays", "appState", "shoppingLists", "mealExtras"]
 
     /// The plaintext fields each collection's create rules take beside `sealed` and `ownerID`.
     static let structuralFields: [String: Set<String>] = [
@@ -533,7 +534,10 @@ public enum BackupRestore {
                         // A tap's meal has its entry's id.
                         if name == "meals", RestoreRenames.isTap(try? JSON.decode(file!)) { from = "activities" }
                     }
-                    let id = restoredID(from, doc.id, day: doc["day"]?.string)
+                    // A person's list is under their uid; a plan's extras follow the plan's new id.
+                    let id =
+                        name == "shoppingLists"
+                        ? destinationUid : restoredID(name == "mealExtras" ? "mealPlans" : from, doc.id, day: doc["day"]?.string)
                     var fields = try structural(name, doc, habitIDs)
                     fields.append(("ownerID", .string(destinationUid)))
                     if let file {
