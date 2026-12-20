@@ -23,6 +23,8 @@ TZ=Europe/London flutter test test/known_answers_figures_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_session_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_body_load_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
 Without the define all four are skipped, so the normal suite writes nothing. The day vectors need the zone above,
@@ -85,6 +87,7 @@ nonce and associated data. It checks the result equals `envelopeB64`, so each ca
 | `29-figure-registry.json` | The figure registry's Dart counterparts over two synthetic journals with prices, strengths and categories: range total, average and peak bucket, total in strength units (and entries without one), spend over the range and the last 7 days, hour profile, weekday grid, trigger shares, category totals, and the comparison line's two numbers (the reviewed week's total and the usual). The usual by now and the comparison band have no Dart counterpart. |
 | `30-session-engine.json` | The session engine, each case under its `part`: `stepKind` over each session kind, place and target (band edges a hair under); `defaultBounds` for every step kind with and without cardio, pregnant and on a heart-rate medicine, own heart-rate targets, and rep texts and loads; `liveBounds` at three maximums and none, with the coach's bounds; the stop ceiling (`hrStopPct`, `stopBpmOf`, `bpmOfPct`); `playerSteps` over each distinct session of programme weeks 1, 8 and 16 with each step's live bounds at 190; `BoundsWatch` fed scripted steps, readings and sets; `BreachBook.answer`. See "Session engine and foods" below. |
 | `31-foods.json` | Foods, each case under its `part`: `SaveFood.per100`; `checkNutrients(per100, weight: 100)`; `withFood`, `withoutFood` and `usedFood` at the 200-food and 80 KB limits; `Food.amountOf` and `nutrientsFor` in g, ml, servings and packs; `dayTotals` over stored meals; `nutritionFor` over sixteen intakes. |
+| `33-body-load.json` | What's still in you, from `lib/body_load/`: `doseOf` per entry (its own strength else the habit's, and the entries with no amount), `LoadCurve` over one substance's joined doses from the earliest dose (fast, middle and slow, plus `pending` for alcohol; nothing before the first dose), every 15 minutes over the 24 hours around now, at the next bedtime (the generator's own: `nextBed`'s `addDays` drops the time, so after bed it gives midnight), and `clearAfter`; a what-if adds pretend doses; `BodyLoadCopy.amount`'s rounding. Made by `test/known_answers_body_load_test.dart`. |
 | `13-more-stored-documents.json` | One stored document each for `trainingProfiles`, `trainingSessions`, `coachState`, `coachMessages`, `meals`, `weighIns`, `kitchenItems`, `dependents` and `mealPlans`, and a plan's ticks. Then the household shelves `kitchenItems`, `dependents`, `mealPlans` and `settings`, the household ticks and a member's summary. Each written by its real store, with the model the Dart parser makes. |
 
 `BackupFile.write` writes only format 2. The generator builds the format 1 file from the same public pieces: version

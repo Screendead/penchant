@@ -21,6 +21,7 @@ import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/household/household_lifecycle.dart'
     show HouseholdBackup;
 
+import 'known_answers_body_load_test.dart' as body_load;
 import 'known_answers_figures_test.dart' as figures;
 import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
@@ -62,6 +63,9 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
         e.key: () async => e.value(),
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in session.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in body_load.sets.entries)
         e.key: () async => e.value(),
     };
 
