@@ -9,6 +9,7 @@ enum BackupRenders {
             counts: [
                 BackupCount(collection: "vices", documents: 3), BackupCount(collection: "activities", documents: 412),
                 BackupCount(collection: "dayNotes", documents: 28), BackupCount(collection: "dayStates", documents: 19),
+                BackupCount(collection: "dateMarkers", documents: 4), BackupCount(collection: "calls", documents: 11),
             ])
         let header = BackupHeader(createdAtMs: 1_797_674_400_000, uid: "u", keyID: "k", wrapped: Data(), bodyLength: 64)
         return [

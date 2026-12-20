@@ -1,8 +1,8 @@
 import Foundation
 
 // M6's two synced collections (`data-sync-and-sealing.md` section 8): born sealed with the common set (`sealed`,
-// `ownerID`, `createdAt`), a field envelope, no plaintext beside it. They join `StoreCollection`, the sweep, backup
-// and export in the change that brings their rules from master; until then the app keeps them in memory.
+// `ownerID`, `createdAt`), a field envelope, no plaintext beside it. Written only by `marker.add`, `marker.remove` and
+// `callIt.guess`; swept, backed up under `more`, restored with their habit ids renamed and exported.
 
 /// A life-event marker (`dateMarkers/{autoId}`): a day and a name, optionally about one habit.
 public struct DateMarker: Hashable, Sendable, Identifiable {

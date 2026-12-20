@@ -185,13 +185,16 @@ public enum HouseholdIDs {
 
 public enum RestoreID {
     /// A restored document's id: the same on every run of one backup into one account. A day note's, a training
-    /// profile's, the coach state's and the app state's ids are fixed by the rules; a screen day's keeps its day.
+    /// profile's, the coach state's and the app state's ids are fixed by the rules; a screen day's keeps its day and a
+    /// week's calls its Monday.
     /// A household shelf passes `households/{shelf}` as its collection.
     public static func of(
         collection: String, docID: String, day: String? = nil, sourceUid: String, destinationUid: String
     ) -> String {
         if collection == "dayNotes" || collection == "dayStates" { return "\(destinationUid)_\(day ?? "null")" }
-        if collection == "screenDays" { return "\(destinationUid)_\(docID.split(separator: "_").last ?? "null")" }
+        if collection == "screenDays" || collection == "calls" {
+            return "\(destinationUid)_\(docID.split(separator: "_").last ?? "null")"
+        }
         if collection == "trainingProfiles" || collection == "coachState" || collection == "appState" {
             return destinationUid
         }

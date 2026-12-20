@@ -109,7 +109,8 @@ enum Fingerprint {
         // Checked only for `restoreFoods`, so it covers what that step puts back (UndoAction.check).
         case .coachState: try await journal.coachState().map { FoodRules.fingerprint($0.state) } ?? "-"
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates, .meals, .trainingProfiles,
-            .coachThread, .screenDays, .kitchenItems, .mealPlans, .dependents, .foodSpend, .shoppingLists, .mealExtras:
+            .coachThread, .screenDays, .kitchenItems, .mealPlans, .dependents, .foodSpend, .shoppingLists, .mealExtras,
+            .dateMarkers, .calls:
             try await journal.record(ref.collection, id: ref.id).map(of)
         }
     }

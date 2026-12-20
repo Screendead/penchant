@@ -118,6 +118,27 @@ struct FakeExportReader: ExportReading {
         #expect(csv.components(separatedBy: "\r\n").count == 1203)
     }
 
+    @Test func markedDatesHaveTheirOwnFileAndCallsGoInTheJSON() async throws {
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stored: StoredFields = [("ownerID", .string("u")), ("createdAt", .timestamp(seconds: 1_797_000_000, nanoseconds: 0))]
+        let markers = [
+            Self.doc("m2", stored, opened: JSONObject(["v": .int(1), "day": .string("2026-07-20"), "name": .string("New job, in town")])),
+            Self.doc("m1", stored, opened: JSONObject(["v": .int(1), "day": .string("2026-03-02"), "name": .string("Moved"), "habit": .string("h1")])),
+        ]
+        let week = Self.doc("u_2026-12-14", stored, opened: WeekCalls(week: DayKey(year: 2026, month: 12, day: 14)!, guesses: []).content)
+        let reader = FakeExportReader(collections: ["vices": [Self.coffee], "dateMarkers": markers, "calls": [week]])
+        let events = await Self.run(reader, folder: folder)
+        guard case .ready(let urls)? = events.last else { Issue.record("\(events)"); return }
+        let file = try #require(urls.first { $0.lastPathComponent == "penchant-marked-dates-2026-12-20.csv" })
+        #expect(
+            try String(contentsOf: file, encoding: .utf8)
+                == "day,name,habit,habit_id\r\n2026-03-02,Moved,Coffee,h1\r\n2026-07-20,\"New job, in town\",,\r\n")
+        #expect(!urls.map(\.lastPathComponent).contains { $0.contains("calls") })
+        let json = try String(contentsOf: try #require(urls.first { $0.pathExtension == "json" }), encoding: .utf8)
+        #expect(json.contains("\"calls\"") && json.contains("2026-12-14"))
+    }
+
     @Test func offlineFailsAndLeavesNoFile() async {
         for reader in [FakeExportReader(offline: true), FakeExportReader(collections: ["vices": [Self.coffee]], offlineAfterCounts: true)] {
             let folder = Self.folder()

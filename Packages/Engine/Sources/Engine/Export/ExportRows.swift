@@ -263,4 +263,12 @@ public struct ExportRows: Sendable {
         let names = ids.map { $0.map { habits[$0]?.name ?? $0 }.joined(separator: "; ") } ?? "all"
         return ExportRow(key: day, cells: [day, names, ids?.joined(separator: "; ") ?? "", Read.nonEmpty(c["via"])])
     }
+
+    /// A marked date: its day, its name and the habit it is about, if any.
+    public func markedDate(_ d: ExportDocument) -> ExportRow {
+        let marker = d.opened.flatMap { DateMarker(id: d.document.id, content: $0) }
+        guard let marker else { return ExportRow(key: d.document.id, cells: [nil, nil, nil, nil]) }
+        let habit = marker.habitID.map { habits[$0]?.name ?? $0 }
+        return ExportRow(key: marker.day + " " + marker.id, cells: [marker.day, marker.name, habit, marker.habitID])
+    }
 }
