@@ -19,6 +19,7 @@ enum AppGuide {
     static var routes: [Route] {
         [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
             .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout] + SwitchGuide.routes + HistoryGuide.routes
+            + MealPlanGuide.routes
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
@@ -26,7 +27,7 @@ enum AppGuide {
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
             .label(.log(day: today)), .backup, .restore, .consent, .tagTidy] + SwitchGuide.flows(today: today)
-            + HistoryGuide.flows
+            + HistoryGuide.flows + MealPlanGuide.flows(today: today)
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
@@ -37,6 +38,9 @@ enum AppGuide {
         case .trendsViews, .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
             .moodHistory, .stillInYou:
             HistoryGuide.entry(route)
+        case .kitchen, .mealWeek, .recipe, .shopping, .weight, .whenYouEat, .foodSettings, .household, .householdShare,
+            .children, .child:
+            MealPlanGuide.entry(route)
         case .habit:
             // A habit's page needs a habit; the guide points at Today, where each one opens.
             GuideEntry(
@@ -91,6 +95,9 @@ enum AppGuide {
             .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession, .planProposal:
             SwitchGuide.entry(flow)
         case .report: HistoryGuide.entry(flow)
+        case .kitchenItem, .planSlot, .dinners, .dinnerTime, .shop, .householdStart, .householdJoin, .householdLeave,
+            .childEdit, .ladderStep:
+            MealPlanGuide.entry(flow)
         case .log:
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
@@ -294,6 +301,17 @@ enum AppGuide {
         case .journal: "history.journal"
         case .moodHistory: "history.mood"
         case .stillInYou: "history.stillInYou"
+        case .kitchen: "food.kitchen"
+        case .mealWeek: "food.week"
+        case .recipe: "food.recipe"
+        case .shopping: "food.shopping"
+        case .weight: "food.weight"
+        case .whenYouEat: "food.whenYouEat"
+        case .foodSettings: "food.settings"
+        case .household: "household"
+        case .householdShare: "household.share"
+        case .children: "children"
+        case .child: "child"
         }
     }
 
@@ -308,6 +326,11 @@ enum AppGuide {
         case .screenTimeSetup: "screenTime.setup"
         case .foodAnswers: "food.answers"
         case .report: "report"
+        case .shop: "log.shop"
+        case .dinners: "food.dinners"
+        case .householdStart: "household.start"
+        case .householdJoin: "household.join"
+        case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
             .addSession, .planProposal:
             nil
@@ -321,7 +344,7 @@ enum AppGuide {
     static func target(named name: String, today: DayKey) -> BlockTarget? {
         let candidates: [BlockTarget] =
             [.place(.today), .place(.coach), .place(.history), .place(.training), .place(.food), .flow(.log(day: today)),
-                .flow(.consent), .flow(.tagTidy)] + (SwitchGuide.flows(today: today) + HistoryGuide.flows).map { .flow($0) }
+                .flow(.consent), .flow(.tagTidy)] + (SwitchGuide.flows(today: today) + HistoryGuide.flows + MealPlanGuide.flows(today: today)).map { .flow($0) }
             + (routes + SwitchGuide.dayRoutes(today: today)).filter { if case .habit = $0 { false } else { true } }
                 .map { .route($0) }
         return candidates.first { wireRoute($0) == name }

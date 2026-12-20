@@ -72,6 +72,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Penchant listens only while the microphone is on, to turn what you say into text on this iPhone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: What you say is turned into text on this iPhone and never sent anywhere.
         INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label from the photo on this iPhone. The photo is not kept or sent.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Penchant reads when you are busy, never what an event is, and adds the meal blocks you choose.
         TARGETED_DEVICE_FAMILY: "1"
     dependencies:
       - package: Store

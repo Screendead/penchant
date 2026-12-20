@@ -25,6 +25,15 @@ actor PreviewStore: Journal {
         now = start
     }
 
+    private var shelves: MemoryFoodShelves?
+
+    func use(_ shelves: MemoryFoodShelves) { self.shelves = shelves }
+
+    func foodShelves() async throws -> any FoodShelves {
+        guard let shelves else { throw ShelfError.unavailable }
+        return shelves
+    }
+
     func apply(_ w: DocumentWrite, action: String) async throws {
         guard CollectionTable.violations(w).isEmpty else { throw Rejected() }
         let existing = docs[w.collection]?[w.id]
@@ -221,8 +230,12 @@ struct PreviewSource: JournalSource {
     /// Nil keeps sealed device files in memory, as previews and renders want.
     var deviceFiles: URL? = nil
 
+    /// Nil: no food shelves are read, as before M7b.
+    var shelves: MemoryFoodShelves? = nil
+
     var journal: any Journal { store }
     var sealer: Sealer { store.sealer }
+    func foodShelves() -> AsyncStream<FoodShelvesView>? { shelves?.views() }
 
     func habits() -> AsyncStream<Snapshot<Habit>> { store.habitStream() }
     func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> { store.entryStream(from: from, to: to) }
@@ -346,6 +359,11 @@ enum PreviewJournal {
         /// `fullDay` over fourteen months (`HistorySeed`): Coffee with its caffeine, Wine with a strength and a
         /// price, wine after midnight on Sundays, notes, and moods across the last three weeks.
         case longHistory
+        /// `switchBuild` in a household of two with a child: this week's dinners, a kitchen, a shop logged and a
+        /// hand-added shopping line (`MealWeekSeed`).
+        case mealWeek
+        /// `mealWeek` for a person alone: the same shelves in their own account.
+        case mealWeekAlone
     }
 
     static var today: DayKey { DayModel(timeZone: timeZone).day(containing: now) }
@@ -453,13 +471,20 @@ enum PreviewJournal {
             _ = try? await runner.run(DayNoteSet.self, .init(day: ctx.today.text, text: "Slept badly, early start."), ctx: ctx)
             _ = try? await runner.run(DayMarkClean.self, .init(day: ctx.today.adding(days: -1).text, habitIds: [ids["Coffee"] ?? ""]), ctx: ctx)
         }
-        if seed == .switchBuild {
+        var shelves: MemoryFoodShelves?
+        if seed == .mealWeek || seed == .mealWeekAlone {
+            let home: ShelfHome = seed == .mealWeek ? .household(hid: MealWeekSeed.hid, members: [uid, MealWeekSeed.partner]) : .own(uid: uid)
+            let made = MemoryFoodShelves(home: home, docs: MealWeekSeed.docs(home: home, today: today, now: now))
+            await store.use(made)
+            shelves = made
+        }
+        if seed == .switchBuild || seed == .mealWeek || seed == .mealWeekAlone {
             for write in SwitchSeed.writes(uid: uid, day: today, now: now, sealer: sealer) {
                 try? await store.apply(write, action: "seed")
             }
         }
         let model = JournalModel(
-            source: PreviewSource(uid: uid, store: store), clock: { now }, timeZone: timeZone, locale: locale)
+            source: PreviewSource(uid: uid, store: store, shelves: shelves), clock: { now }, timeZone: timeZone, locale: locale)
         if seed == .needsDue {
             model.account = AccountFacts(emailVerified: false)
             model.checkInFacts = CheckInFacts(moments: [CheckInMoment(id: checkInPromptID, at: now.addingTimeInterval(-22 * 60))])
@@ -470,6 +495,10 @@ enum PreviewJournal {
         }
         await model.firstLoad()
         await model.recordsLoaded()
+        if let shelves {
+            model.foodShelves = await shelves.view
+            model.weighInWeekday = today.weekdayIndex
+        }
         if seed == .needsDue { model.urgeFollowUps = Set(model.urges.map(\.id)) }
         return model
     }

@@ -82,8 +82,18 @@ struct FoodScreen: View {
             logMeal: { navigator.start(.meal(day: today)) },
             openDay: { navigator.open(.foodDay(today)) },
             openFoods: { navigator.open(.foods) },
-            openGoals: { navigator.open(.nutritionGoals) })
+            openGoals: { navigator.open(.nutritionGoals) },
+            more: FoodPlaceRows(
+                tonight: journal.tonight?.meal.name,
+                open: { navigator.open($0) }, logShop: { navigator.start(.shop(id: nil)) }))
     }
+}
+
+/// The rows M7b adds to Food. The week's owner makes tonight's dinner the headline; these stay as the rows under it.
+struct FoodPlaceRows {
+    let tonight: String?
+    let open: (Route) -> Void
+    let logShop: () -> Void
 }
 
 struct FoodPlaceContent: View {
@@ -94,6 +104,7 @@ struct FoodPlaceContent: View {
     let openDay: () -> Void
     let openFoods: () -> Void
     let openGoals: () -> Void
+    var more: FoodPlaceRows? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -117,6 +128,13 @@ struct FoodPlaceContent: View {
                         LinkRow("The day", value: energyWords, action: openDay)
                         LinkRow("Saved foods", value: savedFoods > 0 ? "\(savedFoods)" : nil, action: openFoods)
                         LinkRow("Goals", value: "\(aim.rough ? "~" : "")\(aim.low)–\(aim.high) g protein", action: openGoals)
+                        if let more {
+                            LinkRow("Kitchen") { more.open(.kitchen) }
+                            LinkRow("Week", value: more.tonight.map { "Tonight: \($0)" }) { more.open(.mealWeek) }
+                            LinkRow("Log a shop", action: more.logShop)
+                            LinkRow("Weight") { more.open(.weight) }
+                            LinkRow("Food settings") { more.open(.foodSettings) }
+                        }
                     }
                     .padding(.top, Space.xl)
                 }
@@ -155,6 +173,7 @@ struct FoodDayScreen: View {
                 food: journal.foodDay(day), guide: journal.mealGuide, dayWords: journal.dayWords(day),
                 openMeal: { navigator.start(.mealEdit(id: $0)) }, mealIDs: mealIDs,
                 openGoals: { navigator.open(.nutritionGoals) })
+            LinkRow("When you eat") { navigator.open(.whenYouEat) }.padding(.top, Space.l)
         }
     }
 
