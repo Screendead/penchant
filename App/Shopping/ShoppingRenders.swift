@@ -10,6 +10,8 @@ enum ShoppingRenders {
             RenderCase("shopping-empty", seed: .switchBuild) { _ in ShoppingScreen() },
             RenderCase("shopping-ticked", seed: .mealWeekAlone, prepare: tickOne) { _ in ShoppingScreen() },
             RenderCase("shopping-shops", seed: .mealWeekAlone) { _ in ShopsOnAPage() },
+            RenderCase("shopping-shops-household", seed: .mealWeek) { _ in ShopsOnAPage() },
+            RenderCase("shop-edit-household", seed: .mealWeek) { _ in ShopFlow(shopID: "preview-shop-0") },
             RenderCase("shop-log", seed: .mealWeekAlone) { _ in ShopFlow(shopID: nil) },
             RenderCase("shop-edit", seed: .mealWeekAlone) { _ in ShopFlow(shopID: "preview-shop-0") },
             RenderCase("shop-receipt-one", seed: .mealWeekAlone) { _ in

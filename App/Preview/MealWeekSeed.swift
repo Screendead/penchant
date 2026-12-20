@@ -76,15 +76,13 @@ enum MealWeekSeed {
                 "eats": .bool(true), "snacks": .int(2), "nameToCoach": .bool(false), "at": .int(ms - 30 * 86_400_000),
             ]))
 
-        if case .own = home {
-            for (i, total) in [42.18, 17.5].enumerated() {
-                add(
-                    .foodSpend, "preview-shop-\(i)",
-                    JSONObject([
-                        "v": .int(1), "at": .int(ms - Int64(i + 1) * 86_400_000), "total": .double(total), "currency": .string("GBP"),
-                        "via": .string(i == 0 ? "receipt" : "typed"),
-                    ]))
-            }
+        for (i, total) in [42.18, 17.5].enumerated() {
+            add(
+                .foodSpend, "preview-shop-\(i)",
+                JSONObject([
+                    "v": .int(1), "at": .int(ms - Int64(i + 1) * 86_400_000), "total": .double(total), "currency": .string("GBP"),
+                    "via": .string(i == 0 ? "receipt" : "typed"),
+                ]))
         }
         add(.shopping, home.shared ? "shopping" : uid, ShoppingExtras(lines: [ShoppingExtra(id: "l1", name: "Bin bags", atMs: ms)]).json)
         if home.shared { add(.dinner, "dinner", DinnerSettings(minute: 19 * 60).json) }

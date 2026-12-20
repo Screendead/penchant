@@ -83,6 +83,20 @@ public enum ShelfChange: Equatable, Sendable {
     case delete(FoodShelf, id: String, basedOn: Int64?)
 }
 
+extension ShelfChange {
+    public var shelf: FoodShelf {
+        switch self {
+        case .put(let s, _, _, _, _), .delete(let s, _, _): s
+        }
+    }
+
+    public var id: String {
+        switch self {
+        case .put(_, let id, _, _, _), .delete(_, let id, _): id
+        }
+    }
+}
+
 public enum ShelfError: Error, Equatable, Sendable {
     /// A household change needs the server and it was not reached; nothing was written or queued.
     case notReached

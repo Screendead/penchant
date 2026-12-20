@@ -39,8 +39,14 @@ import Testing
         #expect(await shelves.read(.kitchenItems).map(\.id) == ["k1"])
     }
 
-    @Test func foodSpendAndSpansHaveOneHomeEach() {
-        #expect(FoodShelf.foodSpend.path(in: .household(hid: "h", members: [])) == nil)
+    @Test func foodSpendStaysOwnAndSpansAreTheHouseholds() async throws {
+        let household = ShelfHome.household(hid: "h", members: ["u", "p"])
+        #expect(FoodShelf.foodSpend.path(in: household)?.collection == "foodSpend")
+        #expect(!FoodShelf.foodSpend.sharedIn(household))
+        let shelves = MemoryFoodShelves(home: household)
+        await shelves.setReached(false)
+        try await shelves.apply([.put(.foodSpend, id: "s1", body: JSONObject(), basedOn: nil, createdAtMs: 1)], action: "t")
+        #expect(await shelves.read(.foodSpend).first?.rev == nil)
         #expect(FoodShelf.eveningSpans.path(in: .own(uid: "u")) == nil)
         #expect(FoodShelf.shopping.path(in: .own(uid: "u"))?.fixedID == "u")
         #expect(FoodShelf.shopping.path(in: .household(hid: "h", members: []))?.fixedID == "shopping")

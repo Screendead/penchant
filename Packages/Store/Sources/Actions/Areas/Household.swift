@@ -75,6 +75,8 @@ public enum HouseholdSetShares: Action {
         switch code {
         case .shape: "That isn't something you can share."
         case .locked: "A newer version of Penchant wrote this. Update Penchant to change it."
+        case .long: "That's too much to save."
+        case .amount: "That can't be saved as it is."
         default: nil
         }
     }

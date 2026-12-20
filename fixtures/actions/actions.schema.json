@@ -52,7 +52,7 @@
     },
     "child.draft": {
       "policy": "confirm",
-      "refusals": ["bounds","day","gone","long","name","shape"],
+      "refusals": ["bounds","clinical","day","gone","long","name","shape"],
       "input": {
         "type": "object",
         "properties": {
@@ -96,7 +96,8 @@
           }
         },
         "required": [],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-refusal": "clinical"
       }
     },
     "day.markClean": {

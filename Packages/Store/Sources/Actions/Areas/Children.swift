@@ -33,6 +33,7 @@ enum ChildRules {
         case .name: "Give a name of 1 to 40 characters."
         case .day: "That birthday can't be saved. Pick a day up to today."
         case .bounds: "Penchant plans for four children at most."
+        case .clinical: "Allergies and the milk ladder are set on the child's page, by you."
         default: RecordRules.words(code, thing: "child")
         }
     }

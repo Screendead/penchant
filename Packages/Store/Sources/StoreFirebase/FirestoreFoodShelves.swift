@@ -224,20 +224,6 @@ public struct FirestoreFoodShelves: FoodShelves {
     }
 }
 
-extension ShelfChange {
-    var shelf: FoodShelf {
-        switch self {
-        case .put(let s, _, _, _, _), .delete(let s, _, _): s
-        }
-    }
-
-    var id: String {
-        switch self {
-        case .put(_, let id, _, _, _), .delete(_, let id, _): id
-        }
-    }
-}
-
 enum ShelfConflict {
     static let domain = "penchant.shelves"
     static let error = NSError(domain: domain, code: 1)
