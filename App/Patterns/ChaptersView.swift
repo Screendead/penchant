@@ -94,10 +94,13 @@ enum ChapterWords {
             name = habit.name
             per = "a day"
         }
-        let now = "\(name) \(Comparison.number(level.value)) \(per)"
+        let none = Comparison.number(0)
+        let amount = Comparison.number(level.value)
+        let now = amount == none ? "No \(name.lowercased())" : "\(name) \(amount) \(per)"
         guard let before else { return now }
         let was = Comparison.number(before)
-        if was == Comparison.number(level.value) { return "\(now) (about the same)" }
+        if was == amount { return "\(now) (about the same)" }
+        if was == none { return "\(now) (up from none)" }
         return "\(now) (\(level.value > before ? "up" : "down") from \(was))"
     }
 
