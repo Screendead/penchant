@@ -134,9 +134,10 @@ public struct Figures: Sendable {
         return totals.suffix(7).reduce(0, +)
     }
 
-    /// When in the day the uses fall, over `range.hourProfileStart` to its end.
-    public func hourProfile(_ range: UsageRange, _ uses: [HabitUse]) -> HourProfile {
-        let start = range.hourProfileStart, end = range.end
+    /// When in the day the uses fall, over `range.hourProfileStart` to its end, or over the whole range when not
+    /// `capped`. The default keeps Dart's 90-day cap, which the known-answer vectors pin.
+    public func hourProfile(_ range: UsageRange, _ uses: [HabitUse], capped: Bool = true) -> HourProfile {
+        let start = capped ? range.hourProfileStart : range.start, end = range.end
         var hours = [Double](repeating: 0, count: 24)
         for use in uses {
             let day = dayModel.day(containing: use.at)
@@ -160,9 +161,9 @@ public struct Figures: Sendable {
     }
 
     /// When in the week the uses fall, over the hour profile's days. Each weekday is averaged over how often it
-    /// falls in the window, since 30 days hold five of some weekdays and four of others.
-    public func weekdayHours(_ range: UsageRange, _ uses: [HabitUse]) -> WeekdayHours {
-        let start = range.hourProfileStart, end = range.end
+    /// falls in the window, since 30 days hold five of some weekdays and four of others. `capped` as `hourProfile`.
+    public func weekdayHours(_ range: UsageRange, _ uses: [HabitUse], capped: Bool = true) -> WeekdayHours {
+        let start = capped ? range.hourProfileStart : range.start, end = range.end
         var occurrences = [Int](repeating: 0, count: 7)
         var d = start
         while d < end {
