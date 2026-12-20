@@ -448,6 +448,27 @@ service cloud.firestore {
         && validSealedLarge(request.resource.data.get('sealed', null));
     }
 
+    // The Swift app's shopping lines added by hand, one list per person under
+    // their uid, born sealed with the file envelope; the Swift app is the only
+    // guard of what is inside. The frozen app never reads it. A get by uid is
+    // allowed whether or not the document exists; the ownerID half lets export
+    // and deletion list it by query. Only the envelope ever changes.
+    match /shoppingLists/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || resource.data.ownerID == request.auth.uid);
+      allow delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedLarge(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedLarge(request.resource.data.get('sealed', null));
+    }
+
     // One per person under their uid. `consent` is plaintext because coachTurn
     // reads it with the Admin SDK before it can open anything, and refuses a
     // request naming an area it does not tick; the area names must match
@@ -642,6 +663,25 @@ service cloud.firestore {
         && changedKeys().hasOnly(['sealed', 'ticks'])
         && validSealedMealPlan(request.resource.data.get('sealed', null))
         && (!('ticks' in request.resource.data) || validTicks(request.resource.data.ticks));
+    }
+
+    // The Swift app's extras for one meal plan, under that plan's id: what
+    // each meal carries that the frozen app's meal shape refuses. Born sealed
+    // with the file envelope, at most 256 KiB, as a plan is; the Swift app is
+    // the only guard of what is inside. The frozen app never reads it. A
+    // change replaces the envelope and nothing else.
+    match /mealExtras/{planID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedLarge(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedLarge(request.resource.data.get('sealed', null));
     }
 
     // A photo sent to Train's coach: one JPEG in the file envelope, at most
@@ -899,6 +939,63 @@ service cloud.firestore {
               && validTicks(request.resource.data.get('ticks', null))));
       }
 
+      // The Swift app's extras for one week's plan, under the plan's Monday
+      // (`mealExtras/{planID}` for a person alone), born sealed with the file
+      // envelope (at most 256 KiB, as a plan), `rev`-checked as an item is.
+      // The frozen app never reads it.
+      match /mealExtras/{weekStart} {
+        function validSealedExtras(sealed) {
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+        }
+
+        allow read, delete: if inHousehold(hid);
+
+        allow create: if inHouseholdAfter(hid)
+          && weekStart.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.rev == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealedExtras(request.resource.data.sealed);
+
+        allow update: if inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.updatedAt == request.time
+          && validSealedExtras(request.resource.data.get('sealed', null));
+      }
+
+      // A member's busy evenings (start and end only, 14:00 to midnight over
+      // the next 14 days), shared while their household calendar switch is
+      // on, born sealed with the file envelope (at most 16 KiB) and rewritten
+      // whole. Every member reads it; only its member writes or deletes it,
+      // and may delete it after leaving.
+      match /eveningSpans/{uid} {
+        function validSealedSpans(sealed) {
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+        }
+
+        allow read: if inHousehold(hid);
+        allow delete: if signedIn() && request.auth.uid == uid;
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['sealed', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'createdAt', 'updatedAt'])
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealedSpans(request.resource.data.sealed);
+
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && validSealedSpans(request.resource.data.get('sealed', null));
+      }
+
       // The household's shared settings, born sealed and `rev`-checked as an
       // item is: `food`, the buying level and weekly budget both members'
       // coaches plan to, and `ticksApplied`, the ids of shopping ticks
@@ -906,14 +1003,18 @@ service cloud.firestore {
       // whichever phone applies it; and `broughtIn`, the members whose own
       // children and kitchen were already brought into the household
       // (lib/household/household_bring_in.dart), so a retry or another device
-      // brings nothing in twice. Nothing else lives here.
+      // brings nothing in twice. The Swift app adds `shopping`, the lines
+      // added by hand (up to 256 KiB, as a person's own list), and `dinner`,
+      // the one dinner time; the frozen app reads neither. Nothing else lives
+      // here.
       match /settings/{docID} {
         function knownSetting() {
-          return docID in ['food', 'ticksApplied', 'broughtIn'];
+          return docID in ['food', 'ticksApplied', 'broughtIn', 'shopping', 'dinner'];
         }
 
         function validSealedSetting(sealed) {
-          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+          return sealed is bytes && sealed.size() > 29
+            && sealed.size() <= (docID == 'shopping' ? 262144 : 16384) + 29;
         }
 
         allow get, delete: if knownSetting() && inHousehold(hid);
