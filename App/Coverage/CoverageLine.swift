@@ -14,11 +14,13 @@ struct CoverageLine: View {
     var body: some View {
         switch coverage {
         case .complete: EmptyView()
-        case .loading: Text("Loading \(range)").type(TypeScale.bodyL, .muted)
-        case .partial(let from):
-            Text("This phone has your entries from \(day(from)). The rest loads when you're online.")
-                .type(TypeScale.bodyL, .muted)
+        case .loading: line("Loading \(range)")
+        case .partial(let from): line("This phone has your entries from \(day(from)). The rest loads when you're online.")
         }
+    }
+
+    private func line(_ words: String) -> some View {
+        Text(words).type(TypeScale.bodyL, .muted).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// "3 March", with the year when it is not this one.

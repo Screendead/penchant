@@ -61,7 +61,7 @@ public final class SyncedThrough: @unchecked Sendable {
         guard let file else { return }
         let manager = FileManager.default
         try? manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let body = Data(String(mark.timeIntervalSince1970).utf8)
+        let body = Data(String(mark.timeIntervalSinceReferenceDate).utf8)
         try? sealer.sealFile(body, context: context).write(to: file, options: [.atomic, .completeFileProtection])
     }
 
@@ -70,6 +70,6 @@ public final class SyncedThrough: @unchecked Sendable {
             let body = try? sealer.openFile(envelope, context: context),
             let seconds = Double(String(decoding: body, as: UTF8.self))
         else { return nil }
-        return Date(timeIntervalSince1970: seconds)
+        return Date(timeIntervalSinceReferenceDate: seconds)
     }
 }
