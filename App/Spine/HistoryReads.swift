@@ -115,25 +115,47 @@ struct RangeRead {
 
 extension JournalModel {
     /// Everything from `day` on (nil: the whole journal) with its coverage. A chart, a figure or a report draws
-    /// only from `.complete`; `.partial(from:)` names the first day this phone holds.
+    /// only from `.complete`: a read the server confirmed, or one the synced-through mark covers. Otherwise
+    /// `.partial(from:)` names the first day the mark covers. When the mark covers the range, the whole read gets
+    /// `markedRangeGrace` to answer from the server before the range is read from this phone's cache.
     func rangeRead(from day: DayKey?, moods: Bool = false, weights: Bool = false, units: MassUnits = .kilograms) async -> RangeRead {
         let today = self.today
-        let rows: [Entry]
-        let confirmed: Bool
+        let start = day ?? Self.floorDay
+        let mark = await syncedThroughDay()
+        let marked = mark.map { $0 <= start } ?? false
+        var rows: [Entry]
+        var confirmed: Bool
         if let day, windowHolds(day) {
-            let start = days.start(of: day)
-            rows = entries.filter { $0.createdAt.date >= start }
+            let from = days.start(of: day)
+            rows = entries.filter { $0.createdAt.date >= from }
             confirmed = windowConfirmed
         } else {
-            let whole = await wholeEntries()
-            let start = day.map { days.start(of: $0) }
-            rows = start.map { s in whole.rows.filter { $0.createdAt.date >= s } } ?? whole.rows
-            confirmed = whole.confirmed
+            let from = days.start(of: start)
+            let whole = Task { await self.wholeEntries() }
+            var read: WholeRead<Entry>?
+            if marked, let cache = await cacheCoverage() {
+                read = await firstWithin(Self.markedRangeGrace, whole)
+                if read == nil, let cached = await cache.cachedEntries(from: from, to: .distantFuture) {
+                    let live = entries
+                    let ids = Set(live.map(\.id))
+                    let older = cached.filter { !ids.contains($0.id) }
+                    read = WholeRead(
+                        rows: (older + live).sorted { $0.createdAt.date < $1.createdAt.date }, confirmed: false)
+                }
+            }
+            let answer: WholeRead<Entry>
+            if let read { answer = read } else { answer = await whole.value }
+            rows = answer.rows.filter { $0.createdAt.date >= from }
+            confirmed = answer.confirmed
         }
-        // No synced-through mark exists yet, so only a server-confirmed read is complete; a cache-only one names
-        // the first day it holds, which may not be the first day there is.
-        let held = rows.first.map { days.day(containing: $0.createdAt.date) }
-        let coverage: Coverage = confirmed ? .complete : .partial(from: held ?? today)
+        var coverage = Coverage.of(
+            from: start, today: today, .init(serverConfirmed: confirmed, syncedThrough: mark, gaveUp: true))
+        #if DEBUG
+            if let held = CoverageHold.coverage(self) {
+                coverage = held
+                if case .partial(let from) = held { rows = rows.filter { days.day(containing: $0.createdAt.date) >= from } }
+            }
+        #endif
         return RangeRead(
             history: ChartHistory(
                 entries: rows, moods: moods ? moodDays(await allRecords(.moods)) : [],
