@@ -29,8 +29,10 @@ struct PatternsScreen: View {
                 if !described.isEmpty {
                     PatternsHeading("What your journal shows")
                     VStack(alignment: .leading, spacing: Space.xl) {
-                        ForEach(described, id: \.1) { habit, description in
-                            DescriptionCard(habit: habitID == nil ? habit.name : nil, description: description)
+                        ForEach(Array(described.enumerated()), id: \.element.1) { i, pair in
+                            // The habit's name heads its first description only.
+                            let first = i == 0 || described[i - 1].0.id != pair.0.id
+                            DescriptionCard(habit: habitID == nil && first ? pair.0.name : nil, description: pair.1)
                         }
                     }
                     .padding(.top, Space.m)
@@ -79,7 +81,7 @@ struct PatternCard: View {
             Text(PatternWords.strength(pattern.link)).type(TypeScale.body, .muted)
             HStack(spacing: Space.m) {
                 Chip(PatternWords.chip)
-                QuietButton(why ? "Hide" : "Why?") { why.toggle() }
+                WhyButton(open: $why)
             }
             if why { Text(PatternWords.why(pattern.link)).type(TypeScale.body).fixedSize(horizontal: false, vertical: true) }
         }
@@ -100,7 +102,7 @@ struct DescriptionCard: View {
                 Text(Description.label).type(TypeScale.body, .muted)
             }
             .accessibilityElement(children: .combine)
-            QuietButton(why ? "Hide" : "Why?") { why.toggle() }
+            WhyButton(open: $why)
             if why { Text(Description.why).type(TypeScale.body).fixedSize(horizontal: false, vertical: true) }
         }
     }
@@ -142,5 +144,19 @@ struct SourceCard: View {
                 }
             }
         }
+    }
+}
+
+/// "Why?" and "Hide", flush with the text above it.
+struct WhyButton: View {
+    @Binding var open: Bool
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Text(open ? "Hide" : "Why?").underline().type(TypeScale.body, .muted)
+                .frame(minHeight: Sizes.hitTarget, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

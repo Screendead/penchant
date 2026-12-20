@@ -297,32 +297,3 @@ struct GuessThisWeekPage: View {
     }
 }
 
-/// "Connect your calendar": the consent's words, `Connect` (the system's full-access sheet), `Not now` until
-/// tomorrow, `Don't ask` for good.
-struct ConnectCalendarPage: View {
-    let need: Need
-    let done: () -> Void
-    @Environment(JournalModel.self) private var journal
-    @Environment(PatternsModel.self) private var patterns
-    @Environment(\.walkThroughStep) private var step
-
-    var body: some View {
-        FlowPage(
-            need.title, lead: "Reads busy times only, never titles. Adds the meal blocks you choose.",
-            page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
-            leave: FlowAction("Not now") {
-                journal.putAway(need, until: journal.days.start(of: journal.today.adding(days: 1)))
-                done()
-            },
-            primary: FlowAction(patterns.calendarAccess == .allowed ? "Connected" : "Connect", enabled: patterns.calendarAccess == .notAsked) {
-                Task {
-                    await patterns.askForCalendar(journal)
-                    done()
-                }
-            },
-            secondary: FlowAction("Don't ask") {
-                journal.putAway(need, until: nil)
-                done()
-            })
-    }
-}

@@ -35,7 +35,9 @@ extension PatternsModel {
         var calendar: [CalendarDay]?
         if calendarAccess == .allowed {
             let today = journal.today
-            calendar = await self.calendar.days(today.adding(days: 1 - Self.calendarDays)...today, in: journal.timeZone)
+            let read = await self.calendar.days(today.adding(days: 1 - Self.calendarDays)...today, in: journal.timeZone)
+            // An empty read is a calendar that gave nothing, not one with no busy time.
+            calendar = read.isEmpty ? nil : read
         }
         let moments: [UrgeMoment] = urges.map { urge in
             let outcome: UrgeMoment.Outcome = switch urge.content.outcome {

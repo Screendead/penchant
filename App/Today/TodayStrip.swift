@@ -30,10 +30,12 @@ struct StripLine: Hashable {
         if let week = models.weeklyCardReady {
             return StripLine(words: "Your week is ready", label: nil, opens: .week(week))
         }
-        if let line = comparison(journal) ?? description(journal, models.report) { return line }
+        if let line = comparison(journal) { return line }
+        // A description takes rank 4 only as a fallback, so it never keeps the year off the strip in season.
         if let year = models.yearReady {
             return StripLine(words: "Your \(year) is ready", label: nil, opens: .year(year))
         }
+        if let line = description(journal, models.report) { return line }
         if let waiting = models.waitingFor.first {
             return StripLine(words: waiting.line, label: nil, opens: .patterns(habitID: nil))
         }

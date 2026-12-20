@@ -32,15 +32,6 @@ enum PatternsRenders {
                           label: nil, opens: .patterns(habitID: wine(journal)))
             }),
             ("week", { journal in StripLine(words: "Your week is ready", label: nil, opens: .week(journal.today.monday)) }),
-            ("comparison", { journal in
-                StripLine.comparison(journal)
-                    ?? StripLine(words: "Wine, the last 7 days: 1.8 a day. Usually 1.4.", label: nil, opens: .habit(""))
-            }),
-            ("description", { journal in
-                StripLine.description(journal, report(journal))
-                    ?? StripLine(words: "Wine: Most entries fall on Fridays: 14 of 52 in the last 90 days.",
-                                 label: Description.label, opens: .patterns(habitID: nil))
-            }),
             ("year", { journal in
                 StripLine(words: "Your \(journal.today.year) is ready", label: nil, opens: .year(journal.today.year))
             }),
@@ -49,11 +40,21 @@ enum PatternsRenders {
                           opens: .patterns(habitID: nil))
             }),
         ]
-        return lines.map { name, line in
+        let drawn = lines.map { name, line in
             RenderCase("today-strip-\(name)", seed: .longHistory, prepare: held) { journal in
                 TodayScreen().environment(seeded(journal)).environment(\.stripLine, line(journal))
             }
         }
+        // The line the journal itself chooses, with the week already opened.
+        let chosen = RenderCase("today-strip-chosen", seed: .longHistory, prepare: held) { journal in
+            TodayScreen().environment(opened(seeded(journal)))
+        }
+        return drawn + [chosen]
+    }
+
+    @MainActor static func opened(_ model: PatternsModel) -> PatternsModel {
+        if let week = model.lastWeekBuilt { model.opened(week: week) }
+        return model
     }
 
     /// The report has already run this hour, so a render draws the seeded one.
