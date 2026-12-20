@@ -164,7 +164,8 @@ public enum ChildDraft: Action {
     public static func words(_ code: RefusalCode) -> String? { ChildRules.words(code) }
 }
 
-/// What only the parent sets, on the child's page: allergies, may-contain labels, soya and baked milk.
+/// What only the parent sets, on the child's page: allergies, may-contain labels, soya, baked milk, the labels they
+/// checked (the one way past `child_unverified`) and whether the coach hears the child's name.
 public struct ChildClinical: Codable, Sendable, Equatable {
     public struct Allergy: Codable, Sendable, Equatable {
         public var name: String
@@ -180,18 +181,30 @@ public struct ChildClinical: Codable, Sendable, Equatable {
     /// "yes", "no" or "unset".
     public var soya: String?
     public var bakedMilk: String?
+    public var checked: [String]?
+    public var nameToCoach: Bool?
 
-    public init(allergies: [Allergy]? = nil, mayContain: String? = nil, soya: String? = nil, bakedMilk: String? = nil) {
+    public init(
+        allergies: [Allergy]? = nil, mayContain: String? = nil, soya: String? = nil, bakedMilk: String? = nil,
+        checked: [String]? = nil, nameToCoach: Bool? = nil
+    ) {
         self.allergies = allergies
         self.mayContain = mayContain
         self.soya = soya
         self.bakedMilk = bakedMilk
+        self.checked = checked
+        self.nameToCoach = nameToCoach
     }
 
     static let tri = Schema.string(values: ["yes", "no", "unset"])
     static let properties: [(String, Schema)] = [
         ("allergies", .array(items: ChildRules.allergy, maxItems: DependentBounds.allergies)),
         ("mayContain", .string(values: ["avoid", "allow", "ask"])), ("soya", tri), ("bakedMilk", tri),
+        (
+            "checked",
+            .array(items: .string(minUTF16: 1, maxUTF16: DependentBounds.checkedName, refusal: .long), maxItems: DependentBounds.checked)
+        ),
+        ("nameToCoach", .boolean),
     ]
 
     func patch(_ o: inout JSONObject) {
@@ -208,6 +221,11 @@ public struct ChildClinical: Codable, Sendable, Equatable {
             o["allergies"] = list.isEmpty ? nil : .array(list)
         }
         if let mayContain { o["mayContain"] = .string(mayContain) }
+        if let checked {
+            let list = checked.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }
+            o["checked"] = list.isEmpty ? nil : .array(list.map(JSONValue.string))
+        }
+        if let nameToCoach { o["nameToCoach"] = .bool(nameToCoach) }
         func tri(_ key: String, _ v: String?) {
             switch v {
             case "yes": o[key] = .bool(true)

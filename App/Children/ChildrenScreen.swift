@@ -58,7 +58,7 @@ enum ChildWords {
         case .unconfirmed:
             return table.charts.isEmpty
                 ? "Step \(step), not in use yet" : "Step \(step), not in use yet: confirm with the chart your clinician gave you"
-        case .notAdvised: return "Step \(step), not in use: set by a dietitian or doctor"
+        case .notAdvised: return "Step \(step), not in use: only a dietitian's or doctor's step acts"
         case .noBakedMilk: return "Step \(step), not in use: no baked milk"
         case .waitsForGate: return "Step \(step). Takes effect when both phones run the new app"
         }
@@ -123,15 +123,15 @@ struct ChildScreen: View {
     }
 }
 
-/// A child as a form, a page a question: name, birthday, allergies, labels that may contain milk, texture.
-/// `childID` nil adds one.
+/// A child as a form, a page a question: who they are, what keeps them safe, how they eat. `childID` nil adds one;
+/// editing, every page can save.
 struct ChildEditFlow: View {
     let childID: String?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
-    enum Step: Hashable { case name, born, allergies, mayContain, texture }
+    enum Step: Hashable { case name, born, eats, snacks, allergies, mayContain, soya, bakedMilk, checked, texture, dislikes, nameToCoach }
 
     @State private var step: Step
     @State private var name = ""
@@ -140,6 +140,14 @@ struct ChildEditFlow: View {
     @State private var other = ""
     @State private var mayContain: MayContain?
     @State private var texture: FoodTexture?
+    @State private var eats = true
+    @State private var snacks: Int64?
+    @State private var soya = "unset"
+    @State private var bakedMilk = "unset"
+    @State private var checked: [String] = []
+    @State private var checkedInput = ""
+    @State private var dislikes = ""
+    @State private var nameToCoach = false
     @State private var filled = false
     @State private var saving = false
 
@@ -162,11 +170,18 @@ struct ChildEditFlow: View {
     private var child: Dependent? { journal.children.first { $0.id == childID }?.value }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var milk: Bool { allergies.contains { ChildFood.canonicalAllergen($0.name) == "milk" } }
-    private var steps: [Step] { milk ? [.name, .born, .allergies, .mayContain, .texture] : [.name, .born, .allergies, .texture] }
+    private var steps: [Step] {
+        [.name, .born, .eats, .snacks, .allergies] + (milk ? [.mayContain, .soya, .bakedMilk, .checked] : [])
+            + [.texture, .dislikes, .nameToCoach]
+    }
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
     private var back: (() -> Void)? { index == 0 ? nil : { step = steps[index - 1] } }
     private var lastTitle: String { childID == nil ? "Add \(trimmed)" : "Save" }
+    /// Editing a child, any page saves.
+    private var saveNow: FlowAction? {
+        childID == nil || index + 1 == steps.count ? nil : FlowAction("Save", enabled: !saving && !trimmed.isEmpty) { Task { await save() } }
+    }
 
     private func next() {
         if index + 1 < steps.count { step = steps[index + 1] } else { Task { await save() } }
@@ -180,6 +195,13 @@ struct ChildEditFlow: View {
             case .allergies: allergyPage
             case .mayContain: mayContainPage
             case .texture: texturePage
+            case .eats: eatsPage
+            case .snacks: snacksPage
+            case .soya: triPage("Can they have soya?", $soya)
+            case .bakedMilk: triPage("Can they have baked milk?", $bakedMilk)
+            case .checked: checkedPage
+            case .dislikes: dislikesPage
+            case .nameToCoach: nameToCoachPage
             }
         }
         .animation(look.change(), value: step)
@@ -189,7 +211,7 @@ struct ChildEditFlow: View {
     private var namePage: some View {
         FlowPage(
             "What's their name?", page: index, of: steps.count, leave: leave,
-            primary: FlowAction("Next", enabled: !trimmed.isEmpty, action: next)
+            primary: FlowAction("Next", enabled: !trimmed.isEmpty, action: next), secondary: saveNow
         ) {
             KitField("Name", text: $name).submitLabel(.next).onSubmit { if !trimmed.isEmpty { next() } }
         }
@@ -198,7 +220,7 @@ struct ChildEditFlow: View {
     private var bornPage: some View {
         FlowPage(
             "When were they born?", page: index, of: steps.count, back: back, leave: leave,
-            primary: FlowAction("Next", action: next)
+            primary: FlowAction("Next", action: next), secondary: saveNow
         ) {
             DatePicker("Born", selection: $born, in: ...journal.clock(), displayedComponents: .date)
                 .datePickerStyle(.wheel)
@@ -210,7 +232,7 @@ struct ChildEditFlow: View {
     private var allergyPage: some View {
         FlowPage(
             "Any allergies?", page: index, of: steps.count, back: back, leave: leave,
-            primary: FlowAction(allergies.isEmpty ? "None" : "Next", action: next)
+            primary: FlowAction(allergies.isEmpty ? "None" : "Next", action: next), secondary: saveNow
         ) {
             VStack(alignment: .leading, spacing: ChoiceRow.gap) {
                 ForEach(Self.common + typed, id: \.self) { word in
@@ -246,7 +268,10 @@ struct ChildEditFlow: View {
     }
 
     private var mayContainPage: some View {
-        FlowPage("Food labelled \u{201C}may contain milk\u{201D}?", page: index, of: steps.count, back: back, leave: leave) {
+        FlowPage(
+            "Food labelled \u{201C}may contain milk\u{201D}?", page: index, of: steps.count, back: back, leave: leave,
+            secondary: saveNow
+        ) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach([(MayContain.avoid, "Avoid it"), (.allow, "Allow it"), (.ask, "Ask me each time")], id: \.0) { value, words in
                     ChoiceRow(words, selected: mayContain == value) {
@@ -261,12 +286,80 @@ struct ChildEditFlow: View {
     private var texturePage: some View {
         FlowPage(
             "How do they eat?", page: index, of: steps.count, back: back, leave: leave,
-            primary: FlowAction(lastTitle, enabled: !saving && !trimmed.isEmpty, action: next)
+            primary: FlowAction("Next", action: next), secondary: saveNow
         ) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach([FoodTexture.smooth, .mashed, .soft, .family], id: \.self) { t in
                     ChoiceRow(Self.textureWords(t), selected: texture == t) { texture = t }
                 }
+            }
+        }
+    }
+
+    private func choices<T: Hashable>(_ title: String, _ options: [(T, String)], selected: T?, pick: @escaping (T) -> Void) -> some View {
+        FlowPage(title, page: index, of: steps.count, back: back, leave: leave, secondary: saveNow) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(options, id: \.0) { value, words in
+                    ChoiceRow(words, selected: selected == value) {
+                        pick(value)
+                        next()
+                    }
+                }
+            }
+        }
+    }
+
+    private var eatsPage: some View {
+        choices("Plan their meals?", [(true, "Yes"), (false, "No")], selected: eats) { eats = $0 }
+    }
+
+    private var snacksPage: some View {
+        choices("Snacks a day?", [(Int64(0), "None"), (1, "1"), (2, "2")], selected: snacks) { snacks = $0 }
+    }
+
+    private func triPage(_ title: String, _ value: Binding<String>) -> some View {
+        choices(title, [("yes", "Yes"), ("no", "No"), ("unset", "Not said")], selected: value.wrappedValue) { value.wrappedValue = $0 }
+    }
+
+    private var checkedPage: some View {
+        FlowPage(
+            "Labels you've checked", page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction(checked.isEmpty ? "None" : "Next", action: next), secondary: saveNow
+        ) {
+            VStack(alignment: .leading, spacing: ChoiceRow.gap) {
+                ForEach(checked, id: \.self) { item in
+                    ChoiceRow(item, selected: true) { checked.removeAll { $0 == item } }
+                }
+                KitField("A product, by name", text: $checkedInput)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        let t = checkedInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !t.isEmpty, !checked.contains(t), checked.count < DependentBounds.checked { checked.append(t) }
+                        checkedInput = ""
+                    }
+                    .padding(.top, Space.s)
+            }
+        }
+    }
+
+    private var dislikesPage: some View {
+        FlowPage(
+            "Anything they won't eat?", page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction(dislikes.trimmingCharacters(in: .whitespaces).isEmpty ? "None" : "Next", action: next),
+            secondary: saveNow
+        ) {
+            KitField("Mushrooms, peas", text: $dislikes)
+        }
+    }
+
+    private var nameToCoachPage: some View {
+        FlowPage(
+            "Tell the coach their name?", page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction(lastTitle, enabled: !saving && !trimmed.isEmpty) { Task { await save() } }
+        ) {
+            VStack(spacing: ChoiceRow.gap) {
+                ChoiceRow("Yes", selected: nameToCoach) { nameToCoach = true }
+                ChoiceRow("No", selected: !nameToCoach) { nameToCoach = false }
             }
         }
     }
@@ -281,13 +374,24 @@ struct ChildEditFlow: View {
         allergies = child.allergies.map { .init(name: $0.name, kind: $0.kind.rawValue) }
         mayContain = child.mayContain
         texture = child.texture
+        eats = child.eats
+        snacks = child.snacks
+        soya = child.soya.map { $0 ? "yes" : "no" } ?? "unset"
+        bakedMilk = child.bakedMilk.map { $0 ? "yes" : "no" } ?? "unset"
+        checked = child.checked
+        dislikes = child.dislikes ?? ""
+        nameToCoach = child.nameToCoach
     }
 
     private func save() async {
         saving = true
         defer { saving = false }
-        let details = ChildDetails(name: trimmed, born: journal.days.day(containing: born).text, texture: texture?.rawValue)
-        let clinical = ChildClinical(allergies: allergies, mayContain: milk ? mayContain?.rawValue : nil)
+        let details = ChildDetails(
+            name: trimmed, born: journal.days.day(containing: born).text, texture: texture?.rawValue, dislikes: dislikes,
+            snacks: snacks, eats: eats)
+        let clinical = ChildClinical(
+            allergies: allergies, mayContain: milk ? mayContain?.rawValue : nil, soya: milk ? soya : nil,
+            bakedMilk: milk ? bakedMilk : nil, checked: milk ? checked : nil, nameToCoach: nameToCoach)
         let receipt = await journal.run(ChildSave.self, .init(childId: childID, details: details, clinical: clinical))
         if receipt?.outcome == .applied { navigator.endFlow() }
     }

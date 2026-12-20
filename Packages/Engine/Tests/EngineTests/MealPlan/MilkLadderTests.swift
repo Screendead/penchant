@@ -84,7 +84,7 @@ import Testing
                 Issue.record("unknown kind in \(name)")
             }
         }
-        #expect(ran == 29)
+        #expect(ran == 30)
         #expect(skipped == 5, "server-only and action cases run elsewhere")
     }
 

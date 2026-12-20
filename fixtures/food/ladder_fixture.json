@@ -94,6 +94,37 @@
             ]
           }
         ]
+      },
+      {
+        "id": "short-chart",
+        "version": 1,
+        "source": "A second made-up chart with three steps, for the case above its top.",
+        "steps": [
+          {
+            "name": "Step 1",
+            "forms": [
+              "a"
+            ],
+            "examples": []
+          },
+          {
+            "name": "Step 2",
+            "forms": [
+              "a",
+              "b"
+            ],
+            "examples": []
+          },
+          {
+            "name": "Step 3",
+            "forms": [
+              "a",
+              "b",
+              "c"
+            ],
+            "examples": []
+          }
+        ]
       }
     ]
   },
@@ -212,6 +243,44 @@
       "expect": "allowed",
       "acting": [
         2
+      ]
+    },
+    {
+      "name": "A step above the chart's top",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 5,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "short-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
       ]
     },
     {

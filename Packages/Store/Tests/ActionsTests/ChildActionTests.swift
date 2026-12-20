@@ -122,10 +122,14 @@ import Testing
             let receipt = try await runner.run(tool: "child.draft", input: Data(input.utf8), ctx: World.ctx(), confirmed: true)
             #expect(receipt.outcome == .refused([.shape]), "\(input)")
         }
-        for tool in [#"child.setLadder"#, "child.save", "child.remove"] {
-            let input = tool == "child.save" ? #"{"childId":"c1","details":{},"clinical":{"bakedMilk":"yes"}}"# : #"{"childId":"c1","step":3}"#
+        for (tool, input) in [
+            ("child.setLadder", #"{"childId":"c1","step":3}"#),
+            ("child.save", #"{"childId":"c1","details":{},"clinical":{"bakedMilk":"yes"}}"#),
+            ("child.remove", #"{"childId":"c1"}"#),
+            ("child.offMeals", #"{"childId":"c1","planId":"p1","meals":[]}"#),
+        ] {
             let receipt = try await runner.run(tool: tool, input: Data(input.utf8), ctx: World.ctx(via: .coach), confirmed: true)
-            #expect(receipt.outcome != .applied, "\(tool)")
+            #expect(receipt.outcome == .refused([.shape]), "\(tool)")
         }
         #expect(await Self.stored(shelves) == body)
         #expect(await j.written.isEmpty)
