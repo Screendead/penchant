@@ -3,42 +3,103 @@ import Store
 import SwiftUI
 
 /// Delete account: Export first is offered, then the person proves it is them (their password, or Sign in with
-/// Apple again for an account with Apple), then confirms. Confirming calls `AppModel.beginErase`, and the erase
-/// itself is `ErasingScreen`.
+/// Apple again for an account with Apple), then confirms on a page naming what goes. Confirming calls
+/// `AppModel.beginErase`, and the erase itself is `ErasingScreen`.
 struct DeleteAccountFlow: View {
+    enum Page { case start, export, prove, confirm }
+
     @Environment(Navigator.self) private var navigator
-    @State private var exporting = false
+    @Environment(AppModel.self) private var app
+    @State private var page: Page
+    @State private var details: AccountDetails?
+    /// Apple's one-use code from the proof, held in memory until Confirm hands it to `beginErase`.
+    @State private var appleCode: String?
+
+    init(page: Page = .start, details: AccountDetails? = nil) {
+        _page = State(initialValue: page)
+        _details = State(initialValue: details)
+    }
 
     var body: some View {
-        if exporting {
-            ExportMaker(leave: { exporting = false }, done: { _ in exporting = false })
-        } else {
-            FlowPage(
-                "Delete your account?", leave: FlowAction("Close") { navigator.endFlow() },
-                primary: FlowAction("Export first") { exporting = true },
-                secondary: FlowAction("Delete without exporting", enabled: false, ink: .danger) {})
+        Group {
+            switch page {
+            case .start:
+                FlowPage(
+                    "Delete your account?", leave: FlowAction("Close") { navigator.endFlow() },
+                    primary: FlowAction("Export first") { page = .export },
+                    secondary: FlowAction("Delete without exporting", enabled: details != nil, ink: .danger) { page = .prove })
+            case .export:
+                ExportMaker(leave: { page = .start }, done: { saved in page = saved == nil ? .start : .prove })
+            case .prove:
+                if let details {
+                    ProveIdentityPage(details: details) { proof in proved(proof) }
+                }
+            case .confirm:
+                FlowPage(
+                    "Delete everything?", back: { page = .start }, leave: FlowAction("Close") { navigator.endFlow() },
+                    primary: FlowAction("Delete my account") { app.beginErase(appleCode: appleCode) }
+                ) {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        ForEach(EraseWords.whatGoes(inHousehold: inHousehold), id: \.self) { line in
+                            Text(line).type(TypeScale.bodyL)
+                        }
+                    }
+                }
+            }
         }
+        .task {
+            if details == nil { details = await app.account?.details() }
+        }
+    }
+
+    private var inHousehold: Bool {
+        guard let standing = app.journal?.household?.standing else { return false }
+        return standing != .none
+    }
+
+    private func proved(_ proof: IdentityProof?) {
+        guard let proof else {
+            page = .start
+            return
+        }
+        if case .apple(_, _, let code) = proof { appleCode = code } else { appleCode = nil }
+        page = .confirm
     }
 }
 
 /// The window while delete account runs, and on any launch that finds one unfinished. Stopped before anything was
-/// removed, it goes back to the journal; stopped later, it offers Try again, and asks for proof again when the
-/// server wants it.
+/// removed, it says why and goes back to the journal; stopped later, it offers Try again, and asks for proof again
+/// when the server wants it.
 struct ErasingScreen: View {
     @Environment(AppModel.self) private var app
     @State private var event: EraseEvent?
+    @State private var running = false
+    @State private var proving: AccountDetails?
+    private let starts: Bool
 
-    init(event: EraseEvent? = nil) { _event = State(initialValue: event) }
+    /// An `event` holds the screen there without running, for renders.
+    init(event: EraseEvent? = nil, proving: AccountDetails? = nil) {
+        _event = State(initialValue: event)
+        _proving = State(initialValue: proving)
+        starts = event == nil
+    }
 
     var body: some View {
-        FlowPage(title, centered: true, primary: retry) {
-            if let line { Text(line).type(TypeScale.body, .muted) }
+        Group {
+            if let proving {
+                ProveIdentityPage(details: proving) { proof in proved(proof) }
+            } else {
+                FlowPage(title, centered: true, primary: primary) {
+                    if let line { Text(line).type(TypeScale.bodyL, .muted).multilineTextAlignment(.center) }
+                }
+            }
         }
-        .task { await run() }
+        .task { if starts { await run() } }
     }
 
     private var title: String {
         switch event {
+        case .stopped(_, removing: false): "Nothing was deleted"
         case .stopped(_, removing: true): "Not finished"
         default: "Deleting your account"
         }
@@ -47,24 +108,39 @@ struct ErasingScreen: View {
     private var line: String? {
         switch event {
         case .progress(let progress): EraseWords.line(progress)
-        case .stopped(let failure, removing: true): EraseWords.stopped(failure)
+        case .stopped(let failure, let removing): removing ? EraseWords.stopped(failure) : EraseWords.notStarted(failure)
         default: nil
         }
     }
 
-    private var retry: FlowAction? {
-        guard case .stopped(_, removing: true) = event else { return nil }
-        return FlowAction("Try again") { Task { await run() } }
+    private var primary: FlowAction? {
+        switch event {
+        case .stopped(_, removing: false):
+            // No Try again here: starting over proves identity again, so an Apple code is never spent twice.
+            FlowAction("Back to your journal") { app.abandonErase() }
+        case .stopped(.needsProof, removing: true):
+            FlowAction("Sign in again") { Task { proving = await app.account?.details() } }
+        case .stopped(_, removing: true):
+            FlowAction("Try again", enabled: !running) { Task { await run() } }
+        default:
+            nil
+        }
+    }
+
+    private func proved(_ proof: IdentityProof?) {
+        proving = nil
+        guard let proof else { return }
+        if case .apple(_, _, let code) = proof { app.proveForErase(appleCode: code) } else { app.proveForErase(appleCode: nil) }
+        Task { await run() }
     }
 
     private func run() async {
+        guard !running else { return }
+        running = true
+        defer { running = false }
         for await next in app.runErase() {
             event = next
-            switch next {
-            case .stopped(_, removing: false): app.abandonErase()
-            case .finished: app.eraseFinished()
-            default: break
-            }
+            if case .finished = next { app.eraseFinished() }
         }
     }
 }
@@ -80,6 +156,7 @@ enum EraseWords {
         }
     }
 
+    /// Stopped after something was removed.
     static func stopped(_ failure: EraseFailure) -> String {
         switch failure {
         case .offline: "You're offline. Nothing more is deleted until you try again."
@@ -87,5 +164,24 @@ enum EraseWords {
         case .needsProof: "Sign in again to finish."
         case .failed: "Something went wrong. Try again."
         }
+    }
+
+    /// Stopped before anything was removed.
+    static func notStarted(_ failure: EraseFailure) -> String {
+        switch failure {
+        case .offline: "You're offline."
+        case .unsynced(let count): count == 1 ? "1 change hasn't been sent yet." : "\(count) changes haven't been sent yet."
+        case .needsProof: "Sign in again first."
+        case .failed: "Something went wrong."
+        }
+    }
+
+    /// The confirm page's list, in the order it goes.
+    static func whatGoes(inHousehold: Bool) -> [String] {
+        (inHousehold ? ["Your place in your household"] : [])
+            + [
+                "Every entry, note and habit", "Your training, food and mood", "Your coach's messages and photos",
+                "Your journal key", "Your account", "Penchant's copy on this iPhone",
+            ]
     }
 }
