@@ -25,6 +25,10 @@ public struct FirestoreExport: ExportReading, @unchecked Sendable {
             let snapshot = try await owned(collection).count.getAggregation(source: .server)
             return snapshot.count.intValue
         } catch {
+            // With the network off the SDK fails a count as invalid-argument ("Failed to get result from server"),
+            // not unavailable; the query itself is always valid.
+            let e = error as NSError
+            if e.domain == FirestoreErrorDomain, e.code == FirestoreErrorCode.invalidArgument.rawValue { throw .offline }
             throw Self.failure(error)
         }
     }

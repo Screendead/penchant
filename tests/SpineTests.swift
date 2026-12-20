@@ -89,8 +89,8 @@ import XCTest
         app.start()
         backend.feed.continuation.yield(Person(uid: "u", emailVerified: true))
         for _ in 0..<400 where app.coach == nil || app.phase == .starting { try await Task.sleep(for: .milliseconds(5)) }
-        weak var conversation = app.conversation
-        weak var coach = app.coach
+        weak let conversation = app.conversation
+        weak let coach = app.coach
         XCTAssertNotNil(conversation)
         XCTAssertNotNil(coach)
 
