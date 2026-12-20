@@ -99,7 +99,7 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case review(heard: String, items: [ReviewItem])
         /// A number said for mood: the wheel, starting near that number's side, until a word is picked.
         case moodWheel(said: Int, outOf: Int)
-        /// A change that waits for a tap: a setting by talk, or a catalogue action that deletes what the person made.
+        /// A change that waits for a tap: a setting by talk, or a catalogue action whose policy is confirm.
         case confirm(Proposal)
         case link(label: String, target: BlockTarget, button: Bool)
         /// One figure in words: "3 vapes today. Usually 4 by now."
