@@ -909,7 +909,7 @@
       }
     },
     "marker.remove": {
-      "policy": "now",
+      "policy": "confirm",
       "refusals": ["gone","locked","shape"],
       "input": {
         "type": "object",
