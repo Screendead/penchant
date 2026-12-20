@@ -1,4 +1,6 @@
 import Engine
+import SwiftUI
+import UIKit
 import XCTest
 
 @testable import Penchant
@@ -96,5 +98,28 @@ private final class FakePhone: DeviceOwnerAuthing, @unchecked Sendable {
         _ = await model.set(on: true)
         XCTAssertFalse(model.turnedItselfOff)
         XCTAssertFalse(store.turnedItselfOff)
+    }
+
+    /// The overlay cannot cover a sheet, a dialog or the share sheet; the window above them must show while locked
+    /// and get out of the way once open.
+    func testTheCoverWindowShowsWhileLockedAndHidesOnceOpen() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let phone = FakePhone()
+        let model = AppLockModel(store: MemoryAppLockStore(on: true), auth: phone)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Color.clear.appLockCover(model))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func coverShowing() -> Bool { scene.windows.contains { $0.windowLevel == .alert + 1 && !$0.isHidden } }
+
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(coverShowing())
+
+        phone.answers = [true]
+        model.unlock()
+        await model.asking?.value
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(model.covered)
+        XCTAssertFalse(coverShowing())
     }
 }

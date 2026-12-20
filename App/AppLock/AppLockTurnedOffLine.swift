@@ -19,7 +19,7 @@ struct AppLockTurnedOffLine: View {
         let lock = shown ?? app.appLock
         Group {
             if lock.turnedItselfOff {
-                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                AdaptiveRow(spacing: Space.m) {
                     Button { navigator.open(.settingsAppLock) } label: {
                         Text(AppLockWords.turnedItselfOff)
                             .type(TypeScale.body)
