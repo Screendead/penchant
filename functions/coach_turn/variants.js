@@ -241,12 +241,22 @@ function patternRefusal(id, input, parts, today) {
 
 // M6's blocks in general talk, each by an id from the part named here. A kind is offered only when the phone sends
 // its cap and that part lists one, so a build that sends neither gets today's tools.
-const PATTERN_BLOCKS = { finding: 'findings', description: 'descriptions', letter: 'letters' };
+const PATTERN_BLOCKS = { finding: 'findings', description: 'descriptions', letter: 'letters', moment: 'moments' };
+const MOMENT_KINDS = ['week card', 'year card'];
 const DESCRIPTION_LABEL = 'Description, not a finding';
 const MAX_DESCRIPTION = 300;
 
+// A moment row is a week card (ref: the week's Monday) or a year card (ref: the year), as the phone's `moment` block reads them.
+const momentRow = (r) =>
+  (r.kind === 'week card' && typeof r.ref === 'string' && realDay(r.ref) != null && mondayOf(r.ref) === r.ref) ||
+  (r.kind === 'year card' && typeof r.ref === 'string' && /^\d{4}$/.test(r.ref));
+
 const shownIn = (kind, parts) =>
-  listed(parts?.[PATTERN_BLOCKS[kind]]).filter((r) => kind !== 'description' || (typeof r.text === 'string' && r.text.trim() !== '' && r.text.length <= MAX_DESCRIPTION));
+  listed(parts?.[PATTERN_BLOCKS[kind]]).filter((r) => {
+    if (kind === 'description') return typeof r.text === 'string' && r.text.trim() !== '' && r.text.length <= MAX_DESCRIPTION;
+    if (kind === 'moment') return momentRow(r);
+    return true;
+  });
 
 const patternKinds = (caps, parts) => Object.keys(PATTERN_BLOCKS).filter((k) => caps.includes(`block.${k}`) && shownIn(k, parts).length > 0);
 
@@ -258,6 +268,7 @@ const patternBlockTool = (kinds) => ({
       kinds.includes('finding') ? 'finding: a pattern by its id in parts.findings.' : null,
       kinds.includes('description') ? `description: a plain average, split or count by its id in parts.descriptions; it is "${DESCRIPTION_LABEL}", never a cause.` : null,
       kinds.includes('letter') ? 'letter: a saved letter by its id in parts.letters.' : null,
+      kinds.includes('moment') ? 'moment: a week card or a year card by its id in parts.moments, when they ask how that week or year went.' : null,
     ].filter(Boolean).join(' ') +
     ' Never state a figure that is not in what the phone sent.',
   input_schema: {
@@ -276,6 +287,8 @@ function patternBlock(kinds, input, parts) {
   if (row == null) return { why: `invalid: name one by its id in parts.${PATTERN_BLOCKS[kind]}` };
   if (kind === 'finding') return { fields: { findingId: row.id }, alt: 'A pattern.' };
   if (kind === 'letter') return { fields: { letterId: row.id }, alt: 'A letter.' };
+  // `ref`, not `id`: on the flat wire `id` is the block's own.
+  if (kind === 'moment') return { fields: { kind: row.kind, ref: row.ref }, alt: row.kind === 'week card' ? 'A week card.' : 'A year card.' };
   const words = row.text.trim();
   return { fields: { text: words }, alt: `${DESCRIPTION_LABEL}: ${words}` };
 }
