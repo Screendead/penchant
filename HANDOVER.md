@@ -163,9 +163,15 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     erase, export, App lock, About and Diagnostics in #775 (replacing #771 to #774), with Face ID's usage string,
     erase stopping waiting sends and session saves, Firestore reopened after a terminate, widgets and the Watch
     wiped. GitGuardian flagged a throwaway emulator test password in #771's history (gone from the code; dismissing
-    the alert or rewriting history is Jack's). Open: M6 (patterns on the new statistics model); the coach by talk
-    for History; member ids as `you`/`partner` aliases in planning parts; Create account's wording (call); device
-    runs for everything since M4.
+    the alert or rewriting history is Jack's). Since then: #777 (coach aliases `you`/`partner`/`c<n>`, History by
+    talk answered on the phone), #778 (server reads planned meals as `kitchen.plans`, deployed). Open: Create
+    account's wording (call); device runs for everything since M4.
+0l. **M6, patterns** [local, in progress 2026-12-20]: spine #779 merged on `rebuild` (routes, stubs, owners file in
+    `tracker-tools/m6/owners.json`). Eight owners on `rebuild` (model, patterns, changes, week, callit, year, long,
+    records) and two on `master` (rules for `dateMarkers` and `calls`; `coachLong` with `look`, `letter`, `week`).
+    Order: merge the master rules and `coachLong`, merge `master` into `rebuild`, then one integration PR of the eight.
+    Built to the do-nothing side of the five patterns calls; `LinkModel.passedItsGates` stays false until Jack sees
+    the model on his journal.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -217,8 +223,13 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20 (page https://claude.ai/artifact/496qk88AK9DGRhWatd2vRH, ten calls, superseding the morning and
-eight-call pages; answers in its `answers` collection):** `switch-install-3` (new app on his iPhone and Watch now,
+**Open, 2026-12-20 (page https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, fifteen calls, superseding the ten-call
+page https://claude.ai/artifact/496qk88AK9DGRhWatd2vRH, which had no answers; answers in its `answers` collection).**
+New on it, about patterns: `falls-rises-1` (shown untested now, recommended and default); `not-clear-1` (name the
+closest pair and the check it failed, recommended; default: no lines); `screen-calendar-1` (Screen Time compared from
+90 days, recommended; default: later); `made-up-people-1` (a Swift generator checked against the Dart one,
+recommended and default); `model-gate-1` (the rest of patterns ships without the model, recommended and default).
+Carried over: `switch-install-3` (new app on his iPhone and Watch now,
 recommended); `intake-import-1` (copy his intake answers into `appState` once, recommended); `second-phone-1`
 (current `master` Ad Hoc on the second person's iPhone, recommended); `ladder-chart-1` (the dietitian's chart,
 recommended; until then no step acts); `typed-dinner-1` (the coach fills a typed dinner's recipe, recommended);
