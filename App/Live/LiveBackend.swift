@@ -120,7 +120,7 @@ struct LiveSource: JournalSource {
     let refusals = RefusalLedger()
 
     var uid: String { store.uid }
-    var journal: any Journal { FirestoreJournal(store) }
+    var journal: any Journal { FirestoreJournal(store, journalKey: journalKey) }
 
     func habits() -> AsyncStream<Snapshot<Habit>> { mapped(store.habits()) { Self.snapshot($0) } }
 

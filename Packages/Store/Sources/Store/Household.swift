@@ -37,6 +37,13 @@ public enum HouseholdShelfName: String, CaseIterable, Sendable {
     case kitchenItems, mealPlans, dependents, batches, settings
 }
 
+extension HouseholdShelfName {
+    /// Every collection under `households/{hid}` but the keys and summaries: the frozen app's five, then the two only
+    /// the Swift app writes. Dissolve and the move to a fresh key cover all of them; `allCases` stays the backup's
+    /// shelves, which the frozen app's restore reads.
+    public static let everyShelf: [String] = allCases.map(\.rawValue) + [FoodShelf.mealExtras.rawValue, FoodShelf.eveningSpans.rawValue]
+}
+
 /// An open household: its record and the key its shelves are sealed with.
 public struct HouseholdOpened: Equatable, Sendable {
     public var record: HouseholdRecord
