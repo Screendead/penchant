@@ -13,18 +13,22 @@ struct WhatWasGoingOn: View {
     @State private var typing: Bool
     @State private var typed = ""
     @State private var saving = false
+    /// The entry as read by id: one before the live window is not in `journal.entries`.
+    @State private var read: Entry?
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
     static let answers = 4
     static let nothing = "Nothing to add"
 
-    /// `typing` opens on the page for an answer of the person's own, for renders.
+    /// `typing` opens on the page for an answer of the person's own, for renders. `opened` is the entry as the flow
+    /// holds it, shown until the read by id answers.
     init(
-        entryID: String, page: Int = 1, of pages: Int = 2, back: (() -> Void)? = nil, typing: Bool = false,
-        done: @escaping () -> Void
+        entryID: String, opened: Entry? = nil, page: Int = 1, of pages: Int = 2, back: (() -> Void)? = nil,
+        typing: Bool = false, done: @escaping () -> Void
     ) {
         self.entryID = entryID
+        _read = State(initialValue: opened?.id == entryID ? opened : nil)
         self.page = page
         self.pages = pages
         self.back = back
@@ -32,7 +36,7 @@ struct WhatWasGoingOn: View {
         _typing = State(initialValue: typing)
     }
 
-    private var entry: Entry? { journal.entry(entryID) }
+    private var entry: Entry? { journal.entry(entryID) ?? read }
 
     var body: some View {
         ZStack {
@@ -69,6 +73,10 @@ struct WhatWasGoingOn: View {
             }
         }
         .changes(on: typing)
+        .task(id: entryID) {
+            guard journal.entry(entryID) == nil, let fresh = await journal.entry(byID: entryID) else { return }
+            read = fresh
+        }
     }
 
     private var current: [String] { entry?.content.triggers ?? [] }

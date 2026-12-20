@@ -21,6 +21,7 @@ struct HabitScreen: View {
         let habitID: String
         let entries: Int
         let last: String?
+        let whole: Int
     }
 
     var body: some View {
@@ -31,7 +32,11 @@ struct HabitScreen: View {
                 Text("That habit isn't there any more.").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
             }
         }
-        .task(id: ReadKey(habitID: habitID, entries: journal.entries.count, last: journal.entries.last?.id)) {
+        .task(
+            id: ReadKey(
+                habitID: habitID, entries: journal.entries.count, last: journal.entries.last?.id,
+                whole: journal.wholeRevision)
+        ) {
             let fresh = await journal.rangeRead(TrendsSelection(habit: habitID).spec, units: units)
             if !Task.isCancelled { read = fresh }
         }
@@ -71,7 +76,7 @@ struct HabitScreen: View {
         .padding(.top, Space.xxxl)
 
         let lines = [
-            TrendsFigures.make(selection, book: book, locale: journal.locale).usual,
+            coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
         ].compactMap { $0 }
@@ -135,7 +140,7 @@ struct HabitScreen: View {
                     }
                     .frame(minHeight: Sizes.hitTarget)
                     // The chart's own gestures would take the tap meant for Trends.
-                    ChartMarks(figures: figures, spec: selection.spec)
+                    ChartMarks(figures: figures, spec: selection.spec, heldFrom: coverage.heldFrom)
                         .allowsHitTesting(false)
                         .vouched(coverage)
                 }

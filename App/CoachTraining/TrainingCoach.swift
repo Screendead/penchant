@@ -85,7 +85,9 @@ import Store
                 tool: action.tool, input: data, ctx: journal.context(via: .coach), confirmed: confirmed)
         else { return .refused(notSaved) }
         switch receipt.outcome {
-        case .applied: return .applied(words: receipt.words, undo: receipt.undo?.id, week: week(of: action))
+        case .applied:
+            journal.refreshWhole(receipt.refs)
+            return .applied(words: receipt.words, undo: receipt.undo?.id, week: week(of: action))
         case .refused: return .refused(receipt.words)
         case .needsConfirm:
             if [PlanSetWeek.id, PlanSetBlock.id, TrainingSetStartWeek.id].map(\.rawValue).contains(action.tool) {

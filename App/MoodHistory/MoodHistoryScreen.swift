@@ -15,12 +15,11 @@ struct MoodHistoryScreen: View {
     @State private var older: [SealedRecord]?
     @State private var named: String?
     @State private var shownMonth: DayKey?
-    /// The log open in the mood flow, read again when the flow closes.
-    @State private var opened: String?
 
     /// The map's span; the last `fullDays` of it filled.
     static let mapDays = 30
     static let fullDays = 7
+    static let stepWords = ["very unpleasant", "unpleasant", "mixed", "pleasant", "very pleasant"]
 
     var body: some View {
         let records = allRecords
@@ -41,7 +40,7 @@ struct MoodHistoryScreen: View {
                 logs(records, points: points).padding(.top, Space.xxl)
             }
         }
-        .task {
+        .task(id: journal.wholeRevision) {
             let read = await journal.allRecords(.moods)
             let live = Set((journal.records[.moods] ?? []).map(\.id))
             older = read.filter { !live.contains($0.id) }
@@ -49,28 +48,12 @@ struct MoodHistoryScreen: View {
                 named = journal.moodPoints(allRecords).last?.id
             }
         }
-        .onChange(of: navigator.flow == nil) { _, closed in
-            guard closed, let id = opened else { return }
-            opened = nil
-            Task { await reread(id) }
-        }
     }
 
     private var allRecords: [SealedRecord] {
         let live = journal.records[.moods] ?? []
         let ids = Set(live.map(\.id))
         return ((older ?? []).filter { !ids.contains($0.id) } + live).sorted { $0.createdAt.date < $1.createdAt.date }
-    }
-
-    /// An older log changed or went in the flow; the live window already shows its own changes.
-    private func reread(_ id: String) async {
-        guard var list = older, let at = list.firstIndex(where: { $0.id == id }) else { return }
-        if let fresh = await journal.record(.moods, byID: id) {
-            list[at] = fresh
-        } else {
-            list.remove(at: at)
-        }
-        older = list
     }
 
     private var empty: some View {
@@ -135,7 +118,7 @@ struct MoodHistoryScreen: View {
                 Text("Unpleasant").type(TypeScale.label, .muted)
                 ForEach(0..<5, id: \.self) { step in
                     RoundedRectangle(cornerRadius: look.corner(4))
-                        .fill(MoodHues.scale(step, in: p).fill.color)
+                        .fill(p.mood.scale(step).fill.color)
                         .frame(width: 18, height: 10)
                 }
                 Text("Pleasant").type(TypeScale.label, .muted)
@@ -147,7 +130,7 @@ struct MoodHistoryScreen: View {
 
     private func cell(_ day: MoodCalendarDay, today: DayKey) -> some View {
         let p = look.palette
-        let hue = day.pleasantness.map { MoodHues.scale(MoodHues.step($0), in: p) }
+        let hue = day.pleasantness.map { p.mood.scale(MoodPalette.step($0)) }
         let shape = RoundedRectangle(cornerRadius: look.corner(10))
         return Text("\(day.day.day)")
             .type(TypeScale.body, hue == nil ? .muted : .text)
@@ -163,7 +146,7 @@ struct MoodHistoryScreen: View {
     private func cellWords(_ day: MoodCalendarDay) -> String {
         let date = journal.dayWords(day.day)
         guard let mean = day.pleasantness else { return "\(date), no moods" }
-        return "\(date), \(day.logs == 1 ? "1 mood" : "\(day.logs) moods"), \(MoodHues.stepWords[MoodHues.step(mean)])"
+        return "\(date), \(day.logs == 1 ? "1 mood" : "\(day.logs) moods"), \(Self.stepWords[MoodPalette.step(mean)])"
     }
 
     private func monthWords(_ day: DayKey) -> String {
@@ -212,7 +195,6 @@ struct MoodHistoryScreen: View {
                     Text(journal.dayWords(day)).type(TypeScale.label, .muted).accessibilityAddTraits(.isHeader)
                     ForEach(rows.sorted { $0.at > $1.at }) { row in
                         LinkRow(row.title, lead: row.overall ? "Overall" : journal.timeWords(row.at)) {
-                            opened = row.id
                             navigator.start(.moodEdit(id: row.id))
                         }
                     }
@@ -245,7 +227,7 @@ struct MoodMap: View {
                     p.line.color.frame(height: 1).frame(maxHeight: .infinity)
                     ForEach(points) { point in
                         let on = point.id == named
-                        let hue = MoodHues.family(point.family, in: p)
+                        let hue = p.mood.family(point.family)
                         let size = on ? Self.dot * 1.6 : Self.dot
                         Group {
                             if on || isRecent(point) {
@@ -277,7 +259,7 @@ struct MoodMap: View {
             .accessibilityHidden(true)
             if let point = points.first(where: { $0.id == named }) {
                 HStack(spacing: Space.xs) {
-                    Circle().fill(MoodHues.family(point.family, in: p).fill.color).frame(width: 10, height: 10)
+                    Circle().fill(p.mood.family(point.family).fill.color).frame(width: 10, height: 10)
                     Text(point.name.prefix(1).uppercased() + point.name.dropFirst()).type(TypeScale.rowTitle)
                     Text("\(journal.dayWords(point.day)), \(journal.timeWords(point.at))").type(TypeScale.body, .muted)
                 }
@@ -295,7 +277,7 @@ struct MoodMap: View {
         return WordFlow(spacing: Space.s) {
             ForEach(families) { family in
                 HStack(spacing: Space.xxs) {
-                    Circle().fill(MoodHues.family(family.id, in: look.palette).fill.color).frame(width: 10, height: 10)
+                    Circle().fill(look.palette.mood.family(family.id).fill.color).frame(width: 10, height: 10)
                     Text(family.label).type(TypeScale.bodyS, .muted)
                 }
                 .padding(.trailing, Space.xs)

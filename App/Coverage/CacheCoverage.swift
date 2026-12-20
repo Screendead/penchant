@@ -42,6 +42,14 @@ extension JournalModel {
     }
 }
 
+extension Coverage {
+    /// The first day a partial range holds; nil when it is complete or loading.
+    var heldFrom: DayKey? {
+        if case .partial(let from) = self { return from }
+        return nil
+    }
+}
+
 /// `task`'s answer if it comes within `limit`, else nil; `task` runs on either way.
 func firstWithin<T: Sendable>(_ limit: Duration, _ task: Task<T, Never>) async -> T? {
     let once = Once<T?>()

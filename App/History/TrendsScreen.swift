@@ -93,7 +93,8 @@ private struct TrendsBody: View {
             .vouched(data.coverage)
             .accessibilityElement(children: .combine)
             .padding(.top, Space.xl)
-            if let usual = figures.usual {
+            // The usual reads the four weeks before the range, which a partial read does not hold.
+            if let usual = figures.usual, data.coverage.isComplete {
                 Text(usual).type(TypeScale.bodyL).vouched(data.coverage).padding(.top, Space.xs)
             }
             CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
@@ -102,7 +103,8 @@ private struct TrendsBody: View {
                 readout: { TrendsFigures.readout(selection, bucket: $0, book: book, locale: journal.locale) },
                 open: { day in
                     navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
-                }
+                },
+                heldFrom: data.coverage.heldFrom
             )
             .vouched(data.coverage)
             .padding(.top, Space.l)
@@ -286,6 +288,7 @@ struct TrendsReading<Content: View>: View {
         let units: MassUnits
         let entries: Int
         let last: String?
+        let whole: Int
     }
 
     var body: some View {
@@ -297,7 +300,11 @@ struct TrendsReading<Content: View>: View {
                 book: current.map { journal.figureBook(history: $0.read.history, units: units) },
                 health: current?.health ?? [])
         )
-        .task(id: Key(selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id)) {
+        .task(
+            id: Key(
+                selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
+                whole: journal.wholeRevision)
+        ) {
             let read = await journal.rangeRead(selection.spec, units: units)
             let health = selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
             if !Task.isCancelled { held = Held(selection: selection, units: units, read: read, health: health) }

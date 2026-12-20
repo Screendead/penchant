@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Store
 import XCTest
@@ -10,6 +11,38 @@ import XCTest
         XCTAssertGreaterThanOrEqual(JournalModel.windowDays, 57)
         XCTAssertFalse(journal.entries(on: journal.today.adding(days: -56)).isEmpty)
         XCTAssertEqual(journal.dayLine, "3 vapes. Usually 4 by now.")
+    }
+
+    func testWritesReachTheWholeJournalReadsBeforeTheWindow() async throws {
+        let journal = await PreviewJournal.model(.longHistory)
+        let windowStart = journal.days.start(of: journal.today.adding(days: -JournalModel.windowDays))
+        let old = await journal.allEntries().filter { $0.createdAt.date < windowStart }
+        XCTAssertGreaterThan(old.count, 2)
+        let (edited, deleted) = (old[0], old[1])
+        _ = await journal.allRecords(.moods)
+        let revision = journal.wholeRevision
+
+        let set = await journal.run(EntrySetContext.self, .init(entryId: edited.id, note: "Changed later"))
+        XCTAssertEqual(set?.outcome, .applied)
+        let gone = await journal.run(EntryDelete.self, .init(entryId: deleted.id), confirmed: true)
+        XCTAssertEqual(gone?.outcome, .applied)
+        let mood = await journal.run(
+            MoodNew.self,
+            .init(family: "joy", word: "content", strength: 3, note: nil, at: journal.clock().addingTimeInterval(-100 * 86400)))
+        let moodID = try XCTUnwrap(mood?.refs.first { $0.collection == .moods }?.id)
+        await journal.patching?.value
+
+        let entries = await journal.allEntries()
+        XCTAssertEqual(entries.first { $0.id == edited.id }?.content.note, "Changed later")
+        XCTAssertNil(entries.first { $0.id == deleted.id })
+        let moods = await journal.allRecords(.moods)
+        XCTAssertNotNil(moods.first { $0.id == moodID })
+        XCTAssertGreaterThan(journal.wholeRevision, revision)
+
+        _ = await journal.run(MoodDelete.self, .init(moodId: moodID), confirmed: true)
+        await journal.patching?.value
+        let after = await journal.allRecords(.moods)
+        XCTAssertNil(after.first { $0.id == moodID })
     }
 
     func testHomeReturnsTheDayToToday() async {

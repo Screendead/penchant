@@ -1,55 +1,41 @@
 import Foundation
-import Kit
+import Synchronization
 
 /// One mood colour in one palette.
-struct MoodHue: Hashable {
+public struct MoodHue: Sendable, Hashable {
     /// Dots and marks: 3:1 on bg, surface and surface2.
-    let fill: RGBA
+    public let fill: RGBA
     /// As text: 4.5:1 on bg, surface, surface2 and `wash`.
-    let ink: RGBA
+    public let ink: RGBA
     /// A ground the palette's text reads on at 4.5:1.
-    let wash: RGBA
+    public let wash: RGBA
 }
 
-/// The seven families' colours and the calendar's pleasantness scale, worked out from each palette by moving only
+extension Palette {
+    /// The seven mood families' colours and the calendar's pleasantness scale for this palette.
+    public var mood: MoodPalette { MoodPalette.of(self) }
+}
+
+/// The seven families' colours and the calendar's pleasantness scale, worked out from a palette by moving only
 /// lightness (and chroma, where sRGB cannot hold it) until the floors are met, as the frozen app's
 /// `lib/design/mood_palette.dart` does, so a new theme needs nothing here. They keep well away from the habit hues,
 /// which mean habits only.
-@MainActor
-enum MoodHues {
+public struct MoodPalette: Sendable, Hashable {
     static let fillFloor = 3.0
     static let textFloor = 4.5
 
-    /// Hue in degrees and chroma, in OKLCH, from the frozen app.
-    private static let families: [String: (hue: Double, chroma: Double)] = [
-        "surprise": (182, 0.062), "joy": (104, 0.121), "love": (350, 0.078), "flat": (83, 0.023),
-        "sadness": (252, 0.037), "fear": (126, 0.072), "anger": (30, 0.062),
-    ]
-
-    /// Very unpleasant to very pleasant: sadness's hue, flat's, joy's.
-    private static let scaleSteps: [(hue: Double, chroma: Double)] = [
-        (252, 0.075), (252, 0.04), (83, 0.015), (104, 0.07), (104, 0.11),
-    ]
-
-    private static var cache: [Palette: (families: [String: MoodHue], scale: [MoodHue])] = [:]
-
-    private static func hues(_ palette: Palette) -> (families: [String: MoodHue], scale: [MoodHue]) {
-        if let hit = cache[palette] { return hit }
-        let made = (
-            families: families.mapValues { derive($0.hue, $0.chroma, palette) },
-            scale: scaleSteps.map { derive($0.hue, $0.chroma, palette) }
-        )
-        cache[palette] = made
-        return made
-    }
+    private let families: [String: MoodHue]
+    private let steps: [MoodHue]
+    private let quiet: MoodHue
 
     /// A family's colours; an unknown family takes the palette's quiet colours.
-    static func family(_ id: String, in palette: Palette) -> MoodHue {
-        hues(palette).families[id] ?? MoodHue(fill: palette.muted, ink: palette.muted, wash: palette.surface2)
-    }
+    public func family(_ id: String) -> MoodHue { families[id] ?? quiet }
 
-    /// The step of the five for a mean pleasantness, 0 (very unpleasant) to 4 (very pleasant).
-    static func step(_ pleasantness: Double) -> Int {
+    /// One of the five steps, 0 (very unpleasant) to 4 (very pleasant).
+    public func scale(_ step: Int) -> MoodHue { steps[step] }
+
+    /// The step of the five for a mean pleasantness, -1 to 1.
+    public static func step(_ pleasantness: Double) -> Int {
         switch pleasantness {
         case ..<(-0.5): 0
         case ..<(-0.15): 1
@@ -59,9 +45,28 @@ enum MoodHues {
         }
     }
 
-    static func scale(_ step: Int, in palette: Palette) -> MoodHue { hues(palette).scale[step] }
+    /// Hue in degrees and chroma, in OKLCH, from the frozen app.
+    private static let familyHues: [String: (hue: Double, chroma: Double)] = [
+        "surprise": (182, 0.062), "joy": (104, 0.121), "love": (350, 0.078), "flat": (83, 0.023),
+        "sadness": (252, 0.037), "fear": (126, 0.072), "anger": (30, 0.062),
+    ]
 
-    static let stepWords = ["very unpleasant", "unpleasant", "mixed", "pleasant", "very pleasant"]
+    /// Very unpleasant to very pleasant: sadness's hue, flat's, joy's.
+    private static let scaleSteps: [(hue: Double, chroma: Double)] = [
+        (252, 0.075), (252, 0.04), (83, 0.015), (104, 0.07), (104, 0.11),
+    ]
+
+    private static let cache = Mutex<[Palette: MoodPalette]>([:])
+
+    static func of(_ palette: Palette) -> MoodPalette {
+        if let hit = cache.withLock({ $0[palette] }) { return hit }
+        let made = MoodPalette(
+            families: familyHues.mapValues { derive($0.hue, $0.chroma, palette) },
+            steps: scaleSteps.map { derive($0.hue, $0.chroma, palette) },
+            quiet: MoodHue(fill: palette.muted, ink: palette.muted, wash: palette.surface2))
+        cache.withLock { $0[palette] = made }
+        return made
+    }
 
     // MARK: Derivation
 

@@ -25,12 +25,23 @@ struct JournalScreen: View {
                 content(index)
             }
         }
-        .task {
+        .task(
+            id: Built(
+                entries: journal.entries, notes: journal.dayNotes, moods: journal.records[.moods] ?? [],
+                whole: journal.wholeRevision)
+        ) {
             let built = await journal.journalIndex()
             index = built
             results = search(built)
         }
         .onChange(of: query) { if let index { results = search(index) } }
+    }
+
+    private struct Built: Equatable {
+        let entries: [Entry]
+        let notes: [DayNote]
+        let moods: [SealedRecord]
+        let whole: Int
     }
 
     private func search(_ index: JournalIndex) -> SearchResults? {
@@ -138,18 +149,17 @@ struct JournalScreen: View {
         day.year == journal.today.year ? journal.dayWords(day) : "\(journal.dayWords(day)) \(day.year)"
     }
 
-    // An entry or mood older than the live window does not open until EntryEditFlow and MoodFlow read by id.
     private func open(_ item: JournalItem) {
         switch item.kind {
-        case .entryNote: if journal.entry(item.recordID) != nil { navigator.start(.entryEdit(id: item.recordID)) }
+        case .entryNote: navigator.start(.entryEdit(id: item.recordID))
         case .followUp:
             if item.habitID == nil {
                 navigator.start(.dayNote(day: item.day))
-            } else if journal.entry(item.recordID) != nil {
+            } else {
                 navigator.start(.entryEdit(id: item.recordID))
             }
         case .dayNote: navigator.start(.dayNote(day: item.day))
-        case .moodNote: if journal.mood(item.recordID) != nil { navigator.start(.moodEdit(id: item.recordID)) }
+        case .moodNote: navigator.start(.moodEdit(id: item.recordID))
         case .urgeWords: break
         }
     }

@@ -104,6 +104,10 @@ struct Flash: Equatable {
     private(set) var windowConfirmed = false
     @ObservationIgnored private var olderUnconfirmed = false
     @ObservationIgnored private var wholeRecords: [StoreCollection: Task<[SealedRecord], Never>] = [:]
+    /// Moves each time a write patches a whole-journal read, so a page holding one reads again.
+    private(set) var wholeRevision = 0
+    /// The latest patch of the whole-journal reads; nil before the first write.
+    @ObservationIgnored private(set) var patching: Task<Void, Never>?
 
     /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
     static let windowDays = 57
@@ -449,6 +453,7 @@ struct Flash: Equatable {
         }
         switch receipt.outcome {
         case .applied:
+            refreshWhole(receipt.refs)
             if receipt.action == UrgeLog.id, let token = receipt.undo,
                 let urge = receipt.refs.first(where: { $0.collection == .urges })
             {
@@ -518,6 +523,7 @@ struct Flash: Equatable {
     @discardableResult
     func undo(_ token: UndoToken, via: LoggedVia) async -> ActionReceipt? {
         guard let receipt = try? await runner.undo(token, ctx: context(via: via)) else { return nil }
+        if receipt.outcome == .applied { refreshWhole(receipt.refs) }
         if receipt.outcome == .applied, let urgeID = urgeOfToken.removeValue(forKey: token.id) {
             urgeFollowUps.remove(urgeID)
             await notifier.cancel(ids: [urgeID])
@@ -631,6 +637,55 @@ struct Flash: Equatable {
         let live = records[collection] ?? []
         let ids = Set(live.map(\.id))
         return read.filter { !ids.contains($0.id) } + live
+    }
+
+    /// Brings the whole-journal reads up to date with records a write just changed: each is read again by id and
+    /// replaced, added or dropped. Patches run one after another, each on the read the one before left.
+    func refreshWhole(_ refs: [RecordRef]) {
+        guard !refs.isEmpty else { return }
+        let previous = patching
+        patching = Task { [weak self] in
+            await previous?.value
+            await self?.patchWhole(refs)
+        }
+    }
+
+    private func patchWhole(_ refs: [RecordRef]) async {
+        var patched = false
+        for ref in refs {
+            if ref.collection == .activities {
+                guard olderEntries != nil else { continue }
+                let fresh: Entry?
+                do { fresh = try await source.journal.entry(id: ref.id) } catch { continue }
+                while let task = olderEntries {
+                    let read = await task.value
+                    // Replaced while this waited: patch the read that replaced it.
+                    guard olderEntries == task else { continue }
+                    let before = days.start(of: windowStart)
+                    var rows = read.rows.filter { $0.id != ref.id }
+                    if let fresh, fresh.createdAt.date < before { rows.append(fresh) }
+                    rows.sort { $0.createdAt.date < $1.createdAt.date }
+                    let next = WholeRead(rows: rows, confirmed: read.confirmed)
+                    olderEntries = Task { next }
+                    patched = true
+                    break
+                }
+            } else if wholeRecords[ref.collection] != nil {
+                let fresh: SealedRecord?
+                do { fresh = try await source.journal.record(ref.collection, id: ref.id) } catch { continue }
+                while let task = wholeRecords[ref.collection] {
+                    let read = await task.value
+                    guard wholeRecords[ref.collection] == task else { continue }
+                    var rows = read.filter { $0.id != ref.id }
+                    if let fresh { rows.append(fresh) }
+                    rows.sort { $0.createdAt.date < $1.createdAt.date }
+                    wholeRecords[ref.collection] = Task { rows }
+                    patched = true
+                    break
+                }
+            }
+        }
+        if patched { wholeRevision += 1 }
     }
 
     private var floor: Date {
