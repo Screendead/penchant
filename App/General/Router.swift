@@ -8,7 +8,7 @@ import Foundation
 @MainActor struct CoachRouter: CoachRouting {
     func plan(_ ask: CoachAsk, ability: Ability?, context: PhoneTierContext) -> RoutePlan {
         if let ability = ability ?? Self.named(by: ask.trigger) {
-            return RoutePlan(ability: ability, needs: ability == .log ? [.habits] : [])
+            return RoutePlan(ability: ability, needs: ability == .log ? [.habits] : ask.trigger == .planDay ? [.food] : [])
         }
         // Logging with leftovers: the parser read part of it, so the words are entries.
         if let hint = ask.hint, !hint.read.isEmpty { return RoutePlan(ability: .log, needs: [.habits]) }
@@ -21,6 +21,7 @@ import Foundation
         case .note, .olderNotes: .notes
         case .tidyTags: .tags
         case .habitNames: .names
+        case .planDay: .talk
         case .message, .retry, .notWhatIMeant: nil
         }
     }

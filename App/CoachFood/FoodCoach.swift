@@ -43,24 +43,30 @@ import Store
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
         let journal = context.journal
-        if let days = Self.mealDays(outcome.reply) { MealPlanning.days = days }
+        let done = await Self.proposals(outcome.reply, journal: journal)
+        return Self.blocks(
+            outcome.reply, done: done, heard: ask.text, messageID: ask.messageID ?? "", journal: journal,
+            settings: context.settings)
+    }
+
+    /// What became of each proposed action; a meal plan's days are held, its first day as one card.
+    static func proposals(_ reply: Reply?, journal: JournalModel) async -> [ProposedOutcome] {
+        if let days = mealDays(reply) { MealPlanning.days = days }
         var done: [ProposedOutcome] = []
         var plan: [MealPlanEditMeal.Input] = []
-        for action in outcome.reply?.actions ?? [] {
+        for action in reply?.actions ?? [] {
             if action.tool == MealPlanEditMeal.id.rawValue {
-                if let input = Self.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { done.append(.refused(Self.notMade)) }
+                if let input = decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { done.append(.refused(notMade)) }
                 continue
             }
-            done.append(await Self.dispose(action, journal: journal))
+            done.append(await dispose(action, journal: journal))
         }
         // The server holds a turn to one day; the phone takes the first day it names.
         if let day = plan.first.flatMap({ DayKey(parsing: $0.day) }) {
             let inputs = plan.filter { $0.day == day.text }
             done.insert(.planDay(id: MealPlanning.hold(.day(day, inputs)), day: day, slots: inputs.map(\.slot)), at: 0)
         }
-        return Self.blocks(
-            outcome.reply, done: done, heard: ask.text, messageID: ask.messageID ?? "", journal: journal,
-            settings: context.settings)
+        return done
     }
 
     // MARK: Parts

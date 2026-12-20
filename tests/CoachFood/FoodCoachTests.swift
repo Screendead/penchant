@@ -58,4 +58,38 @@ import XCTest
         let food = await FoodCoach().parts(CoachAsk(text: "how much protein today?"), attach: [], context: context)
         XCTAssertEqual(food["meals"]?.area, .food)
     }
+
+    /// A planning reply holds the days asked for and one day's dishes behind a card; nothing is saved before Keep.
+    func testAPlanReplyHoldsItsDaysAndOneDayWaitsForKeep() async {
+        let journal = await PreviewJournal.model(.switchBuild)
+        let plansBefore = journal.mealPlans.count
+        let day = journal.today.adding(days: 1)
+        let later = journal.today.adding(days: 2)
+        let dinner = { (on: DayKey, name: String) -> ProposedAction in
+            ProposedAction(
+                tool: "mealPlan.editMeal",
+                input: .object([
+                    "day": .string(on.text), "slot": .string("dinner"),
+                    "dish": .object([
+                        "name": .string(name), "servings": .number(2),
+                        "per": .object(["kcal": .number(500), "proteinG": .number(30), "carbG": .number(40), "fatG": .number(20), "fibreG": .number(5)]),
+                        "minutes": .number(30), "ingredients": .array([.object(["name": .string("Rice"), "amount": .number(200), "unit": .string("g")])]),
+                        "steps": .array([.string("Cook."), .string("Stir."), .string("Serve.")]),
+                    ]),
+                ]))
+        }
+        let days = WireBlock(type: "mealDays", id: "b1", alt: "Two dinners", fields: .object(["days": .array([.string(day.text), .string(later.text)])]))
+        let reply = Reply(text: "Risotto tomorrow.", blocks: [days], actions: [dinner(day, "Risotto"), dinner(later, "Chilli")])
+        let done = await FoodCoach.proposals(reply, journal: journal)
+        XCTAssertEqual(MealPlanning.days, [day, later])
+        XCTAssertEqual(done.count, 1)
+        guard case .planDay(let id, let held, let slots) = done.first, case .day(_, let inputs)? = MealPlanning.waiting[id] else {
+            return XCTFail("\(done)")
+        }
+        XCTAssertEqual(held, day)
+        XCTAssertEqual(slots, ["dinner"])
+        XCTAssertEqual(inputs.map(\.dish.name), ["Risotto"])
+        XCTAssertEqual(journal.mealPlans.count, plansBefore)
+        XCTAssertEqual(MealPlanning.next(after: day, journal: journal), later)
+    }
 }
