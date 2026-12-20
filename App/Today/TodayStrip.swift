@@ -72,7 +72,9 @@ struct StripLine: Hashable {
 
 extension JournalModel {
     /// What the Needs and the strip read from this person's patterns (`ModelOutputs`).
-    var modelOutputs: ModelOutputs {
+    var modelOutputs: ModelOutputs { modelOutputs(patterns) }
+
+    func modelOutputs(_ patterns: PatternsModel?) -> ModelOutputs {
         guard let patterns else { return ModelOutputs() }
         let monday = today.monday
         let guessed = patterns.calls.contains { $0.week == monday.text && !$0.guesses.isEmpty }
@@ -123,11 +125,7 @@ struct TodayStrip: View {
         }
     }
 
-    /// Read through `patterns` here as well, so the strip redraws when the report or the week changes.
-    private var outputs: ModelOutputs {
-        _ = patterns.report
-        return journal.modelOutputs
-    }
+    private var outputs: ModelOutputs { journal.modelOutputs(patterns) }
 
     private func open(_ opens: StripLine.Opens) {
         switch opens {
