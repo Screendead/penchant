@@ -22,6 +22,7 @@ const letter = require('./letter.js');
 const analyst = require('./analyst.js');
 const coachTalk = require('./coach_talk.js');
 const coachTurn = require('./coach_turn/turn.js');
+const coachLong = require('./coach_turn/long.js');
 const { eraseAllowance } = require('./coach_turn/erase.js');
 
 initializeApp();
@@ -160,8 +161,9 @@ function memberScan(db) {
   };
 }
 
-// A household and everything under it (its keys, summaries, kitchen items
-// and plans; a document delete does not cascade), then its invites.
+// A household and everything under it (its keys, summaries, kitchen items,
+// plans, meal extras and evening spans; a document delete does not cascade),
+// then its invites.
 async function deleteHousehold(db, ref) {
   await db.recursiveDelete(ref);
   for (let pages = 0; pages < MAX_DELETE_PAGES; pages++) {
@@ -237,11 +239,22 @@ function cleanupIO(db, auth) {
       const batch = db.batch();
       batch.delete(home.collection('keys').doc(uid));
       batch.delete(home.collection('summaries').doc(uid));
+      batch.delete(home.collection('eveningSpans').doc(uid));
       if (!lastMember) batch.update(home, { members: FieldValue.arrayRemove(uid) });
       await batch.commit();
     },
     async deleteHousehold(hid) {
       await deleteHousehold(db, db.collection('households').doc(hid));
+    },
+    // listDocuments also names ids with no document but with subcollections.
+    async strandedHouseholds() {
+      const refs = await db.collection('households').listDocuments();
+      const stranded = [];
+      for (let i = 0; i < refs.length; i += PAGE) {
+        const docs = await db.getAll(...refs.slice(i, i + PAGE), { fieldMask: ['members'] });
+        for (const doc of docs) if (!doc.exists) stranded.push(doc.id);
+      }
+      return stranded;
     },
     async expiredInvites(now) {
       const page = await db
@@ -559,6 +572,20 @@ exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: '512MiB' 
     requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
     unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
     log: (fields) => logger.info('coachTurn', fields),
+  });
+});
+
+// The Swift app's long abilities, the deeper look, the letter and the week's read: coachTurn's gates, allowance and
+// log (coach_turn/long.js). The turn ends itself at 330 s, inside the SDK's 340 s and the callable's 360 s.
+const COACH_LONG_SDK_TIMEOUT_MS = 340000;
+exports.coachLong = onCall({ ...CALLABLE, timeoutSeconds: 360, memory: '1GiB' }, async (request, response) => {
+  const client = anthropicClient(COACH_LONG_SDK_TIMEOUT_MS);
+  return coachLong.coachLong(request, response, {
+    db: getFirestore(),
+    client: client && UAT_KEY ? uat.metered(client, 'coachLong', uatMeter) : client,
+    requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+    unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
+    log: (fields) => logger.info('coachLong', fields),
   });
 });
 
