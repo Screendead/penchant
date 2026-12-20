@@ -8,7 +8,8 @@
     /// page's "open a new, empty journal"), `habit` (makes "Coffee",
     /// finishes first run), `log` (one of the first habit), `state` (logs the
     /// habits and today's entries), `history` (once Wine and Beer exist: drinks on the 1st to 18th of last month
-    /// and this one, a few more this month, for the M3 clip's question), `signout`. Steps run in order, comma
+    /// and this one, a few more this month, for the M3 clip's question), `switchday` (saved foods and a training plan
+    /// for the switch-day clip), `signout`. Steps run in order, comma
     /// separated, each after
     /// the phase it needs.
     @MainActor enum DebugWalk {
@@ -59,6 +60,9 @@
                             $0.phase == .ready && Set($0.journal?.activeHabits.map(\.name) ?? []).isSuperset(of: ["Wine", "Beer"])
                         }
                         if let journal = app.journal { say("walk: history ->", await history(journal)) }
+                    case "switchday":
+                        await until(app) { $0.phase == .ready }
+                        if let journal = app.journal { say("walk: switchday ->", await switchDay(journal)) }
                     case "signout":
                         await until(app) { $0.phase == .ready || $0.phase == .firstRun }
                         say("walk: signout ->", String(describing: await app.signOut()))
@@ -95,6 +99,31 @@
             }
             journal.dismissOffer()
             return "\(logged) entries"
+        }
+
+        /// The switch-day clip's ground: Egg and Toast saved with a serving each, so a typed meal of them has figures,
+        /// and a programme from week 1 (daily) with today among its days, so Training has a session to start today.
+        private static func switchDay(_ journal: JournalModel) async -> String {
+            let foods: [FoodSave.Input] = [
+                .init(
+                    name: "Egg", figures: .init(unit: "g", basis: 100, nutrients: ["kcal": 143, "proteinG": 12.6, "fatG": 9.5]),
+                    serving: 50),
+                .init(
+                    name: "Toast",
+                    figures: .init(unit: "g", basis: 100, nutrients: ["kcal": 265, "proteinG": 9, "carbG": 49, "fatG": 3.2]),
+                    serving: 40),
+            ]
+            var saved = 0
+            for input in foods {
+                if await journal.run(FoodSave.self, input, confirmed: true)?.outcome == .applied { saved += 1 }
+            }
+            let today = Int64(journal.days.weekday(journal.today))
+            let profile = TrainingSetProfile.Input(
+                weekdays: Array(Set([1, 3, 5, today])).sorted(), trainAtMinute: 18 * 60, equipment: [], cardio: .walking,
+                birthYear: 1990, startWeek: 1)
+            let plan = await journal.run(TrainingSetProfile.self, profile, confirmed: true)
+            journal.dismissOffer()
+            return "\(saved) foods, profile \(String(describing: plan?.outcome))"
         }
 
         /// NSLog, so `log show` in the Simulator reads the walk.

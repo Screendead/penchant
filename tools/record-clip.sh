@@ -4,8 +4,9 @@
 #
 #   tools/record-clip.sh <out.mp4>            the walkthrough (UITests/WalkthroughTests.swift); Auth and Firestore
 #   tools/record-clip.sh <out.mp4> coach      the M3 coach question (UITests/CoachClipTests.swift); Functions too
+#   tools/record-clip.sh <out.mp4> day        a day in the switch build (UITests/SwitchDayClipTests.swift); Functions too
 #
-# The coach scenario reaches Claude only when CLIP_ANTHROPIC_ENV names a file that exports ANTHROPIC_API_KEY: it is
+# The coach and day scenarios reach Claude only when CLIP_ANTHROPIC_ENV names a file that exports ANTHROPIC_API_KEY: it is
 # sourced into the emulator's environment alone, never printed, and the Functions emulator meters every call
 # (functions/uat_spend.js; UAT_SPEND_CAP_USD passes through). Without it coachTurn has no client and the reply fails.
 # The coachTurn log lines (codes and counts only) are printed at the end.
@@ -14,11 +15,15 @@
 # production. CLIP_DEVICE names another simulator (UDID).
 set -euo pipefail
 
-[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/record-clip.sh <out.mp4> [walkthrough|coach]" >&2; exit 2; }
+[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/record-clip.sh <out.mp4> [walkthrough|coach|day]" >&2; exit 2; }
 scenario=${2:-walkthrough}
+functions=false
 case "$scenario" in
   walkthrough) only=auth,firestore; ports="8080 9099"; test=PenchantUITests/WalkthroughTests/testWalkthrough ;;
-  coach) only=auth,firestore,functions; ports="8080 9099 5001"; test=PenchantUITests/CoachClipTests/testCoachAnswersWithChart ;;
+  coach) only=auth,firestore,functions; ports="8080 9099 5001"; functions=true
+    test=PenchantUITests/CoachClipTests/testCoachAnswersWithChart ;;
+  day) only=auth,firestore,functions; ports="8080 9099 5001"; functions=true
+    test=PenchantUITests/SwitchDayClipTests/testSwitchDay ;;
   *) echo "record-clip: unknown scenario $scenario" >&2; exit 2 ;;
 esac
 mkdir -p "$(dirname "$1")"
@@ -60,14 +65,14 @@ cleanup() {
   # SIGINT, then wait: the recorder writes the mp4's index on SIGINT, and a killed firebase leaves Java holding 8080.
   [ -n "$recorder" ] && kill -INT "$recorder" 2>/dev/null && wait "$recorder" 2>/dev/null || true
   [ -n "$emulators" ] && kill -INT "$emulators" 2>/dev/null && wait "$emulators" 2>/dev/null || true
-  [ "$scenario" = coach ] && grep -h "coachTurn" "$work/emulators.log" | grep -v "uat-spend" >&2 || true
+  [ "$functions" = true ] && grep -h "coachTurn" "$work/emulators.log" | grep -v "uat-spend" >&2 || true
   rm -rf "$lock" "$work"
 }
 trap cleanup EXIT
 
 echo "record-clip: starting the emulators" >&2
 (
-  if [ "$scenario" = coach ] && [ -n "${CLIP_ANTHROPIC_ENV:-}" ]; then
+  if [ "$functions" = true ] && [ -n "${CLIP_ANTHROPIC_ENV:-}" ]; then
     set -a
     # shellcheck disable=SC1090
     . "$CLIP_ANTHROPIC_ENV"
@@ -85,7 +90,7 @@ for _ in $(seq 1 120); do
 done
 up || { echo "record-clip: emulators never came up" >&2; exit 1; }
 # The functions port opens before the functions load.
-if [ "$scenario" = coach ]; then
+if [ "$functions" = true ]; then
   for _ in $(seq 1 60); do grep -q "functions\[.*coachTurn" "$work/emulators.log" && break; sleep 1; done
 fi
 
