@@ -61,4 +61,60 @@ import Testing
         Diag.event(.exportFinished)
         #expect(box.seen == [.exportStarted])
     }
+
+    @Test func theLogFileHasTheFrozenAppsShape() throws {
+        var rings = DiagRings()
+        let at = Date(timeIntervalSince1970: 1_797_000_000.5)
+        rings.record(DiagEvent(at: at, code: .writeRejected, values: ["code": .reason("permission-denied"), "n": .int(2)], run: "r1", seq: 1))
+        rings.record(DiagEvent(at: at, code: .coachOpen, values: ["ms": .milliseconds(40)], run: "r1", seq: 2))
+        rings.record(DiagEvent(at: at, code: .exportStarted, run: "r0", seq: 9))
+        let runs = ["r1": DiagRun(build: "212", startedAt: at), "gone": DiagRun(build: nil, startedAt: at)]
+        let json = DiagLogFile.json(rings, runs: runs)
+        let o = try #require(json.object)
+        #expect(o.keys == ["v", "runs", "events", "timings"])
+        #expect(o["v"] == .int(1))
+        #expect(o["runs"]?.object?.keys == ["r1"])
+        #expect(o["runs"]?.object?["r1"]?.object?["at"] == .int(1_797_000_000_500))
+        let first = try #require(o["events"]?.array?.first?.object)
+        #expect(first.keys == ["t", "c", "r", "s", "f"])
+        #expect(first["c"] == .string("writes.rejected"))
+        #expect(first["f"]?.object?["code"] == .string("permission-denied"))
+        #expect(o["events"]?.array?.last?.object?["f"] == nil)
+        #expect(o["timings"]?.array?.count == 1)
+
+        let read = try #require(DiagLogFile.read(try JSON.decode(JSON.encode(json))))
+        #expect(read.events.count == 3)
+        #expect(read.events[0].values["n"] == .int(2))
+        #expect(read.runs["r1"]?.build == "212")
+        #expect(DiagLogFile.read(.object(JSONObject(["v": .int(2)]))) == nil)
+    }
+
+    @Test func aMergeKeepsOneCopyOfEachEvent() {
+        let at = Date(timeIntervalSince1970: 1_797_000_000)
+        var rings = DiagRings()
+        rings.record(DiagEvent(at: at.addingTimeInterval(10), code: .healthSync, run: "now", seq: 1))
+        let file = [
+            DiagEvent(at: at, code: .writeRejected, run: "before", seq: 4),
+            DiagEvent(at: at.addingTimeInterval(10), code: .healthSync, run: "now", seq: 1),
+        ]
+        rings.merge(file)
+        rings.merge(file)
+        #expect(rings.events.map(\.code) == [.writeRejected, .healthSync])
+    }
+
+    @Test func aFullDocumentReadsBackToItsTypes() {
+        let document = StoredDocument(
+            id: "d1",
+            data: [
+                ("ownerID", .string("u")), ("createdAt", .timestamp(seconds: 10, nanoseconds: 5)),
+                ("sealed", .bytes(Data([1, 2]))), ("quantity", .int(2)),
+            ])
+        let opened = JSONObject(["text": .string("note"), "odd": .object(JSONObject(["$ts": .int(1)]))])
+        let data = DiagDocument.data(document, opened: opened)
+        #expect(data.keys == ["ownerID", "createdAt", "quantity", "text", "odd"])
+        #expect(data["createdAt"] == .object(JSONObject(["$ts": .array([.int(10), .int(5)])])))
+        #expect(data["odd"] == .object(JSONObject(["$map": .object(JSONObject(["$ts": .int(1)]))])))
+        #expect(DiagDocument.data(document, opened: nil)["sealed"] == .object(JSONObject(["$bytes": .string("AQI=")])))
+        #expect(DiagDocument.value(StoredValue.double(.infinity)) == .object(JSONObject(["$double": .string("Infinity")])))
+    }
 }
