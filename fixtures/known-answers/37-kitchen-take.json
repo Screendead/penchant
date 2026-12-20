@@ -1,0 +1,1422 @@
+{
+  "about": "lib/train/kitchen/kitchen_take.dart and tonight.dart's use-first, each case under its part. Times are milliseconds since the epoch in Europe/London.",
+  "cases": [
+    {
+      "part": "takeFrom",
+      "name": "part",
+      "item": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "take": 250.0,
+      "at": 1767981600000,
+      "via": "person",
+      "result": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 750.0,
+        "unit": "ml",
+        "at": 1767981600000,
+        "via": "person"
+      }
+    },
+    {
+      "part": "takeFrom",
+      "name": "all by amount",
+      "item": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "take": 1000.0,
+      "at": 1767981600000,
+      "via": "coach",
+      "result": null
+    },
+    {
+      "part": "takeFrom",
+      "name": "within a hair of all",
+      "item": {
+        "v": 1,
+        "name": "Flour",
+        "place": "cupboard",
+        "amount": 0.3,
+        "unit": "g",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "take": 0.30000000000000004,
+      "at": 1767981600000,
+      "via": "coach",
+      "result": null
+    },
+    {
+      "part": "takeFrom",
+      "name": "all of it",
+      "item": {
+        "v": 1,
+        "name": "Eggs",
+        "place": "fridge",
+        "amount": 6.0,
+        "unit": "item",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "take": null,
+      "at": 1767981600000,
+      "via": "person",
+      "result": null
+    },
+    {
+      "part": "takeFrom",
+      "name": "all of one held with none",
+      "item": {
+        "v": 1,
+        "name": "Rice",
+        "place": "cupboard",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "take": null,
+      "at": 1767981600000,
+      "via": "coach",
+      "result": null
+    },
+    {
+      "part": "takeFrom",
+      "name": "part of an opened one with a use-by",
+      "item": {
+        "v": 1,
+        "name": "Cream",
+        "place": "fridge",
+        "amount": 300.0,
+        "unit": "ml",
+        "opened": true,
+        "useBy": "2026-01-12",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "take": 100.5,
+      "at": 1767981600000,
+      "via": "person",
+      "result": {
+        "v": 1,
+        "name": "Cream",
+        "place": "fridge",
+        "amount": 199.5,
+        "unit": "ml",
+        "opened": true,
+        "useBy": "2026-01-12",
+        "at": 1767981600000,
+        "via": "person"
+      }
+    },
+    {
+      "part": "recipeTakes",
+      "name": "soonest use-by, then fridge, cupboard, freezer, then oldest",
+      "meal": {
+        "name": "Porridge",
+        "servings": 2,
+        "ingredients": [
+          {
+            "name": "oat milk",
+            "amount": 1800.0,
+            "unit": "ml"
+          }
+        ]
+      },
+      "maxItems": null,
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1767430800000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 600.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "oat  milk",
+            "place": "cupboard",
+            "amount": 1000.0,
+            "unit": "ml",
+            "useBy": "2026-01-20",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "freezer",
+            "amount": 500.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 120.0,
+            "unit": "g",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Eggs",
+            "place": "fridge",
+            "amount": 6.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1767517200000,
+          "item": {
+            "v": 1,
+            "name": "Butter",
+            "place": "fridge",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "freezer",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1767690000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "amount": 500.0,
+            "unit": "g",
+            "useBy": "2026-01-11",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "uses": [
+        {
+          "id": "k2",
+          "amount": 1000.0
+        },
+        {
+          "id": "k1",
+          "amount": 600.0
+        },
+        {
+          "id": "k3",
+          "amount": 200.0
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "part": "recipeTakes",
+      "name": "short: all of it taken",
+      "meal": {
+        "name": "Big porridge",
+        "servings": 2,
+        "ingredients": [
+          {
+            "name": "Oat Milk",
+            "amount": 2500.0,
+            "unit": "ml"
+          }
+        ]
+      },
+      "maxItems": null,
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1767430800000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 600.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "oat  milk",
+            "place": "cupboard",
+            "amount": 1000.0,
+            "unit": "ml",
+            "useBy": "2026-01-20",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "freezer",
+            "amount": 500.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 120.0,
+            "unit": "g",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Eggs",
+            "place": "fridge",
+            "amount": 6.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1767517200000,
+          "item": {
+            "v": 1,
+            "name": "Butter",
+            "place": "fridge",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "freezer",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1767690000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "amount": 500.0,
+            "unit": "g",
+            "useBy": "2026-01-11",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "uses": [
+        {
+          "id": "k2",
+          "amount": 1000.0
+        },
+        {
+          "id": "k1",
+          "amount": 600.0
+        },
+        {
+          "id": "k3",
+          "amount": 500.0
+        }
+      ],
+      "gaps": [
+        {
+          "name": "Oat Milk",
+          "kind": "short",
+          "measure": "ml",
+          "need": 2500.0,
+          "have": 2100.0
+        }
+      ]
+    },
+    {
+      "part": "recipeTakes",
+      "name": "missing, kept, spoonfuls skipped, lines of one name added",
+      "meal": {
+        "name": "Salmon rice",
+        "servings": 2,
+        "ingredients": [
+          {
+            "name": "Salmon",
+            "amount": 2.0,
+            "unit": "item"
+          },
+          {
+            "name": "Rice",
+            "amount": 150.0,
+            "unit": "g"
+          },
+          {
+            "name": "Lemon",
+            "amount": 1.0,
+            "unit": "item"
+          },
+          {
+            "name": "Butter",
+            "amount": 1.0,
+            "unit": "tbsp"
+          },
+          {
+            "name": "Spinach",
+            "amount": 50.0,
+            "unit": "g"
+          },
+          {
+            "name": "spinach",
+            "amount": 30.0,
+            "unit": "g"
+          },
+          {
+            "name": "Spinach",
+            "amount": 1.0,
+            "unit": "item"
+          },
+          {
+            "name": "Eggs",
+            "amount": 2.0,
+            "unit": "item"
+          },
+          {
+            "name": "Yoghurt",
+            "amount": 100.0,
+            "unit": "ml"
+          }
+        ]
+      },
+      "maxItems": null,
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1767430800000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 600.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "oat  milk",
+            "place": "cupboard",
+            "amount": 1000.0,
+            "unit": "ml",
+            "useBy": "2026-01-20",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "freezer",
+            "amount": 500.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 120.0,
+            "unit": "g",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Eggs",
+            "place": "fridge",
+            "amount": 6.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1767517200000,
+          "item": {
+            "v": 1,
+            "name": "Butter",
+            "place": "fridge",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "freezer",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1767690000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "amount": 500.0,
+            "unit": "g",
+            "useBy": "2026-01-11",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "uses": [
+        {
+          "id": "k8",
+          "amount": 1.0
+        },
+        {
+          "id": "k9",
+          "amount": 1.0
+        },
+        {
+          "id": "k4",
+          "amount": 80.0
+        },
+        {
+          "id": "k5",
+          "amount": 2.0
+        }
+      ],
+      "gaps": [
+        {
+          "name": "Rice",
+          "kind": "kept",
+          "measure": "g",
+          "need": 150.0,
+          "have": 0.0
+        },
+        {
+          "name": "Lemon",
+          "kind": "missing",
+          "measure": "item",
+          "need": 1.0,
+          "have": 0.0
+        },
+        {
+          "name": "Spinach",
+          "kind": "kept",
+          "measure": "item",
+          "need": 1.0,
+          "have": 0.0
+        },
+        {
+          "name": "Yoghurt",
+          "kind": "kept",
+          "measure": "ml",
+          "need": 100.0,
+          "have": 0.0
+        }
+      ]
+    },
+    {
+      "part": "recipeTakes",
+      "name": "a cap of two items",
+      "meal": {
+        "name": "Brunch",
+        "servings": 2,
+        "ingredients": [
+          {
+            "name": "Eggs",
+            "amount": 2.0,
+            "unit": "item"
+          },
+          {
+            "name": "Salmon",
+            "amount": 2.0,
+            "unit": "item"
+          },
+          {
+            "name": "Spinach",
+            "amount": 50.0,
+            "unit": "g"
+          },
+          {
+            "name": "Pepper",
+            "amount": 1.0,
+            "unit": "item"
+          }
+        ]
+      },
+      "maxItems": 2,
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1767430800000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 600.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "oat  milk",
+            "place": "cupboard",
+            "amount": 1000.0,
+            "unit": "ml",
+            "useBy": "2026-01-20",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "freezer",
+            "amount": 500.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 120.0,
+            "unit": "g",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Eggs",
+            "place": "fridge",
+            "amount": 6.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1767517200000,
+          "item": {
+            "v": 1,
+            "name": "Butter",
+            "place": "fridge",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "freezer",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1767690000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "amount": 500.0,
+            "unit": "g",
+            "useBy": "2026-01-11",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "uses": [
+        {
+          "id": "k5",
+          "amount": 2.0
+        },
+        {
+          "id": "k8",
+          "amount": 1.0
+        }
+      ],
+      "gaps": [
+        {
+          "name": "Salmon",
+          "kind": "short",
+          "measure": "item",
+          "need": 2.0,
+          "have": 1.0
+        },
+        {
+          "name": "Spinach",
+          "kind": "kept",
+          "measure": "g",
+          "need": 50.0,
+          "have": 0.0
+        },
+        {
+          "name": "Pepper",
+          "kind": "missing",
+          "measure": "item",
+          "need": 1.0,
+          "have": 0.0
+        }
+      ]
+    },
+    {
+      "part": "recipeTakes",
+      "name": "a leftover takes nothing",
+      "meal": {
+        "name": "Porridge",
+        "leftover": "2026-01-08",
+        "ingredients": []
+      },
+      "maxItems": null,
+      "kitchen": [
+        {
+          "id": "k1",
+          "createdAt": 1767430800000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 600.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k2",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "oat  milk",
+            "place": "cupboard",
+            "amount": 1000.0,
+            "unit": "ml",
+            "useBy": "2026-01-20",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k3",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Oat milk",
+            "place": "freezer",
+            "amount": 500.0,
+            "unit": "ml",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k4",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Spinach",
+            "place": "fridge",
+            "amount": 120.0,
+            "unit": "g",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k5",
+          "createdAt": 1767344400000,
+          "item": {
+            "v": 1,
+            "name": "Eggs",
+            "place": "fridge",
+            "amount": 6.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k6",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k7",
+          "createdAt": 1767517200000,
+          "item": {
+            "v": 1,
+            "name": "Butter",
+            "place": "fridge",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k8",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "amount": 1.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k9",
+          "createdAt": 1767603600000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "freezer",
+            "amount": 2.0,
+            "unit": "item",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "k10",
+          "createdAt": 1767690000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "amount": 500.0,
+            "unit": "g",
+            "useBy": "2026-01-11",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "uses": [],
+      "gaps": []
+    },
+    {
+      "part": "recipeTakes",
+      "name": "an empty kitchen",
+      "meal": {
+        "name": "Omelette",
+        "servings": 2,
+        "ingredients": [
+          {
+            "name": "Eggs",
+            "amount": 3.0,
+            "unit": "item"
+          }
+        ]
+      },
+      "maxItems": null,
+      "kitchen": [],
+      "uses": [],
+      "gaps": [
+        {
+          "name": "Eggs",
+          "kind": "missing",
+          "measure": "item",
+          "need": 3.0,
+          "have": 0.0
+        }
+      ]
+    },
+    {
+      "part": "putBack",
+      "name": "gone: made again holding what was taken",
+      "now": null,
+      "before": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "amount": 400.0,
+      "at": 1768032000000,
+      "result": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 400.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      }
+    },
+    {
+      "part": "putBack",
+      "name": "untouched since: as it was",
+      "now": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 600.0,
+        "unit": "ml",
+        "at": 1767949200000,
+        "via": "coach"
+      },
+      "before": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "amount": 400.0,
+      "at": 1768032000000,
+      "result": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      }
+    },
+    {
+      "part": "putBack",
+      "name": "changed since: the take added",
+      "now": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 300.0,
+        "unit": "ml",
+        "at": 1767949200000,
+        "via": "coach"
+      },
+      "before": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "amount": 400.0,
+      "at": 1768032000000,
+      "result": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 700.0,
+        "unit": "ml",
+        "at": 1768032000000,
+        "via": "person"
+      }
+    },
+    {
+      "part": "putBack",
+      "name": "moved since: the take added",
+      "now": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "cupboard",
+        "amount": 600.0,
+        "unit": "ml",
+        "at": 1767949200000,
+        "via": "coach"
+      },
+      "before": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "amount": 400.0,
+      "at": 1768032000000,
+      "result": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "cupboard",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1768032000000,
+        "via": "person"
+      }
+    },
+    {
+      "part": "putBack",
+      "name": "another unit now: left as it is",
+      "now": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1.0,
+        "unit": "item",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "before": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "amount": 400.0,
+      "at": 1768032000000,
+      "result": null
+    },
+    {
+      "part": "putBack",
+      "name": "no amount now: left as it is",
+      "now": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "before": {
+        "v": 1,
+        "name": "Oat milk",
+        "place": "fridge",
+        "amount": 1000.0,
+        "unit": "ml",
+        "at": 1767344400000,
+        "via": "coach"
+      },
+      "amount": 400.0,
+      "at": 1768032000000,
+      "result": null
+    },
+    {
+      "part": "useFirst",
+      "name": "today to two days on, soonest, then name, three",
+      "today": "2026-01-08",
+      "kitchen": [
+        {
+          "id": "a",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "spinach",
+            "place": "fridge",
+            "useBy": "2026-01-09",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "b",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "useBy": "2026-01-10",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "c",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "useBy": "2026-01-08",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "d",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "e",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Ham",
+            "place": "fridge",
+            "useBy": "2026-01-07",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "f",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Kale",
+            "place": "fridge",
+            "useBy": "2026-01-09",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "g",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "useBy": "2026-01-08",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "useFirst": [
+        "Milk",
+        "Salmon",
+        "Kale"
+      ]
+    },
+    {
+      "part": "useFirst",
+      "name": "the last day",
+      "today": "2026-01-10",
+      "kitchen": [
+        {
+          "id": "a",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "spinach",
+            "place": "fridge",
+            "useBy": "2026-01-09",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "b",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Yoghurt",
+            "place": "fridge",
+            "useBy": "2026-01-10",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "c",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Salmon",
+            "place": "fridge",
+            "useBy": "2026-01-08",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "d",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Rice",
+            "place": "cupboard",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "e",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Ham",
+            "place": "fridge",
+            "useBy": "2026-01-07",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "f",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Kale",
+            "place": "fridge",
+            "useBy": "2026-01-09",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        },
+        {
+          "id": "g",
+          "createdAt": 1767258000000,
+          "item": {
+            "v": 1,
+            "name": "Milk",
+            "place": "fridge",
+            "useBy": "2026-01-08",
+            "at": 1767344400000,
+            "via": "coach"
+          }
+        }
+      ],
+      "useFirst": [
+        "Yoghurt"
+      ]
+    }
+  ]
+}

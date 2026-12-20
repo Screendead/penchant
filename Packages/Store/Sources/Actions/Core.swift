@@ -98,6 +98,12 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case alreadyGiven = "already_given"
     case logged
     case running
+    // The food shelves' (`food-and-household.md` sections 5 and 13).
+    case noItem = "no_item"
+    case kitchenFull = "kitchen_full"
+    case noAmount = "no_amount"
+    /// A household's shelves change only in a transaction, which needs the server; nothing was written or queued.
+    case notReached = "not_reached"
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
