@@ -20,7 +20,10 @@ public struct ModelTable: Sendable {
     public let drawnMoods: Int
     public let selfLoggedMoods: Int
 
-    public init(_ input: InsightsInput, selfLoggedMoods countSelfLogged: Bool = LinkModel.selfLoggedMoodsCount) {
+    public init(
+        _ input: InsightsInput, selfLoggedMoods countSelfLogged: Bool = LinkModel.selfLoggedMoodsCount,
+        screenTime comparesScreenTime: Bool = LinkModel.comparesScreenTime
+    ) {
         let had = LinkModel.days(of: input)
         let span = min(had, Self.longestSpan)
         let first = input.today.adding(days: 1 - span)
@@ -144,7 +147,8 @@ public struct ModelTable: Sendable {
         if let calendar = input.calendar {
             add(.load, byDay(calendar.map { (index($0.day), Double($0.busyMinutes)) }), phase: 2)
         }
-        if LinkModel.comparesScreenTime, let screen = input.screen {
+        if comparesScreenTime, let screen = input.screen,
+           Self.daysHeld(screen.map(\.day), through: input.today) >= LinkNode.screenTime.fromDays {
             add(.screenTime, byDay(screen.map { (index($0.day), Double($0.minutes)) }), phase: 2)
         }
         add(.alcohol, nutrient { $0.alcoholG }, phase: 3)
@@ -155,6 +159,11 @@ public struct ModelTable: Sendable {
         self.phase = phase
         self.drawnMoods = drawn.filter { index($0.at) != nil }.count
         self.selfLoggedMoods = chosen.filter { index($0.at) != nil }.count
+    }
+
+    /// Days up to today holding a value; a day recorded as none counts.
+    static func daysHeld(_ days: [DayKey], through today: DayKey) -> Int {
+        Set(days.filter { $0 <= today }).count
     }
 
     /// An unknown day drops the row: once the person has marked any day clean, a day with no entry of the habit,
