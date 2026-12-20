@@ -139,34 +139,56 @@ import SwiftUI
     static let patternTools: Set<String> = [MarkerAdd.id.rawValue, MarkerRemove.id.rawValue, CallItGuess.id.rawValue]
 
     struct PatternRun: Equatable {
+        /// A receipt for each action run or refused, and a confirm card for each that waits for a tap.
         var receipts: [CoachBlock] = []
         /// False before the run, so a reply drawn without one refuses them as any unknown action.
         var handled = false
     }
 
-    /// Each pattern action through the catalogue, as Look back and the week card run it: each applies at once and
-    /// its receipt carries Undo, or says why it was refused.
+    /// Each pattern action through the catalogue, as Look back and the week card run it: one that applies at once
+    /// lands with Undo on its receipt, one whose policy is confirm becomes a confirm card that runs it on the tap,
+    /// and a refusal says why.
     static func runPatternActions(_ actions: [ProposedAction], journal: JournalModel) async -> PatternRun {
         var run = PatternRun(handled: true)
+        var applied = false
         for action in actions where patternTools.contains(action.tool) {
-            let (words, undo, refused) = await runOne(action, journal: journal)
-            run.receipts.append(CoachBlock(.receipt(words: words, undo: undo, refused: refused)))
+            let (block, landed) = await runOne(action, journal: journal)
+            run.receipts.append(block)
+            applied = applied || landed
         }
-        if !run.receipts.isEmpty { await journal.patterns?.loadRecords() }
+        if applied { await journal.patterns?.loadRecords() }
         return run
     }
 
-    private static func runOne(_ action: ProposedAction, journal: JournalModel) async -> (String, String?, Bool) {
+    private static func runOne(_ action: ProposedAction, journal: JournalModel) async -> (CoachBlock, applied: Bool) {
+        func refused(_ words: String) -> (CoachBlock, applied: Bool) {
+            (CoachBlock(.receipt(words: words, undo: nil, refused: true)), false)
+        }
         guard let data = try? JSONEncoder().encode(action.input),
             let receipt = try? await journal.runner.run(tool: action.tool, input: data, ctx: journal.context(via: .coach))
-        else { return ("That wasn't saved. Try it again.", nil, true) }
+        else { return refused("That wasn't saved. Try it again.") }
         switch receipt.outcome {
         case .applied:
             journal.refreshWhole(receipt.refs)
-            return (receipt.words, receipt.undo?.id, false)
-        case .refused: return (receipt.words, nil, true)
-        // None of the three waits for a confirm today; one that comes to is not made.
-        case .needsConfirm: return ("That change wasn't made.", nil, true)
+            return (CoachBlock(.receipt(words: receipt.words, undo: receipt.undo?.id, refused: false)), true)
+        case .refused: return refused(receipt.words)
+        case .needsConfirm:
+            guard let proposal = await proposal(action, journal: journal) else { return refused("That change wasn't made.") }
+            return (CoachBlock(.confirm(.action(proposal))), false)
+        }
+    }
+
+    /// The card for a catalogue action that passed its checks and waits for a tap; nil for one with no card words.
+    static func proposal(_ action: ProposedAction, journal: JournalModel) async -> ActionProposal? {
+        switch action.tool {
+        case MarkerRemove.id.rawValue:
+            guard let id = action.input["markerId"]?.string,
+                let marker = try? await journal.runner.journal.record(.dateMarkers, id: id)?.dateMarker
+            else { return nil }
+            let day = marker.dayKey.map { ", " + journal.dayWords($0) } ?? ""
+            return ActionProposal(action: action, line: "Remove \(marker.name)\(day)?", button: "Remove")
+        default:
+            return nil
         }
     }
 
@@ -197,7 +219,7 @@ import SwiftUI
             moving[key].map { SettingWords.line(key, from: settings[key], to: $0) }
         }.joined(separator: "\n")
         if let proposal = SettingProposal(changes: moving, line: line) {
-            out.append(CoachBlock(.confirm(proposal)))
+            out.append(CoachBlock(.confirm(.settings(proposal))))
         } else if let key = SettingKey.allCases.first(where: { changes[$0] != nil }) {
             out.append(CoachBlock(.text("\(SettingWords.name(key)): already \(SettingWords.value(key, settings[key])).")))
         }

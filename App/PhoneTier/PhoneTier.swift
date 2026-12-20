@@ -376,7 +376,7 @@ import Store
         func propose(_ key: SettingKey, _ value: SettingValue) -> CoachBlock? {
             guard settings[key] != value else { return nil }
             let line = SettingWords.line(key, from: settings[key], to: value)
-            return CoachBlock(.confirm(SettingProposal(key: key, value: value, line: line)))
+            return CoachBlock(.confirm(.settings(SettingProposal(key: key, value: value, line: line))))
         }
         func already(_ key: SettingKey) -> CoachBlock {
             CoachBlock(.text("\(SettingWords.name(key)): already \(SettingWords.value(key, settings[key]))."))
@@ -392,7 +392,7 @@ import Store
             guard let proposal = SettingProposal(changes: changes, line: line) else {
                 return [CoachBlock(.text("Reminders: already off."))]
             }
-            return [CoachBlock(.confirm(proposal))]
+            return [CoachBlock(.confirm(.settings(proposal)))]
         }
         if change, text.contains("pounds") || text.hasSuffix(" lb") || text.hasSuffix(" lbs") {
             return [propose(.units, .name("pounds")) ?? already(.units)]

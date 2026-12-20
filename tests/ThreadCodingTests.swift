@@ -24,7 +24,12 @@ import XCTest
                     ReviewItem(id: "r4", kind: .unread("flat white", pick: "flat"), ticked: false, line: "flat white", learn: "flat"),
                 ]),
             .moodWheel(said: 3, outOf: 5),
-            .confirm(SettingProposal(key: .checkInPace, value: .name("off"), line: "Check-ins: once a day → off")),
+            .confirm(.settings(SettingProposal(key: .checkInPace, value: .name("off"), line: "Check-ins: once a day → off"))),
+            .confirm(
+                .action(
+                    ActionProposal(
+                        action: ProposedAction(tool: "marker.remove", input: .object(["markerId": .string("m1")])),
+                        line: "Remove New job, 12 Nov?", button: "Remove"))),
             .link(label: "Open Thursday", target: .day(day), button: false),
             .link(label: "Your plan", target: .route(.foodDay(day)), button: true),
             .stat("3 vapes today. Usually 4 by now."),

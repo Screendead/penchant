@@ -68,6 +68,28 @@ struct SettingProposal: Equatable, Sendable {
     }
 }
 
+/// A catalogue action whose policy is confirm, proposed in a reply: the card's button runs it, confirmed.
+struct ActionProposal: Equatable, Sendable {
+    let action: ProposedAction
+    /// "Remove New job, 12 Nov?"
+    let line: String
+    /// "Remove".
+    let button: String
+}
+
+/// What a confirm card's tap does.
+enum Proposal: Equatable, Sendable {
+    case settings(SettingProposal)
+    case action(ActionProposal)
+
+    var line: String {
+        switch self {
+        case .settings(let p): p.line
+        case .action(let p): p.line
+        }
+    }
+}
+
 struct CoachBlock: Equatable, Identifiable, Sendable {
     enum Kind: Equatable, Sendable {
         case text(String)
@@ -77,8 +99,8 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case review(heard: String, items: [ReviewItem])
         /// A number said for mood: the wheel, starting near that number's side, until a word is picked.
         case moodWheel(said: Int, outOf: Int)
-        /// A change that waits for a tap: a setting by talk.
-        case confirm(SettingProposal)
+        /// A change that waits for a tap: a setting by talk, or a catalogue action that deletes what the person made.
+        case confirm(Proposal)
         case link(label: String, target: BlockTarget, button: Bool)
         /// One figure in words: "3 vapes today. Usually 4 by now."
         case stat(String)
@@ -242,6 +264,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 
     /// Advances when a receipt's Undo window closes, so `canUndo` is read again.
     private var undoTick = 0
+    /// Confirm cards whose action is running, so a second tap does not run it again.
+    private(set) var confirming: Set<String> = []
 
     @ObservationIgnored private let context: PhoneTierContext
     @ObservationIgnored var tier: any PhoneAnswering
@@ -501,11 +525,30 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
     }
 
-    /// A confirm card's button. The change also shows in the Undo bar.
-    func confirm(_ block: CoachBlock) {
-        guard case .confirm(let proposal) = block.kind else { return }
-        context.settings.set(proposal.changes, words: proposal.line, offerIn: context.journal)
-        replace(block.id, with: .receipt(words: proposal.line, undo: nil, refused: false))
+    /// A confirm card's button. A settings change also shows in the Undo bar; an action's receipt carries its Undo.
+    func confirm(_ block: CoachBlock) async {
+        guard case .confirm(let proposal) = block.kind, !confirming.contains(block.id) else { return }
+        switch proposal {
+        case .settings(let p):
+            context.settings.set(p.changes, words: p.line, offerIn: context.journal)
+            replace(block.id, with: .receipt(words: p.line, undo: nil, refused: false))
+        case .action(let p):
+            confirming.insert(block.id)
+            defer { confirming.remove(block.id) }
+            let journal = context.journal
+            guard let input = try? JSONEncoder().encode(p.action.input),
+                let receipt = try? await journal.runner.run(
+                    tool: p.action.tool, input: input, ctx: journal.context(via: .coach), confirmed: true)
+            else { return replace(block.id, with: .receipt(words: "That wasn't saved. Try it again.", undo: nil, refused: true)) }
+            switch receipt.outcome {
+            case .applied:
+                journal.refreshWhole(receipt.refs)
+                await journal.patterns?.loadRecords()
+                replace(block.id, with: .receipt(words: receipt.words, undo: receipt.undo?.id, refused: false))
+            case .refused, .needsConfirm:
+                replace(block.id, with: .receipt(words: receipt.words, undo: nil, refused: true))
+            }
+        }
     }
 
     /// Opens what a `link` or `flow` block points at.

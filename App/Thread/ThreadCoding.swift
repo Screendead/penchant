@@ -80,13 +80,20 @@ enum ThreadCoding {
             (type, alt) = ("moodWheel", "A mood of \(said) out of \(outOf).")
             f["said"] = .int(Int64(said))
             f["outOf"] = .int(Int64(outOf))
-        case .confirm(let p):
-            (type, alt) = ("confirm", p.line)
-            f["line"] = .string(p.line)
-            f["changes"] = .array(
-                SettingKey.allCases.compactMap { k in
-                    p.changes[k].flatMap(value).map { .object(JSONObject(["key": .string(k.rawValue), "value": $0])) }
-                })
+        case .confirm(let proposal):
+            (type, alt) = ("confirm", proposal.line)
+            f["line"] = .string(proposal.line)
+            switch proposal {
+            case .settings(let p):
+                f["changes"] = .array(
+                    SettingKey.allCases.compactMap { k in
+                        p.changes[k].flatMap(value).map { .object(JSONObject(["key": .string(k.rawValue), "value": $0])) }
+                    })
+            case .action(let p):
+                f["tool"] = .string(p.action.tool)
+                f["input"] = value(p.action.input)
+                f["button"] = .string(p.button)
+            }
         case .link(let label, let target, let button):
             (type, alt) = ("link", label)
             f["label"] = .string(label)
@@ -276,8 +283,15 @@ enum ThreadCoding {
         return ReviewItem(id: id, kind: kind, ticked: o["ticked"]?.bool ?? false, line: line, learn: o["learn"]?.string)
     }
 
+    /// A card stored before actions could wait has no `tool`: a settings change.
     static func confirm(_ f: JSONObject) -> CoachBlock.Kind? {
         guard let line = f["line"]?.string else { return nil }
+        if let tool = f["tool"]?.string {
+            guard let input = f["input"].flatMap({ decode(WireValue.self, $0) }), let button = f["button"]?.string else {
+                return nil
+            }
+            return .confirm(.action(ActionProposal(action: ProposedAction(tool: tool, input: input), line: line, button: button)))
+        }
         var changes: [SettingKey: SettingValue] = [:]
         for c in f["changes"]?.array ?? [] {
             guard let o = c.object, let key = o["key"]?.string.flatMap(SettingKey.init(rawValue:)),
@@ -285,7 +299,7 @@ enum ThreadCoding {
             else { continue }
             changes[key] = v
         }
-        return SettingProposal(changes: changes, line: line).map { .confirm($0) }
+        return SettingProposal(changes: changes, line: line).map { .confirm(.settings($0)) }
     }
 
     static func note(_ n: NoteRef) -> JSONValue {
