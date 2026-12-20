@@ -42,16 +42,27 @@ public enum PatternWords {
         }
     }
 
-    /// The "not clear yet" line for a habit, from the check its nearest pair failed. Provisional until Jack answers
-    /// what these lines say (owners file, call 2); `InsightsEngine.showsNotClear` keeps them out of every report.
+    /// The checks after too few days, in the order the line names the first one failed.
+    public static let checkOrder: [LinkCheck] = [.falseSignRate, .interval, .weeks, .floor]
+
+    /// "Wine and sleep came closest. Not enough days yet: 29 more." The habit first, then the fixed phrase for the
+    /// check `NotClear.reason` names.
     public static func notClear(_ refusal: NotClear, name: (String) -> String) -> String {
-        let pair = "\(capitalised(noun(refusal.link.source, name: name))) and \(noun(refusal.link.target, name: name))"
-        if let wants = refusal.wants { return "\(pair): not clear yet. This needs \(sourceName(wants))." }
-        if refusal.link.failed.contains(.days), let needs = refusal.needs {
-            return "\(pair): not clear yet. \(needs) more \(needs == 1 ? "day" : "days") of data."
+        let habit = LinkNode.habit(refusal.habitID)
+        let other = refusal.link.source == habit ? refusal.link.target : refusal.link.source
+        let pair = "\(capitalised(noun(habit, name: name))) and \(noun(other, name: name)) came closest."
+        if let wants = refusal.wants { return "\(pair) This needs \(sourceName(wants))." }
+        return "\(pair) \(failed(refusal.reason, needs: refusal.needs))"
+    }
+
+    static func failed(_ check: LinkCheck, needs: Int?) -> String {
+        switch check {
+        case .days: needs.map { "Not enough days yet: \($0) more." } ?? "Not enough days with both yet."
+        case .falseSignRate: "It could still be chance."
+        case .interval: "The difference could be nothing."
+        case .weeks: "It does not hold every week."
+        case .floor: "The difference is small."
         }
-        let amount = size(refusal.link.effect, of: refusal.link.target)
-        return "\(pair): not clear yet. About \(amount) \(direction(refusal.link.effect, of: refusal.link.target)), inside your normal swing."
     }
 
     public static func sourceName(_ source: InsightSource) -> String {

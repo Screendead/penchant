@@ -115,8 +115,8 @@ struct DescriptionCard: View {
     }
 }
 
-/// A habit with nothing shown: the pair nearest to being shown and what would help. Its words wait on Jack
-/// (owners file, call 2); no report carries one until `InsightsEngine.showsNotClear`.
+/// A habit with nothing shown: the pair nearest to being shown and why it is not. No report carries one until
+/// `InsightsEngine.showsNotClear`.
 struct NotClearCard: View {
     let refusal: NotClear
     @Environment(JournalModel.self) private var journal

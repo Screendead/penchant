@@ -15,7 +15,8 @@ public enum LinkNode: Hashable, Sendable {
     case load
     /// Check-in strength at drawn moments and noted urges.
     case urge
-    /// The ladder step the chosen apps passed. In no run while `LinkModel.comparesScreenTime` is false.
+    /// The ladder step the chosen apps passed. In no run while `LinkModel.comparesScreenTime` is false, and joins
+    /// only once that many days hold a ladder step, however long the journal.
     case screenTime
 
     /// Urges are inputs only.
@@ -134,6 +135,23 @@ public struct ModelRun: Hashable, Sendable {
     }
 }
 
+/// The three switches the report reads, so a test can hold the first shut with the other two open.
+public struct ModelGates: Hashable, Sendable {
+    public var passed: Bool
+    public var showsNotClear: Bool
+    public var comparesScreenTime: Bool
+
+    public init(passed: Bool, showsNotClear: Bool, comparesScreenTime: Bool) {
+        self.passed = passed
+        self.showsNotClear = showsNotClear
+        self.comparesScreenTime = comparesScreenTime
+    }
+
+    public static let shipped = ModelGates(
+        passed: LinkModel.passedItsGates, showsNotClear: InsightsEngine.showsNotClear,
+        comparesScreenTime: LinkModel.comparesScreenTime)
+}
+
 public enum LinkModel {
     /// Fits from this many days; links seen before `showsFromDays` are graded early.
     public static let fitsFromDays = 42
@@ -169,20 +187,23 @@ public enum LinkModel {
     public static let bootstrapBlockDays = 7
 
     /// What the report carries: nothing until the model has passed, so no reader pays for a fit nobody is shown.
-    public static func run(_ input: InsightsInput, generator: SplitMix64 = SplitMix64(seed: 1)) -> ModelRun {
-        guard passedItsGates else { return ModelRun(links: [], days: days(of: input)) }
-        return fit(input, generator: generator)
+    public static func run(
+        _ input: InsightsInput, generator: SplitMix64 = SplitMix64(seed: 1), gates: ModelGates = .shipped
+    ) -> ModelRun {
+        guard gates.passed else { return ModelRun(links: [], days: days(of: input)) }
+        return fit(input, generator: generator, screenTime: gates.comparesScreenTime)
     }
 
     /// The model itself: every grouped pair judged. Every seeded draw comes from `generator`, so a run repeats
     /// across builds.
     public static func fit(
-        _ input: InsightsInput, generator: SplitMix64 = SplitMix64(seed: 1), selfLoggedMoods: Bool = selfLoggedMoodsCount
+        _ input: InsightsInput, generator: SplitMix64 = SplitMix64(seed: 1), selfLoggedMoods: Bool = selfLoggedMoodsCount,
+        screenTime: Bool = comparesScreenTime
     ) -> ModelRun {
         let had = days(of: input)
         guard had >= fitsFromDays else { return ModelRun(links: [], days: had) }
         let started = ContinuousClock.now
-        let table = ModelTable(input, selfLoggedMoods: selfLoggedMoods)
+        let table = ModelTable(input, selfLoggedMoods: selfLoggedMoods, screenTime: screenTime)
         let nodes = table.nodes
         guard nodes.count >= 2 else { return ModelRun(links: [], days: had) }
         let standard = nodes.map { node -> Standardised in

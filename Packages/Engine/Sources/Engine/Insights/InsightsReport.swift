@@ -29,7 +29,7 @@ public struct NotClear: Hashable, Sendable {
     public let habitID: String
     /// The pair nearest to being shown.
     public let link: Link
-    /// What would help, as a count the words name: "9 more tagged nights".
+    /// Days of data still needed before anything can be shown; nil once the model has them.
     public let needs: Int?
     /// The source it waits for, when that is what is missing.
     public let wants: InsightSource?
@@ -39,6 +39,13 @@ public struct NotClear: Hashable, Sendable {
         self.link = link
         self.needs = needs
         self.wants = wants
+    }
+
+    /// The one check the line names. Too few days comes first whenever it is part of why: no other check can
+    /// show the pair until then.
+    public var reason: LinkCheck {
+        if needs != nil || link.failed.isEmpty || link.failed.contains(.days) { return .days }
+        return PatternWords.checkOrder.first(where: link.failed.contains) ?? .days
     }
 }
 
@@ -95,20 +102,19 @@ public struct InsightsReport: Hashable, Sendable {
 }
 
 public enum InsightsEngine {
-    /// Whether "not clear yet" lines reach the report once the model has passed. Off until Jack decides what they
-    /// say (owners file, call 2); `notClear` builds them either way.
+    /// Whether "not clear yet" lines reach the report once the model has passed.
     public static let showsNotClear = false
 
     /// The whole report. Runs off the main actor, never on a page opening.
-    public static func report(_ input: InsightsInput) -> InsightsReport {
-        let run = LinkModel.run(input)
-        let found = LinkModel.passedItsGates ? patterns(run, previous: input.previous, seen: input.seen) : []
-        let refusals = LinkModel.passedItsGates && showsNotClear ? notClear(run, input: input, shown: found) : [:]
+    public static func report(_ input: InsightsInput, gates: ModelGates = .shipped) -> InsightsReport {
+        let run = LinkModel.run(input, gates: gates)
+        let found = gates.passed ? patterns(run, previous: input.previous, seen: input.seen) : []
+        let refusals = gates.passed && gates.showsNotClear ? notClear(run, input: input, shown: found) : [:]
         let habits = input.journal.habits.filter { !$0.archived }
         let described = unrepeated(habits.flatMap { input.descriptions($0.id) }, shown: found)
         return InsightsReport(
             asOf: input.today, patterns: found, notClear: refusals, descriptions: described,
-            changes: Chapters.find(input), unavailable: LinkModel.passedItsGates ? unavailable(input) : [],
+            changes: Chapters.find(input), unavailable: gates.passed ? unavailable(input) : [],
             modelDays: run.days)
     }
 
@@ -174,8 +180,8 @@ public enum InsightsEngine {
     }
 
     /// For each habit with nothing shown, the judged pair about it that came closest: fewest failed checks, then
-    /// the lowest false sign rate. It names the days still needed only when too few days is why, and the source
-    /// it waits for when the pair's other side is a source not connected.
+    /// the lowest false sign rate. It carries the days still needed while the model is short of them, and the
+    /// source it waits for when the pair's other side is a source not connected.
     static func notClear(_ run: ModelRun, input: InsightsInput, shown: [Pattern]) -> [String: NotClear] {
         let covered = Set(shown.flatMap(\.habitIDs))
         var out: [String: NotClear] = [:]
@@ -184,9 +190,9 @@ public enum InsightsEngine {
             guard let nearest = about.min(by: { a, b in
                 a.failed.count != b.failed.count ? a.failed.count < b.failed.count : ranksAbove(a, b)
             }) else { continue }
-            let needs = nearest.failed.contains(.days) ? max(0, LinkModel.showsFromDays - run.days) : nil
+            let short = LinkModel.showsFromDays - run.days
             let other = nearest.source == .habit(habit.id) ? nearest.target : nearest.source
-            out[habit.id] = NotClear(habitID: habit.id, link: nearest, needs: needs == 0 ? nil : needs, wants: wanted(other, input))
+            out[habit.id] = NotClear(habitID: habit.id, link: nearest, needs: short > 0 ? short : nil, wants: wanted(other, input))
         }
         return out
     }
