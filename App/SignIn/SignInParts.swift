@@ -7,13 +7,24 @@ extension SignInFailure {
         switch self {
         // Worded alike so sign-in never tells whether an account uses an email.
         case .wrongPassword, .noAccount: "Wrong email or password."
-        case .emailInUse: "This email already has an account."
+        case .emailInUse: Self.notCreated
         case .weakPassword: "Use at least 6 characters."
         case .badEmail: "That isn't an email address."
         case .offline: "No connection. Try again when you're online."
         case .tooManyTries: "Too many tries. Wait a few minutes and try again."
         case .keychain: "This phone couldn't save the sign-in. Try again."
         case .other: "Couldn't sign in. Try again."
+        }
+    }
+
+    static let notCreated = "Couldn't create that account. If you already have one, sign in."
+
+    /// For Create account: every failure that could turn on whether the address already has an account reads alike
+    /// (Jack, 2026-12-20).
+    var createWords: String {
+        switch self {
+        case .emailInUse, .wrongPassword, .noAccount, .other: Self.notCreated
+        case .weakPassword, .badEmail, .offline, .tooManyTries, .keychain: words
         }
     }
 }

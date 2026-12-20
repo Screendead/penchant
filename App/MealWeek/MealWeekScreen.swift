@@ -100,10 +100,10 @@ extension JournalModel {
     func foodContext(_ ctx: inout ActionContext) {
         let input = planCheckInput()
         let extras = Dictionary(mealPlans.map { ($0.id, mealExtras(planID: $0.id)) }, uniquingKeysWith: { a, _ in a })
-        ctx.mealPlanCheck = { plan, planID, byHand in
+        ctx.mealPlanCheck = { plan, planID, byHand, after in
             var i = input
             i.byHand = byHand
-            i.extras = planID.flatMap { extras[$0] ?? nil }
+            i.extras = after ?? planID.flatMap { extras[$0] ?? nil }
             return PlanCheck.refusal(plan, i)?.code
         }
         ctx.recipeTakes = { meal, kitchen, maxItems in
@@ -165,7 +165,8 @@ struct PlanSlotFlow: View {
         let replacing = replaced
         let all = DishesHad.of(journal.mealPlans.map(\.value), today: journal.today)
             .filter { sameName($0.meal.name) != replacing.map { sameName($0.meal.name) } }
-        let dishes = all.filter { allowed($0.meal, replacing: replacing) }
+        let plans = journal.mealPlans.map { (id: $0.id, plan: $0.value, extras: journal.mealExtras(planID: $0.id)) }
+        let dishes = all.map { offer($0, replacing: replacing, plans: plans) }.filter { allowed($0, replacing: replacing) }
         let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         FlowPage(
             replacing.map { "Instead of \($0.meal.name)" } ?? "What's for dinner?", eyebrow: journal.longDayWords(day),
@@ -178,7 +179,7 @@ struct PlanSlotFlow: View {
                 } else {
                     Text("Dishes you've had").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.bottom, Space.xs)
                     ForEach(dishes) { dish in
-                        ChoiceRow(dish.meal.name) { pick(dish.meal, replacing: replacing) }.disabled(saving)
+                        ChoiceRow(dish.meal.name) { pick(dish, replacing: replacing) }.disabled(saving)
                     }
                 }
                 Text("Type a name").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l).padding(.bottom, Space.xs)
@@ -238,27 +239,46 @@ struct PlanSlotFlow: View {
         return names.count == 1 ? names[0] : "the children"
     }
 
+    /// A dish as offered: its latest recipe, with the confirmed milk form of that recipe from the plan it first came
+    /// from. Where only an earlier recipe has one, that recipe, when a child allergic to milk eats the slot.
+    private func offer(_ dish: DishHad, replacing: Slot?, plans: [(id: String, plan: MealPlan, extras: MealExtras?)]) -> Offer {
+        guard let source = CarriedForm.source(named: dish.meal.name, recipe: dish.meal, plans: plans) else {
+            return Offer(meal: dish.meal, source: nil)
+        }
+        if CarriedForm.sameRecipe(source.meal, dish.meal) { return Offer(meal: dish.meal, source: source) }
+        let milk = children(replacing).contains { ChildFood.allergicToMilk($0.value) }
+        return milk ? Offer(meal: source.meal, source: source) : Offer(meal: dish.meal, source: nil)
+    }
+
+    struct Offer: Identifiable {
+        let meal: PlannedMeal
+        let source: FormSource?
+        var id: String { sameName(meal.name) }
+    }
+
     /// The child rules over the dish as it would sit in the slot, so no dish is offered that the checks refuse. A
-    /// dish chosen by hand carries no milk form, so the ladder offers none of them to a child allergic to milk.
-    private func allowed(_ dish: PlannedMeal, replacing: Slot?) -> Bool {
-        let names = [dish.name] + dish.ingredients.map(\.name)
+    /// dish with no confirmed milk form is offered to no child allergic to milk.
+    private func allowed(_ offer: Offer, replacing: Slot?) -> Bool {
+        let names = [offer.meal.name] + offer.meal.ingredients.map(\.name)
+        let food = LadderFood(milkForm: offer.source?.form)
         return children(replacing).allSatisfy { c in
             names.allSatisfy { ChildFood.refusal($0, child: c.value, today: journal.today) == nil }
-                && MilkLadder.ladderAllows(c.value, LadderFood(milkForm: nil), table: LadderCharts.table, gate: journal.ladderGate)
+                && MilkLadder.ladderAllows(c.value, food, table: LadderCharts.table, gate: journal.ladderGate)
         }
     }
 
-    private func pick(_ dish: PlannedMeal, replacing: Slot?) {
-        let input = MealPlanEditMeal.Input(day: day.text, slot: slot, mealID: replacing?.id, dish: .init(dish))
+    private func pick(_ offer: Offer, replacing: Slot?) {
+        let input = MealPlanEditMeal.Input(
+            day: day.text, slot: slot, mealID: replacing?.id, dish: .init(offer.meal),
+            formFrom: offer.source.map { .init(planId: $0.planID, mealId: $0.mealID) })
         let box = PlanRefusalBox()
         let check = journal.planCheckInput()
-        let extras = replacing.flatMap { journal.mealExtras(planID: $0.planID) }
         saving = true
         refused = nil
         Task {
             defer { saving = false }
             let receipt = await journal.runPlan(MealPlanEditMeal.self, input) { ctx in
-                ctx.mealPlanCheck = { plan, _, byHand in
+                ctx.mealPlanCheck = { plan, _, byHand, extras in
                     var i = check
                     i.byHand = byHand
                     i.extras = extras

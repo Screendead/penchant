@@ -2,12 +2,12 @@ import Engine
 import Store
 import SwiftUI
 
-/// The children's pages. Those that show a chart's foods use `testTable`, a made-up chart, since the shipped table
-/// is empty until a published chart is copied in.
+/// The children's pages. Those that show a chart's foods use `testTable`, a made-up checked chart, since the shipped
+/// chart does not act until a person has checked it.
 enum ChildrenRenders {
     static let testTable = LadderTable(charts: [
         LadderChart(
-            id: "test-chart", version: 1, source: "Test chart, for these pictures only",
+            id: "test-chart", version: 1, source: "Test chart, for these pictures only", checked: true,
             steps: (1...6).map { n in
                 LadderChart.Step(
                     name: "Step \(n)", forms: (0..<n).map { String(UnicodeScalar(UInt8(97 + $0))) },

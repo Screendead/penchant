@@ -2186,6 +2186,23 @@
             },
             "required": ["name","servings","per","minutes","ingredients","steps"],
             "additionalProperties": false
+          },
+          "formFrom": {
+            "type": "object",
+            "properties": {
+              "planId": {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 128
+              },
+              "mealId": {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 64
+              }
+            },
+            "required": ["planId","mealId"],
+            "additionalProperties": false
           }
         },
         "required": ["day","slot","dish"],

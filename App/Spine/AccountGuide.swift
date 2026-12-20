@@ -39,7 +39,7 @@ enum AccountGuide {
                 asks: ["export", "export my data", "download my data", "csv", "spreadsheet", "get my data out"],
                 body: "History, then Export my data, or Settings, then Your data. Your entries as CSV and JSON files, read from the server, so it needs a connection.",
                 target: .flow(flow))
-        case .deleteAccount:
+        case .deleteAccount where DeleteAccountFlow.offered:
             GuideEntry(
                 title: "Delete your account",
                 asks: ["delete my account", "delete account", "close my account", "delete my data", "erase my data"],

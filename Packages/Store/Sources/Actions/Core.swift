@@ -159,8 +159,9 @@ public struct ActionContext: Sendable {
     public var loggedRefs: @Sendable () -> Set<String> = { [] }
     public var runningRef: @Sendable () -> String? = { nil }
     /// The engine's plan checks over a plan about to be saved (`PlanCheck.refusal`): its code, or nil when it
-    /// passes. `byHand` is the day of a meal chosen by hand. Unset, every plan is refused.
-    public var mealPlanCheck: (@Sendable (_ plan: MealPlan, _ planID: String?, _ byHand: String?) -> String?)? = nil
+    /// passes. `byHand` is the day of a meal chosen by hand; `extras` the plan's meal extras as they will stand after
+    /// the change. Unset, every plan is refused.
+    public var mealPlanCheck: (@Sendable (_ plan: MealPlan, _ planID: String?, _ byHand: String?, _ extras: MealExtras?) -> String?)? = nil
     /// The engine's `KitchenTake.recipeTakes` for "I had this": each item's id and the amount the meal takes from
     /// it, at most `maxItems`. Unset, nothing is taken and the meal is not marked, as on master with no kitchen.
     public var recipeTakes:

@@ -19,6 +19,8 @@ public struct AppState: Equatable, Sendable {
     public var householdShares: [HouseholdShare] = []
     public var householdShareSeen: Int64 = 0
     public var householdName: String?
+    /// Whether the frozen app's intake answers were copied in (`copyIntake`), which happens once per account.
+    public var intakeCopied = false
 
     public init() {}
 
@@ -42,6 +44,7 @@ public struct AppState: Equatable, Sendable {
             s.householdShareSeen = CoachRead.int(h["seen"], 0, 100) ?? 0
             s.householdName = h["name"]?.string
         }
+        s.intakeCopied = m["intakeCopiedAt"] != nil
         return s
     }
 
@@ -60,6 +63,24 @@ public struct AppState: Equatable, Sendable {
         let bytes = JSON.encode(.object(doc))
         guard bytes.count <= maxBytes else { throw .full }
         return bytes
+    }
+
+    /// The frozen app's intake (`coachState.intake`) merged into a stored app state as it was answered, times and
+    /// earlier answers included, and the copy marked; with no old state, only the mark. An answer this app already
+    /// holds is kept over the old one.
+    public static func copyIntake(_ old: CoachState.Intake?, into doc: inout JSONObject, atMs: Int64) {
+        doc["intakeCopiedAt"] = .int(atMs)
+        guard var merged = old?.json else { return }
+        for (key, mine) in doc["intake"]?.object ?? JSONObject() {
+            if let theirs = merged[key]?.object, let ours = mine.object, ["answers", "history", "stale"].contains(key) {
+                var both = theirs
+                for (id, value) in ours { both[id] = value }
+                merged[key] = .object(both)
+            } else {
+                merged[key] = mine
+            }
+        }
+        doc["intake"] = .object(merged)
     }
 
     /// The `areas` value as stored: sorted names.

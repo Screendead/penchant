@@ -95,6 +95,114 @@ import Testing
         #expect(LadderTable.read(try JSON.decode(app)) != nil)
     }
 
+    static let shipped: LadderTable = {
+        let data = try! Data(contentsOf: root.appendingPathComponent("App/Children/ladder-charts.json"))
+        return LadderTable.read(try! JSON.decode(data))!
+    }()
+
+    /// The seed child on step 2 of `chart`, advised by a dietitian and confirmed in this app.
+    static func onStep2(of chart: LadderChart) -> Dependent {
+        Dependent.read(
+            .object(
+                JSONObject([
+                    "v": .int(1), "name": .string("Sam"), "born": .string("2023-03-14"), "eats": .bool(true),
+                    "nameToCoach": .bool(false), "at": .int(1),
+                    "allergies": .array([.object(JSONObject(["name": .string("milk"), "kind": .string("ige")]))]),
+                    "ladder": .object(
+                        JSONObject([
+                            "step": .int(2), "by": .string("dietitian"), "confirmedAt": .string("2026-12-01"),
+                            "chart": .object(JSONObject(["id": .string(chart.id), "version": .int(Int64(chart.version))])),
+                        ])),
+                ])))!
+    }
+
+    static func check(_ child: Dependent, _ table: LadderTable, _ extras: MealExtras) -> PlanCheckInput {
+        var input = PlanCheckInput(now: Date(timeIntervalSince1970: 1_796_731_200), zone: .gmt)
+        input.children = [(id: "c", child: child)]
+        input.ladderTable = table
+        input.ladder = .open
+        input.extras = extras
+        return input
+    }
+
+    @Test func theShippedChartIsTheIMAPLadderAndUnchecked() throws {
+        #expect(Self.shipped.charts.count == 1)
+        let chart = try #require(Self.shipped.charts.first)
+        #expect(chart.id == "imap-milk-ladder" && chart.version == 1)
+        #expect(!chart.checked)
+        #expect(!Self.shipped.hasChecked)
+        #expect(chart.source.contains("CC BY 4.0"))
+        #expect(chart.steps.map(\.name) == ["Cookie/Biscuit", "Muffin", "Pancake", "Cheese", "Yoghurt", "Pasteurised milk/suitable infant formula"])
+        for (i, step) in chart.steps.enumerated() {
+            #expect(step.forms.count == i + 1 && Set(step.forms).count == i + 1)
+            if i > 0 { #expect(Array(step.forms.prefix(i)) == chart.steps[i - 1].forms) }
+        }
+    }
+
+    @Test func anUncheckedChartNeverChangesAPlan() throws {
+        let chart = try #require(Self.shipped.charts.first)
+        let sam = Self.onStep2(of: chart)
+        let muffin = LadderFood(milkForm: chart.steps[1].forms[1])
+        #expect(MilkLadder.state(sam, table: Self.shipped, gate: .open) == .chartUnchecked)
+        #expect(MilkLadder.actingStep(sam, table: Self.shipped, gate: .open) == 0)
+        #expect(!MilkLadder.awaitsConfirm(sam, table: Self.shipped))
+        #expect(!MilkLadder.ladderAllows(sam, muffin, table: Self.shipped, gate: .open))
+        #expect(MilkLadder.ladderAllows(sam, LadderFood(milkForm: "free"), table: Self.shipped, gate: .open))
+
+        let plan = PlanFixtures.plan(dinners: [("2026-12-10", "Muffins")], children: ["c"])
+        let ref = PlannedMealRef.all(in: plan)[0].ref
+        var extra = MealExtra()
+        extra.milkForm = muffin.milkForm
+        let extras = MealExtras(meals: [(ref.id, extra)])
+        var lowered = sam
+        lowered.ladder?.step = 1
+        #expect(
+            MilkLadder.afterLowering(
+                plan, extras: extras, childID: "c", before: sam, after: lowered, table: Self.shipped, gate: .open
+            ).isEmpty)
+        #expect(PlanCheck.ladderRefusal(plan, Self.check(sam, Self.shipped, extras))?.code == "ladder_disallowed")
+    }
+
+    /// The whole plan check, as the meal week runs it, refuses exactly what it refused with no chart at all.
+    @Test func anUncheckedChartChecksAPlanAsNoChartDoes() throws {
+        let chart = try #require(Self.shipped.charts.first)
+        let sam = Self.onStep2(of: chart)
+        let plan = PlanFixtures.plan(dinners: [("2026-12-10", "Rice")], children: ["c"])
+        let ref = PlannedMealRef.all(in: plan)[0].ref
+        for form in [nil, "free"] + chart.steps.last!.forms {
+            var extra = MealExtra()
+            extra.milkForm = form
+            let extras = MealExtras(meals: [(ref.id, extra)])
+            var shipped = Self.check(sam, Self.shipped, extras), empty = Self.check(sam, .empty, extras)
+            shipped.byHand = "2026-12-10"
+            empty.byHand = "2026-12-10"
+            #expect(PlanCheck.refusal(plan, shipped) == PlanCheck.refusal(plan, empty), "\(form ?? "none")")
+            #expect((PlanCheck.refusal(plan, shipped)?.code == "ladder_disallowed") == (form != "free"), "\(form ?? "none")")
+        }
+    }
+
+    @Test func aCheckedChartActs() throws {
+        var chart = try #require(Self.shipped.charts.first)
+        chart.checked = true
+        let table = LadderTable(charts: [chart])
+        let sam = Self.onStep2(of: chart)
+        #expect(MilkLadder.actingStep(sam, table: table, gate: .open) == 2)
+        #expect(MilkLadder.ladderAllows(sam, LadderFood(milkForm: chart.steps[1].forms[1]), table: table, gate: .open))
+        #expect(!MilkLadder.ladderAllows(sam, LadderFood(milkForm: chart.steps[2].forms[2]), table: table, gate: .open))
+
+        let plan = PlanFixtures.plan(dinners: [("2026-12-10", "Muffins")], children: ["c"])
+        let ref = PlannedMealRef.all(in: plan)[0].ref
+        var extra = MealExtra()
+        extra.milkForm = chart.steps[1].forms[1]
+        let extras = MealExtras(meals: [(ref.id, extra)])
+        #expect(PlanCheck.ladderRefusal(plan, Self.check(sam, table, extras)) == nil)
+        var lowered = sam
+        lowered.ladder?.step = 1
+        #expect(
+            MilkLadder.afterLowering(plan, extras: extras, childID: "c", before: sam, after: lowered, table: table, gate: .open)
+                == [ref])
+    }
+
     @Test func aFoodWithNoFormIsNeverOffered() {
         #expect(!MilkLadder.allows(nil, step: 2, chart: Self.chart))
         #expect(!MilkLadder.allows(MilkForm(""), step: 2, chart: Self.chart))

@@ -121,9 +121,10 @@ struct PlanDayFlow: View {
                 let check = journal.planCheckInput()
                 let receipt = await journal.runPlan(MealPlanEditMeal.self, input) { ctx in
                     journal.foodContext(&ctx)
-                    ctx.mealPlanCheck = { plan, _, byHand in
+                    ctx.mealPlanCheck = { plan, _, byHand, extras in
                         var i = check
                         i.byHand = byHand
+                        i.extras = extras
                         let r = PlanCheck.refusal(plan, i)
                         box.set(r)
                         return r?.code
