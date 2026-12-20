@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -260,7 +261,8 @@ struct YearFactRow<Value: View>: View {
             Spacer(minLength: Space.s)
             value().type(TypeScale.body, .muted)
         }
-        .frame(minHeight: Sizes.hitTarget)
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
         .accessibilityElement(children: .combine)
     }
