@@ -63,6 +63,25 @@ private struct Rows: PhoneTools {
     #expect(result?.reply?.text == "Yes, a bit.")
 }
 
+@Test func aRowQuotingAnUntickedAreaNeverLeaves() async {
+    let transport = ScriptedCoachTransport()
+    let client = CoachClient(transport: transport)
+    let rows = AttachedPart.RowGate(areas: [[], [.notes], [.mood]], one: "description", many: "descriptions")
+    let value = WireValue.array([.string("busiest on Fridays"), .string("tagged work"), .string("felt tense")])
+    let input = TurnInput(
+        ability: .talk, text: "why Fridays?", card: card(),
+        parts: [
+            "descriptions": AttachedPart(.habits, value, count: "3 descriptions", rows: rows),
+            "letters": AttachedPart(.habits, .array([.string("only tags")]), count: "1 letter", rows: .init(areas: [[.notes]], one: "letter", many: "letters")),
+        ])
+    let result = await outcome(client.run(input, consent: ConsentRecord(areas: [.habits, .mood], at: now)))
+    let sent = transport.requests[0]
+    #expect(sent.caps.contains("patterns1"))
+    #expect(Array(sent.parts.keys) == ["descriptions"])
+    #expect(sent.parts["descriptions"] == .array([.string("busiest on Fridays"), .string("felt tense")]))
+    #expect(result?.read.counts == [ReadCount(.habits, "2 descriptions")])
+}
+
 @Test func aQuestionAloneReadsAsTheQuestionAndHabitNames() async {
     let client = CoachClient(transport: ScriptedCoachTransport())
     let consent = ConsentRecord(areas: [.habits], at: now)

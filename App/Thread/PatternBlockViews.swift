@@ -49,16 +49,21 @@ enum PatternBlock: Equatable, Sendable {
             default: nil
             }
         if let kind { return CoachBlock(.pattern(kind), id: wire.id) }
-        if wire.type == "moment", f["kind"]?.string == "medal", let id = f["id"]?.string, Medals.known(id) {
+        if wire.type == "moment", f["kind"]?.string == "medal", let id = f["ref"]?.string, Medals.known(id) {
             return CoachBlock(.medal(id: id, detail: nil), id: wire.id)
         }
         return nil
     }
 
+    /// `ref`, not `id`: on the flat wire `id` is the block's own.
     private static func moment(_ f: WireValue) -> PatternBlock? {
-        switch f["kind"]?.string {
-        case "week card": f["id"]?.string.flatMap(DayKey.init(parsing:)).map { .week($0) }
-        case "year card": f["id"]?.string.flatMap { Int($0) }.map { .year($0) }
+        moment(kind: f["kind"]?.string, ref: f["ref"]?.string)
+    }
+
+    private static func moment(kind: String?, ref: String?) -> PatternBlock? {
+        switch kind {
+        case "week card": ref.flatMap(DayKey.init(parsing:)).map { .week($0) }
+        case "year card": ref.flatMap { Int($0) }.map { .year($0) }
         default: nil
         }
     }
@@ -77,14 +82,15 @@ enum PatternBlock: Equatable, Sendable {
         case .reading(let headline, let body): ("finding", JSONObject(["headline": .string(headline), "body": .string(body)]))
         case .description(let words): ("description", JSONObject(["text": .string(words)]))
         case .letter(let id): ("letter", JSONObject(["letterId": .string(id)]))
-        case .week(let monday): ("moment", JSONObject(["kind": .string("week card"), "id": .string(monday.text)]))
-        case .year(let year): ("moment", JSONObject(["kind": .string("year card"), "id": .string(String(year))]))
+        case .week(let monday): ("moment", JSONObject(["kind": .string("week card"), "ref": .string(monday.text)]))
+        case .year(let year): ("moment", JSONObject(["kind": .string("year card"), "ref": .string(String(year))]))
         case .lookOffer(let question, let messageID):
             ("lookOffer", JSONObject(["question": .string(question), "messageId": .string(messageID)]))
         }
     }
 
-    static func stored(type: String, _ f: JSONObject) -> PatternBlock? {
+    /// `blockID`: a moment stored before `ref` wrote its week or year as `id`, over the block's own.
+    static func stored(type: String, _ f: JSONObject, blockID: String) -> PatternBlock? {
         switch type {
         case "finding":
             if let id = f["findingId"]?.string { return .finding(id: id) }
@@ -93,12 +99,7 @@ enum PatternBlock: Equatable, Sendable {
         case "letter": return f["letterId"]?.string.map { .letter(id: $0) }
         case "lookOffer":
             return f["question"]?.string.flatMap { q in f["messageId"]?.string.map { .lookOffer(question: q, messageID: $0) } }
-        case "moment":
-            switch f["kind"]?.string {
-            case "week card": return f["id"]?.string.flatMap(DayKey.init(parsing:)).map { .week($0) }
-            case "year card": return f["id"]?.string.flatMap { Int($0) }.map { .year($0) }
-            default: return nil
-            }
+        case "moment": return moment(kind: f["kind"]?.string, ref: f["ref"]?.string ?? blockID)
         default: return nil
         }
     }
