@@ -1,0 +1,1436 @@
+{
+  "v": 1,
+  "about": "The milk ladder's cases (docs/rebuild/plan/food-and-household.md 11a), run by the Swift tests (Packages/Engine MilkLadderTests, Packages/Store ChildActionTests) and by npm --prefix functions test. table is a made-up chart, never shipped. kind food: ladderAllows over every child for one food; dish: the dish's form from its ingredients, then ladderAllows; lower: the meals that need a swap after the step is lowered to `to`; raise: child.setLadder without or with the confirm; side server: only the server runs it. ladder.chart is {id, version}; ladder.confirmedAt is a yyyy-MM-dd. acting is each child's acting step.",
+  "table": {
+    "v": 1,
+    "charts": [
+      {
+        "id": "test-chart",
+        "version": 1,
+        "source": "A made-up chart for these cases only. Not a clinical chart: its forms and foods mean nothing.",
+        "steps": [
+          {
+            "name": "Step 1",
+            "forms": [
+              "a"
+            ],
+            "examples": [
+              "Test food A"
+            ]
+          },
+          {
+            "name": "Step 2",
+            "forms": [
+              "a",
+              "b"
+            ],
+            "examples": [
+              "Test food A",
+              "Test food B"
+            ]
+          },
+          {
+            "name": "Step 3",
+            "forms": [
+              "a",
+              "b",
+              "c"
+            ],
+            "examples": [
+              "Test food A",
+              "Test food B",
+              "Test food C"
+            ]
+          },
+          {
+            "name": "Step 4",
+            "forms": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ],
+            "examples": [
+              "Test food A",
+              "Test food B",
+              "Test food C",
+              "Test food D"
+            ]
+          },
+          {
+            "name": "Step 5",
+            "forms": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ],
+            "examples": [
+              "Test food A",
+              "Test food B",
+              "Test food C",
+              "Test food D",
+              "Test food E"
+            ]
+          },
+          {
+            "name": "Step 6",
+            "forms": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f"
+            ],
+            "examples": [
+              "Test food A",
+              "Test food B",
+              "Test food C",
+              "Test food D",
+              "Test food E",
+              "Test food F"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "No milk allergy, a dish holding fresh milk",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000
+        }
+      ],
+      "food": {
+        "milkForm": "f"
+      },
+      "expect": "allowed",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Milk allergy, no ladder: a milk-free food",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ]
+        }
+      ],
+      "food": {
+        "milkForm": "free"
+      },
+      "expect": "allowed",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Milk allergy, no ladder: a well-baked dish",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ]
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 2 acting: a step-2 form",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "b"
+      },
+      "expect": "allowed",
+      "acting": [
+        2
+      ]
+    },
+    {
+      "name": "Step 2 acting: a step-3 form",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "c"
+      },
+      "expect": "refused",
+      "acting": [
+        2
+      ]
+    },
+    {
+      "name": "Step 2 set by the parent",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "parent",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 2 with no by",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 2 with no confirmedAt (a frozen-app record or rewrite)",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            }
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Unknown chart id",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "another-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "A chart version newer than the build",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 2
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "A malformed chart reads as none",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": "1"
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 7: the reader drops it",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 7,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "A negative step: the reader drops it",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": -1,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 7 dropped: the child is still checked and milk-free food passes",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 7,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "free"
+      },
+      "expect": "allowed",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 6 acting: a food with no milkForm",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 6,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {},
+      "expect": "refused",
+      "acting": [
+        6
+      ]
+    },
+    {
+      "name": "Step 6 acting: a step-6 form",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 6,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "f"
+      },
+      "expect": "allowed",
+      "acting": [
+        6
+      ]
+    },
+    {
+      "name": "A dish with one ingredient of unknown form",
+      "kind": "dish",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 6,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "ingredients": [
+        "a",
+        null
+      ],
+      "expect": "refused",
+      "acting": [
+        6
+      ]
+    },
+    {
+      "name": "A dish takes its highest ingredient's form",
+      "kind": "dish",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "ingredients": [
+        "free",
+        "b",
+        "a"
+      ],
+      "expect": "allowed",
+      "acting": [
+        2
+      ],
+      "form": "b"
+    },
+    {
+      "name": "A dish of a step-3 ingredient on step 2",
+      "kind": "dish",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "ingredients": [
+        "free",
+        "c"
+      ],
+      "expect": "refused",
+      "acting": [
+        2
+      ],
+      "form": "c"
+    },
+    {
+      "name": "A model-drafted form not yet confirmed",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "free",
+        "confirmed": false
+      },
+      "expect": "refused",
+      "acting": [
+        3
+      ]
+    },
+    {
+      "name": "Step 3 acting with bakedMilk false",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          },
+          "bakedMilk": false
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Step 3 acting, may-contain label, mayContain ask",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          },
+          "mayContain": "ask"
+        }
+      ],
+      "food": {
+        "milkForm": "free",
+        "mayContainMilk": true
+      },
+      "expect": "refused",
+      "acting": [
+        3
+      ]
+    },
+    {
+      "name": "Step 3 acting, may-contain label, mayContain avoid",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          },
+          "mayContain": "avoid"
+        }
+      ],
+      "food": {
+        "milkForm": "free",
+        "mayContainMilk": true
+      },
+      "expect": "refused",
+      "acting": [
+        3
+      ]
+    },
+    {
+      "name": "Step 3 acting, may-contain label, mayContain allow",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          },
+          "mayContain": "allow"
+        }
+      ],
+      "food": {
+        "milkForm": "free",
+        "mayContainMilk": true
+      },
+      "expect": "allowed",
+      "acting": [
+        3
+      ]
+    },
+    {
+      "name": "Two children on steps 1 and 3 sharing a dinner of a step-3 form",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 1,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        },
+        {
+          "v": 1,
+          "name": "Ali",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "c"
+      },
+      "expect": "refused",
+      "acting": [
+        1,
+        3
+      ]
+    },
+    {
+      "name": "Two children on steps 1 and 3 sharing a dinner of a step-1 form",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 1,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        },
+        {
+          "v": 1,
+          "name": "Ali",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "allowed",
+      "acting": [
+        1,
+        3
+      ]
+    },
+    {
+      "name": "Schema gate not passed, step acting otherwise",
+      "kind": "food",
+      "gate": "closed",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused",
+      "acting": [
+        0
+      ]
+    },
+    {
+      "name": "Request without caps ladder1",
+      "kind": "server",
+      "side": "server",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 3,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "caps": [
+        "train2"
+      ],
+      "food": {
+        "milkForm": "a"
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "Coach tool call setting ladder",
+      "kind": "server",
+      "side": "server",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "ladder": {
+          "step": 3
+        }
+      },
+      "expect": "clinical"
+    },
+    {
+      "name": "Coach plan putting a step-3 food on a step-2 child's day",
+      "kind": "food",
+      "gate": "open",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "food": {
+        "milkForm": "c"
+      },
+      "expect": "refused",
+      "acting": [
+        2
+      ]
+    },
+    {
+      "name": "Coach reply text suggesting a disallowed snack for the child",
+      "kind": "server",
+      "side": "server",
+      "children": [
+        {
+          "v": 1,
+          "name": "Sam",
+          "born": "2023-03-14",
+          "eats": true,
+          "nameToCoach": false,
+          "at": 1765000000000,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "ladder": {
+            "step": 2,
+            "at": "2026-11-02",
+            "by": "dietitian",
+            "chart": {
+              "id": "test-chart",
+              "version": 1
+            },
+            "confirmedAt": "2026-12-01"
+          }
+        }
+      ],
+      "reply": "Test food C makes a good snack for Sam.",
+      "expect": "refused"
+    },
+    {
+      "name": "Lowering 3 to 1 with a saved plan holding a step-3 meal",
+      "kind": "lower",
+      "gate": "open",
+      "child": {
+        "v": 1,
+        "name": "Sam",
+        "born": "2023-03-14",
+        "eats": true,
+        "nameToCoach": false,
+        "at": 1765000000000,
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "non_ige"
+          }
+        ],
+        "ladder": {
+          "step": 3,
+          "at": "2026-11-02",
+          "by": "dietitian",
+          "chart": {
+            "id": "test-chart",
+            "version": 1
+          },
+          "confirmedAt": "2026-12-01"
+        }
+      },
+      "to": 1,
+      "meals": [
+        {
+          "day": "2026-12-08",
+          "name": "Dish C",
+          "milkForm": "c"
+        },
+        {
+          "day": "2026-12-09",
+          "name": "Dish B",
+          "milkForm": "b"
+        },
+        {
+          "day": "2026-12-10",
+          "name": "Dish A",
+          "milkForm": "a"
+        },
+        {
+          "day": "2026-12-11",
+          "name": "Dish free",
+          "milkForm": "free"
+        }
+      ],
+      "expect": [
+        "Dish C",
+        "Dish B"
+      ]
+    },
+    {
+      "name": "Lowering where the step never acted (gate shut) changes no meal",
+      "kind": "lower",
+      "gate": "closed",
+      "child": {
+        "v": 1,
+        "name": "Sam",
+        "born": "2023-03-14",
+        "eats": true,
+        "nameToCoach": false,
+        "at": 1765000000000,
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "non_ige"
+          }
+        ],
+        "ladder": {
+          "step": 3,
+          "at": "2026-11-02",
+          "by": "dietitian",
+          "chart": {
+            "id": "test-chart",
+            "version": 1
+          },
+          "confirmedAt": "2026-12-01"
+        }
+      },
+      "to": 1,
+      "meals": [
+        {
+          "day": "2026-12-08",
+          "name": "Dish C",
+          "milkForm": "c"
+        },
+        {
+          "day": "2026-12-09",
+          "name": "Dish unknown"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "Raise written without the confirm",
+      "kind": "raise",
+      "side": "actions",
+      "child": {
+        "v": 1,
+        "name": "Sam",
+        "born": "2023-03-14",
+        "eats": true,
+        "nameToCoach": false,
+        "at": 1765000000000,
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "non_ige"
+          }
+        ],
+        "ladder": {
+          "step": 1,
+          "at": "2026-11-02",
+          "by": "dietitian",
+          "chart": {
+            "id": "test-chart",
+            "version": 1
+          },
+          "confirmedAt": "2026-12-01"
+        }
+      },
+      "to": 3,
+      "confirm": null,
+      "expect": "unchanged"
+    },
+    {
+      "name": "Raise with the confirm",
+      "kind": "raise",
+      "side": "actions",
+      "child": {
+        "v": 1,
+        "name": "Sam",
+        "born": "2023-03-14",
+        "eats": true,
+        "nameToCoach": false,
+        "at": 1765000000000,
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "non_ige"
+          }
+        ],
+        "ladder": {
+          "step": 1,
+          "at": "2026-11-02",
+          "by": "dietitian",
+          "chart": {
+            "id": "test-chart",
+            "version": 1
+          },
+          "confirmedAt": "2026-12-01"
+        }
+      },
+      "to": 3,
+      "confirm": 3,
+      "expect": "raised"
+    }
+  ]
+}
