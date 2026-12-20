@@ -9,13 +9,20 @@ struct LookBackScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
 
-    private var year: Int { Year.inSeason(journal.today) ?? journal.today.year - 1 }
+    /// The year in season, else last year, and the one before it while the journal reaches back that far.
+    private var years: [Int] {
+        let first = Year.inSeason(journal.today) ?? journal.today.year - 1
+        let began = journal.habits.map { journal.days.day(containing: $0.createdAt.date).year }.min()
+        return began.map { $0 < first } == true ? [first, first - 1] : [first]
+    }
 
     var body: some View {
         Page("History", back: { navigator.back() }) {
             Text("Look back").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) {
-                LinkRow("Your \(String(year))") { navigator.open(.year(year)) }
+                ForEach(years, id: \.self) { year in
+                    LinkRow("Your \(String(year))") { navigator.open(.year(year)) }
+                }
                 LinkRow("Write my year") { navigator.start(.letterWrite(.thisYear)) }
             }
             .padding(.top, Space.xxl)
