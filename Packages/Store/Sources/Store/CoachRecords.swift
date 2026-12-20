@@ -440,6 +440,26 @@ extension CoachState {
         public var counts: FoodCounts?
         public var batch: FoodBatch?
 
+        /// food.dart `weightless`: a batch saved by its portions alone. `per100` holds one serving, its `serving` is
+        /// 100 and its `pack` 100 a serving, and no weight of it is known, so it takes no g.
+        public var weightless: Bool { batch != nil && batch?.madeG == nil }
+
+        /// food.dart `amountOf`: `amount` of `unit` in the food's own unit; nil when the food has no such size, or is
+        /// measured the other way.
+        public func amountOf(_ amount: Double, _ as: AmountUnit) -> Double? {
+            switch `as` {
+            case .g: self.unit == .g && !weightless ? amount : nil
+            case .ml: self.unit == .ml && !weightless ? amount : nil
+            case .serving: serving.map { amount * $0 }
+            case .pack: pack.map { amount * $0 }
+            }
+        }
+
+        /// food.dart `nutrientsFor`: what `amount` of `unit` holds; nil as `amountOf`.
+        public func nutrientsFor(_ amount: Double, _ as: AmountUnit) -> Nutrients? {
+            amountOf(amount, `as`).map { per100.scaled($0 / 100) }
+        }
+
         static func read(_ v: JSONValue) -> Food? {
             let m = CoachRead.map(v)
             guard let name = CoachRead.text(m["name"], 60), let unit: FoodUnit = CoachRead.named(m["unit"]),

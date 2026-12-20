@@ -69,9 +69,41 @@ private func numbers(_ v: JSONValue?) -> [String: Double] {
             s.foods.removeAll { FoodRules.same($0.name, c["named"]!.string!) }
             got = s.foods
         default:
-            // `usedFood`: nothing in the rebuild moves a food to the most recently used yet.
-            continue
+            #expect(c["op"]!.string! == "used", "\(name): op")
+            got = FoodRules.used(c["named"]!.string!, in: list)
         }
         #expect(got.map(\.name) == c["kept"]!.array!.map { $0.string! }, "\(name)")
     }
+}
+
+@Test func amountsOfAFoodMatchTheFrozenApp() throws {
+    let all = part("amounts")
+    #expect(all.count == 21)
+    for c in all {
+        let name = c["name"]!.string!
+        let food = try #require(
+            CoachState.read(.object(JSONObject(["foods": .array([c["food"]!])]))).foods.first, "\(name): food")
+        let unit = try #require(AmountUnit(rawValue: c["as"]!.string!), "\(name): unit")
+        let amount = c["amount"]!.number!
+        #expect(food.amountOf(amount, unit) == c["of"]?.number, "\(name): of")
+        let want: [String: Double]? = c["nutrients"]?.object == nil ? nil : numbers(c["nutrients"])
+        let got = food.nutrientsFor(amount, unit).map { n in
+            Dictionary(uniqueKeysWithValues: n.values.map { ($0.key.rawValue, $0.value) })
+        }
+        #expect(got == want, "\(name): nutrients")
+    }
+}
+
+// No vector holds a batch: a batch saved by its portions alone takes servings and packs, never g.
+@Test func aBatchByPortionsTakesNoWeight() throws {
+    let batch = JSONValue.object(JSONObject(["items": .array([]), "servings": .int(4)]))
+    let o = JSONObject([
+        "name": .string("Chilli"), "unit": .string("g"), "per100": .object(JSONObject(["kcal": .int(500)])),
+        "serving": .int(100), "pack": .int(400), "source": .string("estimate"), "at": .int(1_767_614_400_000),
+        "batch": batch,
+    ])
+    let food = try #require(CoachState.read(.object(JSONObject(["foods": .array([.object(o)])]))).foods.first)
+    #expect(food.weightless)
+    #expect(food.amountOf(250, .g) == nil)
+    #expect(food.nutrientsFor(1.5, .serving)?.values[.kcal] == 750)
 }
