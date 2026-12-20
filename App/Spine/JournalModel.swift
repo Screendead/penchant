@@ -33,6 +33,8 @@ struct Flash: Equatable {
     @ObservationIgnored let clock: @Sendable () -> Date
     @ObservationIgnored let runner: ActionRunner
     @ObservationIgnored private let source: any JournalSource
+    /// Dinner names typed in the slot picker, waiting for the coach's recipe.
+    @ObservationIgnored private(set) lazy var typedDinners = TypedDinners(file: deviceFile(.typedDinners))
 
     /// Every habit, archived included, oldest first.
     private(set) var habits: [Habit] = []

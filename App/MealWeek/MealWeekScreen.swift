@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Engine
 import Kit
 import Store
@@ -19,10 +20,13 @@ struct MealWeekScreen: View {
                 ForEach(0..<7, id: \.self) { offset in
                     let day = today.monday.adding(days: offset)
                     let dinner = plan.flatMap { MealWeekWords.dinner(on: day, in: $0.value) }
+                    let typed = dinner == nil && day >= today ? journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue) : nil
                     let open = dinner != nil || day >= today
                     LinkRow(
-                        dinner?.name ?? (day < today ? "Nothing planned" : "Add a dinner"), lead: MealWeekWords.weekdays[offset],
-                        value: MealWeekWords.value(dinner, day: day, today: today), ink: dinner == nil ? .muted : .text, chevron: open
+                        dinner?.name ?? typed?.name ?? (day < today ? "Nothing planned" : "Add a dinner"), lead: MealWeekWords.weekdays[offset],
+                        value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) }
+                            ?? MealWeekWords.value(dinner, day: day, today: today),
+                        ink: dinner == nil ? .muted : .text, chevron: open
                     ) {
                         if let plan, let dinner {
                             let ref = PlannedMealRef(week: plan.value.weekStart, day: day.text, slot: .dinner, name: dinner.name)
@@ -69,6 +73,12 @@ enum MealWeekWords {
         if dinner.made != nil { return "Had" }
         if dinner.leftover != nil { return "Leftovers" }
         return day == today ? "Tonight" : nil
+    }
+
+    /// A typed name not on the plan yet.
+    static func value(_ typed: TypedDinner, offline: Bool) -> String {
+        if typed.refused != nil { return "Not added" }
+        return offline ? "Offline" : "Writing the recipe"
     }
 
     static let kitchenLeft = "Logged. The shared kitchen wasn't reached, so nothing was taken out."
@@ -146,17 +156,21 @@ struct PlanSlotFlow: View {
     let slot: String
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(CoachCenter.self) private var coach: CoachCenter?
     @State private var refused: String?
     @State private var saving = false
+    @State private var typed = ""
 
     var body: some View {
         let replacing = replaced
         let all = DishesHad.of(journal.mealPlans.map(\.value), today: journal.today)
             .filter { sameName($0.meal.name) != replacing.map { sameName($0.meal.name) } }
         let dishes = all.filter { allowed($0.meal, replacing: replacing) }
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         FlowPage(
             replacing.map { "Instead of \($0.meal.name)" } ?? "What's for dinner?", eyebrow: journal.longDayWords(day),
-            leave: FlowAction("Close") { navigator.endFlow() }
+            leave: FlowAction("Close") { navigator.endFlow() },
+            primary: name.isEmpty ? nil : FlowAction("Add \(name)", enabled: !saving) { add(name, replacing: replacing) }
         ) {
             VStack(alignment: .leading, spacing: ChoiceRow.gap) {
                 if dishes.isEmpty {
@@ -167,8 +181,39 @@ struct PlanSlotFlow: View {
                         ChoiceRow(dish.meal.name) { pick(dish.meal, replacing: replacing) }.disabled(saving)
                     }
                 }
+                Text("Type a name").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l).padding(.bottom, Space.xs)
+                KitField("Chilli", text: $typed)
+                    .submitLabel(.done)
+                    .onSubmit { if !name.isEmpty { add(name, replacing: replacing) } }
+                    .onChange(of: typed) { _, now in if now.count > Self.longestName { typed = String(now.prefix(Self.longestName)) } }
+                    .disabled(saving)
                 if let refused { Text(refused).type(TypeScale.body, .danger).padding(.top, Space.s) }
             }
+        }
+        .onAppear(perform: showRefusal)
+    }
+
+    /// `mealPlan.editMeal`'s longest dish name.
+    static let longestName = 60
+
+    /// A typed name the checks refused: said here once, then forgotten.
+    private func showRefusal() {
+        guard let held = journal.typedDinners.on(day, slot: slot), let words = held.refused else { return }
+        refused = "\(held.name): \(words)"
+        journal.typedDinners.remove(held.id)
+    }
+
+    /// The coach writes the recipe; offline, the name waits for the next connection (`TypedDinnerFiller`).
+    private func add(_ name: String, replacing: Slot?) {
+        saving = true
+        refused = nil
+        Task {
+            defer { saving = false }
+            guard let coach else { return refused = LongGate.words(.consent) }
+            let gate = await coach.gate(needs: [.food])
+            if gate != .offline, let words = LongGate.words(gate) { return refused = words }
+            journal.typedDinners.add(name, day: day, slot: slot, replaces: replacing != nil, at: journal.clock())
+            navigator.endFlow()
         }
     }
 
@@ -223,7 +268,9 @@ struct PlanSlotFlow: View {
                 }
             }
             switch receipt?.outcome {
-            case .applied: navigator.endFlow()
+            case .applied:
+                if let held = journal.typedDinners.on(day, slot: slot) { journal.typedDinners.remove(held.id) }
+                navigator.endFlow()
             case .refused:
                 refused =
                     box.value.flatMap { PlanCheck.words($0, childName: { id in journal.children.first { $0.id == id }?.value.name }) }

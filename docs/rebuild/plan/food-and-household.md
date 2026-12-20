@@ -189,6 +189,11 @@ planned two ways:
    picker as its one remnant is not settled by the cut list. It stays
    derived from the last 52 weeks' plans, so nothing is lost. "What did we have that the kids liked?" is answered from
    the same list.
+   **Type a name** (Jack, 2026-12-20): the coach writes the recipe for the typed name in the background (a `planDay`
+   turn naming the day and the dish) and it joins the plan under the name as typed, through the same plan checks as a
+   coach-planned day, with an Undo. Offline the name is kept in a sealed device file (`typed-dinners`) and the Week
+   row shows it as "Offline"; it is filled at the next connection. A refused recipe leaves the row "Not added", and
+   the picker says why when opened. No server change: master's `planDay` trigger and `plan_meal` tool serve it.
 
 **What each dinner shows** (Jack, 2026-12-18). On its page in the flow and on the plan:
 

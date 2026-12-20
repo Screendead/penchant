@@ -405,6 +405,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         WaitingSends.attach(conversation, coach)
         KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
+        TypedDinnerFiller.attach(model, coach)
         return conversation
     }
 
