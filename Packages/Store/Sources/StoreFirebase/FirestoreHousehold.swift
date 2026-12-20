@@ -167,6 +167,35 @@ extension FirestoreStore {
     }
 }
 
+extension FirestoreStore {
+    /// The households a backup carries, read as `ServiceAccountHouseholds.stored` reads them: membership, the member's
+    /// own summary and every shelf from the server; the wrap as `FirestoreHouseholdRemote.wrap` reads it. Throws when
+    /// a read fails, so a backup is never made without a household it should hold.
+    public nonisolated func householdBackups(journalKey: JournalKey) async throws -> [HouseholdBackup] {
+        let uid = uid
+        nonisolated(unsafe) let db = db
+        let households = db.collection("households")
+        let records = try await households.whereField("members", arrayContains: uid).getDocuments(source: .server).documents
+            .compactMap { HouseholdRecord.read(FirestoreCoding.document($0)) }
+        let open = try await HouseholdResolve.backedUp(records, uid: uid, journalKey: journalKey) { hid in
+            try await households.document(hid).collection("keys").document(uid).getDocument().data()?["wrapped"] as? Data
+        }
+        var out: [HouseholdBackup] = []
+        for (opened, wrapped) in open {
+            let home = households.document(opened.hid)
+            let summary = try await home.collection("summaries").document(uid).getDocument(source: .server)
+                .data()?["sealed"] as? Data
+            var shelves: [HouseholdShelfName: [StoredDocument]] = [:]
+            for shelf in HouseholdShelfName.allCases {
+                shelves[shelf] = try await home.collection(shelf.rawValue).getDocuments(source: .server).documents
+                    .map { FirestoreCoding.document($0) }
+            }
+            out.append(HouseholdBackup.stored(opened, wrapped: wrapped, summary: summary, shelves: shelves))
+        }
+        return out
+    }
+}
+
 /// Runs one resolve at a time, newest last, so a slow wrap read never lands after a newer membership.
 final class ResolveQueue: @unchecked Sendable {
     private let lock = NSLock()
