@@ -5,16 +5,15 @@ import Store
 import SwiftUI
 
 // M6's seams: the kept report, the two new records and the calendar. Each is a protocol here with a memory or
-// preview stand-in; the owners bring the real ones.
+// preview stand-in for previews and renders; the app uses `JournalLookBackRecords` and `LiveCalendar`.
 
-/// Marked dates and Call it's calls. The records owner brings the Firestore one with the collections' rules; until
-/// then these live in memory and are gone at the next launch.
+/// Marked dates and Call it's calls. Each write says whether it landed.
 protocol LookBackRecords: Sendable {
     func markers() async -> [DateMarker]
     func calls() async -> [WeekCalls]
-    func save(_ marker: DateMarker) async
-    func remove(markerID: String) async
-    func save(_ week: WeekCalls) async
+    func save(_ marker: DateMarker) async -> Bool
+    func remove(markerID: String) async -> Bool
+    func save(_ week: WeekCalls) async -> Bool
 }
 
 actor MemoryLookBackRecords: LookBackRecords {
@@ -29,16 +28,21 @@ actor MemoryLookBackRecords: LookBackRecords {
     func markers() -> [DateMarker] { held.sorted { $0.day > $1.day } }
     func calls() -> [WeekCalls] { weeks.sorted { $0.week > $1.week } }
 
-    func save(_ marker: DateMarker) {
+    func save(_ marker: DateMarker) -> Bool {
         held.removeAll { $0.id == marker.id }
         held.append(marker)
+        return true
     }
 
-    func remove(markerID: String) { held.removeAll { $0.id == markerID } }
+    func remove(markerID: String) -> Bool {
+        held.removeAll { $0.id == markerID }
+        return true
+    }
 
-    func save(_ week: WeekCalls) {
+    func save(_ week: WeekCalls) -> Bool {
         weeks.removeAll { $0.week == week.week }
         weeks.append(week)
+        return true
     }
 }
 
@@ -71,7 +75,11 @@ struct PreviewCalendar: CalendarSource {
     /// The latest week whose card was built, and the weeks whose card was opened.
     var lastWeekBuilt: DayKey?
     var weeksOpened: Set<DayKey> = []
+    /// Weeks that finished with no open before the next one did: no grade.
+    var weeksSkipped: Set<DayKey> = []
     var calendarAccess: CalendarAccess
+    /// The coach's read of each week's card this launch, so reopening it sends nothing again.
+    @ObservationIgnored var weekReads: [DayKey: WeekCoachWords] = [:]
 
     @ObservationIgnored let records: any LookBackRecords
     @ObservationIgnored let calendar: any CalendarSource

@@ -52,6 +52,13 @@ import XCTest
             .progress,
             .medal(id: "pb-goblet-squat", detail: "Goblet squat, 12 reps at 20 kg"),
             .medal(id: "sessions-10", detail: nil),
+            .pattern(.finding(id: "p1")),
+            .pattern(.reading(headline: "Vapes cluster after 20:00.", body: "512 of 1204.")),
+            .pattern(.description("Vape: 41% tagged after work.")),
+            .pattern(.letter(id: "l1")),
+            .pattern(.week(day)),
+            .pattern(.year(2026)),
+            .pattern(.lookOffer(question: "why winter?", messageID: "m1")),
         ]
     }
 
@@ -60,7 +67,7 @@ import XCTest
             switch kind {
             case .text, .receipt, .review, .moodWheel, .confirm, .link, .stat, .replies, .flow, .checkIn, .day, .needs,
                 .guide, .notice, .consent, .gate, .clarify, .chart, .table, .note, .question, .meal, .aim, .planPreview,
-                .sessionPreview, .progress, .medal:
+                .sessionPreview, .progress, .medal, .pattern:
                 break
             }
             let block = CoachBlock(kind, id: "b1", change: .route(.habit(id: "h1")))
@@ -83,9 +90,9 @@ import XCTest
     }
 
     func testAnUnknownBlockShowsItsAlt() {
-        let b = ThreadCoding.block(ThreadMessage.Block(type: "letter", id: "b9", alt: "A letter about this year."))
-        XCTAssertEqual(b?.kind, .text("A letter about this year."))
-        XCTAssertNil(ThreadCoding.block(ThreadMessage.Block(type: "letter", id: "b9", alt: "")))
+        let b = ThreadCoding.block(ThreadMessage.Block(type: "photo", id: "b9", alt: "Dinner photo, Tuesday."))
+        XCTAssertEqual(b?.kind, .text("Dinner photo, Tuesday."))
+        XCTAssertNil(ThreadCoding.block(ThreadMessage.Block(type: "photo", id: "b9", alt: "")))
     }
 
     func testALabelFlowLinkFallsBackToItsLabel() {

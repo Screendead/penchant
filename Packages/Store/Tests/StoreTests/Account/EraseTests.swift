@@ -52,7 +52,7 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         "activities", "vices", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
         "coachState", "coachMessages", "meals", "coachPhotos", "weighIns", "kitchenItems", "mealPlans", "foodSpend",
         "dependents", "coachThread", "dayStates", "screenDays", "appState", "accountState", "shoppingLists",
-        "mealExtras",
+        "mealExtras", "dateMarkers", "calls",
     ]
 
     @Test func theSweepIsTheServersList() {

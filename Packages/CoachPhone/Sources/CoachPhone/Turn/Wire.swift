@@ -85,6 +85,11 @@ public enum Trigger: String, Codable, Sendable {
     case message, note, retry, notWhatIMeant, olderNotes, tidyTags, habitNames
     /// The phone's ask for the next day of a meal plan, answered by `talk`'s food variant.
     case planDay
+    /// `coachLong` only: ask handed the question on to the deeper look.
+    case escalate
+    /// `coachLong` only: the weekly read on the first open after a week ends. The server refuses it as `enough` when
+    /// it would take the day's last quarter.
+    case weekReady
 }
 
 public enum CoachCallable: String, Sendable { case coachTurn, coachLong }
@@ -105,7 +110,7 @@ public enum CoachCaps {
         "tagTidy",
     ]
     public static var all: [String] {
-        [family] + mealPlanActions + (blocks + switchBlocks + mealPlanBlocks).map { "block." + $0 }
+        [family] + mealPlanActions + (blocks + switchBlocks + mealPlanBlocks + patternBlocks).map { "block." + $0 }
             + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes + patternRoutes).map { "route." + $0 }
     }
 }
@@ -324,12 +329,23 @@ public struct Reply: Codable, Equatable, Sendable {
     public var text: String
     public var blocks: [WireBlock]
     public var actions: [ProposedAction]
+    /// `coachLong`'s checked values beside the text (`docs/architecture/server.md`): `letter {sections, toTest,
+    /// quotes, withheld, left}`, `week {verdict, text}`, `finding {headline, body, restsOn}`.
+    public var letter: WireValue?
+    public var week: WireValue?
+    public var finding: WireValue?
 
-    public init(v: Int = 1, text: String, blocks: [WireBlock] = [], actions: [ProposedAction] = []) {
+    public init(
+        v: Int = 1, text: String, blocks: [WireBlock] = [], actions: [ProposedAction] = [], letter: WireValue? = nil,
+        week: WireValue? = nil, finding: WireValue? = nil
+    ) {
         self.v = v
         self.text = text
         self.blocks = blocks
         self.actions = actions
+        self.letter = letter
+        self.week = week
+        self.finding = finding
     }
 }
 
@@ -340,16 +356,19 @@ public struct TurnDone: Codable, Equatable, Sendable {
     public var ability: Ability?
     public var clarify: Clarify?
     public var left: AllowanceBand
+    /// A letter that failed its checks: each withheld passage's kind and check code, never its text.
+    public var withheld: WireValue?
 
     public init(
         reason: Reason = .ok, reply: Reply? = nil, ability: Ability? = nil, clarify: Clarify? = nil,
-        left: AllowanceBand = .plenty
+        left: AllowanceBand = .plenty, withheld: WireValue? = nil
     ) {
         self.reason = reason
         self.reply = reply
         self.ability = ability
         self.clarify = clarify
         self.left = left
+        self.withheld = withheld
     }
 }
 

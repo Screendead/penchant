@@ -55,7 +55,16 @@ import Testing
                 try fieldDoc("dayStates", "source-uid_2026-01-02", #"{"v":1,"clean":["doc-1"],"via":"today"}"#, day: "2026-01-02"),
                 try fieldDoc("dayStates", "source-uid_2026-01-03", #"{"v":1,"clean":"all","via":"today"}"#, day: "2026-01-03"),
                 try fieldDoc("dayStates", "source-uid_bad", #"{"v":1}"#, day: "January"),
-            ])
+            ]),
+            (name: "dateMarkers", documents: [
+                try fieldDoc("dateMarkers", "marker-1", #"{"v":1,"day":"2026-01-02","name":"New job","habit":"doc-1"}"#),
+                try fieldDoc("dateMarkers", "marker-2", #"{"v":1,"day":"2026-01-03","name":"Moved"}"#),
+            ]),
+            (name: "calls", documents: [
+                try fieldDoc(
+                    "calls", "source-uid_2026-01-05",
+                    #"{"v":1,"week":"2026-01-05","guesses":[{"habit":"doc-1","low":8,"high":10,"madeOn":"2026-01-06"}]}"#)
+            ]),
         ]
         let file = BackupFile.write(
             uid: vector.header.uid, journalKey: vector.journalKey, wrapped: vector.header.wrapped,
@@ -68,7 +77,7 @@ import Testing
         #expect(BackupRestore.unsupported(backup).isEmpty)
         let destination = try JournalKey(Data(repeating: 9, count: 32)).sealer
         let plan = BackupRestore.plan(backup, destinationUid: destinationUid, destination: destination)
-        #expect(plan.writes.map(\.collection) == ["vices", "activities", "moods", "coachState", "meals", "meals", "meals", "kitchenItems", "dayStates", "dayStates"])
+        #expect(plan.writes.map(\.collection) == ["vices", "activities", "moods", "coachState", "meals", "meals", "meals", "kitchenItems", "dayStates", "dayStates", "dateMarkers", "dateMarkers", "calls"])
         #expect(plan.skipped == [.noTime: 1, .badDay: 1])
 
         let vice = try pinned("vices"), entry = try pinned("activities")
@@ -103,6 +112,17 @@ import Testing
         #expect(marked.fields.map(\.key) == ["day", "createdAt", "ownerID", "sealed"])
         #expect(try fields(marked) == (try json(#"{"v":1,"clean":["\#(vice)"],"via":"today"}"#)))
         #expect(try fields(try write("dayStates", "destination-uid_2026-01-03")) == (try json(#"{"v":1,"clean":"all","via":"today"}"#)))
+
+        let marker = try write(
+            "dateMarkers",
+            RestoreID.of(collection: "dateMarkers", docID: "marker-1", sourceUid: "source-uid", destinationUid: destinationUid))
+        #expect(marker.fields.map(\.key) == ["createdAt", "ownerID", "sealed"])
+        #expect(try fields(marker) == (try json(#"{"v":1,"day":"2026-01-02","name":"New job","habit":"\#(vice)"}"#)))
+        let week = try write("calls", "destination-uid_2026-01-05")
+        #expect(week.fields.map(\.key) == ["createdAt", "ownerID", "sealed"])
+        #expect(
+            try fields(week)
+                == (try json(#"{"v":1,"week":"2026-01-05","guesses":[{"habit":"\#(vice)","low":8,"high":10,"madeOn":"2026-01-06"}]}"#)))
 
         // Restore never adopts the backup's key: nothing written opens with it.
         let old = backup.journalKey.sealer

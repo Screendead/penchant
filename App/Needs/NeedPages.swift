@@ -272,3 +272,28 @@ struct SaveRecoveryKeyPage: View {
         copied = true
     }
 }
+
+/// "Guess this week": opens the weekly card's flow at its guess page, where Call it's guesses are made; "Not this
+/// week" puts the Need away until the week ends.
+struct GuessThisWeekPage: View {
+    let need: Need
+    let done: () -> Void
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.walkThroughStep) private var step
+
+    var body: some View {
+        FlowPage(
+            need.title, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
+            leave: WalkThroughStep.leave(step, done: done),
+            primary: FlowAction("Guess") {
+                done()
+                navigator.start(.week(journal.today.monday, at: .guess))
+            },
+            secondary: FlowAction("Not this week") {
+                journal.putAway(need, until: need.expires)
+                done()
+            })
+    }
+}
+

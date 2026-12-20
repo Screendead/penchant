@@ -178,3 +178,20 @@ private final class Seen: PhoneTools, @unchecked Sendable {
         #expect(try JSONDecoder().decode(WireEvent.self, from: data).event == event)
     }
 }
+
+@Test func aLongDoneEventKeepsItsCheckedFieldsAndWithheld() throws {
+    let ok = """
+        {"type":"done","done":{"reason":"ok","ability":"letter","clarify":null,"left":{"level":"plenty"},"variant":null,
+        "reply":{"v":1,"text":"A\\nb\\n\\nC\\nd","blocks":[],"actions":[],
+        "letter":{"sections":[{"heading":"A","body":"b"}],"toTest":[],"quotes":[],"withheld":1,
+        "left":[{"kind":"toTest","reason":"quote"}]}}}}
+        """
+    let reply = try #require(JSONDecoder().decode(WireEvent.self, from: Data(ok.utf8)).done?.reply)
+    #expect(reply.letter?["left"]?.array?.first?["kind"]?.string == "toTest")
+    let failed = """
+        {"type":"done","done":{"reason":"other","reply":null,"ability":"letter","clarify":null,"left":{"level":"plenty"},
+        "variant":null,"withheld":[{"kind":"section","reason":"digits"}]}}
+        """
+    let done = try #require(JSONDecoder().decode(WireEvent.self, from: Data(failed.utf8)).done)
+    #expect(done.reason == .other && done.withheld?.array?.count == 1)
+}

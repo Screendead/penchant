@@ -158,7 +158,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         conversation?.stop()
         conversation = nil
         coach = nil
-        patterns = PatternsModel()
+        patterns = PatternsModel(calendar: LiveCalendar())
         sessionHost.refusesSaves = true
         phase = .erasing
     }
@@ -184,6 +184,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         guard phase == .erasing, let journal, backend.account?.pendingErase() == nil else { return }
         erasingUID = nil
         sessionHost.refusesSaves = false
+        patterns = PatternsModel(records: JournalLookBackRecords(journal: journal), calendar: LiveCalendar())
         if let settings, let source, let person {
             let conversation = talk(journal, source, settings, uid: person.uid)
             let feed = SurfaceFeed(journal: journal, settings: settings, watch: services.watch)
@@ -320,7 +321,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         conversation = nil
         coach = nil
         accountFeed = nil
-        patterns = PatternsModel()
+        patterns = PatternsModel(calendar: LiveCalendar())
         source = nil
         record = nil
         person = next
@@ -408,6 +409,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         MoodVocabulary.shared.install(on: model)
         self.source = source
         journal = model
+        patterns = PatternsModel(records: JournalLookBackRecords(journal: model), calendar: LiveCalendar())
         accountFeed = AccountFeed(source: source, journal: model)
         model.account.emailVerified = person?.emailVerified ?? true
         let settings = SettingsModel(uid: uid, defaults: defaults)

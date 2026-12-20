@@ -153,6 +153,7 @@ enum BackupWords {
         ("mealPlans", "meal plan", "meal plans"), ("foodSpend", "food shop", "food shops"),
         ("dependents", "child", "children"), ("dayStates", "saved day", "saved days"),
         ("screenDays", "day of screen time", "days of screen time"), ("appState", "app record", "app records"),
+        ("dateMarkers", "marked date", "marked dates"), ("calls", "week of guesses", "weeks of guesses"),
     ]
 
     static func noun(_ collection: String, _ n: Int) -> String {

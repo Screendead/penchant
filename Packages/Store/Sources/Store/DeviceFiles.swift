@@ -145,6 +145,14 @@ public struct LetterCounts: Equatable, Sendable {
     public var entries, entryNotes, dayNotes, followUps, leftOut: Int64
     static let keys = ["entries", "entryNotes", "dayNotes", "followUps", "leftOut"]
 
+    public init(entries: Int64, entryNotes: Int64, dayNotes: Int64, followUps: Int64, leftOut: Int64) {
+        self.entries = entries
+        self.entryNotes = entryNotes
+        self.dayNotes = dayNotes
+        self.followUps = followUps
+        self.leftOut = leftOut
+    }
+
     static func read(_ v: JSONValue?) -> LetterCounts? {
         guard let o = v?.object else { return nil }
         let n = keys.map { k -> Int64? in if case .int(let i)? = o[k], i >= 0 { i } else { nil } }
@@ -165,6 +173,21 @@ public struct SavedLetter: Equatable, Sendable {
     public var sections: [(heading: String, body: String)]
     public var toTest: [(title: String, why: String)]
     public var withheld: Int64
+
+    public init(
+        id: String, writtenAtMs: Int64, fromMs: Int64, toMs: Int64, shortened: Bool, counts: LetterCounts,
+        sections: [(heading: String, body: String)], toTest: [(title: String, why: String)], withheld: Int64
+    ) {
+        self.id = id
+        self.writtenAtMs = writtenAtMs
+        self.fromMs = fromMs
+        self.toMs = toMs
+        self.shortened = shortened
+        self.counts = counts
+        self.sections = sections
+        self.toTest = toTest
+        self.withheld = withheld
+    }
 
     static func read(_ v: JSONValue) -> SavedLetter? {
         guard let o = v.object, let id = o["id"]?.string, case .int(let written)? = o["writtenAt"], case .int(let from)? = o["from"],
@@ -206,5 +229,10 @@ public enum LettersFile {
         let read = letters.compactMap(SavedLetter.read)
         let inRange = read.allSatisfy { [$0.writtenAtMs, $0.fromMs, $0.toMs].allSatisfy { (-maxMs...maxMs).contains($0) } }
         return inRange ? read : []
+    }
+
+    /// The file's bytes for `letters`, newest first, in the shape `read` and the frozen app's `LetterFile.load` take.
+    public static func payload(_ letters: [SavedLetter]) -> Data {
+        JSON.encode(JSONObject(["v": .int(1), "letters": .array(letters.map { .object($0.json) })]))
     }
 }

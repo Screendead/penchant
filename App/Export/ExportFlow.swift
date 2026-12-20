@@ -181,6 +181,8 @@ enum ExportWords {
         case "foodSpend": "food spend"
         case "mealPlans": "meal plans"
         case "dayStates": "clean days"
+        case "dateMarkers": "marked dates"
+        case "calls": "guesses"
         case "json": "everything else"
         default: collection
         }

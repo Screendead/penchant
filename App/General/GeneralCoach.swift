@@ -100,7 +100,7 @@ import SwiftUI
             guard !options.isEmpty else { return fallback }
             return CoachBlock(.replies(Array(options.prefix(2))), id: wire.id)
         default:
-            return fallback
+            return PatternBlock.block(wire) ?? fallback
         }
     }
 

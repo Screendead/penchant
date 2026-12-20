@@ -194,6 +194,7 @@ final class ExportWriting {
             case ExportTable.foodSpend.stem: { rows.foodSpend($0).map { [$0] } ?? [] }
             case ExportTable.mealPlans.stem: { d in d.opened.flatMap { MealPlan.read(.object($0)) }.map(rows.mealPlan) ?? [] }
             case ExportTable.cleanDays.stem: { rows.cleanDay($0).map { [$0] } ?? [] }
+            case ExportTable.markedDates.stem: { [rows.markedDate($0)] }
             default: { _ in [] }
             }
             if let c = f.collection { try await read(c, json) { out += make($0) } }

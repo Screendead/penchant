@@ -1,0 +1,68 @@
+import Engine
+import EventKit
+import Foundation
+import Store
+
+/// The calendar through EventKit with full access: each day's busy minutes (overlaps counted once, all-day events
+/// left out), busy minutes from 17:00, how many events and how many people. Titles, notes, places and names are
+/// never read. Read on each run; nothing is kept.
+struct LiveCalendar: CalendarSource {
+    func access() -> CalendarAccess {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess: .allowed
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
+
+    func ask() async -> CalendarAccess {
+        let granted = (try? await EKEventStore().requestFullAccessToEvents()) ?? false
+        return granted ? .allowed : access()
+    }
+
+    func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay] {
+        guard access() == .allowed else { return [] }
+        let model = DayModel(timeZone: zone)
+        let store = EKEventStore()
+        let predicate = store.predicateForEvents(
+            withStart: model.start(of: range.lowerBound), end: model.start(of: range.upperBound.adding(days: 1)), calendars: nil)
+        let spans: [(start: Date, end: Date, people: Int)] = store.events(matching: predicate).compactMap { event in
+            guard !event.isAllDay, let start = event.startDate, let end = event.endDate, end > start else { return nil }
+            return (start, end, event.attendees?.count ?? 0)
+        }
+        var out: [CalendarDay] = []
+        var day = range.lowerBound
+        while day <= range.upperBound {
+            let from = model.start(of: day)
+            let to = model.start(of: day.adding(days: 1))
+            let evening = from.addingTimeInterval(17 * 3600)
+            let mine = spans.filter { $0.end > from && $0.start < to }
+            let clipped = mine.map { (max($0.start, from), min($0.end, to)) }
+            out.append(CalendarDay(
+                day: day, busyMinutes: Self.minutes(clipped), eveningBusyMinutes: Self.minutes(clipped, from: evening),
+                events: mine.count, people: mine.reduce(0) { $0 + $1.people }))
+            day = day.adding(days: 1)
+        }
+        return out
+    }
+
+    /// Minutes covered by any span at or after `from`, overlaps counted once.
+    static func minutes(_ spans: [(Date, Date)], from: Date = .distantPast) -> Int {
+        let cut = spans.compactMap { s, e -> (Date, Date)? in
+            let a = max(s, from)
+            return e > a ? (a, e) : nil
+        }.sorted { $0.0 < $1.0 }
+        var total: TimeInterval = 0
+        var open: (Date, Date)?
+        for (s, e) in cut {
+            if let o = open, s <= o.1 {
+                open = (o.0, max(o.1, e))
+            } else {
+                if let o = open { total += o.1.timeIntervalSince(o.0) }
+                open = (s, e)
+            }
+        }
+        if let o = open { total += o.1.timeIntervalSince(o.0) }
+        return Int((total / 60).rounded())
+    }
+}

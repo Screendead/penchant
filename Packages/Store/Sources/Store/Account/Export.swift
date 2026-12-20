@@ -115,6 +115,10 @@ public enum ExportTable {
     public static let cleanDays = ExportFile(
         stem: "clean-days", header: ["day", "habits", "habit_ids", "logged_via"], collection: "dayStates")
 
+    /// Marked dates (`dateMarkers`), which only this app writes. A week's calls go in the JSON alone.
+    public static let markedDates = ExportFile(
+        stem: "marked-dates", header: ["day", "name", "habit", "habit_id"], collection: "dateMarkers")
+
     public static let householdKitchen = ExportFile(stem: "household-kitchen", header: kitchenHeader, collection: "household")
     public static let householdMealPlans = ExportFile(
         stem: "household-meal-plans", header: mealPlansHeader, collection: "household")
@@ -127,7 +131,7 @@ public enum ExportTable {
     public static var files: [ExportFile] {
         [
             entries, json, dayNotes, urges, checkIns, moods, training, food, weighIns, kitchen, foodSpend, mealPlans,
-            cleanDays, householdKitchen, householdMealPlans, householdChildren, householdBatches, householdSummary,
+            cleanDays, markedDates, householdKitchen, householdMealPlans, householdChildren, householdBatches, householdSummary,
         ]
     }
 
@@ -135,7 +139,7 @@ public enum ExportTable {
     /// both. Each lands in the JSON; the CSVs read from the same pass.
     public static let read: [String] = [
         "vices", "meals", "activities", "dayNotes", "urges", "checkIns", "moods", "trainingSessions", "weighIns",
-        "kitchenItems", "foodSpend", "mealPlans", "dayStates", "trainingProfiles", "coachState", "coachMessages",
+        "kitchenItems", "foodSpend", "mealPlans", "dayStates", "dateMarkers", "calls", "trainingProfiles", "coachState", "coachMessages",
         "coachThread", "dependents", "shoppingLists", "mealExtras", "screenDays", "appState", "accountState", "coachPhotos",
     ]
 

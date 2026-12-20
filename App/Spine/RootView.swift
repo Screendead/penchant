@@ -23,7 +23,10 @@ struct RootView: View {
                 if let journal = app.journal { FirstRunFlow().undoHost().session(app, journal) }
             case .erasing: ErasingScreen()
             case .ready:
-                if let journal = app.journal { Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal) }
+                if let journal = app.journal {
+                    Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
+                        .environment(\.weekWords, WeekRead.source(app))
+                }
             }
         }
         .changes(on: app.phase)
@@ -38,7 +41,8 @@ struct RootView: View {
         // Here, not in the shell, so first run can open a flow too.
         .fullScreenCover(item: $navigator.flow) { flow in
             if let journal = app.journal {
-                flow.page.undoHost().session(app, journal).appLockCover(app.appLock).themed(following: app.settings)
+                flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
+                    .appLockCover(app.appLock).themed(following: app.settings)
             }
         }
     }
@@ -75,6 +79,8 @@ struct Shell: View {
                 case .food: FoodScreen()
                 }
             }
+            // Here, not on Today: the app opens on Coach and the report and Needs still need it.
+            .patternsUpkeep()
             .skinTransition(.placeSwitched, on: navigator.place)
             .barInset()
             .toolbar(.hidden, for: .navigationBar)
@@ -392,8 +398,7 @@ extension Need {
         case .tonight: TonightPage(done: done)
         case .weighIn: WeighInPage(done: done)
         case .ladderConfirm: LadderConfirmPage(childID: id.subject, done: done)
-        case .guessThisWeek:
-            Stub(name: title, close: done)
+        case .guessThisWeek: GuessThisWeekPage(need: self, done: done)
         }
     }
 }

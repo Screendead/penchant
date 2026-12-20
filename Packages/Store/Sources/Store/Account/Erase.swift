@@ -26,7 +26,7 @@ public enum EraseTable {
         "activities", "vices", "dayNotes", "urges", "checkIns", "moods", "trainingProfiles", "trainingSessions",
         "coachState", "coachMessages", "meals", "coachPhotos", "weighIns", "kitchenItems", "mealPlans", "foodSpend",
         "dependents", "coachThread", "dayStates", "screenDays", "appState", "accountState", "shoppingLists",
-        "mealExtras",
+        "mealExtras", "dateMarkers", "calls",
     ]
 
     /// Deletes in one batch. A coach photo's document is half a megabyte, so a page of them is small.

@@ -22,6 +22,8 @@ import Foundation
         case .tidyTags: .tags
         case .habitNames: .names
         case .planDay: .talk
+        case .escalate: .look
+        case .weekReady: .week
         case .message, .retry, .notWhatIMeant: nil
         }
     }

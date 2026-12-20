@@ -110,6 +110,8 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case notHousehold = "not_household"
     /// A coach draft naming a child's allergies, milk-ladder step or other clinical field, which only the parent sets.
     case clinical
+    /// Call it's guess with its low end above its high end.
+    case range
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
