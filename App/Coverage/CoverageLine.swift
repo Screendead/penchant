@@ -1,5 +1,6 @@
 import Engine
 import Kit
+import Store
 import SwiftUI
 
 /// What a chart, a figure or a report shows in place of numbers it cannot vouch for: "Loading the year" while the
@@ -15,9 +16,17 @@ struct CoverageLine: View {
         case .complete: EmptyView()
         case .loading: Text("Loading \(range)").type(TypeScale.bodyL, .muted)
         case .partial(let from):
-            Text("This phone has your entries from \(journal.chartDay(from)). The rest loads when you're online.")
+            Text("This phone has your entries from \(day(from)). The rest loads when you're online.")
                 .type(TypeScale.bodyL, .muted)
         }
+    }
+
+    /// "3 March", with the year when it is not this one.
+    private func day(_ day: DayKey) -> String {
+        var style = Date.FormatStyle(locale: journal.locale, timeZone: journal.timeZone).day().month(.wide)
+        if day.year != journal.today.year { style = style.year() }
+        style.calendar = Calendar(identifier: .gregorian)
+        return journal.days.start(of: day).addingTimeInterval(12 * 3600).formatted(style)
     }
 }
 

@@ -4,7 +4,7 @@ import SwiftUI
 
 enum CoverageRenders {
     @MainActor static var cases: [RenderCase] {
-        [
+        var cases = [
             RenderCase("coverage-lines", seed: .longHistory) { journal in
                 FlowPage(
                     "Coverage",
@@ -17,5 +17,13 @@ enum CoverageRenders {
                     })
             }
         ]
+        #if DEBUG
+            cases.append(
+                RenderCase(
+                    "history-trends-partial", seed: .longHistory,
+                    prepare: { CoverageHold.hold($0, at: .partial(from: $0.today.adding(days: -12))) }
+                ) { _ in Placed(.history) { Shell() } })
+        #endif
+        return cases
     }
 }

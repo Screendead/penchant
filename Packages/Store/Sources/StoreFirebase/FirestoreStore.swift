@@ -103,13 +103,17 @@ public actor FirestoreStore {
     var drainHeld = false
     var reconnectWatch: Registration?
     var landedLast: [StoreCollection: CoachStateRead] = [:]
+    public nonisolated let syncedThrough: SyncedThrough
 
-    public init(handles: FirebaseHandles, uid: String, sealer: Sealer, outboxDirectory: URL) throws {
+    /// `deviceFiles` is the sign-in's sealed-file directory, where the synced-through mark is kept; nil keeps it in
+    /// memory.
+    public init(handles: FirebaseHandles, uid: String, sealer: Sealer, outboxDirectory: URL, deviceFiles: URL? = nil) throws {
         self.uid = uid
         db = handles.firestore
         auth = handles.auth
         self.sealer = sealer
         outbox = try Outbox(directory: outboxDirectory, uid: uid, sealer: sealer)
+        syncedThrough = SyncedThrough(directory: deviceFiles, uid: uid, sealer: sealer)
     }
 
     // MARK: Reads
@@ -120,13 +124,40 @@ public actor FirestoreStore {
         return listen(q, .vices) { Habit(id: $0.id, document: $0, opened: $1) }
     }
 
-    /// Entries with `from <= createdAt < to`, oldest first: the activities `ownerID, createdAt` index.
+    /// Entries with `from <= createdAt < to`, oldest first: the activities `ownerID, createdAt` index. A snapshot
+    /// the server confirmed (`metadata.isFromCache == false`) moves the synced-through mark.
     public nonisolated func entries(from: Date, to: Date) -> AsyncStream<ReadState<Entry>> {
-        let q = db.collection(StoreCollection.activities.rawValue).whereField("ownerID", isEqualTo: uid)
+        let rows = listen(entriesQuery(from: from, to: to), .activities) { Entry(id: $0.id, document: $0, opened: $1) }
+        let mark = syncedThrough
+        return AsyncStream { continuation in
+            let task = Task {
+                for await state in rows {
+                    if case .rows(_, fromCache: false) = state { mark.confirmed(from: from, to: to) }
+                    continuation.yield(state)
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Entries with `from <= createdAt < to` as this phone's cache holds them, oldest first, without asking the
+    /// server: for a range the synced-through mark covers. Nil when the cache cannot be read.
+    public nonisolated func cachedEntries(from: Date, to: Date) async -> [Entry]? {
+        let sealer = sealer
+        guard let snapshot = try? await entriesQuery(from: from, to: to).getDocuments(source: .cache) else { return nil }
+        return snapshot.documents.map { doc in
+            let stored = FirestoreCoding.document(doc)
+            let opened = DocumentContent.open(stored, collection: StoreCollection.activities.rawValue, sealer: sealer)
+            return Entry(id: doc.documentID, document: stored, opened: opened)
+        }
+    }
+
+    private nonisolated func entriesQuery(from: Date, to: Date) -> Query {
+        db.collection(StoreCollection.activities.rawValue).whereField("ownerID", isEqualTo: uid)
             .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from))
             .whereField("createdAt", isLessThan: FirebaseFirestore.Timestamp(date: to))
             .order(by: "createdAt")
-        return listen(q, .activities) { Entry(id: $0.id, document: $0, opened: $1) }
     }
 
     /// One page of a habit's entries, newest first, at or before `through`: the activities `viceID, ownerID,

@@ -72,7 +72,8 @@ struct LiveBackend: Backend {
     func open(uid: String, key: StoredKey) throws -> any JournalSource {
         let sealer = key.journalKey.sealer
         let store = try FirestoreStore(
-            handles: handles, uid: uid, sealer: sealer, outboxDirectory: files.appending(path: "outbox"))
+            handles: handles, uid: uid, sealer: sealer, outboxDirectory: files.appending(path: "outbox"),
+            deviceFiles: deviceFiles(uid))
         // Refusals of writes that settled while the app was not running surface only through this.
         Task { await store.reconcile() }
         return LiveSource(
@@ -218,6 +219,12 @@ struct LiveSource: JournalSource {
         return Snapshot(
             rows: rows.map(\.value), pending: Set(rows.filter(\.pending).map(\.id)), fromCache: fromCache)
     }
+}
+
+extension FirestoreJournal: CacheCoverage {
+    var entriesSyncedThrough: Date? { store.syncedThrough.entries }
+
+    func cachedEntries(from: Date, to: Date) async -> [Entry]? { await store.cachedEntries(from: from, to: to) }
 }
 
 /// The store's refusals by id, each stamped the first time this phone saw it.
