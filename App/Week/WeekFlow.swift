@@ -24,8 +24,8 @@ struct WeekFlow: View {
     @Environment(PatternsModel.self) private var patterns
     @Environment(\.weekWords) private var wordsSource
 
-    /// `detail`, `words` and `skipped` are for renders; otherwise the coach's words come from `\.weekWords` and the skipped
-    /// mark from the week file.
+    /// `detail`, `words` and `skipped` are for renders; otherwise the coach's words come from `\.weekWords` and the
+    /// skipped mark from the week file.
     init(week: DayKey, step: Step = .week, detail: Detail? = nil, words: WeekCoachWords? = nil, skipped: Bool? = nil) {
         self.week = week
         _step = State(initialValue: step)
@@ -96,7 +96,10 @@ struct WeekFlow: View {
 
     /// The coach's grade for the week: from its words, else as the coach state keeps it.
     private var grade: String? {
-        words?.grade ?? journal.coachState.verdicts.first { $0.week == week.text }?.grade
+        if let written = words?.grade { return written }
+        let key: String = week.text
+        let verdicts: [CoachState.VerdictRecord] = journal.coachState.verdicts
+        return verdicts.first(where: { $0.week == key })?.grade.rawValue
     }
 
     /// A guess made for the week after this one.
@@ -263,7 +266,7 @@ private struct WeekDetailPage: View {
                 Text(words?.paragraph ?? "").type(TypeScale.bodyL)
             }
         case .grade:
-            FlowPage(grade ?? "", eyebrow: "Your coach's grade · \(span)", page: page, of: of, back: back)
+            FlowPage(grade ?? "", eyebrow: "Your coach's grade", page: page, of: of, back: back)
         }
     }
 }
