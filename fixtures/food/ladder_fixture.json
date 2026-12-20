@@ -1,12 +1,13 @@
 {
   "v": 1,
-  "about": "The milk ladder's cases (docs/rebuild/plan/food-and-household.md 11a), run by the Swift tests (Packages/Engine MilkLadderTests, Packages/Store ChildActionTests) and by npm --prefix functions test. table is a made-up chart, never shipped. kind food: ladderAllows over every child for one food; dish: the dish's form from its ingredients, then ladderAllows; lower: the meals that need a swap after the step is lowered to `to`; reader: whether the child's document reads at all (a ladder out of bounds refuses the whole child, as the frozen app's reader does); raise: child.setLadder without or with the confirm; side server: only the server runs it. ladder.chart is {id, version}; ladder.confirmedAt is a yyyy-MM-dd. acting is each child's acting step.",
+  "about": "The milk ladder's cases (docs/rebuild/plan/food-and-household.md 11a), run by the Swift tests (Packages/Engine MilkLadderTests, Packages/Store ChildActionTests) and by npm --prefix functions test. table is a made-up chart, never shipped, marked checked so its steps act. kind food: ladderAllows over every child for one food; dish: the dish's form from its ingredients, then ladderAllows; lower: the meals that need a swap after the step is lowered to `to`; reader: whether the child's document reads at all (a ladder out of bounds refuses the whole child, as the frozen app's reader does); raise: child.setLadder without or with the confirm; side server: only the server runs it. ladder.chart is {id, version}; ladder.confirmedAt is a yyyy-MM-dd. acting is each child's acting step.",
   "table": {
     "v": 1,
     "charts": [
       {
         "id": "test-chart",
         "version": 1,
+        "checked": true,
         "source": "A made-up chart for these cases only. Not a clinical chart: its forms and foods mean nothing.",
         "steps": [
           {

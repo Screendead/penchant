@@ -57,8 +57,8 @@ public struct PlanCheckInput: Sendable {
 
 /// The device's half of the plan checks; the server runs the same over the same fixture and is never relaxed to
 /// these alone. The first failing check wins, in master's order. Runs before every save of a plan, by the coach or
-/// by hand, and says nothing unless one fails. No milk-ladder step acts while `ladder-charts.json` is empty, so a
-/// milk-allergic child's meals are held to `ChildFood`'s words alone, as on master.
+/// by hand, and says nothing unless one fails. No milk-ladder step acts while `ladder-charts.json` holds no checked
+/// chart, so a milk-allergic child is offered only meals whose milk form is `free`.
 public enum PlanCheck {
     /// The meals a child eats from the plan on a day held to its targets, snacks apart.
     public static let childMealsADay = 3
