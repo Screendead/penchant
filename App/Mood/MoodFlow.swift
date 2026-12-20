@@ -77,6 +77,8 @@ struct MoodPages: View {
     /// The stored second feeling's strength, written back while its family stays.
     @State private var secondStrength: Int64?
     @State private var saving = false
+    /// A mood older than the live window, read by id.
+    @State private var stored: Mood?
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
@@ -134,6 +136,11 @@ struct MoodPages: View {
         .changes(on: step)
         .onAppear {
             vocabulary.install(on: journal)
+            load()
+        }
+        .task(id: editing) {
+            guard let editing, journal.mood(editing) == nil else { return }
+            stored = await journal.record(.moods, byID: editing)?.mood
             load()
         }
         .onChange(of: exists) { was, now in
@@ -224,7 +231,7 @@ struct MoodPages: View {
     }
 
     private func load() {
-        guard let editing, saved == nil, let mood = journal.mood(editing), case .log(let log)? = mood.content else {
+        guard let editing, saved == nil, let mood = journal.mood(editing) ?? stored, case .log(let log)? = mood.content else {
             return
         }
         let feelings = log.feelings.map { Pick(family: $0.family, word: $0.word) }
