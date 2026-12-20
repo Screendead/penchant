@@ -6,12 +6,6 @@ import Store
 /// member's own summary, on the frozen app's trigger (`householdSummaryWriterProvider`): whenever what it would say
 /// differs from what is stored. The kitchen, plans, children, batches and settings are never written here.
 extension JournalModel {
-    /// The household's buying level and weekly budget. Nothing shows them in this build.
-    var householdFood: HouseholdFood? { household?.food }
-
-    /// The other members' summaries, by uid.
-    var householdPartners: [String: HouseholdSummary] { (household?.summaries ?? [:]).filter { $0.key != uid } }
-
     /// `mealPlansProvider`'s start: last week's Monday.
     static func householdPlansFrom(_ today: DayKey, timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
