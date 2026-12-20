@@ -73,6 +73,17 @@ struct HabitScreen: View {
             otherNames(names, of: habit).padding(.top, Space.xxl)
         }
 
+        VStack(alignment: .leading, spacing: 0) {
+            LinkRow("The last 30 days") { navigator.showTrends(TrendsSelection(habit: habit.id)) }
+            LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
+            if habit.strength != nil { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
+            if !habit.archived {
+                LinkRow("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
+            }
+            LinkRow("Make a report") { navigator.start(.report(habitID: habit.id)) }
+        }
+        .padding(.top, Space.xxl)
+
         if !habit.locked {
             VStack(alignment: .leading, spacing: 0) {
                 LinkRow("Your line", value: lineWords(habit)) { navigator.start(.habitLine(id: habit.id)) }

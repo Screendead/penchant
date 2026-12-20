@@ -18,7 +18,7 @@ enum AppGuide {
     /// One route of each kind, so the exhaustive switches below cover every case.
     static var routes: [Route] {
         [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
-            .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout] + SwitchGuide.routes
+            .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout] + SwitchGuide.routes + HistoryGuide.routes
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
@@ -26,6 +26,7 @@ enum AppGuide {
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
             .label(.log(day: today)), .backup, .restore, .consent, .tagTidy] + SwitchGuide.flows(today: today)
+            + HistoryGuide.flows
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
@@ -33,11 +34,14 @@ enum AppGuide {
         case .settingsScreenTime, .trainingPlan, .trainingProgress, .trainingSettings, .trainingAbout, .sessionLog,
             .foodDay, .foods, .nutritionGoals:
             SwitchGuide.entry(route)
+        case .trendsViews, .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
+            .moodHistory, .stillInYou:
+            HistoryGuide.entry(route)
         case .habit:
             // A habit's page needs a habit; the guide points at Today, where each one opens.
             GuideEntry(
                 title: "A habit's page", asks: ["habit page", "a habit", "habit history"],
-                body: "Tap a habit's row on Today. Its page has its totals, its line and its history.",
+                body: "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit.",
                 target: .place(.today))
         case .settings:
             GuideEntry(
@@ -86,6 +90,7 @@ enum AppGuide {
         case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
             .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession, .planProposal:
             SwitchGuide.entry(flow)
+        case .report: HistoryGuide.entry(flow)
         case .log:
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
@@ -162,7 +167,7 @@ enum AppGuide {
             GuideEntry(
                 title: "Coach", asks: ["coach", "chat"],
                 body: "Type or say what you had, ask a count, or change a setting.", target: .place(.coach)),
-        ] + SwitchGuide.places()
+        ] + SwitchGuide.places() + HistoryGuide.places()
     }
 
     @MainActor static var entries: [GuideEntry] { entries(today: DayModel(timeZone: .current).day(containing: Date())) }
@@ -252,6 +257,7 @@ enum AppGuide {
         case .place(.coach): "coach"
         case .place(.training): "training"
         case .place(.food): "food"
+        case .place(.history): "history"
         case .route(let route): wireRoute(route)
         case .flow(let flow): wireRoute(flow)
         case .day: nil
@@ -279,6 +285,15 @@ enum AppGuide {
         case .foodDay: "food.day"
         case .foods: "foods"
         case .nutritionGoals: "food.goals"
+        case .trendsViews: "history.views"
+        case .trendsCompare: "history.compare"
+        case .trendsWhen: "history.when"
+        case .trendsTriggers: "history.triggers"
+        case .historyDay: "history.day"
+        case .habitEntries: "habit.entries"
+        case .journal: "history.journal"
+        case .moodHistory: "history.mood"
+        case .stillInYou: "history.stillInYou"
         }
     }
 
@@ -292,6 +307,7 @@ enum AppGuide {
         case .player: "session.player"
         case .screenTimeSetup: "screenTime.setup"
         case .foodAnswers: "food.answers"
+        case .report: "report"
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
             .addSession, .planProposal:
             nil
@@ -304,8 +320,8 @@ enum AppGuide {
     /// A wire route back to where it goes. `habit` needs its habit, so the caller resolves it.
     static func target(named name: String, today: DayKey) -> BlockTarget? {
         let candidates: [BlockTarget] =
-            [.place(.today), .place(.coach), .place(.training), .place(.food), .flow(.log(day: today)), .flow(.consent),
-                .flow(.tagTidy)] + SwitchGuide.flows(today: today).map { .flow($0) }
+            [.place(.today), .place(.coach), .place(.history), .place(.training), .place(.food), .flow(.log(day: today)),
+                .flow(.consent), .flow(.tagTidy)] + (SwitchGuide.flows(today: today) + HistoryGuide.flows).map { .flow($0) }
             + (routes + SwitchGuide.dayRoutes(today: today)).filter { if case .habit = $0 { false } else { true } }
                 .map { .route($0) }
         return candidates.first { wireRoute($0) == name }

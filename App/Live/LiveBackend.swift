@@ -131,6 +131,12 @@ struct LiveSource: JournalSource {
         mapped(store.records(collection, from: from)) { Self.snapshot($0) }
     }
 
+    func habitEntries(habitID: String, through: Store.Timestamp?, limit: Int) async -> Snapshot<Entry> {
+        // A failed read shows as nothing confirmed, never as an empty history.
+        Self.snapshot(await store.habitEntries(habitID: habitID, through: through, limit: limit))
+            ?? Snapshot(rows: [], fromCache: true)
+    }
+
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { mapped(store.dayNotes()) { Self.snapshot($0) } }
 
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? {

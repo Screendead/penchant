@@ -95,7 +95,9 @@ struct Flash: Equatable {
     /// The urge each live `urge.log` token made, so its Undo can drop the urge's "Still there?".
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]
     @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
-    @ObservationIgnored private var olderEntries: Task<[Entry], Never>?
+    @ObservationIgnored private var olderEntries: Task<WholeRead<Entry>, Never>?
+    /// False until the server has confirmed the live window's entries.
+    private(set) var windowConfirmed = false
     @ObservationIgnored private var wholeRecords: [StoreCollection: Task<[SealedRecord], Never>] = [:]
 
     /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
@@ -540,18 +542,31 @@ struct Flash: Equatable {
 
     /// Every entry from `journalFloor` on, oldest first, for Ask and charts past the window. What lies before the
     /// window is read once per open, never listened to, and held in memory only; the window stays live.
-    func allEntries() async -> [Entry] {
+    func allEntries() async -> [Entry] { await wholeEntries().rows }
+
+    /// `allEntries` and whether the server confirmed what lies before the window. An unconfirmed read is not kept,
+    /// so the next caller asks again.
+    func wholeEntries() async -> WholeRead<Entry> {
         let task = olderEntries ?? {
             let to = days.start(of: windowStart)
             let stream = source.entries(from: floor, to: to)
-            let read = Task { await Self.read(stream) }
+            let read = Task { await Self.readWhole(stream) }
             olderEntries = read
             return read
         }()
         let older = await task.value
+        if !older.confirmed, olderEntries == task { olderEntries = nil }
         let live = entries
         let ids = Set(live.map(\.id))
-        return older.filter { !ids.contains($0.id) } + live
+        return WholeRead(rows: older.rows.filter { !ids.contains($0.id) } + live, confirmed: older.confirmed && windowConfirmed)
+    }
+
+    /// Whether `day` lies inside the live window.
+    func windowHolds(_ day: DayKey) -> Bool { day >= windowStart }
+
+    /// One page of a habit's entries, newest first, at or before `through`.
+    func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry> {
+        await source.habitEntries(habitID: habitID, through: through, limit: limit)
     }
 
     /// Entries from `day` on, oldest first: the window when it reaches back that far, else the whole-journal read.
@@ -583,10 +598,14 @@ struct Flash: Equatable {
 
     /// The first rows the server confirms; offline, the cache's after `wholeReadPatience`. The listener ends here.
     private static func read<T: Sendable>(_ stream: AsyncStream<Snapshot<T>>) async -> [T] {
+        await readWhole(stream).rows
+    }
+
+    private static func readWhole<T: Sendable>(_ stream: AsyncStream<Snapshot<T>>) async -> WholeRead<T> {
         let latest = LatestRows<T>()
         let reader = Task {
             for await snapshot in stream {
-                await latest.set(snapshot.rows)
+                await latest.set(snapshot.rows, confirmed: !snapshot.fromCache)
                 if !snapshot.fromCache { return }
             }
         }
@@ -598,12 +617,13 @@ struct Flash: Equatable {
             group.cancelAll()
         }
         reader.cancel()
-        return await latest.rows
+        return WholeRead(rows: await latest.rows, confirmed: await latest.confirmed)
     }
 
     private func widen() {
         guard day < windowStart else { return }
         windowStart = day.adding(days: -Self.windowDays)
+        windowConfirmed = false
         listen()
     }
 
@@ -615,6 +635,7 @@ struct Flash: Equatable {
                 guard let self, !Task.isCancelled else { return }
                 self.entries = snapshot.rows
                 self.pending = snapshot.pending
+                self.windowConfirmed = !snapshot.fromCache
                 self.entriesLoaded = true
                 self.settle()
             }
@@ -683,5 +704,15 @@ private struct NeedStateFile: Codable {
 
 private actor LatestRows<T: Sendable> {
     private(set) var rows: [T] = []
-    func set(_ next: [T]) { rows = next }
+    private(set) var confirmed = false
+    func set(_ next: [T], confirmed: Bool) {
+        rows = next
+        self.confirmed = confirmed
+    }
+}
+
+/// A read of everything before the window, and whether the server confirmed it.
+struct WholeRead<T: Sendable>: Sendable {
+    var rows: [T]
+    var confirmed: Bool
 }

@@ -66,6 +66,7 @@ struct Shell: View {
                 switch navigator.place {
                 case .coach: ConversationScreen()
                 case .today: TodayScreen()
+                case .history: TrendsScreen()
                 case .training: TrainingScreen()
                 case .food: FoodScreen()
                 }
@@ -138,7 +139,7 @@ extension View {
     }
 }
 
-/// The bar: Coach, Today, Training and Food for people who chose them, and the Log button. History joins at M5.
+/// The bar: Coach, Today, History, Training and Food for people who chose them, and the Log button.
 struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
@@ -147,14 +148,15 @@ struct AppBar: View {
 
     var body: some View {
         let crowded = journal.chosen.count > 0
-        return HStack(spacing: crowded ? Space.s : Space.l) {
+        return HStack(spacing: journal.chosen.count > 1 ? Space.xs : crowded ? Space.s : Space.l) {
             place("Coach", .coach, index: 0) { navigator.show(.coach) }
             place("Today", .today, index: 1) { app.home() }
-            if journal.chosen.contains(.training) { place("Training", .training, index: 2) { navigator.show(.training) } }
+            place("History", .history, index: 2) { navigator.show(.history) }
+            if journal.chosen.contains(.training) { place("Training", .training, index: 3) { navigator.show(.training) } }
             if journal.chosen.contains(.food) {
-                place("Food", .food, index: journal.chosen.contains(.training) ? 3 : 2) { navigator.show(.food) }
+                place("Food", .food, index: journal.chosen.contains(.training) ? 4 : 3) { navigator.show(.food) }
             }
-            Spacer()
+            Spacer(minLength: 0)
             LogButton { navigator.start(.log(day: journal.day)) }
         }
         .padding(.horizontal, Space.xl)
@@ -163,8 +165,9 @@ struct AppBar: View {
         .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
         .skinned(.bar)
-        // Three or four names do not fit at the accessibility sizes; like the system's tab bar, the bar stops growing.
-        .dynamicTypeSize(...(crowded ? DynamicTypeSize.xxLarge : DynamicTypeSize.accessibility5))
+        // Three names fit to the first accessibility size and four or five only to the largest ordinary one; like
+        // the system's tab bar, the bar stops growing there.
+        .dynamicTypeSize(...(crowded ? DynamicTypeSize.xxLarge : DynamicTypeSize.accessibility1))
     }
 
     private func place(_ name: String, _ place: Place, index: Int, action: @escaping () -> Void) -> some View {
@@ -241,6 +244,15 @@ extension Route {
         case .foodDay(let day): FoodDayScreen(day: day)
         case .foods: FoodsScreen()
         case .nutritionGoals: NutritionGoalsScreen()
+        case .trendsViews: TrendsViewsScreen()
+        case .trendsCompare: TrendsCompareScreen()
+        case .trendsWhen: TrendsWhenScreen()
+        case .trendsTriggers: TrendsTriggersScreen()
+        case .historyDay(let day, let habitID): HistoryDayScreen(day: day, habitID: habitID)
+        case .habitEntries(let id): HabitEntriesScreen(habitID: id)
+        case .journal: JournalScreen()
+        case .moodHistory: MoodHistoryScreen()
+        case .stillInYou: StillInYouScreen()
         }
     }
 }
@@ -282,6 +294,7 @@ extension FlowRoute {
         case .plannedSession(let ref): PlannedSessionFlow(ref: ref)
         case .addSession: AddSessionFlow()
         case .planProposal(let id): PlanProposalFlow(id: id)
+        case .report(let habitID): ReportFlow(habitID: habitID)
         }
     }
 }
