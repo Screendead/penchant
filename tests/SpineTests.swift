@@ -45,6 +45,23 @@ import XCTest
         XCTAssertNil(after.first { $0.id == moodID })
     }
 
+    /// The gaps page and `day.markClean` must read "yesterday" the same way: an entry at 02:00 belongs to the
+    /// evening before, so it leaves yesterday a gap and must not make "Nothing to add" a refusal.
+    func testNothingToAddSavesYesterdayWithAnEntryBeforeFive() async throws {
+        let journal = await PreviewJournal.model(.needsDue)
+        let yesterday = journal.days.lateDay(of: journal.clock()).adding(days: -1)
+        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
+        let early = journal.days.start(of: yesterday).addingTimeInterval(2 * 3600)
+        let logged = await journal.run(EntryLog.self, .init(habitId: coffee.id, quantity: 1, at: early))
+        XCTAssertEqual(logged?.outcome, .applied)
+
+        let gaps = try XCTUnwrap(journal.needs.needs.first { $0.kind == .yesterdaysGaps })
+        XCTAssertTrue(gaps.subjects.contains(coffee.id))
+        let clean = await journal.run(DayMarkClean.self, .init(day: yesterday.text, habitIds: gaps.subjects))
+        XCTAssertEqual(clean?.outcome, .applied)
+        XCTAssertNil(journal.needs.needs.first { $0.kind == .yesterdaysGaps })
+    }
+
     func testHomeReturnsTheDayToToday() async {
         let journal = await PreviewJournal.model()
         let app = AppModel(preview: .ready, journal: journal)
