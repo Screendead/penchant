@@ -153,7 +153,8 @@ struct LetterFlow: View {
         guard gate == .open else { return }
         step = .working
         let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
-        let part = AttachedPart(.habits, .object(Dictionary(payload.json.entries.map { ($0.key, $0.value.wire) }, uniquingKeysWith: { a, _ in a })), count: LetterWords.sends(payload))
+        let value: WireValue = JSONValue.object(payload.json).wire
+        let part = AttachedPart(.habits, value, count: LetterWords.sends(payload))
         guard let outcome = await turn.run(coach: coach, context: context, parts: ["letter": part]) else {
             step = .confirm
             return
