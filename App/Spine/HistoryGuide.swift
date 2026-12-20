@@ -14,7 +14,7 @@ enum HistoryGuide {
             GuideEntry(
                 title: "History",
                 asks: ["history", "trends", "my trends", "charts", "a chart", "graphs", "my average", "how much have i had"],
-                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, the Journal, Mood and a report.",
+                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, Patterns, the Journal, Mood, Look back and a report.",
                 target: .place(.history))
         ]
     }
