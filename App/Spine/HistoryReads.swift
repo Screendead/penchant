@@ -200,15 +200,24 @@ extension JournalModel {
         var locked = 0
         for entry in await allEntries() {
             if entry.locked { locked += 1 }
-            guard let note = entry.content.note, !note.isEmpty else { continue }
             let at = entry.createdAt.date
-            items.append(
-                JournalItem(id: entry.id, kind: .entryNote, recordID: entry.id, day: days.day(containing: at), at: at, text: note, habitID: entry.viceID))
+            let day = days.day(containing: at)
+            if let note = entry.content.note, !note.isEmpty {
+                items.append(
+                    JournalItem(id: entry.id, kind: .entryNote, recordID: entry.id, day: day, at: at, text: note, habitID: entry.viceID))
+            }
+            if let answer = entry.content.followUp?.answer, !answer.isEmpty {
+                items.append(
+                    JournalItem(
+                        id: entry.id + ".followUp", kind: .followUp, recordID: entry.id, day: day, at: at, text: answer,
+                        habitID: entry.viceID))
+            }
         }
         for note in dayNotes {
             guard let day = DayKey(parsing: note.day) else { continue }
             if note.locked { locked += 1 }
-            let at = note.createdAt.date
+            // A day note is about its day, not when it was written: the frozen app times it at the day's midnight.
+            let at = days.start(of: day)
             if !note.text.isEmpty {
                 items.append(JournalItem(id: note.id, kind: .dayNote, recordID: note.id, day: day, at: at, text: note.text))
             }
