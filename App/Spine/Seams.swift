@@ -214,6 +214,10 @@ struct Services: Sendable {
     var workouts: any WorkoutRunning = PreviewWorkouts()
     var watchWorkouts: any WatchWorkoutLinking = PreviewWatchWorkouts()
     var screenTime: any ScreenTimeWatching = PreviewScreenTime()
+    var deviceOwner: any DeviceOwnerAuthing = PreviewDeviceOwnerAuth()
+    var diagnostics: any DiagnosticsLogging = PreviewDiagnostics()
+    /// App lock's switch on this phone. The default keeps it in memory, off.
+    var appLockStore: any AppLockStoring = MemoryAppLockStore()
 
     static let preview = Services(
         notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())
@@ -224,7 +228,7 @@ extension View {
         environment(\.notifier, s.notifier).environment(\.dictation, s.dictation).environment(\.labelReader, s.labelReader)
             .environment(\.health, s.health).environment(\.watchLink, s.watch)
             .environment(\.workouts, s.workouts).environment(\.watchWorkouts, s.watchWorkouts)
-            .environment(\.screenTime, s.screenTime)
+            .environment(\.screenTime, s.screenTime).environment(\.diagnostics, s.diagnostics)
     }
 }
 

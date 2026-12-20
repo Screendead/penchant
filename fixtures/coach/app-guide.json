@@ -106,9 +106,11 @@
         "units",
         "pounds",
         "kilograms",
-        "account"
+        "account",
+        "my account",
+        "my email"
       ],
-      "body" : "Your units and your account.",
+      "body" : "Your email, units, App lock, Sign out and Delete account.",
       "route" : "settings.you",
       "title" : "You"
     },
@@ -134,21 +136,20 @@
     },
     {
       "asks" : [
+        "your data",
         "data",
-        "backup",
-        "export",
-        "delete my data"
+        "recovery key"
       ],
-      "body" : "Backup, export and deleting your journal.",
+      "body" : "Your recovery key, Save a backup, Restore from a backup and Export my data.",
       "route" : "settings.data",
-      "title" : "Data"
+      "title" : "Your data"
     },
     {
       "asks" : [
         "about",
         "version"
       ],
-      "body" : "The version and build.",
+      "body" : "The version and build, Licences and Diagnostics.",
       "route" : "settings.about",
       "title" : "About"
     },
@@ -405,6 +406,41 @@
       "body" : "Food, then Food settings, then Children: each child's allergies, milk-ladder step, snacks and dislikes. Allergies and the ladder step are set there by you and nowhere else.",
       "route" : "children",
       "title" : "Children"
+    },
+    {
+      "asks" : [
+        "app lock",
+        "face id",
+        "passcode",
+        "lock the app",
+        "lock penchant"
+      ],
+      "body" : "Settings, then You, then App lock. It asks for Face ID or your passcode when Penchant opens. Widgets, your Watch and Siri still show and log your tallies. Only you can turn it on or off.",
+      "route" : "settings.appLock",
+      "title" : "App lock"
+    },
+    {
+      "asks" : [
+        "licences",
+        "licenses",
+        "open source",
+        "fonts"
+      ],
+      "body" : "Settings, then About, then Licences.",
+      "route" : "settings.licences",
+      "title" : "Licences"
+    },
+    {
+      "asks" : [
+        "diagnostics",
+        "debug bundle",
+        "send a debug bundle",
+        "what happened recently",
+        "report a bug"
+      ],
+      "body" : "Settings, then About, then Diagnostics: what happened recently, and Send a debug bundle. A bundle leaves the phone only when you share it.",
+      "route" : "settings.diagnostics",
+      "title" : "Diagnostics"
     },
     {
       "asks" : [
@@ -668,6 +704,52 @@
       "body" : "Scan the code on the other phone, or type it.",
       "route" : "household.join",
       "title" : "Join a household"
+    },
+    {
+      "asks" : [
+        "export",
+        "export my data",
+        "download my data",
+        "csv",
+        "spreadsheet",
+        "get my data out"
+      ],
+      "body" : "History, then Export my data, or Settings, then Your data. Your entries as CSV and JSON files, read from the server, so it needs a connection.",
+      "route" : "export",
+      "title" : "Export my data"
+    },
+    {
+      "asks" : [
+        "delete my account",
+        "delete account",
+        "close my account",
+        "delete my data",
+        "erase my data"
+      ],
+      "body" : "Settings, then You, then Delete account. It offers an export first and asks you to prove it's you. It can't be undone.",
+      "route" : "settings.you",
+      "title" : "Delete your account"
+    },
+    {
+      "asks" : [
+        "change my email",
+        "change email",
+        "new email",
+        "email"
+      ],
+      "body" : "Settings, then You, then Email. A link goes to the new address; your email changes when you open it.",
+      "route" : "settings.you",
+      "title" : "Change your email"
+    },
+    {
+      "asks" : [
+        "sign out",
+        "log out",
+        "signing out"
+      ],
+      "body" : "Settings, then You, then Sign out. Entries that haven't been sent are sent first.",
+      "route" : "settings.you",
+      "title" : "Sign out"
     },
     {
       "asks" : [

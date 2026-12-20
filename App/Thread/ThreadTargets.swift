@@ -73,6 +73,9 @@ extension ThreadCoding {
         case .householdShare: ("householdShare", nil, nil)
         case .children: ("children", nil, nil)
         case .child(let id): ("child", id, nil)
+        case .settingsAppLock: ("settingsAppLock", nil, nil)
+        case .settingsLicences: ("settingsLicences", nil, nil)
+        case .settingsDiagnostics: ("settingsDiagnostics", nil, nil)
         }
     }
 
@@ -122,6 +125,9 @@ extension ThreadCoding {
         case "householdShare": return .householdShare
         case "children": return .children
         case "child": return id.map { .child(id: $0) }
+        case "settingsAppLock": return .settingsAppLock
+        case "settingsLicences": return .settingsLicences
+        case "settingsDiagnostics": return .settingsDiagnostics
         default: return nil
         }
     }
@@ -174,6 +180,9 @@ extension ThreadCoding {
         case .householdLeave: ("householdLeave", nil, nil)
         case .childEdit(let id, _): ("childEdit", id, nil)
         case .ladderStep(let id): ("ladderStep", id, nil)
+        case .export: ("export", nil, nil)
+        // A stored block never reopens a security flow: the person goes there by the row.
+        case .deleteAccount, .changeEmail, .debugBundle: nil
         }
     }
 
@@ -205,6 +214,7 @@ extension ThreadCoding {
         case "mealEdit": return id.map { .mealEdit(id: $0) }
         case "foodEdit": return .foodEdit(id: id)
         case "foodAnswers": return .foodAnswers
+        case "export": return .export
         case "trainingSetup": return .trainingSetup
         case "startWeek": return .startWeek
         case "sessionPreview": return id.map { .sessionPreview(ref: $0) }

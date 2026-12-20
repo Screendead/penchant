@@ -21,20 +21,24 @@ struct RootView: View {
             case .secondAccount: SecondAccountScreen()
             case .firstRun:
                 if let journal = app.journal { FirstRunFlow().undoHost().session(app, journal) }
+            case .erasing: ErasingScreen()
             case .ready:
                 if let journal = app.journal { Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal) }
             }
         }
         .changes(on: app.phase)
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            app.appLock.scene(active: phase == .active)
             if phase == .active { app.foregrounded() }
         }
         .modifier(MomentHost())
+        // Above every phase and, in the cover below, every flow: a locked journal is never drawn.
+        .appLockCover(app.appLock)
         .themed(following: app.settings)
         // Here, not in the shell, so first run can open a flow too.
         .fullScreenCover(item: $navigator.flow) { flow in
             if let journal = app.journal {
-                flow.page.undoHost().session(app, journal).themed(following: app.settings)
+                flow.page.undoHost().session(app, journal).appLockCover(app.appLock).themed(following: app.settings)
             }
         }
     }
@@ -297,6 +301,9 @@ extension Route {
         case .householdShare: HouseholdShareScreen()
         case .children: ChildrenScreen()
         case .child(let id): ChildScreen(childID: id)
+        case .settingsAppLock: AppLockScreen()
+        case .settingsLicences: LicencesScreen()
+        case .settingsDiagnostics: DiagnosticsScreen()
         }
     }
 }
@@ -350,6 +357,10 @@ extension FlowRoute {
         case .householdLeave: HouseholdLeaveFlow()
         case .childEdit(let id, let at): ChildEditFlow(childID: id, step: at)
         case .ladderStep(let childID): LadderStepFlow(childID: childID)
+        case .export: ExportFlow()
+        case .deleteAccount: DeleteAccountFlow()
+        case .changeEmail: ChangeEmailFlow()
+        case .debugBundle: DebugBundleFlow()
         }
     }
 }

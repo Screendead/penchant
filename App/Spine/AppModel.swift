@@ -33,6 +33,9 @@ enum TrackArea: String, CaseIterable, Sendable {
         case secondAccount
         case firstRun
         case ready
+        /// Delete account is running, or began on an earlier launch and has not finished. Nothing else is shown,
+        /// so a half-erased journal never opens.
+        case erasing
     }
 
     private(set) var phase: Phase = .starting
@@ -50,6 +53,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private var midnights: Task<Void, Never>?
     let navigator = Navigator()
     let services: Services
+    /// Above the root from the first frame.
+    let appLock: AppLockModel
 
     @ObservationIgnored private let backend: any Backend
     @ObservationIgnored private let clock: @Sendable () -> Date
@@ -57,6 +62,10 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var source: (any JournalSource)?
     @ObservationIgnored private var record: KeyRecord?
+    @ObservationIgnored private var eraseCode: String?
+    /// Held while an erase runs, since the person becomes nil at its account step and the run still has the phone
+    /// to clear.
+    @ObservationIgnored private var erasingUID: String?
     @ObservationIgnored private var peopleTask: Task<Void, Never>?
     @ObservationIgnored private var keyTask: Task<Void, Never>?
 
@@ -66,6 +75,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     ) {
         self.backend = backend
         self.services = services
+        appLock = AppLockModel(store: services.appLockStore, auth: services.deviceOwner, clock: clock)
         self.clock = clock
         self.timeZone = timeZone
         self.defaults = defaults
@@ -92,6 +102,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     func start() {
         guard peopleTask == nil else { return }
+        services.diagnostics.start()
         peopleTask = Task { [weak self, backend] in
             for await person in backend.people() { self?.changed(to: person) }
         }
@@ -118,6 +129,58 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// Signs out. `.unsynced` means changes would be lost: ask, then call again with `discardUnsynced`.
     func signOut(discardUnsynced: Bool = false) async -> SignOutFailure? {
         await backend.signOut(source, discardUnsynced: discardUnsynced)
+    }
+
+    // MARK: The account
+
+    /// The account page's calls; nil in a build that cannot change the account.
+    var account: (any AccountBackend)? { backend.account }
+
+    /// Export my data for the open journal; nil where it cannot be made.
+    var exports: (any ExportSource)? { source?.exports }
+
+    /// Identity is proved and the person confirmed: from here the window shows only the erase. `appleCode` is held
+    /// in memory for the one run that uses it.
+    func beginErase(appleCode: String?) {
+        eraseCode = appleCode
+        erasingUID = person?.uid
+        navigator.home()
+        // Nothing may write once the sweep starts: a document landing after its collection was swept would outlive
+        // its owner.
+        midnights?.cancel()
+        midnights = nil
+        surfaces?.stop()
+        surfaces = nil
+        phase = .erasing
+    }
+
+    /// A proof given again for an erase that stopped at the account: its code is revoked on the next run.
+    func proveForErase(appleCode: String?) { eraseCode = appleCode }
+
+    /// Runs or resumes the erase. When it finishes the account is gone and the session ends by itself.
+    func runErase() -> AsyncStream<EraseEvent> {
+        guard let uid = erasingUID ?? person?.uid, let account = backend.account else { return AsyncStream { $0.finish() } }
+        defer { eraseCode = nil }
+        return account.erase(source, uid: uid, appleCode: eraseCode)
+    }
+
+    /// The run answered `.finished`: the account and this phone's copy are gone.
+    func eraseFinished() {
+        erasingUID = nil
+        if person == nil { phase = .signedOut }
+    }
+
+    /// The erase stopped before anything was removed: back to the journal.
+    func abandonErase() {
+        guard phase == .erasing, let journal, backend.account?.pendingErase() == nil else { return }
+        erasingUID = nil
+        if let settings, let conversation {
+            let feed = SurfaceFeed(journal: journal, settings: settings, watch: services.watch)
+            surfaces = feed
+            feed.start()
+            midnights = RecordKeeper.midnights(journal, conversation)
+        }
+        phase = .ready
     }
 
     // MARK: The journal key
@@ -251,7 +314,20 @@ enum TrackArea: String, CaseIterable, Sendable {
         person = next
         navigator.home()
         guard let next else {
+            // Sign-out and deletion both forget the event log.
+            let diagnostics = services.diagnostics
+            Task { await diagnostics.forget() }
+            // A running erase clears the phone itself and ends the phase with `eraseFinished`; only a launch that
+            // finds the account already gone finishes the wipe here.
+            if erasingUID != nil { return }
             phase = .signedOut
+            if let account = backend.account, account.pendingErase() != nil { Task { await account.finishWipe() } }
+            return
+        }
+        // Before the key is asked for: an erase that began must finish, and its journal must not open.
+        if backend.account?.pendingErase()?.uid == next.uid {
+            erasingUID = next.uid
+            phase = .erasing
             return
         }
         phase = .waitingForKey
@@ -281,7 +357,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The app came to the foreground: Health and the surfaces catch up with what changed while it was away.
     func foregrounded() {
-        guard let journal, journal.loaded else { return }
+        guard phase != .erasing, let journal, journal.loaded else { return }
         surfaces?.write()
         let health = services.health, files = journal.healthFiles
         Task { await health.refresh(files) }

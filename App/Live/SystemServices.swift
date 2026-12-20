@@ -9,7 +9,8 @@ extension Services {
             notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
             crash: CrashReports(), health: HealthSource(), watch: PhoneWatchLink(), coach: LiveCoachCalls.emulators(),
             reach: NetworkReach(), workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
-            screenTime: ScreenTimeSource())
+            screenTime: ScreenTimeSource(), deviceOwner: LiveDeviceOwnerAuth(), diagnostics: LiveDiagnostics(),
+            appLockStore: DefaultsAppLockStore(defaults: .standard))
     }
 }
 
