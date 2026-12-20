@@ -1,3 +1,5 @@
+import Engine
+import Foundation
 import Kit
 import SwiftUI
 
@@ -19,8 +21,59 @@ enum PhoneTierRenders {
             thread("phone-setting", "check in with me twice a day"),
             thread("phone-reminders", "turn off all reminders"),
             thread("phone-guide", "how do I add a habit?"),
+            patterns("phone-pattern-link", "does wine affect my sleep?"),
+            patterns("phone-pattern-link-found", "does wine affect my sleep?", found: true),
+            patterns("phone-pattern-leads", "what leads to vaping?"),
+            patterns("phone-pattern-leads-wine", "what leads to wine?", shares: true),
+            patterns("phone-pattern-changed", "what changed in October?"),
+            patterns("phone-pattern-changed-any", "did anything change?"),
         ]
     }
+
+    /// A pattern question answered from the seeded report; with `found`, the report holds a finding about Wine and
+    /// sleep, as it will once the model passes.
+    @MainActor static func patterns(_ name: String, _ said: String, found: Bool = false, shares: Bool = false) -> RenderCase {
+        RenderCase(
+            name, seed: .longHistory,
+            prepare: { journal in
+                let model = PatternsRenders.seeded(journal, found: found)
+                if shares, let report = model.report {
+                    let wine = PatternsRenders.wine(journal)
+                    model.report = describing(report, [
+                        (wine, "trigger:feeling.stressed", "Stressed comes with 41% of entries: 23 of 56 in the last 90 days."),
+                        (wine, "trigger:social.friends", "Friends comes with 29% of entries: 16 of 56 in the last 90 days."),
+                    ])
+                }
+                held[name] = model
+                journal.patterns = model
+                let context = PhoneTierContext(
+                    journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+                answers[name] = await PhoneTier().answer(said, spoken: false, context: context).blocks
+            }
+        ) { _ in
+            Thread(said: said, blocks: answers[name] ?? []) { EmptyView() }.environment(held[name] ?? PatternsModel())
+        }
+    }
+
+    /// The report with `descriptions` added as given. The engine makes descriptions only from a journal's entries, so
+    /// a render or test with made-up ones reads them back through the kept report's format.
+    static func describing(_ report: InsightsReport, _ descriptions: [(habitID: String, kind: String, text: String)])
+        -> InsightsReport
+    {
+        guard let data = KeptReport.encode(report),
+            var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return report }
+        var list = object["descriptions"] as? [[String: Any]] ?? []
+        for d in descriptions {
+            list.append(["habitID": d.habitID, "kind": d.kind, "sliceEntries": 10, "entries": 30, "text": d.text])
+        }
+        object["descriptions"] = list
+        guard let edited = try? JSONSerialization.data(withJSONObject: object) else { return report }
+        return KeptReport.decode(edited) ?? report
+    }
+
+    /// The patterns model each render reads, held here since the journal keeps it weakly.
+    @MainActor static var held: [String: PatternsModel] = [:]
 
     /// `picking`: the word and the name of the habit the person picks for it, already tapped.
     @MainActor static func review(_ name: String, _ said: String, picking: (String, String)? = nil) -> RenderCase {

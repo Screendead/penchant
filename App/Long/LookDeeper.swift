@@ -28,6 +28,12 @@ extension ConversationModel {
     /// Go on the look's offer. The reply replaces the offer: the reading, then its tables, or a failure in its words.
     func lookDeeper(question: String, messageID: String, offerID: String, context: PhoneTierContext) async {
         guard let coach, let turn = LookRuns.shared.start(offerID) else { return }
+        // The phone tier's offer is made before its message exists; the person's message is the one it answers.
+        var messageID = messageID
+        if messageID.isEmpty {
+            let offer = messages.first { m in m.blocks.contains { $0.id == offerID } }
+            messageID = offer?.answers ?? ""
+        }
         defer { LookRuns.shared.end(offerID) }
         let gate = await coach.gate(needs: [.habits])
         if let words = LongGate.words(gate) {

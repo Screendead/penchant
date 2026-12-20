@@ -12,9 +12,21 @@ enum LetterRenders {
             RenderCase("letter", seed: .longHistory) { journal in
                 LetterScreen(letterID: "sample").environment(withSample(journal))
             },
+            RenderCase("letter-left-out", seed: .longHistory) { journal in
+                LetterScreen(letterID: "sample", left: sampleLeft).environment(withSample(journal))
+            },
+            RenderCase("letter-failed", seed: .longHistory) { _ in
+                LetterFlow(span: .thisYear, step: .failed(LetterWords.failure(.other)), failedLines: LeftOut.lines(sampleFailed))
+            },
             RenderCase("letter-deleted") { _ in LetterScreen(letterID: "gone") },
         ] + LongRenders.cases
     }
+
+    static let sampleLeft = [LeftOut(kind: "section", reason: "number:212"), LeftOut(kind: "toTest", reason: "quote")]
+    static let sampleFailed = [
+        LeftOut(kind: "section", reason: "number:9"), LeftOut(kind: "section", reason: "number:14"),
+        LeftOut(kind: "section", reason: "term:willpower"),
+    ]
 
     /// A letter with made-up words, as the server's checked sections arrive.
     @MainActor static func withSample(_ journal: JournalModel) -> PatternsModel {

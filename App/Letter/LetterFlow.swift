@@ -6,6 +6,7 @@ import SwiftUI
 
 /// The letter's confirm (`coach-kit-and-actions.md` 6.4): the period, what would be sent, "See everything sent", and
 /// one primary, Send and write. Then the working page with Stop, then the saved letter. Nothing leaves before the tap.
+/// The letter is written by a `LetterRun`, so leaving the flow lets it carry on and land in the thread.
 struct LetterFlow: View {
     enum Step: Equatable { case confirm, everything, working, failed(String) }
 
@@ -17,19 +18,25 @@ struct LetterFlow: View {
     @State private var payload: LetterPayload?
     @State private var built: LetterSpan?
     @State private var gateWords: String?
-    @State private var turn = LongTurn(.letter)
+    @State private var run: LetterRun?
+    /// What the checks left out of a letter that failed them.
+    @State private var failedLines: [String] = []
+    /// Drawn on the working page of a render, which has no run.
+    @State private var idle = LongTurn(.letter)
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
     @Environment(CoachCenter.self) private var coach
     @Environment(SettingsModel.self) private var settings
+    @Environment(ConversationModel.self) private var conversation
 
     init(span: LetterSpan?) { self.init(span: span, step: .confirm) }
 
-    init(span: LetterSpan?, step: Step, budget: Int = LetterPayload.budget) {
+    init(span: LetterSpan?, step: Step, budget: Int = LetterPayload.budget, failedLines: [String] = []) {
         asked = span
         self.budget = budget
         _step = State(initialValue: step)
+        _failedLines = State(initialValue: failedLines)
     }
 
     private var span: LetterSpan { chosen ?? asked ?? LetterSpan.usual(journal.today) }
@@ -44,7 +51,18 @@ struct LetterFlow: View {
             }
         }
         .task(id: span) { await build() }
+        .onAppear { follow() }
+        .onDisappear { run?.watched = false }
+        .onChange(of: run?.end) { _, end in shown(end) }
+        .onChange(of: run?.turn.running) { _, running in
+            if running == false, run?.end == nil {
+                run = nil
+                if step == .working { step = .confirm }
+            }
+        }
     }
+
+    private var running: Bool { run?.turn.running ?? false }
 
     // MARK: Confirm
 
@@ -54,7 +72,7 @@ struct LetterFlow: View {
         return FlowPage(
             "A letter about", eyebrow: "\(journal.dayWords(range.lowerBound)) to today",
             leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Send and write", enabled: ready && !turn.running) { Task { await send() } }
+            primary: FlowAction("Send and write", enabled: ready && !running) { Task { await send() } }
         ) {
             VStack(alignment: .leading, spacing: Space.xl) {
                 VStack(spacing: ChoiceRow.gap) {
@@ -120,17 +138,22 @@ struct LetterFlow: View {
 
     private var working: some View {
         FlowPage(
-            "Writing your letter", eyebrow: payload.map { "\(journal.dayWords($0.from)) to today" },
-            secondary: FlowAction("Stop") { turn.stop() }
+            "Writing your letter", eyebrow: (run?.from ?? payload?.from).map { "\(journal.dayWords($0)) to today" },
+            secondary: FlowAction("Stop") { run?.turn.stop() }
         ) {
-            LongWorking(turn: turn)
+            LongWorking(turn: run?.turn ?? idle)
         }
     }
 
     private func failed(_ words: String) -> some View {
         FlowPage(
             words, leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Try again") { step = .confirm })
+            primary: FlowAction("Try again") { step = .confirm }
+        ) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                ForEach(failedLines, id: \.self) { Text($0).type(TypeScale.bodyL) }
+            }
+        }
     }
 
     // MARK: Work
@@ -151,28 +174,40 @@ struct LetterFlow: View {
         let gate = await coach.gate(needs: needs)
         gateWords = LongGate.words(gate)
         guard gate == .open else { return }
-        step = .working
         let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
         let value: WireValue = JSONValue.object(payload.json).wire
         let part = AttachedPart(.habits, value, count: LetterWords.sends(payload))
-        guard let outcome = await turn.run(coach: coach, context: context, parts: ["letter": part]) else {
-            step = .confirm
-            return
-        }
-        guard outcome.reason == .ok, let reply = LetterReply(outcome.reply) else {
-            step = .failed(LetterWords.failure(outcome.reason))
-            return
-        }
-        let letter = SavedLetter(
-            id: UUID().uuidString, writtenAtMs: Self.ms(journal.clock()), fromMs: Self.ms(journal.days.start(of: payload.from)),
-            toMs: Self.ms(journal.days.start(of: payload.to)), shortened: payload.shortened, counts: payload.counts,
-            sections: reply.sections, toTest: reply.toTest, withheld: Int64(reply.withheld.count))
-        patterns.saveLetter(letter, journal: journal)
-        navigator.endFlow()
-        navigator.open(.letter(id: letter.id))
+        run =
+            LetterRun.start(
+                payload: payload, part: part, coach: coach, context: context, patterns: patterns, conversation: conversation)
+            ?? LetterRun.of(journal.uid)
+        run?.watched = true
+        step = .working
     }
 
-    private static func ms(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
+    /// Picks up a letter this account started before the flow last closed: still writing, or ended unseen.
+    private func follow() {
+        guard let held = LetterRun.of(journal.uid) else { return }
+        run = held
+        held.watched = true
+        if held.turn.running { step = .working }
+        shown(held.end)
+    }
+
+    private func shown(_ end: LetterRun.End?) {
+        switch end {
+        case nil: return
+        case .saved(let id):
+            run?.dismiss()
+            navigator.endFlow()
+            navigator.open(.letter(id: id))
+        case .failed(let words, let left):
+            run?.dismiss()
+            run = nil
+            failedLines = LeftOut.lines(left)
+            step = .failed(words)
+        }
+    }
 }
 
 /// A long turn's working lines: what it is doing, the seconds since it started, in the thread's working style.
@@ -199,7 +234,10 @@ struct LongWorking: View {
 /// One saved letter: its period, its sections, what it rested on, and Share, Print, Copy and Delete.
 struct LetterScreen: View {
     let letterID: String
+    /// Renders only: what the checks left out, in place of the kept file.
+    var left: [LeftOut]? = nil
     @State private var deleting = false
+    @State private var kept: [LeftOut] = []
     @Environment(Navigator.self) private var navigator
     @Environment(PatternsModel.self) private var patterns
     @Environment(JournalModel.self) private var journal
@@ -212,6 +250,7 @@ struct LetterScreen: View {
                 Text("Letter deleted").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             }
         }
+        .task(id: letterID) { kept = LettersLeftFile.read(journal)[letterID] ?? [] }
     }
 
     private func content(_ letter: SavedLetter) -> some View {
@@ -237,7 +276,7 @@ struct LetterScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: Space.xxs) {
-                    ForEach(LetterWords.receipt(letter, journal: journal), id: \.self) { Text($0).type(TypeScale.body, .muted) }
+                    ForEach(LetterWords.receipt(letter, left: left ?? kept, journal: journal), id: \.self) { Text($0).type(TypeScale.body, .muted) }
                 }
             }
             .padding(.top, Space.xl)
