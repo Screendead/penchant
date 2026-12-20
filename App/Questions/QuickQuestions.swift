@@ -50,7 +50,7 @@ import SwiftUI
     }
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
-        await stamped(blocks(outcome.reply, context: context), context: context)
+        await stamped(blocks(outcome.reply, ask: ask, context: context), context: context)
     }
 
     /// Each chart with the figures it showed when the reply was made, read as the card reads them.
@@ -67,7 +67,7 @@ import SwiftUI
     }
 
     /// The reply drawn from the rows this turn's queries kept; they are dropped once drawn.
-    func blocks(_ reply: Reply?, context: PhoneTierContext) -> [CoachBlock] {
+    func blocks(_ reply: Reply?, ask: CoachAsk? = nil, context: PhoneTierContext) -> [CoachBlock] {
         let session = AskSession.shared
         defer { session.clear() }
         guard let reply else { return [] }
@@ -110,8 +110,8 @@ import SwiftUI
                 if !block.alt.isEmpty { blocks.append(CoachBlock(.text(block.alt), id: block.id)) }
             }
         }
-        if reply.actions.contains(where: { $0.tool == "escalate" }) {
-            blocks.append(CoachBlock(.notice("That needs a longer look, which this version can't do yet.")))
+        if reply.actions.contains(where: { $0.tool == "escalate" }), let ask {
+            blocks.append(CoachBlock(.pattern(.lookOffer(question: ask.text, messageID: ask.messageID ?? ""))))
         }
         let prose = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prose.isEmpty else { return blocks }

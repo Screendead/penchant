@@ -121,6 +121,8 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case progress
         /// A medal this phone stored, with its detail (a personal best's lift); opens Progress.
         case medal(id: String, detail: String?)
+        /// M6's blocks: a finding or reading, a description, a letter, a week or year card.
+        case pattern(PatternBlock)
     }
 
     let id: String
