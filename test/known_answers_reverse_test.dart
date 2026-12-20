@@ -25,10 +25,13 @@ import 'package:tracker/household/household_lifecycle.dart'
 import 'known_answers_body_load_test.dart' as body_load;
 import 'known_answers_body_test.dart' as body;
 import 'known_answers_figures_test.dart' as figures;
+import 'known_answers_household_test.dart' as household;
+import 'known_answers_kitchen_take_test.dart' as kitchen_take;
 import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
 import 'known_answers_search_test.dart' as search;
 import 'known_answers_session_test.dart' as session;
+import 'known_answers_shopping_test.dart' as shopping;
 import 'known_answers_test.dart' as generator;
 import 'known_answers_training_test.dart' as training;
 import 'known_answers_wire_test.dart' as wire;
@@ -75,6 +78,15 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
         e.key: () async => e.value(),
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in body.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in kitchen_take.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in shopping.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in household.sets.entries)
         e.key: () async => e.value(),
     };
 
