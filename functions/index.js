@@ -22,6 +22,7 @@ const letter = require('./letter.js');
 const analyst = require('./analyst.js');
 const coachTalk = require('./coach_talk.js');
 const coachTurn = require('./coach_turn/turn.js');
+const coachLong = require('./coach_turn/long.js');
 const { eraseAllowance } = require('./coach_turn/erase.js');
 
 initializeApp();
@@ -571,6 +572,20 @@ exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: '512MiB' 
     requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
     unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
     log: (fields) => logger.info('coachTurn', fields),
+  });
+});
+
+// The Swift app's long abilities, the deeper look, the letter and the week's read: coachTurn's gates, allowance and
+// log (coach_turn/long.js). The turn ends itself at 330 s, inside the SDK's 340 s and the callable's 360 s.
+const COACH_LONG_SDK_TIMEOUT_MS = 340000;
+exports.coachLong = onCall({ ...CALLABLE, timeoutSeconds: 360, memory: '1GiB' }, async (request, response) => {
+  const client = anthropicClient(COACH_LONG_SDK_TIMEOUT_MS);
+  return coachLong.coachLong(request, response, {
+    db: getFirestore(),
+    client: client && UAT_KEY ? uat.metered(client, 'coachLong', uatMeter) : client,
+    requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+    unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
+    log: (fields) => logger.info('coachLong', fields),
   });
 });
 
