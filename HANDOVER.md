@@ -176,12 +176,18 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     false finds (#787's report; the floor and the false sign line both refuse). Built to the do-nothing side of the
     five patterns calls. The plan disagrees on Call it's Need (insights-and-models 8 says a walk-through page;
     today-and-needs and the Day 100 fixture say it opens from the strip's weekly card): built as the fixture says.
-    In progress: coach tools on master for `marker.add`, `marker.remove`, `callIt.guess` and the four pattern
-    blocks; the phone tier's pattern answers and a letter's withheld passages; the report reading Health, moods,
-    meals, weights and clean days, "new" until seen, and the remaining description kinds. Left: the weekly read's
-    stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters, Call it); the calibration
-    workflow needs a copy on master before its schedule fires (it will run red until the model passes); making the
-    model pass its gate (research).
+    Then: coach tools on master for `mark_date`, `unmark_date`, `call_it` and the pattern blocks #795 (deployed); the
+    phone tier's pattern answers, a letter's left-out lines and the letter running in the background #796; the
+    report reading the whole journal, "new" until seen and the remaining description kinds #797; sealed device
+    files opened only by name, shut on close, sign-out and erase #798; the phone's coach wire for patterns #799 (with
+    #801, which fixed the two together); the moment block on the server #800 (deployed; offered only once the phone
+    sends `parts.moments`, which it does not yet); removing a marked date waits for a tap on Patterns and in Coach,
+    with a general confirm card for catalogue actions #802, master's schema copies #804; the store emulator suite's
+    flakes (cold Simulator boot starving short waits; the job now boots it first and every suite warms a transaction)
+    #803. Left: the phone sending `parts.moments`; the Habits consent row naming marked dates, letters and
+    descriptions; the weekly read's stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters,
+    Call it); the calibration workflow needs a copy on master before its schedule fires (it will run red until the
+    model passes); making the model pass its gate (research).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
