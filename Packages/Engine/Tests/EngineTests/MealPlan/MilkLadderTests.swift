@@ -44,6 +44,10 @@ import Testing
                 continue
             }
             ran += 1
+            if c["kind"]?.string == "reader" {
+                #expect(Dependent.read(c["child"]!) == nil, "\(name)")
+                continue
+            }
             let kids = Self.children(c)
             let gate = Self.gate(c)
             if let acting = c["acting"]?.array {
@@ -80,7 +84,7 @@ import Testing
                 Issue.record("unknown kind in \(name)")
             }
         }
-        #expect(ran == 30)
+        #expect(ran == 29)
         #expect(skipped == 5, "server-only and action cases run elsewhere")
     }
 
@@ -161,7 +165,7 @@ import Testing
             if rng.next(4) == 0 { o["bakedMilk"] = .bool(rng.next(2) == 0) }
             let mayContain = ["avoid", "allow", "ask", nil][rng.next(4)]
             if let mayContain { o["mayContain"] = .string(mayContain) }
-            let child = Dependent.read(.object(o))!
+            guard let child = Dependent.read(.object(o)) else { continue }
             let gate: LadderGate = rng.next(3) == 0 ? .closed : .open
             let food = LadderFood(milkForm: forms[rng.next(forms.count)], confirmed: rng.next(5) > 0, mayContainMilk: rng.next(6) == 0)
             guard MilkLadder.ladderAllows(child, food, table: Self.table, gate: gate), ChildFood.allergicToMilk(child) else { continue }

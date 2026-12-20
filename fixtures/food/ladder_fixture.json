@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "about": "The milk ladder's cases (docs/rebuild/plan/food-and-household.md 11a), run by the Swift tests (Packages/Engine MilkLadderTests, Packages/Store ChildActionTests) and by npm --prefix functions test. table is a made-up chart, never shipped. kind food: ladderAllows over every child for one food; dish: the dish's form from its ingredients, then ladderAllows; lower: the meals that need a swap after the step is lowered to `to`; raise: child.setLadder without or with the confirm; side server: only the server runs it. ladder.chart is {id, version}; ladder.confirmedAt is a yyyy-MM-dd. acting is each child's acting step.",
+  "about": "The milk ladder's cases (docs/rebuild/plan/food-and-household.md 11a), run by the Swift tests (Packages/Engine MilkLadderTests, Packages/Store ChildActionTests) and by npm --prefix functions test. table is a made-up chart, never shipped. kind food: ladderAllows over every child for one food; dish: the dish's form from its ingredients, then ladderAllows; lower: the meals that need a swap after the step is lowered to `to`; reader: whether the child's document reads at all (a ladder out of bounds refuses the whole child, as the frozen app's reader does); raise: child.setLadder without or with the confirm; side server: only the server runs it. ladder.chart is {id, version}; ladder.confirmedAt is a yyyy-MM-dd. acting is each child's acting step.",
   "table": {
     "v": 1,
     "charts": [
@@ -479,118 +479,62 @@
       ]
     },
     {
-      "name": "Step 7: the reader drops it",
-      "kind": "food",
-      "gate": "open",
-      "children": [
-        {
-          "v": 1,
-          "name": "Sam",
-          "born": "2023-03-14",
-          "eats": true,
-          "nameToCoach": false,
-          "at": 1765000000000,
-          "allergies": [
-            {
-              "name": "milk",
-              "kind": "non_ige"
-            }
-          ],
-          "ladder": {
-            "step": 7,
-            "at": "2026-11-02",
-            "by": "dietitian",
-            "chart": {
-              "id": "test-chart",
-              "version": 1
-            },
-            "confirmedAt": "2026-12-01"
+      "name": "Step 7: the child does not read, as on master",
+      "kind": "reader",
+      "child": {
+        "v": 1,
+        "name": "Sam",
+        "born": "2023-03-14",
+        "eats": true,
+        "nameToCoach": false,
+        "at": 1765000000000,
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "non_ige"
           }
+        ],
+        "ladder": {
+          "step": 7,
+          "at": "2026-11-02",
+          "by": "dietitian",
+          "chart": {
+            "id": "test-chart",
+            "version": 1
+          },
+          "confirmedAt": "2026-12-01"
         }
-      ],
-      "food": {
-        "milkForm": "a"
       },
-      "expect": "refused",
-      "acting": [
-        0
-      ]
+      "expect": "unreadable"
     },
     {
-      "name": "A negative step: the reader drops it",
-      "kind": "food",
-      "gate": "open",
-      "children": [
-        {
-          "v": 1,
-          "name": "Sam",
-          "born": "2023-03-14",
-          "eats": true,
-          "nameToCoach": false,
-          "at": 1765000000000,
-          "allergies": [
-            {
-              "name": "milk",
-              "kind": "non_ige"
-            }
-          ],
-          "ladder": {
-            "step": -1,
-            "at": "2026-11-02",
-            "by": "dietitian",
-            "chart": {
-              "id": "test-chart",
-              "version": 1
-            },
-            "confirmedAt": "2026-12-01"
+      "name": "A negative step: the child does not read, as on master",
+      "kind": "reader",
+      "child": {
+        "v": 1,
+        "name": "Sam",
+        "born": "2023-03-14",
+        "eats": true,
+        "nameToCoach": false,
+        "at": 1765000000000,
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "non_ige"
           }
+        ],
+        "ladder": {
+          "step": -1,
+          "at": "2026-11-02",
+          "by": "dietitian",
+          "chart": {
+            "id": "test-chart",
+            "version": 1
+          },
+          "confirmedAt": "2026-12-01"
         }
-      ],
-      "food": {
-        "milkForm": "a"
       },
-      "expect": "refused",
-      "acting": [
-        0
-      ]
-    },
-    {
-      "name": "Step 7 dropped: the child is still checked and milk-free food passes",
-      "kind": "food",
-      "gate": "open",
-      "children": [
-        {
-          "v": 1,
-          "name": "Sam",
-          "born": "2023-03-14",
-          "eats": true,
-          "nameToCoach": false,
-          "at": 1765000000000,
-          "allergies": [
-            {
-              "name": "milk",
-              "kind": "non_ige"
-            }
-          ],
-          "ladder": {
-            "step": 7,
-            "at": "2026-11-02",
-            "by": "dietitian",
-            "chart": {
-              "id": "test-chart",
-              "version": 1
-            },
-            "confirmedAt": "2026-12-01"
-          }
-        }
-      ],
-      "food": {
-        "milkForm": "free"
-      },
-      "expect": "allowed",
-      "acting": [
-        0
-      ]
+      "expect": "unreadable"
     },
     {
       "name": "Step 6 acting: a food with no milkForm",

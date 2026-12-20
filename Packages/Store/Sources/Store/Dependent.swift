@@ -1,7 +1,7 @@
 import Foundation
 
 // `dependents` (and `households/{hid}/dependents`), ported from lib/train/kitchen/dependent.dart. File envelope.
-// Strict: any field out of bounds refuses the whole child, except `ladder`, which reads as none.
+// Strict: any field out of bounds refuses the whole child.
 
 /// The value unless it is absent or JSON `null`: Dart's `json[key] != null`.
 func present(_ v: JSONValue?) -> JSONValue? {
@@ -102,8 +102,8 @@ public struct LadderChartRef: Equatable, Sendable {
 }
 
 /// The milk-ladder step the parent reports; the coach never sets it. `chart` and `confirmedAt` are the Swift app's
-/// (`food-and-household.md` 11a): the frozen app drops them on a re-save, and a malformed one reads as absent rather
-/// than refusing the child, since a child who fails to read is checked by nothing.
+/// (`food-and-household.md` 11a): the frozen app drops them on a re-save. A malformed one reads as absent, so the step
+/// acts as 0, rather than refusing the child: a child who fails to read is checked by nothing.
 public struct LadderStep: Equatable, Sendable {
     public var step: Int64
     public var at: String?
@@ -216,8 +216,6 @@ public struct Dependent: Equatable, Sendable {
             }
         }
         let mayContain: MayContain? = Read.named(o["mayContain"])
-        // A ladder out of bounds reads as none (step 0, strictly milk-free) rather than refusing the child, whose
-        // allergies would then be checked by nothing. Master refuses the child.
         let ladder = LadderStep.read(o["ladder"])
         let milk = MainMilk.read(o["mainMilk"])
         let texture: FoodTexture? = Read.named(o["texture"])
@@ -237,7 +235,7 @@ public struct Dependent: Equatable, Sendable {
         }
         guard let supplements = texts(o["supplements"], DependentBounds.supplements, DependentBounds.supplement),
             let checked = texts(o["checked"], DependentBounds.checked, DependentBounds.checkedName),
-            !bad("mayContain", mayContain), !bad("mainMilk", milk), !bad("texture", texture),
+            !bad("mayContain", mayContain), !bad("ladder", ladder), !bad("mainMilk", milk), !bad("texture", texture),
             !bad("dislikes", dislikes), !bad("notes", notes), soya.ok, bakedMilk.ok,
             let eats = o["eats"]?.bool, let nameToCoach = o["nameToCoach"]?.bool
         else { return nil }
