@@ -171,11 +171,11 @@ struct FoodMatcher {
             }
             if let f = k.food, let amount = f.amountOf(count, .serving), let n = f.nutrientsFor(count, .serving) {
                 items.append(MealItemInput(
-                    name: k.name, amount: amount, unit: k.unit,
+                    name: k.name, amount: Nutrients.figure(amount), unit: k.unit, est: f.source == .estimate,
                     nutrients: Dictionary(uniqueKeysWithValues: n.values.map { ($0.key.rawValue, $0.value) }), food: true))
             } else {
                 items.append(MealItemInput(
-                    name: k.name, amount: k.amount * count, unit: k.unit,
+                    name: k.name, amount: Nutrients.figure(k.amount * count), unit: k.unit,
                     nutrients: k.nutrients.mapValues { Nutrients.figure($0 * count) }, food: k.saved ? true : nil))
             }
         }
