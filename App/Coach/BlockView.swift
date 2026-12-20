@@ -20,7 +20,7 @@ struct BlockView: View {
         case .sessionPreview(let ref): SessionPreviewCard(ref: ref)
         case .progress: ProgressCard()
         case .medal(let id, let detail): MedalCard(id: id, detail: detail)
-        case .pattern(let kind): PatternBlockView(block: kind)
+        case .pattern(let kind): PatternBlockView(block: kind, blockID: block.id)
         case .text(let words):
             TranscriptLine(words, role: .coach)
         case .receipt(let words, let undo, let refused):

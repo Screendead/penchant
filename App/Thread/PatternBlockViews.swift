@@ -18,6 +18,8 @@ enum PatternBlock: Equatable, Sendable {
     case letter(id: String)
     case week(DayKey)
     case year(Int)
+    /// `ask` handed the question on: "This takes about 30 seconds" and Go.
+    case lookOffer(question: String, messageID: String)
 
     static let readingLabel = "A reading, not a finding"
 
@@ -29,6 +31,7 @@ enum PatternBlock: Equatable, Sendable {
         case .letter: "A letter."
         case .week(let monday): "The week of \(monday.text)."
         case .year(let year): "Your \(String(year))."
+        case .lookOffer: "This takes about 30 seconds."
         }
     }
 
@@ -76,6 +79,8 @@ enum PatternBlock: Equatable, Sendable {
         case .letter(let id): ("letter", JSONObject(["letterId": .string(id)]))
         case .week(let monday): ("moment", JSONObject(["kind": .string("week card"), "id": .string(monday.text)]))
         case .year(let year): ("moment", JSONObject(["kind": .string("year card"), "id": .string(String(year))]))
+        case .lookOffer(let question, let messageID):
+            ("lookOffer", JSONObject(["question": .string(question), "messageId": .string(messageID)]))
         }
     }
 
@@ -86,6 +91,8 @@ enum PatternBlock: Equatable, Sendable {
             return f["headline"]?.string.map { .reading(headline: $0, body: f["body"]?.string ?? "") }
         case "description": return f["text"]?.string.map { .description($0) }
         case "letter": return f["letterId"]?.string.map { .letter(id: $0) }
+        case "lookOffer":
+            return f["question"]?.string.flatMap { q in f["messageId"]?.string.map { .lookOffer(question: q, messageID: $0) } }
         case "moment":
             switch f["kind"]?.string {
             case "week card": return f["id"]?.string.flatMap(DayKey.init(parsing:)).map { .week($0) }
@@ -99,6 +106,9 @@ enum PatternBlock: Equatable, Sendable {
 
 struct PatternBlockView: View {
     let block: PatternBlock
+    let blockID: String
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(SettingsModel.self) private var settings
     @Environment(Navigator.self) private var navigator
     @Environment(PatternsModel.self) private var patterns
     @Environment(JournalModel.self) private var journal
@@ -149,6 +159,20 @@ struct PatternBlockView: View {
             CoachCard {
                 Text("Your \(String(year))").type(TypeScale.rowTitle)
                 Pill("Open", filled: true) { navigator.open(.year(year)) }
+            }
+        case .lookOffer(let question, let messageID):
+            CoachCard {
+                if let turn = LookRuns.shared.running[blockID] {
+                    LongWorking(turn: turn)
+                    QuietButton("Stop") { turn.stop() }.accessibilityIdentifier("look.stop")
+                } else {
+                    Text("This takes about 30 seconds").type(TypeScale.rowTitle)
+                    Pill("Go", filled: true) {
+                        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+                        Task { await conversation.lookDeeper(question: question, messageID: messageID, offerID: blockID, context: context) }
+                    }
+                    .accessibilityIdentifier("look.go")
+                }
             }
         }
     }

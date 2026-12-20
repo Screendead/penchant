@@ -231,7 +231,7 @@ enum ThreadCoding {
             case "progress": .progress
             case "moment" where f["kind"]?.string == "medal":
                 f["medal"]?.string.flatMap { Medals.known($0) ? .medal(id: $0, detail: f["detail"]?.string) : nil }
-            case "moment", "finding", "description", "letter": PatternBlock.stored(type: b.type, f).map { .pattern($0) }
+            case "moment", "finding", "description", "letter", "lookOffer": PatternBlock.stored(type: b.type, f).map { .pattern($0) }
             default: nil
             }
         if let kind { return made(kind) }
