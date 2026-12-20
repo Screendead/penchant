@@ -345,6 +345,7 @@ extension FlowRoute {
         case .plannedSession(let ref): PlannedSessionFlow(ref: ref)
         case .addSession: AddSessionFlow()
         case .planProposal(let id): PlanProposalFlow(id: id)
+        case .planDay(let id): PlanDayFlow(id: id)
         case .report(let habitID): ReportFlow(habitID: habitID)
         case .kitchenItem(let id): KitchenItemFlow(itemID: id)
         case .planSlot(let day, let slot): PlanSlotFlow(day: day, slot: slot)

@@ -83,6 +83,8 @@ public enum Ability: String, Codable, CaseIterable, Sendable {
 
 public enum Trigger: String, Codable, Sendable {
     case message, note, retry, notWhatIMeant, olderNotes, tidyTags, habitNames
+    /// The phone's ask for the next day of a meal plan, answered by `talk`'s food variant.
+    case planDay
 }
 
 public enum CoachCallable: String, Sendable { case coachTurn, coachLong }
@@ -103,7 +105,7 @@ public enum CoachCaps {
         "tagTidy",
     ]
     public static var all: [String] {
-        [family] + (blocks + switchBlocks).map { "block." + $0 }
+        [family] + mealPlanActions + (blocks + switchBlocks + mealPlanBlocks).map { "block." + $0 }
             + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes).map { "route." + $0 }
     }
 }
