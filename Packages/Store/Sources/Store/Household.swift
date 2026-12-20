@@ -107,6 +107,27 @@ public enum HouseholdResolve {
     }
 }
 
+/// The household as this member's phone sees it: where they stand, every member's summary, the food settings and the
+/// plans the summary's energy target comes from. Every shelf is read as the frozen app wrote it; only the member's
+/// own summary is ever written (`putHouseholdSummary`).
+public struct HouseholdView: Equatable, Sendable {
+    public var standing: HouseholdStanding
+    /// By uid; one that will not open is left out.
+    public var summaries: [String: HouseholdSummary] = [:]
+    /// Whether this member's own summary document exists, opened or not: the frozen app's create or update.
+    public var ownSummaryExists = false
+    /// `settings/food`; nil when the household has none or it will not open.
+    public var food: HouseholdFood?
+    /// The plans from the week the listen started at, any that will not open left out.
+    public var plans: [MealPlan] = []
+    /// Every listen behind this view has heard from the server, so an absence is real.
+    public var fromServer = false
+
+    public init(standing: HouseholdStanding) { self.standing = standing }
+
+    public var opened: HouseholdOpened? { if case .open(let o) = standing { o } else { nil } }
+}
+
 /// `households/{hid}/settings/food`: the household's buying level and weekly budget. Read and kept; this build shows
 /// neither and never writes it.
 public struct HouseholdFood: Equatable, Sendable {

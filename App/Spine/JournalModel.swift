@@ -60,6 +60,10 @@ struct Flash: Equatable {
     var urgeFollowUps: Set<String> = []
     /// Every day note, from its own listener.
     private(set) var dayNotes: [DayNote] = []
+    /// The household this account is in, as last heard; nil before it is heard and where households are not read.
+    private(set) var household: HouseholdView?
+    /// The summary this phone last sent, so it never sends the same one twice in a row (JournalHousehold.swift).
+    @ObservationIgnored var householdSent: HouseholdSummary?
     /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
     @ObservationIgnored var notifier: any Notifying = PreviewNotifier()
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
@@ -140,6 +144,16 @@ struct Flash: Equatable {
                 }
             })
         listen()
+        if let households = source.household(sinceWeek: Self.householdPlansFrom(today, timeZone: timeZone)) {
+            tasks.append(
+                Task { [weak self] in
+                    for await view in households {
+                        guard let self else { return }
+                        self.household = view
+                        self.keepHouseholdSummary()
+                    }
+                })
+        }
         let from = days.start(of: windowStart)
         for collection in StoreCollection.allCases where collection.listened {
             tasks.append(
@@ -152,6 +166,7 @@ struct Flash: Equatable {
                             self.heardFromServer.insert(collection)
                             self.recordAreasOnce()
                         }
+                        self.keepHouseholdSummary()
                     }
                 })
         }
@@ -171,6 +186,20 @@ struct Flash: Equatable {
                 guard let self else { return }
                 _ = try? await self.runner.run(
                     AreasFirstChoice.self, .init(food: food), ctx: self.context(via: .sheet), confirmed: true)
+            })
+    }
+
+    func heardFromServer(_ collections: Set<StoreCollection>) -> Bool { heardFromServer.isSuperset(of: collections) }
+
+    /// Sends this member's household summary; forgets it when the write is refused, so the next change sends again.
+    func sendHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) {
+        householdSent = summary
+        let source = source
+        tasks.append(
+            Task { [weak self] in
+                if await !source.putHouseholdSummary(summary, in: opened, exists: exists) {
+                    if self?.householdSent == summary { self?.householdSent = nil }
+                }
             })
     }
 
