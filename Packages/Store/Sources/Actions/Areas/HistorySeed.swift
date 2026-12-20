@@ -30,8 +30,8 @@ public enum HistorySeed {
                 out.append(write)
             }
         }
-        // Day 1 and before are the base seed's (last night's wine, this morning's coffee).
-        for back in 2..<days {
+        // Today is the base seed's.
+        for back in 1..<days {
             let weekday = calendar.component(.weekday, from: calendar.date(byAdding: .day, value: -back, to: midnight)!)
             log(habits[0], back % 5 == 0 ? 3 : 2, back: back, hour: 8, minute: 10 + back % 40)
             // Friday and Saturday evenings; the Saturday night runs past midnight into Sunday.

@@ -14,7 +14,7 @@ enum HistoryGuide {
             GuideEntry(
                 title: "History",
                 asks: ["history", "trends", "my trends", "charts", "a chart", "graphs", "my average", "how much have i had"],
-                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to more ranges, Compare, When it happens, the Journal, Mood and a report.",
+                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, the Journal, Mood and a report.",
                 target: .place(.history))
         ]
     }
@@ -31,19 +31,19 @@ enum HistoryGuide {
             GuideEntry(
                 title: "Compare",
                 asks: ["compare", "compare habits", "mood on the chart", "weight on the chart", "sleep on the chart", "connect health"],
-                body: "History, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
+                body: "History, then Ranges and views, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
                 target: .route(route))
         case .trendsWhen:
             GuideEntry(
                 title: "When it happens",
                 asks: ["when it happens", "what time of day", "which days", "by weekday", "by hour", "the hour ring"],
-                body: "History, then When it happens: the hours of the day and the days of the week a habit is logged on.",
+                body: "History, then Ranges and views, then When it happens: the hours of the day and the days of the week a habit is logged on.",
                 target: .route(route))
         case .trendsTriggers:
             GuideEntry(
                 title: "What set it off",
                 asks: ["what set it off", "triggers", "my triggers", "my tags", "why do i"],
-                body: "History, then What set it off: your tagged entries by area, counted in entries.",
+                body: "History, then Ranges and views, then What set it off: your tagged entries by area, counted in entries.",
                 target: .route(route))
         case .journal:
             GuideEntry(

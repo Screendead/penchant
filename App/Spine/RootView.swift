@@ -159,15 +159,16 @@ struct AppBar: View {
             Spacer(minLength: 0)
             LogButton { navigator.start(.log(day: journal.day)) }
         }
-        .padding(.horizontal, Space.xl)
+        .padding(.horizontal, journal.chosen.count > 1 ? Space.gutter : Space.xl)
         .padding(.top, Space.xs)
         .padding(.bottom, Space.xxs)
         .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
         .skinned(.bar)
-        // Three names fit to the first accessibility size and four or five only to the largest ordinary one; like
-        // the system's tab bar, the bar stops growing there.
-        .dynamicTypeSize(...(crowded ? DynamicTypeSize.xxLarge : DynamicTypeSize.accessibility1))
+        // Three names fit to the first accessibility size, four to the largest ordinary one and five to the one
+        // above the default; like the system's tab bar, the bar stops growing there.
+        .dynamicTypeSize(
+            ...(journal.chosen.count > 1 ? DynamicTypeSize.xLarge : crowded ? .xxLarge : .accessibility1))
     }
 
     private func place(_ name: String, _ place: Place, index: Int, action: @escaping () -> Void) -> some View {

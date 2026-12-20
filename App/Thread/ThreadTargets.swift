@@ -53,6 +53,15 @@ extension ThreadCoding {
         case .foodDay(let d): ("foodDay", nil, d)
         case .foods: ("foods", nil, nil)
         case .nutritionGoals: ("nutritionGoals", nil, nil)
+        case .trendsViews: ("trendsViews", nil, nil)
+        case .trendsCompare: ("trendsCompare", nil, nil)
+        case .trendsWhen: ("trendsWhen", nil, nil)
+        case .trendsTriggers: ("trendsTriggers", nil, nil)
+        case .historyDay(let d, let habitID): ("historyDay", habitID, d)
+        case .habitEntries(let id): ("habitEntries", id, nil)
+        case .journal: ("journal", nil, nil)
+        case .moodHistory: ("moodHistory", nil, nil)
+        case .stillInYou: ("stillInYou", nil, nil)
         }
     }
 
@@ -79,6 +88,15 @@ extension ThreadCoding {
         case "foodDay": return day.map { .foodDay($0) }
         case "foods": return .foods
         case "nutritionGoals": return .nutritionGoals
+        case "trendsViews": return .trendsViews
+        case "trendsCompare": return .trendsCompare
+        case "trendsWhen": return .trendsWhen
+        case "trendsTriggers": return .trendsTriggers
+        case "historyDay": return day.map { .historyDay($0, habitID: id) }
+        case "habitEntries": return id.map { .habitEntries(id: $0) }
+        case "journal": return .journal
+        case "moodHistory": return .moodHistory
+        case "stillInYou": return .stillInYou
         default: return nil
         }
     }
@@ -119,6 +137,7 @@ extension ThreadCoding {
         case .plannedSession(let ref): ("plannedSession", ref, nil)
         case .addSession: ("addSession", nil, nil)
         case .planProposal(let id): ("planProposal", id, nil)
+        case .report(let habitID): ("report", habitID, nil)
         }
     }
 
@@ -160,6 +179,7 @@ extension ThreadCoding {
         case "plannedSession": return id.map { .plannedSession(ref: $0) }
         case "addSession": return .addSession
         case "planProposal": return id.map { .planProposal(id: $0) }
+        case "report": return .report(habitID: id)
         default: return nil
         }
     }
