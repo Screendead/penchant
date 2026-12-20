@@ -15,6 +15,8 @@ private func fakeAppleToken(sub: String, email: String) -> String {
 }
 
 @Suite(.enabled(if: Emulators.enabled), .serialized, .timeLimit(.minutes(1))) struct EmulatorAccountAuth {
+    init() async throws { try await Emulators.warmUp() }
+
     @Test func detailsReadTheSignedInAccount() async throws {
         let h = try Emulators.app("details")
         let auth = AccountAuth(h)

@@ -44,18 +44,26 @@ enum Emulators {
         return result.user.uid
     }
 
-    /// One accepted write and its read back, once per run, before any test's timed writes: on a cold CI runner the
-    /// emulator's first write took over 10 s, which the tests' per-write bound would report as a failure.
+    /// A sign-up, one accepted write and its read back, and one `rev` transaction, once per run, before any test's
+    /// timed calls: on a cold CI runner the emulator's first write took over 10 s and its first transaction missed
+    /// the store's 4 s caller wait, which the tests would report as failures. Every emulator suite awaits it.
     static func warmUp() async throws { try await warm.value }
 
     private static let warm = Task {
         let h = try app("warm-up")
         let uid = try await signUp(h)
+        let sealer = JournalKey.generate().sealer
         let write = try Writes.createHabit(
-            Habit(id: "warm-\(uid)", ownerID: uid, name: "Warm-up", unit: .item, category: .other),
-            sealer: JournalKey.generate().sealer)
+            Habit(id: "warm-\(uid)", ownerID: uid, name: "Warm-up", unit: .item, category: .other), sealer: sealer)
         let doc = h.firestore.collection(write.collection.rawValue).document(write.id)
         try await doc.setData(FirestoreCoding.data(write))
         _ = try await doc.getDocument(source: .server)
+        let store = try FirestoreStore(
+            handles: h, uid: uid, sealer: sealer,
+            outboxDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("warm-\(UUID().uuidString)"))
+        let state = try Writes.appState(uid: uid, plaintext: Data("{}".utf8), rev: 1, createdAt: Date(), sealer: sealer)
+        // Waits for the transaction however long it takes, not the caller's 4 s.
+        _ = try await store.applyRevState(state, basedOn: nil, action: "warm-up")
+        await store.drainCoachState()
     }
 }

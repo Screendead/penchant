@@ -54,6 +54,11 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
 fi
 [ -n "$DEST" ] || { echo "No simulator named ${STORE_DEVICE_NAME:-iPhone 18 Pro}; set STORE_DEST." >&2; exit 1; }
 
+# A Simulator's first minutes after boot are busy with its own start-up work, which on a 3-core CI runner left a
+# test idle for over a minute. Booting here (CI boots it earlier, before the build) keeps that out of the tests.
+xcrun simctl boot "$DEST" 2>/dev/null || true
+xcrun simctl bootstatus "$DEST" -b >/dev/null
+
 HOST="$ROOT/build/store-emulator-host"
 rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
 sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"

@@ -33,6 +33,8 @@ private func cached(_ db: Firestore, owner: String) async throws -> Int {
 }
 
 @Suite(.enabled(if: Emulators.enabled), .serialized, .timeLimit(.minutes(1))) struct EmulatorSignOutAndKeys {
+    init() async throws { try await Emulators.warmUp() }
+
     @Test func signOutEndsStreamsClearsTheCacheAndDeletesTheDeviceFiles() async throws {
         let name = "signout-\(UUID().uuidString.prefix(8))"
         let h = try FirebaseSetup.configure(Emulators.target, options: Emulators.options(), name: name, persistent: true)
