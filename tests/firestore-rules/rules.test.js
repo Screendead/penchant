@@ -3493,3 +3493,142 @@ describe('a guest signed in anonymously', () => {
     await assertSucceeds(getDoc(doc(linked, 'vices/guestVice')));
   });
 });
+
+// The Swift app's hand-added shopping lines, one list per person under their
+// uid, in the file envelope; no rev.
+describe('shoppingLists', () => {
+  const at = new Date('2026-12-20T10:00:00Z');
+  const fileEnvelope = (bucket = 4096) => bytesOf(29 + bucket);
+  const newList = (overrides = {}) => ({ sealed: fileEnvelope(), ownerID: ALICE, createdAt: at, ...overrides });
+  const path = `shoppingLists/${ALICE}`;
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, path), newList());
+      await setDoc(doc(db, `shoppingLists/${BOB}`), newList({ ownerID: BOB }));
+    });
+  });
+
+  const clearAlice = () =>
+    testEnv.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), path)));
+
+  it('lets the owner get it by uid, existing or not, and list it by ownerID', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), path)));
+    await clearAlice();
+    await assertSucceeds(getDoc(doc(asAlice(), path)));
+    await assertSucceeds(
+      getDocs(query(collection(asAlice(), 'shoppingLists'), where('ownerID', '==', ALICE), limit(1))),
+    );
+  });
+
+  it('denies anyone else reading it', async () => {
+    await assertFails(getDoc(doc(asBob(), path)));
+    await assertFails(getDoc(doc(asGuest(), path)));
+    await assertFails(getDocs(collection(asAlice(), 'shoppingLists')));
+  });
+
+  it('allows the owner to create it under their own uid, and nobody else', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, `shoppingLists/${BOB}`), newList()));
+    await assertFails(setDoc(doc(db, 'shoppingLists/other'), newList()));
+    await assertFails(setDoc(doc(db, path), newList({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asGuest(), path), newList()));
+    await assertFails(setDoc(doc(asBob(), path), newList()));
+    await assertSucceeds(setDoc(doc(db, path), newList()));
+  });
+
+  it('denies plaintext content, a rev, a missing or extra field', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, path), newList({ lines: [] })));
+    await assertFails(setDoc(doc(db, path), newList({ rev: 1 })));
+    for (const key of ['sealed', 'ownerID', 'createdAt']) {
+      await assertFails(setDoc(doc(db, path), without(newList(), key)));
+    }
+    await assertFails(setDoc(doc(db, path), newList({ createdAt: '2026-12-20' })));
+    await assertFails(setDoc(doc(db, path), newList({ sealed: 'milk' })));
+  });
+
+  it('takes the largest file envelope, and nothing bigger', async () => {
+    await clearAlice();
+    const db = asAlice();
+    await assertFails(setDoc(doc(db, path), newList({ sealed: bytesOf(29 + 262144 + 1) })));
+    await assertFails(setDoc(doc(db, path), newList({ sealed: bytesOf(29) })));
+    await assertSucceeds(setDoc(doc(db, path), newList({ sealed: fileEnvelope(262144) })));
+  });
+
+  it('lets the owner replace the envelope and nothing else', async () => {
+    const db = asAlice();
+    await assertSucceeds(updateDoc(doc(db, path), { sealed: fileEnvelope(8192) }));
+    await assertSucceeds(setDoc(doc(db, path), newList({ sealed: fileEnvelope(16384) })));
+    await assertFails(updateDoc(doc(db, path), { ownerID: BOB }));
+    await assertFails(updateDoc(doc(db, path), { createdAt: new Date() }));
+    await assertFails(updateDoc(doc(db, path), { lines: [] }));
+    await assertFails(updateDoc(doc(db, path), { sealed: bytesOf(29 + 262144 + 1) }));
+  });
+
+  it('denies another user updating or deleting it', async () => {
+    await assertFails(updateDoc(doc(asBob(), path), { sealed: fileEnvelope() }));
+    await assertFails(deleteDoc(doc(asBob(), path)));
+    await assertFails(deleteDoc(doc(asGuest(), path)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), path)));
+  });
+});
+
+// The Swift app's extras for one of a person's own meal plans, under the
+// plan's id, in the file envelope like the plan.
+describe('mealExtras', () => {
+  const fileEnvelope = (bucket = 4096) => bytesOf(29 + bucket);
+  const newExtras = (overrides = {}) => ({ sealed: fileEnvelope(), ownerID: ALICE, createdAt, ...overrides });
+  const path = 'mealExtras/plan1';
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), path), newExtras());
+    });
+  });
+
+  it('lets the owner read and list it by ownerID, and nobody else', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), path)));
+    await assertSucceeds(getDocs(query(collection(asAlice(), 'mealExtras'), where('ownerID', '==', ALICE))));
+    await assertFails(getDoc(doc(asBob(), path)));
+    await assertFails(getDoc(doc(asGuest(), path)));
+    await assertFails(getDocs(collection(asAlice(), 'mealExtras')));
+  });
+
+  it('allows the owner to create it sealed, and nobody else', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), 'mealExtras/plan2'), newExtras()));
+    await assertFails(setDoc(doc(asAlice(), 'mealExtras/plan3'), newExtras({ ownerID: BOB })));
+    await assertFails(setDoc(doc(asBob(), 'mealExtras/plan3'), newExtras()));
+    await assertFails(setDoc(doc(asGuest(), 'mealExtras/plan3'), newExtras()));
+  });
+
+  it('denies plaintext content, a missing or extra field, or a wrong envelope', async () => {
+    const db = asAlice();
+    const fresh = doc(db, 'mealExtras/plan2');
+    await assertFails(setDoc(fresh, newExtras({ meals: {} })));
+    await assertFails(setDoc(fresh, newExtras({ rev: 1 })));
+    for (const key of ['sealed', 'ownerID', 'createdAt']) {
+      await assertFails(setDoc(fresh, without(newExtras(), key)));
+    }
+    await assertFails(setDoc(fresh, newExtras({ sealed: bytesOf(29 + 262144 + 1) })));
+    await assertFails(setDoc(fresh, newExtras({ sealed: bytesOf(29) })));
+    await assertSucceeds(setDoc(fresh, newExtras({ sealed: fileEnvelope(262144) })));
+  });
+
+  it('lets the owner replace the envelope and nothing else', async () => {
+    const db = asAlice();
+    await assertSucceeds(updateDoc(doc(db, path), { sealed: fileEnvelope(8192) }));
+    await assertFails(updateDoc(doc(db, path), { ownerID: BOB }));
+    await assertFails(updateDoc(doc(db, path), { meals: {} }));
+    await assertFails(updateDoc(doc(db, path), { sealed: bytesOf(29 + 262144 + 1) }));
+  });
+
+  it('denies another user updating or deleting it', async () => {
+    await assertFails(updateDoc(doc(asBob(), path), { sealed: fileEnvelope() }));
+    await assertFails(deleteDoc(doc(asBob(), path)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), path)));
+  });
+});

@@ -36,6 +36,8 @@ const OWNED_COLLECTIONS = [
   'screenDays',
   'appState',
   'accountState',
+  'shoppingLists',
+  'mealExtras',
 ];
 
 // Household documents carry no ownerID: a household's members own it. What
@@ -163,14 +165,21 @@ async function leaveHouseholds(io, uid) {
 
 // Invites past their expiry, which the rules no longer honour and which a
 // client cannot list to delete: the last member out leaves its live ones.
+// Households whose document is gone but whose subcollections stay: the frozen
+// app's dissolve deletes only the shelves it knows, so the Swift app's
+// (`eveningSpans`, `mealExtras`) outlive it, unreadable to anyone.
 async function sweepHouseholds(io, { dryRun, now }) {
   const expired = await io.expiredInvites(now);
   if (!dryRun && expired.length > 0) await io.deleteInvites(expired);
+  const stranded = await io.strandedHouseholds();
+  if (!dryRun) {
+    for (const hid of stranded) await io.deleteHousehold(hid);
+  }
   io.log('info', dryRun ? 'Invite sweep would delete' : 'Invite sweep deleted', {
     dryRun,
-    counts: { expiredInvites: expired.length },
+    counts: { expiredInvites: expired.length, strandedHouseholds: stranded.length },
   });
-  return { expired };
+  return { expired, stranded };
 }
 
 module.exports = {

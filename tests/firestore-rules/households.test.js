@@ -763,3 +763,142 @@ describe('households: shared settings', () => {
     assert.equal((await getDoc(item)).data().rev, 2);
   });
 });
+
+// The Swift app's two more settings: hand-added shopping lines (up to the
+// file envelope's 256 KiB) and the one dinner time; same member checks as
+// `food`.
+describe('households: shopping and dinner settings', () => {
+  const settings = (db, id) => doc(db, 'households', HID, 'settings', id);
+  const bytes = (n) => Bytes.fromUint8Array(new Uint8Array(n).fill(1));
+  const born = (fields = {}) => ({ sealed: envelope, rev: 1, createdAt, updatedAt: serverTimestamp(), ...fields });
+
+  it('either member creates, reads and rev-updates them; outsiders cannot', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    for (const id of ['shopping', 'dinner']) {
+      await assertSucceeds(setDoc(settings(as('alice'), id), born()));
+      await assertSucceeds(getDoc(settings(as('bob'), id)));
+      await assertSucceeds(updateDoc(settings(as('bob'), id), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+      await assertFails(updateDoc(settings(as('alice'), id), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+      await assertFails(getDoc(settings(as('carol'), id)));
+      await assertFails(updateDoc(settings(as('carol'), id), { sealed: envelope, rev: 3, updatedAt: serverTimestamp() }));
+      await assertFails(deleteDoc(settings(as('carol'), id)));
+      await assertFails(setDoc(settings(as('carol'), id), born()));
+      await assertFails(getDoc(settings(testEnv.unauthenticatedContext().firestore(), id)));
+      await assertSucceeds(deleteDoc(settings(as('bob'), id)));
+      await assertFails(setDoc(settings(as('carol'), id), born()));
+    }
+  });
+
+  it('refuses plaintext, extra fields and oversize envelopes', async () => {
+    await seedHousehold({ members: ['alice'] });
+    const db = as('alice');
+    for (const id of ['shopping', 'dinner']) {
+      await assertFails(setDoc(settings(db, id), born({ minute: 1140 })));
+      await assertFails(setDoc(settings(db, id), born({ rev: 2 })));
+      await assertFails(setDoc(settings(db, id), born({ sealed: bytes(29) })));
+    }
+    await assertFails(setDoc(settings(db, 'dinner'), born({ sealed: bytes(16384 + 30) })));
+    await assertSucceeds(setDoc(settings(db, 'dinner'), born({ sealed: bytes(16384 + 29) })));
+    await assertFails(setDoc(settings(db, 'shopping'), born({ sealed: bytes(262144 + 30) })));
+    await assertSucceeds(setDoc(settings(db, 'shopping'), born({ sealed: bytes(262144 + 29) })));
+  });
+});
+
+// The Swift app's extras for one week's plan, under its Monday, in the
+// household shelf shape.
+describe('households: meal extras', () => {
+  const week = '2026-12-14';
+  const extras = (db, id = week) => doc(db, 'households', HID, 'mealExtras', id);
+  const bytes = (n) => Bytes.fromUint8Array(new Uint8Array(n).fill(1));
+  const born = (fields = {}) => ({ sealed: envelope, rev: 1, createdAt, updatedAt: serverTimestamp(), ...fields });
+
+  it('either member creates and reads them under a Monday, rev-checked', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(extras(as('alice')), born()));
+    await assertSucceeds(getDocs(collection(as('bob'), 'households', HID, 'mealExtras')));
+    await assertSucceeds(updateDoc(extras(as('bob')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(extras(as('alice')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(extras(as('alice')), { sealed: envelope, updatedAt: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(extras(as('alice'))));
+  });
+
+  it('refuses another id, plaintext, extra fields and oversize envelopes', async () => {
+    await seedHousehold({ members: ['alice'] });
+    const db = as('alice');
+    await assertFails(setDoc(extras(db, 'plan1'), born()));
+    await assertFails(setDoc(extras(db), born({ meals: {} })));
+    await assertFails(setDoc(extras(db), born({ ownerID: 'alice' })));
+    await assertFails(setDoc(extras(db), born({ rev: 2 })));
+    await assertFails(setDoc(extras(db), born({ updatedAt: createdAt })));
+    await assertFails(setDoc(extras(db), born({ sealed: bytes(262144 + 30) })));
+    await assertSucceeds(setDoc(extras(db), born({ sealed: bytes(262144 + 29) })));
+  });
+
+  it('outsiders and the signed-out cannot read or write them', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(extras(as('alice')), born()));
+    const guest = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(extras(as('carol'))));
+    await assertFails(getDoc(extras(guest)));
+    await assertFails(setDoc(extras(as('carol'), '2026-12-21'), born()));
+    await assertFails(updateDoc(extras(as('carol')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(extras(as('carol'))));
+  });
+});
+
+// Each member's busy evenings: every member reads them, only their member
+// writes or deletes them.
+describe('households: evening spans', () => {
+  const spans = (db, uid) => doc(db, 'households', HID, 'eveningSpans', uid);
+  const bytes = (n) => Bytes.fromUint8Array(new Uint8Array(n).fill(1));
+  const born = (fields = {}) => ({ sealed: envelope, createdAt, updatedAt: serverTimestamp(), ...fields });
+
+  it('a member writes their own and the other member reads it', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(spans(as('alice'), 'alice'), born()));
+    await assertSucceeds(getDoc(spans(as('bob'), 'alice')));
+    await assertSucceeds(getDocs(collection(as('bob'), 'households', HID, 'eveningSpans')));
+    await assertSucceeds(updateDoc(spans(as('alice'), 'alice'), { sealed: envelope, updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(spans(as('alice'), 'alice'), born()));
+  });
+
+  it("no member writes or deletes the other's", async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(spans(as('alice'), 'alice'), born()));
+    await assertFails(setDoc(spans(as('bob'), 'alice'), born()));
+    await assertFails(updateDoc(spans(as('bob'), 'alice'), { sealed: envelope, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(spans(as('bob'), 'alice')));
+    await assertSucceeds(deleteDoc(spans(as('alice'), 'alice')));
+  });
+
+  it('outsiders and the signed-out cannot read or write them', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(spans(as('alice'), 'alice'), born()));
+    const guest = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(spans(as('carol'), 'alice')));
+    await assertFails(getDoc(spans(guest, 'alice')));
+    await assertFails(setDoc(spans(as('carol'), 'carol'), born()));
+    await assertFails(deleteDoc(spans(as('carol'), 'alice')));
+  });
+
+  it('refuses plaintext, extra fields, a client clock and oversize envelopes', async () => {
+    await seedHousehold({ members: ['alice'] });
+    const db = as('alice');
+    await assertFails(setDoc(spans(db, 'alice'), born({ spans: [] })));
+    await assertFails(setDoc(spans(db, 'alice'), born({ rev: 1 })));
+    await assertFails(setDoc(spans(db, 'alice'), born({ updatedAt: createdAt })));
+    await assertFails(setDoc(spans(db, 'alice'), born({ sealed: bytes(16384 + 30) })));
+    await assertSucceeds(setDoc(spans(db, 'alice'), born({ sealed: bytes(16384 + 29) })));
+    await assertFails(updateDoc(spans(db, 'alice'), { createdAt: Timestamp.now(), updatedAt: serverTimestamp() }));
+  });
+
+  it('a member who has left may still delete their own', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(spans(as('bob'), 'bob'), born()));
+    await testEnv.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), 'households', HID), { members: ['alice'] }),
+    );
+    await assertFails(setDoc(spans(as('bob'), 'bob'), born()));
+    await assertSucceeds(deleteDoc(spans(as('bob'), 'bob')));
+  });
+});
