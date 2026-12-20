@@ -28,7 +28,7 @@ import XCTest
 
         let described = try XCTUnwrap(parts["descriptions"])
         XCTAssertEqual(described.area, .habits)
-        XCTAssertEqual(described.value.array?.first?["text"], .string("\(habit.name): Work comes with 40% of entries."))
+        XCTAssertEqual(described.value.array?.first?["text"], .string("\(habit.name). Work comes with 40% of entries."))
         XCTAssertEqual(described.sendable(under: [.habits])?.value.array?.map { $0["id"] }, [.string("d2")])
         XCTAssertEqual(described.sendable(under: [.habits, .notes])?.value.array?.count, 2)
         XCTAssertNil(described.sendable(under: [.notes]))

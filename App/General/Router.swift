@@ -3,7 +3,8 @@ import Foundation
 
 // Owner 4. The phone's side of routing (`coach-brain.md` 5.1): name the ability when the entry already knows it, so
 // the server's router is skipped; say which areas a request cannot be answered without. Anything else goes to the
-// server's router with no parts, since nothing of the journal may reach it.
+// server's router, which reads only the words, the recent turns' first lines and the switches; the parts go to the
+// specialist it picks.
 
 @MainActor struct CoachRouter: CoachRouting {
     func plan(_ ask: CoachAsk, ability: Ability?, context: PhoneTierContext) -> RoutePlan {

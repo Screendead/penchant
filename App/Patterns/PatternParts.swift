@@ -53,8 +53,9 @@ import Store
         var areas: [Set<CoachArea>] = []
         for d in report?.descriptions ?? [] {
             let name = names[d.habitID] ?? ""
-            let text = name.isEmpty ? d.text : "\(name): \(d.text)"
-            guard text.count <= longestDescription else { continue }
+            let text = name.isEmpty ? d.text : "\(name). \(d.text)"
+            // Counted as the server counts, in UTF-16 units.
+            guard text.utf16.count <= longestDescription else { continue }
             rows.append(.object(["id": .string("d\(rows.count + 1)"), "text": .string(text)]))
             areas.append(quotes(d.kind))
         }
