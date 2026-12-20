@@ -159,19 +159,20 @@ import Store
         return AttachedPart(.food, .object(["items": .array(items), "plans": .array(plans)]), count: plans.isEmpty ? count : "\(count) and the plan")
     }
 
-    /// `{members, children}`: who eats. A child's name only when their page lets the coach see it; their allergies
+    /// `{members, children}`: who eats. Members as "You" and "Partner"; a child as `c<n>` with age in months, their
+    /// name only when their page lets the coach see it (food-and-household.md, what the coach sees); their allergies
     /// by name, so no plan offers one.
     static func household(_ journal: JournalModel) -> AttachedPart? {
         let kids = journal.children.prefix(maxChildren)
         guard journal.partnerID != nil || !kids.isEmpty else { return nil }
         let members: [WireValue] =
             if case .household(_, let ids) = journal.shelfHome {
-                ids.map { .object(["id": .string($0), "name": .string($0 == journal.uid ? "You" : journal.memberName($0))]) }
+                ids.map { .object(["id": .string($0), "name": .string($0 == journal.uid ? "You" : "Partner")]) }
             } else { [] }
         let children = kids.enumerated().map { n, child -> WireValue in
             let c = child.value
             var o: [String: WireValue] = [
-                "id": .string(child.id), "name": .string(c.nameToCoach ? c.name : "Child \(n + 1)"), "born": .string(c.born),
+                "id": .string(child.id), "name": .string(c.nameToCoach ? c.name : "c\(n + 1)"), "ageMonths": .number(Double(journal.ageMonths(c.born))),
                 "eats": .bool(c.eats), "allergies": .array(c.allergies.map { .string($0.name) }),
             ]
             if let texture = c.texture { o["texture"] = .string(texture.rawValue) }
