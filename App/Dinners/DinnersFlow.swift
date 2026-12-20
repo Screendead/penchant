@@ -191,13 +191,18 @@ private struct DinnerDayRow: View {
     @Binding var cooks: [String: String]
     @Binding var saved: [String: Set<String>]
     @Environment(JournalModel.self) private var journal
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let date = DayKey(parsing: day.ref.day) ?? journal.today
         let lines = DinnerWords.lines(day, journal)
         let keptFor = day.eating.map(\.eater.id).filter { savedNow.contains($0) }
         if day.conflicts.isEmpty && keptFor.isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            let layout =
+                size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxs))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
+            layout {
                 Text(DinnerWords.weekday(date, journal, short: true)).type(TypeScale.monoM, .muted).frame(minWidth: 44, alignment: .leading)
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(day.ref.name).type(TypeScale.rowTitle)
@@ -304,7 +309,9 @@ enum DinnerWords {
             out.append("No one is free to cook")
         }
         for (start, eaters) in Dictionary(grouping: day.eating, by: \.block.startMs).sorted(by: { $0.key < $1.key }) {
-            let names = eaters.map { journal.memberName($0.eater.id) }
+            let order = [journal.uid] + journal.tableMembers.sorted()
+            let names = eaters.sorted { (order.firstIndex(of: $0.eater.id) ?? 99) < (order.firstIndex(of: $1.eater.id) ?? 99) }
+                .map { journal.memberName($0.eater.id) }
             let who = names == ["You"] ? "You eat" : names.count == 1 ? "\(names[0]) eats" : and(names) + " eat"
             out.append("\(who) \(clock(ms: start, journal))")
         }
