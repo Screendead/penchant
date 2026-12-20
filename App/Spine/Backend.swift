@@ -112,6 +112,10 @@ protocol JournalSource: AccountSource {
     var backups: (any BackupSource)? { get }
     /// The consent kept where the server reads it, with `cache` as this phone's copy. Nil keeps it on this phone.
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)?
+    /// The household this account is in, its plans read from `sinceWeek`'s Monday. Nil where households are not read.
+    func household(sinceWeek: String) -> AsyncStream<HouseholdView>?
+    /// False when the write was refused.
+    func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool
 }
 
 extension JournalSource {
@@ -119,6 +123,8 @@ extension JournalSource {
     var deviceFiles: URL? { nil }
     var backups: (any BackupSource)? { nil }
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? { nil }
+    func household(sinceWeek: String) -> AsyncStream<HouseholdView>? { nil }
+    func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool { false }
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;
