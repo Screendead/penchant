@@ -119,6 +119,71 @@ import Store
         return AttachedPart(.food, value, count: "your protein aim")
     }
 
+    static let maxKitchen = 200
+    static let maxChildren = 4
+
+    /// `{items, plans}`: the kitchen by id, and this week's and next week's planned meals with the ids `mealPlan.had`,
+    /// `mealPlan.setCook` and a replacing `mealPlan.editMeal` name. Nil when both are empty.
+    static func kitchen(_ journal: JournalModel) -> AttachedPart? {
+        let items = journal.kitchen.prefix(maxKitchen).map { entry -> WireValue in
+            let item = entry.item
+            var o: [String: WireValue] = [
+                "id": .string(entry.id), "name": .string(item.name), "place": .string(item.place.rawValue),
+            ]
+            if let amount = item.amount, let unit = item.unit {
+                o["amount"] = number(amount)
+                o["unit"] = .string(unit.rawValue)
+            }
+            if item.opened { o["opened"] = .bool(true) }
+            if let useBy = item.useBy { o["useBy"] = .string(useBy) }
+            return .object(o)
+        }
+        let monday = journal.today.monday
+        let plans = [monday, monday.adding(days: 7)].compactMap { journal.mealPlan(weekOf: $0) }.map { plan -> WireValue in
+            let meals = plan.value.days.flatMap { day in
+                day.meals.map { meal -> WireValue in
+                    let ref = PlannedMealRef(week: plan.value.weekStart, day: day.day, slot: meal.slot, name: meal.name)
+                    var o: [String: WireValue] = [
+                        "day": .string(day.day), "slot": .string(meal.slot.rawValue), "name": .string(meal.name),
+                        "mealID": .string(ref.id),
+                    ]
+                    if meal.made != nil { o["had"] = .bool(true) }
+                    if meal.leftover != nil { o["leftover"] = .bool(true) }
+                    return .object(o)
+                }
+            }
+            return .object(["planID": .string(plan.id), "weekStart": .string(plan.value.weekStart), "meals": .array(meals)])
+        }
+        guard !items.isEmpty || !plans.isEmpty else { return nil }
+        let count = items.count == 1 ? "1 kitchen item" : "\(items.count) kitchen items"
+        return AttachedPart(.food, .object(["items": .array(items), "plans": .array(plans)]), count: plans.isEmpty ? count : "\(count) and the plan")
+    }
+
+    /// `{members, children}`: who eats. A child's name only when their page lets the coach see it; their allergies
+    /// by name, so no plan offers one.
+    static func household(_ journal: JournalModel) -> AttachedPart? {
+        let kids = journal.children.prefix(maxChildren)
+        guard journal.partnerID != nil || !kids.isEmpty else { return nil }
+        let members: [WireValue] =
+            if case .household(_, let ids) = journal.shelfHome {
+                ids.map { .object(["id": .string($0), "name": .string($0 == journal.uid ? "You" : journal.memberName($0))]) }
+            } else { [] }
+        let children = kids.enumerated().map { n, child -> WireValue in
+            let c = child.value
+            var o: [String: WireValue] = [
+                "id": .string(child.id), "name": .string(c.nameToCoach ? c.name : "Child \(n + 1)"), "born": .string(c.born),
+                "eats": .bool(c.eats), "allergies": .array(c.allergies.map { .string($0.name) }),
+            ]
+            if let texture = c.texture { o["texture"] = .string(texture.rawValue) }
+            if let dislikes = c.dislikes { o["dislikes"] = .string(dislikes) }
+            return .object(o)
+        }
+        let count = children.count == 1 ? "1 child" : "\(children.count) children"
+        return AttachedPart(
+            .food, .object(["members": .array(members), "children": .array(children)]),
+            count: members.isEmpty ? count : "the household and \(count)")
+    }
+
     /// Whole numbers stay whole; anything else to one decimal place.
     static func number(_ v: Double) -> WireValue {
         .number(v == v.rounded() ? v : (v * 10).rounded() / 10)

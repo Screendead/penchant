@@ -162,6 +162,7 @@ extension ThreadCoding {
         case .plannedSession(let ref): ("plannedSession", ref, nil)
         case .addSession: ("addSession", nil, nil)
         case .planProposal(let id): ("planProposal", id, nil)
+        case .planDay(let id): ("planDay", id, nil)
         case .report(let habitID): ("report", habitID, nil)
         case .kitchenItem(let id): ("kitchenItem", id, nil)
         case .planSlot: nil
@@ -214,6 +215,7 @@ extension ThreadCoding {
         case "plannedSession": return id.map { .plannedSession(ref: $0) }
         case "addSession": return .addSession
         case "planProposal": return id.map { .planProposal(id: $0) }
+        case "planDay": return id.map { .planDay(id: $0) }
         case "report": return .report(habitID: id)
         case "kitchenItem": return .kitchenItem(id: id)
         case "dinners": return day.map { .dinners(week: $0) }
