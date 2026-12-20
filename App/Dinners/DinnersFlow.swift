@@ -70,7 +70,8 @@ struct RecipeScreen: View {
                 }
                 VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(found.meal.ingredients, id: \.name) { i in
-                        Text("\(journal.number(i.amount)) \(i.unit.rawValue) \(i.name)").type(TypeScale.bodyL)
+                        Text(i.unit == .item ? "\(journal.number(i.amount)) \(i.name)" : "\(journal.number(i.amount)) \(i.unit.rawValue) \(i.name)")
+                            .type(TypeScale.bodyL)
                     }
                 }
                 .padding(.top, Space.xl)
