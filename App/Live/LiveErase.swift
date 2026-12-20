@@ -50,7 +50,7 @@ extension LiveAccount {
                 outbox: files.appending(path: "outbox"), deviceFiles: DeviceFileName.directory(in: files, uid: uid)),
             keys: KeychainJournalKeyStore(),
             allowance: { () async throws(EraseFailure) in
-                do { try await LiveCoachCalls.emulators().eraseAllowance() } catch {
+                do { try await LiveCoachCalls.forThisBuild.eraseAllowance() } catch {
                     throw (error as? TransportError) == .offline ? .offline : .failed
                 }
             },
