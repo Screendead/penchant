@@ -190,16 +190,57 @@ public struct AccountFacts: Hashable, Sendable {
     }
 }
 
-/// What `insights-and-models.md` publishes that the Needs read.
+/// What `insights-and-models.md` publishes that the Needs and the strip read (its section 11).
 public struct ModelOutputs: Hashable, Sendable {
     /// Read by the engine and by nothing here: the heavy-day question is cut (`cut-list.md`), so it makes no Need.
     public var heavyDayYesterday: Bool
     /// `callItOpen(week)`.
     public var callItOpen: Bool
+    /// The kept report; nil before the first run.
+    public var report: InsightsReport?
+    /// The week whose card waits on the strip, by its Monday.
+    public var weeklyCardReady: DayKey?
+    /// The year whose cards are in season.
+    public var yearReady: Int?
+    /// A source a pattern or the coach waits for, asked once per reason.
+    public var sourceWanted: InsightSource?
+    /// Each waiting model's threshold and progress: "Patterns need 14 days with a check-in. You have 6."
+    public var waitingFor: [ModelProgress]
 
-    public init(heavyDayYesterday: Bool = false, callItOpen: Bool = false) {
+    public init(
+        heavyDayYesterday: Bool = false, callItOpen: Bool = false, report: InsightsReport? = nil,
+        weeklyCardReady: DayKey? = nil, yearReady: Int? = nil, sourceWanted: InsightSource? = nil,
+        waitingFor: [ModelProgress] = []
+    ) {
         self.heavyDayYesterday = heavyDayYesterday
         self.callItOpen = callItOpen
+        self.report = report
+        self.weeklyCardReady = weeklyCardReady
+        self.yearReady = yearReady
+        self.sourceWanted = sourceWanted
+        self.waitingFor = waitingFor
+    }
+}
+
+/// A count against a threshold the model owns; copy reads both and types neither.
+public struct ModelProgress: Hashable, Sendable {
+    public enum Unit: String, Hashable, Sendable { case days, daysWithCheckIn }
+
+    public let unit: Unit
+    public let needs: Int
+    public let has: Int
+
+    public init(unit: Unit, needs: Int, has: Int) {
+        self.unit = unit
+        self.needs = needs
+        self.has = has
+    }
+
+    public var line: String {
+        switch unit {
+        case .days: "Patterns need \(needs) days. You have \(has)."
+        case .daysWithCheckIn: "Patterns need \(needs) days with a check-in. You have \(has)."
+        }
     }
 }
 
