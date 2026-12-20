@@ -44,5 +44,40 @@ public enum DishesHad {
     /// One plan a week (the later set), days after `today` and leftovers left out, grouped by `sameName` whatever
     /// the slot, the latest day's meal kept. A dish a child on the plan may not have is the caller's to filter
     /// through `MilkLadder.allows`.
-    public static func of(_ plans: [MealPlan], today: DayKey) -> [DishHad] { [] }
+    public static func of(_ plans: [MealPlan], today: DayKey) -> [DishHad] {
+        let oldest = today.adding(days: -7 * weeks)
+        var weekly: [String: MealPlan] = [:]
+        for p in plans {
+            guard let start = DayKey(parsing: p.weekStart), start >= oldest else { continue }
+            if let had = weekly[p.weekStart], had.atMs > p.atMs { continue }
+            weekly[p.weekStart] = p
+        }
+        var dishes: [String: (dish: DishHad, day: String)] = [:]
+        for p in weekly.values.sorted(by: { $0.weekStart < $1.weekStart }) {
+            for d in p.days where d.day <= today.text {
+                for m in d.meals where m.leftover == nil {
+                    let key = sameName(m.name)
+                    var t = dishes[key] ?? (DishHad(meal: m, planned: 0, made: 0, lastMadeMs: nil), d.day)
+                    t.dish.planned += 1
+                    if d.day >= t.day {
+                        t.dish.meal = m
+                        t.day = d.day
+                    }
+                    if let made = m.made {
+                        t.dish.made += 1
+                        t.dish.lastMadeMs = max(t.dish.lastMadeMs ?? made.atMs, made.atMs)
+                    }
+                    dishes[key] = t
+                }
+            }
+        }
+        return dishes.values.map(\.dish).sorted { a, b in
+            let x = sameName(a.meal.name), y = sameName(b.meal.name)
+            return x != y ? x < y : MealSlotOrder.index(a.meal.slot) < MealSlotOrder.index(b.meal.slot)
+        }
+    }
+}
+
+enum MealSlotOrder {
+    static func index(_ s: MealSlot) -> Int { [MealSlot.breakfast, .lunch, .dinner, .snack].firstIndex(of: s)! }
 }
