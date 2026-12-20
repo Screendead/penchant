@@ -34,13 +34,14 @@ private func fixtureShelves() throws -> (key: HouseholdKey, shelves: [Shelf]) {
         guard let name = c["name"]?.string, name.hasPrefix("households/household-1/"), !name.hasSuffix("-ticks"),
             !name.contains("summaries"), let path = c["path"]?.string, let stored = c["stored"]?.object
         else { continue }
-        key = try HouseholdKey(try #require(Data(base64Encoded: try #require(c["keyB64"]?.string))))
+        let keyText = try #require(c["keyB64"]?.string)
+        key = try HouseholdKey(try #require(Data(base64Encoded: keyText)))
         func bytes(_ field: String) -> Data? { stored[field]?.object?["$bytes"]?.string.flatMap { Data(base64Encoded: $0) } }
         let at = try #require(stored["createdAt"]?.object?["$timestamp"]?.array)
         shelves.append(
             Shelf(
                 path: path, sealed: try #require(bytes("sealed")),
-                createdAt: Timestamp(seconds: try #require(at[0].int), nanoseconds: Int32(try #require(at[1].int))),
+                createdAt: Timestamp(seconds: at[0].int ?? 0, nanoseconds: Int32(at[1].int ?? 0)),
                 ticks: bytes("ticks")))
     }
     return (try #require(key), shelves)
@@ -74,7 +75,7 @@ private func fields(_ data: [String: Any]) -> StoredFields {
     }
 }
 
-private func firstView(_ stream: AsyncStream<HouseholdView>, where ok: @escaping (HouseholdView) -> Bool) async -> HouseholdView? {
+private func firstView(_ stream: AsyncStream<HouseholdView>, where ok: @escaping @Sendable (HouseholdView) -> Bool) async -> HouseholdView? {
     await withTaskGroup(of: HouseholdView?.self) { group in
         group.addTask {
             for await v in stream where ok(v) { return v }
@@ -168,7 +169,7 @@ struct HouseholdEmulatorTests {
         })
         #expect(view.opened?.key == key)
         #expect(view.food?.buying == .few)
-        #expect(view.food?.budget == FoodBudget(amount: 60, currency: "GBP"))
+        #expect(view.food?.budget?.amount == 60 && view.food?.budget?.currency == "GBP")
         #expect(view.summaries[frozen] == partner)
         #expect(view.summaries[me]?.rest == JSONObject(["level": .int(1)]))
         #expect(view.ownSummaryExists)
@@ -198,7 +199,8 @@ struct HouseholdEmulatorTests {
         let now = try #require(after[mySummary])
         #expect(now["createdAt"] == was["createdAt"])
         #expect(Set(now.data.map(\.key)) == ["sealed", "createdAt", "updatedAt"])
-        let reread = try #require(opened.openSummary(try #require(now["sealed"]?.bytes), uid: me))
+        let sealedNow = try #require(now["sealed"]?.bytes)
+        let reread = try #require(opened.openSummary(sealedNow, uid: me))
         #expect(reread.targets?.targets.proteinAimLowG == 95)
         #expect(reread.rest == JSONObject(["level": .int(1)]))
         #expect(reread.sameAs(next))

@@ -8,7 +8,7 @@ import Testing
 // `currentSummary`); no Dart vector pins it, so the figures are checked against the meal guide the summary takes them
 // from and the shapes against household_summary.dart as read.
 
-private let london: Calendar = {
+private let householdCalendar: Calendar = {
     var c = Calendar(identifier: .gregorian)
     c.timeZone = TimeZone(identifier: "Europe/London")!
     return c
@@ -25,16 +25,16 @@ private func intake(_ answers: String) throws -> CoachState.Intake {
     CoachState.read(.object(try object(#"{"intake":{"answers":{\#(answers)}}}"#))).intake
 }
 
-private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-10
+private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-11, 14:40 in London
 
 @Test func theSummaryCarriesTheGuidesFiguresAndTheDietAnswersTheSwitchesAllow() throws {
     let i = try intake(
         #""goals.look":{"at":1,"choices":["Lose fat"]},"diet.meals":{"at":1,"number":3},"diet.way":{"at":1,"choices":["Vegetarian"]},"diet.avoid":{"at":1,"text":"no   mushrooms"},"diet.cook":{"at":1,"number":4},"diet.kit":{"at":1,"choices":["Oven","Hob"]},"body.weight":{"at":1,"number":95}"#)
     let weighIns = [WeighIn.read(try object(#"{"at":10,"kg":82}"#))!, WeighIn.read(try object(#"{"at":20,"kg":84}"#))!]
     let s = HouseholdSummary.current(
-        profile: try profile(), intake: i, weighIns: weighIns, plans: [], uid: "me", now: now, calendar: london, had: nil)
+        profile: try profile(), intake: i, weighIns: weighIns, plans: [], uid: "me", now: now, calendar: householdCalendar, had: nil)
 
-    var a = FoodAnswers.of(i, weighIns: [], now: now, calendar: london)
+    var a = FoodAnswers.of(i, weighIns: [], now: now, calendar: householdCalendar)
     a.ageYears = 36
     a.bodyKg = 84
     let guide = MealGuide.of(a)
@@ -42,24 +42,24 @@ private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-10
         floor: Int64(guide.aim.floor), aimLow: Int64(guide.aim.low), aimHigh: Int64(guide.aim.high), fatLow: 42, fatHigh: 126,
         meals: 3), "the newest weigh-in, never the intake's weight answer")
     #expect(s.name == "Jack")
-    #expect(s.at == "2026-12-10")
+    #expect(s.at == "2026-12-11")
     #expect(s.words == 1)
     #expect(JSON.encode(.object(s.json)) == Data(
-        #"{"v":1,"name":"Jack","diet":{"way":"Vegetarian","meals":3,"avoid":"no mushrooms"},"targets":{"proteinLowG":\#(guide.aim.floor),"proteinAimLowG":\#(guide.aim.low),"proteinAimHighG":\#(guide.aim.high),"fatLowG":42,"fatHighG":126,"meals":3},"cooking":{"share":4,"kit":["Oven","Hob"]},"words":1,"at":"2026-12-10"}"#.utf8))
+        #"{"v":1,"name":"Jack","diet":{"way":"Vegetarian","meals":3,"avoid":"no mushrooms"},"targets":{"proteinLowG":\#(guide.aim.floor),"proteinAimLowG":\#(guide.aim.low),"proteinAimHighG":\#(guide.aim.high),"fatLowG":42,"fatHighG":126,"meals":3},"cooking":{"share":4,"kit":["Oven","Hob"]},"words":1,"at":"2026-12-11"}"#.utf8))
 }
 
 @Test func nothingIsSharedBeforeTheWordsAreAgreedOrWithASwitchOff() throws {
     let i = try intake(#""diet.way":{"at":1,"choices":["Vegan"]}"#)
     let unseen = HouseholdSummary.current(
-        profile: try profile(shareSeen: 0), intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: london, had: nil)
+        profile: try profile(shareSeen: 0), intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: householdCalendar, had: nil)
     #expect(unseen.diet == nil && unseen.targets == nil && unseen.cooking == nil)
     let noTargets = HouseholdSummary.current(
-        profile: try profile(off: #"["targets"]"#), intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: london,
+        profile: try profile(off: #"["targets"]"#), intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: householdCalendar,
         had: nil)
     #expect(noTargets.diet?.way == "Vegan" && noTargets.targets == nil && noTargets.cooking != nil)
     #expect(noTargets.targets == nil)
     let fromProfile = HouseholdSummary.current(
-        profile: try profile(), intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: london, had: nil)
+        profile: try profile(), intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: householdCalendar, had: nil)
     #expect(fromProfile.targets?.targets.fatLowG == 40, "no weigh-in: the profile's 80 kg")
 }
 
@@ -68,17 +68,17 @@ private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-10
     let i = try intake(#""diet.way":{"at":1,"choices":["Vegan"]}"#)
     let nowMs = Int64(now.timeIntervalSince1970 * 1000)
     var stored = HouseholdSummary.current(
-        profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: london, had: nil
+        profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: now, calendar: householdCalendar, had: nil
     ).json
     stored["uses"] = .array([.object(try object(#"{"item":"i1","name":"Oats","at":\#(nowMs - 3_600_000)}"#))])
     stored["level"] = .int(2)
     let had = try #require(HouseholdSummary.read(.object(stored)))
     #expect(had.uses.count == 1)
     let later = now.addingTimeInterval(3600 * 5)
-    let next = HouseholdSummary.current(profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: later, calendar: london, had: had)
+    let next = HouseholdSummary.current(profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: later, calendar: householdCalendar, had: had)
     #expect(next.sameAs(had))
     #expect(next.rest == had.rest)
     let twoDaysOn = HouseholdSummary.current(
-        profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: now.addingTimeInterval(49 * 3600), calendar: london, had: had)
+        profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: now.addingTimeInterval(49 * 3600), calendar: householdCalendar, had: had)
     #expect(twoDaysOn.uses.isEmpty && !twoDaysOn.sameAs(had))
 }

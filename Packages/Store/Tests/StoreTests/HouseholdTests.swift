@@ -82,7 +82,8 @@ import Testing
     }
 
     func plan(_ week: String, at: Int64, kcals: String) throws -> MealPlan {
-        try #require(MealPlan.read(try json(#"{"v":1,"weekStart":"\#(week)","kcal":2000,"days":[],"at":\#(at),"kcals":\#(kcals)}"#)))
+        let day = #"{"day":"\#(week)","meals":[{"slot":"dinner","name":"Lentil soup","servings":2,"per":{"kcal":420.0,"proteinG":22.0,"carbG":60.0,"fatG":8.0,"fibreG":12.0},"minutes":30,"ingredients":[{"name":"red lentils","amount":150.0,"unit":"g"},{"name":"stock","amount":800.0,"unit":"ml"}],"steps":["Rinse the lentils.","Simmer them in the stock for 25 minutes.","Blend half and stir it back in."]}]}"#
+        return try #require(MealPlan.read(try json(#"{"v":1,"weekStart":"\#(week)","kcal":2000,"days":[\#(day)],"at":\#(at),"kcals":\#(kcals)}"#)))
     }
 
     @Test func theEnergyTargetIsTheNewestPlansForThisMember() throws {
