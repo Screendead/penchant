@@ -25,6 +25,8 @@ struct FoodMatcher {
         var amount: Double
         var nutrients: [String: Double]
         var saved: Bool
+        /// The saved food itself, whose amounts come from its own figures.
+        var food: CoachState.Food? = nil
     }
 
     var known: [Known]
@@ -34,10 +36,10 @@ struct FoodMatcher {
         for f in foods {
             // A food with no serving has no "one" to count, so "two" of it cannot be matched without a guess.
             guard let serving = f.serving else { continue }
-            let per = f.per100.values.mapValues { ($0 * serving / 100 * 100).rounded() / 100 }
+            let per = f.nutrientsFor(1, .serving)?.values ?? [:]
             out.append(Known(
                 name: f.name, unit: f.unit.rawValue, amount: serving,
-                nutrients: Dictionary(uniqueKeysWithValues: per.map { ($0.key.rawValue, $0.value) }), saved: true))
+                nutrients: Dictionary(uniqueKeysWithValues: per.map { ($0.key.rawValue, $0.value) }), saved: true, food: f))
         }
         for m in meals.reversed() {
             for i in m.items where !i.nutrients.values.isEmpty && !out.contains(where: { Self.same($0.name, i.name) }) {
@@ -167,9 +169,15 @@ struct FoodMatcher {
                 unmatched.append(piece)
                 continue
             }
-            items.append(MealItemInput(
-                name: k.name, amount: (k.amount * count * 100).rounded() / 100, unit: k.unit,
-                nutrients: k.nutrients.mapValues { ($0 * count * 100).rounded() / 100 }, food: k.saved ? true : nil))
+            if let f = k.food, let amount = f.amountOf(count, .serving), let n = f.nutrientsFor(count, .serving) {
+                items.append(MealItemInput(
+                    name: k.name, amount: amount, unit: k.unit,
+                    nutrients: Dictionary(uniqueKeysWithValues: n.values.map { ($0.key.rawValue, $0.value) }), food: true))
+            } else {
+                items.append(MealItemInput(
+                    name: k.name, amount: k.amount * count, unit: k.unit,
+                    nutrients: k.nutrients.mapValues { Nutrients.figure($0 * count) }, food: k.saved ? true : nil))
+            }
         }
         return (items, unmatched)
     }

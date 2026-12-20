@@ -196,7 +196,7 @@ struct TrackingSettingsScreen: View {
     private var food: Binding<Bool> {
         Binding(
             get: { journal.chosen.contains(.food) },
-            set: { on in Task { await journal.run(AreasSet.self, .init(area: .food, on: on)) } })
+            set: { on in Task { await journal.switchFood(on) } })
     }
 }
 

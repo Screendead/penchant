@@ -175,8 +175,8 @@ struct MealFlow: View {
 
     private func scaled(_ i: MealItemInput, by n: Double) -> MealItemInput {
         var out = i
-        out.amount = (i.amount * n * 100).rounded() / 100
-        out.nutrients = i.nutrients?.mapValues { ($0 * n * 100).rounded() / 100 }
+        out.amount = i.amount * n
+        out.nutrients = i.nutrients?.mapValues { Nutrients.figure($0 * n) }
         return out
     }
 

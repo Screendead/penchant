@@ -77,6 +77,10 @@ struct Flash: Equatable {
     @ObservationIgnored private var windowStart: DayKey
     @ObservationIgnored private var heardFromServer: Set<StoreCollection> = []
     @ObservationIgnored private var areasRecorded = false
+    /// Food switched on or off here, shown until the app state says the same or the write is refused.
+    var foodSwitched: Bool?
+    @ObservationIgnored var foodSwitches = 0
+    @ObservationIgnored var foodSwitchLanded = false
     @ObservationIgnored private var habitsLoaded = false
     @ObservationIgnored private var entriesLoaded = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
@@ -147,6 +151,7 @@ struct Flash: Equatable {
                     for await snapshot in source.records(collection, from: collection.perPerson ? .distantPast : from) {
                         guard let self else { return }
                         self.records[collection] = snapshot.rows
+                        if collection == .appState { self.heardFoodSwitch() }
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
                         if !snapshot.fromCache {
                             self.heardFromServer.insert(collection)
