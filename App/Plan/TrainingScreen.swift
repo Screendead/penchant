@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -133,6 +134,7 @@ struct PlanScreen: View {
             week(from: monday, scheduled: scheduled).padding(.top, Space.s)
             Text("Next week").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xxl)
             week(from: monday.adding(days: 7), scheduled: scheduled).padding(.top, Space.s)
+            TimelineView(.everyMinute) { t in ChangedToday(minute: t.date) }
             VStack(spacing: 0) {
                 LinkRow("Add a session") { navigator.start(.addSession) }
                 LinkRow("Change something") { navigator.show(.coach) }
@@ -185,6 +187,49 @@ struct PlanScreen: View {
         case .writtenOff: "Written off"
         case .owed: "Owed"
         case .missed: "Skipped"
+        }
+    }
+}
+
+/// Today's plan changes, the person's and the coach's, each with Undo until midnight. Undo shows only while no
+/// later change has touched what it would put back.
+struct ChangedToday: View {
+    /// The timeline's minute, so the list is read again as midnight passes.
+    let minute: Date
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+    @State private var busy = false
+
+    var body: some View {
+        let changes = journal.changedToday(now: journal.clock())
+        if !changes.isEmpty {
+            let state = journal.coachState
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Changed today").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                    .padding(.bottom, Space.s)
+                ForEach(changes, id: \.id) { token in
+                    AdaptiveRow(spacing: Space.s) {
+                        Text(token.summary).type(TypeScale.body).multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if token.stillAsLeft(state) {
+                            QuietButton("Undo") { undo(token) }.disabled(busy)
+                        }
+                    }
+                    .padding(.vertical, Space.xs)
+                    .frame(minHeight: ChoiceRow.height)
+                    .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+                }
+            }
+            .padding(.top, Space.xxl)
+        }
+    }
+
+    private func undo(_ token: UndoToken) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            await journal.undoPlanChange(token)
+            busy = false
         }
     }
 }

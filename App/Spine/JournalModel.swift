@@ -46,6 +46,8 @@ struct Flash: Equatable {
     /// Counts Undo taps and refusals, for their haptics.
     private(set) var undone = 0
     private(set) var refusals = 0
+    /// Advances when today's plan changes with Undo (`changedToday`) gain or lose one.
+    private(set) var planUndos = 0
     /// The born-sealed collections' records from `windowStart` on, oldest first.
     private(set) var records: [StoreCollection: [SealedRecord]] = [:]
     /// The engine's only memory, kept in the sealed device file `need-state` for this sign-in.
@@ -112,6 +114,13 @@ struct Flash: Equatable {
             SealedDeviceFile(directory: $0, uid: source.uid, name: "need-state", sealer: source.sealer)
         }
         if let saved = needStateFile?.read(NeedStateFile.self) { needState = saved.state }
+        let planUndoFile = source.deviceFiles.map {
+            SealedDeviceFile(directory: $0, uid: source.uid, name: "plan-undo", sealer: source.sealer)
+        }
+        runner.shelf.keepPlanTokens(planUndoFile?.read(), now: clock()) { [weak self] bytes in
+            planUndoFile?.write(bytes)
+            Task { @MainActor in self?.planUndos += 1 }
+        }
         tasks.append(
             Task { [weak self] in
                 for await snapshot in source.dayNotes() {
@@ -477,6 +486,19 @@ struct Flash: Equatable {
             await notifier.cancel(ids: [urgeID])
         }
         return receipt
+    }
+
+    /// A "Changed today" row's Undo; a refusal's words show in the Undo bar.
+    func undoPlanChange(_ token: UndoToken) async {
+        if offer?.token?.id == token.id { dismissOffer() }
+        undone += 1
+        guard let receipt = await undo(token, via: .sheet) else {
+            show(UndoOffer(id: UUID().uuidString, words: "That wasn't undone. Try it again.", token: nil, refused: true))
+            return
+        }
+        if case .refused = receipt.outcome {
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+        }
     }
 
     /// Puts a settings change in the Undo bar; its Undo calls `restore`.

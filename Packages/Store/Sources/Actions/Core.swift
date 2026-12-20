@@ -134,6 +134,9 @@ public struct ActionContext: Sendable {
     /// A menu item by variant id, from the engine's menu; nil when the menu does not hold it. Unset, the plan
     /// actions check no variant against a menu.
     public var planMenu: (@Sendable (_ variant: String) -> PlanMenuItem?)? = nil
+    /// A strength menu item as a session of its own, dosed as the programme doses it this week; nil when the kit
+    /// cannot do it or the menu does not hold it. Unset, `session.add` adds no strength.
+    public var strengthSession: (@Sendable (_ variant: String) -> SessionSpec?)? = nil
     /// Whether the person's kit makes `kg` for a variant; unset, every load reads as made.
     public var kitMakes: @Sendable (_ variant: String, _ kg: Double) -> Bool = { _, _ in true }
     /// What a missed session costs now, from the intake; a skip stamps it on its ledger entry.

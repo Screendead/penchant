@@ -500,7 +500,8 @@ existing refusals of anonymous callers stay unchanged, since the frozen app stil
 - `insights-and-models.md`: owns the content of `calls` and of the device-only experiment file; the on-device query
   database (its section 2a) is a sealed device file built from the store's rows.
 - Sealed device files: the outbox, the check-in prompt file, `NeedState` (`today-and-needs.md` section 2), the
-  experiment file, `letters`, the Insights report cache and the query database, and any
+  experiment file, `letters`, the Insights report cache and the query database, `plan-undo` (today's plan Undo
+  tokens for "Changed today", `training.md` section 4; dropped at midnight), and any
   later one added here. Sign-out and erase
   delete all of them; a test lists the folder.
 - `food-and-household.md`: owns shelf content and the pairing pages; this section owns keys, wraps, invites, `rev`

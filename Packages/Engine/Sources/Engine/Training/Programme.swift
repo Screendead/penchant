@@ -873,6 +873,39 @@ private func blockMoves(_ moves: [(String, Int)]) -> [BlockMove] {
     moves.map { BlockMove(variant: $0.0, seconds: $0.1) }
 }
 
+/// The strength exercises `kit` allows, each once: of every table exercise, the first variant the kit can do.
+public func strengthMenu(kit: Set<Equipment>) -> [MenuExercise] {
+    var seen = Set<String>()
+    var out: [MenuExercise] = []
+    for (_, list) in exercises {
+        for e in list {
+            guard let v = e.variants.first(where: { $0.needs.isSubset(of: kit) }), seen.insert(v.id).inserted,
+                let item = menuExercise(v.id, kit: kit)
+            else { continue }
+            out.append(item)
+        }
+    }
+    return out
+}
+
+/// The strength variant `id` alone as a session: the warm-up of the first table session that holds it, then the
+/// exercise dosed as `week` doses strength (a week without strength takes the next week that has it). Nil when it
+/// is not a table variant or `kit` cannot do it.
+public func strengthSession(_ id: String, week: Int, kit: Set<Equipment>) -> SessionSpec? {
+    guard let (v, e) = tableVariant(id), v.needs.isSubset(of: kit),
+        let template = exercises.first(where: { $0.1.contains { $0.variants.contains { $0.id == id } } })?.0
+    else { return nil }
+    var w = max(week, 1)
+    while weekSpec(w).strength == nil { w += 1 }
+    let dose = weekSpec(w).strength!
+    let block = strengthBlock(e, v, dose, Target(.rir, Double(dose.rirLow), Double(dose.rirHigh)))
+    let warm = strengthWarmup(template)
+    let plan = SessionPlan(
+        key: "add", kind: .strength, title: v.name, minutes: strengthMinutes([warm, block]), warmup: [warm],
+        groups: [BlockGroup(blocks: [block])])
+    return snapshotOf(plan)?.spec
+}
+
 /// A table variant and its exercise by menu id, for a coach's step that names one.
 func tableVariant(_ id: String) -> (Variant, Exercise)? {
     for (_, list) in exercises {
