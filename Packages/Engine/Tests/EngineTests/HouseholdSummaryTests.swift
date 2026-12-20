@@ -91,12 +91,14 @@ private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-11, 14:
         -> HouseholdSummary?
     {
         HouseholdSummary.toSend(
-            profile: profile ?? p, coachIntake: frozen, appIntake: app, weighIns: [], plans: [], plansFrom: "2026-11-30",
+            profile: profile ?? p, sharing: .of(profile: profile ?? p, app: AppState(), evenings: false), coachIntake: frozen, appIntake: app, weighIns: [], plans: [], plansFrom: "2026-11-30",
             uid: "me", now: now, calendar: householdCalendar, had: had, sent: sent)
     }
-    #expect(HouseholdSummary.toSend(
-        profile: nil, coachIntake: frozen, appIntake: none, weighIns: [], plans: [], plansFrom: "2026-11-30", uid: "me",
-        now: now, calendar: householdCalendar, had: nil, sent: nil) == nil, "no profile, no summary")
+    let alone = HouseholdSummary.toSend(
+        profile: nil, sharing: HouseholdSharing(shares: [.diet], seen: 1, name: "Sam", evenings: false), coachIntake: frozen,
+        appIntake: none, weighIns: [], plans: [], plansFrom: "2026-11-30", uid: "me", now: now, calendar: householdCalendar,
+        had: nil, sent: nil)
+    #expect(alone?.diet?.way == "Vegan" && alone?.targets == nil && alone?.name == "Sam", "no profile: the app state's switches")
 
     let first = try #require(send(none, had: nil))
     #expect(first.diet?.way == "Vegan", "the frozen app's answers when this app has none")
@@ -114,11 +116,37 @@ private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-11, 14:
             #"{"v":1,"weekStart":"\#(week)","kcal":2000,"days":[\#(day)],"at":1,"kcals":{"me":\#(kcal)}}"#.utf8))))
     }
     let withPlans = HouseholdSummary.toSend(
-        profile: p, coachIntake: frozen, appIntake: none, weighIns: [], plans: [try plan("2026-11-23", 2600), try plan("2026-12-07", 2300)],
+        profile: p, sharing: .of(profile: p, app: AppState(), evenings: false), coachIntake: frozen, appIntake: none, weighIns: [], plans: [try plan("2026-11-23", 2600), try plan("2026-12-07", 2300)],
         plansFrom: "2026-11-30", uid: "me", now: now, calendar: householdCalendar, had: nil, sent: nil)
     #expect(withPlans?.targets?.kcal == 2300)
     let onlyOld = HouseholdSummary.toSend(
-        profile: p, coachIntake: frozen, appIntake: none, weighIns: [], plans: [try plan("2026-11-23", 2600)],
+        profile: p, sharing: .of(profile: p, app: AppState(), evenings: false), coachIntake: frozen, appIntake: none, weighIns: [], plans: [try plan("2026-11-23", 2600)],
         plansFrom: "2026-11-30", uid: "me", now: now, calendar: householdCalendar, had: nil, sent: nil)
     #expect(onlyOld?.targets?.kcal == nil, "plans before last week's Monday do not count")
+}
+
+@Test func thisBuildsOwnKeysAreSentAndKept() throws {
+    let p = try profile()
+    let frozen = try intake(#""diet.way":{"at":1,"choices":["Vegan"]}"#)
+    func send(evenings: Bool, had: HouseholdSummary?, sent: HouseholdSummary? = nil) -> HouseholdSummary? {
+        HouseholdSummary.toSend(
+            profile: p, sharing: .of(profile: p, app: AppState(), evenings: evenings), coachIntake: frozen,
+            appIntake: CoachState.Intake(), weighIns: [], plans: [], plansFrom: "2026-11-30", uid: "me", now: now,
+            calendar: householdCalendar, had: had, sent: sent)
+    }
+    let first = try #require(send(evenings: false, had: nil))
+    #expect(first.level == 1 && !first.sharesEvenings)
+
+    // The frozen app wrote this member's summary last: the same figures without `level`.
+    var frozenWrote = first
+    frozenWrote.rest = JSONObject()
+    #expect(send(evenings: false, had: frozenWrote)?.level == 1, "a level-only change is sent")
+    #expect(send(evenings: false, had: frozenWrote, sent: first) == nil, "but not again over the Mac's own write")
+
+    let on = try #require(send(evenings: true, had: first), "the fourth switch alone is sent")
+    #expect(on.sharesEvenings && on.level == 1)
+    #expect(send(evenings: true, had: on) == nil)
+    let read = try #require(HouseholdSummary.read(.object(on.stored)))
+    #expect(read.rest == JSONObject(["level": .int(1), "evenings": .bool(true)]), "both survive the envelope")
+    #expect(send(evenings: true, had: read) == nil, "and a resend keeps both")
 }

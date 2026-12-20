@@ -50,6 +50,38 @@ public protocol HouseholdDoor: Sendable {
     /// The one member left moves every shelf to a household under a fresh key (`HouseholdIDs.moved`), then leaves
     /// the old one. Safe to run again after a quit.
     func moveToFreshKey(from household: HouseholdOpened) async throws(HouseholdRefusal) -> HouseholdOpened
+    /// The household to pass to `moveToFreshKey`, or nil when none is owed (`HouseholdOpen.needsMove` on master):
+    /// a move cut short (the one it moved from, opened), or a household someone joined and has since left (itself).
+    func owedMove(in household: HouseholdOpened) async -> HouseholdOpened?
+}
+
+extension HouseholdBroughtIn {
+    /// `settings/broughtIn`'s id among the household's settings.
+    public static let doc = "broughtIn"
+    public static let kept = 16
+
+    /// `adding`: the newest 16, a member listed twice kept where first listed.
+    public func adding(_ uid: String) -> HouseholdBroughtIn {
+        let all = members + [uid]
+        var out = [String]()
+        for m in all.suffix(Self.kept) where !out.contains(m) { out.append(m) }
+        return HouseholdBroughtIn(members: out)
+    }
+
+    /// `forgetBroughtIn`'s change: `uid` taken off, so a rejoin brings in what they added in between.
+    public func removing(_ uid: String) -> HouseholdBroughtIn { HouseholdBroughtIn(members: members.filter { $0 != uid }) }
+
+    /// `onlyOf`: those still among `uids`, in the order listed.
+    public func onlyOf(_ uids: [String]) -> HouseholdBroughtIn { HouseholdBroughtIn(members: members.filter(uids.contains)) }
+}
+
+extension KitchenItem {
+    /// `kitchenItemKey`: what makes a member's item the same as one the household holds when it is brought in.
+    public var bringInKey: String {
+        let n = sameName(name)
+        let single = n.utf16.count > 3 && n.hasSuffix("s") && !n.hasSuffix("ss") ? String(n.dropLast()) : n
+        return "\(single)|\(unit?.rawValue ?? "")"
+    }
 }
 
 extension HouseholdSummary {
