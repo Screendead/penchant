@@ -12,6 +12,26 @@ public struct Description: Hashable, Sendable {
         case sessionDays
         /// The same on days with an hour or more of the calendar busy from 17:00, and on other days.
         case busyEvenings
+        /// The share of the habit's days that another habit, by id, was logged on too.
+        case withHabit(String)
+        /// The habit's average a day on days a mood word was logged, and on other days with a mood logged.
+        case moodWord(String)
+        /// The share of the habit's days with a meal holding a saved food, by name.
+        case mealKind(String)
+    }
+
+    /// The most of each kind that names another habit, word or food, per habit.
+    public static let mostPerKind = 2
+
+    /// What a finding about the same habit and slice would say again: a same-day link from the habit to these.
+    public var repeats: [LinkNode] {
+        switch kind {
+        case .sessionDays: [.training]
+        case .busyEvenings: [.load]
+        case .withHabit(let other): [.habit(other)]
+        case .moodWord: [.moodPleasantness, .moodEnergy]
+        case .busiestWeekday, .busiestHour, .triggerShare, .mealKind: []
+        }
     }
 
     public static let label = "Description, not a finding"
@@ -27,6 +47,14 @@ public struct Description: Hashable, Sendable {
     public let sliceEntries: Int
     public let entries: Int
     public let text: String
+
+    public init(habitID: String, kind: Kind, sliceEntries: Int, entries: Int, text: String) {
+        self.habitID = habitID
+        self.kind = kind
+        self.sliceEntries = sliceEntries
+        self.entries = entries
+        self.text = text
+    }
 
     /// Busy minutes from 17:00 that make a busy evening.
     public static let busyEveningMinutes = 60
@@ -104,7 +132,88 @@ extension InsightsInput {
                 "On days with an hour or more booked after 17:00: \(with) a day. Other days: \(without) a day."
             }) { out.append(made) }
         }
+        out += withHabits(habit)
+        out += moodWords(habit)
+        out += mealKinds(habit)
         return out
+    }
+
+    /// The days in the lookback since the habit began, and those with an entry of it.
+    private func habitDays(_ habit: String) -> (all: [DayKey], used: [DayKey]) {
+        guard let start = journal.startDay(of: habit) else { return ([], []) }
+        var all: [DayKey] = []
+        var day = max(start, today.adding(days: 1 - Description.lookbackDays))
+        while day <= today {
+            all.append(day)
+            day = day.adding(days: 1)
+        }
+        return (all, all.filter { journal.total(habit, from: $0, through: $0) > 0 })
+    }
+
+    /// Each other habit with a name, by the share of this habit's days it was logged on, from its own first day.
+    func withHabits(_ habit: String) -> [Description] {
+        let used = habitDays(habit).used
+        var made: [(Description, Int)] = []
+        for other in journal.habits where other.id != habit && !other.archived {
+            guard let name = habitNames[other.id], !name.isEmpty, let start = journal.startDay(of: other.id) else { continue }
+            let days = used.filter { $0 >= start }
+            let both = days.filter { journal.total(other.id, from: $0, through: $0) > 0 }.count
+            guard both >= Description.minimumSliceEntries else { continue }
+            let text = "On \(both) of the \(days.count) days with an entry, \(name) was logged as well. Last 90 days."
+            made.append((Description(habitID: habit, kind: .withHabit(other.id), sliceEntries: both, entries: days.count, text: text), both))
+        }
+        return Self.most(made)
+    }
+
+    /// The habit's average on days each mood word was logged against other days with a mood logged; days with no
+    /// mood are not known either way.
+    func moodWords(_ habit: String) -> [Description] {
+        var byWord: [String: Set<DayKey>] = [:]
+        var moodDays = Set<DayKey>()
+        for mood in moods {
+            let day = journal.dayModel.day(containing: mood.at)
+            moodDays.insert(day)
+            for word in Set(mood.words) where !word.isEmpty { byWord[word, default: []].insert(day) }
+        }
+        var made: [(Description, Int)] = []
+        for (word, days) in byWord {
+            let words: (String, String) -> String = { with, without in
+                "On days you logged \(word): \(with) a day. Other days with a mood: \(without) a day. Last 90 days."
+            }
+            guard let d = journal.split(habit, today: today, kind: .moodWord(word), on: days.contains,
+                                        among: moodDays.contains, words: words) else { continue }
+            made.append((d, d.sliceEntries))
+        }
+        return Self.most(made)
+    }
+
+    /// Each saved food by the share of the habit's days a meal held it. A food logged as this habit's own entry
+    /// is left out, so the habit never comes with itself.
+    func mealKinds(_ habit: String) -> [Description] {
+        var byKind: [String: (name: String, days: Set<DayKey>)] = [:]
+        for meal in meals where meal.countsAs != habit {
+            let day = journal.dayModel.day(containing: meal.at)
+            for kind in Set(meal.kinds) {
+                let key = kind.lowercased()
+                guard !key.isEmpty else { continue }
+                byKind[key, default: (kind, [])].days.insert(day)
+            }
+        }
+        let used = habitDays(habit).used
+        var made: [(Description, Int)] = []
+        for (key, kind) in byKind {
+            let both = used.filter(kind.days.contains).count
+            guard both >= Description.minimumSliceEntries else { continue }
+            let text = "On \(both) of the \(used.count) days with an entry, you logged \(kind.name). Last 90 days."
+            made.append((Description(habitID: habit, kind: .mealKind(key), sliceEntries: both, entries: used.count, text: text), both))
+        }
+        return Self.most(made)
+    }
+
+    /// The largest slices first, ties by text, at most `mostPerKind`.
+    static func most(_ made: [(Description, Int)]) -> [Description] {
+        made.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : utf16Less($0.0.text, $1.0.text) }
+            .prefix(Description.mostPerKind).map(\.0)
     }
 }
 
