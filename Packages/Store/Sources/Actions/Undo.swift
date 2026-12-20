@@ -88,7 +88,11 @@ public final class UndoShelf: @unchecked Sendable {
     /// Takes back the plan tokens `saved` holds that are still open at `now`, then saves through `save` from here
     /// on: after every plan token put or taken, all of them as bytes (an expired one is dropped at the next load).
     public func keepPlanTokens(_ saved: Data?, now: Date = Date(), save: @escaping @Sendable (Data) -> Void) {
-        let read = saved.flatMap { try? JSON.decode($0) }?.array?.compactMap { $0.object.flatMap(UndoToken.init(json:)) }
+        let decoded: JSONValue? = saved.flatMap { try? JSON.decode($0) }
+        let read: [UndoToken]? = decoded?.array?.compactMap { (row: JSONValue) -> UndoToken? in
+            guard let object = row.object else { return nil }
+            return UndoToken(json: object)
+        }
         lock.withLock {
             for t in read ?? [] where t.expires > now && tokens[t.id] == nil { tokens[t.id] = t }
             self.save = save
@@ -97,8 +101,11 @@ public final class UndoShelf: @unchecked Sendable {
     }
 
     private func saved() {
-        let (save, plan) = lock.withLock { (save, tokens.values.filter(\.isPlan)) }
-        save?(JSON.encode(.array(plan.sorted { $0.made < $1.made }.map { .object($0.json) })))
+        let (save, plan): ((@Sendable (Data) -> Void)?, [UndoToken]) = lock.withLock {
+            (self.save, tokens.values.filter { $0.isPlan })
+        }
+        let rows: [JSONValue] = plan.sorted { $0.made < $1.made }.map { JSONValue.object($0.json) }
+        save?(JSON.encode(JSONValue.array(rows)))
     }
 }
 
