@@ -52,3 +52,8 @@ public func closingMissCost(_ intakes: [CoachState.Intake]) -> MissCost {
     }
     return missCostFor(answers) == MissCost.none ? .none : .full
 }
+
+/// The sessions whose logs hold the snapshot they were served.
+public func servedRefs(_ logs: [SessionLog]) -> Set<SessionRef> {
+    Set(logs.compactMap { $0.served == nil ? nil : SessionRef.parse($0.ref.map(JSONValue.string)) })
+}

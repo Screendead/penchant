@@ -304,6 +304,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         // `keptSince` stays, so a send that goes offline again keeps the first time the message was kept.
         setWaiting(messageID, nil)
         working = WorkingTurn(messageID: messageID, startedAt: context.journal.clock())
+        await RecordKeeper.beforeTurn(context.journal, self)
         let input = TurnInput(
             ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
             parts: await handler.parts(ask, attach: plan.parts, context: context))

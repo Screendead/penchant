@@ -47,6 +47,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     private(set) var accountFeed: AccountFeed?
     /// Writes the App Group snapshot and the Watch's context while a journal is open.
     @ObservationIgnored private(set) var surfaces: SurfaceFeed?
+    @ObservationIgnored private var midnights: Task<Void, Never>?
     let navigator = Navigator()
     let services: Services
 
@@ -237,6 +238,8 @@ enum TrackArea: String, CaseIterable, Sendable {
         keyTask?.cancel()
         surfaces?.stop()
         surfaces = nil
+        midnights?.cancel()
+        midnights = nil
         journal?.close()
         journal = nil
         settings = nil
@@ -324,6 +327,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             guard journal === model else { return }
             feed.start()
             Task { await RecordKeeper.keep(model, conversation) }
+            midnights = RecordKeeper.midnights(model, conversation)
             Task { await SurfaceHost.shared.drainHandoff() }
             let health = services.health, files = model.healthFiles
             Task {

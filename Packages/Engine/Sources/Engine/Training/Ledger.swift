@@ -81,10 +81,12 @@ public struct LogFact: Equatable, Sendable {
     /// The served snapshot's minutes; 0 when unknown.
     public var minutes: Int
     public var sets: [SetResult]
+    /// When it was logged: an outside workout that ends near it is this session, not training outside the plan.
+    public var loggedAtMs: Int64?
 
     public init(
         day: DayKey, key: String, outcome: SessionOutcome, ref: SessionRef? = nil, makesUp: SessionRef? = nil,
-        minutes: Int = 0, sets: [SetResult] = []
+        minutes: Int = 0, sets: [SetResult] = [], loggedAtMs: Int64? = nil
     ) {
         self.day = day
         self.key = key
@@ -93,6 +95,7 @@ public struct LogFact: Equatable, Sendable {
         self.makesUp = makesUp
         self.minutes = minutes
         self.sets = sets
+        self.loggedAtMs = loggedAtMs
     }
 
     public var trained: Bool { outcome != .skipped }
@@ -202,7 +205,8 @@ public func logFact(_ log: SessionLog, days: DayModel, today: DayKey) -> LogFact
         sets: log.results.compactMap { r in
             r.step < steps.count
                 ? SetResult(variant: steps[r.step].variant, reps: r.reps, kg: r.kg, seconds: r.seconds) : nil
-        })
+        },
+        loggedAtMs: log.loggedAtMs)
 }
 
 /// A workout the coach counted as a session is that session's log: its own day's, or a make-up after it.
