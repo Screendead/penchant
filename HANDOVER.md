@@ -46,8 +46,9 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
   place, and never before logging works. Jack's phone switches with the build that holds food logging and training
   (M7a and M8; his answer, 2026-12-18). Until then Jack sees Simulator clips and the browser prototype.
-- The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed because Xcode's developer
-  account sign-in lapsed (For Jack to do).
+- The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed with "No Accounts". Xcode
+  is signed in (Jack, 2026-12-20, with a screenshot): the likely cause is `xcodebuild` run inside the sandbox, which
+  cannot see the account. Run the Ad Hoc export outside the sandbox before calling it a sign-in problem.
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
   off by default.
 
@@ -104,6 +105,40 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     `notification` (the data contract allows only notification or sheet; changing it is a call); no Mark done
     intent for the Next widget. Terminal and Neon wait on Jack's eye (contact sheets in
     `docs/rebuild/plan/prototype/m4/`, `m4c/neon/`). Next: M3 (Claude in Coach), after the morning page.
+0g. **M3, Claude in Coach** [built 2026-12-19, all merged; server deployed and dormant until an account consents]:
+    consent (card, flow, area gate, What leaves the device, the read line; stored on `accountState/{uid}.consent`, and
+    unticking an area turns off the frozen app's matching coach switches), the allowance (about a hundred messages a
+    day, bands with "about two thirds left"; a spent message kept and sent when it returns), the working row with Stop,
+    waiting for a connection and "Your reply is ready", the router and abilities (talk, log, ask with queries run on the
+    phone, notes and tags, Claude's other names for habits), the reply chart over proven figures. Server: `coachTurn`
+    in `functions/coach_turn/`, rules for `accountState`, `allowances`, `coachThread` (#661), shared fixtures (#659).
+    Proven live once on the emulators with a real key (`tools/record-clip.sh <out> coach`): "am I drinking more than
+    last month?" answered "Yes, a bit more than the same days last month." with a chart and "Claude · read: habits",
+    5 calls (clip in `tracker-tools/m3/clip/`). Open: the coach thread is still in memory (`coachThread` exists on the
+    server but the phone does not store it yet); the Watch, widgets, Siri and notifications are unproven on a device
+    (they need a signed build); mood and weight proposals from the log ability; BGContinuedProcessingTask unprobed.
+    Next: the remaining milestones in `build-order.md` (M5 History, M7a food logging and M8 training for the switch
+    build).
+0h. **The switch build, M7a food logging and M8 training** [built 2026-12-19 on `rebuild`, all merged]: Screen Time
+    logging (the alarms, each day sealed in `screenDays`), the coach thread stored, coach state writes, meals, the
+    session engine and heart-rate judge, programme and start week, nutrition goals and the Food place, saved foods,
+    coach food and training abilities, training setup and About you, the plan and today's session, the player and
+    Lock Screen player, the Watch workout, progress; intake answers and chosen areas in `appState/{uid}` (never the old
+    app's `coachState`), the Food tab kept by choice (first run, Settings › What you track, or Coach's `areas.set`).
+    PRs #693, #699, #711 (eleven pieces), #713 on `rebuild`; server #694 and #714, rules #712 on master, all deployed.
+    Then (2026-12-20): plan and session actions with Undo until midnight and coach proposals through them (#721),
+    medal and longest-run write-back with a medal card in Coach (#721), Undo for saved foods and the rest of the meal
+    guide (#717), guide entries for Food, the plan, Progress and medals (#721, server copy #722), account deletion and
+    the orphan sweep reach the Swift collections (#716), `eraseAllowance` (#720).
+    Then: closing days at each open (#724), the plan page's "Changed today" with Undo until midnight and strength in
+    Add a session (#726), Dart vectors for the session engine and foods (#725) with two rounding fixes (#727).
+    Open: closing before each coach turn and at midnight, Health workouts settled in the close, `pruneSnapshots`; the
+    medal card on Today's strip; distance medals (no Health distance read); the Swift app's own Delete account
+    (`history-and-settings.md`); ports of `usedFood`, `amountOf`, `nutrientsFor`; a saved meal's amounts round to 0.01 in
+    `MealFlow` (the frozen app keeps five significant figures); the server's food variant still offers
+    the frozen meal and food tools (only `areas.set` comes from the catalogue); a Food toggle waits for its transaction
+    before the bar changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed
+    build).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -116,8 +151,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     app yes (2026-12-18); the background key read yes, haptics 8 of 10 good, reply-ready about 24 s of background time
     (2026-12-19; build-order.md M0, items 6-10). Done; Probe stays on his phone until he deletes it.
 
-1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), once Jack has signed
-   Xcode in again (For Jack to do). Jack's own devices follow `master` after each merge.
+1. **The second person's iPhone** [Mac]: the Ad Hoc build of `master` (`install-adhoc.sh`), run outside the
+   sandbox. Jack's own devices follow `master` after each merge.
 2. **Backup version 3** [cloud]. Add a device-files section to the backup, so chapter names (#504) and Call it's
    calls (#503) go through backup, restore and export. `BackupFile.version` to 3, `docs/backup-format.md` updated,
    and a restore test under a new key. Spec: Jack's round 34 answers ("Kept storage"; backup, restore and export:
@@ -154,6 +189,17 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the rest are [local].
 
 ## Waiting on Jack
+
+**Open, 2026-12-20:** `switch-install-1` on https://claude.ai/artifact/BcZLfNjxS7aBY6p4id42nS: should the new app
+replace the old one on his iPhone and Watch now (recommended), after a recorded simulator day, or after History and
+the meal plan. Until he answers, the rebuild stays on the Simulator (same app id as the live app).
+
+**Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
+**in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
+`food-tab-1`, **Food tab now, kept by choice** (shown because the person chose Food at first run, in Settings or by
+asking Coach, never hidden for not logging); `intake-store-1`, **new app keeps its own** (intake answers and chosen
+areas in a sealed `appState/{uid}`, never the old app's `coachState`). His note: "We don't need to add permanent
+backcompat for an app which will be entirely retired within the week."
 
 **Answered, 2026-12-19:** `mood-number-2` on https://claude.ai/artifact/PtGdRbepni4QAS8jHBVNsv: **open the wheel
 there** (`logging-and-inputs.md` section 5).
@@ -231,8 +277,6 @@ Pitched on the second rebuild page as `orphans-1`:
 - **Request Apple's Family Controls distribution entitlement** for Penchant and its Screen Time extension, on the
   Apple developer site. Without it the second phone's Ad Hoc builds cannot carry Screen Time logging (Jack's phone,
   on development builds, does not need it). Approval can take days to weeks.
-- **Sign in to Xcode's developer account again** (Xcode shows "No Accounts"). Then Claude can install the Ad Hoc
-  build on the second person's iPhone.
 - **Send a Full debug bundle** from Diagnostics, once Mood has a few weeks of data. Mood stage 3's replay needs it.
 - **Try Train 2 on the iPhone and Watch**: one session started from the Watch and one from the iPhone. The checklist
   is in the history file, "Known gaps, Train 2". No live-workout check is recorded as done.

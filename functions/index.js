@@ -22,6 +22,7 @@ const letter = require('./letter.js');
 const analyst = require('./analyst.js');
 const coachTalk = require('./coach_talk.js');
 const coachTurn = require('./coach_turn/turn.js');
+const { eraseAllowance } = require('./coach_turn/erase.js');
 
 initializeApp();
 
@@ -181,6 +182,7 @@ function cleanupIO(db, auth) {
       ...OWNED_COLLECTIONS.map((name) => [name, ownerScan(db, name), MAX_OWNERS_PER_COLLECTION]),
       ['keys', idScan(db, 'keys'), MAX_ID_PAGES],
       ['summaries', idScan(db, 'summaries'), MAX_ID_PAGES],
+      ['allowances', idScan(db, 'allowances'), MAX_ID_PAGES],
       ['households', memberScan(db), MAX_ID_PAGES],
     ],
     getUsers: (identifiers) => auth.getUsers(identifiers),
@@ -195,16 +197,18 @@ function cleanupIO(db, auth) {
       await state.set({ candidates, scannedAt: Timestamp.fromDate(scannedAt) });
     },
     async countOwned(uid) {
-      const [counts, key, summary, households] = await Promise.all([
+      const [counts, key, summary, allowance, households] = await Promise.all([
         Promise.all(OWNED_COLLECTIONS.map((name) => owned(name, uid).count().get())),
         db.collection('keys').doc(uid).get(),
         db.collection('summaries').doc(uid).get(),
+        db.collection('allowances').doc(uid).get(),
         homes(uid).count().get(),
       ]);
       return {
         ...Object.fromEntries(OWNED_COLLECTIONS.map((name, i) => [name, counts[i].data().count])),
         keys: key.exists ? 1 : 0,
         summaries: summary.exists ? 1 : 0,
+        allowances: allowance.exists ? 1 : 0,
         households: households.data().count,
       };
     },
@@ -221,6 +225,7 @@ function cleanupIO(db, auth) {
       const batch = db.batch();
       batch.delete(db.collection('keys').doc(uid));
       batch.delete(db.collection('summaries').doc(uid));
+      batch.delete(db.collection('allowances').doc(uid));
       await batch.commit();
     },
     async householdsOf(uid) {
@@ -555,4 +560,14 @@ exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: '512MiB' 
     unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
     log: (fields) => logger.info('coachTurn', fields),
   });
+});
+
+// Part of the Swift app's account erase, run after it deletes keys/{uid}
+// (coach_turn/erase.js). Logs only the outcome code.
+exports.eraseAllowance = onCall(CALLABLE, async (request) => {
+  const outcome = await eraseAllowance(request.auth?.uid, getFirestore());
+  logger.info('eraseAllowance', { outcome: outcome ?? 'ok' });
+  if (outcome === 'unauthenticated') throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (outcome === 'keyPresent') throw new HttpsError('failed-precondition', 'Delete the journal key first.');
+  return { ok: true };
 });

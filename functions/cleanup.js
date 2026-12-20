@@ -11,7 +11,7 @@ const MIN_RUN_GAP_MS = 20 * 60 * 60 * 1000;
 // is picked up once the ones before it are gone.
 const MAX_CANDIDATES = 5000;
 // Every collection whose documents carry an ownerID: scanned for owners,
-// counted and swept per orphaned uid. Must match Account.ownedCollections in
+// counted and swept per orphaned uid. Must match Account.deletedCollections in
 // lib/account/account.dart.
 const OWNED_COLLECTIONS = [
   'activities',
@@ -31,6 +31,11 @@ const OWNED_COLLECTIONS = [
   'mealPlans',
   'foodSpend',
   'dependents',
+  'coachThread',
+  'dayStates',
+  'screenDays',
+  'appState',
+  'accountState',
 ];
 
 // Household documents carry no ownerID: a household's members own it. What
