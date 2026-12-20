@@ -21,6 +21,12 @@ public struct LadderChart: Equatable, Sendable {
         public var name: String
         public var forms: [String]
         public var examples: [String]
+
+        public init(name: String, forms: [String], examples: [String]) {
+            self.name = name
+            self.forms = forms
+            self.examples = examples
+        }
     }
 
     public var id: String
@@ -28,12 +34,21 @@ public struct LadderChart: Equatable, Sendable {
     public var source: String
     /// Step 1 first.
     public var steps: [Step]
+
+    public init(id: String, version: Int, source: String, steps: [Step]) {
+        self.id = id
+        self.version = version
+        self.source = source
+        self.steps = steps
+    }
 }
 
 /// The ladder table shared with `functions/`. Content copied from the published chart it names and reviewed by a
 /// person; never written by a model. An empty table makes every step act as 0.
 public struct LadderTable: Equatable, Sendable {
     public var charts: [LadderChart]
+
+    public init(charts: [LadderChart]) { self.charts = charts }
 
     public static let empty = LadderTable(charts: [])
 
