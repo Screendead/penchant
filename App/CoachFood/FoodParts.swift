@@ -159,22 +159,28 @@ import Store
         return AttachedPart(.food, .object(["items": .array(items), "plans": .array(plans)]), count: plans.isEmpty ? count : "\(count) and the plan")
     }
 
-    /// `{members, children}`: who eats. Members as "You" and "Partner"; a child as `c<n>` with age in months, their
-    /// name only when their page lets the coach see it (food-and-household.md, what the coach sees); their allergies
-    /// by name, so no plan offers one.
+    /// `{members, children}`: who eats, by the names in `CoachAliases`: members as `you` and `partner`, a child as
+    /// `c<n>` with age in months, their name only when their page lets the coach see it; their allergies by name, so
+    /// no plan offers one.
     static func household(_ journal: JournalModel) -> AttachedPart? {
+        let aliases = CoachAliases(journal)
         let kids = journal.children.prefix(maxChildren)
-        guard journal.partnerID != nil || !kids.isEmpty else { return nil }
+        guard aliases.partnerID != nil || !kids.isEmpty else { return nil }
         let members: [WireValue] =
-            if case .household(_, let ids) = journal.shelfHome {
-                ids.map { .object(["id": .string($0), "name": .string($0 == journal.uid ? "You" : "Partner")]) }
-            } else { [] }
-        let children = kids.enumerated().map { n, child -> WireValue in
+            aliases.partnerID == nil
+            ? []
+            : [
+                .object(["id": .string(CoachAliases.you), "name": .string("You")]),
+                .object(["id": .string(CoachAliases.partner), "name": .string("Partner")]),
+            ]
+        let children = kids.compactMap { child -> WireValue? in
+            guard let alias = aliases.alias(child.id) else { return nil }
             let c = child.value
             var o: [String: WireValue] = [
-                "id": .string(child.id), "name": .string(c.nameToCoach ? c.name : "c\(n + 1)"), "ageMonths": .number(Double(journal.ageMonths(c.born))),
+                "id": .string(alias), "ageMonths": .number(Double(journal.ageMonths(c.born))),
                 "eats": .bool(c.eats), "allergies": .array(c.allergies.map { .string($0.name) }),
             ]
+            if c.nameToCoach { o["name"] = .string(c.name) }
             if let texture = c.texture { o["texture"] = .string(texture.rawValue) }
             if let dislikes = c.dislikes { o["dislikes"] = .string(dislikes) }
             return .object(o)

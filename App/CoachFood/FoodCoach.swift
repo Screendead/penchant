@@ -54,7 +54,12 @@ import Store
         if let days = mealDays(reply) { MealPlanning.days = days }
         var done: [ProposedOutcome] = []
         var plan: [MealPlanEditMeal.Input] = []
-        for action in reply?.actions ?? [] {
+        let aliases = CoachAliases(journal)
+        for named in reply?.actions ?? [] {
+            guard let action = aliases.realIDs(named) else {
+                done.append(.refused(unknownName(named.tool)))
+                continue
+            }
             if action.tool == MealPlanEditMeal.id.rawValue {
                 if let input = decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { done.append(.refused(notMade)) }
                 continue
@@ -161,6 +166,12 @@ import Store
             guard let mealID = action.input["mealId"]?.string else { return .refused(notMade) }
             return .confirm(mealID: mealID, label: action.tool == MealDelete.id.rawValue ? "Delete it" : "Change it")
         }
+    }
+
+    /// A proposal naming someone the coach was never shown is refused `shape`, in the action's own words.
+    static func unknownName(_ tool: String) -> String {
+        let words = tool == ChildDraft.id.rawValue ? ChildDraft.words(.shape) : MealPlanSetCook.words(.shape)
+        return words ?? notMade
     }
 
     static let notMade = "That change wasn't made."
