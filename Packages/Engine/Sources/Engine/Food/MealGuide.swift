@@ -201,7 +201,7 @@ public struct MealGuide: Equatable, Sendable {
             items.append(
                 GuideItem(
                     topic: .creatine, what: "Creatine: 3–5 g a day, if you like. It adds a little scale weight.",
-                    why: "If you lift: it adds a little to what training builds.",
+                    why: "You lift: it adds a little to what training builds.",
                     does: "A few more reps at the same weight over weeks. The scale rises a kilo or so, water held in muscle.",
                     wont: "It builds nothing without the lifting, and it is not a stimulant or a hormone.",
                     evidence: "Strong: many trials, and safe long term in adults.", taken: .creatineG))
