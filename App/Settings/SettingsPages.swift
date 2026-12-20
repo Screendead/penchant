@@ -70,7 +70,7 @@ struct DataSettingsScreen: View {
                     LinkRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))", chevron: false) {}
                         .disabled(true)
                 } else {
-                    LinkRow("Recovery key", value: "Not saved") { navigator.start(.needs) }
+                    LinkRow("Recovery key", value: "Not saved") { navigator.start(.recoveryKey) }
                 }
                 if journal.backups != nil {
                     LinkRow("Save a backup") { navigator.start(.backup) }

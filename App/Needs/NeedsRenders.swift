@@ -40,6 +40,10 @@ enum NeedsRenders {
             RenderCase("needs-key", seed: .needsDue) { journal in
                 page(journal, .saveRecoveryKey) { SaveRecoveryKeyPage(need: $0, done: {}) }
             },
+            // From Settings › Your data: no Need raised, so no page count and no Later.
+            RenderCase("settings-recovery-key") { _ in
+                PreviewAccountHost(account: PreviewAccount()) { RecoveryKeyFlow() }
+            },
             RenderCase("needs-card", seed: .needsDue) { _ in
                 NeedsCard().padding(Space.gutter).frame(maxHeight: .infinity, alignment: .top).themedBackground()
             },

@@ -5,6 +5,8 @@ enum LogRenders {
     @MainActor static var cases: [RenderCase] {
         [
             RenderCase("log") { journal in LogChooser(day: journal.day) },
+            // Food in the bar: A meal on the first page.
+            RenderCase("log-food", seed: .switchBuild) { journal in LogChooser(day: journal.day) },
             RenderCase("log-more", prepare: { journal in
                 for name in ["Beer", "Gum", "Cigarettes", "Chocolate"] {
                     await journal.run(HabitCreate.self, .init(name: name), confirmed: true)

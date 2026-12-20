@@ -45,6 +45,33 @@ import XCTest
         XCTAssertNil(after.first { $0.id == moodID })
     }
 
+    /// The gaps page and `day.markClean` must read "yesterday" the same way: an entry at 02:00 belongs to the
+    /// evening before, so it leaves yesterday a gap and must not make "Nothing to add" a refusal.
+    func testNothingToAddSavesYesterdayWithAnEntryBeforeFive() async throws {
+        let journal = await PreviewJournal.model(.needsDue)
+        let yesterday = journal.days.lateDay(of: journal.clock()).adding(days: -1)
+        let habit = try XCTUnwrap(journal.needs.needs.first { $0.kind == .yesterdaysGaps }?.subjects.first)
+        let early = journal.days.start(of: yesterday).addingTimeInterval(2 * 3600)
+        let logged = await journal.run(EntryLog.self, .init(habitId: habit, quantity: 1, at: early))
+        XCTAssertEqual(logged?.outcome, .applied)
+        // The model hears writes through its listeners, after `run` returns. Until the entry is heard, the check
+        // below and `day.markClean`'s `loggedOn` read a journal without it, and the test proves nothing.
+        let entryID = try XCTUnwrap(logged?.refs.first { $0.collection == .activities }?.id)
+        await until { journal.entries.contains { $0.id == entryID } }
+        XCTAssertNotNil(journal.entry(entryID))
+
+        let gaps = try XCTUnwrap(journal.needs.needs.first { $0.kind == .yesterdaysGaps })
+        XCTAssertTrue(gaps.subjects.contains(habit))
+        let clean = await journal.run(DayMarkClean.self, .init(day: yesterday.text, habitIds: gaps.subjects))
+        XCTAssertEqual(clean?.outcome, .applied)
+        await until { journal.dayStates.contains { $0.day == yesterday.text } }
+        XCTAssertNil(journal.needs.needs.first { $0.kind == .yesterdaysGaps })
+    }
+
+    private func until(_ done: () -> Bool) async {
+        for _ in 0..<100 where !done() { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
     func testHomeReturnsTheDayToToday() async {
         let journal = await PreviewJournal.model()
         let app = AppModel(preview: .ready, journal: journal)

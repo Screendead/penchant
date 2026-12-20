@@ -155,6 +155,8 @@ public enum Needs {
     /// When tonight's dinner becomes a Need (16:00 is the plan's inferred choice).
     static let dinnerFromMinutes = 16 * 60
     static let recoveryKeyAfterDays = 7
+    /// The recovery key Need's sentence, also the page's when Settings opens it with no Need raised.
+    public static let recoveryKeyTitle = "Save your recovery key. It is the only way back in if you lose this phone."
     static let recoveryKeyLaterDays = 7
     static let backupEveryDays = 30
     /// A habit logged on this many of the 7 days before yesterday is a gap when yesterday has none.
@@ -239,8 +241,7 @@ public enum Needs {
         if input.account.recoveryKeySavedAt == nil, let first = firstUse {
             let appears = dayModel.start(of: dayModel.day(containing: first).adding(days: recoveryKeyAfterDays))
             if appears <= now {
-                raise(.saveRecoveryKey, nil, appears: appears, expires: nil,
-                      "Save your recovery key. It is the only way back in if you lose this phone.")
+                raise(.saveRecoveryKey, nil, appears: appears, expires: nil, recoveryKeyTitle)
             }
         }
         if let saved = input.account.recoveryKeySavedAt {

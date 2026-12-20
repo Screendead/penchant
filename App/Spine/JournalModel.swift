@@ -501,8 +501,10 @@ struct Flash: Equatable {
         var ctx = ActionContext(person: uid, locale: locale, timeZone: timeZone, now: clock(), via: via)
         let model = days
         let entries = entries
+        // Late days, as the Needs engine reads "yesterday": a 01:00 entry fills the evening before, so a habit the
+        // gaps page offers is never refused as already logged.
         ctx.loggedOn = { day in
-            Set(entries.filter { model.day(containing: $0.createdAt.date) == day }.map(\.viceID))
+            Set(entries.filter { model.lateDay(of: $0.createdAt.date) == day }.map(\.viceID))
         }
         ctx.knownMoodID = knownMoodID
         ctx.moodVocabulary = moodVocabulary

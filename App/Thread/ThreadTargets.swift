@@ -190,7 +190,7 @@ extension ThreadCoding {
         case .ladderStep(let id): ("ladderStep", id, nil)
         case .export: ("export", nil, nil)
         // A stored block never reopens a security flow: the person goes there by the row.
-        case .deleteAccount, .changeEmail, .debugBundle: nil
+        case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
         case .week(let week, _): ("week", nil, week)
         case .markDate(let habitID): ("markDate", habitID, nil)
         case .letterWrite: ("letterWrite", nil, nil)

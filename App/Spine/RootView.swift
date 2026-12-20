@@ -328,6 +328,7 @@ extension FlowRoute {
         case .habitEdit(let id): HabitEditFlow(habitID: id)
         case .habitLine(let id): HabitLineFlow(habitID: id)
         case .needs: NeedsWalkThrough()
+        case .recoveryKey: RecoveryKeyFlow()
         case .mood(let entryID): MoodFlow(entryID: entryID)
         case .moodEdit(let id): MoodFlow(editing: id)
         case .urge(let habitID): UrgeFlow(habitID: habitID)
