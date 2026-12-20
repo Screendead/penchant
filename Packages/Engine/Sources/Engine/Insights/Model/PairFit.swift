@@ -55,12 +55,16 @@ struct TargetFrame {
     static let spareRows = 10
     static let widenOverDays = 7
     static let periodDays = 90
+    /// The target's previous value is its last one within this many days: a session three times a week has no
+    /// yesterday.
+    static let previousWithinDays = 7
 
     let target: Int
     let y: [Double]
     let columns: Int
     let basics: Int
-    /// Days by columns: the basics, then yesterday's value of every node (0, its mean, where yesterday has none).
+    /// Days by columns: the basics, then yesterday's value of every node (0, its mean, where yesterday has none);
+    /// for the target, its previous value.
     let pool: [Double]
     let rows: [Int]
     let gram: [Double]
@@ -79,6 +83,13 @@ struct TargetFrame {
         let basics = 8 + (periods - 1) + steps.count
         let columns = basics + nodes.count
         var pool = [Double](repeating: 0, count: span * columns)
+        let y = nodes[target].values
+        var previous = [Double](repeating: .nan, count: span)
+        var last: (day: Int, value: Double)?
+        for d in 0..<span {
+            if let last, d - last.day <= Self.previousWithinDays { previous[d] = last.value }
+            if y[d].isFinite { last = (d, y[d]) }
+        }
         for d in 0..<span {
             let at = d * columns
             pool[at] = 1
@@ -90,12 +101,11 @@ struct TargetFrame {
             for (n, step) in steps.enumerated() where d >= step { pool[at + 7 + periods + n] = 1 }
             guard d > 0 else { continue }
             for k in nodes.indices {
-                let before = nodes[k].values[d - 1]
+                let before = k == target ? previous[d] : nodes[k].values[d - 1]
                 if before.isFinite { pool[at + basics + k] = before }
             }
         }
-        let y = nodes[target].values
-        let rows = (1..<max(1, span)).filter { y[$0].isFinite && y[$0 - 1].isFinite }
+        let rows = (1..<max(1, span)).filter { y[$0].isFinite && previous[$0].isFinite }
         self.target = target
         self.y = y
         self.columns = columns
