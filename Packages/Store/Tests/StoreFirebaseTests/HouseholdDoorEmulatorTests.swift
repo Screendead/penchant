@@ -90,7 +90,8 @@ struct HouseholdDoorEmulatorTests {
         #expect(moved.hid == HouseholdIDs.moved(journalKey: a.key, oldHid: started.hid))
         #expect(moved.key != started.key)
         #expect(try await ids(a.db, "households/\(moved.hid)/kitchenItems") == ["oats-a", rice])
-        #expect(try await !a.db.document(hh).getDocument(source: .server).exists)
+        let left2 = try await a.db.collection("households").whereField("members", arrayContains: a.uid).getDocuments(source: .server)
+        #expect(left2.documents.map(\.documentID) == [moved.hid], "the old household is gone")
         #expect(await a.door.owedMove(in: moved) == nil)
     }
 
