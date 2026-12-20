@@ -77,8 +77,9 @@ protocol DeviceCheckNaming {
         self.clock = clock
         lock = AppLock(on: store.on)
         turnedItselfOff = store.turnedItselfOff
-        canTurnOn = auth.canAsk()
-        check = Self.readCheck(auth, canAsk: canTurnOn)
+        let canAsk = auth.canAsk()
+        canTurnOn = canAsk
+        check = Self.readCheck(auth, canAsk: canAsk)
     }
 
     var on: Bool { lock.on }
@@ -91,8 +92,9 @@ protocol DeviceCheckNaming {
     }
 
     func readDevice() {
-        canTurnOn = auth.canAsk()
-        check = Self.readCheck(auth, canAsk: canTurnOn)
+        let canAsk = auth.canAsk()
+        canTurnOn = canAsk
+        check = Self.readCheck(auth, canAsk: canAsk)
     }
 
     /// The cover's button.

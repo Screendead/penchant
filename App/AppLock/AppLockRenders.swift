@@ -13,7 +13,7 @@ enum AppLockRenders {
             RenderCase("app-lock-cover") { _ in AppLockCover(lock: lock(on: true)) },
             RenderCase("app-lock-cover-switcher") { _ in AppLockCover(lock: asking()) },
             RenderCase("today-app-lock-turned-off") { _ in
-                RootView().environment(\.appLockShown, lock(turnedItselfOff: true))
+                TodayScreen().environment(\.appLockShown, lock(turnedItselfOff: true))
             },
         ]
     }
