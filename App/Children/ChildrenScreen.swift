@@ -399,7 +399,8 @@ struct ChildEditFlow: View {
 }
 
 /// The milk-ladder step: pick it; a lower one saves at once and takes the child off any planned meal it no longer
-/// allows; a higher one opens the confirm page, which alone saves it.
+/// allows (in a household with no connection, on this phone until it is saved); a higher one opens the confirm
+/// page, which alone saves it.
 struct LadderStepFlow: View {
     let childID: String
     @Environment(JournalModel.self) private var journal
@@ -410,8 +411,9 @@ struct LadderStepFlow: View {
     enum Stage: Equatable {
         case pick
         case confirm(step: Int64)
-        /// After a lowering: the meals that need a swap, and whether taking them off the plan was reached.
-        case lowered(swaps: [PlannedMealRef], reached: Bool)
+        /// After a lowering: the meals that need a swap, whether taking them off the plan was reached, and whether
+        /// the lowering is held on this phone until the household can be reached.
+        case lowered(swaps: [PlannedMealRef], reached: Bool, held: Bool = false)
         /// The lowering itself was not saved.
         case notSaved
     }
@@ -437,7 +439,7 @@ struct LadderStepFlow: View {
             case .pick: pickPage
             case .confirm(let step):
                 LadderConfirmPage(childID: childID, step: step, back: { stage = .pick }, done: { navigator.endFlow() })
-            case .lowered(let swaps, let reached): loweredPage(swaps: swaps, reached: reached)
+            case .lowered(let swaps, let reached, let held): loweredPage(swaps: swaps, reached: reached, held: held)
             case .notSaved: notSavedPage
             }
         }
@@ -472,31 +474,41 @@ struct LadderStepFlow: View {
 
     private func lower(to step: Int64) async {
         guard let before = child else { return }
-        guard await journal.run(ChildSetLadder.self, .init(childId: childID, step: step))?.outcome == .applied else {
-            stage = .notSaved
-            return
-        }
         var after = before
         after.ladder?.step = step
         if step == 0 { after.ladder = nil }
         let monday = journal.today.adding(days: -journal.today.weekdayIndex).text
+        let plans = journal.mealPlans.filter { $0.value.weekStart >= monday }
+        let lowered = await journal.lowerLadder(childID, to: step)
+        guard lowered != .notSaved else {
+            stage = .notSaved
+            return
+        }
         var swaps: [PlannedMealRef] = []
         var reached = true
-        for plan in journal.mealPlans where plan.value.weekStart >= monday {
+        for plan in plans {
             let off = MilkLadder.afterLowering(
                 plan.value, extras: journal.mealExtras(planID: plan.id), childID: childID, before: before, after: after,
                 table: table, gate: journal.ladderGate)
             guard !off.isEmpty else { continue }
             swaps += off
+            guard lowered == .saved else { continue }
             let receipt = await journal.run(ChildOffMeals.self, .init(childId: childID, planId: plan.id, meals: off.map(\.id)))
             if receipt?.outcome != .applied { reached = false }
         }
-        if swaps.isEmpty { navigator.endFlow() } else { stage = .lowered(swaps: swaps, reached: reached) }
+        if swaps.isEmpty && lowered == .saved {
+            navigator.endFlow()
+        } else {
+            stage = .lowered(swaps: swaps, reached: reached, held: lowered == .held)
+        }
     }
 
-    private func loweredPage(swaps: [PlannedMealRef], reached: Bool) -> some View {
+    private func loweredPage(swaps: [PlannedMealRef], reached: Bool, held: Bool) -> some View {
         FlowPage(
-            "Needs a swap", lead: reached ? nil : "Still on the plan: it couldn't be changed without a connection.",
+            swaps.isEmpty ? (current == 0 ? "Off the ladder on this phone" : "Step \(current) on this phone") : "Needs a swap",
+            lead: held
+                ? "Your household gets it when you're back online."
+                : reached ? nil : "Still on the plan: it couldn't be changed without a connection.",
             leave: FlowAction("Close") { navigator.endFlow() }, primary: FlowAction("Done") { navigator.endFlow() }
         ) {
             VStack(alignment: .leading, spacing: 0) {

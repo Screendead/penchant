@@ -67,6 +67,9 @@ struct Flash: Equatable {
     @ObservationIgnored private let householdUpkeep = HouseholdUpkeep()
     /// The food shelves as last heard; nil before they are heard and where they are not read (`JournalFood.swift`).
     var foodShelves: FoodShelvesView?
+    /// Milk-ladder lowerings made in a household with no connection, acted on here until saved (`JournalFood.swift`).
+    var heldLowerings = HeldLowerings()
+    @ObservationIgnored var flushingHeld = false
     /// The weigh-in day from Settings, 0 for Monday through 6; nil with none chosen. Kept by `keepsFoodNeeds()`.
     var weighInWeekday: Int?
     /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
@@ -148,6 +151,11 @@ struct Flash: Equatable {
         let planUndoFile = source.deviceFiles.map {
             SealedDeviceFile(directory: $0, uid: source.uid, name: .planUndo, sealer: source.sealer, gate: gate)
         }
+        heldLowerings =
+            source.deviceFiles.flatMap {
+                SealedDeviceFile(directory: $0, uid: source.uid, name: .heldLadder, sealer: source.sealer, gate: gate)
+                    .read(HeldLowerings.self)
+            } ?? HeldLowerings()
         runner.shelf.keepPlanTokens(planUndoFile?.read(), now: clock()) { [weak self] bytes in
             planUndoFile?.write(bytes)
             Task { @MainActor in self?.planUndos += 1 }
@@ -185,7 +193,10 @@ struct Flash: Equatable {
         if let shelves = source.foodShelves() {
             tasks.append(
                 Task { [weak self] in
-                    for await view in shelves { self?.foodShelves = view }
+                    for await view in shelves {
+                        self?.foodShelves = view
+                        self?.flushHeldLowerings()
+                    }
                 })
         }
         let from = days.start(of: windowStart)
@@ -627,7 +638,7 @@ struct Flash: Equatable {
 
     // MARK: Listening
 
-    private func show(_ next: UndoOffer) {
+    func show(_ next: UndoOffer) {
         offerTask?.cancel()
         offer = next
         if next.refused { refusals += 1 }

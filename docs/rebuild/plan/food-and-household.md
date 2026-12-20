@@ -188,7 +188,10 @@ planned two ways:
    foods**, and **Type a name**. This is what Jo asked for. The Cookbook page is cut (Food 13, `cut-list.md`, approved 2026-12-18); whether "Dishes you've had" stays in this
    picker as its one remnant is not settled by the cut list. It stays
    derived from the last 52 weeks' plans, so nothing is lost. "What did we have that the kids liked?" is answered from
-   the same list.
+   the same list. A dish picked for a child allergic to milk carries the confirmed milk form of its recipe from the
+   plan it first came from (Jack, 2026-12-20: "Carry the form over"); `mealPlan.editMeal` copies it from the named
+   source meal when the name and ingredients match, and the coach cannot name a source. With no confirmed form the dish
+   is not offered to that child.
 
 **What each dinner shows** (Jack, 2026-12-18). On its page in the flow and on the plan:
 
@@ -488,6 +491,11 @@ here fails towards milk-free, and the server's check is never relaxed to the pho
    offered, and shopping lines that served only those meals drop. Raising opens a confirm page that names the child,
    the new step, the foods it newly allows (from the table) and who advised it; it saves only on "Confirm step N".
    Undo of a raise lowers at once; undo of a lowering is a raise and opens the same confirm.
+   **Lowering with no connection** (Jack, 2026-12-20: "Act on it at once"): in a household the phone keeps the lower
+   step in a sealed device file (`held-ladder`) and acts on it at once, the child off the planned meals the lower step
+   no longer allows on this phone, until the household is heard from. Then the child comes off those meals and the
+   step is saved, lower-only, so a step the other phone lowered further is never raised; the saved step is then the
+   one in force. Raising with no connection stays "Not saved".
 
 **Stored shape (compatible).** `dependents` keeps `ladder {step 0..6, at, by}` and `bakedMilk` exactly as the frozen
 app writes them. Two optional keys join `ladder`: `chart` (the table's chart id and version) and `confirmedAt` (the

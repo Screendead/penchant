@@ -157,9 +157,8 @@ import Testing
         let (_, runner, shelves) = await Self.world(
             [Self.kid(Self.child(Self.confirmed(3)), rev: 4)], home: .household(hid: "h", members: [World.person, "p"]))
         await shelves.setReached(false)
-        await #expect(throws: ShelfError.notReached) {
-            _ = try await runner.run(ChildSetLadder.self, .init(childId: "c1", step: 1), ctx: World.ctx())
-        }
+        let receipt = try await runner.run(ChildSetLadder.self, .init(childId: "c1", step: 1), ctx: World.ctx())
+        #expect(receipt.outcome == .refused([.notReached]))
         #expect(await Self.stored(shelves)?["ladder"]?.object?["step"] == .int(3))
     }
 
@@ -201,5 +200,58 @@ import Testing
         #expect(read.days[0].meals[0].children.map(\.id) == ["c2"])
         #expect(read.days[1].meals[0].children.map(\.id) == ["c1"])
         #expect(after["at"] == .int(5) && after["later"] == .string("kept"))
+    }
+
+    static let together = ShelfHome.household(hid: "h1", members: [World.person, "uid-2"])
+
+    @Test func aHeldLoweringSavedLaterLowersAndKeepsTheChartButNeverRaises() async throws {
+        let (_, runner, shelves) = await Self.world([Self.kid(Self.child(Self.confirmed(3)), rev: 4)], home: Self.together)
+        let saved = try await runner.run(
+            ChildSetLadder.self, .init(childId: "c1", step: 1, lowerOnly: true), ctx: World.ctx(), confirmed: true)
+        #expect(saved.outcome == .applied)
+        let ladder = try #require(await Self.stored(shelves)?["ladder"]?.object)
+        #expect(ladder["step"] == .int(1))
+        #expect(ladder["chart"] == Self.confirmed(3)["chart"] && ladder["confirmedAt"] == Self.confirmed(3)["confirmedAt"])
+        let raise = try await runner.run(
+            ChildSetLadder.self, .init(childId: "c1", step: 2, lowerOnly: true), ctx: World.ctx(), confirmed: true)
+        #expect(raise.outcome == .applied)
+        #expect(await Self.stored(shelves)?["ladder"]?.object == ladder)
+    }
+
+    @Test func aHeldLoweringActsOnThisPhoneUntilTheSavedStepHoldsIt() throws {
+        let child = try #require(Dependent.read(.object(Self.child(Self.confirmed(3)))))
+        var held = HeldLowerings().holding(HeldLowering(hid: "h1", childId: "c1", step: 2))
+        held = held.holding(HeldLowering(hid: "h1", childId: "c1", step: 1)).holding(HeldLowering(hid: "h1", childId: "c1", step: 2))
+        #expect(held.held == [HeldLowering(hid: "h1", childId: "c1", step: 1)])
+        let acting = held.applied(to: child, id: "c1", in: Self.together)
+        #expect(acting.ladder?.step == 1)
+        #expect(acting.ladder?.chart == child.ladder?.chart && acting.ladder?.confirmedAt == child.ladder?.confirmedAt)
+        #expect(held.applied(to: child, id: "c1", in: .own(uid: World.person)) == child)
+        #expect(held.applied(to: child, id: "c1", in: .household(hid: "h2", members: [])) == child)
+        let off = HeldLowerings().holding(HeldLowering(hid: "h1", childId: "c1", step: 0))
+        #expect(off.applied(to: child, id: "c1", in: Self.together).ladder == nil)
+        var lower = child
+        lower.ladder?.step = 1
+        #expect(held.applied(to: lower, id: "c1", in: Self.together) == lower)
+        #expect(held.settled(by: [("c1", child)], in: Self.together) == held)
+        #expect(held.settled(by: [("c1", lower)], in: Self.together).isEmpty)
+        #expect(held.settled(by: [], in: Self.together).isEmpty)
+        #expect(held.settled(by: [], in: .household(hid: "h2", members: [])) == held)
+        #expect(held.owed(in: Self.together).count == 1 && held.owed(in: .own(uid: World.person)).isEmpty)
+    }
+
+    @Test func takingAChildOffMealsOfflineInAHouseholdIsRefusedAsNotReached() async throws {
+        let plan = JSONObject([
+            "v": .int(1), "weekStart": .string("2026-12-07"), "kcal": .int(2200),
+            "days": .array([.object(JSONObject(["day": .string("2026-12-08"), "meals": .array([Self.meal("Dish C", children: ["c1"])])]))]),
+            "at": .int(5),
+        ])
+        let (_, runner, shelves) = await Self.world(
+            [Self.kid(Self.child(), rev: 1), ShelfDoc(shelf: .mealPlans, id: "p1", body: plan, rev: 2, createdAtMs: 1)], home: Self.together)
+        await shelves.setReached(false)
+        let id = PlannedMealRef(week: "2026-12-07", day: "2026-12-08", slot: .dinner, name: "Dish C").id
+        let receipt = try await runner.run(ChildOffMeals.self, .init(childId: "c1", planId: "p1", meals: [id]), ctx: World.ctx())
+        #expect(receipt.outcome == .refused([.notReached]))
+        #expect(await shelves.read(.mealPlans).first?.body == plan)
     }
 }
