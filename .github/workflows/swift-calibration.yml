@@ -1,0 +1,39 @@
+name: Swift calibration
+# The link model's gates and null simulations (docs/design/mood/stage-3.md section 10): at least 200 made-up people
+# a scenario at 90, 180 and 365 days. Minutes of work, so weekly and by hand, never on a PR. A schedule runs only
+# from the default branch's copy of this file, and it checks out rebuild.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: swift-calibration
+  cancel-in-progress: true
+jobs:
+  calibration:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: rebuild
+          persist-credentials: false
+      - name: The model's gates and null simulations
+        run: |
+          set -o pipefail
+          CALIBRATION=full swift test --package-path Packages/Engine -c release --filter CalibrationTests 2>&1 | tee calibration.log
+      - name: The figures
+        if: always()
+        run: |
+          {
+            echo '```'
+            grep -E '^\||^  most often|^At |days|No link|people' calibration.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: calibration-log
+          path: calibration.log
