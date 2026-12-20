@@ -92,6 +92,15 @@ public struct TypeStyle: Sendable, Hashable {
     public let grows: Bool
 }
 
+extension TypeStyle {
+    /// The same step at `factor` of its size and line, for a row of words that must shrink together.
+    public func scaled(_ factor: CGFloat) -> TypeStyle {
+        TypeStyle(
+            face: face, weight: weight, size: size * factor, line: line * factor, tracking: tracking * factor,
+            relativeTo: relativeTo, grows: grows)
+    }
+}
+
 /// The faces a theme sets text in. Terminal sets every role in one monospace face.
 public struct FaceSet: Sendable, Hashable {
     public let display: String

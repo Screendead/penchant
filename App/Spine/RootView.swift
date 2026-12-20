@@ -146,16 +146,19 @@ struct AppBar: View {
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
+    /// The sizes the places' names step down through, together, until they fit beside the Log button.
+    private static let fits: [CGFloat] = [1, 0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.5]
+
     var body: some View {
         let crowded = journal.chosen.count > 0
-        return HStack(spacing: journal.chosen.count > 1 ? Space.xs : crowded ? Space.s : Space.l) {
-            place("Coach", .coach, index: 0) { navigator.show(.coach) }
-            place("Today", .today, index: 1) { app.home() }
-            place("History", .history, index: 2) { navigator.show(.history) }
-            if journal.chosen.contains(.training) { place("Training", .training, index: 3) { navigator.show(.training) } }
-            if journal.chosen.contains(.food) {
-                place("Food", .food, index: journal.chosen.contains(.training) ? 4 : 3) { navigator.show(.food) }
+        let spacing = journal.chosen.count > 1 ? Space.xs : crowded ? Space.s : Space.l
+        return HStack(spacing: spacing) {
+            // One size for every name: shrinking each alone left the longest words smaller than the rest.
+            ViewThatFits(in: .horizontal) {
+                ForEach(Self.fits, id: \.self) { factor in places(spacing: spacing, scale: factor) }
+                places(spacing: spacing, scale: nil)
             }
+            .layoutPriority(1)
             Spacer(minLength: 0)
             LogButton { navigator.start(.log(day: journal.day)) }
         }
@@ -171,13 +174,36 @@ struct AppBar: View {
             ...(journal.chosen.count > 1 ? DynamicTypeSize.xLarge : crowded ? .xxLarge : .accessibility1))
     }
 
-    private func place(_ name: String, _ place: Place, index: Int, action: @escaping () -> Void) -> some View {
+    /// `scale` nil lets each name shrink alone, for a bar too narrow for the smallest shared size.
+    private func places(spacing: CGFloat, scale: CGFloat?) -> some View {
+        HStack(spacing: spacing) {
+            place("Coach", .coach, index: 0, scale: scale) { navigator.show(.coach) }
+            place("Today", .today, index: 1, scale: scale) { app.home() }
+            place("History", .history, index: 2, scale: scale) { navigator.show(.history) }
+            if journal.chosen.contains(.training) {
+                place("Training", .training, index: 3, scale: scale) { navigator.show(.training) }
+            }
+            if journal.chosen.contains(.food) {
+                place("Food", .food, index: journal.chosen.contains(.training) ? 4 : 3, scale: scale) {
+                    navigator.show(.food)
+                }
+            }
+        }
+    }
+
+    private func place(
+        _ name: String, _ place: Place, index: Int, scale: CGFloat?, action: @escaping () -> Void
+    ) -> some View {
         let here = navigator.place == place
         let skinned = (look.skin as? PlaceLabelSkin)?.placeLabel(name, index: index, here: here, look: look)
         return Button(action: action) {
             Group {
                 if let skinned {
                     skinned
+                } else if let scale {
+                    Text(name).type(TypeScale.label.scaled(scale), here ? .text : .muted)
+                        .lineLimit(1)
+                        .fixedSize()
                 } else {
                     // One line at every text size: a narrower word rather than "Coac/h".
                     Text(name).type(TypeScale.label, here ? .text : .muted)
