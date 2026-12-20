@@ -126,6 +126,17 @@ struct HouseholdEmulatorTests {
             "sealed": key.sealer.sealFile(Data(food.utf8), context: SealContext.householdDocument(hid: hid, shelf: "settings", id: "food")),
             "rev": 1, "createdAt": FieldValue.serverTimestamp(), "updatedAt": FieldValue.serverTimestamp(),
         ])
+        // The shelves this build never opens, sealed in the shape read from the Dart: a cooked batch (portions both
+        // can log; a stand-in body, as nothing here reads it) and the ticks already applied to the kitchen.
+        for (shelf, id, body) in [
+            ("batches", "batch-1", #"{"name":"Chilli","batch":{"items":[{"name":"beans","amount":400,"unit":"g"}],"servings":4}}"#),
+            ("settings", "ticksApplied", #"{"v":1,"ids":["tick-1"]}"#),
+        ] {
+            try await home.collection(shelf).document(id).setData([
+                "sealed": key.sealer.sealFile(Data(body.utf8), context: SealContext.householdDocument(hid: hid, shelf: shelf, id: id)),
+                "rev": 1, "createdAt": FieldValue.serverTimestamp(), "updatedAt": FieldValue.serverTimestamp(),
+            ])
+        }
         let partner = try #require(HouseholdSummary.read(try JSON.decode(Data(
             #"{"v":1,"name":"Sam","targets":{"proteinLowG":70,"proteinAimLowG":80,"proteinAimHighG":110,"fatLowG":30,"fatHighG":90},"words":1,"at":"2026-12-19"}"#.utf8))))
         try await home.collection("summaries").document(frozen).setData([
@@ -175,6 +186,17 @@ struct HouseholdEmulatorTests {
         #expect(view.ownSummaryExists)
         #expect(view.plans.map(\.weekStart) == ["2026-11-02"])
 
+        // Every seeded shelf opens under the household key; the Dart-made plan, item and child read.
+        for (path, doc) in seeded where !path.contains("/keys/") && !path.contains("/summaries/") && path != "households/\(hid)" {
+            let parts = path.split(separator: "/").map(String.init)
+            let shelf = try #require(HouseholdShelfName(rawValue: parts[2]))
+            let body = opened.open(try #require(doc["sealed"]?.bytes), shelf: shelf, id: parts[3])
+            #expect(body != nil, "\(path) will not open")
+            if shelf == .mealPlans { #expect(body.flatMap(MealPlan.read) != nil) }
+            if shelf == .kitchenItems { #expect(body?.object.flatMap(KitchenItem.read) != nil) }
+            if shelf == .dependents { #expect(body.flatMap(Dependent.read) != nil) }
+        }
+
         // It logs a meal and changes its goal: both land in its own documents.
         let runner = ActionRunner(journal: FirestoreJournal(store), sealer: myKey.sealer)
         let ctx = ActionContext(person: me, timeZone: london, now: Date(), via: .sheet)
@@ -183,7 +205,8 @@ struct HouseholdEmulatorTests {
         #expect(try await runner.run(
             IntakeAnswerSave.self, .init(id: "goals.look", choices: ["Lose fat"]), ctx: ctx, confirmed: true).outcome == .applied)
 
-        // Its summary is rewritten with the new targets, as the frozen app writes it, the later key kept.
+        // Its summary is rewritten as the frozen app writes it, the later key kept. The new figures themselves come
+        // from HouseholdSummary.toSend (EngineTests), which this package cannot import.
         var next = before
         next.at = "2026-12-20"
         next.targets?.targets.proteinAimLowG = 95

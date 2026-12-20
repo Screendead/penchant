@@ -82,3 +82,43 @@ private let now = Date(timeIntervalSince1970: 1_797_000_000)  // 2026-12-11, 14:
         profile: p, intake: i, weighIns: [], plans: [], uid: "me", now: now.addingTimeInterval(49 * 3600), calendar: householdCalendar, had: had)
     #expect(twoDaysOn.uses.isEmpty && !twoDaysOn.sameAs(had))
 }
+
+@Test func thePhoneWritesOnlyWhatIsNewAndNeverFightsTheMacOverIt() throws {
+    let p = try profile()
+    let frozen = try intake(#""diet.way":{"at":1,"choices":["Vegan"]}"#)
+    let none = CoachState.Intake()
+    func send(_ app: CoachState.Intake, had: HouseholdSummary?, sent: HouseholdSummary? = nil, profile: TrainingProfile? = nil)
+        -> HouseholdSummary?
+    {
+        HouseholdSummary.toSend(
+            profile: profile ?? p, coachIntake: frozen, appIntake: app, weighIns: [], plans: [], plansFrom: "2026-11-30",
+            uid: "me", now: now, calendar: householdCalendar, had: had, sent: sent)
+    }
+    #expect(HouseholdSummary.toSend(
+        profile: nil, coachIntake: frozen, appIntake: none, weighIns: [], plans: [], plansFrom: "2026-11-30", uid: "me",
+        now: now, calendar: householdCalendar, had: nil, sent: nil) == nil, "no profile, no summary")
+
+    let first = try #require(send(none, had: nil))
+    #expect(first.diet?.way == "Vegan", "the frozen app's answers when this app has none")
+    #expect(send(none, had: first) == nil, "the same as stored")
+
+    let lose = try intake(#""goals.look":{"at":2,"choices":["Lose fat"]}"#)
+    let changed = try #require(send(lose, had: first), "a goal changed on this phone")
+    #expect(changed.targets?.targets != first.targets?.targets)
+    #expect(changed.diet?.way == "Vegan")
+    #expect(send(lose, had: first, sent: changed) == nil, "the Mac put its own back: not sent again")
+
+    let day = #"{"day":"2026-12-07","meals":[{"slot":"dinner","name":"Lentil soup","servings":2,"per":{"kcal":420.0,"proteinG":22.0,"carbG":60.0,"fatG":8.0,"fibreG":12.0},"minutes":30,"ingredients":[{"name":"red lentils","amount":150.0,"unit":"g"},{"name":"stock","amount":800.0,"unit":"ml"}],"steps":["Rinse the lentils.","Simmer them in the stock for 25 minutes.","Blend half and stir it back in."]}]}"#
+    func plan(_ week: String, _ kcal: Int) throws -> MealPlan {
+        try #require(MealPlan.read(try JSON.decode(Data(
+            #"{"v":1,"weekStart":"\#(week)","kcal":2000,"days":[\#(day)],"at":1,"kcals":{"me":\#(kcal)}}"#.utf8))))
+    }
+    let withPlans = HouseholdSummary.toSend(
+        profile: p, coachIntake: frozen, appIntake: none, weighIns: [], plans: [try plan("2026-11-23", 2600), try plan("2026-12-07", 2300)],
+        plansFrom: "2026-11-30", uid: "me", now: now, calendar: householdCalendar, had: nil, sent: nil)
+    #expect(withPlans?.targets?.kcal == 2300)
+    let onlyOld = HouseholdSummary.toSend(
+        profile: p, coachIntake: frozen, appIntake: none, weighIns: [], plans: [try plan("2026-11-23", 2600)],
+        plansFrom: "2026-11-30", uid: "me", now: now, calendar: householdCalendar, had: nil, sent: nil)
+    #expect(onlyOld?.targets?.kcal == nil, "plans before last week's Monday do not count")
+}

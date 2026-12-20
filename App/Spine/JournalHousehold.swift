@@ -21,26 +21,24 @@ extension JournalModel {
         return today.adding(days: -fromMonday - 7).text
     }
 
-    /// Writes the summary when the household, the training profile, the coach state and the weigh-ins have each been
-    /// heard from the server and it says something new. No profile, no summary, as in the frozen app.
+    /// Writes the summary when the household, the training profile, the coach state, the app state and the weigh-ins
+    /// have each been heard from the server and it says something new (`HouseholdSummary.toSend`).
     func keepHouseholdSummary() {
-        guard let view = household, view.fromServer, let opened = view.opened, let profile = trainingProfile,
-            heardFromServer([.trainingProfiles, .coachState, .weighIns])
+        guard let view = household, view.fromServer, let opened = view.opened, trainingProfile != nil,
+            heardFromServer([.trainingProfiles, .coachState, .appState, .weighIns])
         else { return }
-        let intake = coachState.intake
-        let now = clock()
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
         Task { [weak self] in
             guard let self else { return }
             let weighIns = await allRecords(.weighIns).compactMap(\.weighIn)
             guard let current = household, current.fromServer, current.opened == opened else { return }
-            let had = current.summaries[uid]
-            let next = HouseholdSummary.current(
-                profile: profile, intake: intake, weighIns: weighIns, plans: current.plans, uid: uid, now: now,
-                calendar: calendar, had: had)
-            if let had, had.sameAs(next) { return }
-            if let sent = householdSent, sent.sameAs(next) { return }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            guard
+                let next = HouseholdSummary.toSend(
+                    profile: trainingProfile, coachIntake: coachState.intake, appIntake: appState.intake, weighIns: weighIns,
+                    plans: current.plans, plansFrom: Self.householdPlansFrom(today, timeZone: timeZone), uid: uid,
+                    now: clock(), calendar: calendar, had: current.summaries[uid], sent: householdSent)
+            else { return }
             sendHouseholdSummary(next, in: opened, exists: current.ownSummaryExists)
         }
     }
