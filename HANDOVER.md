@@ -129,10 +129,12 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     medal and longest-run write-back with a medal card in Coach (#721), Undo for saved foods and the rest of the meal
     guide (#717), guide entries for Food, the plan, Progress and medals (#721, server copy #722), account deletion and
     the orphan sweep reach the Swift collections (#716), `eraseAllowance` (#720).
-    Open: closing days into the ledger (needs a Swift `dayPlanFor`; until then streaks and the weekly medals move only
-    when the frozen app closes days); the plan page's "Changed today" list; strength items in Add a session; the
+    Then: closing days at each open (#724), the plan page's "Changed today" with Undo until midnight and strength in
+    Add a session (#726), Dart vectors for the session engine and foods (#725) with two rounding fixes (#727).
+    Open: closing before each coach turn and at midnight, Health workouts settled in the close, `pruneSnapshots`; the
     medal card on Today's strip; distance medals (no Health distance read); the Swift app's own Delete account
-    (`history-and-settings.md`); Dart vectors for the session engine and foods; the server's food variant still offers
+    (`history-and-settings.md`); ports of `usedFood`, `amountOf`, `nutrientsFor`; a saved meal's amounts round to 0.01 in
+    `MealFlow` (the frozen app keeps five significant figures); the server's food variant still offers
     the frozen meal and food tools (only `areas.set` comes from the catalogue); a Food toggle waits for its transaction
     before the bar changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed
     build).
@@ -186,6 +188,10 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the rest are [local].
 
 ## Waiting on Jack
+
+**Open, 2026-12-20:** `switch-install-1` on https://claude.ai/artifact/BcZLfNjxS7aBY6p4id42nS: should the new app
+replace the old one on his iPhone and Watch now (recommended), after a recorded simulator day, or after History and
+the meal plan. Until he answers, the rebuild stays on the Simulator (same app id as the live app).
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
