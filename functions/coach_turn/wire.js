@@ -189,7 +189,10 @@ module.exports = {
   ABILITIES,
   AREAS,
   CAPS_FAMILY,
+  MAX_CARRY_CHARS,
+  MAX_PAYLOAD_CHARS,
   MAX_TEXT,
+  MAX_TOOL_RESULTS,
   PART_AREAS,
   PHONE_TOOLS,
   REASONS,
@@ -198,5 +201,7 @@ module.exports = {
   TRIGGERS,
   VARIANTS,
   areasCarried,
+  validCard,
   validRequest,
+  validToolResult,
 };

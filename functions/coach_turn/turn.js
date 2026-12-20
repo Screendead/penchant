@@ -608,9 +608,12 @@ async function readConsent(db, uid) {
   return c.areas.filter((a) => AREAS.includes(a));
 }
 
-// The whole invocation. deps: {db, client (null if not configured), now(),
-// requireAppCheck, unauthenticated() -> the error to throw, log(fields)}. Returns the final result; streams status and talk prose.
-async function coachTurn(request, response, deps) {
+// The gates, the charge, the done event and its log line, shared by coachTurn and coachLong. kind: {validate(raw)
+// -> req or null, setup(ctx, req, ticked), areas(ctx, ability) -> extra consent areas, limitMs(ctx, ability),
+// answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {db, client (null if not configured), now(),
+// requireAppCheck, unauthenticated() -> the error to throw, log(fields)}. Returns the final result; streams status
+// and talk prose.
+async function invoke(request, response, deps, kind) {
   const started = Date.now();
   const now = deps.now ? deps.now() : Date.now();
   const stats = {
@@ -634,6 +637,7 @@ async function coachTurn(request, response, deps) {
       done: {
         reason, reply: extra.reply ?? null, ability: extra.ability ?? null, clarify: extra.clarify ?? null, left,
         variant: extra.ability === 'talk' ? wireVariant(ctx.variant ?? 'general') : null,
+        ...(extra.more ?? {}),
       },
     };
     deps.log?.(logFields({
@@ -659,35 +663,23 @@ async function coachTurn(request, response, deps) {
   state = await allowance.read(deps.db, uid, now);
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
-  req = validRequest(request.data);
-  // A phone that predates the need event's ability sends none on later rounds; the carry names it.
-  if (req != null && req.round > 0 && req.ability === null) {
-    const a = decodeCarry(req.carry)?.a;
-    req = ABILITIES.includes(a) ? { ...req, ability: a } : null;
-  }
+  req = kind.validate(request.data);
   if (req == null) return done('invalid');
   if (!req.caps.includes(CAPS_FAMILY)) return done('needsUpdate');
   if (ctx.client == null) return done('noKey');
   const ticked = await readConsent(deps.db, uid);
   if (ticked == null) return done('noConsent');
-  ctx.variant = 'general';
-  if (req.round > 0 && req.ability === 'talk') ctx.variant = decodeCarry(req.carry)?.v ?? 'general';
-  else if (TRAIN_TRIGGERS.includes(req.trigger)) ctx.variant = variantFor(req, 'train');
-  else if (req.trigger === PLAN_DAY) ctx.variant = variantFor(req, 'food');
-  ctx.mealsOn = req.caps.includes('block.review') && req.caps.includes(VARIANT_CAPS.food) && ticked.includes('food');
-  const variantArea = (ability) => (ability === 'talk' ? VARIANTS[ctx.variant]?.area : undefined);
+  kind.setup(ctx, req, ticked);
   const missing = (ability) =>
-    [...areasCarried(req), ...(ability ? NEEDS_AREAS[ability] || [] : []), ...[variantArea(ability)].filter(Boolean)]
+    [...areasCarried(req), ...(ability ? NEEDS_AREAS[ability] || [] : []), ...kind.areas(ctx, ability)]
       .some((a) => !ticked.includes(a));
+  const admits = (ability) => allowance.admits(state, req.turnId, ability ? allowance.WEIGHTS[ability] : 1) &&
+    (kind.admits ? kind.admits(req, state, ability) : true);
   if (missing(req.ability)) return done('areaMissing', { ability: req.ability });
-  if (!allowance.admits(state, req.turnId, req.ability ? allowance.WEIGHTS[req.ability] : 1)) {
-    return done('enough', { ability: req.ability });
-  }
+  if (!admits(req.ability)) return done('enough', { ability: req.ability });
 
   let ability = req.ability;
-  let short = false;
-  // A breach turn answers within its limit, or the phone answers the breach alone.
-  const limitMs = ability === 'talk' ? VARIANTS[ctx.variant]?.limitMs : undefined;
+  const limitMs = kind.limitMs(ctx, ability);
   let timer = null;
   if (limitMs) {
     const limit = new AbortController();
@@ -698,32 +690,21 @@ async function coachTurn(request, response, deps) {
     ctx.signal = ctx.signal ? AbortSignal.any([ctx.signal, limit.signal]) : limit.signal;
   }
   try {
-    if (ability == null) {
-      const routed = await route(ctx, req);
-      if (routed.reason) return done(routed.reason, { clarify: routed.clarify });
-      ability = routed.ability;
-      short = routed.short;
-      ctx.domain = routed.domain;
-      if (ability === 'talk') ctx.variant = variantFor(req, routed.domain);
-      if (missing(ability)) return done('areaMissing', { ability });
-      if (!allowance.admits(state, req.turnId, allowance.WEIGHTS[ability])) return done('enough', { ability });
-    }
-    let out = await runAbility(ctx, req, ability, short);
-    if (out.handOff) {
-      // One re-dispatch inside the turn, no second charge.
-      stats.handOffTo = out.handOff;
-      ctx.handedOff = true;
-      ability = out.handOff;
-      if (ability === 'talk' && req.round === 0) ctx.variant = variantFor(req, ctx.domain);
-      if (missing(ability)) return done('areaMissing', { ability });
-      out = await runAbility(ctx, req, ability, short);
-      if (out.handOff) return done('unclear', { ability });
-    }
+    const answered = await kind.answer(ctx, req, {
+      missing,
+      admits,
+      track: (a) => {
+        ability = a;
+      },
+    });
+    if (answered.reason) return done(answered.reason, answered.extra);
+    const { out } = answered;
+    ability = answered.ability;
     if (out.need) {
       deps.log?.(logFields({ ...stats, ability, trigger: req.trigger, round: req.round, reason: 'ok', durationBucket: durationBucket(Date.now() - started) }));
       return ability === 'talk' ? { ...out.need, variant: wireVariant(ctx.variant) } : out.need;
     }
-    if (out.reason !== 'ok') return done(out.reason, { ability });
+    if (out.reason !== 'ok') return done(out.reason, { ability, more: out.more });
     if (ctx.timedOut) return done('timeout', { ability });
     if (ctx.signal?.aborted) return done('stopped', { ability });
     if (!UNCHARGED_TRIGGERS.includes(req.trigger)) {
@@ -741,4 +722,59 @@ async function coachTurn(request, response, deps) {
   }
 }
 
-module.exports = { coachTurn, decodeCarry, encodeCarry, firstSentence, modelRequest, numeralsFromSent, plainText, readConsent, withoutPlaceWords };
+const TURN = {
+  validate(raw) {
+    const req = validRequest(raw);
+    // A phone that predates the need event's ability sends none on later rounds; the carry names it.
+    if (req != null && req.round > 0 && req.ability === null) {
+      const a = decodeCarry(req.carry)?.a;
+      return ABILITIES.includes(a) ? { ...req, ability: a } : null;
+    }
+    return req;
+  },
+  setup(ctx, req, ticked) {
+    ctx.variant = 'general';
+    if (req.round > 0 && req.ability === 'talk') ctx.variant = decodeCarry(req.carry)?.v ?? 'general';
+    else if (TRAIN_TRIGGERS.includes(req.trigger)) ctx.variant = variantFor(req, 'train');
+    else if (req.trigger === PLAN_DAY) ctx.variant = variantFor(req, 'food');
+    ctx.mealsOn = req.caps.includes('block.review') && req.caps.includes(VARIANT_CAPS.food) && ticked.includes('food');
+  },
+  areas: (ctx, ability) => (ability === 'talk' && VARIANTS[ctx.variant]?.area ? [VARIANTS[ctx.variant].area] : []),
+  // A breach turn answers within its limit, or the phone answers the breach alone.
+  limitMs: (ctx, ability) => (ability === 'talk' ? VARIANTS[ctx.variant]?.limitMs : undefined),
+  async answer(ctx, req, { missing, admits, track }) {
+    let ability = req.ability;
+    let short = false;
+    if (ability == null) {
+      const routed = await route(ctx, req);
+      if (routed.reason) return { reason: routed.reason, extra: { clarify: routed.clarify } };
+      ability = routed.ability;
+      track(ability);
+      short = routed.short;
+      ctx.domain = routed.domain;
+      if (ability === 'talk') ctx.variant = variantFor(req, routed.domain);
+      if (missing(ability)) return { reason: 'areaMissing', extra: { ability } };
+      if (!admits(ability)) return { reason: 'enough', extra: { ability } };
+    }
+    let out = await runAbility(ctx, req, ability, short);
+    if (out.handOff) {
+      // One re-dispatch inside the turn, no second charge.
+      ctx.stats.handOffTo = out.handOff;
+      ctx.handedOff = true;
+      ability = out.handOff;
+      track(ability);
+      if (ability === 'talk' && req.round === 0) ctx.variant = variantFor(req, ctx.domain);
+      if (missing(ability)) return { reason: 'areaMissing', extra: { ability } };
+      out = await runAbility(ctx, req, ability, short);
+      if (out.handOff) return { reason: 'unclear', extra: { ability } };
+    }
+    return { out, ability };
+  },
+};
+
+const coachTurn = (request, response, deps) => invoke(request, response, deps, TURN);
+
+module.exports = {
+  Stopped, callModel, capQueries, coachTurn, countQueries, decodeCarry, encodeCarry, firstSentence, invoke, modelRequest, numeralsFromSent, parseJson,
+  plainText, readConsent, withoutPlaceWords,
+};

@@ -2,13 +2,16 @@
 
 const { ABILITIES, REASONS, TRIGGERS } = require('./wire.js');
 
+const LONG_ABILITIES = ['look', 'letter', 'week'];
+const LONG_TRIGGERS = ['escalate', 'weekReady'];
+
 // The only fields coachTurn logs, each a code from a fixed set, a count or a
 // boolean. Anything else is dropped here, so no content can reach the log.
 const CODES = {
-  ability: [...ABILITIES, 'none'],
+  ability: [...ABILITIES, ...LONG_ABILITIES, 'none'],
   routedTo: [...ABILITIES, 'none'],
   handOffTo: [...ABILITIES],
-  trigger: TRIGGERS,
+  trigger: [...TRIGGERS, ...LONG_TRIGGERS],
   reason: REASONS,
   model: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
   variant: ['general', 'food', 'train', 'breach', 'plan'],
@@ -26,11 +29,12 @@ const CODES = {
     'bad_input', 'no_database', 'other',
   ],
   durationBucket: ['<2s', '<5s', '<10s', '<30s', '<60s', '>=60s'],
+  check: ['ok', 'quote', 'number', 'number_word', 'term', 'cause', 'mistyped', 'sections', 'too_few_sections', 'unparsable', 'rests_on', 'length'],
 };
 const COUNTS = [
   'round', 'modelCalls', 'phoneTools', 'serverTools', 'blocks', 'actions', 'refused', 'dropped', 'tokensIn',
   'tokensOut', 'cacheRead', 'cacheWrite', 'apiStatus', 'parts', 'toolResults',
-  'queriesRun', 'queriesRefused',
+  'queriesRun', 'queriesRefused', 'withheld',
 ];
 const FLAGS = ['routed', 'charged', 'shortened', 'trimmed', 'streamed', 'repeat'];
 

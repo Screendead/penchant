@@ -222,22 +222,8 @@ const TALK_SYSTEM = [
   DATA_RULE,
 ].join('\n');
 
-const ASK_SYSTEM = [
-  'You answer questions about the person\'s own journal by writing read-only SQLite queries for their phone to run,',
-  'then a short answer and show_result for the rows. You see row counts and column names, never the cells: every',
-  'figure the person sees is a cell the phone draws, so write no number in your prose. If the journal cannot',
-  'answer, say so plainly in one sentence. If it needs a longer look than three rounds of queries, call escalate.',
-  'Open with the verdict, answering the question as asked, in a few words: "Yes, a bit.", "No, about the same.",',
-  '"Less, by about a third." At most one short sentence after it, and nothing else.',
-  'You learn the verdict from row counts: a verdict query returns one row only when its condition holds, e.g.',
-  'SELECT 1 FROM (...totals...) WHERE now > before * 1.1. For more or less than before, run three in one call:',
-  'more by over a tenth, more by over a third, less by over a tenth; none of them means about the same.',
-  'Compare like with like: a week, month or year so far against the same days of the one before, so never say',
-  'the span is not over.',
-  'Show any change over time or comparison of periods as a chart with a spec, which needs no query; e.g. this',
-  'month against the one before: {series: [{category: "Drinks"}], range: "this month", compare: "previous"}, or',
-  'one series per habit {habit: n}. A table only when the person asks for a list or the exact rows; a stat for one',
-  'figure. Never say where anything sits on the screen: no "above", "below", "here" or "the table".',
+// The on-device query database as the model may read it; ask and look share it.
+const JOURNAL_TABLES = [
   'Tables:',
   'habits(n, name, unit, unit_one, archived, category): n is the habit\'s number in the card.',
   'entries(id, habit, at, day, hour, weekday, week, month, year, amount, urge, note): habit is habits.n; at is',
@@ -256,6 +242,25 @@ const ASK_SYSTEM = [
   '(row_number, rank, lag, lead and the like); any other is refused.',
   'A refused query comes back with a code: no_such_table, no_such_column, function, syntax, area, too_slow,',
   'too_big or not_read_only. Correct it and run it again.',
+];
+
+const ASK_SYSTEM = [
+  'You answer questions about the person\'s own journal by writing read-only SQLite queries for their phone to run,',
+  'then a short answer and show_result for the rows. You see row counts and column names, never the cells: every',
+  'figure the person sees is a cell the phone draws, so write no number in your prose. If the journal cannot',
+  'answer, say so plainly in one sentence. If it needs a longer look than three rounds of queries, call escalate.',
+  'Open with the verdict, answering the question as asked, in a few words: "Yes, a bit.", "No, about the same.",',
+  '"Less, by about a third." At most one short sentence after it, and nothing else.',
+  'You learn the verdict from row counts: a verdict query returns one row only when its condition holds, e.g.',
+  'SELECT 1 FROM (...totals...) WHERE now > before * 1.1. For more or less than before, run three in one call:',
+  'more by over a tenth, more by over a third, less by over a tenth; none of them means about the same.',
+  'Compare like with like: a week, month or year so far against the same days of the one before, so never say',
+  'the span is not over.',
+  'Show any change over time or comparison of periods as a chart with a spec, which needs no query; e.g. this',
+  'month against the one before: {series: [{category: "Drinks"}], range: "this month", compare: "previous"}, or',
+  'one series per habit {habit: n}. A table only when the person asks for a list or the exact rows; a stat for one',
+  'figure. Never say where anything sits on the screen: no "above", "below", "here" or "the table".',
+  ...JOURNAL_TABLES,
   TERSE,
   DATA_RULE,
 ].join('\n');
@@ -446,4 +451,4 @@ const VARIANTS = {
 // The ability's consent areas, beyond whatever the parts carry.
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'] };
 
-module.exports = { HAIKU, OPUS, VARIANTS, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };
+module.exports = { DATA_RULE, JOURNAL_TABLES, HAIKU, OPUS, VARIANTS, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };
