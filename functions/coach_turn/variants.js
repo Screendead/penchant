@@ -83,9 +83,9 @@ const WORDS = {
   'mealPlan.editMeal':
     'Put one dish in one slot of one day of their meal plan: day (yyyy-MM-dd), slot, and dish: name, servings (how many it ' +
     'feeds), per (one serving\'s kcal, proteinG, carbG, fatG, fibreG), minutes to cook, 1 to 15 ingredients for the whole ' +
-    'dish (unit g, ml, item, tsp or tbsp) and 3 to 6 short steps. mealID (parts.kitchen.week) only to replace a planned meal.',
-  'mealPlan.had': 'Mark a planned meal eaten when they say they had it: planID and mealID from parts.kitchen.week.',
-  'mealPlan.setCook': 'Set who cooks a planned meal in a household: planID and mealID from parts.kitchen.week, cooks the member ids in parts.household.',
+    'dish (unit g, ml, item, tsp or tbsp) and 3 to 6 short steps. mealID (parts.kitchen.plans) only to replace a planned meal.',
+  'mealPlan.had': 'Mark a planned meal eaten when they say they had it: planID and mealID from parts.kitchen.plans.',
+  'mealPlan.setCook': 'Set who cooks a planned meal in a household: planID and mealID from parts.kitchen.plans, cooks the member ids in parts.household.',
   'kitchen.add': 'Add food they say they have: each item\'s name, place (fridge, freezer or cupboard), amount with unit (g, ml or item), opened and useBy (yyyy-MM-dd) when they say.',
   'kitchen.set': 'Replace everything in one place (fridge, freezer or cupboard) when they list all of it.',
   'kitchen.edit': 'Change one kitchen item by its id in parts.kitchen: name, place, amount and unit, opened, useBy; null clears amount, unit or useBy.',
