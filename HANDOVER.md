@@ -166,12 +166,22 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the alert or rewriting history is Jack's). Since then: #777 (coach aliases `you`/`partner`/`c<n>`, History by
     talk answered on the phone), #778 (server reads planned meals as `kitchen.plans`, deployed). Open: Create
     account's wording (call); device runs for everything since M4.
-0l. **M6, patterns** [local, in progress 2026-12-20]: spine #779 merged on `rebuild` (routes, stubs, owners file in
-    `tracker-tools/m6/owners.json`). Eight owners on `rebuild` (model, patterns, changes, week, callit, year, long,
-    records) and two on `master` (rules for `dateMarkers` and `calls`; `coachLong` with `look`, `letter`, `week`).
-    Order: merge the master rules and `coachLong`, merge `master` into `rebuild`, then one integration PR of the eight.
-    Built to the do-nothing side of the five patterns calls; `LinkModel.passedItsGates` stays false until Jack sees
-    the model on his journal.
+0l. **M6, patterns** [built 2026-12-20 on `rebuild`, merged, CI green]: spine #779; master: rules for `dateMarkers`
+    and `calls` #781 (deployed), `coachLong` with `look`, `letter`, `week` #783 (deployed; charges every trigger,
+    caps limit 120), sync #791; the eight pieces in #793 (replacing #782, #784 to #790): Patterns page and Today's
+    strip, chapters and Mark a date, the weekly card, Call it's range line and practice round, Look back and the
+    year, the letter, the deeper look, the weekly read, and both collections through sweep, backup, restore and
+    export. The statistics model is built and hidden (`passedItsGates`, `showsNotClear`, `comparesScreenTime` all
+    false): on 40 made-up people at 180 days it found 2% of strong planted links where its gate needs 37%, with no
+    false finds (#787's report; the floor and the false sign line both refuse). Built to the do-nothing side of the
+    five patterns calls. The plan disagrees on Call it's Need (insights-and-models 8 says a walk-through page;
+    today-and-needs and the Day 100 fixture say it opens from the strip's weekly card): built as the fixture says.
+    In progress: coach tools on master for `marker.add`, `marker.remove`, `callIt.guess` and the four pattern
+    blocks; the phone tier's pattern answers and a letter's withheld passages; the report reading Health, moods,
+    meals, weights and clean days, "new" until seen, and the remaining description kinds. Left: the weekly read's
+    stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters, Call it); the calibration
+    workflow needs a copy on master before its schedule fires (it will run red until the model passes); making the
+    model pass its gate (research).
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
