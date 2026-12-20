@@ -97,7 +97,7 @@ enum Licences {
 
     /// Which licence a text is, from its own words.
     static func kind(of text: String) -> String {
-        let head = text.prefix(1200).lowercased()
+        let head = text.prefix(1200).lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         if head.contains("sil open font license") { return "SIL Open Font License 1.1" }
         if head.contains("apache license") && head.contains("version 2.0") { return "Apache 2.0" }
         if head.contains("permission is hereby granted, free of charge") { return "MIT" }

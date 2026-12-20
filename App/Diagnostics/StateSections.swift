@@ -5,7 +5,7 @@ import Store
 enum StateSections {
     @MainActor static let all: [DiagSection] = [
         DiagSection(id: "build", collect: build),
-        DiagSection(id: "settings", collect: { settings($0, full: false) }),
+        DiagSection(id: "settings", collect: { try settings($0, full: false) }),
         DiagSection(id: "collections", collect: collections),
         DiagSection(id: "sealing", collect: sealing),
         DiagSection(id: "events", collect: { $0.log }),
