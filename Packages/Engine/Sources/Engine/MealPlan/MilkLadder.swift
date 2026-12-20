@@ -32,13 +32,16 @@ public struct LadderChart: Equatable, Sendable {
     public var id: String
     public var version: Int
     public var source: String
+    /// A person has checked every step against the published chart. Until then the steps show and never act.
+    public var checked: Bool
     /// Step 1 first.
     public var steps: [Step]
 
-    public init(id: String, version: Int, source: String, steps: [Step]) {
+    public init(id: String, version: Int, source: String, checked: Bool = false, steps: [Step]) {
         self.id = id
         self.version = version
         self.source = source
+        self.checked = checked
         self.steps = steps
     }
 }
@@ -59,7 +62,7 @@ public struct LadderTable: Equatable, Sendable {
                 guard let o = c.object, let id = o["id"]?.string, let version = o["version"]?.int, let steps = o["steps"]?.array
                 else { return nil }
                 return LadderChart(
-                    id: id, version: Int(version), source: o["source"]?.string ?? "",
+                    id: id, version: Int(version), source: o["source"]?.string ?? "", checked: o["checked"]?.bool == true,
                     steps: steps.compactMap { s in
                         guard let s = s.object, let name = s["name"]?.string else { return nil }
                         return LadderChart.Step(
@@ -70,6 +73,9 @@ public struct LadderTable: Equatable, Sendable {
     }
 
     public func chart(id: String, version: Int) -> LadderChart? { charts.first { $0.id == id && $0.version == version } }
+
+    /// Whether any chart may act, so a step is worth confirming against it.
+    public var hasChecked: Bool { charts.contains(where: \.checked) }
 }
 
 /// Whether a step may act at all: the household's schema gate. Closed while any member's phone may run the frozen
@@ -83,6 +89,8 @@ public enum LadderState: Equatable, Sendable {
     /// Not confirmed in this app against a chart this build holds (no `confirmedAt`, no or an unknown chart, a
     /// step above the chart's top). A frozen-app step, or a frozen-app rewrite, lands here.
     case unconfirmed
+    /// Confirmed against a chart nobody has checked against the published one yet.
+    case chartUnchecked
     /// Set by the parent alone, or with no `by`.
     case notAdvised
     /// `bakedMilk` is false beside a step.
@@ -120,6 +128,7 @@ public enum MilkLadder {
         guard let ladder = child.ladder, ladder.step > 0 else { return .off }
         guard ladder.confirmedAt != nil, let chart = chart(child, table: table), ladder.step <= chart.steps.count
         else { return .unconfirmed }
+        guard chart.checked else { return .chartUnchecked }
         guard ladder.by == .dietitian || ladder.by == .doctor else { return .notAdvised }
         if child.bakedMilk == false { return .noBakedMilk }
         guard gate == .open else { return .waitsForGate }
@@ -127,8 +136,8 @@ public enum MilkLadder {
     }
 
     /// The step that acts for `child`: 0 unless the step is 1 to the chart's top in a chart and version this build
-    /// holds, was advised by a dietitian or doctor, was confirmed in this app, `bakedMilk` is not false and the
-    /// gate is open.
+    /// holds and a person has checked, was advised by a dietitian or doctor, was confirmed in this app, `bakedMilk`
+    /// is not false and the gate is open.
     public static func actingStep(_ child: Dependent, table: LadderTable, gate: LadderGate) -> Int {
         if case .acting(let step) = state(child, table: table, gate: gate) { step } else { 0 }
     }

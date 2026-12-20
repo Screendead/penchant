@@ -31,9 +31,9 @@ struct ChildrenScreen: View {
 }
 
 enum ChildrenNeeds {
-    /// The confirm Need can only be answered against a chart this build holds, so it is raised only once the
-    /// table has one.
-    static var built: Set<NeedKind> { LadderCharts.table.charts.isEmpty ? [] : [.ladderConfirm] }
+    /// The confirm Need can only be answered against a checked chart this build holds, so it is raised only once
+    /// the table has one.
+    static var built: Set<NeedKind> { LadderCharts.table.hasChecked ? [.ladderConfirm] : [] }
 }
 
 enum ChildWords {
@@ -56,8 +56,9 @@ enum ChildWords {
         case .off: return "Not on it"
         case .acting: return "Step \(step)"
         case .unconfirmed:
-            return table.charts.isEmpty
-                ? "Step \(step), not in use yet" : "Step \(step), not in use yet: confirm with the chart your clinician gave you"
+            return table.hasChecked
+                ? "Step \(step), not in use yet: confirm with the chart your clinician gave you" : "Step \(step), not in use yet"
+        case .chartUnchecked: return "Step \(step), not in use yet"
         case .notAdvised: return "Step \(step), not in use: only a dietitian's or doctor's step acts"
         case .noBakedMilk: return "Step \(step), not in use: no baked milk"
         case .waitsForGate: return "Step \(step). Takes effect when both phones run the new app"
@@ -538,7 +539,10 @@ struct LadderConfirmPage: View {
 
     private var child: Dependent? { journal.children.first { $0.id == childID }?.value }
     private var target: Int64 { step ?? child?.ladder?.step ?? 0 }
-    private var chart: LadderChart? { child.flatMap { MilkLadder.chart($0, table: table) } ?? table.charts.first }
+    /// A step is confirmed only against a checked chart; against an unchecked one it is saved unconfirmed.
+    private var chart: LadderChart? {
+        (child.flatMap { MilkLadder.chart($0, table: table) } ?? table.charts.first).flatMap { $0.checked ? $0 : nil }
+    }
     /// A raise names only what is new above the step that acts now; the Need's confirm names all the step allows.
     private var from: Int {
         guard let child, step != nil else { return 0 }

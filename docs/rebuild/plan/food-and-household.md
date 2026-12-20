@@ -471,6 +471,8 @@ here fails towards milk-free, and the server's check is never relaxed to the pho
    content) is never offered to that child, at any step. The step **acts** only when all of these hold; otherwise the
    child is treated as step 0 (strictly milk-free, today's behaviour):
    - `ladder.step` is 1 to the chart's top step, and the chart id and version are in this build's table;
+   - that chart is marked `checked`: a person has compared every step with the published chart (until then its
+     steps show, a step is saved without a confirm, and nothing is asked);
    - `ladder.by` is `dietitian` or `doctor` (a step marked "Me" or with no `by` is shown, and does not act);
    - the parent confirmed the step in the Swift app (`ladder.confirmedAt` present; below);
    - `bakedMilk` is not `false` (a clinician's "no baked milk" beside a step is a contradiction, so step 0);
