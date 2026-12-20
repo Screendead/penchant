@@ -1,10 +1,12 @@
 import Engine
+import Store
 import SwiftUI
 
 enum ReportRenders {
     /// A range read made before the view is drawn, so a printed page can show a year.
     @MainActor private final class Held {
         var read: RangeRead?
+        var notes: [JournalItem] = []
     }
 
     @MainActor static var cases: [RenderCase] {
@@ -23,6 +25,10 @@ enum ReportRenders {
             page("report-page-count", period: .fourWeeks) { journal in journal.habits.first { $0.name == "Vape" }?.id },
             page("report-page-year", period: .twelveMonths) { wine($0) },
             page("report-page-year-grid", period: .twelveMonths, sheet: 1) { wine($0) },
+            page("report-page-letter-3-months", period: .threeMonths, paper: .letter, line: HabitLine(amount: 3, period: .day)) {
+                wine($0)
+            },
+            page("report-page-notes", period: .twelveMonths, sheet: 2, notes: true) { wine($0) },
         ]
     }
 
@@ -32,18 +38,24 @@ enum ReportRenders {
 
     /// One printed page at A4, from the same read and figures the flow uses.
     @MainActor private static func page(
-        _ name: String, period: ReportOptions.Period, sheet: Int = 0, habit: @escaping @MainActor (JournalModel) -> String?
+        _ name: String, period: ReportOptions.Period, sheet: Int = 0, paper: ReportOptions.Paper = .a4, line: HabitLine? = nil,
+        notes: Bool = false, habit: @escaping @MainActor (JournalModel) -> String?
     ) -> RenderCase {
         let held = Held()
-        let paper = ReportOptions.Paper.a4
         return RenderCase(
             name, seed: .longHistory, size: CGSize(width: paper.size.width, height: paper.size.height),
-            prepare: { journal in held.read = await journal.rangeRead(from: period.start(today: journal.today)) }
+            prepare: { journal in
+                held.read = await journal.rangeRead(from: period.start(today: journal.today))
+                if notes { held.notes = await journal.journalIndex().items }
+            }
         ) { journal in
-            let options = ReportOptions(habitIDs: habit(journal).map { [$0] } ?? [], period: period, paper: paper)
-            let lines = Dictionary(journal.habits.compactMap { h in h.line.map { (h.id, $0) } }, uniquingKeysWith: { a, _ in a })
+            let id = habit(journal)
+            let options = ReportOptions(habitIDs: id.map { [$0] } ?? [], period: period, notes: notes, paper: paper)
+            let own = Dictionary(journal.habits.compactMap { h in h.line.map { (h.id, $0) } }, uniquingKeysWith: { a, _ in a })
+            let lines = own.merging(id.flatMap { i in line.map { [i: $0] } } ?? [:]) { _, new in new }
             let data = ReportData.make(
-                options, book: journal.figureBook(history: held.read?.history), lines: lines, locale: journal.locale)
+                options, book: journal.figureBook(history: held.read?.history), lines: lines, notes: held.notes,
+                locale: journal.locale)
             let sheets = ReportSheet.pages(data, paper: paper)
             ReportPage(data: data, sheet: sheets[min(sheet, sheets.count - 1)], number: sheet + 1, of: sheets.count, paper: paper)
         }

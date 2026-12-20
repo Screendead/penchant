@@ -110,7 +110,7 @@ public struct ReportData: Hashable, Sendable {
 
     public struct Note: Hashable, Sendable, Identifiable {
         public let id: String
-        /// "Sat 5 Dec, 21:40".
+        /// "Sat 5 Dec, 21:40", with the year when the period crosses one.
         public let when: String
         public let text: String
 
@@ -131,6 +131,8 @@ public struct ReportData: Hashable, Sendable {
         public let total: String
         /// "52.6 units"; nil without a strength.
         public let totalUnits: String?
+        /// "3 entries have no strength, so they are not in the units"; nil when every entry counts.
+        public let unitsLeftOut: String?
         /// "0.8 glasses a day"; a week ("24 vapes a week") where the top line already gives the day.
         public let average: String
         /// "6 glasses, Sat 5 Dec", or "none".
@@ -185,7 +187,8 @@ public struct ReportData: Hashable, Sendable {
         func note(_ item: JournalItem) -> Note {
             let minutes = book.days.dayModel.clockMinutes(of: item.at)
             let clock = String(format: "%02d:%02d", minutes / 60, minutes % 60)
-            return Note(id: item.id, when: "\(ReportWords.weekdayDay(item.day)), \(clock)", text: item.text)
+            let year = start.year != today.year ? " \(item.day.year)" : ""
+            return Note(id: item.id, when: "\(ReportWords.weekdayDay(item.day))\(year), \(clock)", text: item.text)
         }
         let habits = chosen.map { habit in
             Self.habit(
@@ -213,10 +216,15 @@ public struct ReportData: Hashable, Sendable {
             if case .amount(let x) = book.value(id, s, rangeDays: n, at: .now) { return x }
             return 0
         }
+        let daily = book.range(n, [series], bucket: .day)
         let total = amount(.rangeTotal)
+        let unitless = strength.map { s in
+            book.uses(series).filter { use in
+                daily.bucket(of: book.days.dayModel.day(of: use, counting: book.days.counting)) != nil && s.of(use) == nil
+            }.count
+        } ?? 0
         let unitsTotal = strength == nil ? nil : amount(.unitsTotal)
 
-        let daily = book.range(n, [series], bucket: .day)
         let dayTotals = book.figures.bucketTotals(daily, book.uses(series))
         let days = dayTotals.indices.map { Day(day: daily.bucketStart($0), count: dayTotals[$0]) }
 
@@ -229,7 +237,9 @@ public struct ReportData: Hashable, Sendable {
 
         var peak = "none"
         if case .peakDay(let day, let x) = book.value(.peakDay, series, rangeDays: n, at: .now), x > 0 {
+            let start = options.period.start(today: book.today)
             peak = "\(ChartFigures.amount(x, words, locale: locale)), \(ReportWords.weekdayDay(day))"
+                + (start.year != book.today.year ? " \(day.year)" : "")
         }
         var hours = [Double](repeating: 0, count: 24)
         var busiest: String?
@@ -266,6 +276,8 @@ public struct ReportData: Hashable, Sendable {
         return Habit(
             id: habit.id, name: habit.name, topLine: topLine, total: ChartFigures.amount(total, words, locale: locale),
             totalUnits: strength.flatMap { s in unitsTotal.map { ReportWords.strength($0, s.unit) } },
+            unitsLeftOut: unitless == 0
+                ? nil : "\(unitless) \(unitless == 1 ? "entry has" : "entries have") no strength, so \(unitless == 1 ? "it is" : "they are") not in the units",
             average: strength == nil
                 ? "\(ChartFigures.amount(total / Double(n / 7), words, locale: locale)) a week"
                 : "\(ChartFigures.amount(total / Double(n), words, locale: locale)) a day", peak: peak,

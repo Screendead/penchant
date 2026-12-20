@@ -101,3 +101,20 @@ private func book(_ uses: [HabitUse]) -> FigureBook {
     #expect(on.habits[0].notes.map(\.text) == ["after work"] && on.habits[0].notes[0].when == "Thu 17 Dec, 12:00")
     #expect(on.lockedLine == "Left out: 2 entries that would not open on this phone.")
 }
+
+@Test func entriesTheUnitsCannotCountAreNamedNotHidden() {
+    let gin = FigureHabit(
+        info: HabitInfo(id: "gin", createdAt: created, archived: false), name: "Gin", category: "alcohol",
+        unitLabel: "glasses", unitSingular: "glass", strength: FigureStrength(unit: .ukUnit, servingMl: 50))
+    let uses = [
+        HabitUse(habitID: "gin", at: at(today, 20), measure: 1, abv: 40),
+        HabitUse(habitID: "gin", at: at(today.adding(days: -1), 20), measure: 1),
+        HabitUse(habitID: "gin", at: at(today.adding(days: -2), 20), measure: 1),
+    ]
+    let b = FigureBook(
+        days: JournalDays(dayModel: model, habits: [gin.info], uses: uses, counting: .evening), habits: [gin], today: today)
+    let habit = ReportData.make(ReportOptions(habitIDs: ["gin"], period: .twelveMonths), book: b).habits[0]
+    #expect(habit.total == "3 glasses" && habit.totalUnits == "2 units")
+    #expect(habit.unitsLeftOut == "2 entries have no strength, so they are not in the units")
+    #expect(habit.peak == "1 glass, Tue 15 Dec 2026")
+}

@@ -49,8 +49,10 @@ enum ReportLayout {
     /// A note longer than this is cut, so one note never needs more than a page.
     static let longestNote = 2400
 
+    /// Its heading, each paragraph's wrapped lines, and the gap after it.
     static func lines(_ note: ReportData.Note) -> Int {
-        1 + (min(note.text.count, longestNote) + charactersPerLine - 1) / charactersPerLine + 1
+        let paragraphs = String(note.text.prefix(longestNote)).split(separator: "\n", omittingEmptySubsequences: false)
+        return 2 + paragraphs.reduce(0) { $0 + max(1, ($1.count + charactersPerLine - 1) / charactersPerLine) }
     }
 
     static func noteLines(_ paper: ReportOptions.Paper) -> Int {
@@ -141,6 +143,9 @@ private struct HabitSheet: View {
             SheetHead(title: habit.name, period: period)
             Text(habit.topLine).font(ReportLayout.font(.display, 15, .bold))
             stats
+            if let left = habit.unitsLeftOut {
+                Text(left + ".").font(ReportLayout.font(.text, 8.5)).foregroundStyle(PrintInk.faint).padding(.top, -10)
+            }
             if habit.weeks.count <= 13 {
                 HStack(alignment: .top, spacing: ReportLayout.gap * 2) {
                     WeekTable(habit: habit, columns: 1).frame(width: 190, alignment: .leading)
