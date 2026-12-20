@@ -157,6 +157,15 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     and the phone's second wave); undo for shopping, children and dinners (UI-only actions get no token); a lasting
     "Needs a swap" marker; the coach schema copies behind `rebuild`'s; device runs (the mixed household with a plan,
     the QR join, the calendar link, the receipt reader, lowering a step offline). The five open M7b calls above.
+0k. **Week planning and M9** [built 2026-12-20 on `rebuild`, all merged, CI green]: the coach plans dinners a day
+    at a time (#768 server, deployed, with a fix for strict tools carrying integer bounds that failed every `talk`
+    call; #769 phone, children sent as `c<n>` with age in months, the partner as Partner). M9: spine #770; account,
+    erase, export, App lock, About and Diagnostics in #775 (replacing #771 to #774), with Face ID's usage string,
+    erase stopping waiting sends and session saves, Firestore reopened after a terminate, widgets and the Watch
+    wiped. GitGuardian flagged a throwaway emulator test password in #771's history (gone from the code; dismissing
+    the alert or rewriting history is Jack's). Open: M6 (patterns on the new statistics model); the coach by talk
+    for History; member ids as `you`/`partner` aliases in planning parts; Create account's wording (call); device
+    runs for everything since M4.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -208,16 +217,16 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20 (page https://claude.ai/artifact/BWnDDZT1Vp92gqNCa5bnMg superseded by
-https://claude.ai/artifact/Pww8C37vXpn3TiaYMaNgUn, eight calls; answers in its `answers` collection):**
-`switch-install-2` (new app on his iPhone and Watch now, recommended); `intake-import-1` (copy his intake answers
-from `coachState.intake` into `appState` once, recommended); `second-phone-1` (current `master` Ad Hoc build on the
-second person's iPhone, recommended); `ladder-chart-1` (which milk-ladder chart: the dietitian's, recommended; until
-then no step acts); `typed-dinner-1` (a typed dinner name: the coach fills the recipe, recommended; until then no
-"Type a name"); `ladder-offline-1` (lowering a step offline in a household acts at once, recommended);
-`milk-form-1` (carry a dish's confirmed milk-free form into hand-picked dinners, recommended); `saved-in-picker-1`
-(saved foods join the picker after the old app retires, recommended). Until he answers, the rebuild stays on the
-Simulator.
+**Open, 2026-12-20 (page https://claude.ai/artifact/496qk88AK9DGRhWatd2vRH, ten calls, superseding the morning and
+eight-call pages; answers in its `answers` collection):** `switch-install-3` (new app on his iPhone and Watch now,
+recommended); `intake-import-1` (copy his intake answers into `appState` once, recommended); `second-phone-1`
+(current `master` Ad Hoc on the second person's iPhone, recommended); `ladder-chart-1` (the dietitian's chart,
+recommended; until then no step acts); `typed-dinner-1` (the coach fills a typed dinner's recipe, recommended);
+`ladder-offline-1` (lowering a step offline acts at once, recommended); `milk-form-1` (carry a dish's confirmed form
+into hand-picked dinners, recommended); `saved-in-picker-1` (saved foods join the picker after the old app retires,
+recommended); `delete-proof-1` (a throwaway account deleted once on his phone after install, recommended; default:
+test servers only); `create-words-1` (Create account says "Couldn't create that account. If you already have one,
+sign in.", recommended; default: keep the current line). Until he answers, the rebuild stays on the Simulator.
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
