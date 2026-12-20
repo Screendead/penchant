@@ -1,5 +1,7 @@
 @preconcurrency import FirebaseAuth
 @preconcurrency import FirebaseFirestore
+import Actions
+import ActionsFirebase
 import Foundation
 import Store
 import Testing
@@ -194,5 +196,44 @@ struct CoachStateEmulatorTests {
         let store = try FirestoreStore(
             handles: h, uid: uid, sealer: JournalKey.generate().sealer, outboxDirectory: outboxDir())
         await #expect(throws: WriteRefusal.locked) { try await store.coachState() }
+    }
+
+    /// The switch build's one copy of the frozen app's intake (Jack, 2026-12-20): into `appState` under the rules,
+    /// an answer the new app already holds kept, the coach state left as the frozen build wrote it, and never twice.
+    @Test func theFrozenIntakeIsCopiedIntoTheAppStateOnce() async throws {
+        let (input, _) = try fixture21()
+        let h = try Emulators.app("intake-copy")
+        let uid = try await signUp(h).uid
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
+        let runner = ActionRunner(journal: FirestoreJournal(store), sealer: sealer)
+        let ctx = ActionContext(person: uid, timeZone: .gmt, now: Date(), via: .sheet)
+        #expect(try await store.applyCoachState(write(uid, input, rev: 1, sealer), basedOn: nil, action: "food.save") == .landed)
+        let mine = IntakeAnswerSave.Input(id: "goals.main", text: "Swim a mile")
+        #expect(try await runner.run(IntakeAnswerSave.self, mine, ctx: ctx, confirmed: true).outcome == .applied)
+
+        for _ in 0..<2 {
+            #expect(try await runner.run(IntakeCopyOnce.self, .init(), ctx: ctx, confirmed: true).outcome == .applied)
+        }
+        let copy = try #require(try await store.appState())
+        #expect(copy.rev == 2, "the second run writes nothing")
+        let intake = AppState.decode(copy.plaintext).intake
+        let old = CoachState.decode(input).intake
+        #expect(AppState.decode(copy.plaintext).intakeCopied)
+        #expect(Set(intake.answers.map(\.id)) == Set(old.answers.map(\.id)))
+        #expect(intake.answers.first { $0.id == "goals.main" }?.answer.text == "Swim a mile")
+        #expect(intake.answers.first { $0.id == "kit.gymKit" }?.answer == old.answers.first { $0.id == "kit.gymKit" }?.answer)
+        let server = try #require(try await onServer(h, uid, sealer))
+        #expect(server.plaintext == input && server.rev == 1, "the frozen app's document is untouched")
+
+        let fresh = try Emulators.app("intake-none")
+        let newcomer = try await signUp(fresh).uid
+        let theirs = try FirestoreStore(handles: fresh, uid: newcomer, sealer: sealer, outboxDirectory: outboxDir())
+        let theirRunner = ActionRunner(journal: FirestoreJournal(theirs), sealer: sealer)
+        let theirCtx = ActionContext(person: newcomer, timeZone: .gmt, now: Date(), via: .sheet)
+        #expect(try await theirRunner.run(IntakeCopyOnce.self, .init(), ctx: theirCtx, confirmed: true).outcome == .applied)
+        let marked = AppState.decode(try #require(try await theirs.appState()).plaintext)
+        #expect(marked.intakeCopied && marked.intake.answers.isEmpty, "with no coach state, only the mark")
+        #expect(try await theirs.coachState() == nil)
     }
 }

@@ -76,7 +76,9 @@ struct YouSettingsScreen: View {
                 LinkRow("Units", value: settings.units == .pounds ? "Pounds" : "Kilograms") { stage = .units }
                 LinkRow(AppLockWords.row, value: app.appLock.on ? "On" : "Off") { navigator.open(.settingsAppLock) }
                 LinkRow("Sign out", chevron: false) { stage = .signingOut }
-                LinkRow("Delete account", ink: .danger) { navigator.start(.deleteAccount) }
+                if DeleteAccountFlow.offered {
+                    LinkRow("Delete account", ink: .danger) { navigator.start(.deleteAccount) }
+                }
             }
             .disabled(busy)
             .padding(.top, Space.xxl)

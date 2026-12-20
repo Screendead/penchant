@@ -82,18 +82,26 @@ struct EmailSignInScreen: View {
     }
 
     private func submit(create: Bool) {
+        note = nil
+        // Checked before asking, so a short password never tells whether the address already has an account.
+        if create && password.count < Self.shortestPassword {
+            problem = SignInFailure.weakPassword.words
+            return
+        }
         busy = true
         problem = nil
-        note = nil
         Task {
             let failure =
                 create
                 ? await app.createAccount(email: trimmed, password: password)
                 : await app.signIn(email: trimmed, password: password)
             busy = false
-            problem = failure?.words
+            problem = create ? failure?.createWords : failure?.words
         }
     }
+
+    /// Firebase Auth's own floor (`weakPassword`).
+    private static let shortestPassword = 6
 
     /// Answers the same whether or not an account uses the email.
     private func forgot() async {

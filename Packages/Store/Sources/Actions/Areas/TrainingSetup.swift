@@ -2,17 +2,18 @@ import Foundation
 import Store
 
 extension ActionArea {
-    /// `training.setProfile`, `training.setLoads`, `coach.setRunsPlan`, `intake.answer`, `intake.markStale`.
+    /// `training.setProfile`, `training.setLoads`, `coach.setRunsPlan`, `intake.answer`, `intake.markStale`,
+    /// `intake.copyOnce`.
     static var training: ActionArea {
         ActionArea(
             actions: [
                 TrainingSetProfile.self, TrainingSetLoads.self, CoachSetRunsPlan.self, IntakeAnswerSave.self,
-                IntakeMarkStale.self,
+                IntakeMarkStale.self, IntakeCopyOnce.self,
             ],
             what: [
                 (TrainingSetProfile.id, "A change to your training"), (TrainingSetLoads.id, "A change to your weights"),
                 (CoachSetRunsPlan.id, "A change to who runs your plan"), (IntakeAnswerSave.id, "An answer"),
-                (IntakeMarkStale.id, "A question to ask again"),
+                (IntakeMarkStale.id, "A question to ask again"), (IntakeCopyOnce.id, "Your answers"),
             ])
     }
 }
@@ -414,5 +415,41 @@ public enum IntakeMarkStale: Action {
 
     public static func words(_ code: RefusalCode) -> String? {
         code == .shape ? "Those aren't questions I know." : TrainingWords.common(code)
+    }
+}
+
+/// `intake.copyOnce`: the frozen app's intake answers copied into the app state, once per account (Jack,
+/// 2026-12-20). Only reads `coachState`, so the frozen app still finds everything it wrote. Checked inside the
+/// rev-checked write, so a copy that lands first is never made twice.
+public enum IntakeCopyOnce: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public init() {}
+    }
+
+    public static let id = ActionID("intake.copyOnce")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("launch")]
+    public static let schema = Schema.object(properties: [], required: [])
+    public static let codes: [RefusalCode] = [.locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await journal.appState()?.state.writable == false ? [.locked] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        // Throws for a coach state this key cannot open, so nothing is marked copied that was not.
+        let old = try await journal.coachState()?.state.intake
+        try await AppStateEdit.write(
+            { doc in AppState.copyIntake(old, into: &doc, atMs: RecordRules.ms(ctx.now)) },
+            when: { $0["intakeCopiedAt"] == nil }, action: id, in: journal, ctx: ctx, sealer: sealer)
+        return Change(writes: [], refs: [RecordRef(.appState, ctx.person)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Saved." }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        code == .locked ? "A newer version of Penchant wrote your answers. Update Penchant to change them." : TrainingWords.common(code)
     }
 }
