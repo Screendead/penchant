@@ -81,7 +81,9 @@ anonymous-account clean-up deleted after 30 days, across `OWNED_COLLECTIONS` (wh
   (`recursiveDelete`) with its invites (`leaveHouseholds`). A cut-short pass leaves the uid in `members`, so the next
   run's member scan finds it again. The rules never let a client leave a household empty.
 - Each run also deletes invites past their expiry, which no client can list (the last member out leaves its live
-  ones); the count goes in the log under `counts`.
+  ones), and households whose document is gone but whose subcollections stay (the frozen app's dissolve leaves the
+  Swift app's `eveningSpans` and `mealExtras`), found by `listDocuments`; both counts go in the log under `counts`.
+  Removing a confirmed uid from a household also deletes its `eveningSpans/{uid}`.
 
 ## Regions
 

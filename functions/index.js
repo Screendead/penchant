@@ -160,8 +160,9 @@ function memberScan(db) {
   };
 }
 
-// A household and everything under it (its keys, summaries, kitchen items
-// and plans; a document delete does not cascade), then its invites.
+// A household and everything under it (its keys, summaries, kitchen items,
+// plans, meal extras and evening spans; a document delete does not cascade),
+// then its invites.
 async function deleteHousehold(db, ref) {
   await db.recursiveDelete(ref);
   for (let pages = 0; pages < MAX_DELETE_PAGES; pages++) {
@@ -237,11 +238,22 @@ function cleanupIO(db, auth) {
       const batch = db.batch();
       batch.delete(home.collection('keys').doc(uid));
       batch.delete(home.collection('summaries').doc(uid));
+      batch.delete(home.collection('eveningSpans').doc(uid));
       if (!lastMember) batch.update(home, { members: FieldValue.arrayRemove(uid) });
       await batch.commit();
     },
     async deleteHousehold(hid) {
       await deleteHousehold(db, db.collection('households').doc(hid));
+    },
+    // listDocuments also names ids with no document but with subcollections.
+    async strandedHouseholds() {
+      const refs = await db.collection('households').listDocuments();
+      const stranded = [];
+      for (let i = 0; i < refs.length; i += PAGE) {
+        const docs = await db.getAll(...refs.slice(i, i + PAGE), { fieldMask: ['members'] });
+        for (const doc of docs) if (!doc.exists) stranded.push(doc.id);
+      }
+      return stranded;
     },
     async expiredInvites(now) {
       const page = await db

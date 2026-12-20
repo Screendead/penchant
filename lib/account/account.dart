@@ -173,6 +173,8 @@ class Account {
     'screenDays',
     'appState',
     'accountState',
+    'shoppingLists',
+    'mealExtras',
   ];
 
   /// Every collection [deleteAccount] sweeps by ownerID. Must match
