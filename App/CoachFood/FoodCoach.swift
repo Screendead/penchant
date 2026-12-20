@@ -33,11 +33,15 @@ import Store
     }
 
     func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
+        Self.lookUp(call, areas: areas, journal: context.journal)
+    }
+
+    static func lookUp(_ call: ToolCall, areas: Set<CoachArea>, journal: JournalModel) -> ToolResult {
         guard call.tool == "look_up", let name = call.input["part"]?.string, Self.partNames.contains(name) else {
             return ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool")
         }
         guard areas.contains(.food) else { return ToolResult(id: call.id, tool: call.tool, refused: "area") }
-        let part = Self.part(name, journal: context.journal)
+        let part = Self.part(name, journal: journal)
         return ToolResult(id: call.id, tool: call.tool, output: part?.value ?? .null, areas: [.food])
     }
 

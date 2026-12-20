@@ -31,8 +31,10 @@ import SwiftUI
         (days ?? []).first { $0 > day && !planned($0, journal: journal) }
     }
 
+    /// A dinner on the plan, or a typed name waiting for its recipe.
     static func planned(_ day: DayKey, journal: JournalModel) -> Bool {
         journal.mealPlan(weekOf: day).flatMap { MealWeekWords.dinner(on: day, in: $0.value) } != nil
+            || journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue).map { $0.refused == nil } == true
     }
 
     /// The days left to plan this week, today included: the Week page's "Plan with the coach".

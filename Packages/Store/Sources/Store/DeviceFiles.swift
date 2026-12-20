@@ -14,6 +14,7 @@ public enum DeviceFileName: String, CaseIterable, Sendable {
     case habitOtherNames = "habit-other-names"
     case coachReadLines = "coach-read-lines"
     case coachWaiting = "coach-waiting"
+    case typedDinners = "typed-dinners"
     case healthAsked = "health-asked"
     case healthDaily = "health-daily"
     case screenDays = "screen-days"
