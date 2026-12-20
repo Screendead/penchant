@@ -63,6 +63,9 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private var source: (any JournalSource)?
     @ObservationIgnored private var record: KeyRecord?
     @ObservationIgnored private var eraseCode: String?
+    /// Held while an erase runs, since the person becomes nil at its account step and the run still has the phone
+    /// to clear.
+    @ObservationIgnored private var erasingUID: String?
     @ObservationIgnored private var peopleTask: Task<Void, Never>?
     @ObservationIgnored private var keyTask: Task<Void, Never>?
 
@@ -140,20 +143,43 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// in memory for the one run that uses it.
     func beginErase(appleCode: String?) {
         eraseCode = appleCode
+        erasingUID = person?.uid
         navigator.home()
+        // Nothing may write once the sweep starts: a document landing after its collection was swept would outlive
+        // its owner.
+        midnights?.cancel()
+        midnights = nil
+        surfaces?.stop()
+        surfaces = nil
         phase = .erasing
     }
 
+    /// A proof given again for an erase that stopped at the account: its code is revoked on the next run.
+    func proveForErase(appleCode: String?) { eraseCode = appleCode }
+
     /// Runs or resumes the erase. When it finishes the account is gone and the session ends by itself.
     func runErase() -> AsyncStream<EraseEvent> {
-        guard let person, let account = backend.account else { return AsyncStream { $0.finish() } }
+        guard let uid = erasingUID ?? person?.uid, let account = backend.account else { return AsyncStream { $0.finish() } }
         defer { eraseCode = nil }
-        return account.erase(source, uid: person.uid, appleCode: eraseCode)
+        return account.erase(source, uid: uid, appleCode: eraseCode)
+    }
+
+    /// The run answered `.finished`: the account and this phone's copy are gone.
+    func eraseFinished() {
+        erasingUID = nil
+        if person == nil { phase = .signedOut }
     }
 
     /// The erase stopped before anything was removed: back to the journal.
     func abandonErase() {
-        guard phase == .erasing, journal != nil, backend.account?.pendingErase() == nil else { return }
+        guard phase == .erasing, let journal, backend.account?.pendingErase() == nil else { return }
+        erasingUID = nil
+        if let settings, let conversation {
+            let feed = SurfaceFeed(journal: journal, settings: settings, watch: services.watch)
+            surfaces = feed
+            feed.start()
+            midnights = RecordKeeper.midnights(journal, conversation)
+        }
         phase = .ready
     }
 
@@ -288,15 +314,19 @@ enum TrackArea: String, CaseIterable, Sendable {
         person = next
         navigator.home()
         guard let next else {
-            phase = .signedOut
             // Sign-out and deletion both forget the event log.
             let diagnostics = services.diagnostics
             Task { await diagnostics.forget() }
+            // A running erase clears the phone itself and ends the phase with `eraseFinished`; only a launch that
+            // finds the account already gone finishes the wipe here.
+            if erasingUID != nil { return }
+            phase = .signedOut
             if let account = backend.account, account.pendingErase() != nil { Task { await account.finishWipe() } }
             return
         }
         // Before the key is asked for: an erase that began must finish, and its journal must not open.
         if backend.account?.pendingErase()?.uid == next.uid {
+            erasingUID = next.uid
             phase = .erasing
             return
         }
@@ -327,7 +357,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The app came to the foreground: Health and the surfaces catch up with what changed while it was away.
     func foregrounded() {
-        guard let journal, journal.loaded else { return }
+        guard phase != .erasing, let journal, journal.loaded else { return }
         surfaces?.write()
         let health = services.health, files = journal.healthFiles
         Task { await health.refresh(files) }

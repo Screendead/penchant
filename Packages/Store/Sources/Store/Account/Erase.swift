@@ -73,7 +73,7 @@ public protocol EraseDoor: Sendable {
 
 /// Where a started erase has got to. It holds a uid and a step and nothing else, in plaintext outside the journal's
 /// sealed files, so a launch can read it with nobody signed in and no key. Apple's code is one-use and is never
-/// stored: a mark exists only once the token is revoked.
+/// stored: a mark exists only once the first token is revoked.
 public struct EraseMark: Equatable, Sendable {
     public var uid: String
     public var next: EraseStep
@@ -155,11 +155,15 @@ public struct EraseRun: Sendable {
     /// A mark for another uid is that account's unfinished wipe; `finishWipe` clears it first.
     public var resuming: Bool { marks.read()?.uid == uid }
 
-    /// `appleCode` is used only on a first run; a resumed one has already revoked.
+    /// `appleCode` is revoked whenever one is passed: on the first run, and again on a resumed run that had to
+    /// prove identity a second time, since that fresh Apple sign-in minted a token of its own.
     public func run(appleCode: String?, progress: @Sendable (EraseProgress) -> Void = { _ in }) async -> EraseOutcome {
         var mark: EraseMark
         if let held = marks.read(), held.uid == uid {
             mark = held
+            if let appleCode {
+                do { try await door.revokeApple(authorizationCode: appleCode) } catch { return .stopped(error, removing: true) }
+            }
         } else {
             do {
                 try await door.drain()

@@ -734,7 +734,8 @@
       "asks" : [
         "change my email",
         "change email",
-        "new email"
+        "new email",
+        "email"
       ],
       "body" : "Settings, then You, then Email. A link goes to the new address; your email changes when you open it.",
       "route" : "settings.you",

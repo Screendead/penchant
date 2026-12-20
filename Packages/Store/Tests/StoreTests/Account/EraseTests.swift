@@ -123,7 +123,8 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         #expect(await run.run(appleCode: nil) == .stopped(.needsProof, removing: true))
         #expect(marks.read()?.next == .account)
         await door.fail(at: nil)
-        #expect(await run.run(appleCode: nil) == .finished)
+        #expect(await run.run(appleCode: "second") == .finished)
+        #expect(await door.calls.suffix(3) == ["revoke", "account", "device"])
     }
 
     @Test func aMarkAtDeviceIsFinishedWithNobodySignedIn() async {

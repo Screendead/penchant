@@ -7,13 +7,29 @@ import SwiftUI
 /// and from the coach's card (`export.start`, whose Start is the person's own tap).
 struct ExportFlow: View {
     @Environment(Navigator.self) private var navigator
-    @State private var event: ExportEvent?
+    var event: ExportEvent? = nil
 
-    init(event: ExportEvent? = nil) { _event = State(initialValue: event) }
+    var body: some View {
+        ExportMaker(event: event, leave: { navigator.endFlow() }, done: { _ in navigator.endFlow() })
+    }
+}
+
+/// The export's pages for any host: the flow, and Delete account's "Export first". `done` gets how many files the
+/// share sheet saved, nil when it saved none; `leave` is the way out before that.
+struct ExportMaker: View {
+    @State private var event: ExportEvent?
+    let leave: () -> Void
+    let done: (Int?) -> Void
+
+    init(event: ExportEvent? = nil, leave: @escaping () -> Void, done: @escaping (Int?) -> Void) {
+        _event = State(initialValue: event)
+        self.leave = leave
+        self.done = done
+    }
 
     var body: some View {
         FlowPage(
-            "Export my data", leave: FlowAction("Close") { navigator.endFlow() },
+            "Export my data", leave: FlowAction("Close", action: leave),
             primary: event == nil ? FlowAction("Start", enabled: false) {} : nil
         ) {
             if let event, let line = ExportWords.line(event) {

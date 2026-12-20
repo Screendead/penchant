@@ -47,7 +47,7 @@ enum AccountGuide {
                 target: .route(.settingsYou))
         case .changeEmail:
             GuideEntry(
-                title: "Change your email", asks: ["change my email", "change email", "new email"],
+                title: "Change your email", asks: ["change my email", "change email", "new email", "email"],
                 body: "Settings, then You, then Email. A link goes to the new address; your email changes when you open it.",
                 target: .route(.settingsYou))
         default: nil

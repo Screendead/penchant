@@ -7,12 +7,17 @@ import SwiftUI
 /// itself is `ErasingScreen`.
 struct DeleteAccountFlow: View {
     @Environment(Navigator.self) private var navigator
+    @State private var exporting = false
 
     var body: some View {
-        FlowPage(
-            "Delete your account?", leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Export first") { navigator.start(.export) },
-            secondary: FlowAction("Delete without exporting", enabled: false, ink: .danger) {})
+        if exporting {
+            ExportMaker(leave: { exporting = false }, done: { _ in exporting = false })
+        } else {
+            FlowPage(
+                "Delete your account?", leave: FlowAction("Close") { navigator.endFlow() },
+                primary: FlowAction("Export first") { exporting = true },
+                secondary: FlowAction("Delete without exporting", enabled: false, ink: .danger) {})
+        }
     }
 }
 
@@ -55,7 +60,11 @@ struct ErasingScreen: View {
     private func run() async {
         for await next in app.runErase() {
             event = next
-            if case .stopped(_, removing: false) = next { app.abandonErase() }
+            switch next {
+            case .stopped(_, removing: false): app.abandonErase()
+            case .finished: app.eraseFinished()
+            default: break
+            }
         }
     }
 }
