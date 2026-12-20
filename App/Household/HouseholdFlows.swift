@@ -52,7 +52,7 @@ struct HouseholdStartFlow: View {
         ) {
             VStack(alignment: .leading, spacing: Space.l) {
                 if !sent { HouseholdQR(payload: shown.invite.qrPayload) }
-                Text(shown.invite.text).type(TypeScale.displayM).textSelection(.enabled)
+                Text(Self.twoLines(shown.invite.text)).type(TypeScale.displayM).textSelection(.enabled)
                 Text("Works until \(shown.expiresAt.formatted(date: sent ? .abbreviated : .omitted, time: .shortened))")
                     .type(TypeScale.body, .muted)
                 if sent {
@@ -62,6 +62,13 @@ struct HouseholdStartFlow: View {
                 if let problem { Text(problem).type(TypeScale.body, .danger) }
             }
         }
+    }
+
+    /// The code's eight groups as two lines of four, so no group breaks across lines.
+    static func twoLines(_ code: String) -> String {
+        let groups = code.split(separator: "-")
+        guard groups.count > 4 else { return code }
+        return groups.prefix(4).joined(separator: "-") + "-\n" + groups.dropFirst(4).joined(separator: "-")
     }
 
     private func start() {

@@ -162,12 +162,13 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
         var written = 0
         var copies = Set<String>()
         for d in try await shelf(household.hid, "kitchenItems") {
-            guard let body = open(d, in: household, shelf: "kitchenItems"), kitchenItem(body) != nil else { continue }
+            guard let body = open(d, in: household, shelf: "kitchenItems"), let item = kitchenItem(body) else { continue }
             let copied = HouseholdIDs.copied(shelf: "kitchenItems", id: d.id)
             copies.insert(copied)
             let mine = ownItems.removeValue(forKey: d.id)
             try await putOwn(
-                "kitchenItems", id: mine?.id ?? copied, plaintext: body, createdAt: mine?.createdAt ?? d.createdAt ?? now(),
+                "kitchenItems", id: mine?.id ?? copied, plaintext: body,
+                createdAt: mine?.createdAt ?? d.createdAt ?? Date(timeIntervalSince1970: Double(item.atMs) / 1000),
                 creates: mine == nil)
             written += 1
         }
@@ -188,12 +189,13 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
         }
         for d in try await shelf(household.hid, "dependents") {
             guard let body = open(d, in: household, shelf: "dependents"),
-                (try? JSON.decode(body)).flatMap(Dependent.read) != nil
+                let child = (try? JSON.decode(body)).flatMap(Dependent.read)
             else { continue }
             let mine = ownChildren.removeValue(forKey: d.id)
             try await putOwn(
                 "dependents", id: mine?.id ?? HouseholdIDs.copied(shelf: "dependents", id: d.id), plaintext: body,
-                createdAt: mine?.createdAt ?? d.createdAt ?? now(), creates: mine == nil)
+                createdAt: mine?.createdAt ?? d.createdAt ?? Date(timeIntervalSince1970: Double(child.atMs) / 1000),
+                creates: mine == nil)
             written += 1
         }
         return written
@@ -288,7 +290,8 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
         } else {
             to = try await create(hid: hid)
         }
-        for name in Self.frozenShelves + Self.swiftShelves {
+        try? await moveOwnEveningSpans(from: household, to: to)
+        for name in Self.frozenShelves + ["mealExtras"] {
             let docs: [ShelfRow]
             do {
                 docs = try await shelf(household.hid, name)
@@ -296,7 +299,6 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
                 continue
             }
             for d in docs {
-                if name == "eveningSpans" && d.id != uid { continue }
                 guard var clear = open(d, in: household, shelf: name) else { continue }
                 if name == HouseholdShelfName.settings.rawValue && d.id == HouseholdBroughtIn.doc {
                     let ledger = HouseholdBroughtIn.read((try? JSON.decode(clear))?.object).onlyOf(to.record.members)
@@ -319,6 +321,22 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
         }
         try await leaveOrDissolve(household.record)
         return to
+    }
+
+    /// `eveningSpans/{uid}` is in the summaries' shape (no `rev`), and only its member may write it, so only this
+    /// member's own moves; the other's is left for the server's sweep.
+    private func moveOwnEveningSpans(from: HouseholdOpened, to: HouseholdOpened) async throws {
+        let data = try await home(from.hid).collection("eveningSpans").document(uid).getDocument(source: .server).data()
+        guard let sealed = data?["sealed"] as? Data,
+            let clear = try? from.key.sealer.openFile(
+                sealed, context: SealContext.householdDocument(hid: from.hid, shelf: "eveningSpans", id: uid))
+        else { return }
+        let target = home(to.hid).collection("eveningSpans").document(uid)
+        guard try await !target.getDocument(source: .server).exists else { return }
+        try await target.setData([
+            "sealed": to.key.sealer.sealFile(clear, context: SealContext.householdDocument(hid: to.hid, shelf: "eveningSpans", id: uid)),
+            "createdAt": data?["createdAt"] ?? FieldValue.serverTimestamp(), "updatedAt": FieldValue.serverTimestamp(),
+        ])
     }
 
     // MARK: Reading

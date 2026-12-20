@@ -76,8 +76,10 @@ struct HouseholdDoorEmulatorTests {
         try await b.door.leave(hid: started.hid, opened: joined)
         let after = try await a.db.document(hh).getDocument(source: .server).data()
         #expect(after?["members"] as? [String] == [a.uid])
-        #expect(try await ids(b.db, "kitchenItems").contains("rice-b"))
-        #expect(try await ids(b.db, "kitchenItems").contains(HouseholdIDs.copied(shelf: "kitchenItems", id: "oats-a")))
+        let own = Set(
+            try await b.db.collection("kitchenItems").whereField("ownerID", isEqualTo: b.uid).getDocuments(source: .server)
+                .documents.map(\.documentID))
+        #expect(own.contains("rice-b") && own.contains(HouseholdIDs.copied(shelf: "kitchenItems", id: "oats-a")))
 
         // A is alone after a join: the move to a fresh key is owed, and leaves the old household behind.
         let left = HouseholdOpened(
