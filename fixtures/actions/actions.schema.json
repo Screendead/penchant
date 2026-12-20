@@ -1152,6 +1152,227 @@
         "additionalProperties": false
       }
     },
+    "kitchen.add": {
+      "policy": "now",
+      "refusals": ["amount","changed","day","kitchen_full","locked","long","name","not_reached","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 60,
+                  "x-refusal": "name"
+                },
+                "place": {
+                  "type": "string",
+                  "enum": ["fridge","freezer","cupboard"]
+                },
+                "amount": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 100000.0,
+                  "x-refusal": "amount"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["g","ml","item"],
+                  "x-refusal": "unit"
+                },
+                "opened": {
+                  "type": "boolean"
+                },
+                "useBy": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "x-refusal": "day"
+                }
+              },
+              "required": ["name","place"],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      }
+    },
+    "kitchen.edit": {
+      "policy": "now",
+      "refusals": ["amount","changed","day","locked","long","name","no_item","not_reached","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "name"
+          },
+          "place": {
+            "type": "string",
+            "enum": ["fridge","freezer","cupboard"]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000.0,
+                "x-refusal": "amount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["g","ml","item"],
+                "x-refusal": "unit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened": {
+            "type": "boolean"
+          },
+          "useBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "x-refusal": "day"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["itemId"],
+        "additionalProperties": false
+      }
+    },
+    "kitchen.remove": {
+      "policy": "now",
+      "refusals": ["amount","changed","locked","long","no_item","not_reached","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 128
+            },
+            "maxItems": 40
+          }
+        },
+        "required": ["itemIds"],
+        "additionalProperties": false
+      }
+    },
+    "kitchen.set": {
+      "policy": "now",
+      "refusals": ["amount","changed","day","kitchen_full","locked","long","name","not_reached","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": ["fridge","freezer","cupboard"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 60,
+                  "x-refusal": "name"
+                },
+                "amount": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 100000.0,
+                  "x-refusal": "amount"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["g","ml","item"],
+                  "x-refusal": "unit"
+                },
+                "opened": {
+                  "type": "boolean"
+                },
+                "useBy": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "x-refusal": "day"
+                }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            },
+            "maxItems": 80
+          }
+        },
+        "required": ["place","items"],
+        "additionalProperties": false
+      }
+    },
+    "kitchen.use": {
+      "policy": "now",
+      "refusals": ["amount","changed","locked","long","no_amount","no_item","not_reached","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 128
+                },
+                "amount": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 100000.0,
+                  "x-refusal": "amount"
+                }
+              },
+              "required": ["itemId"],
+              "additionalProperties": false
+            },
+            "maxItems": 30
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      }
+    },
     "meal.countAs": {
       "policy": "now",
       "refusals": ["already","archived","gone","locked","shape","unknown_habit"],
@@ -2982,7 +3203,7 @@
     },
     "undo": {
       "policy": "now",
-      "refusals": ["changed","expired","gone","has_entries","shape"],
+      "refusals": ["changed","expired","gone","has_entries","not_reached","shape"],
       "input": {
         "type": "object",
         "properties": {

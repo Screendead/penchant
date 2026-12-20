@@ -25,6 +25,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
     /// The coach state's plan parts as a plan or session action found them.
     case restorePlan(PlanUndo)
+    /// Food shelf documents back as an action found them, by id (`ShelfUndo`).
+    case restoreShelves(ShelfUndo)
 }
 
 public struct UndoToken: Equatable, Sendable {
@@ -169,7 +171,7 @@ public enum UndoAction: Action {
     public static let policy = ApplyPolicy.now(undo: 0)
     public static let entryPoints: [EntryPoint] = [.route("undoBar"), .coach, .widget, .watch]
     public static let schema = Schema.object(properties: [("token", .string(minUTF16: 1))], required: ["token"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .changed, .expired, .hasEntries]
+    public static let codes: [RefusalCode] = [.shape, .gone, .changed, .expired, .hasEntries, .notReached]
 
     public static func check(_ input: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         guard let t = ctx.shelf?.token(input.token) else { return [.gone] }
@@ -186,6 +188,7 @@ public enum UndoAction: Action {
             return [.hasEntries]
         }
         for case .restorePlan(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
+        for case .restoreShelves(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         return []
     }
 
@@ -238,6 +241,8 @@ public enum UndoAction: Action {
                 }
             case .restorePlan(let u):
                 try await u.restore(in: journal, ctx: ctx, sealer: sealer)
+            case .restoreShelves(let u):
+                try await u.restore(in: journal, ctx: ctx)
             case .restoreDayNote(let n, let exists):
                 guard let day = DayKey(parsing: n.day) else { throw UndoGone() }
                 writes.append(
@@ -263,6 +268,7 @@ public enum UndoAction: Action {
         case .long: "What that change replaced is too long to save again. Edit the record itself."
         case .locked: "That record can't be opened on this phone yet, so it can't be put back here."
         case .amount: "That entry's old amount can't be saved again. Edit the entry itself."
+        case .notReached: "Undoing a change to what your household shares needs a connection. Nothing was changed."
         default: nil
         }
     }

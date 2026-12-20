@@ -1877,6 +1877,196 @@
       },
       "stateless": null,
       "expect": "no_session"
+    },
+    {
+      "name": "add oat milk to the fridge",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "useBy": "2026-12-22"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "add an item with no place",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Oat milk"
+          }
+        ]
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "add an item with an amount but no unit",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 1
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "unit"
+    },
+    {
+      "name": "add an amount of nothing",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Rice",
+            "place": "cupboard",
+            "amount": 0,
+            "unit": "g"
+          }
+        ]
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "add an item named only spaces",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "   ",
+            "place": "fridge"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "name"
+    },
+    {
+      "name": "set the freezer",
+      "tool": "kitchen.set",
+      "input": {
+        "place": "freezer",
+        "items": [
+          {
+            "name": "Peas",
+            "amount": 900,
+            "unit": "g"
+          },
+          {
+            "name": "Ice cream"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "set a place that isn't one",
+      "tool": "kitchen.set",
+      "input": {
+        "place": "garage",
+        "items": []
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "set the fridge with a use-by that isn't a date",
+      "tool": "kitchen.set",
+      "input": {
+        "place": "fridge",
+        "items": [
+          {
+            "name": "Milk",
+            "useBy": "2026-02-30"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "day"
+    },
+    {
+      "name": "edit an item that isn't there",
+      "tool": "kitchen.edit",
+      "input": {
+        "itemId": "nope",
+        "amount": 500,
+        "unit": "ml"
+      },
+      "stateless": null,
+      "expect": "no_item"
+    },
+    {
+      "name": "edit with a unit that isn't one",
+      "tool": "kitchen.edit",
+      "input": {
+        "itemId": "nope",
+        "unit": "cups"
+      },
+      "stateless": "unit",
+      "expect": "unit"
+    },
+    {
+      "name": "use an item that isn't there",
+      "tool": "kitchen.use",
+      "input": {
+        "items": [
+          {
+            "itemId": "nope",
+            "amount": 250
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "no_item"
+    },
+    {
+      "name": "use a negative amount",
+      "tool": "kitchen.use",
+      "input": {
+        "items": [
+          {
+            "itemId": "nope",
+            "amount": -1
+          }
+        ]
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "remove an item that isn't there",
+      "tool": "kitchen.remove",
+      "input": {
+        "itemIds": [
+          "nope"
+        ]
+      },
+      "stateless": null,
+      "expect": "no_item"
+    },
+    {
+      "name": "remove nothing named",
+      "tool": "kitchen.remove",
+      "input": {
+        "itemIds": [
+          ""
+        ]
+      },
+      "stateless": "shape",
+      "expect": "shape"
     }
   ]
 }

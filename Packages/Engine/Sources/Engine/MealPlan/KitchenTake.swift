@@ -14,8 +14,9 @@ public struct KitchenEntry: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Taking food out of the kitchen: by talk, by cooking and by "I had this". One arithmetic for all three
-/// (`kitchen_take.dart` on master, vector 37), so a meal cooked once is taken once whichever phone tapped.
+/// What a recipe takes from the kitchen and what to use first (`kitchen_take.dart` and `tonight.dart` on master,
+/// vector 37). Taking from one item and putting a take back are the actions' (`KitchenRules` in Actions), since
+/// only they write.
 public enum KitchenTake {
     /// Why a recipe's ingredient was not taken whole.
     public enum GapKind: String, Sendable {
@@ -45,58 +46,6 @@ public enum KitchenTake {
         public static func == (a: RecipeTakes, b: RecipeTakes) -> Bool {
             a.gaps == b.gaps && a.uses.map(\.id) == b.uses.map(\.id) && a.uses.map(\.amount) == b.uses.map(\.amount)
         }
-    }
-
-    /// The item after `take` is taken (nil: all of it); nil when nothing is left (1e-9). A measured take from an item
-    /// with no amount is the caller's to refuse or skip.
-    public static func takeFrom(_ item: KitchenItem, take: Double?, atMs: Int64, via: KitchenVia = .coach) -> KitchenItem? {
-        guard let take, let amount = item.amount else { return nil }
-        let left = amount - take
-        guard left > 1e-9 else { return nil }
-        var out = item
-        out.amount = left
-        out.atMs = atMs
-        out.via = via
-        return out
-    }
-
-    /// What one take did to one item, so it can be put back.
-    public struct Took: Equatable, Sendable {
-        public var id: String
-        /// The item as it was read before the take.
-        public var before: KitchenItem
-        public var createdAtMs: Int64
-        /// What was taken, in `before`'s unit.
-        public var amount: Double
-
-        public init(id: String, before: KitchenItem, createdAtMs: Int64, amount: Double) {
-            self.id = id
-            self.before = before
-            self.createdAtMs = createdAtMs
-            self.amount = amount
-        }
-    }
-
-    /// `now` with `took` put back, as of `atMs`: the item as it was before when nothing has changed it since, the
-    /// take's amount added when something has, and when it is gone, made again holding what was taken. Nil when
-    /// `now` holds it in another unit or with no amount, which leaves it as it is.
-    public static func putBack(_ now: KitchenItem?, _ took: Took, atMs: Int64) -> KitchenItem? {
-        let before = took.before
-        guard let now else {
-            var made = before
-            made.amount = took.amount
-            return made
-        }
-        guard let had = now.amount, now.unit == before.unit else { return nil }
-        let amount = had + took.amount
-        if abs(amount - (before.amount ?? 0)) <= 1e-9 && now.name == before.name && now.place == before.place {
-            return before
-        }
-        var out = now
-        out.amount = amount
-        out.atMs = atMs
-        out.via = .person
-        return out
     }
 
     /// One line of what cooked meals need: same name and measure added up, the first spelling kept, in the order

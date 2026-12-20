@@ -36,18 +36,6 @@ private func meal(_ v: JSONValue) throws -> PlannedMeal {
 }
 
 @Suite struct KitchenTakeTests {
-    @Test func takeFromMatchesTheFrozenApp() throws {
-        let all = kitchenPart("takeFrom")
-        #expect(all.count == 6)
-        for c in all {
-            let name = c["name"]!.string!
-            let item = try #require(KitchenItem.read(c["item"]!.object!))
-            let via: KitchenVia = c["via"]!.string == "person" ? .person : .coach
-            let got = KitchenTake.takeFrom(item, take: c["take"]?.number, atMs: c["at"]!.int!, via: via)
-            #expect(got?.json == c["result"]?.object, "\(name)")
-        }
-    }
-
     @Test func recipeTakesMatchTheFrozenApp() throws {
         let all = kitchenPart("recipeTakes")
         #expect(all.count == 6)
@@ -66,18 +54,6 @@ private func meal(_ v: JSONValue) throws -> PlannedMeal {
                         ]))
                 })
             #expect(numericDifference(gaps, c["gaps"]!) == nil, "\(name): gaps \(gaps)")
-        }
-    }
-
-    @Test func putBackMatchesTheFrozenApp() throws {
-        let all = kitchenPart("putBack")
-        #expect(all.count == 6)
-        for c in all {
-            let name = c["name"]!.string!
-            let before = try #require(KitchenItem.read(c["before"]!.object!))
-            let now = c["now"]?.object.flatMap(KitchenItem.read)
-            let took = KitchenTake.Took(id: "k1", before: before, createdAtMs: 0, amount: c["amount"]!.number!)
-            #expect(KitchenTake.putBack(now, took, atMs: c["at"]!.int!)?.json == c["result"]?.object, "\(name)")
         }
     }
 
