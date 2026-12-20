@@ -61,6 +61,13 @@ const PARTS = {
   descriptions: [{ id: 'd1', text: 'Stressed comes with 40% of your late wine' }],
   letters: [{ id: 'l1', from: '2026-01-01', to: '2026-12-19' }],
 };
+const MOMENTS = [
+  { id: 'w1', kind: 'week card', ref: '2026-12-07' },
+  { id: 'y1', kind: 'year card', ref: '2026' },
+  { id: 'bad1', kind: 'week card', ref: '2026-12-08' },
+  { id: 'bad2', kind: 'medal', ref: 'x' },
+  { id: 'bad3', kind: 'year card', ref: '26' },
+];
 
 function data(extra = {}) {
   return {
@@ -215,4 +222,30 @@ test('the new parts are accepted and draw on the habits area', async () => {
   }
   const ok = await run({ reqData: data({ card, parts: { findings: PARTS.findings } }), replies: [routed('talk', 'general'), text('Fine.')], docs: consent(['findings']) });
   assert.equal(ok.result.done.reason, 'ok');
+});
+
+test('show_block moment: a week or year card from parts.moments, only with block.moment and the part', async () => {
+  const withMoments = data({ parts: { ...PARTS, moments: MOMENTS } });
+  const r = await run({ reqData: withMoments, replies: [routed('talk', 'general'), uses(
+    ['b1', 'show_block', { kind: 'moment', id: 'w1' }],
+    ['b2', 'show_block', { kind: 'moment', id: 'y1' }],
+    ['b3', 'show_block', { kind: 'moment', id: 'bad1' }],
+    ['b4', 'show_block', { kind: 'moment', id: 'bad2' }],
+    ['b5', 'show_block', { kind: 'moment', id: 'nope' }],
+  ), text('Here.')] });
+  const tool = r.client.requests[1].tools.find((t) => t.name === 'show_block');
+  assert.deepEqual(tool.input_schema.properties.kind.enum, ['finding', 'description', 'letter', 'moment']);
+  assert.deepEqual(r.result.done.reply.blocks, [
+    { type: 'moment', id: 'b1', alt: 'A week card.', kind: 'week card', ref: '2026-12-07' },
+    { type: 'moment', id: 'b2', alt: 'A year card.', kind: 'year card', ref: '2026' },
+  ]);
+
+  // The part without the cap, or the cap without the part: no moment tool.
+  const noCap = await run({ reqData: data({ caps: [...M3_CAPS, 'block.letter'], parts: { ...PARTS, moments: MOMENTS } }), replies: [routed('talk', 'general'), text('Fine.')] });
+  assert.deepEqual(noCap.client.requests[1].tools.find((t) => t.name === 'show_block').input_schema.properties.kind.enum, ['letter']);
+  const noPart = await run({ reqData: data({ parts: { ...PARTS, moments: [MOMENTS[2], MOMENTS[3]] } }), replies: [routed('talk', 'general'), text('Fine.')] });
+  assert.ok(!noPart.client.requests[1].tools.find((t) => t.name === 'show_block').input_schema.properties.kind.enum.includes('moment'));
+  const onlyMoments = await run({ reqData: data({ parts: { moments: MOMENTS } }), replies: [routed('talk', 'general'), text('Fine.')] });
+  assert.deepEqual(onlyMoments.client.requests[1].tools.find((t) => t.name === 'show_block').input_schema.properties.kind.enum, ['moment']);
+  assert.equal(onlyMoments.result.done.reason, 'ok');
 });

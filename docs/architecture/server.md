@@ -66,8 +66,14 @@ else).
     `[{id, text}]` and `parts.letters` `[{id, from, to}]` (both Habits; `parts.markers` `[{id, day, name}]` too).
     The model names only a kind and an id; the server writes the block from the part: `finding {findingId}`,
     `letter {letterId}`, `description {text}` with the phone's text verbatim, and the alts the phone uses ("A
-    pattern.", "A letter.", "Description, not a finding: ..."). No model-written figure reaches a block. `moment`
-    is not offered: the phone reads a moment's `id` field, which a flat wire block already uses for the block id.
+    pattern.", "A letter.", "Description, not a finding: ..."). No model-written figure reaches a block.
+    `moment` is offered when the request carries `block.moment` and `parts.moments` `[{id, kind, ref}]` (Habits) lists
+    a row: `kind` `week card` with `ref` a week's Monday (`yyyy-MM-dd`; weeks with a built weekly card) or `year
+    card` with `ref` the year (`yyyy`; only the year in season, 1 December to 15 January). The model names the row's
+    `id`; the block is `{type: "moment", kind, ref}` written from the row, alt "A week card." or "A year card."
+    (the phone reads `ref`; the flat wire's `id` is the block's own). A row with another kind, a `ref` that is not a
+    Monday or four digits, or no `id` is ignored. The rebuild phone sends `block.moment` already but no `parts.moments`
+    yet, so nothing is offered until its build attaches that part.
     Later rounds carry no parts, so ids are checked against the parts in the carried first message.
 - `coachLong` (360 s, 1 GiB; the turn ends itself at 330 s with reason `timeout`, inside the SDK's 340 s): `look`
   (weight 10), `letter` (20) and `week` (4), all on `claude-opus-5-5` (`week` at effort `low`, the others `medium`)
