@@ -36,6 +36,8 @@ public enum DependentBounds {
     public static let checkedName = 60
     public static let maxLadderStep: Int64 = 6
     public static let maxSnacks: Int64 = 2
+    /// The coach plans for at most this many children (`c1` to `c4`).
+    public static let children = 4
 }
 
 /// The dependent's `_text`: collapsed, 1 to `max` UTF-16 units, no C0, DEL or C1 control.
