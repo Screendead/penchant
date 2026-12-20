@@ -28,11 +28,10 @@ public struct FoodFigures: Codable, Sendable, Equatable {
         self.nutrients = nutrients
     }
 
-    /// The frozen app's `nutrients.scaled(100 / basis)`: each figure to five significant figures, as Dart's
-    /// `double.parse(v.toStringAsPrecision(5))`.
+    /// The frozen app's `nutrients.scaled(100 / basis)`.
     var per100: [String: Double] {
         let by = 100 / basis
-        return nutrients.mapValues { v in Double(String(format: "%.5g", v * by)) ?? v * by }
+        return nutrients.mapValues { Nutrients.figure($0 * by) }
     }
 }
 

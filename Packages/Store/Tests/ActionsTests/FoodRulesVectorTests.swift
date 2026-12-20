@@ -26,7 +26,7 @@ private func numbers(_ v: JSONValue?) -> [String: Double] {
 
 @Test func savedFiguresPer100MatchTheFrozenApp() throws {
     let all = part("per100")
-    #expect(all.count == 9)
+    #expect(all.count == 11)
     for c in all {
         let f = FoodFigures(unit: "g", basis: c["basis"]!.number!, nutrients: numbers(c["nutrients"]))
         #expect(f.per100 == numbers(c["per100"]), "\(c["name"]!.string!)")

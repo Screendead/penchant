@@ -13,7 +13,7 @@ private func foodPart(_ name: String) -> [JSONObject] { foodCases.filter { $0["p
 
 @Test func dayTotalsMatchTheFrozenApp() throws {
     let all = foodPart("dayTotals")
-    #expect(all.count == 7)
+    #expect(all.count == 8)
     for c in all {
         let name = c["name"]!.string!
         let day = try #require(DayKey(parsing: c["day"]!.string!))
@@ -32,10 +32,12 @@ private func foodPart(_ name: String) -> [JSONObject] { foodCases.filter { $0["p
     }
 }
 
-// Lines `MealGuide` words for the switch build in place of Train's settings and the coach's meal plan.
+// The three lines `MealGuide` words for the switch build: in place of Train's settings, of the coach's meal plan,
+// and "If you lift" for a guide shown with no training profile.
 private func switchBuildLine(frozen: String?) -> Bool {
     guard let frozen else { return false }
     return frozen.contains("Train’s settings") || frozen.contains("The coach plans your meals")
+        || frozen.hasPrefix("You lift:")
 }
 
 @Test func mealGuideMatchesTheFrozenApp() throws {
