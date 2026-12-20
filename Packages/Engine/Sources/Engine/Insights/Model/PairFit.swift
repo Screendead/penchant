@@ -232,13 +232,23 @@ struct TargetFrame {
         guard Algebra.factor(&a, n: p) else { return nil }
         var zx = [Double](repeating: 0, count: p)
         var zy = [Double](repeating: 0, count: p)
-        for d in kept {
-            let at = d * columns
-            for i in 0..<p {
-                let v = pool[at + cols[i]]
-                if v == 0 { continue }
-                zx[i] += v * x[d]
-                zy[i] += v * y[d]
+        pool.withUnsafeBufferPointer { z in
+            cols.withUnsafeBufferPointer { c in
+                zx.withUnsafeMutableBufferPointer { sx in
+                    zy.withUnsafeMutableBufferPointer { sy in
+                        for d in kept {
+                            let at = d * columns
+                            let xd = x[d]
+                            let yd = y[d]
+                            for i in 0..<p {
+                                let v = z[at + c[i]]
+                                if v == 0 { continue }
+                                sx[i] += v * xd
+                                sy[i] += v * yd
+                            }
+                        }
+                    }
+                }
             }
         }
         Algebra.solve(a, n: p, &zx)
@@ -249,22 +259,32 @@ struct TargetFrame {
         var top = 0.0
         var bottom = 0.0
         var leftSquares = 0.0
-        for (i, d) in kept.enumerated() {
-            let at = d * columns
-            var fx = 0.0
-            var fy = 0.0
-            for c in 0..<p {
-                let v = pool[at + cols[c]]
-                if v == 0 { continue }
-                fx += v * zx[c]
-                fy += v * zy[c]
+        pool.withUnsafeBufferPointer { z in
+            cols.withUnsafeBufferPointer { c in
+                zx.withUnsafeBufferPointer { bx in
+                    zy.withUnsafeBufferPointer { by in
+                        for (i, d) in kept.enumerated() {
+                            let at = d * columns
+                            var fx = 0.0
+                            var fy = 0.0
+                            for k in 0..<p {
+                                let v = z[at + c[k]]
+                                if v == 0 { continue }
+                                fx += v * bx[k]
+                                fy += v * by[k]
+                            }
+                            let l = x[d] - fx
+                            let t = y[d] - fy
+                            left[i] = l
+                            targetLeft[i] = t
+                            source[i] = x[d]
+                            top += l * t
+                            bottom += l * x[d]
+                            leftSquares += l * l
+                        }
+                    }
+                }
             }
-            left[i] = x[d] - fx
-            targetLeft[i] = y[d] - fy
-            source[i] = x[d]
-            top += left[i] * targetLeft[i]
-            bottom += left[i] * x[d]
-            leftSquares += left[i] * left[i]
         }
         guard bottom > 1e-9 * Double(n) else { return nil }
         let beta = top / bottom
