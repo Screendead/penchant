@@ -139,6 +139,16 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the frozen meal and food tools (only `areas.set` comes from the catalogue); a Food toggle waits for its transaction
     before the bar changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed
     build).
+0i. **Overnight, 2026-12-20** [all merged, `rebuild` CI green]: household shelves for food (#734: the household key
+    opened, `settings/food` kept, the member's summary written in the frozen shape; a mixed-household emulator test)
+    and in backups (#736, restore unchanged); closing before coach turns and at midnight, commitments settled (#732);
+    food rounding, `usedFood`/`amountOf`/`nutrientsFor` ports, the Food switch at once (#731); master synced into
+    `rebuild` (#730); the switch-day clip test (#733, `tools/record-clip.sh <out> day`; clip in
+    `tracker-tools/switch/clip/`) and the three bugs it found (#735: a near-empty session saves nothing, a saved
+    session keeps its name, "eggs on toast"). M5 History: spine #737, owners #739 to #747, Dart vectors 32 and 33
+    on master (#745, #738). Open: the M5 follow-ups PR (partial Trends chart, habit coverage, follow-up answers in
+    search, old records opening, mood palette into Kit, the whole-journal cache on writes, Terminal's five-place
+    bar); the coach by talk for History; the strip's lines into History and the bedtime line; device runs.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -190,9 +200,12 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20:** `switch-install-1` on https://claude.ai/artifact/BcZLfNjxS7aBY6p4id42nS: should the new app
-replace the old one on his iPhone and Watch now (recommended), after a recorded simulator day, or after History and
-the meal plan. Until he answers, the rebuild stays on the Simulator (same app id as the live app).
+**Open, 2026-12-20 (morning page https://claude.ai/artifact/BWnDDZT1Vp92gqNCa5bnMg, replaces the switch page):**
+`switch-install-2`, should the new app replace the old one on his iPhone and Watch now (recommended), after another
+clip, or after the meal plan; `intake-import-1`, copy his existing intake answers from `coachState.intake` into
+`appState` once on first launch (recommended) or ask the six questions again; `second-phone-1`, install the current
+`master` Ad Hoc build on the second person's iPhone (it carries the Delete my account change #716; recommended) or
+leave it. Until he answers, the rebuild stays on the Simulator.
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);
