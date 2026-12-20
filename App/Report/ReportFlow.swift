@@ -77,11 +77,11 @@ struct ReportPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text("Penchant").type(TypeScale.label).foregroundStyle(PrintInk.faint)
-            Text(data.period).type(TypeScale.displayL).foregroundStyle(PrintInk.ink)
+            Text("Penchant").printed(TypeScale.label, PrintInk.faint)
+            Text(data.period).printed(TypeScale.displayL)
             ForEach(data.habits) { habit in
-                Text(habit.name).type(TypeScale.displayM).foregroundStyle(PrintInk.ink)
-                Text(habit.topLine).type(TypeScale.bodyL).foregroundStyle(PrintInk.ink)
+                Text(habit.name).printed(TypeScale.displayM)
+                Text(habit.topLine).printed(TypeScale.bodyL)
             }
             Spacer(minLength: 0)
         }

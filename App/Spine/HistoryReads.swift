@@ -130,15 +130,15 @@ extension JournalModel {
             rows = start.map { s in whole.rows.filter { $0.createdAt.date >= s } } ?? whole.rows
             confirmed = whole.confirmed
         }
+        // No synced-through mark exists yet, so only a server-confirmed read is complete; a cache-only one names
+        // the first day it holds, which may not be the first day there is.
         let held = rows.first.map { days.day(containing: $0.createdAt.date) }
-        let coverage = Coverage.of(
-            from: day ?? held ?? today, today: today,
-            Coverage.Facts(serverConfirmed: confirmed, syncedThrough: held, gaveUp: true))
+        let coverage: Coverage = confirmed ? .complete : .partial(from: held ?? today)
         return RangeRead(
             history: ChartHistory(
                 entries: rows, moods: moods ? moodDays(await allRecords(.moods)) : [],
                 weights: weights ? weightDays(await allRecords(.weighIns), units: units) : []),
-            coverage: day == nil && !confirmed ? .partial(from: held ?? today) : coverage)
+            coverage: coverage)
     }
 
     /// The range a Trends selection or a report reads: its days, the span before and the four weeks the comparison

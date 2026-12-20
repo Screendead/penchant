@@ -8,3 +8,20 @@ public enum PrintInk {
     /// A day with none, a rule, a caption.
     public static let faint = Color(white: 0.55)
 }
+
+struct Printed: ViewModifier {
+    let style: TypeStyle
+    let ink: Color
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content.font(look.font(style)).tracking(style.tracking).foregroundStyle(ink)
+    }
+}
+
+extension View {
+    /// `type` for a printed page: the style's face in a print ink, with no skin's glow.
+    public func printed(_ style: TypeStyle, _ ink: Color = PrintInk.ink) -> some View {
+        modifier(Printed(style: style, ink: ink))
+    }
+}

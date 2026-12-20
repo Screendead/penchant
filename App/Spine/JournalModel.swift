@@ -102,6 +102,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var olderEntries: Task<WholeRead<Entry>, Never>?
     /// False until the server has confirmed the live window's entries.
     private(set) var windowConfirmed = false
+    @ObservationIgnored private var olderUnconfirmed = false
     @ObservationIgnored private var wholeRecords: [StoreCollection: Task<[SealedRecord], Never>] = [:]
 
     /// The day line's usual-by-now reaches back 8 weeks to the same weekday, so the window holds 8 weeks and a day.
@@ -573,8 +574,8 @@ struct Flash: Equatable {
     /// window is read once per open, never listened to, and held in memory only; the window stays live.
     func allEntries() async -> [Entry] { await wholeEntries().rows }
 
-    /// `allEntries` and whether the server confirmed what lies before the window. An unconfirmed read is not kept,
-    /// so the next caller asks again.
+    /// `allEntries` and whether the server confirmed what lies before the window. A read the server did not
+    /// confirm is kept until the live window is confirmed (the phone is back online), then asked again.
     func wholeEntries() async -> WholeRead<Entry> {
         let task = olderEntries ?? {
             let to = days.start(of: windowStart)
@@ -584,10 +585,23 @@ struct Flash: Equatable {
             return read
         }()
         let older = await task.value
-        if !older.confirmed, olderEntries == task { olderEntries = nil }
+        if olderEntries == task { olderUnconfirmed = !older.confirmed }
         let live = entries
         let ids = Set(live.map(\.id))
         return WholeRead(rows: older.rows.filter { !ids.contains($0.id) } + live, confirmed: older.confirmed && windowConfirmed)
+    }
+
+    /// An entry by id wherever it lies: the live window's copy, else read from the store. For a page that opens
+    /// an entry older than the window.
+    func entry(byID id: String) async -> Entry? {
+        if let live = entry(id) { return live }
+        return try? await source.journal.entry(id: id)
+    }
+
+    /// A born-sealed record by id wherever it lies, as `entry(byID:)`.
+    func record(_ collection: StoreCollection, byID id: String) async -> SealedRecord? {
+        if let live = records[collection]?.first(where: { $0.id == id }) { return live }
+        return try? await source.journal.record(collection, id: id)
     }
 
     /// Whether `day` lies inside the live window.
@@ -664,6 +678,10 @@ struct Flash: Equatable {
                 guard let self, !Task.isCancelled else { return }
                 self.entries = snapshot.rows
                 self.pending = snapshot.pending
+                if !snapshot.fromCache, !self.windowConfirmed, self.olderUnconfirmed {
+                    self.olderEntries = nil
+                    self.olderUnconfirmed = false
+                }
                 self.windowConfirmed = !snapshot.fromCache
                 self.entriesLoaded = true
                 self.settle()
