@@ -901,4 +901,15 @@ describe('households: evening spans', () => {
     await assertFails(setDoc(spans(as('bob'), 'bob'), born()));
     await assertSucceeds(deleteDoc(spans(as('bob'), 'bob')));
   });
+
+  it("the member left behind clears a departed member's, so a dissolve can", async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(spans(as('bob'), 'bob'), born()));
+    await testEnv.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), 'households', HID), { members: ['alice'] }),
+    );
+    await assertFails(updateDoc(spans(as('alice'), 'bob'), { sealed: envelope, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(spans(as('carol'), 'bob')));
+    await assertSucceeds(deleteDoc(spans(as('alice'), 'bob')));
+  });
 });

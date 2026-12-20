@@ -969,15 +969,16 @@ service cloud.firestore {
       // A member's busy evenings (start and end only, 14:00 to midnight over
       // the next 14 days), shared while their household calendar switch is
       // on, born sealed with the file envelope (at most 16 KiB) and rewritten
-      // whole. Every member reads it; only its member writes or deletes it,
-      // and may delete it after leaving.
+      // whole. Every member reads it; only its member writes it. It is
+      // deleted as a summary is: by its member, after leaving too, or by a
+      // member once its member has left, so a dissolve clears it.
       match /eveningSpans/{uid} {
         function validSealedSpans(sealed) {
           return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
         }
 
         allow read: if inHousehold(hid);
-        allow delete: if signedIn() && request.auth.uid == uid;
+        allow delete: if deletesMemberDoc(hid, uid);
 
         allow create: if signedIn()
           && request.auth.uid == uid
