@@ -146,7 +146,7 @@ public struct CalendarDay: Hashable, Sendable {
 }
 
 /// The ladder step (15, 30, 60, 90, 120 or 180 minutes) the chosen apps passed that day; 0 for none.
-public struct ScreenStep: Hashable, Sendable {
+public struct ScreenLadderDay: Hashable, Sendable {
     public let day: DayKey
     public let minutes: Int
 
@@ -172,7 +172,7 @@ public struct InsightsInput: Sendable {
     public var weights: [WeightMoment]
     public var health: [HealthDay]?
     public var calendar: [CalendarDay]?
-    public var screen: [ScreenStep]?
+    public var screen: [ScreenLadderDay]?
     public var markers: [DateMarker]
     /// Days the coach changed the plan: recorded steps, held fixed.
     public var planChanges: [DayKey]
@@ -183,7 +183,7 @@ public struct InsightsInput: Sendable {
         today: DayKey, journal: JournalDays, cleanDays: [DayKey: Set<String>?] = [:], moods: [MoodMoment] = [],
         prompts: [PromptMoment] = [], urges: [UrgeMoment] = [], meals: [MealMoment] = [], sessions: [SessionMoment] = [],
         weights: [WeightMoment] = [], health: [HealthDay]? = nil, calendar: [CalendarDay]? = nil,
-        screen: [ScreenStep]? = nil, markers: [DateMarker] = [], planChanges: [DayKey] = [],
+        screen: [ScreenLadderDay]? = nil, markers: [DateMarker] = [], planChanges: [DayKey] = [],
         previous: InsightsReport? = nil
     ) {
         self.today = today

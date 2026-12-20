@@ -76,6 +76,10 @@ extension ThreadCoding {
         case .settingsAppLock: ("settingsAppLock", nil, nil)
         case .settingsLicences: ("settingsLicences", nil, nil)
         case .settingsDiagnostics: ("settingsDiagnostics", nil, nil)
+        case .patterns(let habitID): ("patterns", habitID, nil)
+        case .lookBack: ("lookBack", nil, nil)
+        case .year(let year): ("year", year.map(String.init), nil)
+        case .letter(let id): ("letter", id, nil)
         }
     }
 
@@ -128,6 +132,10 @@ extension ThreadCoding {
         case "settingsAppLock": return .settingsAppLock
         case "settingsLicences": return .settingsLicences
         case "settingsDiagnostics": return .settingsDiagnostics
+        case "patterns": return .patterns(habitID: id)
+        case "lookBack": return .lookBack
+        case "year": return .year(id.flatMap(Int.init))
+        case "letter": return id.map { .letter(id: $0) }
         default: return nil
         }
     }
@@ -183,6 +191,10 @@ extension ThreadCoding {
         case .export: ("export", nil, nil)
         // A stored block never reopens a security flow: the person goes there by the row.
         case .deleteAccount, .changeEmail, .debugBundle: nil
+        case .week(let week, _): ("week", nil, week)
+        case .markDate(let habitID): ("markDate", habitID, nil)
+        case .letterWrite: ("letterWrite", nil, nil)
+        case .connectCalendar: nil
         }
     }
 
@@ -215,6 +227,9 @@ extension ThreadCoding {
         case "foodEdit": return .foodEdit(id: id)
         case "foodAnswers": return .foodAnswers
         case "export": return .export
+        case "week": return day.map { .week($0) }
+        case "markDate": return .markDate(habitID: id)
+        case "letterWrite": return .letterWrite(nil)
         case "trainingSetup": return .trainingSetup
         case "startWeek": return .startWeek
         case "sessionPreview": return id.map { .sessionPreview(ref: $0) }

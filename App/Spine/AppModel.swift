@@ -52,6 +52,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private(set) var surfaces: SurfaceFeed?
     @ObservationIgnored private var midnights: Task<Void, Never>?
     let navigator = Navigator()
+    /// M6's kept report, marked dates and calls.
+    let patterns = PatternsModel()
     let services: Services
     /// Above the root from the first frame.
     let appLock: AppLockModel

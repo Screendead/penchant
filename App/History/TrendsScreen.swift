@@ -40,8 +40,10 @@ struct TrendsScreen: View {
                             }
                             LinkRow("Ranges and views") { navigator.open(.trendsViews) }
                         }
+                        LinkRow("Patterns") { navigator.open(.patterns(habitID: nil)) }
                         LinkRow("Journal") { navigator.open(.journal) }
                         LinkRow("Mood") { navigator.open(.moodHistory) }
+                        LinkRow("Look back") { navigator.open(.lookBack) }
                         if !journal.activeHabits.isEmpty {
                             LinkRow("Make a report") {
                                 navigator.start(.report(habitID: selection?.subject.kind == .habit ? selection?.subject.id : nil))

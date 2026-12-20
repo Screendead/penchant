@@ -90,6 +90,14 @@ enum Route: Hashable {
     case settingsLicences
     /// Settings › About › Diagnostics: what happened recently, Send a debug bundle.
     case settingsDiagnostics
+    /// History › Patterns: findings, what your journal shows, what changed and when. `habitID` keeps it to one habit.
+    case patterns(habitID: String?)
+    /// History › Look back: the year, letters, past weeks and marked dates.
+    case lookBack
+    /// The year's cards; nil is the year in season, else last year.
+    case year(Int?)
+    /// One saved letter.
+    case letter(id: String)
 }
 
 /// What a label read is for: where its values go when the flow ends.
@@ -193,6 +201,15 @@ enum FlowRoute: Hashable, Identifiable {
     case changeEmail
     /// Send a debug bundle: State only, or Full behind its warning; then the share sheet.
     case debugBundle
+    /// The weekly card for the week starting `week`: the week, training, last week's guess, this week's guess, done.
+    /// Call it's Need opens it at `.guess`.
+    case week(DayKey, at: WeekFlow.Step = .week)
+    /// A day and a name; `habitID` when marked from a habit's page.
+    case markDate(habitID: String?)
+    /// The letter's confirm: the period, what would be sent, Send and write. Nil takes the season's usual period.
+    case letterWrite(LetterSpan?)
+    /// "Connect your calendar", then the system's sheet.
+    case connectCalendar
 
     var id: Self { self }
 }

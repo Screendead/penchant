@@ -19,7 +19,7 @@ enum AppGuide {
     static var routes: [Route] {
         [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
             .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout] + SwitchGuide.routes + HistoryGuide.routes
-            + MealPlanGuide.routes + AccountGuide.routes
+            + MealPlanGuide.routes + AccountGuide.routes + PatternsGuide.routes
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
@@ -27,7 +27,7 @@ enum AppGuide {
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
             .label(.log(day: today)), .backup, .restore, .consent, .tagTidy] + SwitchGuide.flows(today: today)
-            + HistoryGuide.flows + MealPlanGuide.flows(today: today) + AccountGuide.flows
+            + HistoryGuide.flows + MealPlanGuide.flows(today: today) + AccountGuide.flows + PatternsGuide.flows(today: today)
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
@@ -42,6 +42,7 @@ enum AppGuide {
             .children, .child:
             MealPlanGuide.entry(route)
         case .settingsAppLock, .settingsLicences, .settingsDiagnostics: AccountGuide.entry(route)
+        case .patterns, .lookBack, .year, .letter: PatternsGuide.entry(route)
         case .habit:
             // A habit's page needs a habit; the guide points at Today, where each one opens.
             GuideEntry(
@@ -101,6 +102,7 @@ enum AppGuide {
             .childEdit, .ladderStep:
             MealPlanGuide.entry(flow)
         case .export, .deleteAccount, .changeEmail, .debugBundle: AccountGuide.entry(flow)
+        case .week, .markDate, .letterWrite, .connectCalendar: PatternsGuide.entry(flow)
         case .log:
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
@@ -206,6 +208,8 @@ enum AppGuide {
         "food.shopping": "Shopping list", "log.shop": "Log a shop", "food.settings": "Food settings",
         "food.dinners": "Who cooks and when", "children": "Children", "household": "Household",
         "household.share": "What you share", "household.start": "Start a household",
+        "history.patterns": "Patterns", "history.lookBack": "Look back", "history.markDate": "Mark a date",
+        "week": "Your week", "letter.write": "A letter",
     ]
 
     /// Catalogue route ids with no guide entry; the coverage test expects none.
@@ -322,6 +326,10 @@ enum AppGuide {
         case .settingsAppLock: "settings.appLock"
         case .settingsLicences: "settings.licences"
         case .settingsDiagnostics: "settings.diagnostics"
+        case .patterns: "history.patterns"
+        case .lookBack: "history.lookBack"
+        case .year: "history.year"
+        case .letter: "history.letter"
         }
     }
 
@@ -341,6 +349,10 @@ enum AppGuide {
         case .householdStart: "household.start"
         case .householdJoin: "household.join"
         case .export: "export"
+        case .week: "week"
+        case .letterWrite: "letter.write"
+        case .markDate: "history.markDate"
+        case .connectCalendar: nil
         case .deleteAccount, .changeEmail, .debugBundle: nil
         case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
@@ -356,7 +368,7 @@ enum AppGuide {
     static func target(named name: String, today: DayKey) -> BlockTarget? {
         let candidates: [BlockTarget] =
             [.place(.today), .place(.coach), .place(.history), .place(.training), .place(.food), .flow(.log(day: today)),
-                .flow(.consent), .flow(.tagTidy)] + (SwitchGuide.flows(today: today) + HistoryGuide.flows + MealPlanGuide.flows(today: today) + AccountGuide.flows).map { .flow($0) }
+                .flow(.consent), .flow(.tagTidy)] + (SwitchGuide.flows(today: today) + HistoryGuide.flows + MealPlanGuide.flows(today: today) + AccountGuide.flows + PatternsGuide.flows(today: today)).map { .flow($0) }
             + (routes + SwitchGuide.dayRoutes(today: today)).filter { if case .habit = $0 { false } else { true } }
                 .map { .route($0) }
         return candidates.first { wireRoute($0) == name }
