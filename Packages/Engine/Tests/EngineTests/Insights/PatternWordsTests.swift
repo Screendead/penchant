@@ -39,13 +39,16 @@ private func link(_ source: LinkNode, _ target: LinkNode, lag: LagWindow?, effec
 
 @Test func theKeptReportReadsBackWholeAndAnotherFormatReadsAsAbsent() throws {
     let shown = link(.habit("wine"), .sleepAmount, lag: .previousDay, effect: -25)
+    let scored = Link(
+        source: .screenTime, target: .moodEnergy, lag: .sameDay, directed: true, effect: -0.4, interval: -0.7...(-0.1),
+        falseSignRate: 0.03, grade: .consistent, failed: [], rows: 190, heldFixed: .everyNode, score: -3.9)
     let near = link(.load, .habit("wine"), lag: nil, effect: 0.3, failed: [.days])
     let report = InsightsReport(
-        asOf: insightsToday, patterns: [Pattern(id: "a", link: shown, isNew: true)],
+        asOf: insightsToday, patterns: [Pattern(id: "a", link: shown, isNew: true), Pattern(id: "b", link: scored, isNew: false)],
         notClear: ["wine": NotClear(habitID: "wine", link: near, needs: 9, wants: .calendar)],
         descriptions: InsightsEngine.report(InsightsInput(today: insightsToday, journal: insightsJournal())).descriptions,
         changes: [Chapter(start: insightsToday.adding(days: -60), end: insightsToday, startRange: insightsToday.adding(days: -64)...insightsToday.adding(days: -58),
-                          levels: [.init(series: "wine", value: 1.4)])],
+                          levels: [.init(series: "wine", value: 1.4)], sure: false)],
         unavailable: [Unavailable(node: .sleepAmount, source: .health, reason: .notConnected)], modelDays: 120)
     let data = try #require(KeptReport.encode(report))
     #expect(KeptReport.decode(data) == report)

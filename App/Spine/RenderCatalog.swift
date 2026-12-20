@@ -59,7 +59,9 @@ enum RenderCatalog {
             MealPlanRenders.cases + KitchenRenders.cases + MealWeekRenders.cases + DinnersRenders.cases + ShoppingRenders.cases
             + HouseholdRenders.cases + ChildrenRenders.cases + BodyRenders.cases
         let m9 = AccountRenders.cases + EraseRenders.cases + ExportRenders.cases + AppLockRenders.cases + AboutRenders.cases
-        let m6 = PatternsRenders.cases + LookBackRenders.cases + WeekRenders.cases + LetterRenders.cases + CalendarRenders.cases
+        let m6 =
+            PatternsRenders.cases + ChaptersRenders.cases + LookBackRenders.cases + WeekRenders.cases + CallItRenders.cases
+            + LetterRenders.cases + CalendarRenders.cases
         return m1 + m2 + m4 + m3 + switchBuild + m5 + m7b + m9 + m6
     }
 

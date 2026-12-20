@@ -59,7 +59,7 @@ public struct Unavailable: Hashable, Sendable {
 
 public struct InsightsReport: Hashable, Sendable {
     /// Rises on any change to these types; a kept report of another format reads as absent.
-    public static let currentFormat = 1
+    public static let currentFormat = 2
 
     public let asOf: DayKey
     public let format: Int
@@ -249,7 +249,7 @@ public enum KeptReport {
             "sleepAmount": .sleepAmount, "sleepTiming": .sleepTiming, "recovery": .recovery, "movement": .movement,
             "training": .training, "eatingEnergy": .eatingEnergy, "eatingTiming": .eatingTiming, "caffeine": .caffeine,
             "alcohol": .alcohol, "moodPleasantness": .moodPleasantness, "moodEnergy": .moodEnergy,
-            "weightTrend": .weightTrend, "load": .load, "urge": .urge,
+            "weightTrend": .weightTrend, "load": .load, "urge": .urge, "screenTime": .screenTime,
         ]
 
         static func text(_ node: LinkNode) -> String {
@@ -283,6 +283,7 @@ public enum KeptReport {
         let heldFixed: String
         let drawnMoods: Int
         let selfLoggedMoods: Int
+        let score: Double
 
         init(_ l: Link) {
             source = KeptNode.text(l.source)
@@ -299,6 +300,7 @@ public enum KeptReport {
             heldFixed = l.heldFixed.rawValue
             drawnMoods = l.drawnMoods
             selfLoggedMoods = l.selfLoggedMoods
+            score = l.score
         }
 
         var value: Link? {
@@ -312,7 +314,7 @@ public enum KeptReport {
             return Link(
                 source: s, target: t, lag: window, directed: directed, effect: effect, interval: low...high,
                 falseSignRate: falseSignRate, grade: graded, failed: checks, rows: rows, heldFixed: held,
-                drawnMoods: drawnMoods, selfLoggedMoods: selfLoggedMoods)
+                drawnMoods: drawnMoods, selfLoggedMoods: selfLoggedMoods, score: score)
         }
     }
 
@@ -384,6 +386,7 @@ public enum KeptReport {
         let to: String?
         let series: [String]
         let values: [Double]
+        let sure: Bool
 
         init(_ c: Chapter) {
             start = c.start.text
@@ -392,6 +395,7 @@ public enum KeptReport {
             to = c.startRange?.upperBound.text
             series = c.levels.map(\.series)
             values = c.levels.map(\.value)
+            sure = c.sure
         }
 
         var value: Chapter? {
@@ -402,7 +406,7 @@ public enum KeptReport {
                 range = a...b
             }
             let levels = zip(series, values).map { Chapter.Level(series: $0, value: $1) }
-            return Chapter(start: s, end: e, startRange: range, levels: levels)
+            return Chapter(start: s, end: e, startRange: range, levels: levels, sure: sure)
         }
     }
 
