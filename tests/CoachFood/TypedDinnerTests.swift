@@ -67,7 +67,10 @@ import XCTest
         XCTAssertTrue(done)
         XCTAssertEqual(transport.requests.first?.trigger, .planDay)
         XCTAssertTrue(journal.typedDinners.all.isEmpty)
-        let dinner = try XCTUnwrap(journal.mealPlan(weekOf: day).flatMap { MealWeekWords.dinner(on: day, in: $0.value) })
+        // The model hears the plan through its food shelves listener, after the write returns.
+        func planned() -> PlannedMeal? { journal.mealPlan(weekOf: day).flatMap { MealWeekWords.dinner(on: day, in: $0.value) } }
+        for _ in 0..<100 where planned() == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        let dinner = try XCTUnwrap(planned())
         XCTAssertEqual(dinner.name, "Chilli")
         XCTAssertEqual(dinner.ingredients.count, 3)
         XCTAssertEqual(dinner.steps.count, 3)
