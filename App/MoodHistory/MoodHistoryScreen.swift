@@ -21,6 +21,7 @@ struct MoodHistoryScreen: View {
     /// The map's span; the last `fullDays` of it filled.
     static let mapDays = 30
     static let fullDays = 7
+    static let stepWords = ["very unpleasant", "unpleasant", "mixed", "pleasant", "very pleasant"]
 
     var body: some View {
         let records = allRecords
@@ -135,7 +136,7 @@ struct MoodHistoryScreen: View {
                 Text("Unpleasant").type(TypeScale.label, .muted)
                 ForEach(0..<5, id: \.self) { step in
                     RoundedRectangle(cornerRadius: look.corner(4))
-                        .fill(MoodHues.scale(step, in: p).fill.color)
+                        .fill(p.mood.scale(step).fill.color)
                         .frame(width: 18, height: 10)
                 }
                 Text("Pleasant").type(TypeScale.label, .muted)
@@ -147,7 +148,7 @@ struct MoodHistoryScreen: View {
 
     private func cell(_ day: MoodCalendarDay, today: DayKey) -> some View {
         let p = look.palette
-        let hue = day.pleasantness.map { MoodHues.scale(MoodHues.step($0), in: p) }
+        let hue = day.pleasantness.map { p.mood.scale(MoodPalette.step($0)) }
         let shape = RoundedRectangle(cornerRadius: look.corner(10))
         return Text("\(day.day.day)")
             .type(TypeScale.body, hue == nil ? .muted : .text)
@@ -163,7 +164,7 @@ struct MoodHistoryScreen: View {
     private func cellWords(_ day: MoodCalendarDay) -> String {
         let date = journal.dayWords(day.day)
         guard let mean = day.pleasantness else { return "\(date), no moods" }
-        return "\(date), \(day.logs == 1 ? "1 mood" : "\(day.logs) moods"), \(MoodHues.stepWords[MoodHues.step(mean)])"
+        return "\(date), \(day.logs == 1 ? "1 mood" : "\(day.logs) moods"), \(Self.stepWords[MoodPalette.step(mean)])"
     }
 
     private func monthWords(_ day: DayKey) -> String {
@@ -245,7 +246,7 @@ struct MoodMap: View {
                     p.line.color.frame(height: 1).frame(maxHeight: .infinity)
                     ForEach(points) { point in
                         let on = point.id == named
-                        let hue = MoodHues.family(point.family, in: p)
+                        let hue = p.mood.family(point.family)
                         let size = on ? Self.dot * 1.6 : Self.dot
                         Group {
                             if on || isRecent(point) {
@@ -277,7 +278,7 @@ struct MoodMap: View {
             .accessibilityHidden(true)
             if let point = points.first(where: { $0.id == named }) {
                 HStack(spacing: Space.xs) {
-                    Circle().fill(MoodHues.family(point.family, in: p).fill.color).frame(width: 10, height: 10)
+                    Circle().fill(p.mood.family(point.family).fill.color).frame(width: 10, height: 10)
                     Text(point.name.prefix(1).uppercased() + point.name.dropFirst()).type(TypeScale.rowTitle)
                     Text("\(journal.dayWords(point.day)), \(journal.timeWords(point.at))").type(TypeScale.body, .muted)
                 }
@@ -295,7 +296,7 @@ struct MoodMap: View {
         return WordFlow(spacing: Space.s) {
             ForEach(families) { family in
                 HStack(spacing: Space.xxs) {
-                    Circle().fill(MoodHues.family(family.id, in: look.palette).fill.color).frame(width: 10, height: 10)
+                    Circle().fill(look.palette.mood.family(family.id).fill.color).frame(width: 10, height: 10)
                     Text(family.label).type(TypeScale.bodyS, .muted)
                 }
                 .padding(.trailing, Space.xs)
