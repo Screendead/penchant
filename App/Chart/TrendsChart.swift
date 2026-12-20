@@ -326,7 +326,8 @@ struct ChartMarks: View {
                 }
                 return Mark(
                     id: "\(i)-\(x)", series: i, x: x, value: fit(s.values[x], from: i),
-                    average: s.average.isEmpty ? nil : fit(s.average[x], from: i))
+                    // The trailing average would count the days the phone does not hold as zeros.
+                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i))
             }
         }
     }

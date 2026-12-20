@@ -398,7 +398,7 @@ struct HistoryDayScreen: View {
                 .padding(.top, Space.xl)
             }
         }
-        .task(id: day) {
+        .task(id: [day.text, String(journal.wholeRevision)]) {
             let read = await journal.rangeRead(from: day)
             let model = journal.days
             entries = read.history.entries

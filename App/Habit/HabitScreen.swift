@@ -76,7 +76,7 @@ struct HabitScreen: View {
         .padding(.top, Space.xxxl)
 
         let lines = [
-            coverage.isComplete ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
+            coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
         ].compactMap { $0 }
