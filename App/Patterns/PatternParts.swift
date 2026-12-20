@@ -15,7 +15,7 @@ import Store
         // The pages load these on open; a turn may come first.
         await model.loadRecords()
         if model.letters.isEmpty { model.loadLetters(journal) }
-        let report = model.report ?? journal.deviceFile("insights-report")?.read().flatMap(KeptReport.decode)
+        let report = model.report ?? journal.deviceFile(.insightsReport)?.read().flatMap(KeptReport.decode)
         let names = PatternsModel.names(journal)
         let built: [(String, AttachedPart?)] = [
             ("markers", markers(model.markers)),
