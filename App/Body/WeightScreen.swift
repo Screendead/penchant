@@ -176,33 +176,38 @@ private struct WeightChart: View {
             }
             .chartYScale(domain: lo...hi)
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                     AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
                     AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(chart.axisInk)
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
                     AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
                     AxisValueLabel().foregroundStyle(chart.axisInk)
                 }
             }
             .frame(height: 220)
-            HStack(spacing: Space.l) {
-                key(Capsule().fill(chart.line).frame(width: 16, height: 3), "Trend")
-                key(Circle().fill(look.palette.text.color).frame(width: 8, height: 8), "Weigh-in")
-                if shown.contains(where: \.health) {
-                    key(Circle().strokeBorder(look.palette.text.color, lineWidth: 1.5).frame(width: 8, height: 8), "From Health")
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.l) { keys(chart, shown) }
+                VStack(alignment: .leading, spacing: Space.xs) { keys(chart, shown) }
             }
             .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func keys(_ chart: ChartLook, _ shown: [Shown]) -> some View {
+        key(Capsule().fill(chart.line).frame(width: 16, height: 3), "Trend")
+        key(Circle().fill(look.palette.text.color).frame(width: 8, height: 8), "Weigh-in")
+        if shown.contains(where: \.health) {
+            key(Circle().strokeBorder(look.palette.text.color, lineWidth: 1.5).frame(width: 8, height: 8), "From Health")
         }
     }
 
     private func key(_ mark: some View, _ words: String) -> some View {
         HStack(spacing: Space.xs) {
             mark
-            Text(words).type(TypeScale.bodyS, .muted)
+            Text(words).type(TypeScale.bodyS, .muted).fixedSize()
         }
     }
 }
@@ -229,6 +234,11 @@ enum BodyWords {
     /// A clock time rounded to 5 minutes, as master's page shows the usual window.
     static func clock(_ minute: Double) -> String { clock(Int((minute / 5).rounded()) * 5) }
 
+    /// "an 11 h 35", "a 12 h": eight, eleven and eighteen are said with a vowel.
+    static func article(_ words: String) -> String {
+        words.wholeMatch(of: /(8|11|18)\D.*/) != nil ? "An" : "A"
+    }
+
     /// "12 h 35", "1 h", "50 min", rounded to 5; no-break spaces so it never wraps inside itself.
     static func span(_ minutes: Double) -> String {
         let m = Int((abs(minutes) / 5).rounded()) * 5
@@ -252,7 +262,7 @@ struct WhenYouEatScreen: View {
                 Text("Usually").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xl)
                 Text("\(BodyWords.clock(usual.first)) to \(BodyWords.clock(usual.last))").type(TypeScale.displayL)
                     .padding(.top, Space.xs)
-                Text("A \(BodyWords.span(usual.window)) window").type(TypeScale.bodyL, .muted).padding(.top, Space.xxs)
+                Text("\(BodyWords.article(BodyWords.span(usual.window))) \(BodyWords.span(usual.window)) window").type(TypeScale.bodyL, .muted).padding(.top, Space.xxs)
                 Text(lateWords(clock)).type(TypeScale.bodyL).padding(.top, Space.xl)
                 if let shift = clock.weekendShift, abs(shift) >= 5 {
                     Text("Weekends run \(BodyWords.span(Double(shift))) \(shift > 0 ? "later" : "earlier") than weekdays")
@@ -260,7 +270,7 @@ struct WhenYouEatScreen: View {
                 }
             } else {
                 let counted = clock.days.filter { $0.counted && $0.day != journal.today }.count
-                Text("Log two meals or more on \(EatingClock.minDays) days to see it. \(counted) so far.")
+                Text("Log two meals or more on \(EatingClock.minDays) days to see it. \(counted)\u{00a0}so\u{00a0}far.")
                     .type(TypeScale.bodyL, .muted).padding(.top, Space.l)
             }
             if !clock.days.isEmpty {
@@ -278,94 +288,95 @@ struct WhenYouEatScreen: View {
 }
 
 /// One row a day for the last four weeks, newest first, each a bar from first to last meal on an axis from 05:00
-/// to 05:00 with a mark per meal; the usual window behind them all, weekends shaded.
+/// to 05:00 with a mark per meal; the usual window behind them all, weekends shaded. A grid keeps the dates in one
+/// column at any text size.
 private struct EatingDays: View {
     let clock: EatingClock
     let today: DayKey
     let words: (DayKey) -> String
     @Environment(\.look) private var look
 
-    private static let rowHeight: CGFloat = 22
+    private static let rowHeight: CGFloat = 24
     private static let axis = Double(EatingClock.dayStartsAt)...Double(EatingClock.dayStartsAt + 1440)
-
-    private struct Row: Identifiable {
-        let id: String
-        let label: String
-        let day: EatingClock.Day
-    }
-
-    private var rows: [Row] {
-        clock.days.prefix(EatingClock.usualDays).map { d in
-            Row(id: d.day.text, label: d.day == today ? "Today" : words(d.day), day: d)
-        }
-    }
+    private static let hours: [Double] = [360, 720, 1080, 1440]
 
     private func onAxis(_ minute: Double) -> Double { minute < Double(EatingClock.dayStartsAt) ? minute + 1440 : minute }
 
-    private func spoken(_ row: Row) -> String {
-        switch row.day.minutes.count {
-        case 0: "\(row.label), no meals logged"
-        case 1: "\(row.label), one meal, at \(BodyWords.clock(row.day.first))"
-        default: "\(row.label), \(row.day.minutes.count) meals, \(BodyWords.clock(row.day.first)) to \(BodyWords.clock(row.day.last))"
+    private func label(_ day: DayKey) -> String { day == today ? "Today" : words(day) }
+
+    private func spoken(_ d: EatingClock.Day) -> String {
+        switch d.minutes.count {
+        case 0: "\(label(d.day)), no meals logged"
+        case 1: "\(label(d.day)), one meal, at \(BodyWords.clock(d.first))"
+        default: "\(label(d.day)), \(d.minutes.count) meals, \(BodyWords.clock(d.first)) to \(BodyWords.clock(d.last))"
         }
     }
 
     var body: some View {
         let chart = look.chartLook
-        let rows = rows
+        Grid(alignment: .leading, horizontalSpacing: Space.s, verticalSpacing: 0) {
+            GridRow {
+                Color.clear.frame(width: 1, height: 1)
+                hourLabels(chart)
+            }
+            ForEach(clock.days.prefix(EatingClock.usualDays), id: \.day) { d in
+                GridRow {
+                    Text(label(d.day)).type(chart.axis).foregroundStyle(chart.axisInk).lineLimit(1).fixedSize()
+                    row(d, chart)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken(d))
+            }
+        }
+    }
+
+    private func hourLabels(_ chart: ChartLook) -> some View {
+        Text("00").type(chart.axis).hidden().frame(maxWidth: .infinity)
+            .overlay {
+                GeometryReader { geo in
+                    ForEach(Self.hours, id: \.self) { h in
+                        Text(String(format: "%02d", (Int(h) / 60) % 24)).type(chart.axis).foregroundStyle(chart.axisInk)
+                            .fixedSize()
+                            .position(
+                                x: (h - Self.axis.lowerBound) / 1440 * geo.size.width, y: geo.size.height / 2)
+                    }
+                }
+            }
+            .padding(.bottom, Space.xxs)
+            .accessibilityHidden(true)
+    }
+
+    private func row(_ d: EatingClock.Day, _ chart: ChartLook) -> some View {
         Chart {
             if let usual = clock.usual {
                 RectangleMark(xStart: .value("From", onAxis(usual.first)), xEnd: .value("To", onAxis(usual.last)))
-                    .foregroundStyle(chart.line.opacity(0.14))
-                    .accessibilityHidden(true)
+                    .foregroundStyle(chart.line.opacity(0.07))
             }
-            ForEach(rows) { row in
-                if row.day.weekend {
-                    RectangleMark(xStart: .value("From", Self.axis.lowerBound), xEnd: .value("To", Self.axis.upperBound),
-                                  y: .value("Day", row.label))
-                        .foregroundStyle(look.palette.text.color.opacity(0.05))
-                        .accessibilityHidden(true)
-                }
-                if row.day.counted {
-                    RuleMark(xStart: .value("First", Double(row.day.first)), xEnd: .value("Last", Double(row.day.last)),
-                             y: .value("Day", row.label))
-                        .foregroundStyle(look.palette.text.color.opacity(0.38))
-                        .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .accessibilityLabel(spoken(row))
-                }
-                ForEach(Array(row.day.minutes.enumerated()), id: \.offset) { _, minute in
-                    PointMark(x: .value("Meal", Double(minute)), y: .value("Day", row.label))
-                        .symbol {
-                            Capsule().fill(look.palette.text.color)
-                                .frame(width: row.day.counted ? 2 : 5, height: row.day.counted ? 10 : 5)
-                        }
-                        .accessibilityHidden(row.day.counted)
-                        .accessibilityLabel(spoken(row))
-                }
+            if d.weekend {
+                RectangleMark(xStart: .value("From", Self.axis.lowerBound), xEnd: .value("To", Self.axis.upperBound))
+                    .foregroundStyle(look.palette.text.color.opacity(0.05))
+            }
+            ForEach(Self.hours, id: \.self) { h in
+                RuleMark(x: .value("Hour", h)).foregroundStyle(chart.grid).lineStyle(chart.gridStroke)
+            }
+            if d.counted {
+                RuleMark(xStart: .value("First", Double(d.first)), xEnd: .value("Last", Double(d.last)), y: .value("Row", 0.5))
+                    .foregroundStyle(look.palette.text.color.opacity(0.38))
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+            }
+            ForEach(Array(d.minutes.enumerated()), id: \.offset) { _, minute in
+                PointMark(x: .value("Meal", Double(minute)), y: .value("Row", 0.5))
+                    .symbol {
+                        Capsule().fill(look.palette.text.color)
+                            .frame(width: d.counted ? 2 : 5, height: d.counted ? 10 : 5)
+                    }
             }
         }
         .chartXScale(domain: Self.axis)
-        .chartYScale(domain: rows.map(\.label))
-        .chartXAxis {
-            AxisMarks(position: .top, values: [360.0, 720, 1080, 1440]) { value in
-                AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
-                AxisValueLabel {
-                    if let m = value.as(Double.self) {
-                        Text(String(format: "%02d", (Int(m) / 60) % 24)).foregroundStyle(chart.axisInk).type(chart.axis)
-                    }
-                }
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisValueLabel {
-                    if let label = value.as(String.self) {
-                        Text(label).foregroundStyle(chart.axisInk).type(chart.axis).lineLimit(1).fixedSize()
-                    }
-                }
-            }
-        }
-        .frame(height: CGFloat(rows.count) * Self.rowHeight + 30)
+        .chartYScale(domain: 0...1)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .frame(height: Self.rowHeight)
     }
 }
 
