@@ -245,7 +245,7 @@ private struct DinnerDayRow: View {
     private var otherCook: String? {
         guard !day.conflicts.isEmpty, let cook = day.cook else { return nil }
         let out = DinnerWords.outMembers(day)
-        return journal.tableMembers.first { $0 != cook && !out.contains($0) && day.eating.contains { e in e.eater.id == $0 } }
+        return journal.tableMembers.first { m in m != cook && !out.contains(m) && day.eating.contains { $0.eater.id == m } }
     }
 }
 
