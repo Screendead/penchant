@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -7,11 +8,13 @@ import SwiftUI
 struct HouseholdScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    /// For renders: a standing the seed cannot reach.
+    var standing: HouseholdWords.Standing?
 
     var body: some View {
         Page("Food settings", back: { navigator.back() }) {
             Text("Household").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-            switch HouseholdWords.standing(journal) {
+            switch standing ?? HouseholdWords.standing(journal) {
             case .none:
                 VStack(spacing: Space.s) {
                     PrimaryButton("Start a household") { navigator.start(.householdStart) }
@@ -19,13 +22,15 @@ struct HouseholdScreen: View {
                 }
                 .padding(.top, Space.xxl)
             case .locked:
-                Text("This phone can't open the household's key.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
-                LinkRow("Leave household", ink: .danger) { navigator.start(.householdLeave) }.padding(.top, Space.xxl)
+                Text("This phone can't open the household.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
+                VStack(alignment: .leading, spacing: 0) {
+                    LinkRow("Pair again with a code") { navigator.start(.householdJoin) }
+                    LinkRow("Leave household", ink: .danger) { navigator.start(.householdLeave) }
+                }
+                .padding(.top, Space.xxl)
             case .open(let members):
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(members, id: \.self) { id in
-                        LinkRow(journal.memberName(id), chevron: false) {}
-                    }
+                    ForEach(members, id: \.self) { id in LinkRow(journal.memberName(id), chevron: false) {} }
                 }
                 .padding(.top, Space.xl)
                 VStack(alignment: .leading, spacing: 0) {
@@ -58,71 +63,77 @@ enum HouseholdWords {
         }
     }
 
-    /// The four switches, in the order "What you share" lists them.
-    static let shares = ["Diet and allergies", "Nutrition targets", "Cooking", "Calendar: evening busy times"]
+    /// The four switches, in the order "What you share" lists them; nil is the fourth, evening busy times.
+    static let shares: [(HouseholdShare?, String)] = [
+        (.diet, "Diet and allergies"), (.targets, "Nutrition targets"), (.cooking, "Cooking"), (nil, "Calendar: evening busy times"),
+    ]
+
+    /// What the switches show: off until turned on, so nothing agreed to under older words shows as on.
+    @MainActor static func chosen(_ journal: JournalModel) -> Chosen {
+        let s = journal.householdSharing
+        return Chosen(shares: s.seen >= HouseholdSummary.shareWords ? Set(s.shares) : [], evenings: s.evenings)
+    }
+
+    struct Chosen: Equatable {
+        var shares: Set<HouseholdShare>
+        var evenings: Bool
+
+        func on(_ share: HouseholdShare?) -> Bool { share.map(shares.contains) ?? evenings }
+
+        mutating func flip(_ share: HouseholdShare?) {
+            guard let share else { return evenings.toggle() }
+            if shares.contains(share) { shares.remove(share) } else { shares.insert(share) }
+        }
+
+        var input: HouseholdSetShares.Input {
+            HouseholdSetShares.Input(shares: HouseholdShare.allCases.filter(shares.contains), evenings: evenings)
+        }
+    }
+
+    static func refusal(_ error: any Error) -> String {
+        switch error as? HouseholdRefusal ?? .failed {
+        case .alreadyInHousehold: "You're already in a household."
+        case .inviteGone: "That code has been used or cancelled. Ask for a new one."
+        case .inviteExpired: "That code has run out. Ask for a new one."
+        case .wrongCode: "That code doesn't match. Check it and try again."
+        case .keyMismatch: "That household has changed since the code was made. Ask for a new one."
+        case .refused: "The household is full, or the code was used just now."
+        case .offline: "You're offline. Try again when you're back online."
+        case .failed: "That didn't work. Try again."
+        }
+    }
 }
 
-/// Household › What you share: the four switches, each off until the person turns it on.
+/// The four switches as rows, each off until turned on.
+struct HouseholdShareRows: View {
+    @Binding var chosen: HouseholdWords.Chosen
+    var changed: (HouseholdWords.Chosen) -> Void = { _ in }
+
+    var body: some View {
+        VStack(spacing: ChoiceRow.gap) {
+            ForEach(HouseholdWords.shares, id: \.1) { share, name in
+                ChoiceRow(name, selected: chosen.on(share)) {
+                    chosen.flip(share)
+                    changed(chosen)
+                }
+            }
+        }
+    }
+}
+
+/// Household › What you share: the four switches, saved as each is turned.
 struct HouseholdShareScreen: View {
+    @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @State private var on: Set<String> = []
+    @State private var chosen: HouseholdWords.Chosen?
 
     var body: some View {
         Page("Household", back: { navigator.back() }) {
             Text("What you share").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-            VStack(spacing: ChoiceRow.gap) {
-                ForEach(HouseholdWords.shares, id: \.self) { name in
-                    ChoiceRow(name, selected: on.contains(name)) {
-                        if on.contains(name) { on.remove(name) } else { on.insert(name) }
-                    }
-                }
+            HouseholdShareRows(chosen: Binding(get: { chosen ?? HouseholdWords.chosen(journal) }, set: { chosen = $0 })) { now in
+                Task { _ = await journal.run(HouseholdSetShares.self, now.input) }
             }
             .padding(.top, Space.xl)
-        }
-    }
-}
-
-/// Start or invite: what you share, then the code as a QR and as text.
-struct HouseholdStartFlow: View {
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        FlowPage(
-            "What you share", page: 0, of: 2, leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Show the code", enabled: false) {}
-        ) {
-            VStack(spacing: ChoiceRow.gap) {
-                ForEach(HouseholdWords.shares, id: \.self) { ChoiceRow($0, selected: false) {} }
-            }
-        }
-    }
-}
-
-/// Join: scan the other phone's code, or type it.
-struct HouseholdJoinFlow: View {
-    @Environment(Navigator.self) private var navigator
-    @State private var code = ""
-
-    var body: some View {
-        FlowPage(
-            "Type the code", leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Join", enabled: HouseholdInvite.parse(code) != nil) {}, secondary: FlowAction("Scan it instead") {}
-        ) {
-            KitField("ABCD-EFGH-…", text: $code, kind: .code)
-        }
-    }
-}
-
-/// Leave: keep a copy of the kitchen and the plan, or not; then leave. Works with the household's key locked.
-struct HouseholdLeaveFlow: View {
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        FlowPage("Keep a copy of the kitchen and the plan?", leave: FlowAction("Close") { navigator.endFlow() }) {
-            VStack(spacing: ChoiceRow.gap) {
-                ChoiceRow("Copy them, then leave") {}
-                ChoiceRow("Leave without a copy") {}
-            }
         }
     }
 }
