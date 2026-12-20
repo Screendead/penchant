@@ -33,6 +33,8 @@ TZ=Europe/London flutter test test/known_answers_kitchen_take_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 TZ=Europe/London flutter test test/known_answers_shopping_test.dart \
   --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
+TZ=Europe/London flutter test test/known_answers_household_test.dart \
+  --dart-define=KNOWN_ANSWERS_DIR=$PWD/fixtures/known-answers
 ```
 
 Without the define all four are skipped, so the normal suite writes nothing. The day vectors need the zone above,
