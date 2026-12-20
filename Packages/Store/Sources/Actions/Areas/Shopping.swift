@@ -394,10 +394,14 @@ public enum ShoppingUntick: Action {
         let added = had["added"]?.number
         let unit = had["unit"]?.string
         if shelves.home.shared {
-            if let item {
+            // An item the tick made may exist only as a change still waiting, as master's kitchenWithPending reads it.
+            let waiting = ticks["pending"]?.array?.compactMap(\.object).last { $0["item"]?.string == itemID && $0["take"] == .bool(false) }
+            let named = item.map { ($0.name, $0.place.rawValue) }
+                ?? waiting.flatMap { w in w["name"]?.string.flatMap { n in w["place"]?.string.map { (n, $0) } } }
+            if let (itemName, place) = named {
                 var change = JSONObject([
                     "id": .string(ShoppingRules.pendingID()), "item": .string(itemID), "take": .bool(true),
-                    "name": .string(item.name), "place": .string(item.place.rawValue),
+                    "name": .string(itemName), "place": .string(place),
                 ])
                 if let added, let unit {
                     change["added"] = .double(added)

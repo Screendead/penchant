@@ -246,6 +246,15 @@ struct ShopFlow: View {
     private var currency: String { shop?.entry.currency ?? journal.locale.currency?.identifier ?? "GBP" }
 
     var body: some View {
+        if journal.shelfHome.shared {
+            // A household's shelves keep no shops until the spine routes them to the person's own collection.
+            FlowPage("Shops can't be saved while you share a kitchen yet", leave: FlowAction("Close") { navigator.endFlow() })
+        } else {
+            flow
+        }
+    }
+
+    private var flow: some View {
         ZStack {
             switch step {
             case .total: totalPage.transition(look.transition(.move(edge: .leading)))

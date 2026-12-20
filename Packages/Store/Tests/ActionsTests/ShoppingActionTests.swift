@@ -7,6 +7,50 @@ import Testing
 // The tick's write side against vector 36's `tickInto` cases, and what each shopping and spend action leaves on the
 // shelves: alone, in a household, and with keys this build does not know.
 
+private let tickCases: [JSONObject] = {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("fixtures/known-answers/36-shopping.json")
+    let cases = (try? Data(contentsOf: url)).flatMap { try? JSON.decode($0) }?.object?["cases"]?.array ?? []
+    return cases.compactMap(\.object)
+}()
+
+@Test func tickIntoMatchesTheFrozenApp() throws {
+    let kitchen = try #require(tickCases.first { $0["part"]?.string == "list" }?["kitchen"]?.array).compactMap { row -> ShelfDoc? in
+        guard let o = row.object, let id = o["id"]?.string, let body = o["item"]?.object else { return nil }
+        return ShelfDoc(shelf: .kitchenItems, id: id, body: body, createdAtMs: o["createdAt"]?.int)
+    }
+    let now = Date(timeIntervalSince1970: 0)
+    let ticks = tickCases.filter { $0["part"]?.string == "tick" }
+    #expect(ticks.count == 6)
+    for c in ticks {
+        let name = c["name"]!.string!
+        let t = ShoppingRules.tickInto(
+            kitchen, name: c["line"]!.string!, amount: c["amount"]?.number, unit: c["unit"]?.string, newID: "newId", now: now)
+        #expect(t.id == c["id"]?.string, "\(name): id")
+        #expect((t.doc == nil) == (c["creates"] == .bool(true)), "\(name): creates")
+        #expect(numbersEqual(.object(t.tick), c["tick"]), "\(name): tick")
+        var want = try #require(c["entry"]?.object)
+        var got = t.body
+        for k in ["at", "v"] {
+            want[k] = nil
+            got[k] = nil
+        }
+        #expect(numbersEqual(.object(got), .object(want)), "\(name): entry")
+    }
+}
+
+/// Equal as JSON with every number compared by value, as the Dart writes 2 where Swift keeps 2.0.
+private func numbersEqual(_ a: JSONValue, _ b: JSONValue?) -> Bool {
+    guard let b else { return false }
+    if let x = a.number, let y = b.number { return x == y }
+    if let x = a.object, let y = b.object {
+        return Set(x.keys) == Set(y.keys) && x.keys.allSatisfy { numbersEqual(x[$0]!, y[$0]) }
+    }
+    return a == b
+}
+
 private let planAt: Int64 = 1_765_800_000_000
 
 private func plan(ticks: JSONObject? = nil) -> ShelfDoc {
@@ -86,6 +130,12 @@ private func applied<A: Action>(_ r: ActionRunner, _ a: A.Type, _ i: A.Input) as
     let after = try #require(try await shelves.doc(.mealPlans, id: "plan-1")?.ticks)
     #expect(after["pending"]?.array?.count == 2)
     #expect(after["pending"]?.array?.last?.object?["take"] == .bool(true))
+
+    try await applied(r, ShoppingTick.self, .init(line: "foil|item", planId: "plan-1", name: "Foil", amount: 1, unit: "item"))
+    try await applied(r, ShoppingUntick.self, .init(line: "foil|item", planId: "plan-1", name: "Foil"))
+    let waiting = try #require(try await shelves.doc(.mealPlans, id: "plan-1")?.ticks?["pending"]?.array).suffix(2).compactMap(\.object)
+    #expect(waiting.map { $0["take"] } == [.bool(false), .bool(true)])
+    #expect(waiting[0]["item"] == waiting[1]["item"])
 }
 
 @Test func ticksOfAnOlderPlanStartFreshButCarryPendingAndUnknownKeysSurvive() async throws {
