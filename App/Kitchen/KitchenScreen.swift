@@ -1,9 +1,10 @@
+import Actions
 import Engine
 import Kit
 import Store
 import SwiftUI
 
-/// Food › Kitchen: what to use first, then each place's items; each opens its form.
+/// Food › Kitchen: what to use first when no plan carries it, then each place's items; each opens its page.
 struct KitchenScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -15,21 +16,31 @@ struct KitchenScreen: View {
             if kitchen.isEmpty {
                 Text("Nothing in it yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
             }
+            // With a plan this week, use-first rides in tonight's dinner instead (food-and-household.md section 12).
+            let soon = journal.mealPlan(weekOf: journal.today) == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
+            if !soon.isEmpty {
+                section("Use first", soon) { KitchenWords.useBy($0.item, journal) }
+            }
             ForEach([KitchenPlace.fridge, .freezer, .cupboard], id: \.self) { place in
                 let items = kitchen.filter { $0.item.place == place }
                 if !items.isEmpty {
-                    Text(KitchenWords.place(place)).type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xl)
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(items) { entry in
-                            LinkRow(entry.item.name, value: KitchenWords.amount(entry.item, journal)) {
-                                navigator.start(.kitchenItem(id: entry.id))
-                            }
-                        }
-                    }
+                    section(KitchenWords.place(place), items) { KitchenWords.amount($0.item, journal) }
                 }
             }
-            LinkRow("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xxl)
+            LinkRow("Add an item") { navigator.start(.kitchenItem(id: nil)) }
+                .padding(.top, kitchen.isEmpty ? Space.xl : Space.xxl)
         }
+    }
+
+    private func section(_ title: String, _ items: [KitchenEntry], value: @escaping (KitchenEntry) -> String?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase).accessibilityAddTraits(.isHeader)
+                .padding(.bottom, Space.xs)
+            ForEach(items) { entry in
+                LinkRow(entry.item.name, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
+            }
+        }
+        .padding(.top, Space.xl)
     }
 }
 
@@ -42,27 +53,264 @@ enum KitchenWords {
         }
     }
 
+    static func unit(_ unit: KitchenUnit) -> String {
+        switch unit {
+        case .g: "Grams"
+        case .ml: "Millilitres"
+        case .item: "Items"
+        }
+    }
+
     /// "200 g", "2", or nothing for an item with no amount.
     @MainActor static func amount(_ item: KitchenItem, _ journal: JournalModel) -> String? {
         guard let amount = item.amount, let unit = item.unit else { return nil }
         return unit == .item ? journal.number(amount) : "\(journal.number(amount)) \(unit.rawValue)"
     }
+
+    /// "Today", "Tomorrow", "Thu 10 Dec".
+    @MainActor static func useBy(_ item: KitchenItem, _ journal: JournalModel) -> String? {
+        guard let day = item.useBy.flatMap(DayKey.init(parsing:)) else { return nil }
+        if day == journal.today { return "Today" }
+        if day == journal.today.adding(days: 1) { return "Tomorrow" }
+        return journal.dayWords(day)
+    }
 }
 
-/// A kitchen item by hand: its name, where it is, how much, a use-by. `itemID` nil adds one.
+/// A kitchen item: with `itemID` nil, a new one by hand over three pages (what, where, how much); else the item's
+/// own page, from which each of those pages corrects it, and where it is used or removed.
 struct KitchenItemFlow: View {
+    enum Step: Hashable { case item, name, place, amount, use }
+
     let itemID: String?
+    @State private var step: Step
+    @State private var name = ""
+    @State private var place: KitchenPlace?
+    @State private var unit: KitchenUnit?
+    @State private var amountText = ""
+    @State private var useBy: Date?
+    @State private var used: Double = 1
+    @State private var seeded = false
+    @State private var saving = false
+    @FocusState private var focused: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @State private var name = ""
+    @Environment(\.look) private var look
+
+    /// `start` opens on another page and `draft` fills it, for renders.
+    init(itemID: String?, start: Step? = nil, draft: (name: String, place: KitchenPlace?, unit: KitchenUnit?, amount: String)? = nil) {
+        self.itemID = itemID
+        _step = State(initialValue: start ?? (itemID == nil ? .name : .item))
+        if let draft {
+            _name = State(initialValue: draft.name)
+            _place = State(initialValue: draft.place)
+            _unit = State(initialValue: draft.unit)
+            _amountText = State(initialValue: draft.amount)
+        }
+    }
+
+    private var entry: KitchenEntry? { itemID.flatMap { id in journal.kitchen.first { $0.id == id } } }
+    private var adding: Bool { itemID == nil }
+    private var trimmed: String { name.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    private var amount: Double? {
+        Double(amountText.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 && $0 <= 100_000 ? $0 : nil }
+    }
+    private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
+    private var nameValid: Bool { !trimmed.isEmpty && trimmed.utf16.count <= 60 }
+    private var amountValid: Bool { unit == nil || amount != nil }
+    private var useByText: String? { useBy.map { journal.days.day(containing: $0).text } }
 
     var body: some View {
+        ZStack {
+            switch step {
+            case .item: itemPage
+            case .name: namePage
+            case .place: placePage
+            case .amount: amountPage
+            case .use: usePage
+            }
+        }
+        .changes(on: step)
+        .onChange(of: entry, initial: true) { _, entry in seed(entry) }
+    }
+
+    // MARK: Pages
+
+    private var itemPage: some View {
         FlowPage(
-            itemID == nil ? "What is it?" : "Change it", page: 0, of: 3,
-            leave: FlowAction("Close") { navigator.endFlow() }, primary: FlowAction("Next", enabled: false) {}
+            entry?.item.name ?? "No longer in the kitchen", eyebrow: entry.map { KitchenWords.place($0.item.place) },
+            leave: leave,
+            primary: entry.map { _ in FlowAction("Used it up", enabled: !saving) { Task { await useAll() } } },
+            secondary: entry.map { _ in FlowAction("Remove", enabled: !saving, ink: .danger) { Task { await remove() } } }
+        ) {
+            if let item = entry?.item {
+                VStack(alignment: .leading, spacing: 0) {
+                    LinkRow("Name", value: item.name) { step = .name }
+                    LinkRow("Where", value: KitchenWords.place(item.place)) { step = .place }
+                    LinkRow("How much", value: KitchenWords.amount(item, journal) ?? "Some") { step = .amount }
+                    LinkRow("Use by", value: KitchenWords.useBy(item, journal) ?? "None") { step = .amount }
+                    if let held = item.amount {
+                        LinkRow("Use some") {
+                            used = min(held, item.unit == .item ? 1 : 100)
+                            step = .use
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var namePage: some View {
+        FlowPage(
+            "What is it?", page: 0, of: adding ? 3 : 1, back: adding ? nil : { step = .item }, leave: leave,
+            primary: adding
+                ? FlowAction("Next", enabled: nameValid) { step = .place }
+                : FlowAction("Save", enabled: nameValid && !saving && trimmed != entry?.item.name) {
+                    Task { await edit { $0.name = trimmed } }
+                }
         ) {
             KitField("Oat milk", text: $name)
+                .focused($focused)
+                .submitLabel(adding ? .next : .done)
+                .onSubmit { if adding && nameValid { step = .place } }
         }
-        .onAppear { name = journal.kitchen.first { $0.id == itemID }?.item.name ?? "" }
+    }
+
+    private var placePage: some View {
+        FlowPage("Where is it?", page: adding ? 1 : 0, of: adding ? 3 : 1, back: { step = adding ? .name : .item }, leave: leave) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach([KitchenPlace.fridge, .freezer, .cupboard], id: \.self) { p in
+                    ChoiceRow(KitchenWords.place(p), selected: place == p) {
+                        place = p
+                        if adding {
+                            step = .amount
+                        } else if p != entry?.item.place {
+                            Task { await edit { $0.place = p.rawValue } }
+                        } else {
+                            step = .item
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var amountPage: some View {
+        FlowPage(
+            "How much?", page: adding ? 2 : 0, of: adding ? 3 : 1, back: { step = adding ? .place : .item }, leave: leave,
+            primary: adding
+                ? FlowAction("Add \(trimmed)", enabled: amountValid && !saving) { Task { await add() } }
+                : FlowAction("Save", enabled: amountValid && !saving) { Task { await saveAmount() } }
+        ) {
+            VStack(alignment: .leading, spacing: Space.l) {
+                WordFlow(spacing: Space.xs) {
+                    WordChip("Some", selected: unit == nil) { unit = nil }
+                    ForEach([KitchenUnit.g, .ml, .item], id: \.self) { u in
+                        WordChip(KitchenWords.unit(u), selected: unit == u) {
+                            unit = u
+                            focused = true
+                        }
+                    }
+                }
+                if let unit {
+                    KitField(unit == .item ? "2" : unit == .g ? "500" : "1000", text: $amountText)
+                        .keyboardType(.decimalPad)
+                        .focused($focused)
+                        .accessibilityLabel(KitchenWords.unit(unit))
+                }
+                useByRow.padding(.top, Space.s)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var useByRow: some View {
+        if let date = useBy {
+            VStack(alignment: .leading, spacing: 0) {
+                DatePicker(
+                    selection: Binding(get: { date }, set: { useBy = $0 }), displayedComponents: .date
+                ) { Text("Use by").type(TypeScale.rowTitle) }
+                .environment(\.timeZone, journal.timeZone)
+                .frame(minHeight: ChoiceRow.height)
+                LinkRow("No use-by", ink: .muted, chevron: false) { useBy = nil }
+            }
+        } else {
+            LinkRow("Add a use-by", chevron: false) { useBy = journal.days.start(of: journal.today.adding(days: 3)) }
+        }
+    }
+
+    private var usePage: some View {
+        let item = entry?.item
+        let most = max(item?.amount ?? 1, 1)
+        let whole = item?.unit == .item
+        let words = item?.unit.map { KitchenRules.amountWords(used, $0, locale: journal.locale) } ?? journal.number(used)
+        return FlowPage(
+            "How much did you use?", back: { step = .item }, leave: leave,
+            primary: FlowAction("Use \(words)", enabled: !saving && used > 0) { Task { await use(used) } }
+        ) {
+            AmountStepper(
+                value: $used, unit: item?.unit.map { $0 == .item ? "items" : $0.rawValue } ?? "",
+                in: (whole ? 1 : min(10, most))...most, step: whole ? 1 : 50, text: journal.number)
+        }
+    }
+
+    // MARK: Saving
+
+    private func seed(_ entry: KitchenEntry?) {
+        guard !seeded, let item = entry?.item else { return }
+        seeded = true
+        name = item.name
+        place = item.place
+        unit = item.unit
+        amountText = item.amount.map(journal.number) ?? ""
+        useBy = item.useBy.flatMap(DayKey.init(parsing:)).map(journal.days.start(of:))
+    }
+
+    private func add() async {
+        guard let place else { return }
+        saving = true
+        defer { saving = false }
+        let item = KitchenRules.ItemInput(
+            name: trimmed, place: place, amount: unit == nil ? nil : amount, unit: unit, useBy: useByText)
+        if await journal.run(KitchenAdd.self, .init(items: [item]))?.outcome == .applied { navigator.endFlow() }
+    }
+
+    private func saveAmount() async {
+        await edit { e in
+            e.amount = unit == nil ? .clear : amount.map(Patch.set) ?? .keep
+            e.unit = unit.map { .set($0.rawValue) } ?? .clear
+            e.useBy = useByText.map(Patch.set) ?? .clear
+        }
+    }
+
+    private func edit(_ change: (inout KitchenEdit.Input) -> Void) async {
+        guard let itemID else { return }
+        saving = true
+        defer { saving = false }
+        var input = KitchenEdit.Input(itemId: itemID)
+        change(&input)
+        if await journal.run(KitchenEdit.self, input)?.outcome == .applied { step = .item }
+    }
+
+    private func useAll() async {
+        guard let itemID else { return }
+        saving = true
+        defer { saving = false }
+        if await journal.run(KitchenUse.self, .init(items: [.init(itemId: itemID)]))?.outcome == .applied { navigator.endFlow() }
+    }
+
+    private func use(_ amount: Double) async {
+        guard let itemID else { return }
+        saving = true
+        defer { saving = false }
+        if await journal.run(KitchenUse.self, .init(items: [.init(itemId: itemID, amount: amount)]))?.outcome == .applied {
+            step = .item
+        }
+    }
+
+    private func remove() async {
+        guard let itemID else { return }
+        saving = true
+        defer { saving = false }
+        if await journal.run(KitchenRemove.self, .init(itemIds: [itemID]))?.outcome == .applied { navigator.endFlow() }
     }
 }
