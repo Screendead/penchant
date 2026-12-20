@@ -104,14 +104,38 @@ public struct AppLock: Equatable, Sendable {
     }
 }
 
-/// The words on Settings › You › App lock and its cover; one place, so the label always says what is asked.
+/// What `.deviceOwnerAuthentication` asks for first on this phone: biometry when it is there and enrolled, else
+/// the passcode. The words name it, so the switch never promises Face ID on a phone that asks for the passcode.
+public enum DeviceCheck: Equatable, Sendable {
+    case faceID, touchID, opticID, passcode
+
+    var name: String? {
+        switch self {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        case .opticID: "Optic ID"
+        case .passcode: nil
+        }
+    }
+}
+
+/// The words on Settings › You › App lock, its cover and Today's line; one place, so the label always says what is
+/// asked.
 public enum AppLockWords {
     public static let row = "App lock"
-    public static let switchTitle = "Ask for Face ID or your passcode when Penchant opens"
-    public static let under =
-        "Without Face ID, your iPhone passcode is asked instead. Widgets, your Watch and Siri still show and log your tallies."
+
+    public static func switchTitle(_ check: DeviceCheck) -> String {
+        guard let name = check.name else { return "Ask for your passcode when Penchant opens" }
+        return "Ask for \(name) or your passcode when Penchant opens"
+    }
+
+    public static let under = "Widgets, your Watch and Siri still show and log your tallies."
     public static let noPasscode = "Set a passcode on this iPhone first."
+    public static let notConfirmed = "App lock stays off."
     public static let turnedItselfOff = "App lock turned off: this iPhone has no passcode."
+    public static let turnedOffSeen = "OK"
     public static let reason = "Open Penchant"
+    public static let switchReason = "Turn on App lock"
     public static let unlock = "Unlock"
+    public static let title = "Penchant"
 }

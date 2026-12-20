@@ -28,24 +28,48 @@ struct DefaultsAppLockStore: AppLockStoring, @unchecked Sendable {
 final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var isOn: Bool
-    private var turnedOff = false
-    init(on: Bool = false) { isOn = on }
+    private var turnedOff: Bool
+    init(on: Bool = false, turnedItselfOff: Bool = false) {
+        isOn = on
+        turnedOff = turnedItselfOff
+    }
     var on: Bool { lock.withLock { isOn } }
     func set(on: Bool) { lock.withLock { isOn = on } }
     var turnedItselfOff: Bool { lock.withLock { turnedOff } }
     func set(turnedItselfOff: Bool) { lock.withLock { turnedOff = turnedItselfOff } }
 }
 
+/// What this phone's check asks for first. A `DeviceOwnerAuthing` that cannot say is taken to ask for Face ID when
+/// it can ask at all.
+protocol DeviceCheckNaming {
+    func deviceCheck() -> DeviceCheck
+}
+
 /// App lock for the window: `Engine.AppLock` fed by the scene, the device check and the switch. Made with the
 /// session, before the first frame.
 @MainActor @Observable final class AppLockModel {
+    enum Switched: Equatable {
+        case done
+        case noPasscode
+        /// The check was refused or cancelled.
+        case notConfirmed
+    }
+
     private(set) var lock: AppLock
-    /// Set when the lock turned itself off; Today's strip says so once (`AppLockWords.turnedItselfOff`).
+    /// Set when the lock turned itself off; Today says so once (`AppLockWords.turnedItselfOff`).
     private(set) var turnedItselfOff: Bool
+    /// Read from the device at launch, on each return and when the page opens: a passcode can be set or removed
+    /// while Penchant is away.
+    private(set) var canTurnOn: Bool
+    private(set) var check: DeviceCheck
+    /// The switch's check is on screen; a second flip waits for it.
+    private(set) var switching = false
 
     @ObservationIgnored private let store: any AppLockStoring
     @ObservationIgnored private let auth: any DeviceOwnerAuthing
     @ObservationIgnored private let clock: @Sendable () -> Date
+    /// The cover's check in flight.
+    @ObservationIgnored private(set) var asking: Task<Void, Never>?
 
     init(store: any AppLockStoring, auth: any DeviceOwnerAuthing, clock: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
@@ -53,32 +77,46 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
         self.clock = clock
         lock = AppLock(on: store.on)
         turnedItselfOff = store.turnedItselfOff
+        canTurnOn = auth.canAsk()
+        check = Self.readCheck(auth, canAsk: canTurnOn)
     }
 
     var on: Bool { lock.on }
     var covered: Bool { lock.covered }
-    var canTurnOn: Bool { auth.canAsk() }
 
     /// Every change of the scene's phase. Background counts as inactive.
     func scene(active: Bool) {
-        perform(lock.handle(active ? .becameActive(at: clock(), deviceCanAsk: auth.canAsk()) : .becameInactive(at: clock())))
+        if active { readDevice() }
+        perform(lock.handle(active ? .becameActive(at: clock(), deviceCanAsk: canTurnOn) : .becameInactive(at: clock())))
+    }
+
+    func readDevice() {
+        canTurnOn = auth.canAsk()
+        check = Self.readCheck(auth, canAsk: canTurnOn)
     }
 
     /// The cover's button.
     func unlock() { perform(lock.handle(.unlockTapped)) }
 
-    /// The switch. Turning it on runs one check first and turns on only if it passes; false when it did not.
+    /// The switch. Turning it on runs one check first and turns on only if it passes.
     @discardableResult
-    func set(on: Bool) async -> Bool {
+    func set(on: Bool) async -> Switched {
+        guard !switching else { return .notConfirmed }
         if on {
-            guard auth.canAsk(), await auth.ask(reason: AppLockWords.reason) else { return false }
+            readDevice()
+            guard canTurnOn else { return .noPasscode }
+            switching = true
+            let passed = await auth.ask(reason: AppLockWords.switchReason)
+            switching = false
+            guard passed else { return .notConfirmed }
+            dismissTurnedOffLine()
         }
         store.set(on: on)
         _ = lock.handle(.switched(on: on))
-        return true
+        return .done
     }
 
-    /// The strip line was read.
+    /// The line on Today was read.
     func dismissTurnedOffLine() {
         turnedItselfOff = false
         store.set(turnedItselfOff: false)
@@ -89,7 +127,7 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
         case .none: break
         case .ask:
             Diag.event(.appLockAsked)
-            Task {
+            asking = Task {
                 let passed = await auth.ask(reason: AppLockWords.reason)
                 if !passed { Diag.event(.appLockRefused) }
                 _ = lock.handle(.asked(passed: passed))
@@ -100,5 +138,10 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
             turnedItselfOff = true
             Diag.event(.appLockTurnedItselfOff)
         }
+    }
+
+    private static func readCheck(_ auth: any DeviceOwnerAuthing, canAsk: Bool) -> DeviceCheck {
+        if let naming = auth as? any DeviceCheckNaming { return naming.deviceCheck() }
+        return canAsk ? .faceID : .passcode
     }
 }
