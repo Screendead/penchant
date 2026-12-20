@@ -25,12 +25,23 @@ struct JournalScreen: View {
                 content(index)
             }
         }
-        .task {
+        .task(
+            id: Built(
+                entries: journal.entries, notes: journal.dayNotes, moods: journal.records[.moods] ?? [],
+                whole: journal.wholeRevision)
+        ) {
             let built = await journal.journalIndex()
             index = built
             results = search(built)
         }
         .onChange(of: query) { if let index { results = search(index) } }
+    }
+
+    private struct Built: Equatable {
+        let entries: [Entry]
+        let notes: [DayNote]
+        let moods: [SealedRecord]
+        let whole: Int
     }
 
     private func search(_ index: JournalIndex) -> SearchResults? {

@@ -23,6 +23,7 @@ private struct ChartReading<Content: View>: View {
         let last: String?
         let moods: Int
         let weights: Int
+        let whole: Int
     }
 
     var body: some View {
@@ -31,7 +32,8 @@ private struct ChartReading<Content: View>: View {
             .task(
                 id: Key(
                     spec: spec, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
-                    moods: journal.records[.moods]?.count ?? 0, weights: journal.records[.weighIns]?.count ?? 0)
+                    moods: journal.records[.moods]?.count ?? 0, weights: journal.records[.weighIns]?.count ?? 0,
+                    whole: journal.wholeRevision)
             ) {
                 let read = await journal.chartHistory(spec, units: units)
                 if !Task.isCancelled { history = read }

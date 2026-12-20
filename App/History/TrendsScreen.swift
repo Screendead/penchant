@@ -288,6 +288,7 @@ struct TrendsReading<Content: View>: View {
         let units: MassUnits
         let entries: Int
         let last: String?
+        let whole: Int
     }
 
     var body: some View {
@@ -299,7 +300,11 @@ struct TrendsReading<Content: View>: View {
                 book: current.map { journal.figureBook(history: $0.read.history, units: units) },
                 health: current?.health ?? [])
         )
-        .task(id: Key(selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id)) {
+        .task(
+            id: Key(
+                selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
+                whole: journal.wholeRevision)
+        ) {
             let read = await journal.rangeRead(selection.spec, units: units)
             let health = selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
             if !Task.isCancelled { held = Held(selection: selection, units: units, read: read, health: health) }

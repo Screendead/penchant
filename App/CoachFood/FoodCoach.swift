@@ -111,7 +111,9 @@ import Store
             let receipt = try? await journal.runner.run(tool: action.tool, input: data, ctx: journal.context(via: .coach))
         else { return .refused(notSaved) }
         switch receipt.outcome {
-        case .applied: return .applied(words: receipt.words, undo: receipt.undo?.id)
+        case .applied:
+            journal.refreshWhole(receipt.refs)
+            return .applied(words: receipt.words, undo: receipt.undo?.id)
         case .refused: return .refused(receipt.words)
         case .needsConfirm:
             guard let mealID = action.input["mealId"]?.string else { return .refused(notMade) }

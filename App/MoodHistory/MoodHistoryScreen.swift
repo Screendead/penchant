@@ -15,8 +15,6 @@ struct MoodHistoryScreen: View {
     @State private var older: [SealedRecord]?
     @State private var named: String?
     @State private var shownMonth: DayKey?
-    /// The log open in the mood flow, read again when the flow closes.
-    @State private var opened: String?
 
     /// The map's span; the last `fullDays` of it filled.
     static let mapDays = 30
@@ -42,7 +40,7 @@ struct MoodHistoryScreen: View {
                 logs(records, points: points).padding(.top, Space.xxl)
             }
         }
-        .task {
+        .task(id: journal.wholeRevision) {
             let read = await journal.allRecords(.moods)
             let live = Set((journal.records[.moods] ?? []).map(\.id))
             older = read.filter { !live.contains($0.id) }
@@ -50,28 +48,12 @@ struct MoodHistoryScreen: View {
                 named = journal.moodPoints(allRecords).last?.id
             }
         }
-        .onChange(of: navigator.flow == nil) { _, closed in
-            guard closed, let id = opened else { return }
-            opened = nil
-            Task { await reread(id) }
-        }
     }
 
     private var allRecords: [SealedRecord] {
         let live = journal.records[.moods] ?? []
         let ids = Set(live.map(\.id))
         return ((older ?? []).filter { !ids.contains($0.id) } + live).sorted { $0.createdAt.date < $1.createdAt.date }
-    }
-
-    /// An older log changed or went in the flow; the live window already shows its own changes.
-    private func reread(_ id: String) async {
-        guard var list = older, let at = list.firstIndex(where: { $0.id == id }) else { return }
-        if let fresh = await journal.record(.moods, byID: id) {
-            list[at] = fresh
-        } else {
-            list.remove(at: at)
-        }
-        older = list
     }
 
     private var empty: some View {
@@ -213,7 +195,6 @@ struct MoodHistoryScreen: View {
                     Text(journal.dayWords(day)).type(TypeScale.label, .muted).accessibilityAddTraits(.isHeader)
                     ForEach(rows.sorted { $0.at > $1.at }) { row in
                         LinkRow(row.title, lead: row.overall ? "Overall" : journal.timeWords(row.at)) {
-                            opened = row.id
                             navigator.start(.moodEdit(id: row.id))
                         }
                     }
