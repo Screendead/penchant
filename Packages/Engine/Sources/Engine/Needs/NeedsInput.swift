@@ -14,6 +14,8 @@ public struct NeedsInput: Sendable {
     public var urges: [UrgeFact]
     public var weighIn: WeighInFacts?
     public var dinnerToday: DinnerFact?
+    /// Children (by document id) whose stored ladder step does not act for want of a confirm or a known chart.
+    public var ladderUnconfirmed: [String] = []
     public var account: AccountFacts
     public var models: ModelOutputs
 

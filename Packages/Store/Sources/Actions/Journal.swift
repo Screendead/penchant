@@ -19,6 +19,8 @@ public protocol Journal: Sendable {
     func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
     func appState() async throws -> AppStateCopy?
     func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
+    /// The kitchen, plans, children and what hangs off them, in the household when the person is in one.
+    func foodShelves() async throws -> any FoodShelves
 }
 
 /// The coach state as stored: the envelope's plaintext, kept whole so a rewrite keeps keys this build does not
@@ -70,6 +72,8 @@ extension Journal {
     public func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws {
         throw CoachStateWriteError.unavailable
     }
+
+    public func foodShelves() async throws -> any FoodShelves { throw ShelfError.unavailable }
 
     func habit(id: String) async throws -> Habit? { try await habits().first { $0.id == id } }
 }

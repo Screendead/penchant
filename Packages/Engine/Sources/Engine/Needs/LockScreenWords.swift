@@ -17,6 +17,7 @@ extension NeedKind {
         case .verifyEmail: "Verify your email"
         case .saveRecoveryKey: "Save your recovery key"
         case .saveBackup: "Save a backup"
+        case .ladderConfirm: "A setting to confirm"
         }
     }
 }
