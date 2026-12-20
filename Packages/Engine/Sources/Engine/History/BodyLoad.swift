@@ -118,7 +118,7 @@ public enum BodyLoad {
         let points = times.map { curve?.point(at: $0) ?? Point(at: $0, low: 0, middle: 0, high: 0) }
         let atBed = bedtime.flatMap { bed in curve.map { $0.point(at: bed) } }
         let sentence = Words(substance: substance, locale: locale, timeZone: timeZone).sentence(
-            curve: curve, now: now, bedtime: bedtime, atBedtime: atBed, uncounted: uncounted)
+            curve: curve, now: now, points: points, bedtime: bedtime, atBedtime: atBed, uncounted: uncounted)
         return Band(substance: substance, points: points, atBedtime: atBed, uncounted: uncounted, sentence: sentence)
     }
 
@@ -305,7 +305,8 @@ private struct Words {
     }
 
     func sentence(
-        curve: Curve?, now: Date, bedtime: Date?, atBedtime: BodyLoad.Point?, uncounted: Int
+        curve: Curve?, now: Date, points: [BodyLoad.Point], bedtime: Date?, atBedtime: BodyLoad.Point?,
+        uncounted: Int
     ) -> String {
         let gone = substance.clearBelow
         let main: String
@@ -318,6 +319,13 @@ private struct Words {
                 main = "\(amount), clear by about \(time(roundedTo10(clear)))."
             } else {
                 main = "\(amount)\(range(p))."
+            }
+        } else if let peak = points.filter({ $0.at > now }).max(by: { $0.middle < $1.middle }), peak.middle >= gone {
+            let amount = "Up to about \(BodyLoad.amount(substance, peak.middle, locale: locale)) of \(name) at \(time(peak.at))"
+            if let clear = curve?.clearAfter(peak.at) {
+                main = "\(amount), clear by about \(time(roundedTo10(clear)))."
+            } else {
+                main = "\(amount)."
             }
         } else {
             main = "No \(name) is still in you."
