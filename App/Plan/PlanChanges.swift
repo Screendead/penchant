@@ -26,6 +26,8 @@ extension JournalModel {
                 PlanMenuItem(name: $0.name, variantClass: $0.variantClass, strength: $0.strength, perSide: $0.perSide)
             }
         }
+        let week = trainingHeadline?.programmeWeek ?? 1
+        ctx.strengthStep = { strengthStep($0, week: week, kit: kit) }
         // Light and full misses differ only in the standing number, which this build never shows.
         ctx.missCost = missCost == .none ? .none : .full
         let logged = Set(sessionLogs.compactMap(\.ref))
@@ -38,6 +40,17 @@ extension JournalModel {
             answers[id] = IntakeAnswer(choices: a.choices, yes: a.yes, skipped: a.skipped)
         }
         return missCostFor(answers)
+    }
+
+    /// The plan changes made today, by the person or the coach, that Undo can still take back, newest first.
+    func changedToday(now: Date) -> [UndoToken] {
+        _ = planUndos
+        return runner.shelf.planTokens(now: now)
+    }
+
+    /// The strength exercises the kit allows, dosed as this week of the programme doses strength.
+    var addableStrength: [StepSpec] {
+        strengthMenu(week: trainingHeadline?.programmeWeek ?? 1, kit: Set(trainingProfile?.equipment ?? []))
     }
 
     /// The session `ref` names in the next two weeks, as served.
@@ -215,39 +228,47 @@ struct PlannedSessionFlow: View {
     }
 }
 
-/// A walk, a run or a stretch on a day, with or without a plan: what, which day, how long.
+/// A walk, a run, a stretch or a strength exercise on a day, with or without a plan: what, which day, and for a
+/// quick session how long.
 struct AddSessionFlow: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
     @State private var page = 0
     @State private var activity: String?
+    @State private var strength = false
     @State private var day: DayKey?
     @State private var minutes: Double = 30
     @State private var busy = false
 
     var body: some View {
         let close = FlowAction("Close") { navigator.endFlow() }
+        let pages = strength ? 2 : 3
         switch page {
         case 0:
-            FlowPage("Add what?", page: 0, of: 3, leave: close) {
-                VStack(spacing: ChoiceRow.gap) {
+            FlowPage("Add what?", page: 0, of: pages, leave: close) {
+                VStack(alignment: .leading, spacing: ChoiceRow.gap) {
                     ForEach(SessionAdd.activities, id: \.id) { a in
-                        ChoiceRow(a.title, selected: activity == a.id) {
-                            activity = a.id
-                            page = 1
+                        ChoiceRow(a.title, selected: activity == a.id) { pick(a.id, strength: false) }
+                    }
+                    let lifts = journal.addableStrength
+                    if !lifts.isEmpty {
+                        Text("Strength").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                            .padding(.top, Space.l)
+                        ForEach(lifts, id: \.variant) { s in
+                            ChoiceRow(s.name ?? s.variant, selected: activity == s.variant) { pick(s.variant, strength: true) }
                         }
                     }
                 }
             }
         case 1:
-            FlowPage("Which day?", page: 1, of: 3, back: { page = 0 }, leave: close) {
+            FlowPage("Which day?", page: 1, of: pages, back: { page = 0 }, leave: close) {
                 VStack(spacing: ChoiceRow.gap) {
                     ForEach(0..<7, id: \.self) { i in
                         let d = journal.today.adding(days: i)
                         ChoiceRow(i == 0 ? "Today" : i == 1 ? "Tomorrow" : journal.dayWords(d), selected: day == d) {
                             day = d
-                            page = 2
+                            if strength { add() } else { page = 2 }
                         }
                     }
                 }
@@ -264,12 +285,19 @@ struct AddSessionFlow: View {
         }
     }
 
+    private func pick(_ id: String, strength: Bool) {
+        activity = id
+        self.strength = strength
+        page = 1
+    }
+
     private func add() {
         guard let activity, let day, !busy else { return }
         busy = true
         Task {
             let receipt = await journal.run(
-                SessionAdd.self, .init(day: day.text, activity: activity, minutes: Int64(minutes.rounded())))
+                SessionAdd.self,
+                .init(day: day.text, activity: activity, minutes: strength ? nil : Int64(minutes.rounded())))
             busy = false
             if receipt?.outcome == .applied { navigator.endFlow() }
         }

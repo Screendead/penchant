@@ -243,3 +243,13 @@ private final class Saved: @unchecked Sendable {
     let (off, _) = try await run(SessionAdd.self, .init(day: "2026-12-21", activity: "goblet-squat"), j, c)
     #expect(off.outcome == .refused([.offMenu]), "the kit can't do it")
 }
+
+@Test func anEarlierChangeUndoesAgainOnceTheLaterOneIsUndone() async throws {
+    let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
+    let (moved, runner) = try await run(SessionMove.self, .init(session: "2026-12-19/1", to: "2026-12-20"), j)
+    let added = try await runner.run(SessionAdd.self, .init(day: "2026-12-19", activity: "walk", minutes: 20), ctx: ctx())
+    let move = try #require(moved.undo)
+    #expect(!move.stillAsLeft(try await state(j)))
+    #expect(try await runner.undo(try #require(added.undo), ctx: ctx()).outcome == .applied)
+    #expect(move.stillAsLeft(try await state(j)))
+}
