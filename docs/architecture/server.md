@@ -66,15 +66,17 @@ else).
     wrote it: `{week (a Monday), habits: [{n, total, usual or null, entries, days, urges?: {total, passed}}],
     training: null or {done, planned, weeksInARow}, calls: [{n, guess, actual, score}], patterns: [line],
     skipped: [earlier Mondays]}`, habits by their number in the card (so the card's habit list must be sent). The
-    reply's `week: {verdict, text}` passes the analyst's passage checks (numerals only from the figures and dates,
-    no number words, no denied or causal terms); a reply that fails is sent back once with the rule's code, then
-    ends `other`. Needs Habits, Training with `training`, Findings with `patterns`. No actions yet:
-    `coach.weeklyVerdict` is not in the catalogue, and `coach.commend` and `plan.setWeek` belong to the training
-    step.
+    reply's `week: {verdict, text}` passes the analyst's passage checks (numerals only from the figures, each
+    week's Monday and Sunday and their unpadded day and month, no number words, no denied or causal terms); a reply
+    that fails is sent back once with the rule's code, then ends `other`. Needs Habits, Training with `training`,
+    Findings with `patterns`. No actions yet: `coach.weeklyVerdict` is not in the catalogue, and `coach.commend` and
+    `plan.setWeek` belong to the training step.
   - `look`: the question in `text`, then rounds as `ask`'s: the model's `run_queries` ends the invocation with a
     `need` event and a `carry`, and the phone calls again with the results, at most 6 rounds. For `look` the phone
-    returns cells: `{results: [{id, columns, rows, more} | {id, refused}]}`; the server cuts each to the analyst's
-    limits (50 rows, 20 columns, cells of 200 characters as text, 8,000 characters) before the model sees it. The
+    returns cells: `{results: [{id, columns, rows, more} | {id, refused}]}`, cut on the phone to 50 rows and 20
+    columns (three uncut results can pass the request's 400,000-character cap and end `invalid`); the server cuts
+    each again to the analyst's limits (50 rows, 20 columns, cells of 200 characters as text, 8,000 characters)
+    before the model sees it. The
     model ends with `finding {headline, body, rests_on: [query id]}`, checked by the analyst's `checkPassage` over
     every cell in the turn's transcript; a failed finding is sent back once with its code, then ends `other`. The
     reply holds `finding: {headline, body, restsOn}` and, with `block.table`, a table block per query it rests on.

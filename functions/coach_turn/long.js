@@ -72,7 +72,8 @@ function letterAreas(input) {
   return notes ? ['habits', 'notes'] : ['habits'];
 }
 
-const LETTER = { model: OPUS, effort: 'medium', maxTokens: 16000, system: [letter.SYSTEM], schema: letter.SCHEMA };
+// The frozen letter's prompt, which its module exports only inside a request.
+const LETTER = { model: OPUS, effort: 'medium', maxTokens: 16000, system: [letter.messageRequest({}).system], schema: letter.SCHEMA };
 
 async function runLetter(ctx, req) {
   ctx.status('writing');
@@ -160,6 +161,10 @@ function weekAreas(week) {
   return ['habits', ...(week.training ? ['training'] : []), ...(week.patterns.length > 0 ? ['findings'] : [])];
 }
 
+const DENIED_WORDS =
+  'Do not use words such as better, worse, good, bad, fine, normal, progress, success, improve, problem, healthy, ' +
+  'risk, clean, stop, should, need to, must, cut down or too much.';
+
 const WEEK_SCHEMA = {
   type: 'object',
   properties: { verdict: { type: 'string' }, text: { type: 'string' } },
@@ -181,16 +186,22 @@ const WEEK_SYSTEM = [
   'Mention a call only as its figures, never as praise. Restate at most one pattern line, adding nothing to it.',
   'Name each skipped week as not graded: the app was not opened that week.',
   'Say nothing about causes, give no advice, praise, judgement or diagnosis, and say nothing about the future.',
+  DENIED_WORDS,
   TERSE,
   DATA_RULE,
 ].join('\n');
 
 const WEEK = { model: OPUS, effort: 'low', maxTokens: 6000, system: [WEEK_SYSTEM], schema: WEEK_SCHEMA };
 
-// What a week's words may use: the numerals of every figure and date sent, and the habits' names and units as
-// phrases (a name may hold digits: "Vape 2").
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// "7" and "12" for 2026-12-07, so a week can be named as "7 to 13 December".
+const dayNumbers = (day) => [String(Number(day.slice(8))), String(Number(day.slice(5, 7)))];
+
+// What a week's words may use: the numerals of every figure sent, of each week's Monday and Sunday, and the habits'
+// names and units as phrases (a name may hold digits: "Vape 2").
 function weekContext(week, card) {
-  const sent = [week.week, ...week.skipped];
+  const days = [week.week, ...week.skipped].flatMap((d) => [d, addDays(d, 6)]);
+  const sent = [...days, ...days.flatMap(dayNumbers)];
   for (const h of week.habits) {
     sent.push(h.total, h.entries, h.days);
     if (h.usual !== null) sent.push(h.usual);
@@ -300,6 +311,7 @@ const LOOK_SYSTEM = [
   'Describe only what the figures show. Never say or suggest that one thing causes, leads to, drives, triggers or',
   'explains another: why is for Patterns. Use no words such as because, due to, caused, effect or as a result.',
   'Never give advice, encouragement, praise, judgement or a diagnosis, and say nothing about the future.',
+  DENIED_WORDS,
   'Use double quotes only around the whole text of a cell exactly as a result gives it.',
   ...JOURNAL_TABLES,
   TERSE,

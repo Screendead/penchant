@@ -34,6 +34,8 @@ function fakeClient(replies) {
     requests,
     messages: {
       stream(req) {
+        // A real request: every system block is non-empty text.
+        assert.ok(req.system.length > 0 && req.system.every((b) => typeof b.text === 'string' && b.text.trim() !== ''));
         requests.push(structuredClone(req));
         const next = replies.shift();
         return {
@@ -194,12 +196,16 @@ test('the week: a verdict from the figures, sent back once on a broken rule, cha
   const reqData = data({ ability: 'week', trigger: 'weekReady', text: null, parts: { week: weekPart() } });
   const replies = [
     json({ verdict: 'Heavier: 14 glasses, usually 8', text: 'You guessed 10.' }),
-    json({ verdict: 'Heavier: 14 glasses, usually 9', text: 'You guessed 10 and it came to 14. Vape 2 came to 120 puffs.' }),
+    json({
+      verdict: 'Heavier: 14 glasses, usually 9',
+      text: 'You guessed 10 and it came to 14. Vape 2 came to 120 puffs. 7 to 13 December was not graded: the app was not opened that week.',
+    }),
   ];
   const { result, client, db, logs } = await run({ reqData, replies });
   assert.equal(result.done.reason, 'ok');
   assert.deepEqual(result.done.reply.week, {
-    verdict: 'Heavier: 14 glasses, usually 9', text: 'You guessed 10 and it came to 14. Vape 2 came to 120 puffs.',
+    verdict: 'Heavier: 14 glasses, usually 9',
+    text: 'You guessed 10 and it came to 14. Vape 2 came to 120 puffs. 7 to 13 December was not graded: the app was not opened that week.',
   });
   assert.equal(client.requests.length, 2);
   assert.equal(client.requests[0].output_config.effort, 'low');
