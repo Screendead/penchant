@@ -161,9 +161,10 @@ struct VerifyEmailPage: View {
     }
 }
 
-/// The recovery key, typed back to check it was kept, then marked saved on the key record.
+/// The recovery key, typed back to check it was kept, then marked saved on the key record. `need` is nil when
+/// Settings opens it, which offers no "Later": nothing is put away.
 struct SaveRecoveryKeyPage: View {
-    let need: Need
+    let need: Need?
     let done: () -> Void
     @Environment(JournalModel.self) private var journal
     @Environment(\.accountFeed) private var account
@@ -179,7 +180,7 @@ struct SaveRecoveryKeyPage: View {
 
     /// "Save your recovery key", the engine's first sentence; the rest is the lead.
     private var sentences: (title: String, lead: String?) {
-        let parts = need.title.split(separator: ". ", maxSplits: 1).map(String.init)
+        let parts = (need?.title ?? Needs.recoveryKeyTitle).split(separator: ". ", maxSplits: 1).map(String.init)
         return (parts[0], parts.count > 1 ? parts[1] : nil)
     }
 
@@ -198,9 +199,11 @@ struct SaveRecoveryKeyPage: View {
     }
 
     @ViewBuilder private var show: some View {
-        let later = FlowAction("Later") {
-            journal.putAway(need, until: journal.days.start(of: journal.today.adding(days: 7)))
-            done()
+        let later = need.map { need in
+            FlowAction("Later") {
+                journal.putAway(need, until: journal.days.start(of: journal.today.adding(days: 7)))
+                done()
+            }
         }
         if let text = account?.key.text {
             FlowPage(
@@ -270,6 +273,22 @@ struct SaveRecoveryKeyPage: View {
                 options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
         #endif
         copied = true
+    }
+}
+
+/// Settings › Your data › Recovery key: the same page on its own, back to Settings when it ends. Blank until the
+/// account has answered, which would otherwise read as "This phone doesn't hold it".
+struct RecoveryKeyFlow: View {
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.accountFeed) private var account
+    @Environment(\.look) private var look
+
+    var body: some View {
+        if account?.keyKnown == true {
+            SaveRecoveryKeyPage(need: nil) { navigator.endFlow() }
+        } else {
+            look.palette.bg.color.ignoresSafeArea()
+        }
     }
 }
 

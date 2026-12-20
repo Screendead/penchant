@@ -105,6 +105,8 @@ enum AppGuide {
             .childEdit, .ladderStep:
             MealPlanGuide.entry(flow)
         case .export, .deleteAccount, .changeEmail, .debugBundle: AccountGuide.entry(flow)
+        // Your data's entry answers "recovery key".
+        case .recoveryKey: nil
         case .week, .markDate, .letterWrite, .connectCalendar: PatternsGuide.entry(flow)
         case .log:
             GuideEntry(

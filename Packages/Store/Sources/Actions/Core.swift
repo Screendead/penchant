@@ -131,7 +131,8 @@ public struct ActionContext: Sendable {
     /// Whether `amount` is far above this habit's usual single entry. The "usual" is the insights engine's one
     /// function; actions never compute it.
     public var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool
-    /// The habits with an entry on a day, from the journal the screen already holds; `day.markClean` reads it.
+    /// The habits with an entry on a late day (before 05:00 counts as the evening before), from the journal the
+    /// screen already holds; `day.markClean` reads it.
     public var loggedOn: @Sendable (_ day: DayKey) -> Set<String> = { _ in [] }
     /// The person's day mark for a day from the `dayStates` listener's set, nil when it holds none. Unset, a
     /// mark is looked up by a point read, which goes to the server whenever the cache has none.

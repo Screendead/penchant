@@ -22,11 +22,14 @@ struct LogChooser: View {
     /// A locked habit takes no entries, so it is not offered.
     private var habits: [Habit] { journal.activeHabits.filter { !$0.locked } }
 
+    /// A meal joins the first page while Food is in the bar; otherwise it waits under Something else.
+    private var mealFirst: Bool { journal.chosen.contains(.food) }
+
     /// Mood joins the first page only when the person chose it at first run.
     private var moodFirst: Bool { app.trackedAreas?.contains(.mood) ?? false }
 
-    /// The first page holds the habits, Read a label and Mood if chosen, six rows at most.
-    private var habitSlots: Int { Self.perPage - 1 - (moodFirst ? 1 : 0) }
+    /// The first page holds the habits, Read a label, and A meal and Mood where chosen, six rows at most.
+    private var habitSlots: Int { Self.perPage - 1 - (mealFirst ? 1 : 0) - (moodFirst ? 1 : 0) }
 
     var body: some View {
         let all = habits
@@ -37,7 +40,7 @@ struct LogChooser: View {
                     VStack(spacing: ChoiceRow.gap) {
                         if overflow { rows(Array(all.dropFirst(habitSlots))) }
                         // Each row's flow belongs to its own owner; the chooser only routes.
-                        ChoiceRow("A meal") { navigator.start(.meal(day: day)) }
+                        if !mealFirst { meal }
                         // A household's shelves keep no shops yet; the spine routes them to the person's own.
                         if !journal.shelfHome.shared { ChoiceRow("A shop") { navigator.start(.shop(id: nil)) } }
                         ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }
@@ -60,6 +63,7 @@ struct LogChooser: View {
                             rows(Array(all.prefix(habitSlots)))
                         }
                         ChoiceRow("Read a label") { navigator.start(.label(.log(day: day))) }
+                        if mealFirst { meal }
                         if moodFirst { ChoiceRow("Mood") { navigator.start(.mood(entryID: nil)) } }
                     }
                 }
@@ -68,6 +72,8 @@ struct LogChooser: View {
         }
         .changes(on: more)
     }
+
+    private var meal: some View { ChoiceRow("A meal") { navigator.start(.meal(day: day)) } }
 
     private func rows(_ list: [Habit]) -> some View {
         VStack(spacing: ChoiceRow.gap) {

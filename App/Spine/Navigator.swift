@@ -128,6 +128,8 @@ enum FlowRoute: Hashable, Identifiable {
     case habitLine(id: String)
     /// The Needs walk-through, from the top of today's list.
     case needs
+    /// The recovery key page alone, from Settings › Your data.
+    case recoveryKey
     /// The wheel. `entryID`: the entry this mood was asked after.
     case mood(entryID: String?)
     case moodEdit(id: String)
