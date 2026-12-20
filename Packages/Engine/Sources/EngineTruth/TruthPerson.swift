@@ -5,7 +5,8 @@ import Store
 // A made-up person whose truth is known (`docs/design/mood/stage-3.md` section 11): every stream the model reads,
 // drawn from one hidden day-level state per node, with links planted between nodes at a stated lag and strength.
 // The model sees only the rendered streams; the harness alone sees the truth. Written from the Dart generator's
-// description, on the engine's one generator, so its draws are its own.
+// description, on the engine's one generator, so its draws are its own; `TruthGeneratorCrossCheckTests` holds its
+// tables and summary figures to the Dart one's (`fixtures/truth/`).
 
 public enum TruthLag: Int, Hashable, Sendable, CaseIterable {
     case sameDay, previousDay, threeDays, week

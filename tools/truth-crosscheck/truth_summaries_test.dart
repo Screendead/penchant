@@ -22,7 +22,7 @@ import 'package:tracker/train/model.dart' show SessionOutcome;
 import 'truth_person.dart';
 
 const String _out = String.fromEnvironment('TRUTH_SUMMARIES_OUT');
-const int _people = 40;
+const int _people = 100;
 const int _days = 180;
 
 final Map<String, TruthSpec> _cases = <String, TruthSpec>{
@@ -103,7 +103,9 @@ Map<String, double> _figures(TruthPerson p) {
       h: List<double>.filled(days, 0),
   };
   for (final HabitUse u in p.input.uses) {
-    counts[u.habitId]![_index(u.at)] += u.amount;
+    // A late glass on the last evening falls past the journal's end.
+    final int d = _index(u.at);
+    if (d < days) counts[u.habitId]![d] += u.amount;
   }
   for (final MapEntry<String, List<double>> e in counts.entries) {
     put('${e.key}.mean', _mean(e.value));
@@ -112,7 +114,7 @@ Map<String, double> _figures(TruthPerson p) {
     put('${e.key}.lag1', _corr(e.value, e.value, 1));
   }
 
-  final InsightStreams s = p.input.streams;
+  final InsightStreams s = p.input.streams!;
   final List<MoodMoment> drawn = s.moods
       .where((MoodMoment m) => m.source == MoodSource.checkIn)
       .toList();
