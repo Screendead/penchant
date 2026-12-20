@@ -1,0 +1,1103 @@
+{
+  "generator": "test/known_answers_search_test.dart",
+  "pins": "The note search: foldText, queryWords, and searchNotes over two journals without meaning; highlights are UTF-16 code unit spans of the note text; each case names its part",
+  "journals": {
+    "work": [
+      {
+        "key": "a/e1/note",
+        "source": "entry",
+        "text": "Long day at work. Manager moved the deadline again.",
+        "at": "2026-01-20T19:05",
+        "day": "2026-01-20",
+        "viceID": "wine"
+      },
+      {
+        "key": "a/e1/answer",
+        "source": "entryAnswer",
+        "text": "The deadline, mostly.",
+        "at": "2026-01-20T19:06",
+        "day": "2026-01-20",
+        "viceID": "wine"
+      },
+      {
+        "key": "d/d1/note",
+        "source": "dayNote",
+        "text": "Wedding planning all evening. Work can wait.",
+        "at": "2026-01-18T00:01",
+        "day": "2026-01-18",
+        "viceID": null
+      },
+      {
+        "key": "a/e2/note",
+        "source": "entry",
+        "text": "Dinner at Sam's. Stayed later than I meant to.",
+        "at": "2026-01-17T21:10",
+        "day": "2026-01-17",
+        "viceID": "wine"
+      },
+      {
+        "key": "a/e3/note",
+        "source": "entry",
+        "text": "Café with Zoë after the run, felt calm",
+        "at": "2026-01-15T10:30",
+        "day": "2026-01-15",
+        "viceID": "coffee"
+      },
+      {
+        "key": "d/d2/note",
+        "source": "dayNote",
+        "text": "Slept badly. Two coffees before nine.",
+        "at": "2026-01-14T00:02",
+        "day": "2026-01-14",
+        "viceID": null
+      },
+      {
+        "key": "d/d2/answer",
+        "source": "dayAnswer",
+        "text": "I don’t know, the work stuff again",
+        "at": "2026-01-14T00:03",
+        "day": "2026-01-14",
+        "viceID": null
+      },
+      {
+        "key": "a/e4/note",
+        "source": "entry",
+        "text": "Straße party. Großartig!",
+        "at": "2026-01-12T23:40",
+        "day": "2026-01-12",
+        "viceID": "wine"
+      },
+      {
+        "key": "a/e5/note",
+        "source": "entry",
+        "text": "Café again; the manager’s idea",
+        "at": "2026-01-11T08:15",
+        "day": "2026-01-11",
+        "viceID": "coffee"
+      },
+      {
+        "key": "a/e6/note",
+        "source": "entry",
+        "text": "xab cdef",
+        "at": "2026-01-10T12:00",
+        "day": "2026-01-10",
+        "viceID": "vape"
+      },
+      {
+        "key": "a/e7/note",
+        "source": "entry",
+        "text": "🍷 wine with work friends 🍷",
+        "at": "2026-01-09T18:45",
+        "day": "2026-01-09",
+        "viceID": "wine"
+      },
+      {
+        "key": "d/d3/note",
+        "source": "dayNote",
+        "text": "Привет. Đà Nẵng trip, ệ and й stay",
+        "at": "2026-01-08T00:04",
+        "day": "2026-01-08",
+        "viceID": null
+      },
+      {
+        "key": "a/e8/answer",
+        "source": "entryAnswer",
+        "text": "",
+        "at": "2026-01-07T20:00",
+        "day": "2026-01-07",
+        "viceID": "vape"
+      },
+      {
+        "key": "d/d4/note",
+        "source": "dayNote",
+        "text": "İstanbul call ran late; 2 hrs on the phone",
+        "at": "2026-01-06T00:05",
+        "day": "2026-01-06",
+        "viceID": null
+      },
+      {
+        "key": "a/e9/note",
+        "source": "entry",
+        "text": "𝒜 astral then work",
+        "at": "2026-01-05T09:00",
+        "day": "2026-01-05",
+        "viceID": "coffee"
+      }
+    ],
+    "small": [
+      {
+        "key": "a/s1/note",
+        "source": "entry",
+        "text": "it is what it is",
+        "at": "2026-01-03T09:00",
+        "day": "2026-01-03",
+        "viceID": "coffee"
+      },
+      {
+        "key": "a/s2/note",
+        "source": "entry",
+        "text": "is it over",
+        "at": "2026-01-02T09:00",
+        "day": "2026-01-02",
+        "viceID": "coffee"
+      },
+      {
+        "key": "d/s3/note",
+        "source": "dayNote",
+        "text": "Over the moon",
+        "at": "2026-01-01T00:01",
+        "day": "2026-01-01",
+        "viceID": null
+      }
+    ]
+  },
+  "stopWords": [
+    "a",
+    "about",
+    "am",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "been",
+    "but",
+    "by",
+    "did",
+    "do",
+    "for",
+    "from",
+    "had",
+    "has",
+    "have",
+    "he",
+    "how",
+    "i",
+    "if",
+    "in",
+    "is",
+    "it",
+    "its",
+    "just",
+    "me",
+    "my",
+    "no",
+    "not",
+    "of",
+    "on",
+    "or",
+    "our",
+    "she",
+    "so",
+    "than",
+    "that",
+    "the",
+    "them",
+    "then",
+    "these",
+    "they",
+    "this",
+    "those",
+    "to",
+    "very",
+    "was",
+    "we",
+    "were",
+    "what",
+    "when",
+    "where",
+    "who",
+    "why",
+    "with",
+    "you",
+    "your"
+  ],
+  "cases": [
+    {
+      "part": "fold",
+      "text": "Hello World",
+      "folded": "hello world"
+    },
+    {
+      "part": "fold",
+      "text": "Café ZOË naïve",
+      "folded": "cafe zoe naive"
+    },
+    {
+      "part": "fold",
+      "text": "Café",
+      "folded": "cafe"
+    },
+    {
+      "part": "fold",
+      "text": "Straße",
+      "folded": "strasse"
+    },
+    {
+      "part": "fold",
+      "text": "Æsir Œuvre Þorn",
+      "folded": "aesir oeuvre thorn"
+    },
+    {
+      "part": "fold",
+      "text": "İstanbul",
+      "folded": "istanbul"
+    },
+    {
+      "part": "fold",
+      "text": "don’t ʼtis ‘quoted’",
+      "folded": "don't 'tis 'quoted'"
+    },
+    {
+      "part": "fold",
+      "text": "Đà Nẵng ệ й",
+      "folded": "da nẵng ệ й"
+    },
+    {
+      "part": "fold",
+      "text": "𝒜 astral 🍷",
+      "folded": "𝒜 astral 🍷"
+    },
+    {
+      "part": "fold",
+      "text": "ΣΊΣΥΦΟΣ",
+      "folded": "σίσυφοσ"
+    },
+    {
+      "part": "fold",
+      "text": "ŁÓDŹ Ørsted",
+      "folded": "lodz orsted"
+    },
+    {
+      "part": "fold",
+      "text": "",
+      "folded": ""
+    },
+    {
+      "part": "terms",
+      "query": "work",
+      "words": [
+        "work"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "Work Manager",
+      "words": [
+        "work",
+        "manager"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "the",
+      "words": [
+        "the"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "it is what it is",
+      "words": [
+        "it",
+        "is",
+        "what"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "I was at the",
+      "words": [
+        "i",
+        "was",
+        "at",
+        "the"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "café café",
+      "words": [
+        "cafe"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "Zoë",
+      "words": [
+        "zoe"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "don't",
+      "words": [
+        "don't"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "don’t know",
+      "words": [
+        "don't",
+        "know"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "wed",
+      "words": [
+        "wed"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "we",
+      "words": [
+        "we"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "Strasse",
+      "words": [
+        "strasse"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "𝒜",
+      "words": [
+        "𝒜"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "  deadline   again ",
+      "words": [
+        "deadline",
+        "again"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "18 November",
+      "words": [
+        "18",
+        "november"
+      ]
+    },
+    {
+      "part": "terms",
+      "query": "!!!",
+      "words": []
+    },
+    {
+      "part": "search",
+      "name": "work",
+      "journal": "work",
+      "query": "work",
+      "results": [
+        {
+          "key": "a/e1/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              12,
+              16
+            ]
+          ]
+        },
+        {
+          "key": "d/d1/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              30,
+              34
+            ]
+          ]
+        },
+        {
+          "key": "d/d2/answer",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              18,
+              22
+            ]
+          ]
+        },
+        {
+          "key": "a/e7/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              13,
+              17
+            ]
+          ]
+        },
+        {
+          "key": "a/e9/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              15,
+              19
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "work-manager",
+      "journal": "work",
+      "query": "work manager",
+      "results": [
+        {
+          "key": "a/e1/note",
+          "tier": "allWords",
+          "share": 1.0,
+          "highlights": [
+            [
+              12,
+              16
+            ],
+            [
+              18,
+              25
+            ]
+          ]
+        },
+        {
+          "key": "d/d1/note",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              30,
+              34
+            ]
+          ]
+        },
+        {
+          "key": "d/d2/answer",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              18,
+              22
+            ]
+          ]
+        },
+        {
+          "key": "a/e5/note",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              17,
+              26
+            ]
+          ]
+        },
+        {
+          "key": "a/e7/note",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              13,
+              17
+            ]
+          ]
+        },
+        {
+          "key": "a/e9/note",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              15,
+              19
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "phrase",
+      "journal": "work",
+      "query": "deadline again",
+      "results": [
+        {
+          "key": "a/e1/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              36,
+              50
+            ]
+          ]
+        },
+        {
+          "key": "a/e1/answer",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              4,
+              12
+            ]
+          ]
+        },
+        {
+          "key": "d/d2/answer",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              29,
+              34
+            ]
+          ]
+        },
+        {
+          "key": "a/e5/note",
+          "tier": "someWords",
+          "share": 0.5,
+          "highlights": [
+            [
+              6,
+              11
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "prefix-three-letters",
+      "journal": "work",
+      "query": "wed",
+      "results": [
+        {
+          "key": "d/d1/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              7
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "two-letters-whole-word",
+      "journal": "work",
+      "query": "ca",
+      "results": []
+    },
+    {
+      "part": "search",
+      "name": "folded-query",
+      "journal": "work",
+      "query": "CAFE",
+      "results": [
+        {
+          "key": "a/e3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "key": "a/e5/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "accented-query",
+      "journal": "work",
+      "query": "café",
+      "results": [
+        {
+          "key": "a/e3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "key": "a/e5/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "decomposed-mark",
+      "journal": "work",
+      "query": "cafe",
+      "results": [
+        {
+          "key": "a/e3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "key": "a/e5/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "diaeresis",
+      "journal": "work",
+      "query": "zoe",
+      "results": [
+        {
+          "key": "a/e3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              10,
+              13
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "eszett",
+      "journal": "work",
+      "query": "strasse",
+      "results": [
+        {
+          "key": "a/e4/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "eszett-prefix",
+      "journal": "work",
+      "query": "gros",
+      "results": [
+        {
+          "key": "a/e4/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              14,
+              23
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "apostrophe",
+      "journal": "work",
+      "query": "manager’s",
+      "results": [
+        {
+          "key": "a/e5/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              17,
+              26
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "curly-apostrophe",
+      "journal": "work",
+      "query": "don't know",
+      "results": [
+        {
+          "key": "d/d2/answer",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              2,
+              12
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "phrase-part-share",
+      "journal": "work",
+      "query": "ab cde",
+      "results": [
+        {
+          "key": "a/e6/note",
+          "tier": "phrase",
+          "share": 0.5,
+          "highlights": [
+            [
+              1,
+              8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "astral-before-match",
+      "journal": "work",
+      "query": "wine",
+      "results": [
+        {
+          "key": "a/e7/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              3,
+              7
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "astral-letter",
+      "journal": "work",
+      "query": "𝒜",
+      "results": [
+        {
+          "key": "a/e9/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "cyrillic",
+      "journal": "work",
+      "query": "привет",
+      "results": [
+        {
+          "key": "d/d3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "kept-diacritic",
+      "journal": "work",
+      "query": "ệ",
+      "results": [
+        {
+          "key": "d/d3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              22,
+              23
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "dotted-capital",
+      "journal": "work",
+      "query": "istanbul",
+      "results": [
+        {
+          "key": "d/d4/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "number",
+      "journal": "work",
+      "query": "2",
+      "results": [
+        {
+          "key": "d/d4/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              24,
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "stop-words-dropped",
+      "journal": "work",
+      "query": "the run",
+      "results": [
+        {
+          "key": "a/e3/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              20,
+              27
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "some-words",
+      "journal": "work",
+      "query": "coffees nine sleep",
+      "results": [
+        {
+          "key": "d/d2/note",
+          "tier": "someWords",
+          "share": 0.6666666666666666,
+          "highlights": [
+            [
+              17,
+              24
+            ],
+            [
+              32,
+              36
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "nothing",
+      "journal": "work",
+      "query": "zebra",
+      "results": []
+    },
+    {
+      "part": "search",
+      "name": "punctuation-only",
+      "journal": "work",
+      "query": "...",
+      "results": []
+    },
+    {
+      "part": "search",
+      "name": "empty",
+      "journal": "work",
+      "query": "",
+      "results": []
+    },
+    {
+      "part": "search",
+      "name": "only-stop-words",
+      "journal": "small",
+      "query": "it is",
+      "results": [
+        {
+          "key": "a/s1/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              5
+            ],
+            [
+              11,
+              13
+            ],
+            [
+              14,
+              16
+            ]
+          ]
+        },
+        {
+          "key": "a/s2/note",
+          "tier": "allWords",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              2
+            ],
+            [
+              3,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "only-stop-words-phrase",
+      "journal": "small",
+      "query": "it is what it is",
+      "results": [
+        {
+          "key": "a/s1/note",
+          "tier": "phrase",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              16
+            ]
+          ]
+        },
+        {
+          "key": "a/s2/note",
+          "tier": "someWords",
+          "share": 0.6666666666666666,
+          "highlights": [
+            [
+              0,
+              2
+            ],
+            [
+              3,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "part": "search",
+      "name": "stop-word-and-word",
+      "journal": "small",
+      "query": "is over",
+      "results": [
+        {
+          "key": "a/s2/note",
+          "tier": "allWords",
+          "share": 1.0,
+          "highlights": [
+            [
+              6,
+              10
+            ]
+          ]
+        },
+        {
+          "key": "d/s3/note",
+          "tier": "allWords",
+          "share": 1.0,
+          "highlights": [
+            [
+              0,
+              4
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

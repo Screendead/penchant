@@ -26,6 +26,7 @@ import 'known_answers_body_load_test.dart' as body_load;
 import 'known_answers_figures_test.dart' as figures;
 import 'known_answers_parser_test.dart' as parser;
 import 'known_answers_readers_test.dart' as readers;
+import 'known_answers_search_test.dart' as search;
 import 'known_answers_session_test.dart' as session;
 import 'known_answers_test.dart' as generator;
 import 'known_answers_training_test.dart' as training;
@@ -64,6 +65,9 @@ final Map<String, Future<Map<String, Object?>> Function()?> _sets =
         e.key: () async => e.value(),
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in session.sets.entries)
+        e.key: () async => e.value(),
+      for (final MapEntry<String, Map<String, Object?> Function()> e
+          in search.sets.entries)
         e.key: () async => e.value(),
       for (final MapEntry<String, Map<String, Object?> Function()> e
           in body_load.sets.entries)
