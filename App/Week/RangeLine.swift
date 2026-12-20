@@ -26,6 +26,8 @@ struct RangeLine: View {
     }
 
     private static let handle: CGFloat = Sizes.hitTarget
+    /// Drawn smaller than its 44-point reach so two handles a few units apart still show the band between them.
+    private static let knob: CGFloat = 26
     private static let inset: CGFloat = handle / 2
     private static let trackY: CGFloat = 46
     private static let height: CGFloat = 96
@@ -85,8 +87,8 @@ struct RangeLine: View {
                 .frame(width: span(width), height: 4)
                 .offset(x: Self.inset, y: Self.trackY - 2)
             Capsule().fill(look.palette.text.color)
-                .frame(width: max(4, highX - lowX), height: 4)
-                .offset(x: lowX - (highX == lowX ? 2 : 0), y: Self.trackY - 2)
+                .frame(width: max(6, highX - lowX), height: 6)
+                .offset(x: lowX - (highX == lowX ? 3 : 0), y: Self.trackY - 3)
         }
         .accessibilityHidden(true)
     }
@@ -119,8 +121,8 @@ struct RangeLine: View {
 
     private func markLine(at px: CGFloat, width: CGFloat) -> some View {
         Capsule().fill(look.palette.muted.color)
-            .frame(width: 2, height: 18)
-            .offset(x: px - 1, y: Self.trackY - 9)
+            .frame(width: 2.5, height: 36)
+            .offset(x: px - 1.25, y: Self.trackY - 18)
             .accessibilityHidden(true)
     }
 
@@ -130,8 +132,8 @@ struct RangeLine: View {
         let ink = look.palette.text.color
         let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
         return shape.fill(fill)
-            .overlay(shape.stroke(ink, lineWidth: 2.5))
-            .frame(width: Self.handle - 8, height: Self.handle - 8)
+            .overlay(shape.strokeBorder(ink, lineWidth: 3))
+            .frame(width: Self.knob, height: Self.knob)
             .frame(width: Self.handle, height: Self.handle)
             .offset(x: x(n, width) - Self.inset, y: Self.trackY - Self.inset)
             .accessibilityElement()
@@ -194,7 +196,7 @@ struct RangeLine: View {
             .onEnded { _ in drag = nil }
     }
 
-    /// A press on a handle holds it; between the handles, the band; elsewhere on the line, the nearer end jumps
+    /// A press between the handles holds the band; on or near a handle, that handle; elsewhere on the line, the nearer end jumps
     /// there. With both ends on one number the end is chosen by the way the finger first moves.
     private func begin(at px: CGFloat, width: CGFloat) -> Drag {
         let lowX = x(range.low, width)
@@ -203,10 +205,10 @@ struct RangeLine: View {
         let held: Held?
         if range.low == range.high {
             held = nil
+        } else if px > lowX + Self.knob / 2 && px < highX - Self.knob / 2 {
+            held = .band
         } else if abs(px - lowX) <= reach || abs(px - highX) <= reach {
             held = .end(abs(px - lowX) <= abs(px - highX) ? .low : .high)
-        } else if px > lowX && px < highX {
-            held = .band
         } else {
             held = range.end(for: value(atX: px, width)).map(Held.end)
         }
@@ -225,11 +227,14 @@ struct GuessField: View {
     var body: some View {
         VStack(spacing: Space.l) {
             VStack(spacing: Space.xxs) {
-                Text(CallItWords.range(low: range.low, high: range.high))
-                    .type(TypeScale.stepperFigure)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .minimumScaleFactor(0.5)
+                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                    figure(range.low)
+                    if range.high != range.low {
+                        Text("to").type(TypeScale.displayM, .muted)
+                        figure(range.high)
+                    }
+                }
+                .minimumScaleFactor(0.5)
                 Text(CallItWords.unit(range.high, of: habit)).type(TypeScale.bodyL, .muted)
             }
             .lineLimit(1)
@@ -237,5 +242,9 @@ struct GuessField: View {
             .accessibilityHidden(true)
             RangeLine(range: $range, mark: mark, words: { journal.amountWords(Double($0), of: habit) }, shownHeld: shownHeld)
         }
+    }
+
+    private func figure(_ n: Int) -> some View {
+        Text("\(n)").type(TypeScale.stepperFigure).monospacedDigit().contentTransition(.numericText())
     }
 }
