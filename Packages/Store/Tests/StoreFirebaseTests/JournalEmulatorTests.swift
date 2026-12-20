@@ -256,8 +256,10 @@ private struct Rig {
         try await r.undo(removed)
         #expect(try await r.journal.record(.dateMarkers, id: marker)?.dateMarker?.habitID == habit)
 
-        let today = r.ctx().today
-        let monday = today.adding(days: -(((DayKey(year: 1970, month: 1, day: 5)!.days(to: today) % 7) + 7) % 7))
+        let today: DayKey = r.ctx().today
+        let aMonday = try #require(DayKey(year: 1970, month: 1, day: 5))
+        let sinceMonday: Int = ((aMonday.days(to: today) % 7) + 7) % 7
+        let monday: DayKey = today.adding(days: -sinceMonday)
         try await r.run(CallItGuess.self, .init(week: monday.text, habitId: habit, low: 6, high: 9))
         try await r.run(CallItGuess.self, .init(week: monday.text, habitId: habit, low: 7, high: 8))
         let week = try #require(try await r.journal.record(.calls, id: WeekCalls.id(ownerID: r.uid, week: monday))?.weekCalls)
