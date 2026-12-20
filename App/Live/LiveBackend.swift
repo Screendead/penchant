@@ -29,7 +29,10 @@ struct LiveBackend: Backend {
 
     #if DEBUG
         static func emulators(host: String = "127.0.0.1") -> LiveBackend? {
-            let options = FirebaseOptions(googleAppID: "1:123456789012:ios:0123456789abcdef", gcmSenderID: "123456789012")
+            // The Flutter app's emulator ids (lib/firebase_init.dart): Firebase Auth keeps the signed-in user under a
+            // keychain service named for the app id, so only the same id opens signed in after an install over it.
+            let options = FirebaseOptions(
+                googleAppID: "1:000000000000:ios:0000000000000000", gcmSenderID: "000000000000")
             options.projectID = "demo-tracker"
             // Not a real key. Firebase Installations, which Crashlytics starts, aborts on a key that does not look like
             // one (39 characters starting with A).
