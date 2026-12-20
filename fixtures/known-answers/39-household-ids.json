@@ -1,0 +1,579 @@
+{
+  "generator": "test/known_answers_household_test.dart",
+  "pins": "kitchenItemKey and HouseholdBroughtIn (lib/household/household_bring_in.dart); the ids are in 05-key-ids",
+  "broughtInDoc": "broughtIn",
+  "kept": 16,
+  "cases": [
+    {
+      "part": "kitchenItemKey",
+      "name": "Eggs",
+      "unit": "item",
+      "key": "egg|item"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "egg",
+      "unit": "item",
+      "key": "egg|item"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "  Baby   Carrots ",
+      "unit": "g",
+      "key": "baby carrot|g"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Glass",
+      "unit": null,
+      "key": "glass|"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Peas",
+      "unit": "g",
+      "key": "pea|g"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Gas",
+      "unit": null,
+      "key": "gas|"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Oats",
+      "unit": "g",
+      "key": "oat|g"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Hummus",
+      "unit": "g",
+      "key": "hummu|g"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Lentils",
+      "unit": "ml",
+      "key": "lentil|ml"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Crème Fraîche",
+      "unit": "ml",
+      "key": "crème fraîche|ml"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "TOMATOES",
+      "unit": "item",
+      "key": "tomatoe|item"
+    },
+    {
+      "part": "kitchenItemKey",
+      "name": "Bus",
+      "unit": "item",
+      "key": "bus|item"
+    },
+    {
+      "part": "ledgerRead",
+      "json": {
+        "v": 1,
+        "members": [
+          "a",
+          "b"
+        ]
+      },
+      "members": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "part": "ledgerRead",
+      "json": {
+        "v": 1,
+        "members": [
+          "a",
+          "",
+          7,
+          "a",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      },
+      "members": [
+        "a",
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    {
+      "part": "ledgerRead",
+      "json": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14",
+          "uid-15",
+          "uid-16",
+          "uid-17",
+          "uid-18"
+        ]
+      },
+      "members": [
+        "uid-01",
+        "uid-02",
+        "uid-03",
+        "uid-04",
+        "uid-05",
+        "uid-06",
+        "uid-07",
+        "uid-08",
+        "uid-09",
+        "uid-10",
+        "uid-11",
+        "uid-12",
+        "uid-13",
+        "uid-14",
+        "uid-15",
+        "uid-16"
+      ]
+    },
+    {
+      "part": "ledgerRead",
+      "json": {
+        "v": 2
+      },
+      "members": []
+    },
+    {
+      "part": "ledgerRead",
+      "json": "not a map",
+      "members": []
+    },
+    {
+      "part": "ledgerRead",
+      "json": null,
+      "members": []
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-01",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-02",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-03",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-04",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-05",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-06",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-07",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-08",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-09",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-10",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-11",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-12",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-13",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-14",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-15",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14",
+          "uid-15"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-16",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-01",
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14",
+          "uid-15",
+          "uid-16"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-17",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-02",
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14",
+          "uid-15",
+          "uid-16",
+          "uid-17"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAdd",
+      "add": "uid-18",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-03",
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14",
+          "uid-15",
+          "uid-16",
+          "uid-17",
+          "uid-18"
+        ]
+      }
+    },
+    {
+      "part": "ledgerAddAgain",
+      "add": "uid-18",
+      "stored": {
+        "v": 1,
+        "members": [
+          "uid-04",
+          "uid-05",
+          "uid-06",
+          "uid-07",
+          "uid-08",
+          "uid-09",
+          "uid-10",
+          "uid-11",
+          "uid-12",
+          "uid-13",
+          "uid-14",
+          "uid-15",
+          "uid-16",
+          "uid-17",
+          "uid-18"
+        ]
+      }
+    },
+    {
+      "part": "ledgerOnlyOf",
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "of": [
+        "b",
+        "c",
+        "d"
+      ],
+      "stored": {
+        "v": 1,
+        "members": [
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "part": "copiedId",
+      "shelf": "kitchenItems",
+      "id": "Xk3pL9qQm2Rt7vW1yZ0a",
+      "copied": "u-5qXD4R_JUDR_m1mIsHfg=="
+    },
+    {
+      "part": "copiedId",
+      "shelf": "mealPlans",
+      "id": "2026-01-05",
+      "copied": "ZbIMHWVDQCeKZmlA7d2pDQ=="
+    },
+    {
+      "part": "copiedId",
+      "shelf": "dependents",
+      "id": "c8Jd0sPq",
+      "copied": "iLbrwc9cC7d7JUOguTrylQ=="
+    },
+    {
+      "part": "broughtInId",
+      "uid": "Hq2mUuJ8bVfT0cXaZ1yW3eRk9sP4",
+      "shelf": "kitchenItems",
+      "sourceId": "Xk3pL9qQm2Rt7vW1yZ0a",
+      "id": "Iuam5wX1jGejbnRLQd82Jw=="
+    },
+    {
+      "part": "broughtInId",
+      "uid": "Hq2mUuJ8bVfT0cXaZ1yW3eRk9sP4",
+      "shelf": "dependents",
+      "sourceId": "c8Jd0sPq",
+      "id": "eL4e1es6BgAPGgjKwutePQ=="
+    }
+  ]
+}
