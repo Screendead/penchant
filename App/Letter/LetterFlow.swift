@@ -6,13 +6,15 @@ import SwiftUI
 /// The letter's confirm: the period, what would be sent, Send and write. The long owner brings the counts, "See
 /// everything sent", the working page with Stop, and the letter itself.
 struct LetterFlow: View {
-    @State private var span: LetterSpan
+    let asked: LetterSpan?
+    @State private var chosen: LetterSpan?
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
 
-    init(span: LetterSpan?) { _span = State(initialValue: span ?? .threeMonths) }
+    init(span: LetterSpan?) { asked = span }
 
     var body: some View {
+        let span = chosen ?? asked ?? LetterSpan.usual(journal.today)
         let range = span.range(today: journal.today)
         FlowPage(
             "A letter about", eyebrow: "\(journal.dayWords(range.lowerBound)) to \(journal.dayWords(range.upperBound))",
@@ -20,7 +22,7 @@ struct LetterFlow: View {
         ) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(LetterSpan.allCases, id: \.self) { choice in
-                    ChoiceRow(choice.name, selected: choice == span) { span = choice }
+                    ChoiceRow(choice.name, selected: choice == span) { chosen = choice }
                 }
             }
         }

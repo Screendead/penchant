@@ -50,13 +50,9 @@ struct WeekFlow: View {
             case .training:
                 FlowPage("Training", page: index, of: steps.count, back: back, leave: close, primary: FlowAction("Next", action: next))
             case .lastGuess:
-                FlowPage(
-                    "No guess last week", eyebrow: "Call it · last week", page: index, of: steps.count, back: back,
-                    leave: FlowAction("Skip the game") { step = .done }, primary: FlowAction("Guess this week", action: next))
+                CallItLastWeekPage(week: week, page: index, of: steps.count, back: back, skip: { step = .done }, next: next)
             case .guess:
-                FlowPage(
-                    WeekWords.question(card.headline, journal: journal), eyebrow: "Call it · this week", page: index,
-                    of: steps.count, back: back, leave: close, primary: FlowAction("Call it", enabled: false) {})
+                CallItGuessPage(week: week, headline: card.headline, page: index, of: steps.count, back: back, close: close, next: next)
             case .done:
                 FlowPage("Done", page: index, of: steps.count, centered: true, back: back, primary: FlowAction("Done") { navigator.endFlow() })
             }
@@ -82,11 +78,5 @@ enum WeekWords {
         guard let habit = journal.habit(line.habitID) else { return "" }
         let usual = line.usual.map { " Usually \(Comparison.number($0))." } ?? ""
         return "\(habit.name): \(journal.amountWords(line.total, of: habit)).\(usual)"
-    }
-
-    /// "How many glasses of wine?"
-    @MainActor static func question(_ line: WeeklyCard.HabitLine?, journal: JournalModel) -> String {
-        guard let line, let habit = journal.habit(line.habitID) else { return "How many this week?" }
-        return "How many \(habit.unitLabel ?? habit.unit.rawValue + "s") of \(habit.name.lowercased())?"
     }
 }

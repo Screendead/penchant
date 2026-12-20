@@ -99,25 +99,27 @@ public struct WeeklyCard: Hashable, Sendable {
         let end = week.adding(days: 6)
         let review = WeeklyReview(today: week.adding(days: 7), journal: journal)
         let model = journal.dayModel
-        let lines = review.habits.map { h in
-            let mine = urges.filter { u in
+        var lines: [HabitLine] = []
+        var entries: [Int] = []
+        for h in review.habits {
+            let mine: [UrgeMoment] = urges.filter { u in
                 let day = model.day(containing: u.at)
                 return u.habitID == h.id && day >= week && day <= end
             }
-            return (
-                h.entries,
-                HabitLine(
-                    habitID: h.id, total: h.usual.total, usual: h.usual.value,
-                    comparison: journal.plainComparison(h.id, span: week...end),
-                    urges: mine.isEmpty ? nil : UrgeCount(mine))
-            )
+            let comparison: Comparison = journal.plainComparison(h.id, span: week...end)
+            let count: UrgeCount? = mine.isEmpty ? nil : UrgeCount(mine)
+            lines.append(HabitLine(habitID: h.id, total: h.usual.total, usual: h.usual.value, comparison: comparison, urges: count))
+            entries.append(h.entries)
         }
-        let top = lines.enumerated().filter { $0.element.0 > 0 }.max { a, b in
-            a.element.0 != b.element.0 ? a.element.0 < b.element.0 : a.offset > b.offset
+        // The most entries; the earlier habit on a tie.
+        var top: Int?
+        for i in lines.indices where entries[i] > 0 {
+            if let t = top, entries[t] >= entries[i] { continue }
+            top = i
         }
         self.week = week
-        self.headline = top?.element.1
-        self.others = lines.enumerated().filter { $0.offset != top?.offset }.map(\.element.1)
+        self.headline = top.map { lines[$0] }
+        self.others = lines.indices.filter { $0 != top }.map { lines[$0] }
         self.training = training
         self.patterns = patterns
     }
