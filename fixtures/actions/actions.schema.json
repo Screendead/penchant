@@ -50,6 +50,55 @@
         "additionalProperties": false
       }
     },
+    "child.draft": {
+      "policy": "confirm",
+      "refusals": ["bounds","day","gone","long","name","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40,
+            "x-refusal": "name"
+          },
+          "born": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "day"
+          },
+          "texture": {
+            "type": "string",
+            "enum": ["smooth","mashed","soft","family"]
+          },
+          "dislikes": {
+            "type": "string",
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          },
+          "notes": {
+            "type": "string",
+            "x-maxUtf16": 300,
+            "x-refusal": "long"
+          },
+          "snacks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "eats": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
     "day.markClean": {
       "policy": "now",
       "refusals": ["future","has_entries","locked","shape","unknown_habit"],

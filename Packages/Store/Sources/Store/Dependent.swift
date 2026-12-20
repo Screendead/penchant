@@ -36,6 +36,8 @@ public enum DependentBounds {
     public static let checkedName = 60
     public static let maxLadderStep: Int64 = 6
     public static let maxSnacks: Int64 = 2
+    /// The coach plans for at most this many children (`c1` to `c4`).
+    public static let children = 4
 }
 
 /// The dependent's `_text`: collapsed, 1 to `max` UTF-16 units, no C0, DEL or C1 control.
@@ -50,6 +52,12 @@ public struct ChildAllergyEntry: Equatable, Sendable {
     public var name: String
     public var kind: AllergyKind
     public var aliases: [String]
+
+    public init(name: String, kind: AllergyKind, aliases: [String] = []) {
+        self.name = name
+        self.kind = kind
+        self.aliases = aliases
+    }
 
     static func read(_ v: JSONValue?) -> ChildAllergyEntry? {
         guard let o = v?.object, let name = dependentText(o["name"], DependentBounds.allergyName),
@@ -66,18 +74,51 @@ public struct ChildAllergyEntry: Equatable, Sendable {
         return ChildAllergyEntry(name: name, kind: kind, aliases: aliases)
     }
 
-    var json: JSONObject {
+    public var json: JSONObject {
         var o = JSONObject(["name": .string(name), "kind": .string(kind.rawValue)])
         if !aliases.isEmpty { o["aliases"] = .array(aliases.map(JSONValue.string)) }
         return o
     }
 }
 
-/// The milk-ladder step the parent reports; the coach never sets it.
+/// Which chart of the ladder table a step was confirmed against: `ladder.chart` in the sealed document.
+public struct LadderChartRef: Equatable, Sendable {
+    public var id: String
+    public var version: Int64
+
+    public init(id: String, version: Int64) {
+        self.id = id
+        self.version = version
+    }
+
+    /// Nil for anything malformed, which makes the step act as 0.
+    static func read(_ v: JSONValue?) -> LadderChartRef? {
+        guard let o = v?.object, let id = dependentText(o["id"], 40), case .int(let version)? = o["version"], version >= 1
+        else { return nil }
+        return LadderChartRef(id: id, version: version)
+    }
+
+    public var json: JSONObject { JSONObject(["id": .string(id), "version": .int(version)]) }
+}
+
+/// The milk-ladder step the parent reports; the coach never sets it. `chart` and `confirmedAt` are the Swift app's
+/// (`food-and-household.md` 11a): the frozen app drops them on a re-save. A malformed one reads as absent, so the step
+/// acts as 0, rather than refusing the child: a child who fails to read is checked by nothing.
 public struct LadderStep: Equatable, Sendable {
     public var step: Int64
     public var at: String?
     public var by: LadderBy?
+    public var chart: LadderChartRef?
+    /// The day the parent confirmed the step on this app's confirm page.
+    public var confirmedAt: String?
+
+    public init(step: Int64, at: String? = nil, by: LadderBy? = nil, chart: LadderChartRef? = nil, confirmedAt: String? = nil) {
+        self.step = step
+        self.at = at
+        self.by = by
+        self.chart = chart
+        self.confirmedAt = confirmedAt
+    }
 
     static func read(_ v: JSONValue?) -> LadderStep? {
         guard let o = v?.object, case .int(let step)? = o["step"], step >= 0, step <= DependentBounds.maxLadderStep
@@ -86,13 +127,17 @@ public struct LadderStep: Equatable, Sendable {
         if present(o["at"]) != nil && at == nil { return nil }
         let by: LadderBy? = Read.named(o["by"])
         if present(o["by"]) != nil && by == nil { return nil }
-        return LadderStep(step: step, at: at, by: by)
+        return LadderStep(
+            step: step, at: at, by: by, chart: LadderChartRef.read(o["chart"]), confirmedAt: validDayKey(o["confirmedAt"]))
     }
 
-    var json: JSONObject {
+    /// Every key, the two Swift-only ones included.
+    public var json: JSONObject {
         var o = JSONObject(["step": .int(step)])
         if let at { o["at"] = .string(at) }
         if let by { o["by"] = .string(by.rawValue) }
+        if let chart { o["chart"] = .object(chart.json) }
+        if let confirmedAt { o["confirmedAt"] = .string(confirmedAt) }
         return o
     }
 }
