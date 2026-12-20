@@ -117,7 +117,7 @@ import Testing
     }
 
     static func check(_ child: Dependent, _ table: LadderTable, _ extras: MealExtras) -> PlanCheckInput {
-        var input = PlanCheckInput(now: Date(timeIntervalSince1970: 1_765_000_000), zone: .gmt)
+        var input = PlanCheckInput(now: Date(timeIntervalSince1970: 1_796_731_200), zone: .gmt)
         input.children = [(id: "c", child: child)]
         input.ladderTable = table
         input.ladder = .open
@@ -161,6 +161,24 @@ import Testing
                 plan, extras: extras, childID: "c", before: sam, after: lowered, table: Self.shipped, gate: .open
             ).isEmpty)
         #expect(PlanCheck.ladderRefusal(plan, Self.check(sam, Self.shipped, extras))?.code == "ladder_disallowed")
+    }
+
+    /// The whole plan check, as the meal week runs it, refuses exactly what it refused with no chart at all.
+    @Test func anUncheckedChartChecksAPlanAsNoChartDoes() throws {
+        let chart = try #require(Self.shipped.charts.first)
+        let sam = Self.onStep2(of: chart)
+        let plan = PlanFixtures.plan(dinners: [("2026-12-10", "Rice")], children: ["c"])
+        let ref = PlannedMealRef.all(in: plan)[0].ref
+        for form in [nil, "free"] + chart.steps.last!.forms {
+            var extra = MealExtra()
+            extra.milkForm = form
+            let extras = MealExtras(meals: [(ref.id, extra)])
+            var shipped = Self.check(sam, Self.shipped, extras), empty = Self.check(sam, .empty, extras)
+            shipped.byHand = "2026-12-10"
+            empty.byHand = "2026-12-10"
+            #expect(PlanCheck.refusal(plan, shipped) == PlanCheck.refusal(plan, empty), "\(form ?? "none")")
+            #expect((PlanCheck.refusal(plan, shipped)?.code == "ladder_disallowed") == (form != "free"), "\(form ?? "none")")
+        }
     }
 
     @Test func aCheckedChartActs() throws {
