@@ -6,12 +6,13 @@ import Store
 
 /// The phone tier's answers, no Claude: log by words through `WordsParser` (a receipt with Undo, or a review card
 /// when a phrase is not read whole), open a page, counts, "what's next", settings by talk (a confirm card), and
-/// questions about the app from `AppGuide`.
+/// History by talk (`HistoryTalk.swift`), and questions about the app from `AppGuide`.
 @MainActor struct PhoneTier: PhoneAnswering {
     func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> PhoneReply {
         let journal = context.journal
         let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         if let blocks = Self.settings(lower, context.settings) { return PhoneReply(blocks) }
+        if let blocks = await Self.history(lower, journal: journal, settings: context.settings) { return PhoneReply(blocks) }
         if let blocks = Self.next(lower, journal) { return PhoneReply(blocks) }
         if let blocks = Self.count(lower, journal) { return PhoneReply(blocks) }
         if let blocks = Self.open(lower) { return PhoneReply(blocks) }
