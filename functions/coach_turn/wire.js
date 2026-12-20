@@ -7,6 +7,7 @@ const AREAS = ['habits', 'food', 'training', 'mood', 'notes', 'health', 'calenda
 const ABILITIES = ['talk', 'log', 'ask', 'notes', 'tags', 'names'];
 const TRIGGERS = [
   'message', 'note', 'retry', 'notWhatIMeant', 'olderNotes', 'tidyTags', 'habitNames', 'breach', 'weekStart', 'intakeDone',
+  'planDay',
 ];
 // Turns with no text that talk's train variant answers.
 const TRAIN_TRIGGERS = ['breach', 'weekStart', 'intakeDone'];
@@ -130,6 +131,7 @@ function validRequest(raw) {
   if (d.trigger === 'habitNames' && d.ability !== null && d.ability !== 'names') return null;
   if ((d.ability === 'names' || d.trigger === 'habitNames') && !validHabitPart(d.parts)) return null;
   if (TRAIN_TRIGGERS.includes(d.trigger) && d.ability !== 'talk') return null;
+  if (d.trigger === 'planDay' && (d.ability !== 'talk' || d.text == null || d.text.trim() === '')) return null;
   if ((d.trigger === 'breach') !== (d.parts.breach !== undefined)) return null;
   if (d.parts.breach !== undefined && !validBreach(d.parts.breach)) return null;
   if (d.parts.labelPhoto !== undefined && !validPhoto(d.parts.labelPhoto)) return null;
