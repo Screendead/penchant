@@ -52,6 +52,23 @@ words for each. One log line per invocation, only codes, counts and booleans (`l
 else).
 
 - `coachTurn` (120 s, 512 MiB): the router (Haiku) and `talk`, `log`, `ask`, `notes`, `tags`, `names`.
+  - General `talk`'s M6 tools (`variants.js`, `abilities.js` `generalTalk`). A request without them gets
+    `SPECIALISTS.talk` unchanged. With cap `patterns1` (no phone sends it yet; the build that applies these from a
+    talk reply adds it) the model may propose `marker.add` (`mark_date`), `marker.remove` (`unmark_date`) and
+    `callIt.guess` (`call_it`), schemas from the catalogue, needing `block.confirm` as every action does. Beyond
+    the schema the server makes the phone's own checks against what round 0 sent: a real day and a non-blank
+    name; `markerId` listed in `parts.markers` (else `gone`); the week is the person's current Monday (`week_start`,
+    `closed`), `low <= high` (`range`); every `habitId` listed in `parts.habits.habits[].id` (`unknown_habit`), so a
+    `patterns1` build attaches `parts.habits` with each habit's `id` beside its `n` (ids in a `look_up` result
+    are not taken).
+    A `show_block` tool is offered for each of `finding`, `description` and `letter` whose `block.` cap the request
+    carries and whose part lists one: `parts.findings` `[{id, text}]` (area Findings), `parts.descriptions`
+    `[{id, text}]` and `parts.letters` `[{id, from, to}]` (both Habits; `parts.markers` `[{id, day, name}]` too).
+    The model names only a kind and an id; the server writes the block from the part: `finding {findingId}`,
+    `letter {letterId}`, `description {text}` with the phone's text verbatim, and the alts the phone uses ("A
+    pattern.", "A letter.", "Description, not a finding: ..."). No model-written figure reaches a block. `moment`
+    is not offered: the phone reads a moment's `id` field, which a flat wire block already uses for the block id.
+    Later rounds carry no parts, so ids are checked against the parts in the carried first message.
 - `coachLong` (360 s, 1 GiB; the turn ends itself at 330 s with reason `timeout`, inside the SDK's 340 s): `look`
   (weight 10), `letter` (20) and `week` (4), all on `claude-opus-5-5` (`week` at effort `low`, the others `medium`)
   (`long.js`). The phone always names the ability; nothing is routed. Triggers `message`, `escalate` (ask handed the

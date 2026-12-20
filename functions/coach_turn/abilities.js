@@ -448,7 +448,21 @@ const VARIANTS = {
   },
 };
 
+// General talk for this request: today's, plus M6's actions for a phone that sends their cap and a show_block for
+// the pattern cards whose cap it sends and whose ids it sent. A request with neither gets SPECIALISTS.talk itself.
+function generalTalk(caps, parts) {
+  const actions = caps.includes(variants.PATTERN_CAP) ? variants.PATTERN_TOOLS : [];
+  const kinds = variants.patternKinds(caps, parts);
+  if (actions.length === 0 && kinds.length === 0) return SPECIALISTS.talk;
+  return {
+    ...SPECIALISTS.talk,
+    tools: [...GENERAL_TOOLS, ...actions.map((t) => t.tool), ...(kinds.length > 0 ? [variants.patternBlockTool(kinds)] : [])],
+    actionTools: actions,
+    patternKinds: kinds,
+  };
+}
+
 // The ability's consent areas, beyond whatever the parts carry.
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'] };
 
-module.exports = { DATA_RULE, JOURNAL_TABLES, HAIKU, OPUS, VARIANTS, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };
+module.exports = { DATA_RULE, JOURNAL_TABLES, HAIKU, OPUS, VARIANTS, generalTalk, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };

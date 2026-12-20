@@ -75,6 +75,14 @@ const BREACH_ACTIONS = [
   ['session.swapExercise', 'swap_exercise', 'swap_exercise'],
 ];
 
+// General talk's M6 actions, offered only to a phone that sends this cap (it applies them from a talk reply).
+const PATTERN_CAP = 'patterns1';
+const PATTERN_ACTIONS = [
+  ['marker.add', 'mark_date', null, PATTERN_CAP],
+  ['marker.remove', 'unmark_date', null, PATTERN_CAP],
+  ['callIt.guess', 'call_it', null, PATTERN_CAP],
+];
+
 // What a catalogued action is for, when its schema is the phone's.
 const WORDS = {
   'weight.log': 'Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape measurement, at (ISO date-time) when they weighed, left out for just now.',
@@ -94,6 +102,13 @@ const WORDS = {
   'child.draft':
     'Add a child, or change a child\'s everyday details by childId from parts.household: name, born (yyyy-MM-dd), texture, ' +
     'dislikes, notes, snacks (0 to 2), eats. Never allergies, diet rules or a milk ladder step: only a parent sets those, on the child\'s page.',
+  'marker.add':
+    'Mark a date they name ("mark the day I started the new job"): day (yyyy-MM-dd), name in a few words of theirs, ' +
+    'and habitId from parts.habits only when they tie it to one habit.',
+  'marker.remove': 'Remove a marked date they name: markerId from parts.markers.',
+  'callIt.guess':
+    'Their guess for this week when they say how many they expect ("about 10 coffees this week"): week (this ' +
+    'week\'s Monday, yyyy-MM-dd), habitId from parts.habits, low and high whole numbers, the same for one number.',
 };
 const proposeWords = (id) => WORDS[id] ?? `Propose ${id}; the person confirms it on a card.`;
 
@@ -198,6 +213,73 @@ function blockFields(variant, input, today) {
   return { fields: {} };
 }
 
+// The ids a part lists: [{id, ...}], or under parts.habits.habits for habits. Bounded as the catalogue bounds a
+// record id, in UTF-16 units.
+const isId = (v) => typeof v === 'string' && v.length >= 1 && v.length <= 1500;
+const listed = (list) => (Array.isArray(list) ? list.filter((r) => r != null && typeof r === 'object' && isId(r.id)) : []);
+const habitIds = (parts) => new Set(listed(parts?.habits?.habits).map((h) => h.id));
+const mondayOf = (day) => {
+  const d = realDay(day);
+  return addDays(day, -((d.getUTCDay() + 6) % 7));
+};
+
+// The phone's own checks on an M6 action that the schema cannot make, against what it sent; a refusal code or null.
+function patternRefusal(id, input, parts, today) {
+  if (id === 'marker.add') {
+    if (realDay(input.day) == null || input.name.trim() === '') return 'shape';
+    return input.habitId !== undefined && !habitIds(parts).has(input.habitId) ? 'unknown_habit' : null;
+  }
+  if (id === 'marker.remove') return listed(parts?.markers).some((m) => m.id === input.markerId) ? null : 'gone';
+  if (id === 'callIt.guess') {
+    if (realDay(input.week) == null || mondayOf(input.week) !== input.week) return 'week_start';
+    if (input.week !== mondayOf(today)) return 'closed';
+    if (input.low > input.high) return 'range';
+    return habitIds(parts).has(input.habitId) ? null : 'unknown_habit';
+  }
+  return null;
+}
+
+// M6's blocks in general talk, each by an id from the part named here. A kind is offered only when the phone sends
+// its cap and that part lists one, so a build that sends neither gets today's tools.
+const PATTERN_BLOCKS = { finding: 'findings', description: 'descriptions', letter: 'letters' };
+const DESCRIPTION_LABEL = 'Description, not a finding';
+const MAX_DESCRIPTION = 300;
+
+const shownIn = (kind, parts) =>
+  listed(parts?.[PATTERN_BLOCKS[kind]]).filter((r) => kind !== 'description' || (typeof r.text === 'string' && r.text.trim() !== '' && r.text.length <= MAX_DESCRIPTION));
+
+const patternKinds = (caps, parts) => Object.keys(PATTERN_BLOCKS).filter((k) => caps.includes(`block.${k}`) && shownIn(k, parts).length > 0);
+
+const patternBlockTool = (kinds) => ({
+  name: 'show_block',
+  description:
+    'Show one of the app\'s own cards under the reply, by an id from what the phone sent; the phone draws it. ' +
+    [
+      kinds.includes('finding') ? 'finding: a pattern by its id in parts.findings.' : null,
+      kinds.includes('description') ? `description: a plain average, split or count by its id in parts.descriptions; it is "${DESCRIPTION_LABEL}", never a cause.` : null,
+      kinds.includes('letter') ? 'letter: a saved letter by its id in parts.letters.' : null,
+    ].filter(Boolean).join(' ') +
+    ' Never state a figure that is not in what the phone sent.',
+  input_schema: {
+    type: 'object',
+    properties: { kind: { type: 'string', enum: kinds }, id: { type: 'string' } },
+    required: ['kind', 'id'],
+    additionalProperties: false,
+  },
+});
+
+// A pattern block's wire fields with its alt (the phone's own words for each), or a refusal.
+function patternBlock(kinds, input, parts) {
+  const kind = input?.kind;
+  if (!kinds.includes(kind)) return { why: 'invalid: not a block this coach shows' };
+  const row = shownIn(kind, parts).find((r) => r.id === input.id);
+  if (row == null) return { why: `invalid: name one by its id in parts.${PATTERN_BLOCKS[kind]}` };
+  if (kind === 'finding') return { fields: { findingId: row.id }, alt: 'A pattern.' };
+  if (kind === 'letter') return { fields: { letterId: row.id }, alt: 'A letter.' };
+  const words = row.text.trim();
+  return { fields: { text: words }, alt: `${DESCRIPTION_LABEL}: ${words}` };
+}
+
 // What the frozen checks read, from the parts the phone sent: the exercise menu, the person's loads and plan weeks
 // under parts.plan, the session under way there as live, a breach from parts.breach, intake answers under parts.intake.
 function checkView(req) {
@@ -228,5 +310,9 @@ function checkView(req) {
 const FOOD_TOOLS = resolveAll(FOOD_ACTIONS);
 const TRAIN_TOOLS = resolveAll(TRAIN_ACTIONS);
 const BREACH_TOOLS = resolveAll(BREACH_ACTIONS);
+const PATTERN_TOOLS = resolveAll(PATTERN_ACTIONS);
 
-module.exports = { BLOCK_KINDS, BREACH_TOOLS, FOOD_TOOLS, TRAIN_TOOLS, blockFields, checkView, planDayRefusal, showBlock };
+module.exports = {
+  BLOCK_KINDS, BREACH_TOOLS, FOOD_TOOLS, PATTERN_BLOCKS, PATTERN_CAP, PATTERN_TOOLS, TRAIN_TOOLS, blockFields, checkView,
+  patternBlock, patternBlockTool, patternKinds, patternRefusal, planDayRefusal, showBlock,
+};

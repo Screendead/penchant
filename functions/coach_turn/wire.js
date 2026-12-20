@@ -32,6 +32,7 @@ const PART_AREAS = {
   mood: 'mood',
   notes: 'notes', note: 'notes', labels: 'notes',
   findings: 'findings',
+  descriptions: 'habits', letters: 'habits', markers: 'habits',
   calendar: 'calendar',
 };
 

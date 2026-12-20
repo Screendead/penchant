@@ -1578,6 +1578,139 @@
       },
       "stateless": "day",
       "expect": "day"
+    },
+    {
+      "name": "mark a date",
+      "tool": "marker.add",
+      "input": {
+        "day": "2026-07-20",
+        "name": "New job"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "mark a date about one habit",
+      "tool": "marker.add",
+      "input": {
+        "day": "2026-07-20",
+        "name": "Moved house",
+        "habitId": "h-wine"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a marked date's name too long",
+      "tool": "marker.add",
+      "input": {
+        "day": "2026-07-20",
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "a marked date with a blank name",
+      "tool": "marker.add",
+      "input": {
+        "day": "2026-07-20",
+        "name": "  "
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a marked date about no habit there",
+      "tool": "marker.add",
+      "input": {
+        "day": "2026-07-20",
+        "name": "New job",
+        "habitId": "h-none"
+      },
+      "stateless": null,
+      "expect": "unknown_habit"
+    },
+    {
+      "name": "remove a marked date that isn't there",
+      "tool": "marker.remove",
+      "input": {
+        "markerId": "m-none"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "guess this week",
+      "tool": "callIt.guess",
+      "input": {
+        "week": "2026-12-14",
+        "habitId": "h-wine",
+        "low": 8,
+        "high": 12
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "guess a week that has ended",
+      "tool": "callIt.guess",
+      "input": {
+        "week": "2026-12-07",
+        "habitId": "h-wine",
+        "low": 8,
+        "high": 12
+      },
+      "stateless": null,
+      "expect": "closed"
+    },
+    {
+      "name": "guess a week by a day that isn't its Monday",
+      "tool": "callIt.guess",
+      "input": {
+        "week": "2026-12-15",
+        "habitId": "h-wine",
+        "low": 8,
+        "high": 12
+      },
+      "stateless": null,
+      "expect": "week_start"
+    },
+    {
+      "name": "guess with the ends the wrong way round",
+      "tool": "callIt.guess",
+      "input": {
+        "week": "2026-12-14",
+        "habitId": "h-wine",
+        "low": 12,
+        "high": 8
+      },
+      "stateless": null,
+      "expect": "range"
+    },
+    {
+      "name": "guess below zero",
+      "tool": "callIt.guess",
+      "input": {
+        "week": "2026-12-14",
+        "habitId": "h-wine",
+        "low": -1,
+        "high": 8
+      },
+      "stateless": "range",
+      "expect": "range"
+    },
+    {
+      "name": "guess for no habit there",
+      "tool": "callIt.guess",
+      "input": {
+        "week": "2026-12-14",
+        "habitId": "h-none",
+        "low": 1,
+        "high": 2
+      },
+      "stateless": null,
+      "expect": "unknown_habit"
     }
   ]
 }
