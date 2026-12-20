@@ -64,6 +64,7 @@ struct Flash: Equatable {
     private(set) var household: HouseholdView?
     /// The summary this phone last sent, so it never sends the same one twice in a row (JournalHousehold.swift).
     @ObservationIgnored var householdSent: HouseholdSummary?
+    @ObservationIgnored private let householdUpkeep = HouseholdUpkeep()
     /// The food shelves as last heard; nil before they are heard and where they are not read (`JournalFood.swift`).
     var foodShelves: FoodShelvesView?
     /// The weigh-in day from Settings, 0 for Monday through 6; nil with none chosen. Kept by `keepsFoodNeeds()`.
@@ -165,6 +166,7 @@ struct Flash: Equatable {
                     for await view in households {
                         guard let self else { return }
                         self.household = view
+                        self.householdUpkeep.keep(view, door: self.householdDoor)
                         self.keepHouseholdSummary()
                     }
                 })
@@ -265,6 +267,9 @@ struct Flash: Equatable {
     var activeHabits: [Habit] { habits.filter { !$0.archived } }
 
     func habit(_ id: String) -> Habit? { habits.first { $0.id == id } }
+
+    /// Starts, joins, leaves and moves a household; nil where the source has no households.
+    var householdDoor: (any HouseholdDoor)? { source.householdDoor }
 
     /// Backup and restore for this journal; nil where the source has none.
     var backups: (any BackupSource)? { source.backups }
@@ -448,6 +453,7 @@ struct Flash: Equatable {
         ctx.moodVocabulary = moodVocabulary
         ctx.farAboveUsual = farAboveUsual
         planContext(&ctx)
+        foodContext(&ctx)
         return ctx
     }
 
@@ -460,8 +466,14 @@ struct Flash: Equatable {
     ) async -> ActionReceipt? {
         var ctx = context(via: via)
         if let id { ctx.newID = { id } }
-        guard let receipt = try? await runner.run(action, input, ctx: ctx, confirmed: confirmed) else {
-            show(UndoOffer(id: UUID().uuidString, words: "That wasn't saved. Try it again.", token: nil, refused: true))
+        let receipt: ActionReceipt
+        do {
+            receipt = try await runner.run(action, input, ctx: ctx, confirmed: confirmed)
+        } catch {
+            let words =
+                error as? ShelfError == .notReached
+                ? "Not saved. Your household needs a connection for this." : "That wasn't saved. Try it again."
+            show(UndoOffer(id: UUID().uuidString, words: words, token: nil, refused: true))
             return nil
         }
         switch receipt.outcome {

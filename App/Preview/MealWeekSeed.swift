@@ -92,6 +92,7 @@ enum MealWeekSeed {
         var extra = MealExtra()
         extra.tags = ["Milk-free", "30 min", "Uses spinach"]
         extra.grams = 1030
+        extra.per100 = JSONObject(["kcal": .double(118), "proteinG": .double(8.2), "carbG": .double(12.5), "fatG": .double(3.9)])
         extra.basis = .calculated
         extra.portions = home.shared ? [(uid, 450), (partner, 380), (child, 200)] : [(uid, 450)]
         extra.prepStart = "18:30"

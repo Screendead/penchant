@@ -50,8 +50,11 @@ enum BodyRenders {
 
     /// Health's daily body mass from another scale, on days between the weigh-ins.
     @MainActor private static func healthDays(_ journal: JournalModel) -> [(day: DayKey, kg: Double)] {
-        [4, 11, 18, 25, 39, 53, 67, 81].map { ago in
-            (journal.today.adding(days: -ago), 84.1 - Double(81 - ago) * 0.03 + (ago % 3 == 0 ? 0.5 : -0.2))
+        let agos: [Int] = [4, 11, 18, 25, 39, 53, 67, 81]
+        return agos.map { (ago: Int) -> (day: DayKey, kg: Double) in
+            let drift: Double = Double(81 - ago) * 0.03
+            let wobble: Double = ago % 3 == 0 ? 0.5 : -0.2
+            return (day: journal.today.adding(days: -ago), kg: 84.1 - drift + wobble)
         }
     }
 

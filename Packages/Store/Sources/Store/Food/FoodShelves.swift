@@ -28,12 +28,12 @@ public enum FoodShelf: String, CaseIterable, Sendable {
     case eveningSpans
 
     /// The collection under the root (own) or under `households/{hid}`, and the one fixed id where the shelf is a
-    /// single document. Nil where the shelf is not kept in that home.
+    /// single document. Nil where the shelf is not kept in that home. `foodSpend` is the member's own collection in
+    /// a household too (`sharedIn`).
     public func path(in home: ShelfHome) -> (collection: String, fixedID: String?)? {
         switch (self, home) {
         case (.kitchenItems, _), (.mealPlans, _), (.dependents, _), (.mealExtras, _): (rawValue, nil)
-        case (.foodSpend, .own): (rawValue, nil)
-        case (.foodSpend, .household): nil
+        case (.foodSpend, _): (rawValue, nil)
         case (.shopping, .own(let uid)): ("shoppingLists", uid)
         case (.shopping, .household): ("settings", "shopping")
         case (.dinner, .household): ("settings", "dinner")
@@ -42,6 +42,9 @@ public enum FoodShelf: String, CaseIterable, Sendable {
         case (.eveningSpans, .own): nil
         }
     }
+
+    /// Kept under the household's key and rev-checked in its transaction; `foodSpend` stays in the member's own account.
+    public func sharedIn(_ home: ShelfHome) -> Bool { home.shared && self != .foodSpend }
 
     /// Written by the frozen app too, so every key it does not know is kept and none is added (level 1).
     public var frozenShape: Bool {
@@ -146,31 +149,33 @@ public actor MemoryFoodShelves: FoodShelves {
     public func read(_ shelf: FoodShelf) -> [ShelfDoc] { docs[shelf] ?? [] }
 
     public func apply(_ changes: [ShelfChange], action: String) throws {
-        if home.shared {
+        let shared = changes.filter { $0.shelf.sharedIn(home) }
+        if !shared.isEmpty {
             guard reached else { throw ShelfError.notReached }
-            guard changes.count <= Self.transactionDocs else { throw ShelfError.tooMany }
+            guard shared.count <= Self.transactionDocs else { throw ShelfError.tooMany }
         }
         var next = docs
         for change in changes {
+            let checked = change.shelf.sharedIn(home)
             switch change {
             case .put(let shelf, let id, let body, let basedOn, let createdAtMs):
                 guard shelf.path(in: home) != nil else { throw ShelfError.noShelf }
                 var list = next[shelf] ?? []
                 if let i = list.firstIndex(where: { $0.id == id }) {
-                    if home.shared {
+                    if checked {
                         guard list[i].rev == basedOn else { throw ShelfError.conflict }
                         list[i].rev = (basedOn ?? 0) + 1
                     }
                     list[i].body = body
                 } else {
-                    if home.shared, basedOn != nil { throw ShelfError.conflict }
-                    list.append(ShelfDoc(shelf: shelf, id: id, body: body, rev: home.shared ? 1 : nil, createdAtMs: createdAtMs))
+                    if checked, basedOn != nil { throw ShelfError.conflict }
+                    list.append(ShelfDoc(shelf: shelf, id: id, body: body, rev: checked ? 1 : nil, createdAtMs: createdAtMs))
                 }
                 next[shelf] = list
             case .delete(let shelf, let id, let basedOn):
                 var list = next[shelf] ?? []
                 guard let i = list.firstIndex(where: { $0.id == id }) else { continue }
-                if home.shared, list[i].rev != basedOn { throw ShelfError.conflict }
+                if checked, list[i].rev != basedOn { throw ShelfError.conflict }
                 list.remove(at: i)
                 next[shelf] = list
             }

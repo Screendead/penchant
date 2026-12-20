@@ -108,6 +108,8 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     /// The device's plan checks refused the plan; the page that saves it shows the check's own words first.
     case planCheck = "plan_check"
     case notHousehold = "not_household"
+    /// A coach draft naming a child's allergies, milk-ladder step or other clinical field, which only the parent sets.
+    case clinical
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }

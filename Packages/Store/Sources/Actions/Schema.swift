@@ -5,7 +5,8 @@ import Store
 /// and run here as the stateless checks. Two keywords are this project's own:
 /// - `x-maxUtf16` / `x-minUtf16`: string bounds in UTF-16 units, as the rules and Dart count them (`maxLength`
 ///   counts code points, so it is never used);
-/// - `x-refusal`: the code a failure of that node refuses with; `shape` when absent.
+/// - `x-refusal`: the code a broken bound or, on an object, an unknown key refuses with; `shape` when absent. A wrong
+///   type or a missing key is always `shape`, as the server's check (functions/coach_turn/catalogue.js) has it.
 public indirect enum Schema: Sendable {
     case object(properties: [(String, Schema)], required: [String], refusal: RefusalCode? = nil)
     case string(
@@ -68,10 +69,10 @@ public indirect enum Schema: Sendable {
     public func refusal(for value: JSONValue) -> RefusalCode? {
         switch self {
         case .object(let properties, let required, let refusal):
-            guard let o = value.object else { return refusal ?? .shape }
+            guard let o = value.object else { return .shape }
+            if required.contains(where: { o[$0] == nil }) { return .shape }
             let names = Set(properties.map(\.0))
             if o.keys.contains(where: { !names.contains($0) }) { return refusal ?? .shape }
-            if required.contains(where: { o[$0] == nil }) { return refusal ?? .shape }
             for (name, schema) in properties {
                 if let v = o[name], let r = schema.refusal(for: v) { return r }
             }

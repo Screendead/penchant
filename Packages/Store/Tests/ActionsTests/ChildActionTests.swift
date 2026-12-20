@@ -120,7 +120,7 @@ import Testing
             #"{"childId":"c1","ladder":{"step":3}}"#, #"{"childId":"c1","allergies":[]}"#, #"{"childId":"c1","bakedMilk":true}"#,
         ] {
             let receipt = try await runner.run(tool: "child.draft", input: Data(input.utf8), ctx: World.ctx(), confirmed: true)
-            #expect(receipt.outcome == .refused([.shape]), "\(input)")
+            #expect(receipt.outcome == .refused([.clinical]), "\(input)")
         }
         for (tool, input) in [
             ("child.setLadder", #"{"childId":"c1","step":3}"#),

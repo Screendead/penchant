@@ -146,8 +146,9 @@ public enum ChildDraft: Action {
     public static let id = ActionID("child.draft")
     public static let policy = ApplyPolicy.confirm(undo: 0)
     public static let entryPoints: [EntryPoint] = [.route("children"), .coach]
-    public static let schema = Schema.object(properties: [("childId", RecordRules.id)] + ChildDetails.properties, required: [])
-    public static let codes: [RefusalCode] = [.shape, .name, .day, .long, .gone, .bounds]
+    public static let schema = Schema.object(
+        properties: [("childId", RecordRules.id)] + ChildDetails.properties, required: [], refusal: .clinical)
+    public static let codes: [RefusalCode] = [.shape, .clinical, .name, .day, .long, .gone, .bounds]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         try await ChildSave.checkDetails(childId: i.childId, i.details, in: journal, ctx: ctx)

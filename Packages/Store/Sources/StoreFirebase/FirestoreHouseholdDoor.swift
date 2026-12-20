@@ -23,7 +23,7 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
     static let deleteBatch = 9
     /// The shelves only the Swift app writes. Their rules may not be deployed yet, so no step that the frozen app
     /// also takes waits on them.
-    static let swiftShelves = ["mealExtras", "eveningSpans"]
+    static let swiftShelves = HouseholdShelfName.everyShelf.filter { !frozenShelves.contains($0) }
     static let frozenShelves = HouseholdShelfName.allCases.map(\.rawValue)
 
     private var households: CollectionReference { db.collection("households") }

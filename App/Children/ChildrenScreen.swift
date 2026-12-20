@@ -94,9 +94,9 @@ struct ChildScreen: View {
             if let child = journal.children.first(where: { $0.id == childID })?.value {
                 Text(child.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
                 VStack(alignment: .leading, spacing: 0) {
-                    LinkRow("Born", value: ChildWords.age(child, journal)) { navigator.start(.childEdit(id: childID)) }
+                    LinkRow("Born", value: ChildWords.age(child, journal)) { navigator.start(.childEdit(id: childID, at: .born)) }
                     LinkRow("Allergies", value: child.allergies.isEmpty ? "None" : child.allergies.map(\.name).joined(separator: ", ")) {
-                        navigator.start(.childEdit(id: childID))
+                        navigator.start(.childEdit(id: childID, at: .allergies))
                     }
                     if ChildWords.allergic(child) {
                         LinkRow("Milk ladder", value: ChildWords.ladder(child, table: table, gate: journal.ladderGate)) {
@@ -104,7 +104,7 @@ struct ChildScreen: View {
                         }
                     }
                     LinkRow("Food and texture", value: child.texture.map(ChildEditFlow.textureWords)) {
-                        navigator.start(.childEdit(id: childID))
+                        navigator.start(.childEdit(id: childID, at: .texture))
                     }
                 }
                 .padding(.top, Space.xl)

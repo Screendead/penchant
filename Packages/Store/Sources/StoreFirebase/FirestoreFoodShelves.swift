@@ -13,7 +13,7 @@ struct ShelfPlace: Sendable {
     let uid: String
 
     /// `foodSpend` is always the person's own, in a household too.
-    func ownRouted(_ shelf: FoodShelf) -> Bool { shelf == .foodSpend || !home.shared }
+    func ownRouted(_ shelf: FoodShelf) -> Bool { !shelf.sharedIn(home) }
 
     static func collection(_ shelf: FoodShelf) -> StoreCollection? {
         switch shelf {

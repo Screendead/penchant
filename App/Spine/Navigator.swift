@@ -174,8 +174,8 @@ enum FlowRoute: Hashable, Identifiable {
     case householdJoin
     /// Copy the kitchen and plan to your own account first, or not; then leave.
     case householdLeave
-    /// A child's page as a form; nil adds one.
-    case childEdit(id: String?)
+    /// A child's page as a form, opened at `at`; nil adds one.
+    case childEdit(id: String?, at: ChildEditFlow.Step = .name)
     /// Raising a child's milk-ladder step: the child, the step, what it newly allows, who advised it, Confirm.
     case ladderStep(childID: String)
 

@@ -22,7 +22,7 @@ struct RootView: View {
             case .firstRun:
                 if let journal = app.journal { FirstRunFlow().undoHost().session(app, journal) }
             case .ready:
-                if let journal = app.journal { Shell().keepsCheckInsScheduled().keepsFoodNeeds().session(app, journal) }
+                if let journal = app.journal { Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal) }
             }
         }
         .changes(on: app.phase)
@@ -46,7 +46,7 @@ extension View {
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
         environment(app).environment(app.navigator).environment(journal).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
-            .environment(app.sessionHost)
+            .environment(app.sessionHost).environment(\.householdDoor, journal.householdDoor)
             .services(app.services)
     }
 }
@@ -347,7 +347,7 @@ extension FlowRoute {
         case .householdStart: HouseholdStartFlow()
         case .householdJoin: HouseholdJoinFlow()
         case .householdLeave: HouseholdLeaveFlow()
-        case .childEdit(let id): ChildEditFlow(childID: id)
+        case .childEdit(let id, let at): ChildEditFlow(childID: id, step: at)
         case .ladderStep(let childID): LadderStepFlow(childID: childID)
         }
     }

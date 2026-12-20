@@ -71,9 +71,12 @@ extension JournalModel {
 
     var shoppingExtras: ShoppingExtras? { foodShelves?[.shopping].first.flatMap { ShoppingExtras.read(.object($0.body)) } }
 
-    /// The household's dinner time, minutes after midnight; nil where none is set. A person alone keeps theirs in
-    /// their app state, which the dinners owner adds.
-    var dinnerMinute: Int? { foodShelves?[.dinner].first.flatMap { DinnerSettings.read(.object($0.body)) }?.minute }
+    /// The household's dinner time, or a person alone's from their app state; minutes after midnight, nil where none
+    /// is set.
+    var dinnerMinute: Int? {
+        guard shelfHome.shared else { return appState.dinnerMinute }
+        return foodShelves?[.dinner].first.flatMap { DinnerSettings.read(.object($0.body)) }?.minute
+    }
 
     var tonight: Tonight? {
         Tonight.of(plans: mealPlans.map { ($0.id, $0.value) }, kitchen: kitchen, today: today)
@@ -133,7 +136,7 @@ enum LadderCharts {
         if built.contains(.ladderConfirm) {
             let table = LadderCharts.table
             input.ladderUnconfirmed = journal.children
-                .filter { ($0.value.ladder?.step ?? 0) > 0 && MilkLadder.actingStep($0.value, table: table, gate: .open) == 0 }
+                .filter { MilkLadder.awaitsConfirm($0.value, table: table) }
                 .map(\.id)
         }
         if built.contains(.tonight), let tonight = journal.tonight {

@@ -35,7 +35,7 @@ struct DinnersFlow: View {
     }
 
     private var steps: [Step] {
-        let time = (asksTime ?? (journal.dinnerTimeSet == nil)) || start == .time
+        let time = (asksTime ?? (journal.dinnerMinute == nil)) || start == .time
         return [.eating] + dinners.indices.map(Step.dinner) + (time ? [.time] : []) + [.week]
     }
 
@@ -51,7 +51,7 @@ struct DinnersFlow: View {
             }
         }
         .task(id: week.text) {
-            if asksTime == nil { asksTime = journal.dinnerTimeSet == nil }
+            if asksTime == nil { asksTime = journal.dinnerMinute == nil }
             if calendar.hasAccess { own = await calendar.busy(in: journal.weekInterval(week)) }
         }
         .keepsEveningSpans()
@@ -111,7 +111,7 @@ struct DinnersFlow: View {
             "What time is dinner?", page: at, of: steps.count, back: { go(at, by: -1) }, leave: leave,
             primary: FlowAction("Next") {
                 Task {
-                    if value != journal.dinnerTimeSet { await journal.run(DinnerSetTime.self, .init(minute: value)) }
+                    if value != journal.dinnerMinute { await journal.run(DinnerSetTime.self, .init(minute: value)) }
                     go(at, by: 1)
                 }
             }
@@ -350,7 +350,7 @@ struct DinnerTimeFlow: View {
             "What time is dinner?", leave: FlowAction("Close") { navigator.endFlow() },
             primary: FlowAction("Save") {
                 Task {
-                    if value != journal.dinnerTimeSet { await journal.run(DinnerSetTime.self, .init(minute: value)) }
+                    if value != journal.dinnerMinute { await journal.run(DinnerSetTime.self, .init(minute: value)) }
                     navigator.endFlow()
                 }
             }

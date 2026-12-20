@@ -6,12 +6,7 @@ import SwiftUI
 
 /// What the dinner pages read beyond `JournalFood.swift`.
 extension JournalModel {
-    /// The household's dinner time, or a person alone's from their app state; nil until one is set.
-    var dinnerTimeSet: Int? {
-        shelfHome.shared ? dinnerMinute : appState.dinnerMinute
-    }
-
-    var dinnerTime: Int { dinnerTimeSet ?? DinnerSettings.defaultMinute }
+    var dinnerTime: Int { dinnerMinute ?? DinnerSettings.defaultMinute }
 
     var tableMembers: [String] {
         if case .household(_, let members) = shelfHome { members } else { [uid] }

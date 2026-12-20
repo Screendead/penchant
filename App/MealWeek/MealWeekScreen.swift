@@ -114,7 +114,6 @@ extension JournalModel {
         -> ActionReceipt?
     {
         var ctx = context(via: .sheet)
-        foodContext(&ctx)
         adjust(&ctx)
         guard let receipt = try? await runner.run(action, input, ctx: ctx, confirmed: true) else { return nil }
         if receipt.outcome == .applied {

@@ -199,6 +199,10 @@ enum AppGuide {
         "undoBar": "Log something", "urge.row": "Log an urge", "training.plan": "Your training plan",
         "sessionPreview": "Today's session",
         "foods": "Saved foods", "food.day": "The day's food", "log.meal": "Log a meal",
+        "food.kitchen": "Kitchen", "kitchenItem": "Kitchen", "food.week": "The week's meals",
+        "food.shopping": "Shopping list", "log.shop": "Log a shop", "food.settings": "Food settings",
+        "food.dinners": "Who cooks and when", "children": "Children", "household": "Household",
+        "household.share": "What you share", "household.start": "Start a household",
     ]
 
     /// Catalogue route ids with no guide entry; the coverage test expects none.

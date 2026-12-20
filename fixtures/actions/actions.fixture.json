@@ -2088,8 +2088,8 @@
           "step": 3
         }
       },
-      "stateless": "shape",
-      "expect": "shape"
+      "stateless": "clinical",
+      "expect": "clinical"
     },
     {
       "name": "a draft carrying allergies",
@@ -2103,8 +2103,8 @@
           }
         ]
       },
-      "stateless": "shape",
-      "expect": "shape"
+      "stateless": "clinical",
+      "expect": "clinical"
     },
     {
       "name": "a draft for a child who isn't there",
