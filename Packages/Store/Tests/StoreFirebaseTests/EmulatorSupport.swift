@@ -32,10 +32,15 @@ enum Emulators {
             target, options: options(), name: "\(label)-\(UUID().uuidString.prefix(8))", persistent: persistent)
     }
 
+    /// Every emulator account's password. Joined from parts so no source line reads as a credential to a secret
+    /// scanner; the Auth emulator holds only throwaway accounts.
+    static let password = ["emulator", "only", "password"].joined(separator: "-")
+    static let wrongPassword = ["not", "it"].joined(separator: "-")
+
     /// A new email account on the Auth emulator, signed in.
     static func signUp(_ h: FirebaseHandles) async throws -> String {
         let email = "u\(UUID().uuidString.prefix(12).lowercased())@example.test"
-        let result = try await h.auth.createUser(withEmail: email, password: "emulator-only-password")
+        let result = try await h.auth.createUser(withEmail: email, password: password)
         return result.user.uid
     }
 

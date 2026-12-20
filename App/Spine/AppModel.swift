@@ -151,6 +151,12 @@ enum TrackArea: String, CaseIterable, Sendable {
         midnights = nil
         surfaces?.stop()
         surfaces = nil
+        // The conversation's helpers hold it and the coach weakly, so dropping both stops a waiting or kept message
+        // sending and its thread document being written.
+        conversation?.stop()
+        conversation = nil
+        coach = nil
+        sessionHost.refusesSaves = true
         phase = .erasing
     }
 
@@ -174,7 +180,9 @@ enum TrackArea: String, CaseIterable, Sendable {
     func abandonErase() {
         guard phase == .erasing, let journal, backend.account?.pendingErase() == nil else { return }
         erasingUID = nil
-        if let settings, let conversation {
+        sessionHost.refusesSaves = false
+        if let settings, let source, let person {
+            let conversation = talk(journal, source, settings, uid: person.uid)
             let feed = SurfaceFeed(journal: journal, settings: settings, watch: services.watch)
             surfaces = feed
             feed.start()
@@ -365,17 +373,10 @@ enum TrackArea: String, CaseIterable, Sendable {
         Task { await RecordKeeper.keep(journal, conversation) }
     }
 
-    private func open(uid: String, key: StoredKey) {
-        guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
-        let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
-        model.notifier = services.notifier
-        MoodVocabulary.shared.install(on: model)
-        self.source = source
-        journal = model
-        accountFeed = AccountFeed(source: source, journal: model)
-        model.account.emailVerified = person?.emailVerified ?? true
-        let settings = SettingsModel(uid: uid, defaults: defaults)
-        self.settings = settings
+    /// The conversation and the coach for an open journal, with everything that sends or writes for them.
+    private func talk(
+        _ model: JournalModel, _ source: any JournalSource, _ settings: SettingsModel, uid: String
+    ) -> ConversationModel {
         let conversation = ConversationModel(journal: model, settings: settings, navigator: navigator)
         self.conversation = conversation
         let backend = backend
@@ -392,6 +393,22 @@ enum TrackArea: String, CaseIterable, Sendable {
         WaitingSends.attach(conversation, coach)
         KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
+        return conversation
+    }
+
+    private func open(uid: String, key: StoredKey) {
+        guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
+        let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
+        model.notifier = services.notifier
+        services.diagnostics.attach(model.deviceFile(DiagLogFile.name))
+        MoodVocabulary.shared.install(on: model)
+        self.source = source
+        journal = model
+        accountFeed = AccountFeed(source: source, journal: model)
+        model.account.emailVerified = person?.emailVerified ?? true
+        let settings = SettingsModel(uid: uid, defaults: defaults)
+        self.settings = settings
+        let conversation = talk(model, source, settings, uid: uid)
         ScreenTimeSealing.attach(model, services.screenTime)
         sessionHost.attach(model, workouts: services.workouts, watch: services.watchWorkouts)
         services.crash.setEnabled(settings.isOn(.crashReports))

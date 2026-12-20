@@ -3,10 +3,20 @@ import SwiftUI
 
 enum EraseRenders {
     @MainActor static var cases: [RenderCase] {
-        [
-            RenderCase("delete-account") { _ in DeleteAccountFlow() },
-            RenderCase("erasing") { _ in ErasingScreen() },
-            RenderCase("erasing-stopped") { _ in ErasingScreen(event: .stopped(.offline, removing: true)) },
+        let details = PreviewAccountBackend().shown
+        return [
+            RenderCase("delete-account") { _ in DeleteAccountFlow(details: details) },
+            RenderCase("delete-account-confirm") { _ in DeleteAccountFlow(page: .confirm, details: details) },
+            RenderCase("erasing", phase: .erasing) { _ in
+                ErasingScreen(event: .progress(EraseProgress(step: .collections, collectionsDone: 9)))
+            },
+            RenderCase("erasing-stopped", phase: .erasing) { _ in ErasingScreen(event: .stopped(.offline, removing: true)) },
+            RenderCase("erasing-not-deleted", phase: .erasing) { _ in
+                ErasingScreen(event: .stopped(.unsynced(3), removing: false))
+            },
+            RenderCase("erasing-sign-in-again", phase: .erasing) { _ in
+                ErasingScreen(event: .stopped(.needsProof, removing: true))
+            },
         ]
     }
 }

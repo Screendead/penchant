@@ -45,4 +45,28 @@ import Testing
         #expect(writer.rows == 2)
         #expect(try String(contentsOf: url, encoding: .utf8) == "time,habit\r\n2026-12-20T09:00:00Z,Coffee\r\n2026-12-20T10:00:00Z,\r\n")
     }
+
+    @Test func everySweptCollectionIsExported() {
+        #expect(Set(ExportTable.read) == Set(EraseTable.ownedCollections))
+        #expect(ExportTable.read.prefix(3) == ["vices", "meals", "activities"])
+        for file in ExportTable.files where file.header != nil && file.collection != "household" {
+            #expect(ExportTable.read.contains(file.collection ?? ""), "\(file.stem)")
+        }
+    }
+
+    @Test func anOpenedDocumentShowsItsFieldsAndAClosedOneItsEnvelope() throws {
+        let sealer = try Sealer(key: Data(repeating: 7, count: 32))
+        let opened = try sealer.sealFields(JSONObject(["text": .string("hi")]), context: "dayNotes/d1")
+        let doc = StoredDocument(id: "d1", data: [("ownerID", .string("u")), ("sealed", .bytes(opened))])
+        let read = ExportOpen.open("dayNotes", doc, sealer: sealer)
+        #expect(read.opened?["text"]?.string == "hi")
+        #expect(read.fields.map(\.key) == ["ownerID", "text"])
+        let moved = ExportOpen.open("dayNotes", StoredDocument(id: "d2", data: doc.data), sealer: sealer)
+        #expect(moved.opened == nil)
+        #expect(moved.fields.map(\.key) == ["ownerID", "sealed"])
+        let photo = sealer.sealFile(Data([1, 2, 3]), context: "coachPhotos/p1")
+        let p = ExportOpen.open("coachPhotos", StoredDocument(id: "p1", data: [("sealed", .bytes(photo))]), sealer: sealer)
+        #expect(p.photo == Data([1, 2, 3]))
+        #expect(p.fields.isEmpty)
+    }
 }

@@ -16,6 +16,7 @@ struct TodayScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader()
                 VStack(alignment: .leading, spacing: 0) {
+                    AppLockTurnedOffLine()
                     if journal.day == journal.today, !journal.walkThrough.isEmpty {
                         NeedsCard().skinCard(.needCard).padding(.top, Space.xl)
                     }

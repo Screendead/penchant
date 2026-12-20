@@ -27,3 +27,17 @@ import StoreFirebase
     #expect(h.firestore.settings.host.hasSuffix(":\(Emulators.firestorePort)"))
     #expect(h.firestore.settings.isSSLEnabled == false)
 }
+
+@Test(.enabled(if: Emulators.enabled)) func aTerminatedFirestoreReopensWithTheSameSettings() async throws {
+    let h = try Emulators.app("reopen", persistent: true)
+    #expect(h.reopened().firestore === h.firestore)
+    let uid = try await Emulators.signUp(h)
+    try await h.firestore.terminate()
+    try await h.firestore.clearPersistence()
+    let next = h.reopened()
+    #expect(next.firestore !== h.firestore)
+    #expect(next.firestore.settings.host == h.firestore.settings.host)
+    #expect(next.firestore.settings.isSSLEnabled == false)
+    let doc = next.firestore.collection("keys").document(uid)
+    _ = try await doc.getDocument(source: .server)
+}

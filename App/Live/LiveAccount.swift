@@ -12,10 +12,69 @@ struct LiveAccount: AccountBackend {
     let files: URL
     let backend: LiveBackend
 
-    func details() async -> AccountDetails? { nil }
-    func setName(_ name: String?) async -> AccountFailure? { .failed }
-    func changeEmail(to email: String) async -> AccountFailure? { .failed }
-    func linkApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async -> AccountFailure? { .failed }
-    func sendPasswordReset(email: String) async {}
-    func prove(_ proof: IdentityProof) async -> AccountFailure? { .failed }
+    func details() async -> AccountDetails? {
+        // A reload picks up what changed outside the app, such as an address verified or changed by its link; the
+        // snapshot already held still answers when it fails.
+        _ = try? await auth.reload()
+        return auth.details.map {
+            AccountDetails(
+                name: $0.name, email: $0.email, emailVerified: $0.emailVerified, hasApple: $0.hasApple,
+                hasPassword: $0.hasPassword)
+        }
+    }
+
+    func setName(_ name: String?) async -> AccountFailure? {
+        await attempt { () async throws(AccountChangeFailure) in try await auth.setName(name) }
+    }
+
+    func changeEmail(to email: String) async -> AccountFailure? {
+        await attempt { () async throws(AccountChangeFailure) in try await auth.changeEmail(to: email) }
+    }
+
+    func linkApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async -> AccountFailure? {
+        await attempt { () async throws(AccountChangeFailure) in
+            do throws(AccountChangeFailure) {
+                try await auth.linkApple(idToken: idToken, rawNonce: rawNonce, fullName: fullName)
+            } catch {
+                if error != .alreadyLinked { throw error }
+            }
+        }
+    }
+
+    func sendPasswordReset(email: String) async { await auth.sendPasswordReset(email: email) }
+
+    func prove(_ proof: IdentityProof) async -> AccountFailure? {
+        switch proof {
+        case .password(let password):
+            await attempt { () async throws(AccountChangeFailure) in try await auth.reauthenticate(password: password) }
+        case .apple(let idToken, let rawNonce, _):
+            await attempt { () async throws(AccountChangeFailure) in
+                try await auth.reauthenticateWithApple(idToken: idToken, rawNonce: rawNonce)
+            }
+        }
+    }
+
+    private func attempt(_ body: () async throws(AccountChangeFailure) -> Void) async -> AccountFailure? {
+        do {
+            try await body()
+            return nil
+        } catch { return AccountFailure(error) }
+    }
+}
+
+extension AccountFailure {
+    init(_ failure: AccountChangeFailure) {
+        self =
+            switch failure {
+            case .wrongPassword: .wrongPassword
+            case .wrongAppleID: .wrongAppleID
+            case .emailInUse: .emailInUse
+            case .badEmail: .badEmail
+            case .weakPassword: .weakPassword
+            case .offline: .offline
+            case .tooManyTries: .tooManyTries
+            case .needsRecentSignIn: .needsProof
+            case .alreadyLinked, .noAccount, .other: .failed
+            }
+    }
 }

@@ -81,6 +81,32 @@ import XCTest
         XCTAssertEqual(app.trackedAreas, [.habits, .mood])
     }
 
+    func testBeginningAnEraseLetsTheConversationAndCoachGo() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let backend = OpeningBackend(deviceFiles: dir)
+        let app = AppModel(backend: backend, defaults: try XCTUnwrap(UserDefaults(suiteName: "PenchantTests.\(UUID())")))
+        app.start()
+        backend.feed.continuation.yield(Person(uid: "u", emailVerified: true))
+        for _ in 0..<400 where app.coach == nil || app.phase == .starting { try await Task.sleep(for: .milliseconds(5)) }
+        weak let conversation = app.conversation
+        weak let coach = app.coach
+        XCTAssertNotNil(conversation)
+        XCTAssertNotNil(coach)
+
+        app.beginErase(appleCode: nil)
+        XCTAssertEqual(app.phase, .erasing)
+        XCTAssertTrue(app.sessionHost.refusesSaves)
+        for _ in 0..<400 where conversation != nil || coach != nil { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertNil(conversation)
+        XCTAssertNil(coach)
+
+        app.abandonErase()
+        XCTAssertEqual(app.phase, .ready)
+        XCTAssertNotNil(app.conversation)
+        XCTAssertFalse(app.sessionHost.refusesSaves)
+    }
+
     func testNeedStateIsKeptSealedOnThePhoneForEachSignIn() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -135,6 +161,35 @@ import XCTest
         for _ in 0..<400 where app.person?.uid != uid { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertEqual(app.person?.uid, uid)
     }
+}
+
+/// Signs in whoever the test yields and opens a preview journal for them at once.
+private struct OpeningBackend: Backend {
+    let feed = AsyncStream<Person?>.makeStream()
+    let deviceFiles: URL
+    let key = JournalKey.generate()
+
+    func people() -> AsyncStream<Person?> { feed.stream }
+    func signIn(email: String, password: String) async -> SignInFailure? { .offline }
+    func createAccount(email: String, password: String) async -> SignInFailure? { .offline }
+    func signInWithApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async -> SignInFailure? {
+        .offline
+    }
+    func keyStates(uid: String, newJournalConfirmed: Bool) -> AsyncStream<KeyState> {
+        let stored = StoredKey(journalKey: key, recoveryKey: nil, location: .thisDevice)
+        return AsyncStream { $0.yield(.ready(stored)) }
+    }
+    func unlock(uid: String, record: KeyRecord, recoveryKey: RecoveryKey) throws -> StoredKey? { nil }
+    func startNewJournal(uid: String, replacing record: KeyRecord) async throws -> StoredKey {
+        throw KeyDirectoryError.unavailable
+    }
+    func open(uid: String, key: StoredKey) throws -> any JournalSource {
+        PreviewSource(uid: uid, store: PreviewStore(sealer: key.journalKey.sealer, start: Date()), deviceFiles: deviceFiles)
+    }
+    func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? { nil }
+    func sendVerificationEmail() async -> Bool { true }
+    func reloadPerson() async -> Person? { nil }
+    var account: (any AccountBackend)? { PreviewAccountBackend() }
 }
 
 /// Signs in whoever the test yields; never finds a journal key.

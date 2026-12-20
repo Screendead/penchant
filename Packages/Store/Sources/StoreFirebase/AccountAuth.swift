@@ -26,6 +26,51 @@ public enum AuthFailure: Error, Equatable, Sendable {
     }
 }
 
+/// Why an account change failed, as a code the account page words. Never the SDK's message.
+public enum AccountChangeFailure: Error, Equatable, Sendable {
+    case wrongPassword, emailInUse, badEmail, weakPassword, offline, tooManyTries, noAccount
+    /// The sign-in is too old for this change.
+    case needsRecentSignIn
+    /// The Apple ID given to prove identity is not the one on this account.
+    case wrongAppleID
+    /// The account already has this way of signing in.
+    case alreadyLinked
+    case other(Int)
+
+    init(_ error: Error) {
+        let e = error as NSError
+        guard e.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: e.code) else {
+            self = .other(e.code)
+            return
+        }
+        switch code {
+        case .wrongPassword, .invalidCredential: self = .wrongPassword
+        case .userNotFound, .userDisabled: self = .noAccount
+        case .emailAlreadyInUse, .credentialAlreadyInUse, .accountExistsWithDifferentCredential: self = .emailInUse
+        case .weakPassword: self = .weakPassword
+        case .invalidEmail, .invalidRecipientEmail: self = .badEmail
+        case .networkError: self = .offline
+        case .tooManyRequests: self = .tooManyTries
+        case .requiresRecentLogin, .userTokenExpired: self = .needsRecentSignIn
+        case .userMismatch: self = .wrongAppleID
+        case .providerAlreadyLinked: self = .alreadyLinked
+        default: self = .other(e.code)
+        }
+    }
+}
+
+public struct AccountInfo: Equatable, Sendable {
+    public let name: String?
+    public let email: String?
+    public let emailVerified: Bool
+    public let hasApple: Bool
+    public let hasPassword: Bool
+}
+
+enum AppleProvider {
+    static let id = "apple.com"
+}
+
 public struct SignedIn: Equatable, Sendable {
     public let uid: String
     public let isAnonymous: Bool
@@ -97,6 +142,71 @@ public struct AccountAuth: @unchecked Sendable {
 
     public func signOut() throws(AuthFailure) {
         do { try auth.signOut() } catch { throw AuthFailure(error) }
+    }
+
+    // MARK: The account page
+
+    /// The signed-in account as Settings › You shows it, read live: a `User` held from before a link or reload
+    /// is a snapshot without it.
+    public var details: AccountInfo? {
+        guard let user = auth.currentUser else { return nil }
+        let providers = Set(user.providerData.map(\.providerID))
+        let name = user.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return AccountInfo(
+            name: name?.isEmpty == false ? name : nil, email: user.email, emailVerified: user.isEmailVerified,
+            hasApple: providers.contains(AppleProvider.id), hasPassword: providers.contains(EmailAuthProvider.id))
+    }
+
+    /// Nil clears the name. The SDK leaves a nil name out of the request, so clearing sends an empty one.
+    public func setName(_ name: String?) async throws(AccountChangeFailure) {
+        try await change { user in
+            let request = user.createProfileChangeRequest()
+            request.displayName = name ?? ""
+            try await request.commitChanges()
+        }
+    }
+
+    /// Sends a link to `email`; the address changes only once it is opened there
+    /// (firebase.google.com/docs/auth/ios/manage-users, "Set a user's email address").
+    public func changeEmail(to email: String) async throws(AccountChangeFailure) {
+        try await change { user in try await user.sendEmailVerification(beforeUpdatingEmail: email) }
+    }
+
+    /// Links Sign in with Apple to the signed-in account, same uid (firebase.google.com/docs/auth/ios/account-linking).
+    /// An Apple ID that already has an account is refused and never merged.
+    public func linkApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async throws(AccountChangeFailure) {
+        let credential = OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: rawNonce, fullName: fullName)
+        try await change { user in
+            _ = try await user.link(with: credential)
+            try await user.reload()
+        }
+    }
+
+    /// Never says whether an account uses `email`, so every outcome is the same to the caller.
+    public func sendPasswordReset(email: String) async {
+        try? await auth.sendPasswordReset(withEmail: email)
+    }
+
+    /// The password again, for a change that needs a recent sign-in.
+    public func reauthenticate(password: String) async throws(AccountChangeFailure) {
+        try await change { user in
+            guard let email = user.email else { throw AccountChangeFailure.noAccount }
+            _ = try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: email, password: password))
+        }
+    }
+
+    /// A fresh Sign in with Apple, for a change that needs a recent sign-in (firebase.google.com/docs/auth/ios/apple,
+    /// "Reauthentication and account linking").
+    public func reauthenticateWithApple(idToken: String, rawNonce: String) async throws(AccountChangeFailure) {
+        let credential = OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: rawNonce, fullName: nil)
+        try await change { user in _ = try await user.reauthenticate(with: credential) }
+    }
+
+    func change(_ body: (User) async throws -> Void) async throws(AccountChangeFailure) {
+        guard let user = auth.currentUser else { throw .noAccount }
+        do { try await body(user) } catch let failure as AccountChangeFailure { throw failure } catch {
+            throw AccountChangeFailure(error)
+        }
     }
 
     func run(_ body: () async throws -> User) async throws(AuthFailure) -> SignedIn {

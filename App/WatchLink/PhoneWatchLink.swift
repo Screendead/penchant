@@ -26,7 +26,10 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
     private static let takenKey = "watch.taken"
     private static let takenLimit = 200
 
-    override init() {
+    /// One per process: each instance becomes WCSession's delegate.
+    static let shared = PhoneWatchLink()
+
+    override private init() {
         (requestStream, requestSink) = AsyncStream.makeStream(of: ActionRequest.self)
         (answerStream, answerSink) = AsyncStream.makeStream(of: WatchCheckInAnswer.self)
         taken = UserDefaults.standard.stringArray(forKey: Self.takenKey) ?? []

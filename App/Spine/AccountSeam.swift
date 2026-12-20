@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 import Store
 import SwiftUI
@@ -22,6 +23,8 @@ struct AccountDetails: Equatable, Sendable {
 /// exists for an email.
 enum AccountFailure: Error, Equatable, Sendable {
     case wrongPassword, emailInUse, badEmail, weakPassword, offline, tooManyTries
+    /// A fresh Sign in with Apple came back with an Apple ID that is not this account's.
+    case wrongAppleID
     /// The sign-in is too old for this change: prove identity, then try again.
     case needsProof
     case cancelled, failed
@@ -119,13 +122,18 @@ protocol DeviceOwnerAuthing: Sendable {
     func canAsk() -> Bool
     /// Raises the system's sheet. False when refused or cancelled.
     func ask(reason: String) async -> Bool
+    /// What the sheet asks for first, so the switch can name it.
+    func deviceCheck() -> DeviceCheck
 }
 
+/// A phone whose check asks for `check`, passing every time unless told not to.
 struct PreviewDeviceOwnerAuth: DeviceOwnerAuthing {
+    var check: DeviceCheck = .faceID
     var passcodeSet = true
     var passes = true
     func canAsk() -> Bool { passcodeSet }
     func ask(reason: String) async -> Bool { passes }
+    func deviceCheck() -> DeviceCheck { passcodeSet ? check : .passcode }
 }
 
 // MARK: Diagnostics
@@ -142,6 +150,8 @@ protocol DiagnosticsLogging: Sendable {
     func bundle(_ scope: DiagScope, journal: JournalModel?) async -> URL?
     /// Empties the folder once the share sheet has answered.
     func discard(_ bundle: URL) async
+    /// The open journal's sealed log file, once its key has loaded.
+    func attach(_ file: SealedDeviceFile?)
     /// Sign-out and deletion.
     func forget() async
 }
@@ -157,6 +167,7 @@ struct PreviewDiagnostics: DiagnosticsLogging {
     func recent(area: DiagArea?) async -> [DiagEvent] { events.filter { area == nil || $0.code.area == area } }
     func bundle(_ scope: DiagScope, journal: JournalModel?) async -> URL? { nil }
     func discard(_ bundle: URL) async {}
+    func attach(_ file: SealedDeviceFile?) {}
     func forget() async {}
 }
 

@@ -5,8 +5,8 @@ import SwiftUI
 extension SignInFailure {
     var words: String {
         switch self {
-        case .wrongPassword: "Wrong password."
-        case .noAccount: "No account uses this email."
+        // Worded alike so sign-in never tells whether an account uses an email.
+        case .wrongPassword, .noAccount: "Wrong email or password."
         case .emailInUse: "This email already has an account."
         case .weakPassword: "Use at least 6 characters."
         case .badEmail: "That isn't an email address."

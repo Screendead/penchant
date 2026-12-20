@@ -23,6 +23,18 @@ public struct FirebaseHandles: @unchecked Sendable {
     public let app: FirebaseApp
     public let auth: Auth
     public let firestore: Firestore
+    let target: FirebaseTarget
+    let persistent: Bool
+
+    /// After `terminate` only `clearPersistence` may be called on `firestore`; this is the app's next instance with
+    /// the same settings. Unchanged when `firestore` was never terminated, since the app still returns it and its
+    /// settings can no longer be set.
+    public func reopened() -> FirebaseHandles {
+        let next = Firestore.firestore(app: app)
+        guard next !== firestore else { return self }
+        next.settings = FirebaseSetup.settings(target, persistent: persistent)
+        return FirebaseHandles(app: app, auth: auth, firestore: next, target: target, persistent: persistent)
+    }
 }
 
 public enum FirebaseSetup {
@@ -52,16 +64,20 @@ public enum FirebaseSetup {
         let app = name.flatMap { FirebaseApp.app(name: $0) } ?? FirebaseApp.app()!
         let auth = Auth.auth(app: app)
         let firestore = Firestore.firestore(app: app)
+        if case .emulators(let host, _, let authPort) = target { auth.useEmulator(withHost: host, port: authPort) }
+        firestore.settings = settings(target, persistent: persistent)
+        return FirebaseHandles(app: app, auth: auth, firestore: firestore, target: target, persistent: persistent)
+    }
+
+    static func settings(_ target: FirebaseTarget, persistent: Bool) -> FirestoreSettings {
         let settings = FirestoreSettings()
-        if case .emulators(let host, let firestorePort, let authPort) = target {
-            auth.useEmulator(withHost: host, port: authPort)
+        if case .emulators(let host, let firestorePort, _) = target {
             settings.host = "\(host):\(firestorePort)"
             settings.isSSLEnabled = false
         }
         settings.cacheSettings = persistent
             ? PersistentCacheSettings(sizeBytes: NSNumber(value: cacheBytes))
             : MemoryCacheSettings()
-        firestore.settings = settings
-        return FirebaseHandles(app: app, auth: auth, firestore: firestore)
+        return settings
     }
 }

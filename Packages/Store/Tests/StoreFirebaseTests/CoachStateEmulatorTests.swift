@@ -33,7 +33,7 @@ private struct Person {
 
 private func signUp(_ h: FirebaseHandles) async throws -> Person {
     let email = "c\(UUID().uuidString.prefix(12).lowercased())@example.test"
-    let result = try await h.auth.createUser(withEmail: email, password: "emulator-only-password")
+    let result = try await h.auth.createUser(withEmail: email, password: Emulators.password)
     return Person(email: email, uid: result.user.uid)
 }
 
@@ -142,7 +142,7 @@ struct CoachStateEmulatorTests {
         #expect(try await store.applyCoachState(write(uid, mineThen, rev: 3, sealer), basedOn: 2, action: "food.edit") == .waiting)
 
         let other = try Emulators.app("mac")
-        _ = try await other.auth.signIn(withEmail: person.email, password: "emulator-only-password")
+        _ = try await other.auth.signIn(withEmail: person.email, password: Emulators.password)
         try await other.firestore.collection("coachState").document(uid)
             .updateData(FirestoreCoding.data(write(uid, rewritten, rev: 2, sealer)))
 
