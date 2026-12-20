@@ -67,3 +67,20 @@ import Testing
     }
     #expect(signals == 11 && applied == 3)
 }
+
+@Test func everyKitsStrengthMenuAddsEachExerciseOnceWithAWarmUp() {
+    for kit in [Set<Equipment>(), [.dumbbells], [.kettlebell, .band], Set(Equipment.allCases)] {
+        let menu = strengthMenu(kit: kit)
+        #expect(Set(menu.map(\.id)).count == menu.count, "\(kit): an exercise twice")
+        #expect(!menu.isEmpty)
+        for week in 1...20 {
+            for m in menu {
+                let spec = strengthSession(m.id, week: week, kit: kit)
+                #expect(spec?.warmup.first?.seconds == 300, "\(m.id) week \(week)")
+                #expect(spec?.groups.first?.steps.map(\.variant) == [m.id])
+                #expect(spec?.groups.first?.steps.first?.sets != nil)
+            }
+        }
+    }
+    #expect(strengthSession("goblet-squat-db", week: 5, kit: []) == nil, "the kit can't do it")
+}

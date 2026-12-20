@@ -1052,8 +1052,7 @@ public enum SessionAdd: Action {
                 kind: a.kind, title: a.title,
                 groups: [GroupSpec(steps: [StepSpec(variant: a.id, name: a.title, seconds: Int(minutes) * 60)])])
         }
-        guard let step = ctx.strengthStep?(i.activity) else { throw PlanRefusal(code: .offMenu) }
-        let spec = SessionSpec(kind: .strength, title: step.name ?? "Strength", groups: [GroupSpec(steps: [step])])
+        guard let spec = ctx.strengthSession?(i.activity) else { throw PlanRefusal(code: .offMenu) }
         if let code = PlanRules.check(spec, ctx: ctx) { throw PlanRefusal(code: code) }
         return spec
     }

@@ -134,7 +134,7 @@ struct PlanScreen: View {
             week(from: monday, scheduled: scheduled).padding(.top, Space.s)
             Text("Next week").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xxl)
             week(from: monday.adding(days: 7), scheduled: scheduled).padding(.top, Space.s)
-            TimelineView(.everyMinute) { _ in ChangedToday() }
+            TimelineView(.everyMinute) { t in ChangedToday(minute: t.date) }
             VStack(spacing: 0) {
                 LinkRow("Add a session") { navigator.start(.addSession) }
                 LinkRow("Change something") { navigator.show(.coach) }
@@ -194,6 +194,8 @@ struct PlanScreen: View {
 /// Today's plan changes, the person's and the coach's, each with Undo until midnight. Undo shows only while no
 /// later change has touched what it would put back.
 struct ChangedToday: View {
+    /// The timeline's minute, so the list is read again as midnight passes.
+    let minute: Date
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
     @State private var busy = false
@@ -206,7 +208,7 @@ struct ChangedToday: View {
                 Text("Changed today").type(TrainType.eyebrow, .muted).textCase(.uppercase)
                     .padding(.bottom, Space.s)
                 ForEach(changes, id: \.id) { token in
-                    HStack(spacing: Space.s) {
+                    AdaptiveRow(spacing: Space.s) {
                         Text(token.summary).type(TypeScale.body).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if token.stillAsLeft(state) {

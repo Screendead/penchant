@@ -231,15 +231,19 @@ private final class Saved: @unchecked Sendable {
 @Test func aStrengthExerciseIsAddedAtTheProgrammesDose() async throws {
     let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
     var c = ctx()
-    c.strengthStep = { id in
-        id == "push-up" ? StepSpec(variant: "push-up", name: "Push-up", sets: 2, reps: "8–15", restSec: 120) : nil
+    c.strengthSession = { id in
+        id != "push-up"
+            ? nil
+            : SessionSpec(
+                kind: .strength, title: "Push-up", warmup: [StepSpec(variant: "walk", seconds: 300)],
+                groups: [GroupSpec(steps: [StepSpec(variant: "push-up", sets: 2, reps: "8–15", restSec: 120)])])
     }
     let (r, _) = try await run(SessionAdd.self, .init(day: "2026-12-21", activity: "push-up"), j, c)
     #expect(r.outcome == .applied)
-    #expect(r.words == "Added: Push-up, 5 min, Monday.")
+    #expect(r.words == "Added: Push-up, 10 min, Monday.")
     let added = try #require(try await state(j).weeks.flatMap(\.sessions).first { $0.snapshot.spec.title == "Push-up" })
     #expect(added.snapshot.spec.kind == .strength)
-    #expect(added.snapshot.spec.steps.map(\.sets) == [2])
+    #expect(added.snapshot.spec.groups.flatMap(\.steps).map(\.sets) == [2])
     let (off, _) = try await run(SessionAdd.self, .init(day: "2026-12-21", activity: "goblet-squat"), j, c)
     #expect(off.outcome == .refused([.offMenu]), "the kit can't do it")
 }

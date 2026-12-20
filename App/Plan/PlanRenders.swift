@@ -11,6 +11,9 @@ enum PlanRenders {
                 if let ref = journal.scheduled(count: 7).compactMap(\.ref).first { PlannedSessionFlow(ref: ref) }
             },
             RenderCase("training-add-session", seed: .switchBuild) { _ in AddSessionFlow() },
+            RenderCase("training-add-session-strength", seed: .switchBuild) { _ in
+                AddSessionFlow().defaultScrollAnchor(.bottom)
+            },
             // A move, then an added exercise.
             RenderCase("training-plan-changed-today", seed: .switchBuild, prepare: { journal in
                 guard let ref = journal.scheduled(count: 7).compactMap(\.ref).first,
@@ -18,7 +21,7 @@ enum PlanRenders {
                 else { return }
                 let to = journal.today.adding(days: 2).text
                 await journal.run(SessionMove.self, .init(session: ref, to: to), confirmed: true)
-                await journal.run(SessionAdd.self, .init(day: journal.today.adding(days: 3).text, activity: lift.variant))
+                await journal.run(SessionAdd.self, .init(day: journal.today.adding(days: 3).text, activity: lift.id))
                 journal.dismissOffer()
             }) { _ in ScrollToChanged() },
             RenderCase("training-need", seed: .switchBuild) { journal in

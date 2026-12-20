@@ -27,7 +27,7 @@ extension JournalModel {
             }
         }
         let week = trainingHeadline?.programmeWeek ?? 1
-        ctx.strengthStep = { strengthStep($0, week: week, kit: kit) }
+        ctx.strengthSession = { strengthSession($0, week: week, kit: kit) }
         // Light and full misses differ only in the standing number, which this build never shows.
         ctx.missCost = missCost == .none ? .none : .full
         let logged = Set(sessionLogs.compactMap(\.ref))
@@ -48,10 +48,8 @@ extension JournalModel {
         return runner.shelf.planTokens(now: now)
     }
 
-    /// The strength exercises the kit allows, dosed as this week of the programme doses strength.
-    var addableStrength: [StepSpec] {
-        strengthMenu(week: trainingHeadline?.programmeWeek ?? 1, kit: Set(trainingProfile?.equipment ?? []))
-    }
+    /// The strength exercises the kit allows.
+    var addableStrength: [MenuExercise] { strengthMenu(kit: Set(trainingProfile?.equipment ?? [])) }
 
     /// The session `ref` names in the next two weeks, as served.
     func plannedSession(_ ref: String) -> (ScheduledSession, SessionSpec)? {
@@ -255,8 +253,8 @@ struct AddSessionFlow: View {
                     if !lifts.isEmpty {
                         Text("Strength").type(TrainType.eyebrow, .muted).textCase(.uppercase)
                             .padding(.top, Space.l)
-                        ForEach(lifts, id: \.variant) { s in
-                            ChoiceRow(s.name ?? s.variant, selected: activity == s.variant) { pick(s.variant, strength: true) }
+                        ForEach(lifts, id: \.id) { m in
+                            ChoiceRow(m.name, selected: activity == m.id) { pick(m.id, strength: true) }
                         }
                     }
                 }
