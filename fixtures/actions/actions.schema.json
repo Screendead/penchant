@@ -2009,6 +2009,166 @@
         "additionalProperties": false
       }
     },
+    "mealPlan.editMeal": {
+      "policy": "confirm",
+      "refusals": ["changed","day","gone","locked","name","not_reached","plan_check","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "day"
+          },
+          "slot": {
+            "type": "string",
+            "enum": ["breakfast","lunch","dinner","snack"]
+          },
+          "mealID": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 64
+          },
+          "dish": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "x-minUtf16": 1,
+                "x-maxUtf16": 60,
+                "x-refusal": "name"
+              },
+              "servings": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 24
+              },
+              "per": {
+                "type": "object",
+                "properties": {
+                  "kcal": {
+                    "type": "number",
+                    "maximum": 2500.0
+                  },
+                  "proteinG": {
+                    "type": "number",
+                    "maximum": 2500.0
+                  },
+                  "carbG": {
+                    "type": "number",
+                    "maximum": 2500.0
+                  },
+                  "fatG": {
+                    "type": "number",
+                    "maximum": 2500.0
+                  },
+                  "fibreG": {
+                    "type": "number",
+                    "maximum": 2500.0
+                  }
+                },
+                "required": ["kcal","proteinG","carbG","fatG","fibreG"],
+                "additionalProperties": false
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 240
+              },
+              "ingredients": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "x-minUtf16": 1,
+                      "x-maxUtf16": 60
+                    },
+                    "amount": {
+                      "type": "number",
+                      "exclusiveMinimum": 0.0,
+                      "maximum": 5000.0
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": ["g","ml","item","tsp","tbsp"]
+                    }
+                  },
+                  "required": ["name","amount","unit"],
+                  "additionalProperties": false
+                },
+                "maxItems": 15
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 200
+                },
+                "maxItems": 6
+              }
+            },
+            "required": ["name","servings","per","minutes","ingredients","steps"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["day","slot","dish"],
+        "additionalProperties": false
+      }
+    },
+    "mealPlan.had": {
+      "policy": "now",
+      "refusals": ["amount","changed","future","gone","locked","long","not_reached","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "planID": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "mealID": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 64
+          }
+        },
+        "required": ["planID","mealID"],
+        "additionalProperties": false
+      }
+    },
+    "mealPlan.setCook": {
+      "policy": "now",
+      "refusals": ["changed","gone","locked","not_household","not_reached","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "planID": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "mealID": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 64
+          },
+          "cooks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 128
+            },
+            "maxItems": 2
+          }
+        },
+        "required": ["planID","mealID","cooks"],
+        "additionalProperties": false
+      }
+    },
     "mood.delete": {
       "policy": "confirm",
       "refusals": ["gone","shape"],

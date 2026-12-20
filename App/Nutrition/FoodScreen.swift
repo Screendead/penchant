@@ -70,13 +70,16 @@ extension JournalModel {
     }
 }
 
-/// The Food place: today's protein, Log a meal, then rows.
+/// The Food place: tonight's dinner and "I had this" when one is planned and not yet had, else today's meals and
+/// Log a meal; then the protein meter and rows.
 struct FoodScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @State private var line: String?
 
     var body: some View {
         let today = journal.today
+        let tonight = journal.foodShelves == nil ? nil : journal.tonight
         FoodPlaceContent(
             food: journal.foodDay(today), aim: journal.mealGuide.aim, savedFoods: journal.coachState.foods.count,
             logMeal: { navigator.start(.meal(day: today)) },
@@ -87,9 +90,27 @@ struct FoodScreen: View {
             more: journal.foodShelves == nil
                 ? nil
                 : FoodPlaceRows(
-                    tonight: journal.tonight?.meal.name,
-                    open: { navigator.open($0) }, logShop: { navigator.start(.shop(id: nil)) }))
+                    tonight: tonight?.meal.name,
+                    open: { navigator.open($0) }, logShop: { navigator.start(.shop(id: nil)) }),
+            dinner: tonight.flatMap { t in
+                t.eaten ? nil : FoodTonight(name: t.meal.name, had: { had(t) }, line: line)
+            })
     }
+
+    private func had(_ tonight: Tonight) {
+        Task {
+            guard await journal.runPlan(MealPlanHad.self, .init(planID: tonight.planID, mealID: tonight.ref.id))?.outcome == .applied
+            else { return }
+            line = await TonightRows.kitchenLeft(tonight, journal: journal) ? MealWeekWords.kitchenLeft : nil
+        }
+    }
+}
+
+/// Tonight's planned dinner as Food's headline.
+struct FoodTonight {
+    let name: String
+    let had: () -> Void
+    var line: String?
 }
 
 /// The rows M7b adds to Food. The week's owner makes tonight's dinner the headline; these stay as the rows under it.
@@ -108,6 +129,7 @@ struct FoodPlaceContent: View {
     let openFoods: () -> Void
     let openGoals: () -> Void
     var more: FoodPlaceRows? = nil
+    var dinner: FoodTonight? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -120,20 +142,26 @@ struct FoodPlaceContent: View {
             .padding(.top, Space.xs)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Today").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
-                    Text(headline)
+                    Text(dinner == nil ? "Today" : "Tonight").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
+                    Text(dinner?.name ?? headline)
                         .type(TypeScale.displayXL)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, Space.s)
-                    PrimaryButton("Log a meal", action: logMeal).padding(.top, Space.xxl)
+                    if let dinner {
+                        PrimaryButton("I had this", action: dinner.had).padding(.top, Space.xxl)
+                        if let line = dinner.line { Text(line).type(TypeScale.body, .muted).padding(.top, Space.s) }
+                    } else {
+                        PrimaryButton("Log a meal", action: logMeal).padding(.top, Space.xxl)
+                    }
                     ProteinMeter(food: food, aim: aim, action: openDay).padding(.top, Space.xxl)
                     VStack(alignment: .leading, spacing: 0) {
+                        if dinner != nil { LinkRow("Log a meal", value: food.meals.isEmpty ? nil : headline, action: logMeal) }
                         LinkRow("The day", value: energyWords, action: openDay)
                         LinkRow("Saved foods", value: savedFoods > 0 ? "\(savedFoods)" : nil, action: openFoods)
                         LinkRow("Goals", value: "\(aim.rough ? "~" : "")\(aim.low)–\(aim.high) g protein", action: openGoals)
                         if let more {
                             LinkRow("Kitchen") { more.open(.kitchen) }
-                            LinkRow("Week", value: more.tonight.map { "Tonight: \($0)" }) { more.open(.mealWeek) }
+                            LinkRow("Week", value: dinner == nil ? more.tonight.map { "Tonight: \($0)" } : nil) { more.open(.mealWeek) }
                             LinkRow("Log a shop", action: more.logShop)
                             LinkRow("Weight") { more.open(.weight) }
                             LinkRow("Food settings") { more.open(.foodSettings) }

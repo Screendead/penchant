@@ -104,6 +104,10 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case noAmount = "no_amount"
     /// A household's shelves change only in a transaction, which needs the server; nothing was written or queued.
     case notReached = "not_reached"
+    // The meal plan's (`food-and-household.md` section 6).
+    /// The device's plan checks refused the plan; the page that saves it shows the check's own words first.
+    case planCheck = "plan_check"
+    case notHousehold = "not_household"
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }
@@ -150,6 +154,14 @@ public struct ActionContext: Sendable {
     /// The refs of sessions already logged, and the session under way, if any.
     public var loggedRefs: @Sendable () -> Set<String> = { [] }
     public var runningRef: @Sendable () -> String? = { nil }
+    /// The engine's plan checks over a plan about to be saved (`PlanCheck.refusal`): its code, or nil when it
+    /// passes. `byHand` is the day of a meal chosen by hand. Unset, every plan is refused.
+    public var mealPlanCheck: (@Sendable (_ plan: MealPlan, _ planID: String?, _ byHand: String?) -> String?)? = nil
+    /// The engine's `KitchenTake.recipeTakes` for "I had this": each item's id and the amount the meal takes from
+    /// it, at most `maxItems`. Unset, nothing is taken and the meal is not marked, as on master with no kitchen.
+    public var recipeTakes:
+        (@Sendable (_ meal: PlannedMeal, _ kitchen: [(id: String, item: KitchenItem, createdAtMs: Int64)], _ maxItems: Int?)
+            -> [(id: String, amount: Double)])? = nil
     /// Set by the runner.
     var shelf: UndoShelf?
 
