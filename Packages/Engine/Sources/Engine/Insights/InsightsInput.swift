@@ -23,14 +23,20 @@ public struct MoodMoment: Hashable, Sendable {
     /// The drawn moment and the odds it was drawn at; nil for a self-logged mood.
     public let drawnAt: Date?
     public let odds: Double?
+    /// The words picked, as the person reads them ("tired"); a feeling with no word gives its family's.
+    public let words: [String]
 
-    public init(at: Date, pleasantness: Double, energy: Double, source: Source, drawnAt: Date? = nil, odds: Double? = nil) {
+    public init(
+        at: Date, pleasantness: Double, energy: Double, source: Source, drawnAt: Date? = nil, odds: Double? = nil,
+        words: [String] = []
+    ) {
         self.at = at
         self.pleasantness = pleasantness
         self.energy = energy
         self.source = source
         self.drawnAt = drawnAt
         self.odds = odds
+        self.words = words
     }
 }
 
@@ -74,13 +80,22 @@ public struct MealMoment: Hashable, Sendable {
     public let alcoholG: Double?
     /// The habit this item is already an entry of: counted there, never twice.
     public let countsAs: String?
+    /// The saved foods in it, by name as the person saved them: the meal's kinds.
+    public let kinds: [String]
+    /// False when no time of day was given; `at` is then the time it was logged, or midday.
+    public let timed: Bool
 
-    public init(at: Date, kcal: Double? = nil, caffeineMg: Double? = nil, alcoholG: Double? = nil, countsAs: String? = nil) {
+    public init(
+        at: Date, kcal: Double? = nil, caffeineMg: Double? = nil, alcoholG: Double? = nil, countsAs: String? = nil,
+        kinds: [String] = [], timed: Bool = true
+    ) {
         self.at = at
         self.kcal = kcal
         self.caffeineMg = caffeineMg
         self.alcoholG = alcoholG
         self.countsAs = countsAs
+        self.kinds = kinds
+        self.timed = timed
     }
 }
 
@@ -178,13 +193,17 @@ public struct InsightsInput: Sendable {
     public var planChanges: [DayKey]
     /// The kept report, for the `isNew` flags.
     public var previous: InsightsReport?
+    /// Findings whose card has been shown since they were new: one stays new until it is here.
+    public var seen: Set<String>
+    /// Each habit's name, for the descriptions that name another habit. A habit without one is never named.
+    public var habitNames: [String: String]
 
     public init(
         today: DayKey, journal: JournalDays, cleanDays: [DayKey: Set<String>?] = [:], moods: [MoodMoment] = [],
         prompts: [PromptMoment] = [], urges: [UrgeMoment] = [], meals: [MealMoment] = [], sessions: [SessionMoment] = [],
         weights: [WeightMoment] = [], health: [HealthDay]? = nil, calendar: [CalendarDay]? = nil,
         screen: [ScreenLadderDay]? = nil, markers: [DateMarker] = [], planChanges: [DayKey] = [],
-        previous: InsightsReport? = nil
+        previous: InsightsReport? = nil, seen: Set<String> = [], habitNames: [String: String] = [:]
     ) {
         self.today = today
         self.journal = journal
@@ -201,6 +220,8 @@ public struct InsightsInput: Sendable {
         self.markers = markers
         self.planChanges = planChanges
         self.previous = previous
+        self.seen = seen
+        self.habitNames = habitNames
     }
 
     public func connected(_ source: InsightSource) -> Bool {

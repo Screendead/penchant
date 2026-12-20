@@ -71,11 +71,14 @@ struct PatternsHeading: View {
 struct PatternCard: View {
     let pattern: Pattern
     @Environment(JournalModel.self) private var journal
+    @Environment(PatternsModel.self) private var patterns
     @State private var why = false
+    /// New when it first showed: the chip stays while the card does, though it is seen.
+    @State private var wasNew: Bool?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            if pattern.isNew { Chip("New") }
+            if wasNew ?? pattern.isNew { Chip("New") }
             Text(PatternWords.sentence(pattern.link) { journal.habit($0)?.name ?? "" }).type(TypeScale.bodyL)
                 .fixedSize(horizontal: false, vertical: true)
             Text(PatternWords.strength(pattern.link)).type(TypeScale.body, .muted)
@@ -84,6 +87,10 @@ struct PatternCard: View {
                 WhyButton(open: $why)
             }
             if why { Text(PatternWords.why(pattern.link)).type(TypeScale.body).fixedSize(horizontal: false, vertical: true) }
+        }
+        .onAppear {
+            if wasNew == nil { wasNew = pattern.isNew }
+            patterns.shown(pattern, journal)
         }
     }
 }

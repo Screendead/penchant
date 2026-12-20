@@ -67,7 +67,7 @@ enum PatternsRenders {
     /// The report over the journal's window; with `found`, a seeded finding, a "not clear yet" line and the
     /// calendar card, as the page shows them once the model passes.
     @MainActor static func report(_ journal: JournalModel, found: Bool = false) -> InsightsReport {
-        let made = InsightsEngine.report(InsightsInput(today: journal.today, journal: PatternsModel().input(journal).journal))
+        let made = InsightsEngine.report(PatternsModel().input(journal))
         guard found else { return made }
         let other = journal.activeHabits.first { $0.id != wine(journal) }
         let near = PatternLink(

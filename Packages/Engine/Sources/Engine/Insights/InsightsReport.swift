@@ -9,7 +9,7 @@ public struct Pattern: Hashable, Sendable, Identifiable {
     /// Stable across runs for one pair and lag, so "new" and "Not useful" hold.
     public let id: String
     public let link: Link
-    /// Not shown in the previous kept report.
+    /// Not in the previous kept report, or new there and its card not shown since.
     public let isNew: Bool
 
     public init(id: String, link: Link, isNew: Bool) {
@@ -59,7 +59,7 @@ public struct Unavailable: Hashable, Sendable {
 
 public struct InsightsReport: Hashable, Sendable {
     /// Rises on any change to these types; a kept report of another format reads as absent.
-    public static let currentFormat = 2
+    public static let currentFormat = 3
 
     public let asOf: DayKey
     public let format: Int
@@ -102,10 +102,10 @@ public enum InsightsEngine {
     /// The whole report. Runs off the main actor, never on a page opening.
     public static func report(_ input: InsightsInput) -> InsightsReport {
         let run = LinkModel.run(input)
-        let found = LinkModel.passedItsGates ? patterns(run, previous: input.previous) : []
+        let found = LinkModel.passedItsGates ? patterns(run, previous: input.previous, seen: input.seen) : []
         let refusals = LinkModel.passedItsGates && showsNotClear ? notClear(run, input: input, shown: found) : [:]
         let habits = input.journal.habits.filter { !$0.archived }
-        let described = habits.flatMap { input.descriptions($0.id) }
+        let described = unrepeated(habits.flatMap { input.descriptions($0.id) }, shown: found)
         return InsightsReport(
             asOf: input.today, patterns: found, notClear: refusals, descriptions: described,
             changes: Chapters.find(input), unavailable: LinkModel.passedItsGates ? unavailable(input) : [],
@@ -122,12 +122,39 @@ public enum InsightsEngine {
     }
 
     /// Tested and consistent links only: tested first, then the lowest false sign rate, then the effect furthest
-    /// from zero against its interval's width, then the id, so a rerun ranks alike.
-    static func patterns(_ run: ModelRun, previous: InsightsReport?) -> [Pattern] {
-        let before = Set(previous?.patterns.map(\.id) ?? [])
-        return run.links.filter { $0.grade == .tested || $0.grade == .consistent }
-            .sorted(by: ranksAbove)
-            .map { Pattern(id: id($0), link: $0, isNew: previous != nil && !before.contains(id($0))) }
+    /// from zero against its interval's width, then the id, so a rerun ranks alike. With no kept report nothing is
+    /// new, so a first run does not call everything new.
+    static func patterns(_ run: ModelRun, previous: InsightsReport?, seen: Set<String>) -> [Pattern] {
+        let shown = run.links.filter { $0.grade == .tested || $0.grade == .consistent }.sorted(by: ranksAbove)
+        return shown.map { link in
+            Pattern(id: id(link), link: link, isNew: isNew(id(link), previous: previous, seen: seen))
+        }
+    }
+
+    public static func isNew(_ id: String, previous: InsightsReport?, seen: Set<String>) -> Bool {
+        guard let previous else { return false }
+        guard let before = previous.patterns.first(where: { $0.id == id }) else { return true }
+        return before.isNew && !seen.contains(id)
+    }
+
+    /// The descriptions a shown finding does not already say: none about the same habit and, on the same day,
+    /// the same measure.
+    public static func unrepeated(_ descriptions: [Description], shown: [Pattern]) -> [Description] {
+        descriptions.filter { d in
+            !shown.contains { p in
+                guard p.link.lag == nil || p.link.lag == .sameDay else { return false }
+                let habit = LinkNode.habit(d.habitID)
+                let other: LinkNode
+                if p.link.source == habit {
+                    other = p.link.target
+                } else if p.link.target == habit {
+                    other = p.link.source
+                } else {
+                    return false
+                }
+                return d.repeats.contains(other)
+            }
+        }
     }
 
     static func ranksAbove(_ a: Link, _ b: Link) -> Bool {
@@ -354,6 +381,9 @@ public enum KeptReport {
             case .triggerShare(let path): kind = "trigger:\(path)"
             case .sessionDays: kind = "sessionDays"
             case .busyEvenings: kind = "busyEvenings"
+            case .withHabit(let id): kind = "withHabit:\(id)"
+            case .moodWord(let word): kind = "moodWord:\(word)"
+            case .mealKind(let name): kind = "mealKind:\(name)"
             }
             sliceEntries = d.sliceEntries
             entries = d.entries
@@ -372,6 +402,12 @@ public enum KeptReport {
                 made = .busiestHour(h)
             } else if kind.hasPrefix("trigger:") {
                 made = .triggerShare(String(kind.dropFirst(8)))
+            } else if kind.hasPrefix("withHabit:") {
+                made = .withHabit(String(kind.dropFirst(10)))
+            } else if kind.hasPrefix("moodWord:") {
+                made = .moodWord(String(kind.dropFirst(9)))
+            } else if kind.hasPrefix("mealKind:") {
+                made = .mealKind(String(kind.dropFirst(9)))
             } else {
                 return nil
             }
