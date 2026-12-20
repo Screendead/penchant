@@ -42,7 +42,10 @@ app="$out/Payload/Penchant.app"
 
 fail() { echo "archive-device: $1" >&2; exit 1; }
 
-cmp -s "$app/GoogleService-Info.plist" App/Live/GoogleService-Info.plist ||
+# Xcode writes the bundled copy as a binary plist, so the two are compared in one format.
+[ -f "$app/GoogleService-Info.plist" ] &&
+  diff -q <(plutil -convert xml1 -o - App/Live/GoogleService-Info.plist) \
+    <(plutil -convert xml1 -o - "$app/GoogleService-Info.plist") >/dev/null ||
   fail "the bundled GoogleService-Info.plist is missing or not the committed one"
 if grep -rlaE 'demo-tracker|AdemoKeyForTheLocalEmulatorsOnly' "$app" >/dev/null; then
   fail "the emulators' setup is compiled into this build"
@@ -53,8 +56,7 @@ want="$(plist "$app/Info.plist" CFBundleShortVersionString) ($(plist "$app/Info.
 while IFS= read -r info; do
   got="$(plist "$info" CFBundleShortVersionString) ($(plist "$info" CFBundleVersion))"
   [ "$got" = "$want" ] || fail "${info#"$app"/} is $got, the app is $want"
-done < <(find "$app" -name Info.plist -path '*.app*/Info.plist' \( -path '*.appex/Info.plist' -o -path '*.app/Info.plist' \) \
-  -not -path '*/Frameworks/*')
+done < <(find "$app" \( -path '*.appex/Info.plist' -o -path '*.app/Info.plist' \) -not -path '*/Frameworks/*')
 
 echo "app id:  $(plist "$app/GoogleService-Info.plist" GOOGLE_APP_ID)"
 echo "project: $(plist "$app/GoogleService-Info.plist" PROJECT_ID)"
