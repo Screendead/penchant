@@ -28,13 +28,16 @@ enum LetterWords {
         return ListFormatter.localizedString(byJoining: parts) + "."
     }
 
-    /// What the letter rested on, as its receipt: written when, what went, what the checks left out.
-    @MainActor static func receipt(_ letter: SavedLetter, journal: JournalModel) -> [String] {
+    /// What the letter rested on, as its receipt: written when, what went, what the checks left out. `left`: each
+    /// passage left out by kind and check; without them, a letter's count alone.
+    @MainActor static func receipt(_ letter: SavedLetter, left: [LeftOut] = [], journal: JournalModel) -> [String] {
         let written = journal.days.day(containing: Date(timeIntervalSince1970: Double(letter.writtenAtMs) / 1000))
         let c = letter.counts
         var lines = ["Written \(journal.dayWords(written)) from \(count(c.entries, "entry", "entries")) and \(count(c.entryNotes + c.dayNotes, "note", "notes"))."]
         if letter.shortened { lines.append("Earlier days didn't fit.") }
-        if letter.withheld > 0 {
+        if !left.isEmpty {
+            lines += LeftOut.lines(left)
+        } else if letter.withheld > 0 {
             lines.append("\(count(letter.withheld, "passage", "passages")) left out: \(letter.withheld == 1 ? "it" : "they") didn't match what was sent.")
         }
         return lines

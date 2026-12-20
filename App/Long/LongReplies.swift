@@ -7,11 +7,11 @@ import Foundation
 struct LetterReply: Equatable {
     var sections: [(heading: String, body: String)]
     var toTest: [(title: String, why: String)] = []
-    /// The passages the server's checks left out, by kind.
-    var withheld: [String] = []
+    /// The passages the server's checks left out, by kind and check.
+    var left: [LeftOut] = []
 
     static func == (a: LetterReply, b: LetterReply) -> Bool {
-        a.sections.map { [$0.heading, $0.body] } == b.sections.map { [$0.heading, $0.body] } && a.withheld == b.withheld
+        a.sections.map { [$0.heading, $0.body] } == b.sections.map { [$0.heading, $0.body] } && a.left == b.left
             && a.toTest.map { [$0.title, $0.why] } == b.toTest.map { [$0.title, $0.why] }
     }
 
@@ -29,7 +29,7 @@ struct LetterReply: Equatable {
             guard let title = t["title"]?.string, let why = t["why"]?.string else { return nil }
             return (title, why)
         }
-        withheld = (letter["left"]?.array ?? []).compactMap { $0["kind"]?.string }
+        left = LeftOut.list(letter["left"])
     }
 }
 
