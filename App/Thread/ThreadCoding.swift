@@ -163,6 +163,9 @@ enum ThreadCoding {
             f["kind"] = .string("medal")
             f["medal"] = .string(id)
             if let detail { f["detail"] = .string(detail) }
+        case .pattern(let kind):
+            (type, alt) = (kind.stored.type, kind.alt)
+            for (k, v) in kind.stored.fields { f[k] = v }
         }
         if let change = b.change.flatMap(target) { f["change"] = change }
         return ThreadMessage.Block(type: type, id: b.id, alt: alt, fields: f)
@@ -226,9 +229,9 @@ enum ThreadCoding {
             case "planPreview": f["week"]?.string.flatMap(DayKey.init(parsing:)).map { .planPreview(weekStart: $0) }
             case "sessionPreview": f["sessionRef"]?.string.map { .sessionPreview(ref: $0) }
             case "progress": .progress
-            case "moment":
-                f["kind"]?.string == "medal"
-                    ? f["medal"]?.string.flatMap { Medals.known($0) ? .medal(id: $0, detail: f["detail"]?.string) : nil } : nil
+            case "moment" where f["kind"]?.string == "medal":
+                f["medal"]?.string.flatMap { Medals.known($0) ? .medal(id: $0, detail: f["detail"]?.string) : nil }
+            case "moment", "finding", "description", "letter": PatternBlock.stored(type: b.type, f).map { .pattern($0) }
             default: nil
             }
         if let kind { return made(kind) }

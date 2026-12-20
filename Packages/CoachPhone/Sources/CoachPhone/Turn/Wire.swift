@@ -105,7 +105,7 @@ public enum CoachCaps {
         "tagTidy",
     ]
     public static var all: [String] {
-        [family] + mealPlanActions + (blocks + switchBlocks + mealPlanBlocks).map { "block." + $0 }
+        [family] + mealPlanActions + (blocks + switchBlocks + mealPlanBlocks + patternBlocks).map { "block." + $0 }
             + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes + patternRoutes).map { "route." + $0 }
     }
 }
