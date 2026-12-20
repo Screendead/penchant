@@ -405,3 +405,11 @@ test('food: a planning turn that runs out of model calls keeps the day it propos
   const none = await run({ replies: [routed('talk', 'food'), again(), again(), again(), again(), again(), again()] });
   assert.equal(none.result.done.reason, 'other');
 });
+
+test('no strict tool carries numeric bounds, which the API refuses in a strict schema', () => {
+  const bounded = (node) => node != null && typeof node === 'object' &&
+    (['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'].some((k) => k in node) || Object.values(node).some(bounded));
+  for (const spec of [...Object.values(SPECIALISTS), ...Object.values(VARIANTS)]) {
+    for (const t of spec.tools || []) if (t.strict) assert.equal(bounded(t.input_schema), false, t.name);
+  }
+});

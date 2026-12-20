@@ -60,7 +60,7 @@ const LOOK_UP = {
     required: ['part', 'range'],
     additionalProperties: false,
   },
-  strict: true,
+  // Not strict: strict tool schemas refuse minimum and maximum, and the API refused every talk call while it was.
 };
 
 const SHOW_LINK = {
