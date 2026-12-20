@@ -11,6 +11,7 @@
 // (fixtures/known-answers/README.md).
 
 import 'dart:convert';
+import 'dart:math';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -270,7 +271,36 @@ void main() {
     test('${set.key} is what the Dart code makes today', () async {
       final Map<String, dynamic> committed = _read(set.key);
       expect(_cases(committed), isNotEmpty);
-      expect(jsonDecode(jsonEncode(await make())), committed);
+      final Object? made = jsonDecode(jsonEncode(await make()));
+      if (_libmSets.contains(set.key)) {
+        _expectClose(made, committed, set.key);
+      } else {
+        expect(made, committed);
+      }
     });
+  }
+}
+
+// Sets whose figures pass through exp: glibc and macOS's libm can differ in
+// the last bit, and the files are made on macOS, where the Swift rebuild
+// checks them exactly. Here a double may differ by one part in 10^12.
+const Set<String> _libmSets = <String>{'33-body-load'};
+
+void _expectClose(Object? actual, Object? expected, String at) {
+  if (actual is num && expected is num) {
+    final double scale = max(1, expected.abs()).toDouble();
+    expect((actual - expected).abs() <= scale * 1e-12, isTrue, reason: at);
+  } else if (actual is Map && expected is Map) {
+    expect(actual.keys.toSet(), expected.keys.toSet(), reason: at);
+    for (final Object? k in expected.keys) {
+      _expectClose(actual[k], expected[k], '$at.$k');
+    }
+  } else if (actual is List && expected is List) {
+    expect(actual.length, expected.length, reason: at);
+    for (int i = 0; i < expected.length; i++) {
+      _expectClose(actual[i], expected[i], '$at[$i]');
+    }
+  } else {
+    expect(actual, expected, reason: at);
   }
 }
