@@ -22,7 +22,7 @@ struct RootView: View {
             case .firstRun:
                 if let journal = app.journal { FirstRunFlow().undoHost().session(app, journal) }
             case .ready:
-                if let journal = app.journal { Shell().keepsCheckInsScheduled().session(app, journal) }
+                if let journal = app.journal { Shell().keepsCheckInsScheduled().keepsFoodNeeds().session(app, journal) }
             }
         }
         .changes(on: app.phase)
@@ -82,7 +82,13 @@ struct Shell: View {
             for await tap in notifier.taps() { await open(tap) }
         }
         .onOpenURL { url in
-            if let link = SurfaceLink(url) { open(link) }
+            if let link = SurfaceLink(url) {
+                open(link)
+            } else if let recipe = RecipeLink(url) {
+                navigator.flow = nil
+                navigator.show(.food)
+                navigator.open(.recipe(planID: recipe.planID, mealID: recipe.mealID))
+            }
         }
         .onChange(of: navigator.place) { AmbientClock.shared.touch() }
         .onChange(of: navigator.path) { AmbientClock.shared.touch() }
@@ -280,6 +286,17 @@ extension Route {
         case .journal: JournalScreen()
         case .moodHistory: MoodHistoryScreen()
         case .stillInYou: StillInYouScreen()
+        case .kitchen: KitchenScreen()
+        case .mealWeek: MealWeekScreen()
+        case .recipe(let planID, let mealID): RecipeScreen(planID: planID, mealID: mealID)
+        case .shopping: ShoppingScreen()
+        case .weight: WeightScreen()
+        case .whenYouEat: WhenYouEatScreen()
+        case .foodSettings: FoodSettingsScreen()
+        case .household: HouseholdScreen()
+        case .householdShare: HouseholdShareScreen()
+        case .children: ChildrenScreen()
+        case .child(let id): ChildScreen(childID: id)
         }
     }
 }
@@ -322,6 +339,16 @@ extension FlowRoute {
         case .addSession: AddSessionFlow()
         case .planProposal(let id): PlanProposalFlow(id: id)
         case .report(let habitID): ReportFlow(habitID: habitID)
+        case .kitchenItem(let id): KitchenItemFlow(itemID: id)
+        case .planSlot(let day, let slot): PlanSlotFlow(day: day, slot: slot)
+        case .dinners(let week): DinnersFlow(week: week)
+        case .dinnerTime: DinnerTimeFlow()
+        case .shop(let id): ShopFlow(shopID: id)
+        case .householdStart: HouseholdStartFlow()
+        case .householdJoin: HouseholdJoinFlow()
+        case .householdLeave: HouseholdLeaveFlow()
+        case .childEdit(let id): ChildEditFlow(childID: id)
+        case .ladderStep(let childID): LadderStepFlow(childID: childID)
         }
     }
 }
@@ -342,7 +369,10 @@ extension Need {
         case .todaysSession: TodaysSessionPage(need: self, done: done)
         case .sessionFeedback: SessionFeedbackFlow(logID: id.subject ?? "", done: done)
         case .nextMorningCheck: MorningCheckFlow(logID: id.subject ?? "", done: done)
-        case .tonight, .weighIn, .guessThisWeek:
+        case .tonight: TonightPage(done: done)
+        case .weighIn: WeighInPage(done: done)
+        case .ladderConfirm: LadderConfirmPage(childID: id.subject, done: done)
+        case .guessThisWeek:
             Stub(name: title, close: done)
         }
     }

@@ -18,13 +18,14 @@ public enum NeedKind: String, CaseIterable, Sendable {
     case todaysSession, tonight, weighIn
     case yesterdaysGaps, guessThisWeek, refusedChanges
     case logFirstOne, verifyEmail, saveRecoveryKey, saveBackup
+    case ladderConfirm
 
     public var tier: NeedTier {
         switch self {
         case .checkIn, .stillThere, .nextMorningCheck, .sessionFeedback: .closing
         case .todaysSession, .tonight, .weighIn: .today
         case .yesterdaysGaps, .guessThisWeek, .refusedChanges: .catchUp
-        case .logFirstOne, .verifyEmail, .saveRecoveryKey, .saveBackup: .setUp
+        case .logFirstOne, .verifyEmail, .saveRecoveryKey, .saveBackup, .ladderConfirm: .setUp
         }
     }
 
@@ -33,7 +34,7 @@ public enum NeedKind: String, CaseIterable, Sendable {
         case .checkIn: .mood
         case .stillThere, .yesterdaysGaps, .logFirstOne, .guessThisWeek: .habits
         case .nextMorningCheck, .sessionFeedback, .todaysSession: .training
-        case .tonight, .weighIn: .food
+        case .tonight, .weighIn, .ladderConfirm: .food
         case .refusedChanges, .verifyEmail, .saveRecoveryKey, .saveBackup: .account
         }
     }
@@ -62,6 +63,7 @@ public enum NeedKind: String, CaseIterable, Sendable {
         case .verifyEmail: [.init("place.open", "Send the link again"), .init("need.putAway", "Later")]
         case .saveRecoveryKey: [.init("place.open", "Save it"), .init("need.putAway", "Later")]
         case .saveBackup: [.init("place.open", "Save one"), .init("need.putAway", "Not this month")]
+        case .ladderConfirm: [.init("place.open", "Open"), .init("need.putAway", "Later")]
         }
     }
 }
@@ -245,6 +247,9 @@ public enum Needs {
             let since = max(saved, input.account.lastBackupAt ?? saved)
             let due = dayModel.start(of: dayModel.day(containing: since).adding(days: backupEveryDays))
             if due <= now { raise(.saveBackup, nil, appears: due, expires: nil, "Save a backup") }
+        }
+        for childID in input.ladderUnconfirmed {
+            raise(.ladderConfirm, childID, appears: dayModel.start(of: today), expires: nil, "Milk ladder: confirm the step")
         }
 
         let order = Dictionary(uniqueKeysWithValues: NeedKind.allCases.enumerated().map { ($1, $0) })

@@ -119,6 +119,11 @@ protocol JournalSource: AccountSource {
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>?
     /// False when the write was refused.
     func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool
+    /// The kitchen, plans, children and what hangs off them as last heard: the household's while the person is in
+    /// one that opens, else their own. Nil where they are not read.
+    func foodShelves() -> AsyncStream<FoodShelvesView>?
+    /// Start, pair, join and leave. Nil where households cannot be changed.
+    var householdDoor: (any HouseholdDoor)? { get }
 }
 
 extension JournalSource {
@@ -128,6 +133,8 @@ extension JournalSource {
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? { nil }
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>? { nil }
     func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool { false }
+    func foodShelves() -> AsyncStream<FoodShelvesView>? { nil }
+    var householdDoor: (any HouseholdDoor)? { nil }
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;

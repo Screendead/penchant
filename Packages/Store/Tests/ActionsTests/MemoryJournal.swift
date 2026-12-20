@@ -18,6 +18,13 @@ actor MemoryJournal: Journal {
         self.now = now
     }
 
+    /// The shelves the food actions reach; a test sets a household's to try one. A person's own by default.
+    var shelves = MemoryFoodShelves(home: .own(uid: "u"))
+
+    func use(_ shelves: MemoryFoodShelves) { self.shelves = shelves }
+
+    func foodShelves() async throws -> any FoodShelves { shelves }
+
     struct Rejected: Error {}
 
     func apply(_ w: DocumentWrite, action: String) async throws {

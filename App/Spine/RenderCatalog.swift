@@ -55,7 +55,10 @@ enum RenderCatalog {
         let m5 =
             HistoryRenders.cases + CoverageRenders.cases + TrendsRenders.cases + JournalRenders.cases
             + MoodHistoryRenders.cases + StillInYouRenders.cases + ReportRenders.cases
-        return m1 + m2 + m4 + m3 + switchBuild + m5
+        let m7b =
+            MealPlanRenders.cases + KitchenRenders.cases + MealWeekRenders.cases + DinnersRenders.cases + ShoppingRenders.cases
+            + HouseholdRenders.cases + ChildrenRenders.cases + BodyRenders.cases
+        return m1 + m2 + m4 + m3 + switchBuild + m5 + m7b
     }
 
     /// Whether Paper's three families are registered; without them every render is in the system face.

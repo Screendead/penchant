@@ -64,6 +64,26 @@ enum Route: Hashable {
     case moodHistory
     /// "What's still in you": the 24 hours around now.
     case stillInYou
+    /// Food › Kitchen: what is in the fridge, the freezer and the cupboard.
+    case kitchen
+    /// Food › Week: the meal plan, a day a row, with the week's shops as one line.
+    case mealWeek
+    /// One planned meal: its chips, figures, portions, ingredients and steps. Where a calendar block's link opens.
+    case recipe(planID: String, mealID: String)
+    /// Food › Shopping: what the plan needs less what the kitchen holds, and lines added by hand.
+    case shopping
+    /// Weigh-ins, Health's body mass and the trend.
+    case weight
+    /// "When you eat": the usual first and last meal over the last 28 days.
+    case whenYouEat
+    /// Food › Food settings: the answers, the supermarket, the dinner time, the household and children.
+    case foodSettings
+    /// The household: who is in it, what you share, Leave.
+    case household
+    /// Household › What you share: the four switches.
+    case householdShare
+    case children
+    case child(id: String)
 }
 
 /// What a label read is for: where its values go when the flow ends.
@@ -138,6 +158,26 @@ enum FlowRoute: Hashable, Identifiable {
     case planProposal(id: String)
     /// The one-page report: its habits and period, the preview, Share. `habitID` presets it from where it was opened.
     case report(habitID: String?)
+    /// A kitchen item by hand; nil adds one.
+    case kitchenItem(id: String?)
+    /// What to have in one slot of the plan: dishes you've had, saved foods, or a name. `slot` is a `MealSlot`'s name.
+    case planSlot(day: DayKey, slot: String)
+    /// The dinners flow for the plan of the week starting `week`: who is eating, a dinner a page, the dinner time
+    /// the first time, the week, Add to calendar.
+    case dinners(week: DayKey)
+    case dinnerTime
+    /// "Log a shop": a total, typed or read from a receipt. `id` edits one.
+    case shop(id: String?)
+    /// What you share, then the code as a QR and as text.
+    case householdStart
+    /// Scan the code or type it.
+    case householdJoin
+    /// Copy the kitchen and plan to your own account first, or not; then leave.
+    case householdLeave
+    /// A child's page as a form; nil adds one.
+    case childEdit(id: String?)
+    /// Raising a child's milk-ladder step: the child, the step, what it newly allows, who advised it, Confirm.
+    case ladderStep(childID: String)
 
     var id: Self { self }
 }

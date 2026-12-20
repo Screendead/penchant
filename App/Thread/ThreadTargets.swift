@@ -62,6 +62,17 @@ extension ThreadCoding {
         case .journal: ("journal", nil, nil)
         case .moodHistory: ("moodHistory", nil, nil)
         case .stillInYou: ("stillInYou", nil, nil)
+        case .kitchen: ("kitchen", nil, nil)
+        case .mealWeek: ("mealWeek", nil, nil)
+        case .recipe(let planID, let mealID): ("recipe", planID + "/" + mealID, nil)
+        case .shopping: ("shopping", nil, nil)
+        case .weight: ("weight", nil, nil)
+        case .whenYouEat: ("whenYouEat", nil, nil)
+        case .foodSettings: ("foodSettings", nil, nil)
+        case .household: ("household", nil, nil)
+        case .householdShare: ("householdShare", nil, nil)
+        case .children: ("children", nil, nil)
+        case .child(let id): ("child", id, nil)
         }
     }
 
@@ -97,6 +108,20 @@ extension ThreadCoding {
         case "journal": return .journal
         case "moodHistory": return .moodHistory
         case "stillInYou": return .stillInYou
+        case "kitchen": return .kitchen
+        case "mealWeek": return .mealWeek
+        case "recipe":
+            // A plan's id never holds "/" (a Monday or an auto id); a meal's id never does either.
+            guard let parts = id?.split(separator: "/", maxSplits: 1), parts.count == 2 else { return nil }
+            return .recipe(planID: String(parts[0]), mealID: String(parts[1]))
+        case "shopping": return .shopping
+        case "weight": return .weight
+        case "whenYouEat": return .whenYouEat
+        case "foodSettings": return .foodSettings
+        case "household": return .household
+        case "householdShare": return .householdShare
+        case "children": return .children
+        case "child": return id.map { .child(id: $0) }
         default: return nil
         }
     }
@@ -138,6 +163,16 @@ extension ThreadCoding {
         case .addSession: ("addSession", nil, nil)
         case .planProposal(let id): ("planProposal", id, nil)
         case .report(let habitID): ("report", habitID, nil)
+        case .kitchenItem(let id): ("kitchenItem", id, nil)
+        case .planSlot: nil
+        case .dinners(let week): ("dinners", nil, week)
+        case .dinnerTime: ("dinnerTime", nil, nil)
+        case .shop(let id): ("shop", id, nil)
+        case .householdStart: ("householdStart", nil, nil)
+        case .householdJoin: ("householdJoin", nil, nil)
+        case .householdLeave: ("householdLeave", nil, nil)
+        case .childEdit(let id): ("childEdit", id, nil)
+        case .ladderStep(let id): ("ladderStep", id, nil)
         }
     }
 
@@ -180,6 +215,15 @@ extension ThreadCoding {
         case "addSession": return .addSession
         case "planProposal": return id.map { .planProposal(id: $0) }
         case "report": return .report(habitID: id)
+        case "kitchenItem": return .kitchenItem(id: id)
+        case "dinners": return day.map { .dinners(week: $0) }
+        case "dinnerTime": return .dinnerTime
+        case "shop": return .shop(id: id)
+        case "householdStart": return .householdStart
+        case "householdJoin": return .householdJoin
+        case "householdLeave": return .householdLeave
+        case "childEdit": return .childEdit(id: id)
+        case "ladderStep": return id.map { .ladderStep(childID: $0) }
         default: return nil
         }
     }

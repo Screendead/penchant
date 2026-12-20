@@ -64,6 +64,10 @@ struct Flash: Equatable {
     private(set) var household: HouseholdView?
     /// The summary this phone last sent, so it never sends the same one twice in a row (JournalHousehold.swift).
     @ObservationIgnored var householdSent: HouseholdSummary?
+    /// The food shelves as last heard; nil before they are heard and where they are not read (`JournalFood.swift`).
+    var foodShelves: FoodShelvesView?
+    /// The weigh-in day from Settings, 0 for Monday through 6; nil with none chosen. Kept by `keepsFoodNeeds()`.
+    var weighInWeekday: Int?
     /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
     @ObservationIgnored var notifier: any Notifying = PreviewNotifier()
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
@@ -163,6 +167,12 @@ struct Flash: Equatable {
                         self.household = view
                         self.keepHouseholdSummary()
                     }
+                })
+        }
+        if let shelves = source.foodShelves() {
+            tasks.append(
+                Task { [weak self] in
+                    for await view in shelves { self?.foodShelves = view }
                 })
         }
         let from = days.start(of: windowStart)
@@ -385,7 +395,7 @@ struct Flash: Equatable {
                     CheckInMoment(id: $0.id, at: $0.at, answered: $0.answered || answered.contains($0.id), withdrawn: $0.withdrawn)
                 })
         }
-        let input = NeedsInput(
+        var input = NeedsInput(
             habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)), cleanDays: cleanDays,
             sessions: TrainingNeeds.sessions(self), checkIns: checkIns,
             urges: urges.map {
@@ -394,6 +404,7 @@ struct Flash: Equatable {
                     outcomeSaved: $0.content.outcome != nil)
             },
             account: account)
+        FoodNeeds.fill(&input, self)
         return Needs.needs(input, state: needState, now: clock(), dayModel: days)
     }
 
@@ -404,7 +415,9 @@ struct Flash: Equatable {
 
     /// The walk-through's pages, in the engine's order.
     var walkThrough: [Need] {
-        needs.walkThrough.filter { Self.builtKinds.contains($0.kind) || TrainingNeeds.builtKinds.contains($0.kind) }
+        needs.walkThrough.filter {
+            Self.builtKinds.contains($0.kind) || TrainingNeeds.builtKinds.contains($0.kind) || FoodNeeds.builtKinds.contains($0.kind)
+        }
     }
 
     /// Whether this launch opens in the walk-through, not the conversation.
