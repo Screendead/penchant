@@ -56,7 +56,7 @@ private let chilli = PlannedMealRef(week: "2026-12-14", day: today, slot: .dinne
 
 private func ctx() -> ActionContext {
     var c = World.ctx()
-    c.mealPlanCheck = { _, _, _ in nil }
+    c.mealPlanCheck = { _, _, _, _ in nil }
     c.recipeTakes = { meal, kitchen, _ in
         kitchen.filter { k in meal.ingredients.contains { sameName($0.name) == sameName(k.item.name) } }.map { ($0.id, 400) }
     }
@@ -151,4 +151,129 @@ private func meal(_ body: JSONObject?) -> JSONObject? { body?["days"]?.array?.fi
         #expect(read.days.first?.meals.first?.portions.count == 2)
         #expect(read.kcal == MealPlanRules.handKcal)
     }
+}
+
+// A dish picked by hand carries the confirmed milk form of the planned meal it was picked from.
+
+private final class SeenExtras: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: MealExtras?
+    var value: MealExtras? { lock.withLock { held } }
+    func set(_ e: MealExtras?) { lock.withLock { held = e } }
+}
+
+private let earlierDay = "2026-12-08"
+private let earlierPie = PlannedMealRef(week: "2026-12-07", day: earlierDay, slot: .dinner, name: "Fish pie").id
+private let newPie = PlannedMealRef(week: "2026-12-14", day: today, slot: .dinner, name: "Fish pie").id
+
+private func pie(_ ingredients: [String]) -> MealPlanEditMeal.Dish {
+    MealPlanEditMeal.Dish(
+        name: "Fish pie", servings: 2, per: ["kcal": 550, "proteinG": 38, "carbG": 45, "fatG": 20, "fibreG": 5], minutes: 40,
+        ingredients: ingredients.map { .init(name: $0, amount: 300, unit: "g") }, steps: ["Boil.", "Mash.", "Bake."])
+}
+
+private func formWorld(form: String?) async throws -> (ActionRunner, MemoryFoodShelves) {
+    let (j, run) = try await World.journal()
+    let earlier = JSONObject([
+        "slot": .string("dinner"), "name": .string("Fish pie"), "servings": .int(2),
+        "per": .object(JSONObject(["kcal": .int(550), "proteinG": .int(38), "carbG": .int(45), "fatG": .int(20), "fibreG": .int(5)])),
+        "minutes": .int(40), "ingredients": .array([.object(JSONObject(["name": .string("cod"), "amount": .int(400), "unit": .string("g")]))]),
+        "steps": .array([.string("Boil."), .string("Mash."), .string("Bake.")]),
+    ])
+    let earlierPlan = JSONObject([
+        "v": .int(1), "weekStart": .string("2026-12-07"), "kcal": .int(2200),
+        "days": .array([.object(JSONObject(["day": .string(earlierDay), "meals": .array([.object(earlier)])]))]), "at": .int(2),
+    ])
+    var extra = JSONObject()
+    if let form { extra["milkForm"] = .string(form) }
+    let extras = JSONObject(["v": .int(1), "meals": .object(JSONObject([earlierPie: .object(extra)]))])
+    let shelves = MemoryFoodShelves(
+        home: .own(uid: World.person),
+        docs: [
+            ShelfDoc(shelf: .mealPlans, id: "p0", body: earlierPlan, createdAtMs: 1),
+            ShelfDoc(shelf: .mealExtras, id: "p0", body: extras, createdAtMs: 1),
+            ShelfDoc(shelf: .mealPlans, id: "p1", body: planBody(), createdAtMs: 9),
+        ])
+    await j.use(shelves)
+    return (run, shelves)
+}
+
+private func seeing(_ seen: SeenExtras, via: LoggedVia = .sheet) -> ActionContext {
+    var c = World.ctx(via: via)
+    c.mealPlanCheck = { _, _, _, extras in
+        seen.set(extras)
+        return nil
+    }
+    return c
+}
+
+@Suite struct CarriedFormTests {
+    @Test func aPickCopiesTheConfirmedFormFromThePlanItCameFromAndUndoTakesItBack() async throws {
+        let (run, shelves) = try await formWorld(form: "free")
+        let seen = SeenExtras()
+        let input = MealPlanEditMeal.Input(
+            day: today, slot: "dinner", mealID: chilli, dish: pie(["Cod"]), formFrom: .init(planId: "p0", mealId: earlierPie))
+        let r = try await run.run(MealPlanEditMeal.self, input, ctx: seeing(seen), confirmed: true)
+        #expect(r.outcome == .applied, "\(r.outcome)")
+        #expect(seen.value?[newPie]?.milkForm == "free")
+        let stored = try #require(await shelves.read(.mealExtras).first { $0.id == "p1" })
+        #expect(MealExtras.read(.object(stored.body))?[newPie]?.milkForm == "free")
+        #expect(try await run.undo(try #require(r.undo), ctx: World.ctx()).outcome == .applied)
+        #expect(await shelves.read(.mealExtras).first { $0.id == "p1" } == nil)
+        #expect(await plan(shelves) == planBody())
+    }
+
+    @Test func noConfirmedFormOrAnotherRecipeCarriesNothing() async throws {
+        for (form, ingredients) in [(nil, ["Cod"]), ("free", ["Cod", "Cream"])] as [(String?, [String])] {
+            let (run, shelves) = try await formWorld(form: form)
+            let seen = SeenExtras()
+            let input = MealPlanEditMeal.Input(
+                day: today, slot: "dinner", mealID: chilli, dish: pie(ingredients), formFrom: .init(planId: "p0", mealId: earlierPie))
+            #expect(try await run.run(MealPlanEditMeal.self, input, ctx: seeing(seen), confirmed: true).outcome == .applied)
+            #expect(seen.value?[newPie]?.milkForm == nil)
+            #expect(await shelves.read(.mealExtras).first { $0.id == "p1" } == nil)
+        }
+    }
+
+    @Test func theCoachCannotNameASource() async throws {
+        let (run, _) = try await formWorld(form: "free")
+        let input = MealPlanEditMeal.Input(
+            day: today, slot: "dinner", mealID: chilli, dish: pie(["Cod"]), formFrom: .init(planId: "p0", mealId: earlierPie))
+        for via in [LoggedVia.coach, .spoken] {
+            #expect(try await run.run(MealPlanEditMeal.self, input, ctx: seeing(SeenExtras(), via: via), confirmed: true).outcome == .refused([.shape]))
+        }
+    }
+
+    @Test func theSourceIsTheRecipesFirstPlanWithAForm() throws {
+        let (earlierPlan, laterPlan) = try plansForSource()
+        let plans: [(id: String, plan: MealPlan, extras: MealExtras?)] = [
+            ("p1", laterPlan.0, laterPlan.1), ("p0", earlierPlan.0, earlierPlan.1),
+        ]
+        let recipe = try #require(PlannedMealRef.all(in: laterPlan.0).first?.meal)
+        let source = try #require(CarriedForm.source(named: "fish  PIE", recipe: recipe, plans: plans))
+        #expect(source.planID == "p0")
+        #expect(source.form == "free")
+        let none = CarriedForm.source(named: "Fish pie", recipe: recipe, plans: [("p1", laterPlan.0, nil)])
+        #expect(none == nil)
+    }
+}
+
+private func plansForSource() throws -> ((MealPlan, MealExtras?), (MealPlan, MealExtras?)) {
+    func plan(_ week: String, _ day: String) throws -> MealPlan {
+        var body = planBody()
+        body["weekStart"] = .string(week)
+        var d = body["days"]!.array![0].object!
+        d["day"] = .string(day)
+        var m = d["meals"]!.array![0].object!
+        m["name"] = .string("Fish pie")
+        d["meals"] = .array([.object(m)])
+        body["days"] = .array([.object(d)])
+        return try #require(MealPlan.read(.object(body)))
+    }
+    let early = try plan("2026-12-07", earlierDay)
+    let later = try plan("2026-12-14", today)
+    func extras(_ id: String, _ form: String) -> MealExtras? {
+        MealExtras.read(.object(JSONObject(["v": .int(1), "meals": .object(JSONObject([id: .object(JSONObject(["milkForm": .string(form)]))]))])))
+    }
+    return ((early, extras(earlierPie, "free")), (later, extras(newPie, "free")))
 }

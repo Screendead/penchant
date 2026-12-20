@@ -26,6 +26,7 @@ public enum DeviceFileName: String, CaseIterable, Sendable {
     case weeks
     case letters
     case lettersLeft = "letters-left"
+    case heldLadder = "held-ladder"
 
     /// One sign-in's folder under the app's files.
     public static func directory(in files: URL, uid: String) -> URL { files.appending(path: "device").appending(path: uid) }

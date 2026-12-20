@@ -49,10 +49,21 @@ enum ChildRules {
         async throws -> Change
     {
         guard Dependent.read(.object(body)) != nil else { throw WriteRefusal.badShape }
-        try await journal.foodShelves().apply(
-            [.put(.dependents, id: id, body: body, basedOn: doc?.rev, createdAtMs: doc?.createdAtMs ?? ms(ctx))],
-            action: action.rawValue)
+        try await reaching {
+            try await journal.foodShelves().apply(
+                [.put(.dependents, id: id, body: body, basedOn: doc?.rev, createdAtMs: doc?.createdAtMs ?? ms(ctx))],
+                action: action.rawValue)
+        }
         return Change(writes: [], refs: [], undo: nil)
+    }
+
+    /// A household's write offline is refused as `notReached`, so the page can tell it from any other failure.
+    static func reaching(_ write: () async throws -> Void) async throws {
+        do {
+            try await write()
+        } catch ShelfError.notReached {
+            throw PlanRefusal(code: .notReached)
+        }
     }
 
     /// Sets or clears one text key, leaving every other key where it was; an empty text clears it.
@@ -315,7 +326,9 @@ public enum ChildSave: Action {
 /// `child.setLadder`: the milk-ladder step, by the parent on a clinician's say-so. Step 0 takes the child off the
 /// ladder. A lower step saves at once and keeps the chart it was confirmed on. Any other write that names a chart
 /// is the raise confirm and needs `confirm` equal to the step; one that names none clears the chart and the
-/// confirm, so it cannot act. Nothing else makes a stored step act.
+/// confirm, so it cannot act. Nothing else makes a stored step act. `lowerOnly` writes nothing unless the step is
+/// still above `step` when the write is made: a lowering held offline, saved later, never raises a step the other
+/// phone lowered further meanwhile.
 public enum ChildSetLadder: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var childId: String
@@ -324,6 +337,7 @@ public enum ChildSetLadder: Action {
         public var chart: Chart?
         /// The step the parent confirmed on the confirm page.
         public var confirm: Int64?
+        public var lowerOnly: Bool?
 
         public struct Chart: Codable, Sendable, Equatable {
             public var id: String
@@ -334,12 +348,15 @@ public enum ChildSetLadder: Action {
             }
         }
 
-        public init(childId: String, step: Int64, by: LadderBy? = nil, chart: Chart? = nil, confirm: Int64? = nil) {
+        public init(
+            childId: String, step: Int64, by: LadderBy? = nil, chart: Chart? = nil, confirm: Int64? = nil, lowerOnly: Bool? = nil
+        ) {
             self.childId = childId
             self.step = step
             self.by = by?.rawValue
             self.chart = chart
             self.confirm = confirm
+            self.lowerOnly = lowerOnly
         }
     }
 
@@ -354,9 +371,9 @@ public enum ChildSetLadder: Action {
                 "chart",
                 .object(properties: [("id", .string(minUTF16: 1, maxUTF16: 40)), ("version", .integer(minimum: 1))], required: ["id", "version"])
             ),
-            ("confirm", .integer(minimum: 1, maximum: DependentBounds.maxLadderStep)),
+            ("confirm", .integer(minimum: 1, maximum: DependentBounds.maxLadderStep)), ("lowerOnly", .boolean),
         ], required: ["childId", "step"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .bounds]
+    public static let codes: [RefusalCode] = [.shape, .gone, .bounds, .notReached]
 
     /// Whether this write lowers the stored step (or takes the child off the ladder).
     static func lowers(_ i: Input, from old: LadderStep?) -> Bool { i.step == 0 || i.step < (old?.step ?? 0) }
@@ -372,6 +389,7 @@ public enum ChildSetLadder: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
         guard let doc = try await ChildRules.doc(i.childId, in: journal), let child = Dependent.read(.object(doc.body))
         else { throw UndoGone() }
+        if i.lowerOnly == true, !lowers(i, from: child.ladder) { return Change(writes: [], refs: [], undo: nil) }
         var body = doc.body
         if i.step == 0 {
             body["ladder"] = nil
@@ -402,6 +420,7 @@ public enum ChildSetLadder: Action {
     public static func words(_ code: RefusalCode) -> String? {
         switch code {
         case .bounds: "Confirm the step on its page first."
+        case .notReached: "A household's change needs a connection."
         default: RecordRules.words(code, thing: "child")
         }
     }
@@ -430,10 +449,11 @@ public enum ChildOffMeals: Action {
     public static let schema = Schema.object(
         properties: [("childId", RecordRules.id), ("planId", RecordRules.id), ("meals", .array(items: RecordRules.id, maxItems: 60))],
         required: ["childId", "planId", "meals"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .changed]
+    public static let codes: [RefusalCode] = [.shape, .gone, .changed, .notReached]
 
-    /// The plan body with the child off `meals`; nil when that would leave the plan with no day.
-    static func rewrite(_ body: JSONObject, childID: String, meals: Set<String>) -> JSONObject? {
+    /// The plan body with the child off `meals`; nil when that would leave the plan with no day. A lowering held
+    /// offline shows the plans through this on the phone that made it.
+    public static func rewrite(_ body: JSONObject, childID: String, meals: Set<String>) -> JSONObject? {
         guard let week = body["weekStart"]?.string, let days = body["days"]?.array else { return nil }
         var out = body
         var kept: [JSONValue] = []
@@ -480,9 +500,11 @@ public enum ChildOffMeals: Action {
         guard let doc = try await shelves.doc(.mealPlans, id: i.planId) else { throw UndoGone() }
         guard let body = rewrite(doc.body, childID: i.childId, meals: Set(i.meals)), MealPlan.read(.object(body)) != nil
         else { throw PlanRefusal(code: .changed) }
-        try await shelves.apply(
-            [.put(.mealPlans, id: i.planId, body: body, basedOn: doc.rev, createdAtMs: doc.createdAtMs ?? ChildRules.ms(ctx))],
-            action: id.rawValue)
+        try await ChildRules.reaching {
+            try await shelves.apply(
+                [.put(.mealPlans, id: i.planId, body: body, basedOn: doc.rev, createdAtMs: doc.createdAtMs ?? ChildRules.ms(ctx))],
+                action: id.rawValue)
+        }
         return Change(writes: [], refs: [], undo: nil)
     }
 
@@ -493,6 +515,7 @@ public enum ChildOffMeals: Action {
     public static func words(_ code: RefusalCode) -> String? {
         switch code {
         case .changed: "That would leave the plan empty. Change those meals on the plan instead."
+        case .notReached: "The shared plan needs a connection to change."
         default: RecordRules.words(code, thing: "plan")
         }
     }

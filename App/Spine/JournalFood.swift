@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Foundation
 import Store
@@ -31,14 +32,36 @@ extension JournalModel {
             }
     }
 
-    /// One plan a week, the later set winning, newest week first.
+    /// One plan a week, the later set winning, newest week first. From this week on, a child with a lowering held on
+    /// this phone is off the meals the lower step no longer allows, and a plan left with none is not shown.
     var mealPlans: [Shelved<MealPlan>] {
         var byWeek: [String: Shelved<MealPlan>] = [:]
         for plan in shelved(.mealPlans, { MealPlan.read(.object($0)) }) {
             if let had = byWeek[plan.value.weekStart], had.value.atMs >= plan.value.atMs { continue }
             byWeek[plan.value.weekStart] = plan
         }
-        return byWeek.values.sorted { $0.value.weekStart > $1.value.weekStart }
+        let plans = byWeek.values.sorted { $0.value.weekStart > $1.value.weekStart }
+        let held = heldLowerings.owed(in: shelfHome)
+        guard !held.isEmpty else { return plans }
+        let saved = savedChildren
+        let monday = today.adding(days: -today.weekdayIndex).text
+        return plans.compactMap { plan in
+            guard plan.value.weekStart >= monday else { return plan }
+            var body = plan.doc.body
+            for h in held {
+                guard let before = saved.first(where: { $0.id == h.childId })?.value,
+                    let now = MealPlan.read(.object(body))
+                else { continue }
+                let after = heldLowerings.applied(to: before, id: h.childId, in: shelfHome)
+                let off = MilkLadder.afterLowering(
+                    now, extras: mealExtras(planID: plan.id), childID: h.childId, before: before, after: after,
+                    table: LadderCharts.table, gate: ladderGate)
+                guard !off.isEmpty else { continue }
+                guard let next = ChildOffMeals.rewrite(body, childID: h.childId, meals: Set(off.map(\.id))) else { return nil }
+                body = next
+            }
+            return MealPlan.read(.object(body)).map { Shelved(doc: plan.doc, value: $0) }
+        }
     }
 
     /// The plan of the week `day` is in.
@@ -57,10 +80,80 @@ extension JournalModel {
         foodShelves?[.mealExtras].first { $0.id == planID }.flatMap { MealExtras.read(.object($0.body)) }
     }
 
-    /// Oldest first, which is the order the coach's `c1` to `c4` handles follow.
+    /// Oldest first, which is the order the coach's `c1` to `c4` handles follow. A step lowered on this phone with
+    /// no connection is in force here until the household holds it.
     var children: [Shelved<Dependent>] {
+        let home = shelfHome
+        return savedChildren.map { Shelved(doc: $0.doc, value: heldLowerings.applied(to: $0.value, id: $0.id, in: home)) }
+    }
+
+    /// As the shelf holds them.
+    private var savedChildren: [Shelved<Dependent>] {
         shelved(.dependents, { Dependent.read(.object($0)) })
             .sorted { ($0.doc.createdAtMs ?? 0, $0.id) < ($1.doc.createdAtMs ?? 0, $1.id) }
+    }
+
+    enum Lowered { case saved, held, notSaved }
+
+    /// Lowers a child's step. In a household with no connection the lowering is held on this phone, in force here at
+    /// once, and saved when the household is next heard from.
+    func lowerLadder(_ childID: String, to step: Int64) async -> Lowered {
+        let input = ChildSetLadder.Input(childId: childID, step: step, lowerOnly: true)
+        guard let receipt = try? await runner.run(ChildSetLadder.self, input, ctx: context(via: .sheet), confirmed: true) else {
+            return .notSaved
+        }
+        switch receipt.outcome {
+        case .applied:
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: false))
+            return .saved
+        case .refused([.notReached]):
+            guard case .household(let hid, _) = shelfHome else { return .notSaved }
+            keepHeld(heldLowerings.holding(HeldLowering(hid: hid, childId: childID, step: step)))
+            return .held
+        default:
+            return .notSaved
+        }
+    }
+
+    private func keepHeld(_ next: HeldLowerings) {
+        guard next != heldLowerings else { return }
+        heldLowerings = next
+        deviceFile(.heldLadder)?.write(next)
+    }
+
+    /// Once the household is heard from: drops the lowerings it already holds, then saves the rest, the child taken
+    /// off the planned meals first and the step last, so a step saved means the plans were reached too.
+    func flushHeldLowerings() {
+        guard let shelves = foodShelves, shelves.fromServer, !flushingHeld else { return }
+        let home = shelves.home
+        keepHeld(heldLowerings.settled(by: savedChildren.map { ($0.id, $0.value) }, in: home))
+        let owed = heldLowerings.owed(in: home)
+        guard !owed.isEmpty else { return }
+        flushingHeld = true
+        Task {
+            defer { flushingHeld = false }
+            let ctx = context(via: .sheet)
+            for h in owed {
+                let plans = mealPlans
+                var reached = true
+                for plan in plans {
+                    guard let stored = foodShelves?[.mealPlans].first(where: { $0.id == plan.id }),
+                        let was = MealPlan.read(.object(stored.body))
+                    else { continue }
+                    let left = Set(PlannedMealRef.all(in: plan.value).filter { $0.meal.children.contains { $0.id == h.childId } }.map(\.ref.id))
+                    let off = PlannedMealRef.all(in: was).filter { ref, meal in
+                        meal.children.contains { $0.id == h.childId } && !left.contains(ref.id)
+                    }.map(\.ref.id)
+                    guard !off.isEmpty else { continue }
+                    let r = try? await runner.run(ChildOffMeals.self, .init(childId: h.childId, planId: plan.id, meals: off), ctx: ctx)
+                    if r?.outcome != .applied { reached = false }
+                }
+                guard reached else { return }
+                let input = ChildSetLadder.Input(childId: h.childId, step: h.step, lowerOnly: true)
+                guard (try? await runner.run(ChildSetLadder.self, input, ctx: ctx, confirmed: true))?.outcome == .applied else { return }
+                keepHeld(HeldLowerings(heldLowerings.held.filter { $0 != h }))
+            }
+        }
     }
 
     /// Newest first. Always the person's own: a household has no spend shelf.

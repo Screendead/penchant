@@ -122,7 +122,9 @@ public enum MealPlanRules {
 
 /// `mealPlan.editMeal`: one slot of one day set to a dish by hand, the plan made if the week has none. The slot's
 /// time, cook, portions and children stay; the dish brings its own recipe, since the frozen app refuses a cooked
-/// meal without servings, figures, minutes, 1 to 15 ingredients and 3 to 6 steps.
+/// meal without servings, figures, minutes, 1 to 15 ingredients and 3 to 6 steps. `formFrom` names the planned
+/// meal the dish was picked from: its confirmed milk form is copied to the new meal when the name and ingredients
+/// match, and the new meal holds no form otherwise. Only the page passes it; the coach never sets a form.
 public enum MealPlanEditMeal: Action {
     public struct Dish: Codable, Sendable, Equatable {
         public var name: String
@@ -171,11 +173,23 @@ public enum MealPlanEditMeal: Action {
         /// The meal it replaces; nil adds one to the slot.
         public var mealID: String?
         public var dish: Dish
-        public init(day: String, slot: String, mealID: String? = nil, dish: Dish) {
+        public var formFrom: Source?
+
+        public struct Source: Codable, Sendable, Equatable {
+            public var planId: String
+            public var mealId: String
+            public init(planId: String, mealId: String) {
+                self.planId = planId
+                self.mealId = mealId
+            }
+        }
+
+        public init(day: String, slot: String, mealID: String? = nil, dish: Dish, formFrom: Source? = nil) {
             self.day = day
             self.slot = slot
             self.mealID = mealID
             self.dish = dish
+            self.formFrom = formFrom
         }
     }
 
@@ -208,6 +222,12 @@ public enum MealPlanEditMeal: Action {
                         ),
                         ("steps", .array(items: .string(minUTF16: 1, maxUTF16: 200), maxItems: 6)),
                     ], required: ["name", "servings", "per", "minutes", "ingredients", "steps"])
+            ),
+            (
+                "formFrom",
+                .object(
+                    properties: [("planId", MealPlanRules.planIDSchema), ("mealId", MealPlanRules.mealIDSchema)],
+                    required: ["planId", "mealId"])
             ),
         ], required: ["day", "slot", "dish"])
     public static let codes: [RefusalCode] = MealPlanRules.codes + [.day, .name, .planCheck]
@@ -289,10 +309,45 @@ public enum MealPlanEditMeal: Action {
         return (id, held?.doc, body, plan)
     }
 
+    /// The source's milk form, when it is a planned meal of the same name and ingredients that holds one.
+    static func carriedForm(_ i: Input, shelves: any FoodShelves) async throws -> String? {
+        guard let source = i.formFrom,
+            let form = try await shelves.doc(.mealExtras, id: source.planId).flatMap({ MealExtras.read(.object($0.body)) })?[
+                source.mealId]?.milkForm,
+            let planDoc = try await shelves.doc(.mealPlans, id: source.planId), let plan = MealPlan.read(.object(planDoc.body)),
+            let meal = PlannedMealRef.find(source.mealId, in: plan)?.meal, sameName(meal.name) == sameName(i.dish.name),
+            Set(meal.ingredients.map { sameName($0.name) }) == Set(i.dish.ingredients.map { sameName($0.name) })
+        else { return nil }
+        return form
+    }
+
+    /// The plan's extras as stored, and after the edit: the new meal's milk form is the carried one, or none.
+    static func extras(_ i: Input, planID: String, week: String, shelves: any FoodShelves) async throws
+        -> (doc: ShelfDoc?, after: MealExtras?)
+    {
+        let doc = try await shelves.doc(.mealExtras, id: planID)
+        let stored = doc.flatMap { MealExtras.read(.object($0.body)) }
+        guard let slot = MealSlot(rawValue: i.slot) else { return (doc, stored) }
+        let id = PlannedMealRef(week: week, day: i.day, slot: slot, name: i.dish.name).id
+        let form = try await carriedForm(i, shelves: shelves)
+        var after = stored ?? MealExtras()
+        if let at = after.meals.firstIndex(where: { $0.id == id }) {
+            after.meals[at].extra.milkForm = form
+        } else if let form {
+            var extra = MealExtra()
+            extra.milkForm = form
+            after.meals.append((id, extra))
+        }
+        return (doc, stored == nil && after.meals.isEmpty ? nil : after)
+    }
+
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        if i.formFrom != nil, ctx.via == .coach || ctx.via == .spoken { return [.shape] }
         do {
-            let p = try await plan(i, shelves: try await journal.foodShelves(), ctx: ctx, newID: { "new" })
-            guard let check = ctx.mealPlanCheck, check(p.plan, p.was?.id, i.day) == nil else { return [.planCheck] }
+            let shelves = try await journal.foodShelves()
+            let p = try await plan(i, shelves: shelves, ctx: ctx, newID: { "new" })
+            let x = try await extras(i, planID: p.id, week: p.plan.weekStart, shelves: shelves)
+            guard let check = ctx.mealPlanCheck, check(p.plan, p.was?.id, i.day, x.after) == nil else { return [.planCheck] }
             return []
         } catch let r as PlanRefusal {
             return [r.code]
@@ -305,10 +360,20 @@ public enum MealPlanEditMeal: Action {
         return try await MealPlanRules.commit(id, in: journal) { shelves in
             ids.rewind()
             let p = try await plan(i, shelves: shelves, ctx: ctx, newID: ids.next)
-            guard let check = ctx.mealPlanCheck, check(p.plan, p.was?.id, i.day) == nil else { throw PlanRefusal(code: .planCheck) }
-            let change = ShelfChange.put(
-                .mealPlans, id: p.id, body: p.body, basedOn: p.was?.rev, createdAtMs: p.was?.createdAtMs ?? nowMs)
-            return ([change], [MealPlanRules.restore(p.was, id: p.id, left: p.body, nowMs: nowMs)])
+            let x = try await extras(i, planID: p.id, week: p.plan.weekStart, shelves: shelves)
+            guard let check = ctx.mealPlanCheck, check(p.plan, p.was?.id, i.day, x.after) == nil else {
+                throw PlanRefusal(code: .planCheck)
+            }
+            var changes = [
+                ShelfChange.put(.mealPlans, id: p.id, body: p.body, basedOn: p.was?.rev, createdAtMs: p.was?.createdAtMs ?? nowMs)
+            ]
+            var rows = [MealPlanRules.restore(p.was, id: p.id, left: p.body, nowMs: nowMs)]
+            if let after = x.after, after.json != x.doc?.body {
+                let createdAtMs = x.doc?.createdAtMs ?? nowMs
+                changes.append(.put(.mealExtras, id: p.id, body: after.json, basedOn: x.doc?.rev, createdAtMs: createdAtMs))
+                rows.append(.restore(.mealExtras, id: p.id, was: x.doc?.body, createdAtMs: createdAtMs, left: after.json))
+            }
+            return (changes, rows)
         }
     }
 
