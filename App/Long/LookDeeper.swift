@@ -56,7 +56,7 @@ enum LookTools {
 
     @MainActor static func run(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
         guard call.tool == "run_queries" else { return ToolResult(id: call.id, tool: call.tool, refused: "unknown_tool") }
-        guard let list = call.input.fields?["queries"]?.array, !list.isEmpty else {
+        guard let list = call.input["queries"]?.array, !list.isEmpty else {
             return ToolResult(id: call.id, tool: call.tool, refused: "bad_input")
         }
         let session = AskSession.shared
@@ -66,8 +66,8 @@ enum LookTools {
         var results: [WireValue] = []
         var read: Set<CoachArea> = []
         for query in list.prefix(AskSession.queriesPerCall) {
-            let id = query.fields?["id"]?.string ?? ""
-            guard !id.isEmpty, let sql = query.fields?["sql"]?.string else {
+            let id = query["id"]?.string ?? ""
+            guard !id.isEmpty, let sql = query["sql"]?.string else {
                 results.append(.object(["id": .string(id), "refused": .string("bad_input")]))
                 continue
             }
@@ -79,12 +79,12 @@ enum LookTools {
                 continue
             }
             session.keep(table, as: id)
-            let cut = table.rows.prefix(rows).map { row in row.prefix(columns).map(cell) }
+            let cut: [WireValue] = table.rows.prefix(rows).map { row in WireValue.array(row.prefix(columns).map(cell)) }
             let more = table.more || table.rows.count > rows || table.columns.count > columns
             results.append(
                 .object([
                     "id": .string(id), "columns": .array(table.columns.prefix(columns).map { .string($0) }),
-                    "rows": .array(cut.map { .array(Array($0)) }), "more": .bool(more),
+                    "rows": .array(cut), "more": .bool(more),
                 ]))
         }
         return ToolResult(
