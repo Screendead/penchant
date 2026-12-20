@@ -17,6 +17,7 @@ struct TodayScreen: View {
                 DayHeader()
                 VStack(alignment: .leading, spacing: 0) {
                     AppLockTurnedOffLine()
+                    TodayStrip()
                     if journal.day == journal.today, !journal.walkThrough.isEmpty {
                         NeedsCard().skinCard(.needCard).padding(.top, Space.xl)
                     }
@@ -40,6 +41,7 @@ struct TodayScreen: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .simultaneousGesture(swipe)
+        .patternsUpkeep()
         .ground()
     }
 

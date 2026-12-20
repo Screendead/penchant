@@ -20,7 +20,7 @@ struct PatternsScreen: View {
             if let report = patterns.report {
                 let found = report.patterns.filter { p in habitID == nil || p.habitIDs.contains(habitID!) }
                 if !found.isEmpty {
-                    VStack(alignment: .leading, spacing: Space.l) {
+                    VStack(alignment: .leading, spacing: Space.xl) {
                         ForEach(found) { PatternCard(pattern: $0) }
                     }
                     .padding(.top, Space.xxl)
@@ -28,7 +28,7 @@ struct PatternsScreen: View {
                 let described = habits.flatMap { h in report.descriptions(for: h.id).map { (h, $0) } }
                 if !described.isEmpty {
                     PatternsHeading("What your journal shows")
-                    VStack(alignment: .leading, spacing: Space.l) {
+                    VStack(alignment: .leading, spacing: Space.xl) {
                         ForEach(described, id: \.1) { habit, description in
                             DescriptionCard(habit: habitID == nil ? habit.name : nil, description: description)
                         }
@@ -38,6 +38,19 @@ struct PatternsScreen: View {
             }
             PatternsHeading("What changed and when")
             MarkedDates(habitID: habitID)
+            if let report = patterns.report {
+                let unclear = habits.compactMap { report.notClear[$0.id] }
+                if !unclear.isEmpty {
+                    PatternsHeading("Not clear yet")
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        ForEach(unclear, id: \.self) { NotClearCard(refusal: $0) }
+                    }
+                    .padding(.top, Space.m)
+                }
+                let wanted = Array(Set(report.unavailable.filter { $0.reason == .notConnected }.map(\.source)))
+                    .sorted { $0.rawValue < $1.rawValue }
+                ForEach(wanted, id: \.self) { SourceCard(source: $0).padding(.top, Space.xxl) }
+            }
         }
         .task { await patterns.refresh(journal) }
     }
@@ -52,16 +65,23 @@ struct PatternsHeading: View {
     }
 }
 
-/// One finding. The patterns owner writes its sentence from the link's kind and numbers (`PatternWords`), its
-/// strength and "Why?".
+/// One finding: its sentence and size from `PatternWords`, the chip that says it is a link, and "Why?".
 struct PatternCard: View {
     let pattern: Pattern
+    @Environment(JournalModel.self) private var journal
+    @State private var why = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             if pattern.isNew { Chip("New") }
-            Text(pattern.id).type(TypeScale.bodyL)
-            Chip("A link, not a cause")
+            Text(PatternWords.sentence(pattern.link) { journal.habit($0)?.name ?? "" }).type(TypeScale.bodyL)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(PatternWords.strength(pattern.link)).type(TypeScale.body, .muted)
+            HStack(spacing: Space.m) {
+                Chip(PatternWords.chip)
+                QuietButton(why ? "Hide" : "Why?") { why.toggle() }
+            }
+            if why { Text(PatternWords.why(pattern.link)).type(TypeScale.body).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -70,13 +90,57 @@ struct PatternCard: View {
 struct DescriptionCard: View {
     let habit: String?
     let description: Description
+    @State private var why = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            if let habit { Text(habit).type(TypeScale.rowTitle) }
-            Text(description.text).type(TypeScale.bodyL)
-            Text(Description.label).type(TypeScale.body, .muted)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let habit { Text(habit).type(TypeScale.rowTitle) }
+                Text(description.text).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
+                Text(Description.label).type(TypeScale.body, .muted)
+            }
+            .accessibilityElement(children: .combine)
+            QuietButton(why ? "Hide" : "Why?") { why.toggle() }
+            if why { Text(Description.why).type(TypeScale.body).fixedSize(horizontal: false, vertical: true) }
         }
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A habit with nothing shown: the pair nearest to being shown and what would help. Its words wait on Jack
+/// (owners file, call 2); no report carries one until `InsightsEngine.showsNotClear`.
+struct NotClearCard: View {
+    let refusal: NotClear
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(PatternWords.notClear(refusal) { journal.habit($0)?.name ?? "" }).type(TypeScale.bodyL)
+                .fixedSize(horizontal: false, vertical: true)
+            if refusal.wants == .calendar {
+                QuietButton("Connect", ink: .text) { navigator.start(.connectCalendar) }
+            }
+        }
+    }
+}
+
+/// A source the model's comparisons wait for, asked where it is needed.
+struct SourceCard: View {
+    let source: InsightSource
+    @Environment(Navigator.self) private var navigator
+    @Environment(PatternsModel.self) private var patterns
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("Some patterns need \(PatternWords.sourceName(source)).").type(TypeScale.bodyL)
+                .fixedSize(horizontal: false, vertical: true)
+            if source == .calendar {
+                if patterns.calendarAccess == .allowed {
+                    Text("Connected").type(TypeScale.body, .muted)
+                } else {
+                    QuietButton("Connect", ink: .text) { navigator.start(.connectCalendar) }
+                }
+            }
+        }
     }
 }
