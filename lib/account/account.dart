@@ -175,6 +175,8 @@ class Account {
     'accountState',
     'shoppingLists',
     'mealExtras',
+    'dateMarkers',
+    'calls',
   ];
 
   /// Every collection [deleteAccount] sweeps by ownerID. Must match

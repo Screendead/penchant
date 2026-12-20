@@ -240,7 +240,11 @@ get by uid allowed whether or not it exists). M7b's food shelves: `shoppingLists
 file envelope at most 256 KiB, plaintext `ownerID` and `createdAt`, no `rev`, get by uid either way) and `mealExtras/{planID}`
 (a plan's meal extras, shaped as `mealPlans` without ticks); under a household `mealExtras/{weekStart}` (shelf shape, 256
 KiB), `eveningSpans/{uid}` (16 KiB, `createdAt` and server `updatedAt`, members read, only that member writes or deletes)
-and two more `settings` ids, `shopping` (256 KiB) and `dinner`.
+and two more `settings` ids, `shopping` (256 KiB) and `dinner`. M6's records: `dateMarkers` (a marked date: day, name and
+any habit, born sealed in the field envelope with plaintext `ownerID` and `createdAt` only, an update changing `sealed`
+alone) and `calls/{uid}_{the week's Monday}` (a week's Call it guesses, the same shape; the id must be the writer's uid,
+`_` and a `yyyy-MM-dd` day, and a get by that id is allowed whether or not it exists). Both are read by `ownerID`
+alone, with no composite index.
 
 **Mood** (round 32; `mood.md`). `moods` holds one mood log or one unanswered prompt a document, born sealed in the
 field envelope with plaintext `ownerID` and `createdAt` only (the device clock); an update changes `sealed` alone.

@@ -38,6 +38,8 @@ const OWNED_COLLECTIONS = [
   'accountState',
   'shoppingLists',
   'mealExtras',
+  'dateMarkers',
+  'calls',
 ];
 
 // Household documents carry no ownerID: a household's members own it. What
