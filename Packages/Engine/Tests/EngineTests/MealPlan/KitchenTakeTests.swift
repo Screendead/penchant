@@ -4,23 +4,85 @@ import Testing
 
 @testable import Engine
 
+// fixtures/known-answers/37-kitchen-take.json, made by the frozen app's kitchen_take.dart and tonight.dart.
+
+private let kitchenCases: [JSONObject] = ((try? TrainingVectors.load("37-kitchen-take")) ?? []).compactMap(\.object)
+
+private func kitchenPart(_ name: String) -> [JSONObject] { kitchenCases.filter { $0["part"]?.string == name } }
+
+private func held(_ v: JSONValue) throws -> KitchenEntry {
+    let o = try #require(v.object)
+    return KitchenEntry(
+        id: o["id"]!.string!, item: try #require(KitchenItem.read(o["item"]!.object!)), createdAtMs: o["createdAt"]!.int!)
+}
+
+/// The vector's meal inside a stored plan, with the fields the stored shape needs and the vector leaves out.
+private func meal(_ v: JSONValue) throws -> PlannedMeal {
+    var o = try #require(v.object)
+    o["slot"] = .string("dinner")
+    if o["leftover"] == nil {
+        o["per"] = .object(JSONObject(["kcal": .int(500), "proteinG": .int(30), "carbG": .int(40), "fatG": .int(20), "fibreG": .int(5)]))
+        o["minutes"] = .int(20)
+        o["steps"] = .array([.string("Heat."), .string("Cook."), .string("Serve.")])
+    } else {
+        o["ingredients"] = nil
+        o["servings"] = nil
+    }
+    let plan = JSONObject([
+        "v": .int(1), "weekStart": .string("2026-01-05"), "kcal": .int(2000), "at": .int(1),
+        "days": .array([.object(JSONObject(["day": .string("2026-01-08"), "meals": .array([.object(o)])]))]),
+    ])
+    return try #require(MealPlan.read(.object(plan))?.days.first?.meals.first, "meal")
+}
+
 @Suite struct KitchenTakeTests {
-    @Test func takingPartLeavesTheRestAndTakingAllLeavesNothing() {
-        let milk = PlanFixtures.item("Oat milk", amount: 1000, unit: "ml")
-        #expect(KitchenTake.takeFrom(milk, take: 250, atMs: 9, via: .person)?.amount == 750)
-        #expect(KitchenTake.takeFrom(milk, take: 1000, atMs: 9) == nil)
-        #expect(KitchenTake.takeFrom(milk, take: nil, atMs: 9) == nil)
+    @Test func recipeTakesMatchTheFrozenApp() throws {
+        let all = kitchenPart("recipeTakes")
+        #expect(all.count == 6)
+        for c in all {
+            let name = c["name"]!.string!
+            let kitchen = try c["kitchen"]!.array!.map(held)
+            let r = KitchenTake.recipeTakes(try meal(c["meal"]!), kitchen: kitchen, maxItems: c["maxItems"]?.int.map(Int.init))
+            let uses = JSONValue.array(r.uses.map { .object(JSONObject(["id": .string($0.id), "amount": .double($0.amount)])) })
+            #expect(numericDifference(uses, c["uses"]!) == nil, "\(name): uses \(uses)")
+            let gaps = JSONValue.array(
+                r.gaps.map { g in
+                    .object(
+                        JSONObject([
+                            "name": .string(g.name), "kind": .string(g.kind.rawValue), "measure": .string(g.measure.rawValue),
+                            "need": .double(g.need), "have": .double(g.have),
+                        ]))
+                })
+            #expect(numericDifference(gaps, c["gaps"]!) == nil, "\(name): gaps \(gaps)")
+        }
     }
 
-    @Test func useFirstIsTheSoonestThreeWithinTwoDays() {
-        let today = DayKey(parsing: "2026-12-10")!
-        let kitchen = [
-            PlanFixtures.entry("a", PlanFixtures.item("Spinach", useBy: "2026-12-11")),
-            PlanFixtures.entry("b", PlanFixtures.item("Yoghurt", useBy: "2026-12-13")),
-            PlanFixtures.entry("c", PlanFixtures.item("Salmon", useBy: "2026-12-10")),
-            PlanFixtures.entry("d", PlanFixtures.item("Rice")),
-            PlanFixtures.entry("e", PlanFixtures.item("Ham", useBy: "2026-12-09")),
-        ]
-        #expect(KitchenTake.useFirst(kitchen, today: today).map(\.id) == ["c", "a"])
+    @Test func useFirstMatchesTheFrozenApp() throws {
+        let all = kitchenPart("useFirst")
+        #expect(all.count == 2)
+        for c in all {
+            let kitchen = try c["kitchen"]!.array!.map(held)
+            let today = try #require(DayKey(parsing: c["today"]!.string!))
+            #expect(KitchenTake.useFirst(kitchen, today: today).map(\.item.name) == c["useFirst"]!.array!.map { $0.string! })
+        }
+    }
+
+    /// The plan's fix, which the frozen app does not have: a breakfast made for four and eaten two a day takes half.
+    @Test func aTwoDayBreakfastTakesTodaysShare() throws {
+        let porridge = try meal(
+            .object(
+                JSONObject([
+                    "name": .string("Porridge"), "servings": .int(4),
+                    "ingredients": .array([
+                        .object(JSONObject(["name": .string("Oats"), "amount": .int(320), "unit": .string("g")])),
+                        .object(JSONObject(["name": .string("Milk"), "amount": .int(1), "unit": .string("tbsp")])),
+                    ]),
+                ])))
+        let kitchen = [PlanFixtures.entry("o", PlanFixtures.item("oats", amount: 500, unit: "g"))]
+        let today = KitchenTake.recipeTakes(porridge, kitchen: kitchen, servings: 2)
+        #expect(today.uses.map(\.amount) == [160])
+        #expect(today.gaps.isEmpty)
+        #expect(KitchenTake.recipeTakes(porridge, kitchen: kitchen, servings: 9).uses.map(\.amount) == [320])
+        #expect(KitchenTake.recipeTakes(porridge, kitchen: kitchen).uses.map(\.amount) == [320])
     }
 }
