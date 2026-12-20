@@ -212,10 +212,12 @@ public struct EraseRun: Sendable {
         }
     }
 
-    /// A launch that finds a mark at `device` with nobody signed in: the account is gone and only this phone is
-    /// left to clear. True when it ran.
+    /// A launch that finds a mark at `account` or `device` with nobody signed in: every document is gone and only
+    /// this phone is left to clear. At `account` a kill can land between the server deleting the user and the mark
+    /// moving on, so the mark alone cannot say whether the user went; with nobody signed in it cannot resume either.
+    /// True when it ran.
     public static func finishWipe(door: any EraseDoor, marks: any EraseMarks) async -> Bool {
-        guard let mark = marks.read(), mark.next == .device else { return false }
+        guard let mark = marks.read(), mark.next == .account || mark.next == .device else { return false }
         guard (try? await door.wipeDevice(EraseTable.DeviceItem.allCases)) != nil else { return false }
         marks.clear()
         return true

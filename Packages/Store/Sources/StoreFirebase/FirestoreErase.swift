@@ -1,0 +1,166 @@
+@preconcurrency import FirebaseFirestore
+import Foundation
+import Store
+
+// Delete account on Firestore and this phone, with Auth's half in AccountAuthErase.swift: master's
+// `Account.deleteAccount`, `_deleteOwned` and `_clearLocalCache`, step for step. Firebase docs read for it:
+// firebase.google.com/docs/firestore/manage-data/delete-data (batched deletes; no client-side collection delete),
+// /docs/firestore/query-data/get-data (Source.server fails offline instead of answering from the cache).
+
+/// Where this sign-in's things sit on the phone.
+public struct EraseFiles: Sendable {
+    /// The outbox's folder, shared by every sign-in; only one sign-in's lines are ever in it.
+    public let outbox: URL
+    /// The sign-in's sealed device files.
+    public let deviceFiles: URL
+
+    public init(outbox: URL, deviceFiles: URL) {
+        self.outbox = outbox
+        self.deviceFiles = deviceFiles
+    }
+}
+
+/// The erase door for one uid. Every query is bounded by that uid, never by whoever Auth holds now, and the account
+/// step refuses to delete a different signed-in user.
+public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
+    let uid: String
+    let db: Firestore
+    let auth: AccountAuth
+    let store: FirestoreStore?
+    let files: EraseFiles
+    let keys: any JournalKeyStore
+    let allowance: @Sendable () async throws(EraseFailure) -> Void
+    let wipeApp: @Sendable ([EraseTable.DeviceItem]) async -> Void
+    let wait: Duration
+
+    /// `store` is the open journal's, nil on a launch that resumes. `allowance` calls the `eraseAllowance`
+    /// callable. `wipeApp` removes what only the app knows of: this sign-in's settings and the App lock setting.
+    public init(
+        handles: FirebaseHandles, uid: String, store: FirestoreStore?, files: EraseFiles, keys: any JournalKeyStore,
+        wait: Duration = .seconds(5),
+        allowance: @escaping @Sendable () async throws(EraseFailure) -> Void,
+        wipeApp: @escaping @Sendable ([EraseTable.DeviceItem]) async -> Void
+    ) {
+        self.uid = uid
+        db = store?.db ?? handles.firestore
+        auth = AccountAuth(handles)
+        self.store = store
+        self.files = files
+        self.keys = keys
+        self.wait = wait
+        self.allowance = allowance
+        self.wipeApp = wipeApp
+    }
+
+    // MARK: Before anything is removed
+
+    public func drain() async throws(EraseFailure) {
+        if let store {
+            let drained = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                let first = FirstOf(c)
+                // The async form of waitForPendingWrites ignores cancellation, so it would outlast the timeout.
+                db.waitForPendingWrites { error in first.resume(error == nil) }
+                Task {
+                    try? await Task.sleep(for: wait)
+                    first.resume(false)
+                }
+            }
+            // A coach state intent is not in Firestore's queue, so an empty queue does not cover it.
+            let intents = store.outbox.intents().count
+            if !drained || intents > 0 {
+                let count = store.outbox.lines().count + intents
+                if count > 0 { throw .unsynced(count) }
+            }
+        }
+        // An empty queue answers at once offline; one read from the server proves the sweep can run.
+        try await firestore { _ = try await db.collection("keys").document(uid).getDocument(source: .server) }
+    }
+
+    public func revokeApple(authorizationCode: String) async throws(EraseFailure) {
+        try await auth.revokeApple(authorizationCode: authorizationCode)
+    }
+
+    // MARK: The server
+
+    public func leaveHouseholds() async throws(EraseFailure) {
+        let hids = try await firestore {
+            try await db.collection("households").whereField("members", arrayContains: uid).getDocuments(source: .server)
+                .documents.map(\.documentID)
+        }
+        guard !hids.isEmpty else { return }
+        // Leaving by id with nothing opened touches no household key; the door only needs one to open a household.
+        let door = FirestoreHouseholdDoor(
+            uid: uid, db: db, journalKey: JournalKey.generate(), timeZone: .current, now: { Date() })
+        for hid in hids {
+            do { try await door.leave(hid: hid, opened: nil) } catch {
+                switch error {
+                case .offline: throw .offline
+                default: throw .failed
+                }
+            }
+        }
+    }
+
+    public func deletePage(of collection: String, limit: Int) async throws(EraseFailure) -> Int {
+        try await firestore {
+            let page = try await db.collection(collection).whereField("ownerID", isEqualTo: uid).limit(to: limit)
+                .getDocuments(source: .server).documents
+            guard !page.isEmpty else { return 0 }
+            let batch = db.batch()
+            for doc in page { batch.deleteDocument(doc.reference) }
+            try await batch.commit()
+            return page.count
+        }
+    }
+
+    public func deleteKey() async throws(EraseFailure) {
+        try await firestore { try await db.collection("keys").document(uid).delete() }
+    }
+
+    public func eraseAllowance() async throws(EraseFailure) { try await allowance() }
+
+    public func deleteAccount() async throws(EraseFailure) { try await auth.deleteUser(uid: uid) }
+
+    // MARK: This phone
+
+    public func wipeDevice(_ items: [EraseTable.DeviceItem]) async throws(EraseFailure) {
+        let fm = FileManager.default
+        for item in items {
+            switch item {
+            case .firestoreCache:
+                store?.streams.close()
+                // clearPersistence runs only on a terminated instance; both are no-ops when already done.
+                try? await db.terminate()
+                try? await db.clearPersistence()
+            case .outbox:
+                if fm.fileExists(atPath: files.outbox.path) {
+                    do { try fm.removeItem(at: files.outbox) } catch { throw .failed }
+                }
+            case .sealedDeviceFiles:
+                if fm.fileExists(atPath: files.deviceFiles.path) {
+                    do { try fm.removeItem(at: files.deviceFiles) } catch { throw .failed }
+                }
+            case .keychainItem:
+                do { try keys.delete(uid: uid) } catch { throw .failed }
+            case .diagnosticsLog, .settings, .appLockSetting:
+                break
+            }
+        }
+        await wipeApp(items)
+    }
+
+    // MARK: Errors
+
+    static func firestoreFailure(_ error: Error) -> EraseFailure {
+        let e = error as NSError
+        guard e.domain == FirestoreErrorDomain else { return .failed }
+        switch FirestoreErrorCode.Code(rawValue: e.code) {
+        case .unavailable, .deadlineExceeded: return .offline
+        default: return .failed
+        }
+    }
+
+    private func firestore<T>(_ body: () async throws -> T) async throws(EraseFailure) -> T {
+        do { return try await body() } catch { throw Self.firestoreFailure(error) }
+    }
+}

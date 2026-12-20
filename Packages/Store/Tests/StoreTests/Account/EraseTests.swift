@@ -135,6 +135,16 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         #expect(marks.read() == nil)
         marks.write(EraseMark(uid: "u", next: .key, collection: 24))
         #expect(await EraseRun.finishWipe(door: door, marks: marks) == false)
+        #expect(marks.read()?.next == .key)
+    }
+
+    @Test func aKillAfterTheServerDeletedTheUserIsFinishedAtTheNextLaunch() async {
+        let door = MemoryEraseDoor()
+        let marks = MemoryEraseMarks()
+        marks.write(EraseMark(uid: "gone", next: .account, collection: 24))
+        #expect(await EraseRun.finishWipe(door: door, marks: marks))
+        #expect(marks.read() == nil)
+        #expect(await door.calls == ["device"])
     }
 
     @Test func theMarkHoldsAUidAndAStepOnly() throws {
