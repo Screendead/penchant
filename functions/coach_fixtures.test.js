@@ -33,9 +33,9 @@ const typeMatches = (want, v) => {
 const dateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 // The stateless check: null when [v] fits [node], else the refusal code of
-// the first failing node, depth first in property order. A wrong type, a
-// missing or unknown property is always shape; a bound breaks with the node's
-// x-refusal.
+// the first failing node, depth first in property order. A wrong type or a
+// missing property is always shape; an unknown property or a broken bound
+// refuses with the node's x-refusal.
 function check(node, v) {
   if (node.anyOf) {
     if (node.anyOf.some((n) => check(n, v) === null)) return null;
@@ -52,7 +52,7 @@ function check(node, v) {
       }
       if (node.additionalProperties === false) {
         for (const key of Object.keys(v)) {
-          if (!(key in props)) return 'shape';
+          if (!(key in props)) return refusal;
         }
       }
       for (const [key, sub] of Object.entries(props)) {

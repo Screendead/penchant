@@ -19,7 +19,7 @@ const typeOf = (v) => {
 const typeMatches = (want, v) => want === typeOf(v) || (want === 'number' && typeOf(v) === 'integer');
 
 // Null when [v] fits [node], else the refusal code of the first failing node, depth first in property order: a wrong
-// type, a missing or unknown property is shape; a broken bound refuses with the node's x-refusal. String lengths
+// type or a missing property is shape; an unknown property or a broken bound refuses with the node's x-refusal. String lengths
 // count UTF-16 units, as JavaScript's do.
 function check(node, v) {
   if (node.anyOf) {
@@ -33,7 +33,7 @@ function check(node, v) {
     case 'object': {
       const props = node.properties || {};
       for (const key of node.required || []) if (!(key in v)) return 'shape';
-      if (node.additionalProperties === false) for (const key of Object.keys(v)) if (!(key in props)) return 'shape';
+      if (node.additionalProperties === false) for (const key of Object.keys(v)) if (!(key in props)) return refusal;
       for (const [key, sub] of Object.entries(props)) {
         if (key in v) {
           const r = check(sub, v[key]);
