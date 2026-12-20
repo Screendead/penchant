@@ -7,10 +7,13 @@ import Store
 public struct MealPlanRefusal: Equatable, Sendable {
     public var code: String
     public var hint: String?
+    /// The child a child's code is about, by document id.
+    public var child: String?
 
-    public init(code: String, hint: String? = nil) {
+    public init(code: String, hint: String? = nil, child: String? = nil) {
         self.code = code
         self.hint = hint
+        self.child = child
     }
 }
 
@@ -19,7 +22,7 @@ public struct PlanCheckInput: Sendable {
     public var now: Date
     public var zone: TimeZone
     /// The planner's uid: "you" in master's household checks.
-    public var person: String
+    public var person = ""
     /// The planner's own targets; in a household each member's, by uid, from their shared summary.
     public var targets: [String: MealTargets] = [:]
     public var avoidAnswered = false
@@ -29,10 +32,20 @@ public struct PlanCheckInput: Sendable {
     public var milkFree: Set<String> = []
     public var extras: MealExtras?
     public var ladder: LadderGate = .closed
+    /// The build's ladder charts. Nil only where the frozen contract alone is checked (the coach fixture's cases);
+    /// with a table, a meal a milk-allergic child eats needs a milk form the child's step allows (11a rule 4).
+    public var ladderTable: LadderTable?
+    /// A meal chosen by hand on this day: the day is held to the safety checks only, never to the day's targets,
+    /// and no other day of the stored week is checked again.
+    public var byHand: String?
 
-    public init(now: Date, zone: TimeZone, person: String) {
+    public init(now: Date, zone: TimeZone) {
         self.now = now
         self.zone = zone
+    }
+
+    public init(now: Date, zone: TimeZone, person: String) {
+        self.init(now: now, zone: zone)
         self.person = person
     }
 
@@ -67,7 +80,7 @@ public enum PlanCheck {
             guard let key = DayKey(parsing: d.day) else { return no("day", nil) }
             let offset = start.days(to: key)
             if offset < 0 || offset > 6 { return no("day", "\(key) is not in the week of \(start)") }
-            if key < today { return no("past", "\(key) has passed") }
+            if key < today && (input.byHand == nil || input.byHand == d.day) { return no("past", "\(key) has passed") }
             if !seen.insert(key).inserted { return no("same_day", "\(key) is given twice") }
         }
         if shared {
@@ -138,6 +151,8 @@ public enum PlanCheck {
         }
 
         if let r = childRefusal(plan, shared: shared, input: input, today: today) { return r }
+        if let r = ladderRefusal(plan, input) { return r }
+        if input.byHand != nil { return nil }
 
         if shared {
             let people: [(uid: String, code: String, targets: MealTargets?, kcal: Int64?)] = [
@@ -202,7 +217,7 @@ public enum PlanCheck {
                 for (ref, _) in m.children {
                     for name in names {
                         if let r = ChildFood.refusal(name, child: kids[ref]!, today: today) {
-                            return no(r.code, "\(name) on \(d.day) holds \"\(r.word ?? "")\", and \(ref) eats it")
+                            return MealPlanRefusal(code: r.code, hint: "\(name) on \(d.day) holds \"\(r.word ?? "")\", and \(ref) eats it", child: ref)
                         }
                     }
                 }
@@ -219,7 +234,7 @@ public enum PlanCheck {
                 }
             }
         }
-        for (ref, kid) in input.children where kid.eats {
+        for (ref, kid) in input.children where kid.eats && input.byHand == nil {
             for d in plan.days where d.offTarget == nil {
                 let theirs = d.meals.filter { m in (m.children.first { $0.id == ref }?.servings ?? 0) > 0 }
                 let meals = theirs.filter { $0.slot != .snack }.count
@@ -234,8 +249,28 @@ public enum PlanCheck {
         return nil
     }
 
+    /// `ladderAllows` over every meal a milk-allergic child eats, a leftover by its source: the meal's form is its
+    /// `MealExtra.milkForm`, and a meal with none is never offered to that child.
+    static func ladderRefusal(_ plan: MealPlan, _ input: PlanCheckInput) -> MealPlanRefusal? {
+        guard let table = input.ladderTable else { return nil }
+        let kids = Dictionary(input.children.map { ($0.id, $0.child) }, uniquingKeysWith: { a, _ in a })
+        for d in plan.days where input.byHand == nil || input.byHand == d.day {
+            for m in d.meals {
+                let source = cookedOf(plan, m) ?? m
+                let sourceDay = m.leftover ?? d.day
+                let id = PlannedMealRef(week: plan.weekStart, day: sourceDay, slot: source.slot, name: source.name).id
+                let food = LadderFood(milkForm: input.extras?[id]?.milkForm)
+                for (ref, _) in m.children {
+                    guard let kid = kids[ref], !MilkLadder.ladderAllows(kid, food, table: table, gate: input.ladder) else { continue }
+                    return MealPlanRefusal(code: "ladder_disallowed", hint: "\(m.name) on \(d.day) is not on \(ref)'s step", child: ref)
+                }
+            }
+        }
+        return nil
+    }
+
     /// Words for the person, for every code a save by hand or the coach can meet.
-    public static func words(_ refusal: MealPlanRefusal) -> String {
+    public static func words(_ refusal: MealPlanRefusal, childName: (String) -> String? = { _ in nil }) -> String? {
         switch refusal.code {
         case "no_household": "That plan is for a household, and you're not in one."
         case "week_start", "day": "A plan covers this week or next."
@@ -249,6 +284,7 @@ public enum PlanCheck {
         case "child_meals": "A child who eats with you needs three meals a day on the plan."
         case "child_snacks": "That doesn't match your child's snacks a day."
         case "child_allergen": "That holds something your child is allergic to."
+        case "ladder_disallowed": "Not on \(refusal.child.flatMap(childName) ?? "your child")'s step yet."
         case "child_food": "That holds something your child is too young for."
         case "child_unverified": "Check that's dairy-free before your child has it."
         case "milk_free": "That has milk in it, and you're off dairy."
@@ -258,7 +294,7 @@ public enum PlanCheck {
         case "protein", "partner_protein": "That day would be off the protein aim."
         case "fat", "partner_fat": "That day would be off the fat aim."
         case "targets": "Your food aims aren't set yet. Set them in Food settings."
-        default: "That can't go in the plan."
+        default: nil
         }
     }
 

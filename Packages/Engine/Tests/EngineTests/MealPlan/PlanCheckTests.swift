@@ -118,15 +118,34 @@ import Testing
     }
 
     @Test func aDayChosenByHandIsHeldOnlyToTheSafetyChecks() {
-        var plan = PlanFixtures.plan(dinners: [("2026-12-10", "Salmon traybake")])
+        var plan = PlanFixtures.plan(dinners: [("2026-12-08", "Chilli"), ("2026-12-10", "Salmon traybake")])
         var input = PlanCheckInput(now: Self.now, zone: Self.london, person: Self.you)
-        #expect(PlanCheck.refusal(plan, input)?.code == "targets")
-        plan.days[0].offTarget = "Chosen by hand."
+        #expect(PlanCheck.refusal(plan, input)?.code == "past")
+        input.byHand = "2026-12-10"
         #expect(PlanCheck.refusal(plan, input) == nil)
         plan.avoid = ["salmon"]
         #expect(PlanCheck.refusal(plan, input)?.code == "avoid")
+        input.byHand = "2026-12-08"
         plan.avoid = []
-        input.now = ISO8601DateFormatter().date(from: "2026-12-11T09:00:00Z")!
         #expect(PlanCheck.refusal(plan, input)?.code == "past")
+    }
+
+    @Test func aMealAMilkAllergicChildEatsNeedsAFormTheirStepAllows() {
+        let plan = PlanFixtures.plan(dinners: [("2026-12-10", "Salmon traybake")], children: ["c1"])
+        var input = PlanCheckInput(now: Self.now, zone: Self.london, person: Self.you)
+        input.byHand = "2026-12-10"
+        input.children = [Self.child(JSONObject(["ref": .string("c1"), "ageMonths": .int(30), "eats": .bool(true),
+            "allergies": .array([.object(JSONObject(["name": .string("milk"), "kind": .string("ige")]))])]))]
+        #expect(PlanCheck.refusal(plan, input) == nil)
+        input.ladderTable = .empty
+        let refused = PlanCheck.refusal(plan, input)
+        #expect(refused?.code == "ladder_disallowed")
+        #expect(refused?.child == "c1")
+        #expect(PlanCheck.words(refused!, childName: { _ in "Sam" }) == "Not on Sam's step yet.")
+        let id = PlannedMealRef(week: "2026-12-07", day: "2026-12-10", slot: .dinner, name: "Salmon traybake").id
+        input.extras = MealExtras.read(.object(JSONObject(["v": .int(1), "meals": .object(JSONObject(entries: [
+            (id, .object(JSONObject(["milkForm": .string("free")]))),
+        ]))])))
+        #expect(PlanCheck.refusal(plan, input) == nil)
     }
 }
