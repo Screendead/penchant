@@ -94,6 +94,7 @@ enum AppGuide {
         case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
             .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession, .planProposal:
             SwitchGuide.entry(flow)
+        case .planDay: nil
         case .report: HistoryGuide.entry(flow)
         case .kitchenItem, .planSlot, .dinners, .dinnerTime, .shop, .householdStart, .householdJoin, .householdLeave,
             .childEdit, .ladderStep:
@@ -336,7 +337,7 @@ enum AppGuide {
         case .householdJoin: "household.join"
         case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
-            .addSession, .planProposal:
+            .addSession, .planProposal, .planDay:
             nil
         case .logHabit, .entryEdit, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:

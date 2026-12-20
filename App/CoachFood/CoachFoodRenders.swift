@@ -1,5 +1,6 @@
 import Actions
 import CoachPhone
+import Store
 import SwiftUI
 
 /// The food variant's replies as the conversation draws them, from the switch seed (one breakfast today).
@@ -40,6 +41,19 @@ enum CoachFoodRenders {
                     done: [.confirm(mealID: "seed-meal", label: "Change it")]
                 ) { Shell() }
             },
+            RenderCase("coach-food-plan-day", seed: .switchBuild) { journal in
+                let day = PreviewJournal.today.adding(days: 1)
+                let id = MealPlanning.hold(.day(day, [planned(day)]))
+                return FoodReplied(
+                    "plan dinners for the rest of the week",
+                    Reply(text: "Tomorrow is a fish pie; it uses the cod in your freezer."),
+                    done: [.planDay(id: id, day: day, slots: ["dinner"])]
+                ) { Shell() }
+            },
+            RenderCase("coach-food-plan-day-page", seed: .switchBuild) { _ in
+                let day = PreviewJournal.today.adding(days: 1)
+                return PlanDayFlow(id: MealPlanning.hold(.day(day, [planned(day)])))
+            },
             RenderCase("coach-food-refused", seed: .switchBuild) { _ in
                 FoodReplied(
                     "save oat milk as a food",
@@ -48,6 +62,18 @@ enum CoachFoodRenders {
                 ) { Shell() }
             },
         ]
+    }
+
+    static func planned(_ day: DayKey) -> MealPlanEditMeal.Input {
+        MealPlanEditMeal.Input(
+            day: day.text, slot: "dinner",
+            dish: .init(
+                name: "Fish pie", servings: 2, per: ["kcal": 560, "proteinG": 38, "carbG": 48, "fatG": 21, "fibreG": 6], minutes: 40,
+                ingredients: [
+                    .init(name: "Cod", amount: 300, unit: "g"), .init(name: "Potatoes", amount: 600, unit: "g"),
+                    .init(name: "Peas", amount: 150, unit: "g"), .init(name: "Milk", amount: 200, unit: "ml"),
+                ],
+                steps: ["Boil and mash the potatoes with the milk.", "Lay the cod and peas in a dish.", "Top with the mash and bake for 25 minutes."]))
     }
 
     static let lunch = MealLog.Input(

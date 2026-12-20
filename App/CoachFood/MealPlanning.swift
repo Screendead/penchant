@@ -1,0 +1,213 @@
+import Actions
+import CoachPhone
+import Engine
+import Foundation
+import Kit
+import Store
+import SwiftUI
+
+/// Week planning by the coach: the server plans one day a turn, and the phone asks for each next day itself. The
+/// days asked for and each proposal waiting for a tap live as long as the app runs; after that a card's link says
+/// the plan is no longer waiting.
+@MainActor enum MealPlanning {
+    enum Held {
+        /// One day's dishes, a slot each.
+        case day(DayKey, [MealPlanEditMeal.Input])
+        case child(ChildDraft.Input)
+    }
+
+    static var waiting: [String: Held] = [:]
+    /// The days the person asked for, from the latest `mealDays` block or the Week page; nil when no plan is under way.
+    static var days: [DayKey]?
+
+    static func hold(_ held: Held) -> String {
+        let id = UUID().uuidString
+        waiting[id] = held
+        return id
+    }
+
+    /// The first asked-for day after `day` with no dinner yet.
+    static func next(after day: DayKey, journal: JournalModel) -> DayKey? {
+        (days ?? []).first { $0 > day && !planned($0, journal: journal) }
+    }
+
+    static func planned(_ day: DayKey, journal: JournalModel) -> Bool {
+        journal.mealPlan(weekOf: day).flatMap { MealWeekWords.dinner(on: day, in: $0.value) } != nil
+    }
+
+    /// The days left to plan this week, today included: the Week page's "Plan with the coach".
+    static func restOfWeek(_ journal: JournalModel) -> [DayKey] {
+        let today = journal.today
+        return (0..<7).map { today.monday.adding(days: $0) }.filter { $0 >= today && !planned($0, journal: journal) }
+    }
+
+    static func slotWords(_ slots: [String]) -> String {
+        let names = slots.isEmpty ? ["dinner"] : slots
+        return names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
+    }
+
+    /// The words of the turn that asks for one day: what the thread shows and what the coach reads.
+    static func ask(_ day: DayKey, slots: [String], another: Bool, journal: JournalModel) -> String {
+        let when = "\(journal.longDayWords(day)) (\(day.text))"
+        return another ? "Another idea for \(slotWords(slots)) on \(when)." : "Plan \(slotWords(slots)) for \(when)."
+    }
+
+    static func label(_ day: DayKey, slots: [String], journal: JournalModel) -> String {
+        let weekday = journal.longDayWords(day).split(separator: " ").first.map(String.init) ?? day.text
+        return "Look at \(weekday)'s \(slotWords(slots))"
+    }
+}
+
+extension ConversationModel {
+    /// Asks the coach for one day of the plan, as the person's own words in the thread.
+    func planDay(_ words: String) async {
+        let id = append(.person, [CoachBlock(.text(words))])
+        await askClaude(id, ability: .talk, trigger: .planDay)
+    }
+}
+
+/// One planned day the coach proposed, a page: the dish, its chips and figures, `Keep` or "Another idea". Keep saves
+/// it through `mealPlan.editMeal` and asks for the next day.
+struct PlanDayFlow: View {
+    let id: String
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(ConversationModel.self) private var conversation
+    @State private var busy = false
+    @State private var refused: String?
+
+    var body: some View {
+        let close = FlowAction("Close") { navigator.endFlow() }
+        switch MealPlanning.waiting[id] {
+        case .day(let day, let inputs)?:
+            if let first = inputs.first {
+                FlowPage(
+                    first.dish.name, eyebrow: journal.longDayWords(day), leave: close,
+                    primary: FlowAction("Keep", enabled: !busy) { keep(day, inputs) },
+                    secondary: FlowAction("Another idea", enabled: !busy) { another(day, inputs) }
+                ) {
+                    PlanDayDishes(inputs: inputs, refused: refused)
+                }
+            } else {
+                FlowPage("This plan isn't waiting any more", leave: close)
+            }
+        case .child(let input)?:
+            FlowPage(
+                input.name ?? journal.children.first { $0.id == input.childId }?.value.name ?? "A child", eyebrow: "Child",
+                leave: close, primary: FlowAction("Save it", enabled: !busy) { saveChild(input) }
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let born = input.born.flatMap(DayKey.init(parsing:)) { LinkRow("Born", value: journal.dayWords(born), chevron: false) {} }
+                    if let texture = input.texture { LinkRow("Texture", value: texture.capitalized, chevron: false) {} }
+                    if let dislikes = input.dislikes { LinkRow("Dislikes", value: dislikes, chevron: false) {} }
+                    if let notes = input.notes { LinkRow("Notes", value: notes, chevron: false) {} }
+                    if let refused { Text(refused).type(TypeScale.body, .danger).padding(.top, Space.s) }
+                }
+            }
+        case nil:
+            FlowPage("This plan isn't waiting any more", leave: close)
+        }
+    }
+
+    private func keep(_ day: DayKey, _ inputs: [MealPlanEditMeal.Input]) {
+        busy = true
+        refused = nil
+        Task {
+            defer { busy = false }
+            for input in inputs {
+                let box = PlanRefusalBox()
+                let check = journal.planCheckInput()
+                let receipt = await journal.runPlan(MealPlanEditMeal.self, input) { ctx in
+                    journal.foodContext(&ctx)
+                    ctx.mealPlanCheck = { plan, _, byHand in
+                        var i = check
+                        i.byHand = byHand
+                        let r = PlanCheck.refusal(plan, i)
+                        box.set(r)
+                        return r?.code
+                    }
+                }
+                guard receipt?.outcome == .applied else {
+                    refused =
+                        box.value.flatMap { PlanCheck.words($0, childName: { id in journal.children.first { $0.id == id }?.value.name }) }
+                        ?? receipt?.words ?? "That wasn't saved. Try it again."
+                    return
+                }
+            }
+            MealPlanning.waiting[id] = nil
+            navigator.endFlow()
+            if let next = MealPlanning.next(after: day, journal: journal) {
+                await conversation.planDay(
+                    MealPlanning.ask(next, slots: inputs.map(\.slot), another: false, journal: journal))
+            } else {
+                MealPlanning.days = nil
+            }
+        }
+    }
+
+    private func another(_ day: DayKey, _ inputs: [MealPlanEditMeal.Input]) {
+        MealPlanning.waiting[id] = nil
+        navigator.endFlow()
+        Task { await conversation.planDay(MealPlanning.ask(day, slots: inputs.map(\.slot), another: true, journal: journal)) }
+    }
+
+    private func saveChild(_ input: ChildDraft.Input) {
+        busy = true
+        Task {
+            defer { busy = false }
+            let receipt = await journal.run(ChildDraft.self, input, via: .coach, confirmed: true)
+            if receipt?.outcome == .applied {
+                MealPlanning.waiting[id] = nil
+                navigator.endFlow()
+            } else {
+                refused = receipt?.words ?? "That wasn't saved. Try it again."
+            }
+        }
+    }
+}
+
+/// A proposed day's dishes: chips for time and servings, one serving's figures, the ingredients and steps.
+struct PlanDayDishes: View {
+    let inputs: [MealPlanEditMeal.Input]
+    let refused: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            ForEach(Array(inputs.enumerated()), id: \.offset) { index, input in
+                let dish = input.dish
+                VStack(alignment: .leading, spacing: Space.s) {
+                    if index > 0 || inputs.count > 1 {
+                        Text(index == 0 ? input.slot.capitalized : "\(input.slot.capitalized): \(dish.name)")
+                            .type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                    }
+                    HStack(spacing: Space.s) {
+                        Chip("\(dish.minutes) min")
+                        Chip(dish.servings == 1 ? "Serves 1" : "Serves \(dish.servings)")
+                    }
+                    Text(Self.figures(dish)).type(TypeScale.body, .muted)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        ForEach(Array(dish.ingredients.enumerated()), id: \.offset) { _, i in
+                            Text("\(Self.amount(i.amount)) \(i.unit) \(i.name)").type(TypeScale.body)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        ForEach(Array(dish.steps.enumerated()), id: \.offset) { n, step in
+                            Text("\(n + 1). \(step)").type(TypeScale.body, .muted)
+                        }
+                    }
+                }
+            }
+            if let refused { Text(refused).type(TypeScale.body, .danger) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "550 kcal · 38 g protein a serving".
+    static func figures(_ dish: MealPlanEditMeal.Dish) -> String {
+        let kcal = Int((dish.per["kcal"] ?? 0).rounded())
+        let protein = Int((dish.per["proteinG"] ?? 0).rounded())
+        return "\(kcal) kcal · \(protein) g protein a serving"
+    }
+
+    static func amount(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
+}

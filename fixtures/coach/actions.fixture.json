@@ -1230,6 +1230,354 @@
       },
       "stateless": "shape",
       "expect": "shape"
+    },
+    {
+      "name": "add oat milk to the fridge",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 1000,
+            "unit": "ml",
+            "useBy": "2026-12-22"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "add an item with no place",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Oat milk"
+          }
+        ]
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "add an item with an amount but no unit",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Oat milk",
+            "place": "fridge",
+            "amount": 1
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "unit"
+    },
+    {
+      "name": "add an amount of nothing",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "Rice",
+            "place": "cupboard",
+            "amount": 0,
+            "unit": "g"
+          }
+        ]
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "add an item named only spaces",
+      "tool": "kitchen.add",
+      "input": {
+        "items": [
+          {
+            "name": "   ",
+            "place": "fridge"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "name"
+    },
+    {
+      "name": "set the freezer",
+      "tool": "kitchen.set",
+      "input": {
+        "place": "freezer",
+        "items": [
+          {
+            "name": "Peas",
+            "amount": 900,
+            "unit": "g"
+          },
+          {
+            "name": "Ice cream"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "set a place that isn't one",
+      "tool": "kitchen.set",
+      "input": {
+        "place": "garage",
+        "items": []
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "set the fridge with a use-by that isn't a date",
+      "tool": "kitchen.set",
+      "input": {
+        "place": "fridge",
+        "items": [
+          {
+            "name": "Milk",
+            "useBy": "2026-02-30"
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "day"
+    },
+    {
+      "name": "edit an item that isn't there",
+      "tool": "kitchen.edit",
+      "input": {
+        "itemId": "nope",
+        "amount": 500,
+        "unit": "ml"
+      },
+      "stateless": null,
+      "expect": "no_item"
+    },
+    {
+      "name": "edit with a unit that isn't one",
+      "tool": "kitchen.edit",
+      "input": {
+        "itemId": "nope",
+        "unit": "cups"
+      },
+      "stateless": "unit",
+      "expect": "unit"
+    },
+    {
+      "name": "use an item that isn't there",
+      "tool": "kitchen.use",
+      "input": {
+        "items": [
+          {
+            "itemId": "nope",
+            "amount": 250
+          }
+        ]
+      },
+      "stateless": null,
+      "expect": "no_item"
+    },
+    {
+      "name": "use a negative amount",
+      "tool": "kitchen.use",
+      "input": {
+        "items": [
+          {
+            "itemId": "nope",
+            "amount": -1
+          }
+        ]
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "remove an item that isn't there",
+      "tool": "kitchen.remove",
+      "input": {
+        "itemIds": [
+          "nope"
+        ]
+      },
+      "stateless": null,
+      "expect": "no_item"
+    },
+    {
+      "name": "remove nothing named",
+      "tool": "kitchen.remove",
+      "input": {
+        "itemIds": [
+          ""
+        ]
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a child the coach drafts, confirmed on its card",
+      "tool": "child.draft",
+      "input": {
+        "name": "Ali",
+        "born": "2024-05-01",
+        "texture": "soft"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a draft carrying a milk-ladder step",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "ladder": {
+          "step": 3
+        }
+      },
+      "stateless": "clinical",
+      "expect": "clinical"
+    },
+    {
+      "name": "a draft carrying allergies",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c1",
+        "allergies": [
+          {
+            "name": "milk",
+            "kind": "ige"
+          }
+        ]
+      },
+      "stateless": "clinical",
+      "expect": "clinical"
+    },
+    {
+      "name": "a draft for a child who isn't there",
+      "tool": "child.draft",
+      "input": {
+        "childId": "c9",
+        "dislikes": "Peas"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a child born in the future",
+      "tool": "child.draft",
+      "input": {
+        "name": "Ali",
+        "born": "2027-01-01"
+      },
+      "stateless": null,
+      "expect": "day"
+    },
+    {
+      "name": "I had a meal no plan holds",
+      "tool": "mealPlan.had",
+      "input": {
+        "planID": "p-none",
+        "mealID": "2026-12-18.dinner.0badf00d"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "I had this with no meal named",
+      "tool": "mealPlan.had",
+      "input": {
+        "planID": "p-none"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a cook for a person alone",
+      "tool": "mealPlan.setCook",
+      "input": {
+        "planID": "p-none",
+        "mealID": "2026-12-18.dinner.0badf00d",
+        "cooks": [
+          "uid-1"
+        ]
+      },
+      "stateless": null,
+      "expect": "not_household"
+    },
+    {
+      "name": "a dish by hand on a phone that cannot check the plan",
+      "tool": "mealPlan.editMeal",
+      "input": {
+        "day": "2026-12-19",
+        "slot": "dinner",
+        "dish": {
+          "name": "Fish pie",
+          "servings": 2,
+          "per": {
+            "kcal": 550,
+            "proteinG": 38,
+            "carbG": 45,
+            "fatG": 20,
+            "fibreG": 5
+          },
+          "minutes": 40,
+          "ingredients": [
+            {
+              "name": "Cod",
+              "amount": 300,
+              "unit": "g"
+            }
+          ],
+          "steps": [
+            "Boil the potatoes.",
+            "Mash them.",
+            "Bake with the fish."
+          ]
+        }
+      },
+      "stateless": null,
+      "expect": "plan_check"
+    },
+    {
+      "name": "a dish by hand on a day that is no date",
+      "tool": "mealPlan.editMeal",
+      "input": {
+        "day": "Saturday",
+        "slot": "dinner",
+        "dish": {
+          "name": "Fish pie",
+          "servings": 2,
+          "per": {
+            "kcal": 550,
+            "proteinG": 38,
+            "carbG": 45,
+            "fatG": 20,
+            "fibreG": 5
+          },
+          "minutes": 40,
+          "ingredients": [
+            {
+              "name": "Cod",
+              "amount": 300,
+              "unit": "g"
+            }
+          ],
+          "steps": [
+            "Boil the potatoes.",
+            "Mash them.",
+            "Bake with the fish."
+          ]
+        }
+      },
+      "stateless": "day",
+      "expect": "day"
     }
   ]
 }

@@ -28,7 +28,9 @@ struct TalkCoach: AbilityHandling {
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
         let tools = outcome.reply?.actions.map(\.tool) ?? []
-        if tools.contains(where: FoodCoach.applies) { return await food.blocks(outcome, ask: ask, context: context) }
+        if tools.contains(where: FoodCoach.applies) || outcome.reply?.blocks.contains(where: { $0.type == "mealDays" }) == true {
+            return await food.blocks(outcome, ask: ask, context: context)
+        }
         if tools.contains(where: TrainingCoach.applies) {
             return await training.blocks(outcome, ask: ask, context: context)
         }

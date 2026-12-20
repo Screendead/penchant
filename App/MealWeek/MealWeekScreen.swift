@@ -8,6 +8,7 @@ import SwiftUI
 struct MealWeekScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(ConversationModel.self) private var conversation
 
     var body: some View {
         Page("Food", back: { navigator.back() }) {
@@ -34,6 +35,14 @@ struct MealWeekScreen: View {
             }
             .padding(.top, Space.xl)
             VStack(alignment: .leading, spacing: 0) {
+                let rest = MealPlanning.restOfWeek(journal)
+                if let first = rest.first {
+                    LinkRow("Plan with the coach") {
+                        MealPlanning.days = rest
+                        navigator.show(.coach)
+                        Task { await conversation.planDay(MealPlanning.ask(first, slots: [], another: false, journal: journal)) }
+                    }
+                }
                 LinkRow("Shopping") { navigator.open(.shopping) }
                 if plan != nil { LinkRow("Who cooks and when") { navigator.start(.dinners(week: today.monday)) } }
             }
