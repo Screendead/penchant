@@ -242,4 +242,25 @@ private struct Rig {
         let stored = try #require(try await rig.journal.appState())
         #expect(stored.rev == 2 && stored.plaintext == backup)
     }
+
+    /// `dateMarkers` and `calls` (master's rules, firebase.google.com/docs/firestore/security/rules-structure): a
+    /// marker made, removed and put back by Undo; a week's guess made and replaced under `{uid}_{the Monday}`.
+    @Test func markedDatesAndCallsLandUnderTheRules() async throws {
+        let r = try await Rig.make("pattern-records")
+        let habit = try await r.run(HabitCreate.self, .init(name: "Wine", unit: "drink")).refs[0].id
+        let marked = try await r.run(MarkerAdd.self, .init(day: "2026-07-20", name: "New job", habitId: habit))
+        let marker = marked.refs[0].id
+        #expect(try await r.journal.record(.dateMarkers, id: marker)?.dateMarker?.name == "New job")
+        let removed = try await r.run(MarkerRemove.self, .init(markerId: marker))
+        #expect(try await r.onServer(.dateMarkers, marker) == nil)
+        try await r.undo(removed)
+        #expect(try await r.journal.record(.dateMarkers, id: marker)?.dateMarker?.habitID == habit)
+
+        let today = r.ctx().today
+        let monday = today.adding(days: -(((DayKey(year: 1970, month: 1, day: 5)!.days(to: today) % 7) + 7) % 7))
+        try await r.run(CallItGuess.self, .init(week: monday.text, habitId: habit, low: 6, high: 9))
+        try await r.run(CallItGuess.self, .init(week: monday.text, habitId: habit, low: 7, high: 8))
+        let week = try #require(try await r.journal.record(.calls, id: WeekCalls.id(ownerID: r.uid, week: monday))?.weekCalls)
+        #expect(week.guesses == [CallGuess(habitID: habit, low: 7, high: 8, madeOn: today)])
+    }
 }

@@ -36,6 +36,20 @@ struct RestoreRenames {
         return out
     }
 
+    /// A marked date may name one habit.
+    func dateMarker(_ content: JSONObject) -> JSONObject {
+        var out = content
+        if let habit = out["habit"]?.string { out["habit"] = .string(id("vices", habit)) }
+        return out
+    }
+
+    /// A week's calls name a habit in each guess.
+    func weekCalls(_ content: JSONObject) -> JSONObject {
+        var json = JSONValue.object(content)
+        eachIn(&json, "guesses") { field(&$0, "habit", "vices") }
+        return json.object ?? content
+    }
+
     /// Bytes that are not a JSON map pass on unchanged.
     func mealBytes(_ bytes: Data) -> Data {
         guard var json = try? JSON.decode(bytes), json.object != nil else { return bytes }

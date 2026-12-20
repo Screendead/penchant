@@ -438,7 +438,7 @@ public struct RestoreNotEmpty: Error, Equatable, Sendable {
     public var counts: [String: Int]
 }
 
-/// The old app's restore (`lib/backup/restore.dart` on master), and `dayStates` from `more`. Each document is opened
+/// The old app's restore (`lib/backup/restore.dart` on master), and this app's own collections from `more`. Each document is opened
 /// with the backup's key at its old path and sealed again with this account's key at its new one; the backup's key is
 /// never kept. Ids a document's content holds of other documents are renamed as those documents are.
 public enum BackupRestore {
@@ -451,7 +451,9 @@ public enum BackupRestore {
         "coachState", "coachMessages", "meals", "weighIns", "kitchenItems", "mealPlans", "foodSpend", "dependents",
     ]
     /// What this build restores from `more`, after everything the old app restores.
-    public static let restorableMore = ["dayStates", "screenDays", "appState", "shoppingLists", "mealExtras"]
+    public static let restorableMore = [
+        "dayStates", "screenDays", "appState", "shoppingLists", "mealExtras", "dateMarkers", "calls",
+    ]
 
     /// The plaintext fields each collection's create rules take beside `sealed` and `ownerID`.
     static let structuralFields: [String: Set<String>] = [
@@ -546,6 +548,8 @@ public enum BackupRestore {
                         var content = try content(name, doc, source)
                         if name == "moods" { content = renames.mood(content) }
                         if name == "dayStates" { content = renames.dayState(content) }
+                        if name == "dateMarkers" { content = renames.dateMarker(content) }
+                        if name == "calls" { content = renames.weekCalls(content) }
                         guard let sealed = try? destination.sealFields(content, context: SealContext.document(name, id))
                         else { throw .tooLong }
                         fields.append(("sealed", .bytes(sealed)))

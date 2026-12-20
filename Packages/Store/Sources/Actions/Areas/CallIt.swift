@@ -1,0 +1,82 @@
+import Foundation
+import Store
+
+extension ActionArea {
+    /// Call it's weekly guesses (`calls/{uid}_{the week's Monday}`).
+    static var callIt: ActionArea { ActionArea(actions: [CallItGuess.self], what: [(CallItGuess.id, "A guess for the week")]) }
+}
+
+/// `callIt.guess`: a range for one habit's week, open from its Monday to the end of its Sunday. A second guess for
+/// the same habit replaces the first and moves its day, so the score can tell how late it came.
+public enum CallItGuess: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        /// The week's Monday.
+        public var week: String
+        public var habitId: String
+        public var low: Int64
+        public var high: Int64
+        public init(week: String, habitId: String, low: Int64, high: Int64) {
+            self.week = week
+            self.habitId = habitId
+            self.low = low
+            self.high = high
+        }
+    }
+
+    /// Far past any week anyone logs; it only keeps the stored numbers small.
+    static let most: Int64 = 100_000
+
+    public static let id = ActionID("callIt.guess")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("week"), .coach]
+    public static let schema = Schema.object(
+        properties: [
+            ("week", RecordRules.day), ("habitId", RecordRules.id),
+            ("low", .integer(minimum: 0, maximum: most, refusal: .range)),
+            ("high", .integer(minimum: 0, maximum: most, refusal: .range)),
+        ],
+        required: ["week", "habitId", "low", "high"])
+    public static let codes: [RefusalCode] = [.shape, .weekStart, .closed, .range, .unknownHabit, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard let week = DayKey(parsing: i.week) else { return [.shape] }
+        if PlanRules.monday(of: week) != week { return [.weekStart] }
+        if week != PlanRules.monday(of: ctx.today) { return [.closed] }
+        if i.low < 0 || i.high > most || i.low > i.high { return [.range] }
+        if try await !journal.habits().contains(where: { $0.id == i.habitId }) { return [.unknownHabit] }
+        let id = WeekCalls.id(ownerID: ctx.person, week: week)
+        if try await journal.record(.calls, id: id)?.locked == true { return [.locked] }
+        return []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let week = DayKey(parsing: i.week) else { throw UndoGone() }
+        let id = WeekCalls.id(ownerID: ctx.person, week: week)
+        let ref = RecordRef(.calls, id)
+        let guess = CallGuess(habitID: i.habitId, low: Int(i.low), high: Int(i.high), madeOn: ctx.today)
+        if let old = try await journal.record(.calls, id: id) {
+            let held = old.weekCalls ?? WeekCalls(week: week, guesses: [])
+            let write = try Writes.updateRecord(.calls, id: id, content: held.setting(guess).content, sealer: sealer)
+            return Change(writes: [write], refs: [ref], undo: [.restoreRecord(old, exists: true)])
+        }
+        let content = WeekCalls(week: week, guesses: [guess]).content
+        let write = try Writes.createRecord(.calls, id: id, ownerID: ctx.person, createdAt: ctx.now, content: content, sealer: sealer)
+        return Change(writes: [write], refs: [ref], undo: [.deleteRecord(ref)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        let range = i.low == i.high ? "\(i.low)" : "\(i.low) to \(i.high)"
+        return "Called it: \(range) this week."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .weekStart: "A week's guess is filed under its Monday."
+        case .closed: "That week isn't open for a guess. Guess this week instead."
+        case .range: "The low end has to be at or under the high end."
+        default: RecordRules.words(code, thing: "guess")
+        }
+    }
+}

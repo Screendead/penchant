@@ -36,6 +36,8 @@ public struct SealedRecord: Equatable, Sendable, Identifiable {
         collection == .trainingSessions ? opened.flatMap { SessionLog.read(id: id, $0) } : nil
     }
     public var dayState: DayState? { collection == .dayStates ? opened.flatMap { DayState(document: document, $0) } : nil }
+    public var dateMarker: DateMarker? { collection == .dateMarkers ? opened.flatMap { DateMarker(id: id, content: $0) } : nil }
+    public var weekCalls: WeekCalls? { collection == .calls ? opened.flatMap(WeekCalls.init(content:)) : nil }
 }
 
 /// A saved clean day (`dayStates/{uid}_{day}`): the habits the person said had nothing that day.
