@@ -24,7 +24,7 @@ enum AccountRenders {
             RenderCase("change-email-sent") { _ in ChangeEmailFlow(stage: .sent(address)) },
             RenderCase("prove-identity") { _ in ProveIdentityPage(details: shown) { _ in } },
             RenderCase("prove-identity-wrong") { _ in
-                ProveIdentityPage(details: shown, problem: AccountWords.proof(.wrongPassword, apple: false)) { _ in }
+                ProveIdentityPage(details: shown, problem: AccountWords.failure(.wrongPassword)) { _ in }
             },
             RenderCase("prove-identity-apple") { _ in ProveIdentityPage(details: apple) { _ in } },
             RenderCase("sign-in-forgot-password", phase: .signedOut) { _ in

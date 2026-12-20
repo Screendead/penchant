@@ -142,7 +142,7 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
                 }
             case .keychainItem:
                 do { try keys.delete(uid: uid) } catch { throw .failed }
-            case .diagnosticsLog, .settings, .appLockSetting:
+            case .diagnosticsLog, .settings, .appLockSetting, .widgetSnapshot, .watchContext:
                 break
             }
         }

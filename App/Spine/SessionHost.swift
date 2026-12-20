@@ -15,6 +15,9 @@ enum SessionStartRefusal: Error, Equatable, Sendable {
 /// does nothing to the run. Only `end` stops it.
 @MainActor @Observable final class SessionHost {
     private(set) var run: SessionRun?
+    /// Set while delete account runs: a session ended from the Watch or the Live Activity must not write a log
+    /// after its collection was swept.
+    @ObservationIgnored var refusesSaves = false
     @ObservationIgnored private weak var journal: JournalModel?
     @ObservationIgnored private var workouts: any WorkoutRunning = PreviewWorkouts()
     @ObservationIgnored private var watch: any WatchWorkoutLinking = PreviewWatchWorkouts()
@@ -22,6 +25,7 @@ enum SessionStartRefusal: Error, Equatable, Sendable {
     /// Called each time a journal opens; a run found in the sealed device file `session-run` with no end resumes.
     func attach(_ journal: JournalModel, workouts: any WorkoutRunning, watch: any WatchWorkoutLinking) {
         self.journal = journal
+        refusesSaves = false
         self.workouts = workouts
         self.watch = watch
         SessionRuntime.resume(self, journal: journal)
@@ -44,7 +48,8 @@ enum SessionStartRefusal: Error, Equatable, Sendable {
     /// True when the run's log was saved.
     @discardableResult func end(save: Bool) async -> Bool {
         guard let current = run, let journal else { return false }
-        let saved = await SessionRuntime.ended(current, save: save, journal: journal, workouts: workouts, watch: watch)
+        let saved = await SessionRuntime.ended(
+            current, save: save && !refusesSaves, journal: journal, workouts: workouts, watch: watch)
         run = nil
         return saved
     }

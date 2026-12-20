@@ -9,10 +9,14 @@ import StoreFirebase
 /// The Firebase backend. M1 builds reach only the local emulators under `demo-tracker`: no production options are
 /// compiled in, and `FirebaseSetup` refuses an emulator target on any project that is not `demo-`.
 struct LiveBackend: Backend {
-    let handles: FirebaseHandles
+    let firebase: LiveFirebase
     let auth: AccountAuth
-    let resolver: KeyResolver
     let files: URL
+
+    var handles: FirebaseHandles { firebase.handles }
+    var resolver: KeyResolver {
+        KeyResolver(store: KeychainJournalKeyStore(), directory: FirestoreKeyDirectory(handles.firestore))
+    }
 
     static func emulators(host: String = "127.0.0.1") -> LiveBackend? {
         let options = FirebaseOptions(googleAppID: "1:123456789012:ios:0123456789abcdef", gcmSenderID: "123456789012")
@@ -25,8 +29,7 @@ struct LiveBackend: Backend {
                 .emulators(host: host, firestorePort: 8080, authPort: 9099), options: options)
         else { return nil }
         return LiveBackend(
-            handles: handles, auth: AccountAuth(handles),
-            resolver: KeyResolver(store: KeychainJournalKeyStore(), directory: FirestoreKeyDirectory(handles.firestore)),
+            firebase: LiveFirebase(handles), auth: AccountAuth(handles),
             files: URL.applicationSupportDirectory.appending(path: "journal"))
     }
 
@@ -103,9 +106,24 @@ struct LiveBackend: Backend {
                 }
             }
         }
+        // The store's sign-out terminated Firestore; the next sign-in in this process needs a live instance.
+        firebase.reopen()
         do { try auth.signOut() } catch { return .failed }
         return nil
     }
+}
+
+/// The Firebase handles in use. Sign-out and the erase terminate Firestore, after which only `clearPersistence`
+/// may be called on it, so each of them ends by swapping in a fresh instance.
+final class LiveFirebase: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: FirebaseHandles
+
+    init(_ handles: FirebaseHandles) { current = handles }
+
+    var handles: FirebaseHandles { lock.withLock { current } }
+
+    func reopen() { lock.withLock { current = current.reopened() } }
 }
 
 struct LiveSource: JournalSource {

@@ -23,7 +23,7 @@ enum AppLockRenders {
     ) -> AppLockModel {
         AppLockModel(
             store: MemoryAppLockStore(on: on, turnedItselfOff: turnedItselfOff),
-            auth: PreviewAppLockAuth(check: passcodeSet ? check : .passcode, passcodeSet: passcodeSet))
+            auth: PreviewDeviceOwnerAuth(check: check, passcodeSet: passcodeSet))
     }
 
     /// The system's sheet is up: the cover without its button, as the switcher's snapshot also shows it.
@@ -32,14 +32,4 @@ enum AppLockRenders {
         lock.scene(active: true)
         return lock
     }
-}
-
-/// A phone whose check asks for `check`, passing every time unless told not to.
-struct PreviewAppLockAuth: DeviceOwnerAuthing, DeviceCheckNaming {
-    var check: DeviceCheck = .faceID
-    var passcodeSet = true
-    var passes = true
-    func canAsk() -> Bool { passcodeSet }
-    func ask(reason: String) async -> Bool { passes }
-    func deviceCheck() -> DeviceCheck { check }
 }

@@ -39,12 +39,6 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
     func set(turnedItselfOff: Bool) { lock.withLock { turnedOff = turnedItselfOff } }
 }
 
-/// What this phone's check asks for first. A `DeviceOwnerAuthing` that cannot say is taken to ask for Face ID when
-/// it can ask at all.
-protocol DeviceCheckNaming {
-    func deviceCheck() -> DeviceCheck
-}
-
 /// App lock for the window: `Engine.AppLock` fed by the scene, the device check and the switch. Made with the
 /// session, before the first frame.
 @MainActor @Observable final class AppLockModel {
@@ -79,7 +73,7 @@ protocol DeviceCheckNaming {
         turnedItselfOff = store.turnedItselfOff
         let canAsk = auth.canAsk()
         canTurnOn = canAsk
-        check = Self.readCheck(auth, canAsk: canAsk)
+        check = auth.deviceCheck()
     }
 
     var on: Bool { lock.on }
@@ -94,7 +88,7 @@ protocol DeviceCheckNaming {
     func readDevice() {
         let canAsk = auth.canAsk()
         canTurnOn = canAsk
-        check = Self.readCheck(auth, canAsk: canAsk)
+        check = auth.deviceCheck()
     }
 
     /// The cover's button.
@@ -140,10 +134,5 @@ protocol DeviceCheckNaming {
             turnedItselfOff = true
             Diag.event(.appLockTurnedItselfOff)
         }
-    }
-
-    private static func readCheck(_ auth: any DeviceOwnerAuthing, canAsk: Bool) -> DeviceCheck {
-        if let naming = auth as? any DeviceCheckNaming { return naming.deviceCheck() }
-        return canAsk ? .faceID : .passcode
     }
 }

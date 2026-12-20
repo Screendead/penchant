@@ -11,6 +11,7 @@ private final class FakePhone: DeviceOwnerAuthing, @unchecked Sendable {
     var answers: [Bool] = []
     private(set) var asked: [String] = []
     func canAsk() -> Bool { passcodeSet }
+    func deviceCheck() -> DeviceCheck { passcodeSet ? .faceID : .passcode }
     func ask(reason: String) async -> Bool {
         asked.append(reason)
         return answers.isEmpty ? false : answers.removeFirst()

@@ -316,7 +316,9 @@ public struct LinkRow: View {
                     if let lead { Text(lead).type(TypeScale.monoM, .muted) }
                     Text(title).type(TypeScale.rowTitle, ink).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
-                    if let value { Text(value).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
+                    if let value {
+                        Text(Self.breakable(value)).type(TypeScale.body, .muted).multilineTextAlignment(.leading)
+                    }
                 }
                 if chevron {
                     Image(systemName: "chevron.right")
@@ -331,6 +333,13 @@ public struct LinkRow: View {
         }
         .buttonStyle(SkinPress(.linkRow))
         .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+    }
+
+    /// An email has no spaces, so at large text it broke mid-word; zero-width spaces let it break after the "@"
+    /// and before each ".".
+    static func breakable(_ value: String) -> String {
+        guard value.contains("@") else { return value }
+        return value.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: "\u{200B}.")
     }
 }
 

@@ -44,8 +44,8 @@ private func fakeAppleToken(sub: String, email: String) -> String {
         let h = try Emulators.app("prove")
         let auth = AccountAuth(h)
         _ = try await Emulators.signUp(h)
-        await #expect(throws: AccountChangeFailure.wrongPassword) { try await auth.reauthenticate(password: "not-it") }
-        try await auth.reauthenticate(password: "emulator-only-password")
+        await #expect(throws: AccountChangeFailure.wrongPassword) { try await auth.reauthenticate(password: Emulators.wrongPassword) }
+        try await auth.reauthenticate(password: Emulators.password)
     }
 
     @Test func changingTheEmailWaitsForItsLink() async throws {

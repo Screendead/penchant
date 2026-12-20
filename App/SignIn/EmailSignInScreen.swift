@@ -91,7 +91,7 @@ struct EmailSignInScreen: View {
                 ? await app.createAccount(email: trimmed, password: password)
                 : await app.signIn(email: trimmed, password: password)
             busy = false
-            problem = failure.map(Self.words)
+            problem = failure?.words
         }
     }
 
@@ -100,13 +100,5 @@ struct EmailSignInScreen: View {
         problem = nil
         note = AccountWords.resetSent
         await app.account?.sendPasswordReset(email: trimmed)
-    }
-
-    /// A wrong password and an email with no account read the same, so the page never tells whether one exists.
-    static func words(_ failure: SignInFailure) -> String {
-        switch failure {
-        case .wrongPassword, .noAccount: "Wrong email or password."
-        default: failure.words
-        }
     }
 }

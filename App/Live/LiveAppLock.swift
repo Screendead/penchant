@@ -5,7 +5,7 @@ import LocalAuthentication
 /// `.deviceOwnerAuthentication`: biometry first if available and enrolled, else the passcode.
 /// https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication
 /// https://developer.apple.com/documentation/localauthentication/lacontext/canevaluatepolicy(_:error:)
-struct LiveDeviceOwnerAuth: DeviceOwnerAuthing, DeviceCheckNaming {
+struct LiveDeviceOwnerAuth: DeviceOwnerAuthing {
     func canAsk() -> Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 
     func ask(reason: String) async -> Bool {

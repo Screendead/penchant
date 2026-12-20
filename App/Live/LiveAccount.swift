@@ -66,8 +66,8 @@ extension AccountFailure {
     init(_ failure: AccountChangeFailure) {
         self =
             switch failure {
-            // The proof pages word a wrong Apple ID as wrong for this account, the same as a wrong password.
-            case .wrongPassword, .wrongAppleID: .wrongPassword
+            case .wrongPassword: .wrongPassword
+            case .wrongAppleID: .wrongAppleID
             case .emailInUse: .emailInUse
             case .badEmail: .badEmail
             case .weakPassword: .weakPassword

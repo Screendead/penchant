@@ -35,6 +35,10 @@ public enum EraseTable {
     /// What `EraseStep.device` removes, and what sign-out removes of it.
     public enum DeviceItem: String, CaseIterable, Sendable {
         case firestoreCache, outbox, sealedDeviceFiles, diagnosticsLog, settings, appLockSetting, keychainItem
+        /// The App Group snapshot widgets, controls and Siri read: plaintext habit names and totals.
+        case widgetSnapshot
+        /// The Watch's application context, which holds the same names.
+        case watchContext
 
         /// Sign-out keeps the keychain item (the journal key comes back with the next sign-in) and the App lock
         /// setting, which belongs to the phone.

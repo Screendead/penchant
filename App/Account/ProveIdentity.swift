@@ -70,7 +70,7 @@ struct ProveIdentityPage: View {
         if failure == nil {
             done(proof)
         } else {
-            problem = AccountWords.proof(failure, apple: false)
+            problem = AccountWords.failure(failure)
         }
     }
 
@@ -91,7 +91,7 @@ struct ProveIdentityPage: View {
             if failure == nil {
                 done(proof)
             } else {
-                problem = AccountWords.proof(failure, apple: true)
+                problem = AccountWords.failure(failure)
             }
         }
     }

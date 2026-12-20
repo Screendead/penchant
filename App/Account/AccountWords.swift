@@ -7,6 +7,7 @@ enum AccountWords {
         switch failure {
         case nil, .cancelled: nil
         case .wrongPassword: "Wrong password."
+        case .wrongAppleID: "That isn't the Apple ID on this account."
         case .emailInUse: "That email already has an account."
         case .badEmail: "That isn't an email address."
         case .weakPassword: "Use at least 6 characters."
@@ -14,11 +15,6 @@ enum AccountWords {
         case .tooManyTries: "Too many tries. Wait a few minutes and try again."
         case .needsProof, .failed: "That didn't work. Try again."
         }
-    }
-
-    static func proof(_ failure: AccountFailure?, apple: Bool) -> String? {
-        if apple && failure == .wrongPassword { return "That isn't the Apple ID on this account." }
-        return Self.failure(failure)
     }
 
     static func linkApple(_ failure: AccountFailure?) -> String? {
