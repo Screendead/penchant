@@ -421,6 +421,54 @@ service cloud.firestore {
         && validSealed(request.resource.data.get('sealed', null));
     }
 
+    // A date the person marked in the Swift app, born sealed: its day, name
+    // and any habit exist only inside the envelope, so the Swift app is their
+    // only guard. The frozen app never reads it. Read by an ownerID listener.
+    // Only the envelope changes: a marker is renamed or moved.
+    match /dateMarkers/{markerID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
+    // A week's Call it guesses in the Swift app, one per person per week,
+    // under `{uid}_{the week's Monday}`, born sealed: the week and each
+    // habit's range exist only inside the envelope, so the Swift app is their
+    // only guard (and picks the Monday). The frozen app never reads it. Only
+    // the owner's uid can open an id, so a get by id is allowed whether or not
+    // the document exists, letting a transaction create it; an ownerID
+    // listener reads the rest. Only the envelope changes as guesses are made.
+    match /calls/{callID} {
+      function ownCallID() {
+        return signedIn()
+          && callID.size() == request.auth.uid.size() + 11
+          && callID[0:request.auth.uid.size()] == request.auth.uid
+          && callID[request.auth.uid.size():callID.size()].matches('_[0-9]{4}-[0-9]{2}-[0-9]{2}');
+      }
+
+      allow get: if ownCallID() || ownsExisting();
+      allow list, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && ownCallID()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
     // The Swift app's own state, one per person under their uid, born sealed
     // with the file envelope: the nutrition and training intake answers and
     // the areas the person chose exist only inside it, so the Swift app is

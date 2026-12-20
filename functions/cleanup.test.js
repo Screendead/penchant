@@ -183,6 +183,7 @@ describe('runCleanup', () => {
       deleteInvites: async (ids) => {
         io.deletedInvites.push(...ids);
       },
+      strandedHouseholds: async () => [],
       log: (level, message, fields) => io.logs.push({ level, message, fields }),
     };
     return io;
@@ -319,13 +320,18 @@ describe('leaveHouseholds', () => {
 });
 
 describe('sweepHouseholds', () => {
-  function sweepWorld(expired) {
+  function sweepWorld(expired, stranded = []) {
     const io = {
       deletedInvites: [],
+      deletedHouseholds: [],
       logs: [],
       expiredInvites: async () => expired,
       deleteInvites: async (ids) => {
         io.deletedInvites.push(...ids);
+      },
+      strandedHouseholds: async () => stranded,
+      deleteHousehold: async (hid) => {
+        io.deletedHouseholds.push(hid);
       },
       log: (level, message, fields) => io.logs.push({ level, message, fields }),
     };
@@ -336,7 +342,7 @@ describe('sweepHouseholds', () => {
     const io = sweepWorld(['i1', 'i2']);
     await sweepHouseholds(io, { dryRun: true, now: t0 });
     assert.deepEqual(io.deletedInvites, []);
-    assert.deepEqual(io.logs[0].fields, { dryRun: true, counts: { expiredInvites: 2 } });
+    assert.deepEqual(io.logs[0].fields, { dryRun: true, counts: { expiredInvites: 2, strandedHouseholds: 0 } });
   });
 
   it('deletes them when not dry', async () => {
@@ -344,28 +350,45 @@ describe('sweepHouseholds', () => {
     await sweepHouseholds(io, { dryRun: false, now: t0 });
     assert.deepEqual(io.deletedInvites, ['i1']);
   });
+
+  it('in dry run counts households left without their document and deletes none', async () => {
+    const io = sweepWorld([], ['h1', 'h2']);
+    await sweepHouseholds(io, { dryRun: true, now: t0 });
+    assert.deepEqual(io.deletedHouseholds, []);
+    assert.deepEqual(io.logs[0].fields, { dryRun: true, counts: { expiredInvites: 0, strandedHouseholds: 2 } });
+  });
+
+  it('deletes what a household left without its document when not dry', async () => {
+    const io = sweepWorld([], ['h1', 'h2']);
+    await sweepHouseholds(io, { dryRun: false, now: t0 });
+    assert.deepEqual(io.deletedHouseholds, ['h1', 'h2']);
+  });
 });
 
 describe('OWNED_COLLECTIONS', () => {
-  it('names every collection of owned documents, day notes, check-ins, moods, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans, food shops, children and the Swift app\'s included', () => {
+  it('names every collection of owned documents, day notes, check-ins, moods, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans, food shops, children and the Swift app\'s (shopping lists, meal extras, date markers and calls too) included', () => {
     assert.deepEqual([...OWNED_COLLECTIONS].sort(), [
       'accountState',
       'activities',
       'appState',
+      'calls',
       'checkIns',
       'coachMessages',
       'coachPhotos',
       'coachState',
       'coachThread',
+      'dateMarkers',
       'dayNotes',
       'dayStates',
       'dependents',
       'foodSpend',
       'kitchenItems',
+      'mealExtras',
       'mealPlans',
       'meals',
       'moods',
       'screenDays',
+      'shoppingLists',
       'trainingProfiles',
       'trainingSessions',
       'urges',

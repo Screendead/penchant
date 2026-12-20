@@ -13,7 +13,8 @@ const FROZEN = new Map(coachTalk.TOOLS6.map((t) => [t.name, t]));
 // The frozen checks' feature gates that the switch build's shapes have: everything up to train6, no kitchen or household.
 const FROZEN_CAPS = ['train2', 'train3', 'train4', 'train5', 'train6'];
 
-// [action id, model tool name, frozen action type or null]. Tool names allow no dots.
+// [action id, model tool name, frozen action type or null, the cap a phone must send to apply it]. Tool names allow
+// no dots. A switch build that predates the meal plan sends route.food but cannot apply its actions.
 const FOOD_ACTIONS = [
   ['meal.log', 'log_meal', 'log_meal'],
   ['meal.fix', 'fix_meal', 'fix_meal'],
@@ -24,6 +25,15 @@ const FOOD_ACTIONS = [
   ['food.delete', 'food_delete', null],
   ['weight.log', 'weight_log', 'log_weight'],
   ['areas.set', 'set_area', null],
+  ['mealPlan.editMeal', 'plan_meal', null, 'meals1'],
+  ['mealPlan.had', 'meal_had', null, 'meals1'],
+  ['mealPlan.setCook', 'set_cook', null, 'meals1'],
+  ['kitchen.add', 'kitchen_add', null, 'meals1'],
+  ['kitchen.set', 'kitchen_set', null, 'meals1'],
+  ['kitchen.edit', 'kitchen_edit', null, 'meals1'],
+  ['kitchen.use', 'kitchen_use', null, 'meals1'],
+  ['kitchen.remove', 'kitchen_remove', null, 'meals1'],
+  ['child.draft', 'child_draft', null, 'meals1'],
 ];
 
 const TRAIN_ACTIONS = [
@@ -70,16 +80,31 @@ const WORDS = {
   'weight.log': 'Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape measurement, at (ISO date-time) when they weighed, left out for just now.',
   'areas.set': 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.',
   'session.logWithoutPlayer': 'Log a session they did without the player: kind, start (ISO date-time), minutes, and distanceM and effort (6 to 20) when they say.',
+  'mealPlan.editMeal':
+    'Put one dish in one slot of one day of their meal plan: day (yyyy-MM-dd), slot, and dish: name, servings (how many it ' +
+    'feeds), per (one serving\'s kcal, proteinG, carbG, fatG, fibreG), minutes to cook, 1 to 15 ingredients for the whole ' +
+    'dish (unit g, ml, item, tsp or tbsp) and 3 to 6 short steps. mealID (parts.kitchen.plans) only to replace a planned meal.',
+  'mealPlan.had': 'Mark a planned meal eaten when they say they had it: planID and mealID from parts.kitchen.plans.',
+  'mealPlan.setCook': 'Set who cooks a planned meal in a household: planID and mealID from parts.kitchen.plans, cooks the member ids in parts.household.',
+  'kitchen.add': 'Add food they say they have: each item\'s name, place (fridge, freezer or cupboard), amount with unit (g, ml or item), opened and useBy (yyyy-MM-dd) when they say.',
+  'kitchen.set': 'Replace everything in one place (fridge, freezer or cupboard) when they list all of it.',
+  'kitchen.edit': 'Change one kitchen item by its id in parts.kitchen: name, place, amount and unit, opened, useBy; null clears amount, unit or useBy.',
+  'kitchen.use': 'Take an amount, in the item\'s own unit, out of kitchen items by id in parts.kitchen when they say they used it.',
+  'kitchen.remove': 'Remove kitchen items by id in parts.kitchen when they say they are gone.',
+  'child.draft':
+    'Add a child, or change a child\'s everyday details by childId from parts.household: name, born (yyyy-MM-dd), texture, ' +
+    'dislikes, notes, snacks (0 to 2), eats. Never allergies, diet rules or a milk ladder step: only a parent sets those, on the child\'s page.',
 };
 const proposeWords = (id) => WORDS[id] ?? `Propose ${id}; the person confirms it on a card.`;
 
 // One resolved tool: {id, name, tool (the model's definition), check(input, view) -> refusal code or null}.
-function resolve([id, name, frozen]) {
+function resolve([id, name, frozen, cap]) {
   const listed = catalogue.entry(id);
   if (listed != null) {
     return {
       id,
       name,
+      cap,
       tool: { name, description: proposeWords(id), input_schema: catalogue.modelSchema(listed.input) },
       check: (input) => catalogue.check(listed.input, input),
     };
@@ -99,14 +124,15 @@ function resolve([id, name, frozen]) {
 
 const resolveAll = (list) => list.map(resolve).filter((t) => t != null);
 
-const BLOCK_KINDS = { food: ['meal', 'aim'], train: ['planPreview', 'sessionPreview', 'progress'] };
+const BLOCK_KINDS = { food: ['meal', 'aim', 'mealDays'], train: ['planPreview', 'sessionPreview', 'progress'] };
 
 const showBlock = (variant) => ({
   name: 'show_block',
   description:
     'Show one of the app\'s own views under the reply; the phone draws every figure in it. ' +
     (variant === 'food'
-      ? 'meal: a logged meal by its id (meal). aim: the day\'s food against their aim.'
+      ? 'meal: a logged meal by its id (meal). aim: the day\'s food against their aim. mealDays: the days (yyyy-MM-dd) ' +
+        'a meal plan they asked for covers, from today, at most 7.'
       : 'planPreview: the plan for the week starting weekStart (a Monday, yyyy-MM-dd). sessionPreview: one session by ' +
         'its ref (yyyy-MM-dd/n). progress: their progress.') +
     ' alt is a plain sentence without numbers for when it cannot.',
@@ -117,6 +143,7 @@ const showBlock = (variant) => ({
       meal: { type: 'string' },
       weekStart: { type: 'string' },
       ref: { type: 'string' },
+      days: { type: 'array', items: { type: 'string' } },
       alt: { type: 'string' },
     },
     required: ['kind', 'alt'],
@@ -134,14 +161,34 @@ const realDay = (s) => {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : d;
 };
 
-// A block's wire fields beyond {type, id, alt}, or a refusal code.
-function blockFields(variant, input) {
+// Planning reaches from today to the end of the week after next.
+const PLAN_AHEAD_DAYS = 13;
+const MAX_PLAN_DAYS = 7;
+
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// Null when [day] is one a plan may take, given the person's local today; else the refusal.
+function planDayRefusal(day, today) {
+  if (realDay(day) == null) return 'day: not a real date';
+  if (day < today || day > addDays(today, PLAN_AHEAD_DAYS)) return 'day: plan from today to two weeks ahead';
+  return null;
+}
+
+// A block's wire fields beyond {type, id, alt}, or a refusal code. today: the person's local day.
+function blockFields(variant, input, today) {
   const kind = input?.kind;
   if (!BLOCK_KINDS[variant]?.includes(kind)) return { why: 'invalid: not a block this coach shows' };
   if (kind === 'meal') return typeof input.meal === 'string' && MEAL_ID.test(input.meal) ? { fields: { meal: input.meal } } : { why: 'invalid: name a meal by its id' };
   if (kind === 'planPreview') {
     const d = realDay(input.weekStart);
     return d != null && d.getUTCDay() === 1 ? { fields: { weekStart: input.weekStart } } : { why: 'invalid: weekStart is a Monday' };
+  }
+  if (kind === 'mealDays') {
+    const days = Array.isArray(input.days) ? input.days : [];
+    const sorted = [...new Set(days)].sort();
+    if (days.length === 0 || days.length > MAX_PLAN_DAYS || sorted.length !== days.length) return { why: 'invalid: one to seven different days' };
+    const bad = sorted.map((d) => planDayRefusal(d, today)).find((r) => r != null);
+    return bad ? { why: `invalid: ${bad}` } : { fields: { days: sorted } };
   }
   if (kind === 'sessionPreview') {
     return typeof input.ref === 'string' && REF.test(input.ref) && realDay(input.ref.slice(0, 10)) != null
@@ -182,4 +229,4 @@ const FOOD_TOOLS = resolveAll(FOOD_ACTIONS);
 const TRAIN_TOOLS = resolveAll(TRAIN_ACTIONS);
 const BREACH_TOOLS = resolveAll(BREACH_ACTIONS);
 
-module.exports = { BLOCK_KINDS, BREACH_TOOLS, FOOD_TOOLS, TRAIN_TOOLS, blockFields, checkView, showBlock };
+module.exports = { BLOCK_KINDS, BREACH_TOOLS, FOOD_TOOLS, TRAIN_TOOLS, blockFields, checkView, planDayRefusal, showBlock };

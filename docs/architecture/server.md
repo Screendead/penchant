@@ -1,6 +1,7 @@
 # Server side (Cloud Functions)
 
-`functions/index.js` holds two scheduled functions and eight callables, plain CommonJS on Node 22,
+`functions/index.js` holds two scheduled functions and the frozen app's eight callables, plus the Swift app's
+`coachTurn`, `coachLong` and `eraseAllowance`, plain CommonJS on Node 22,
 firebase-functions v2.
 
 ## Callables
@@ -16,7 +17,9 @@ firebase-functions v2.
 | `investigate` | Analyst | `ask-and-analyst.md` |
 | `coachTalk` | Train's coach | `training.md` |
 
-Every callable:
+The Swift app's `coachTurn` and `coachLong` are below (coachTurn and coachLong); the frozen app calls neither.
+
+Every frozen callable:
 
 - requires sign-in and a valid App Check token: `unauthenticated` without (`enforceAppCheck`,
   https://firebase.google.com/docs/app-check/cloud-functions);
@@ -36,6 +39,47 @@ They share `maxInstances: 2`, 15 s, 256 MiB and the `note-reader@` service accou
 and 1 GiB. `coachTalk`'s 360 s is the length a week of meals needs (other turns end at their own budgets inside it);
 its memory is for photos: one turn with six of the largest peaks at 244 MiB and twelve at once at 642 MiB, measured
 with `node functions/tools/coach-photo-memory.js <turns>`.
+
+## coachTurn and coachLong
+
+The Swift app's coach (`docs/rebuild/plan/coach-brain.md` sections 5 to 8 and 14), in `functions/coach_turn/`. Both
+are streaming callables over one shell, `invoke` in `turn.js`: App Check, signed in, not a guest, a verified caller
+(`verifiedCaller`), a valid request carrying `coach1`, a configured client, the consent record on
+`accountState/{uid}`, every area the request carries ticked, then the daily allowance (`allowance.js`: 200 points a
+UTC day, exact, in `allowances/{uid}`, charged once per `turnId` when a turn ends `ok`; `coachTurn` never charges `retry` or
+`notWhatIMeant`, `coachLong` charges every trigger). A request carries at most 120 caps. Refusals end in a `done` event with a reason from `wire.REASONS`, never an error, so the phone has
+words for each. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
+else).
+
+- `coachTurn` (120 s, 512 MiB): the router (Haiku) and `talk`, `log`, `ask`, `notes`, `tags`, `names`.
+- `coachLong` (360 s, 1 GiB; the turn ends itself at 330 s with reason `timeout`, inside the SDK's 340 s): `look`
+  (weight 10), `letter` (20) and `week` (4), all on `claude-opus-5-5` (`week` at effort `low`, the others `medium`)
+  (`long.js`). The phone always names the ability; nothing is routed. Triggers `message`, `escalate` (ask handed the
+  question on), `retry`, `notWhatIMeant`, `weekReady` (the first open after a week ends; refused as `enough` when
+  it would leave under a quarter of the day). Only status events stream; the reply comes whole, after its checks.
+  - `letter`: `parts.letter` is the frozen `writeLetter` input with `period.months` 1, 3, 6, 12 or `"thisYear"` and
+    up to 13 month rows; the rest goes through the frozen `letter.validInput` unchanged, and the frozen prompt,
+    schema and `checkLetter` judge the reply. Needs Habits, and Notes when it carries a note, day note, follow-up or
+    tag. The reply holds `letter: {sections, toTest, quotes, withheld, left}`, `left` the withheld passages' kinds
+    and check codes (before any colon); a letter with under 2 sections left ends `other` with `done.withheld`.
+  - `week`: `parts.week` is the phone's figures for one finished week, every number a string of digits as the phone
+    wrote it: `{week (a Monday), habits: [{n, total, usual or null, entries, days, urges?: {total, passed}}],
+    training: null or {done, planned, weeksInARow}, calls: [{n, guess, actual, score}], patterns: [line],
+    skipped: [earlier Mondays]}`, habits by their number in the card (so the card's habit list must be sent). The
+    reply's `week: {verdict, text}` passes the analyst's passage checks (numerals only from the figures, each
+    week's Monday and Sunday and their unpadded day and month, no number words, no denied or causal terms); a reply
+    that fails is sent back once with the rule's code, then ends `other`. Needs Habits, Training with `training`,
+    Findings with `patterns`. No actions yet: `coach.weeklyVerdict` is not in the catalogue, and `coach.commend` and
+    `plan.setWeek` belong to the training step.
+  - `look`: the question in `text`, then rounds as `ask`'s: the model's `run_queries` ends the invocation with a
+    `need` event and a `carry`, and the phone calls again with the results, at most 6 rounds. For `look` the phone
+    returns cells: `{results: [{id, columns, rows, more} | {id, refused}]}`, cut on the phone to 50 rows and 20
+    columns (three uncut results can pass the request's 400,000-character cap and end `invalid`); the server cuts
+    each again to the analyst's limits (50 rows, 20 columns, cells of 200 characters as text, 8,000 characters)
+    before the model sees it. The
+    model ends with `finding {headline, body, rests_on: [query id]}`, checked by the analyst's `checkPassage` over
+    every cell in the turn's transcript; a failed finding is sent back once with its code, then ends `other`. The
+    reply holds `finding: {headline, body, restsOn}` and, with `block.table`, a table block per query it rests on.
 
 ## monthlySummaries
 
@@ -81,7 +125,9 @@ anonymous-account clean-up deleted after 30 days, across `OWNED_COLLECTIONS` (wh
   (`recursiveDelete`) with its invites (`leaveHouseholds`). A cut-short pass leaves the uid in `members`, so the next
   run's member scan finds it again. The rules never let a client leave a household empty.
 - Each run also deletes invites past their expiry, which no client can list (the last member out leaves its live
-  ones); the count goes in the log under `counts`.
+  ones), and households whose document is gone but whose subcollections stay (the frozen app's dissolve leaves the
+  Swift app's `eveningSpans` and `mealExtras`), found by `listDocuments`; both counts go in the log under `counts`.
+  Removing a confirmed uid from a household also deletes its `eveningSpans/{uid}`.
 
 ## Regions
 

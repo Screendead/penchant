@@ -139,6 +139,39 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     the frozen meal and food tools (only `areas.set` comes from the catalogue); a Food toggle waits for its transaction
     before the bar changes; nothing here has run on a device (Watch, widgets, player, notifications need a signed
     build).
+0i. **Overnight, 2026-12-20** [all merged, `rebuild` CI green]: household shelves for food (#734: the household key
+    opened, `settings/food` kept, the member's summary written in the frozen shape; a mixed-household emulator test)
+    and in backups (#736, restore unchanged); closing before coach turns and at midnight, commitments settled (#732);
+    food rounding, `usedFood`/`amountOf`/`nutrientsFor` ports, the Food switch at once (#731); master synced into
+    `rebuild` (#730); the switch-day clip test (#733, `tools/record-clip.sh <out> day`; clip in
+    `tracker-tools/switch/clip/`) and the three bugs it found (#735: a near-empty session saves nothing, a saved
+    session keeps its name, "eggs on toast"). M5 History: spine #737, owners #739 to #747, Dart vectors 32 and 33
+    on master (#745, #738). Open: the M5 follow-ups PR (partial Trends chart, habit coverage, follow-up answers in
+    search, old records opening, mood palette into Kit, the whole-journal cache on writes, Terminal's five-place
+    bar); the coach by talk for History; the strip's lines into History and the bedtime line; device runs.
+0j. **M7b, the meal plan and the household** [built 2026-12-20 on `rebuild`, all merged, CI green]: spine #750;
+    shelves on Firestore #756; kitchen with Undo #759; household pages and door #760; shopping and Log a shop #757;
+    children and the milk ladder, the week with "I had this", dinners and dinner time, weight and When you eat, and
+    the spine wiring #765 (replacing #758, #762, #761, #763). Master: rules #751 (deployed), vectors 34 to 37 and 39
+    (#752, #764), the coach server's guide and unknown-key rule #766. Open: week planning by the coach (server S3b
+    and the phone's second wave); undo for shopping, children and dinners (UI-only actions get no token); a lasting
+    "Needs a swap" marker; the coach schema copies behind `rebuild`'s; device runs (the mixed household with a plan,
+    the QR join, the calendar link, the receipt reader, lowering a step offline). The five open M7b calls above.
+0k. **Week planning and M9** [built 2026-12-20 on `rebuild`, all merged, CI green]: the coach plans dinners a day
+    at a time (#768 server, deployed, with a fix for strict tools carrying integer bounds that failed every `talk`
+    call; #769 phone, children sent as `c<n>` with age in months, the partner as Partner). M9: spine #770; account,
+    erase, export, App lock, About and Diagnostics in #775 (replacing #771 to #774), with Face ID's usage string,
+    erase stopping waiting sends and session saves, Firestore reopened after a terminate, widgets and the Watch
+    wiped. GitGuardian flagged a throwaway emulator test password in #771's history (gone from the code; dismissing
+    the alert or rewriting history is Jack's). Since then: #777 (coach aliases `you`/`partner`/`c<n>`, History by
+    talk answered on the phone), #778 (server reads planned meals as `kitchen.plans`, deployed). Open: Create
+    account's wording (call); device runs for everything since M4.
+0l. **M6, patterns** [local, in progress 2026-12-20]: spine #779 merged on `rebuild` (routes, stubs, owners file in
+    `tracker-tools/m6/owners.json`). Eight owners on `rebuild` (model, patterns, changes, week, callit, year, long,
+    records) and two on `master` (rules for `dateMarkers` and `calls`; `coachLong` with `look`, `letter`, `week`).
+    Order: merge the master rules and `coachLong`, merge `master` into `rebuild`, then one integration PR of the eight.
+    Built to the do-nothing side of the five patterns calls; `LinkModel.passedItsGates` stays false until Jack sees
+    the model on his journal.
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -190,9 +223,21 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-**Open, 2026-12-20:** `switch-install-1` on https://claude.ai/artifact/BcZLfNjxS7aBY6p4id42nS: should the new app
-replace the old one on his iPhone and Watch now (recommended), after a recorded simulator day, or after History and
-the meal plan. Until he answers, the rebuild stays on the Simulator (same app id as the live app).
+**Open, 2026-12-20 (page https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, fifteen calls, superseding the ten-call
+page https://claude.ai/artifact/496qk88AK9DGRhWatd2vRH, which had no answers; answers in its `answers` collection).**
+New on it, about patterns: `falls-rises-1` (shown untested now, recommended and default); `not-clear-1` (name the
+closest pair and the check it failed, recommended; default: no lines); `screen-calendar-1` (Screen Time compared from
+90 days, recommended; default: later); `made-up-people-1` (a Swift generator checked against the Dart one,
+recommended and default); `model-gate-1` (the rest of patterns ships without the model, recommended and default).
+Carried over: `switch-install-3` (new app on his iPhone and Watch now,
+recommended); `intake-import-1` (copy his intake answers into `appState` once, recommended); `second-phone-1`
+(current `master` Ad Hoc on the second person's iPhone, recommended); `ladder-chart-1` (the dietitian's chart,
+recommended; until then no step acts); `typed-dinner-1` (the coach fills a typed dinner's recipe, recommended);
+`ladder-offline-1` (lowering a step offline acts at once, recommended); `milk-form-1` (carry a dish's confirmed form
+into hand-picked dinners, recommended); `saved-in-picker-1` (saved foods join the picker after the old app retires,
+recommended); `delete-proof-1` (a throwaway account deleted once on his phone after install, recommended; default:
+test servers only); `create-words-1` (Create account says "Couldn't create that account. If you already have one,
+sign in.", recommended; default: keep the current line). Until he answers, the rebuild stays on the Simulator.
 
 **Answered on the switch page** (https://claude.ai/artifact/RSSdG2HyKtHaXEZtYCmzC9, 2026-12-19): `screen-store-1`,
 **in your journal** (a sealed `screenDays` record a day; rules in this PR; the Swift app moves its device file in);

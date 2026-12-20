@@ -60,7 +60,7 @@ const LOOK_UP = {
     required: ['part', 'range'],
     additionalProperties: false,
   },
-  strict: true,
+  // Not strict: strict tool schemas refuse minimum and maximum, and the API refused every talk call while it was.
 };
 
 const SHOW_LINK = {
@@ -222,22 +222,8 @@ const TALK_SYSTEM = [
   DATA_RULE,
 ].join('\n');
 
-const ASK_SYSTEM = [
-  'You answer questions about the person\'s own journal by writing read-only SQLite queries for their phone to run,',
-  'then a short answer and show_result for the rows. You see row counts and column names, never the cells: every',
-  'figure the person sees is a cell the phone draws, so write no number in your prose. If the journal cannot',
-  'answer, say so plainly in one sentence. If it needs a longer look than three rounds of queries, call escalate.',
-  'Open with the verdict, answering the question as asked, in a few words: "Yes, a bit.", "No, about the same.",',
-  '"Less, by about a third." At most one short sentence after it, and nothing else.',
-  'You learn the verdict from row counts: a verdict query returns one row only when its condition holds, e.g.',
-  'SELECT 1 FROM (...totals...) WHERE now > before * 1.1. For more or less than before, run three in one call:',
-  'more by over a tenth, more by over a third, less by over a tenth; none of them means about the same.',
-  'Compare like with like: a week, month or year so far against the same days of the one before, so never say',
-  'the span is not over.',
-  'Show any change over time or comparison of periods as a chart with a spec, which needs no query; e.g. this',
-  'month against the one before: {series: [{category: "Drinks"}], range: "this month", compare: "previous"}, or',
-  'one series per habit {habit: n}. A table only when the person asks for a list or the exact rows; a stat for one',
-  'figure. Never say where anything sits on the screen: no "above", "below", "here" or "the table".',
+// The on-device query database as the model may read it; ask and look share it.
+const JOURNAL_TABLES = [
   'Tables:',
   'habits(n, name, unit, unit_one, archived, category): n is the habit\'s number in the card.',
   'entries(id, habit, at, day, hour, weekday, week, month, year, amount, urge, note): habit is habits.n; at is',
@@ -256,6 +242,25 @@ const ASK_SYSTEM = [
   '(row_number, rank, lag, lead and the like); any other is refused.',
   'A refused query comes back with a code: no_such_table, no_such_column, function, syntax, area, too_slow,',
   'too_big or not_read_only. Correct it and run it again.',
+];
+
+const ASK_SYSTEM = [
+  'You answer questions about the person\'s own journal by writing read-only SQLite queries for their phone to run,',
+  'then a short answer and show_result for the rows. You see row counts and column names, never the cells: every',
+  'figure the person sees is a cell the phone draws, so write no number in your prose. If the journal cannot',
+  'answer, say so plainly in one sentence. If it needs a longer look than three rounds of queries, call escalate.',
+  'Open with the verdict, answering the question as asked, in a few words: "Yes, a bit.", "No, about the same.",',
+  '"Less, by about a third." At most one short sentence after it, and nothing else.',
+  'You learn the verdict from row counts: a verdict query returns one row only when its condition holds, e.g.',
+  'SELECT 1 FROM (...totals...) WHERE now > before * 1.1. For more or less than before, run three in one call:',
+  'more by over a tenth, more by over a third, less by over a tenth; none of them means about the same.',
+  'Compare like with like: a week, month or year so far against the same days of the one before, so never say',
+  'the span is not over.',
+  'Show any change over time or comparison of periods as a chart with a spec, which needs no query; e.g. this',
+  'month against the one before: {series: [{category: "Drinks"}], range: "this month", compare: "previous"}, or',
+  'one series per habit {habit: n}. A table only when the person asks for a list or the exact rows; a stat for one',
+  'figure. Never say where anything sits on the screen: no "above", "below", "here" or "the table".',
+  ...JOURNAL_TABLES,
   TERSE,
   DATA_RULE,
 ].join('\n');
@@ -371,6 +376,13 @@ const FOOD_SYSTEM = [
   'This turn is about food: meals, saved foods, the guide\'s aim and weight.',
   ACTION_RULE,
   'Log a meal they describe with log_meal, one per time they name. Show a meal or the day\'s aim with show_block.',
+  'Plan meals one day per turn. When they ask for a plan, show_block mealDays with every day they asked for (from',
+  'today, at most 7; this week\'s days still to come when they name none), then plan only the first of those days',
+  'with plan_meal, one call per slot they asked for (dinner when they name none), and end in one short sentence. The',
+  'phone shows each day as it lands and asks for the next itself, with a planDay turn naming the one day to plan:',
+  'plan only that day. Cook from parts.kitchen first, soonest use-by first; fit parts.aim; never give anyone a food',
+  'parts.household says they avoid or are allergic to, and a child only what their rules allow. A refused day: fix',
+  'it and propose that day again.',
 ].join('\n');
 
 const TRAIN_SYSTEM = [
@@ -439,4 +451,4 @@ const VARIANTS = {
 // The ability's consent areas, beyond whatever the parts carry.
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'] };
 
-module.exports = { HAIKU, OPUS, VARIANTS, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };
+module.exports = { DATA_RULE, JOURNAL_TABLES, HAIKU, OPUS, VARIANTS, ROUTER, SETTINGS, SONNET, SPECIALISTS, NEEDS_AREAS, TERSE, logSpec, settingValue };
