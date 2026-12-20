@@ -6,6 +6,11 @@ import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  override init() {
+    SwiftAppScene.discard()
+    super.init()
+  }
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -125,6 +130,26 @@ class SceneDelegate: FlutterSceneDelegate {
     {
       super.scene(scene, openURLContexts: others)
     }
+  }
+}
+
+// The Swift rebuild installs over this app with the same bundle id. Its
+// stored scene session names SwiftUI's scene delegate, which UIKit restores
+// at launch instead of asking for this app's configuration, so Flutter never
+// starts and the screen stays black. Stored sessions are read before
+// willFinishLaunching, so this runs from the app delegate's init. Without the
+// stored sessions UIKit asks Info.plist's configuration for the scene.
+enum SwiftAppScene {
+  static func discard() {
+    guard let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first,
+      let bundleID = Bundle.main.bundleIdentifier
+    else { return }
+    let saved = library.appendingPathComponent("Saved Application State/\(bundleID).savedState")
+    let known = saved.appendingPathComponent("KnownSceneSessions/data.data")
+    guard let data = try? Data(contentsOf: known),
+      data.range(of: Data("SwiftUI.AppSceneDelegate".utf8)) != nil
+    else { return }
+    try? FileManager.default.removeItem(at: saved)
   }
 }
 
