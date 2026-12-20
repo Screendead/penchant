@@ -41,10 +41,12 @@ enum SessionStartRefusal: Error, Equatable, Sendable {
         SessionRuntime.changed(current, by: op, journal: journal, watch: watch)
     }
 
-    func end(save: Bool) async {
-        guard let current = run, let journal else { return }
-        await SessionRuntime.ended(current, save: save, journal: journal, workouts: workouts, watch: watch)
+    /// True when the run's log was saved.
+    @discardableResult func end(save: Bool) async -> Bool {
+        guard let current = run, let journal else { return false }
+        let saved = await SessionRuntime.ended(current, save: save, journal: journal, workouts: workouts, watch: watch)
         run = nil
+        return saved
     }
 
     /// For renders and a resumed run.

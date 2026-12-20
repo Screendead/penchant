@@ -153,19 +153,11 @@ struct FoodMatcher {
         let pieces = text.lowercased()
             .replacingOccurrences(of: #"\b(and|with|plus)\b|&|\+"#, with: ",", options: .regularExpression)
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .flatMap(onSplit)
         var items: [MealItemInput] = []
         var unmatched: [String] = []
         for piece in pieces {
-            var words = piece.split(separator: " ").map(String.init)
-            var count = 1.0
-            if let first = words.first, let n = Self.counts[first] ?? Double(first.replacingOccurrences(of: ",", with: ".")) {
-                count = n
-                words.removeFirst()
-            }
-            if words.first == "of" { words.removeFirst() }
-            let name = words.joined(separator: " ")
-            let hits = known.filter { Self.same($0.name, name) }
-            guard hits.count == 1, let k = hits.first, count > 0, count <= 20 else {
+            guard let (count, k) = resolve(piece) else {
                 unmatched.append(piece)
                 continue
             }
@@ -180,6 +172,36 @@ struct FoodMatcher {
             }
         }
         return (items, unmatched)
+    }
+
+    /// "two eggs on toast" is two foods, but a known name with "on" in it ("beans on toast") stays one: each run of
+    /// words between the "on"s takes the longest stretch that names one known thing.
+    func onSplit(_ piece: String) -> [String] {
+        let parts = piece.split(separator: " ").split(separator: "on").map { $0.joined(separator: " ") }
+        guard parts.count > 1, resolve(piece) == nil else { return [piece] }
+        var out: [String] = []
+        var i = 0
+        while i < parts.count {
+            let end = (i..<parts.count).reversed().first { resolve(parts[i...$0].joined(separator: " on ")) != nil } ?? i
+            out.append(parts[i...end].joined(separator: " on "))
+            i = end + 1
+        }
+        return out
+    }
+
+    /// The count said and the one known thing the rest names; nil for none, or more than one.
+    func resolve(_ piece: String) -> (Double, Known)? {
+        var words = piece.split(separator: " ").map(String.init)
+        var count = 1.0
+        if let first = words.first, let n = Self.counts[first] ?? Double(first.replacingOccurrences(of: ",", with: ".")) {
+            count = n
+            words.removeFirst()
+        }
+        if words.first == "of" { words.removeFirst() }
+        let name = words.joined(separator: " ")
+        let hits = known.filter { Self.same($0.name, name) }
+        guard hits.count == 1, let k = hits.first, count > 0, count <= 20 else { return nil }
+        return (count, k)
     }
 
     /// Case, spaces and a plural "s" aside, the same name.

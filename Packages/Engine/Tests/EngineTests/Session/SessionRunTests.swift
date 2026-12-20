@@ -48,4 +48,43 @@ import Testing
         #expect(Bounds.hrStopPct(nil, hrMeds: true) == nil)
         #expect(Bounds.bpmOfPct(105, 186) == 195)
     }
+
+    func breathe() -> SessionPlan {
+        var b = Block(name: "Breathe and stretch")
+        b.seconds = 600
+        return SessionPlan(key: "w1-mob", kind: .walk, title: "Breathe and stretch", minutes: 10,
+                           groups: [BlockGroup(blocks: [b])])
+    }
+
+    @Test func aSessionSkippedAtOnceLeavesNoLog() {
+        var run = SessionRun(id: "a", ref: nil, plan: breathe(), startedAt: t0)
+        run.apply(.next, at: t0.addingTimeInterval(3))
+        // As the frozen run does, a session moved to its end is done; under a minute with no set, nothing is saved.
+        #expect(run.finished && run.outcome == .done && run.sets.isEmpty)
+        #expect(!run.worthSaving(at: t0.addingTimeInterval(30)))
+        #expect(run.log(outcome: run.outcome, at: t0.addingTimeInterval(30), zone: .gmt) == nil)
+
+        var ended = SessionRun(id: "b", ref: nil, plan: breathe(), startedAt: t0)
+        ended.apply(.end, at: t0.addingTimeInterval(20))
+        #expect(ended.log(outcome: ended.outcome, at: t0.addingTimeInterval(20), zone: .gmt) == nil)
+
+        var longer = SessionRun(id: "c", ref: nil, plan: breathe(), startedAt: t0)
+        longer.apply(.next, at: t0.addingTimeInterval(90))
+        #expect(longer.log(outcome: longer.outcome, at: t0.addingTimeInterval(90), zone: .gmt)?.outcome == .done)
+    }
+
+    @Test func aFinishedSessionKeepsItsNameAndMinutes() throws {
+        var run = SessionRun(id: "a", ref: nil, plan: breathe(), startedAt: t0)
+        run.tick(t0.addingTimeInterval(603))
+        #expect(run.phase == .over)
+        run.apply(.next, at: t0.addingTimeInterval(615))
+        // Saved half an hour after the finish: the minutes are the session's, not the wait's.
+        let log = try #require(run.log(outcome: run.outcome, at: t0.addingTimeInterval(2400), zone: .gmt))
+        #expect(log.served?.spec.title == "Breathe and stretch")
+        #expect(log.served?.minutes == 10)
+        #expect(countedMinutes(log) == 10)
+        let stored = try #require(SessionLog.read(id: log.id, log.json))
+        #expect(stored.served?.spec.title == "Breathe and stretch")
+        #expect(countedMinutes(stored) == 10)
+    }
 }

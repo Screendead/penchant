@@ -29,8 +29,10 @@ struct PlayerScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .confirmationDialog("End the session?", isPresented: $ending, titleVisibility: .visible) {
-                Button("Save it") { finish(save: true) }
+                if run.worthSaving(at: journal.clock()) { Button("Save it") { finish(save: true) } }
                 Button("Discard it", role: .destructive) { finish(save: false) }
+            } message: {
+                if !run.worthSaving(at: journal.clock()) { Text("Nothing is done yet, so there is nothing to save.") }
             }
         } else {
             FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
@@ -56,7 +58,8 @@ struct PlayerScreen: View {
 
     @ViewBuilder private func step(_ run: SessionRun, now: Date) -> some View {
         if run.finished {
-            Text("Done").type(TypeScale.displayXL)
+            Text(run.worthSaving(at: now) ? "Done" : "Too short to save").type(TypeScale.displayXL)
+                .fixedSize(horizontal: false, vertical: true)
         } else if let cue = run.cue(at: now) {
             VStack(alignment: .leading, spacing: Space.s) {
                 if let label = cue.label { Text(label).type(TypeScale.label, .muted) }
@@ -88,7 +91,9 @@ struct PlayerScreen: View {
     }
 
     @ViewBuilder private func controls(_ run: SessionRun) -> some View {
-        if run.finished {
+        if run.finished && !run.worthSaving(at: journal.clock()) {
+            PrimaryButton("Close") { finish(save: false) }
+        } else if run.finished {
             PrimaryButton("Save") { finish(save: true) }
             Button("Discard", role: .destructive) { finish(save: false) }.frame(maxWidth: .infinity)
         } else {
@@ -115,8 +120,8 @@ struct PlayerScreen: View {
     private func finish(save: Bool) {
         let id = host.run?.id
         Task {
-            await host.end(save: save)
-            if save, let id { navigator.start(.sessionFeedback(logID: id)) } else { navigator.endFlow() }
+            let saved = await host.end(save: save)
+            if saved, let id { navigator.start(.sessionFeedback(logID: id)) } else { navigator.endFlow() }
         }
     }
 
