@@ -480,7 +480,11 @@ public struct PlanUndo: Equatable, Sendable {
     }
 
     func stillAsLeft(in journal: Journal) async throws -> Bool {
-        try await PlanRules.state(in: journal).planPrint(weeks: Set(weeks.keys), refs: Set(ledger)) == print
+        stillAsLeft(try await PlanRules.state(in: journal))
+    }
+
+    func stillAsLeft(_ state: CoachState) -> Bool {
+        state.planPrint(weeks: Set(weeks.keys), refs: Set(ledger)) == print
     }
 
     func restore(in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws {
@@ -495,6 +499,40 @@ public struct PlanUndo: Equatable, Sendable {
             if blockChanged { s.block = block }
             s.retestResults.removeAll { retests.contains($0.retest) }
         }
+    }
+}
+
+extension PlanUndo {
+    /// The weeks, moves and block ride in a coach state, so they keep the stored JSON's own shape.
+    var json: JSONObject {
+        var carrier = CoachState()
+        carrier.weeks = weeks.values.compactMap { $0 }.sorted { $0.weekStart < $1.weekStart }
+        carrier.moves = moves
+        carrier.block = block
+        return JSONObject([
+            "state": .object(carrier.json), "weekStarts": .array(weeks.keys.sorted().map(JSONValue.string)),
+            "ledger": .array(ledger.map(JSONValue.string)), "blockChanged": .bool(blockChanged),
+            "retests": .array(retests.map(JSONValue.string)), "print": .string(print),
+        ])
+    }
+
+    init?(json o: JSONObject) {
+        guard let state = o["state"], let starts = o["weekStarts"]?.array, let ledger = o["ledger"]?.array,
+            let blockChanged = o["blockChanged"]?.bool, let retests = o["retests"]?.array,
+            let print = o["print"]?.string
+        else { return nil }
+        let carrier = CoachState.read(state)
+        var weeks: [String: CoachState.AuthoredWeek?] = [:]
+        for start in starts.compactMap(\.string) {
+            weeks[start] = .some(carrier.weeks.first { $0.weekStart == start })
+        }
+        self.weeks = weeks
+        moves = carrier.moves
+        self.ledger = ledger.compactMap(\.string)
+        block = carrier.block
+        self.blockChanged = blockChanged
+        self.retests = retests.compactMap(\.string)
+        self.print = print
     }
 }
 
@@ -970,8 +1008,9 @@ public enum SessionDoToday: Action {
 
 // MARK: - session.add
 
-/// `session.add`: one quick session (a walk, a run, a stretch) on a day, with or without a training plan. It is
-/// kept in the coach's week holding that day, and never takes the plan over.
+/// `session.add`: one session on a day, with or without a training plan: a quick session (a walk, a run, a
+/// stretch) for some minutes, or one strength exercise the kit allows at the programme's dose. It is kept in the
+/// coach's week holding that day, and never takes the plan over.
 public enum SessionAdd: Action {
     /// The quick sessions: menu id, title and kind.
     public static let activities: [(id: String, title: String, kind: SessionKind)] = [
@@ -982,10 +1021,11 @@ public enum SessionAdd: Action {
 
     public struct Input: Codable, Sendable, Equatable {
         public var day: String
-        /// One of `activities`' ids.
+        /// One of `activities`' ids, or a strength menu id.
         public var activity: String
-        public var minutes: Int64
-        public init(day: String, activity: String, minutes: Int64) {
+        /// A quick session's length; a strength exercise's comes from its sets.
+        public var minutes: Int64?
+        public init(day: String, activity: String, minutes: Int64? = nil) {
             self.day = day
             self.activity = activity
             self.minutes = minutes
@@ -997,26 +1037,37 @@ public enum SessionAdd: Action {
     public static let entryPoints: [EntryPoint] = [.route("training.plan"), .coach]
     public static let schema = Schema.object(
         properties: [
-            ("day", PlanRules.day), ("activity", .string(values: activities.map(\.id), refusal: .offMenu)),
+            ("day", PlanRules.day),
+            ("activity", .string(minUTF16: 1, maxUTF16: 40, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", refusal: .offMenu)),
             ("minutes", .integer(minimum: 5, maximum: 240, refusal: .dose)),
-        ], required: ["day", "activity", "minutes"])
+        ], required: ["day", "activity"])
     public static let codes: [RefusalCode] = [
         .shape, .day, .past, .tooFar, .perDay, .offMenu, .dose, .locked, .long, .amount,
     ]
+
+    static func spec(_ i: Input, ctx: ActionContext) throws(PlanRefusal) -> SessionSpec {
+        if let a = activities.first(where: { $0.id == i.activity }) {
+            guard let minutes = i.minutes, (5...240).contains(minutes) else { throw PlanRefusal(code: .dose) }
+            return SessionSpec(
+                kind: a.kind, title: a.title,
+                groups: [GroupSpec(steps: [StepSpec(variant: a.id, name: a.title, seconds: Int(minutes) * 60)])])
+        }
+        guard let step = ctx.strengthStep?(i.activity) else { throw PlanRefusal(code: .offMenu) }
+        let spec = SessionSpec(kind: .strength, title: step.name ?? "Strength", groups: [GroupSpec(steps: [step])])
+        if let code = PlanRules.check(spec, ctx: ctx) { throw PlanRefusal(code: code) }
+        return spec
+    }
 
     static func change(_ i: Input, _ s: inout CoachState, ctx: ActionContext) throws(PlanRefusal) -> String {
         guard let day = DayKey(parsing: i.day) else { throw PlanRefusal(code: .day) }
         if PlanRules.past(day, ctx: ctx) { throw PlanRefusal(code: .past) }
         if PlanRules.tooFar(day, ctx: ctx) { throw PlanRefusal(code: .tooFar) }
-        guard let a = activities.first(where: { $0.id == i.activity }) else { throw PlanRefusal(code: .offMenu) }
-        if !(5...240).contains(i.minutes) { throw PlanRefusal(code: .dose) }
-        let spec = SessionSpec(
-            kind: a.kind, title: a.title,
-            groups: [GroupSpec(steps: [StepSpec(variant: a.id, name: a.title, seconds: Int(i.minutes) * 60)])])
+        let spec = try spec(i, ctx: ctx)
         PlanRules.materialise(&s, day, ctx: ctx)
         let ref = SessionRef(day: day.text, ordinal: PlanRules.highestOrdinal(s, day) + 1)
-        try PlanRules.place(&s, PlanRules.snapshot(spec, key: PlanRules.key(ref), ctx: ctx), on: day, ctx: ctx)
-        return "\(a.title), \(i.minutes) min, \(PlanRules.when(day, ctx: ctx))."
+        let snapshot = PlanRules.snapshot(spec, key: PlanRules.key(ref), ctx: ctx)
+        try PlanRules.place(&s, snapshot, on: day, ctx: ctx)
+        return "\(spec.title), \(snapshot.minutes) min, \(PlanRules.when(day, ctx: ctx))."
     }
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
@@ -1038,7 +1089,7 @@ public enum SessionAdd: Action {
 
     public static func words(_ code: RefusalCode) -> String? {
         switch code {
-        case .offMenu: "That isn't a session Penchant can add."
+        case .offMenu: "That isn't a session Penchant can add with your kit."
         case .dose: "Pick 5 to 240 minutes."
         default: PlanRules.words(code)
         }

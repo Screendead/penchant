@@ -35,23 +35,120 @@ public struct UndoToken: Equatable, Sendable {
     let steps: [UndoStep]
     /// Each touched record as the action left it; nil where the action deleted it.
     let expect: [RecordRef: String?]
+    /// When the change was made.
+    public let made: Date
+
+    init(
+        id: String, action: ActionID, expires: Date, summary: String, steps: [UndoStep],
+        expect: [RecordRef: String?], made: Date
+    ) {
+        self.id = id
+        self.action = action
+        self.expires = expires
+        self.summary = summary
+        self.steps = steps
+        self.expect = expect
+        self.made = made
+    }
 
     public static func == (a: UndoToken, b: UndoToken) -> Bool {
         a.id == b.id && a.action == b.action && a.expires == b.expires && a.steps == b.steps && a.expect == b.expect
     }
 }
 
-/// The tokens this device holds. Sealed, durable tokens on `coachThread` messages arrive with the conversation
-/// (M3); until then a token lasts as long as the app runs.
+/// The tokens this device holds. Plan tokens (each undoes only coach-state plan parts, until midnight) are also
+/// saved through `save`, so "Changed today" outlives a restart; the rest last as long as the app runs, until the
+/// sealed tokens on `coachThread` messages arrive with the conversation (M3).
 public final class UndoShelf: @unchecked Sendable {
     private let lock = NSLock()
     private var tokens: [String: UndoToken] = [:]
+    private var save: (@Sendable (Data) -> Void)?
 
     public init() {}
 
-    func put(_ t: UndoToken) { lock.withLock { tokens[t.id] = t } }
-    func take(_ id: String) -> UndoToken? { lock.withLock { tokens.removeValue(forKey: id) } }
+    func put(_ t: UndoToken) {
+        lock.withLock { tokens[t.id] = t }
+        if t.isPlan { saved() }
+    }
+
+    func take(_ id: String) -> UndoToken? {
+        let t = lock.withLock { tokens.removeValue(forKey: id) }
+        if t?.isPlan == true { saved() }
+        return t
+    }
+
     public func token(_ id: String) -> UndoToken? { lock.withLock { tokens[id] } }
+
+    /// The plan tokens still open at `now`, newest first.
+    public func planTokens(now: Date = Date()) -> [UndoToken] {
+        lock.withLock { tokens.values.filter { $0.isPlan && $0.expires > now } }
+            .sorted { ($0.expires, $0.made) > ($1.expires, $1.made) }
+    }
+
+    /// Takes back the plan tokens `saved` holds that are still open at `now`, then saves through `save` from here
+    /// on: after every plan token put or taken, all of them as bytes (an expired one is dropped at the next load).
+    public func keepPlanTokens(_ saved: Data?, now: Date = Date(), save: @escaping @Sendable (Data) -> Void) {
+        let read = saved.flatMap { try? JSON.decode($0) }?.array?.compactMap { $0.object.flatMap(UndoToken.init(json:)) }
+        lock.withLock {
+            for t in read ?? [] where t.expires > now && tokens[t.id] == nil { tokens[t.id] = t }
+            self.save = save
+        }
+        self.saved()
+    }
+
+    private func saved() {
+        let (save, plan) = lock.withLock { (save, tokens.values.filter(\.isPlan)) }
+        save?(JSON.encode(.array(plan.sorted { $0.made < $1.made }.map { .object($0.json) })))
+    }
+}
+
+extension UndoToken {
+    /// Every step restores coach-state plan parts.
+    var isPlan: Bool {
+        !steps.isEmpty && steps.allSatisfy { if case .restorePlan = $0 { true } else { false } }
+    }
+
+    /// Whether Undo would still take this plan change back from `state`: no later change touched its parts.
+    public func stillAsLeft(_ state: CoachState) -> Bool {
+        steps.allSatisfy { if case .restorePlan(let u) = $0 { u.stillAsLeft(state) } else { true } }
+    }
+
+    var json: JSONObject {
+        JSONObject([
+            "id": .string(id), "action": .string(action.rawValue), "expires": .int(PlanRules.ms(expires)),
+            "made": .int(PlanRules.ms(made)), "summary": .string(summary),
+            "expect": .array(
+                expect.sorted { ($0.key.collection.rawValue, $0.key.id) < ($1.key.collection.rawValue, $1.key.id) }
+                    .map { ref, print in
+                        .object(
+                            JSONObject([
+                                "collection": .string(ref.collection.rawValue), "id": .string(ref.id),
+                                "print": print.map(JSONValue.string) ?? .null,
+                            ]))
+                    }),
+            "plan": .array(steps.compactMap { if case .restorePlan(let u) = $0 { .object(u.json) } else { nil } }),
+        ])
+    }
+
+    init?(json o: JSONObject) {
+        guard let id = o["id"]?.string, let action = o["action"]?.string, let expires = o["expires"]?.int,
+            let made = o["made"]?.int, let summary = o["summary"]?.string, let expectRows = o["expect"]?.array,
+            let plan = o["plan"]?.array
+        else { return nil }
+        var expect: [RecordRef: String?] = [:]
+        for row in expectRows {
+            guard let r = row.object, let c = r["collection"]?.string.flatMap(StoreCollection.init(rawValue:)),
+                let rid = r["id"]?.string
+            else { return nil }
+            expect.updateValue(r["print"]?.string, forKey: RecordRef(c, rid))
+        }
+        let undos = plan.compactMap { $0.object.flatMap(PlanUndo.init(json:)) }
+        guard !undos.isEmpty, undos.count == plan.count else { return nil }
+        self.init(
+            id: id, action: ActionID(action), expires: Date(timeIntervalSince1970: Double(expires) / 1000),
+            summary: summary, steps: undos.map(UndoStep.restorePlan), expect: expect,
+            made: Date(timeIntervalSince1970: Double(made) / 1000))
+    }
 }
 
 /// `undo {token}`: itself an action, so the coach and every screen take a change back the same way.

@@ -80,7 +80,7 @@ public actor ActionRunner {
             let t = UndoToken(
                 id: ctx.newID(), action: A.id,
                 expires: min(ctx.now.addingTimeInterval(window), change.undoUntil ?? .distantFuture), summary: summary,
-                steps: steps, expect: expect)
+                steps: steps, expect: expect, made: ctx.now)
             shelf.put(t)
             token = t
         }

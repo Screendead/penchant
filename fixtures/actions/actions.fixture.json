@@ -1778,8 +1778,18 @@
         "activity": "yoga",
         "minutes": 30
       },
-      "stateless": "off_menu",
+      "stateless": null,
       "expect": "off_menu"
+    },
+    {
+      "name": "add a walk with no length",
+      "tool": "session.add",
+      "input": {
+        "day": "2026-12-19",
+        "activity": "walk"
+      },
+      "stateless": null,
+      "expect": "dose"
     },
     {
       "name": "add a walk yesterday",

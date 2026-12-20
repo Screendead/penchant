@@ -873,6 +873,31 @@ private func blockMoves(_ moves: [(String, Int)]) -> [BlockMove] {
     moves.map { BlockMove(variant: $0.0, seconds: $0.1) }
 }
 
+/// The strength exercises `kit` allows, one step each (the first variant the kit can do, as the programme serves
+/// it), dosed as `week` doses strength: a week without strength takes the next week that has it.
+public func strengthMenu(week: Int, kit: Set<Equipment>) -> [StepSpec] {
+    var seen = Set<String>()
+    var out: [StepSpec] = []
+    for (_, list) in exercises {
+        for e in list where seen.insert(e.variants[0].id).inserted {
+            if let v = e.variants.first(where: { $0.needs.isSubset(of: kit) }), let step = strengthStep(v.id, week: week, kit: kit) {
+                out.append(step)
+            }
+        }
+    }
+    return out
+}
+
+/// The strength variant `id` as one step, dosed as `week` doses strength; nil when it is not a table variant or
+/// `kit` cannot do it.
+public func strengthStep(_ id: String, week: Int, kit: Set<Equipment>) -> StepSpec? {
+    guard let (v, e) = tableVariant(id), v.needs.isSubset(of: kit) else { return nil }
+    var w = max(week, 1)
+    while weekSpec(w).strength == nil { w += 1 }
+    let dose = weekSpec(w).strength!
+    return stepOf(strengthBlock(e, v, dose, Target(.rir, Double(dose.rirLow), Double(dose.rirHigh))))
+}
+
 /// A table variant and its exercise by menu id, for a coach's step that names one.
 func tableVariant(_ id: String) -> (Variant, Exercise)? {
     for (_, list) in exercises {

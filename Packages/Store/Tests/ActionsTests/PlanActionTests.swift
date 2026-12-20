@@ -194,3 +194,52 @@ private func state(_ j: FoodJournal) async throws -> CoachState { try #require(t
     #expect(s.runsPlan, "the other device's write is kept")
     #expect(s.weeks[0].sessions.map { "\($0.ref)" } == ["2026-12-19/1", "2026-12-19/2"])
 }
+
+private final class Saved: @unchecked Sendable {
+    let lock = NSLock()
+    var bytes: Data?
+    func put(_ d: Data) { lock.withLock { bytes = d } }
+}
+
+@Test func todaysPlanUndoOutlivesTheRunnerAndEndsAtMidnight() async throws {
+    let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
+    let saved = Saved()
+    let first = ActionRunner(journal: j, sealer: World.sealer)
+    first.shelf.keepPlanTokens(nil, now: World.now) { saved.put($0) }
+    let moved = try await first.run(SessionMove.self, .init(session: "2026-12-19/1", to: "2026-12-20"), ctx: ctx())
+    _ = try await first.run(FoodSave.self, .init(name: "Oats", figures: FoodFigures(unit: "g", basis: 100, nutrients: [:])),
+        ctx: ctx(), confirmed: true)
+
+    let late = ActionRunner(journal: j, sealer: World.sealer)
+    late.shelf.keepPlanTokens(saved.bytes, now: try #require(Schema.date("2026-12-19T00:00:01Z"))) { _ in }
+    #expect(late.shelf.planTokens(now: World.now).isEmpty, "gone after midnight")
+
+    let next = ActionRunner(journal: j, sealer: World.sealer)
+    next.shelf.keepPlanTokens(saved.bytes, now: World.now) { saved.put($0) }
+    let held = try #require(next.shelf.planTokens(now: World.now).first)
+    #expect(next.shelf.planTokens(now: World.now).count == 1, "only plan changes are kept")
+    #expect(held == moved.undo)
+    #expect(held.stillAsLeft(try await state(j)))
+    #expect(try await next.undo(held, ctx: ctx()).outcome == .applied)
+    let back = try await state(j)
+    #expect(back.weeks.isEmpty && back.moves.isEmpty)
+    let after = ActionRunner(journal: j, sealer: World.sealer)
+    after.shelf.keepPlanTokens(saved.bytes, now: World.now) { _ in }
+    #expect(after.shelf.planTokens(now: World.now).isEmpty, "an undone change leaves the list")
+}
+
+@Test func aStrengthExerciseIsAddedAtTheProgrammesDose() async throws {
+    let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
+    var c = ctx()
+    c.strengthStep = { id in
+        id == "push-up" ? StepSpec(variant: "push-up", name: "Push-up", sets: 2, reps: "8–15", restSec: 120) : nil
+    }
+    let (r, _) = try await run(SessionAdd.self, .init(day: "2026-12-21", activity: "push-up"), j, c)
+    #expect(r.outcome == .applied)
+    #expect(r.words == "Added: Push-up, 5 min, Monday.")
+    let added = try #require(try await state(j).weeks.flatMap(\.sessions).first { $0.snapshot.spec.title == "Push-up" })
+    #expect(added.snapshot.spec.kind == .strength)
+    #expect(added.snapshot.spec.steps.map(\.sets) == [2])
+    let (off, _) = try await run(SessionAdd.self, .init(day: "2026-12-21", activity: "goblet-squat"), j, c)
+    #expect(off.outcome == .refused([.offMenu]), "the kit can't do it")
+}
