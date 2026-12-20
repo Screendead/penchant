@@ -92,7 +92,7 @@ public final class CSVFileWriter {
     public static func row(_ cells: [String]) -> String {
         cells.map { cell in
             let c = cell
-            guard c.contains(where: { ",\"\r\n".contains($0) }) else { return c }
+            guard c.unicodeScalars.contains(where: { $0 == "," || $0 == "\"" || $0 == "\r" || $0 == "\n" }) else { return c }
             return "\"" + c.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }.joined(separator: ",") + "\r\n"
     }

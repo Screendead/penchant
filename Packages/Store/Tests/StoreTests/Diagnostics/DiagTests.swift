@@ -34,7 +34,8 @@ import Testing
         #expect(rings.recent(200, area: .writes).count == 200)
         #expect(rings.recent(200, area: .writes).first?.values["n"] == .int(DiagRings.eventCap + 4))
         rings.prune(now: start.addingTimeInterval(DiagRings.keptFor + 1000))
-        #expect(rings.events.count == DiagRings.eventCap + 5 - 1001)
+        #expect(rings.events.count == DiagRings.eventCap + 5 - 1000)
+        #expect(rings.events.first?.values["n"] == .int(1000))
     }
 
     @Test func aStateBundleCarriesNoFullSection() {

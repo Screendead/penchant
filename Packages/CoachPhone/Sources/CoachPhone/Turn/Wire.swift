@@ -104,7 +104,7 @@ public enum CoachCaps {
     ]
     public static var all: [String] {
         [family] + (blocks + switchBlocks).map { "block." + $0 }
-            + (routes + switchRoutes + historyRoutes + mealPlanRoutes).map { "route." + $0 }
+            + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes).map { "route." + $0 }
     }
 }
 

@@ -47,6 +47,7 @@ struct TrendsScreen: View {
                                 navigator.start(.report(habitID: selection?.subject.kind == .habit ? selection?.subject.id : nil))
                             }
                         }
+                        LinkRow("Export my data") { navigator.start(.export) }
                     }
                     .padding(.top, Space.xxl)
                 }

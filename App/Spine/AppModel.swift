@@ -33,6 +33,9 @@ enum TrackArea: String, CaseIterable, Sendable {
         case secondAccount
         case firstRun
         case ready
+        /// Delete account is running, or began on an earlier launch and has not finished. Nothing else is shown,
+        /// so a half-erased journal never opens.
+        case erasing
     }
 
     private(set) var phase: Phase = .starting
@@ -50,6 +53,8 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private var midnights: Task<Void, Never>?
     let navigator = Navigator()
     let services: Services
+    /// Above the root from the first frame.
+    let appLock: AppLockModel
 
     @ObservationIgnored private let backend: any Backend
     @ObservationIgnored private let clock: @Sendable () -> Date
@@ -57,6 +62,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var source: (any JournalSource)?
     @ObservationIgnored private var record: KeyRecord?
+    @ObservationIgnored private var eraseCode: String?
     @ObservationIgnored private var peopleTask: Task<Void, Never>?
     @ObservationIgnored private var keyTask: Task<Void, Never>?
 
@@ -66,6 +72,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     ) {
         self.backend = backend
         self.services = services
+        appLock = AppLockModel(store: services.appLockStore, auth: services.deviceOwner, clock: clock)
         self.clock = clock
         self.timeZone = timeZone
         self.defaults = defaults
@@ -92,6 +99,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     func start() {
         guard peopleTask == nil else { return }
+        services.diagnostics.start()
         peopleTask = Task { [weak self, backend] in
             for await person in backend.people() { self?.changed(to: person) }
         }
@@ -118,6 +126,35 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// Signs out. `.unsynced` means changes would be lost: ask, then call again with `discardUnsynced`.
     func signOut(discardUnsynced: Bool = false) async -> SignOutFailure? {
         await backend.signOut(source, discardUnsynced: discardUnsynced)
+    }
+
+    // MARK: The account
+
+    /// The account page's calls; nil in a build that cannot change the account.
+    var account: (any AccountBackend)? { backend.account }
+
+    /// Export my data for the open journal; nil where it cannot be made.
+    var exports: (any ExportSource)? { source?.exports }
+
+    /// Identity is proved and the person confirmed: from here the window shows only the erase. `appleCode` is held
+    /// in memory for the one run that uses it.
+    func beginErase(appleCode: String?) {
+        eraseCode = appleCode
+        navigator.home()
+        phase = .erasing
+    }
+
+    /// Runs or resumes the erase. When it finishes the account is gone and the session ends by itself.
+    func runErase() -> AsyncStream<EraseEvent> {
+        guard let person, let account = backend.account else { return AsyncStream { $0.finish() } }
+        defer { eraseCode = nil }
+        return account.erase(source, uid: person.uid, appleCode: eraseCode)
+    }
+
+    /// The erase stopped before anything was removed: back to the journal.
+    func abandonErase() {
+        guard phase == .erasing, journal != nil, backend.account?.pendingErase() == nil else { return }
+        phase = .ready
     }
 
     // MARK: The journal key
@@ -252,6 +289,15 @@ enum TrackArea: String, CaseIterable, Sendable {
         navigator.home()
         guard let next else {
             phase = .signedOut
+            // Sign-out and deletion both forget the event log.
+            let diagnostics = services.diagnostics
+            Task { await diagnostics.forget() }
+            if let account = backend.account, account.pendingErase() != nil { Task { await account.finishWipe() } }
+            return
+        }
+        // Before the key is asked for: an erase that began must finish, and its journal must not open.
+        if backend.account?.pendingErase()?.uid == next.uid {
+            phase = .erasing
             return
         }
         phase = .waitingForKey

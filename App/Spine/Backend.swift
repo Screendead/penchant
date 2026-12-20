@@ -124,6 +124,8 @@ protocol JournalSource: AccountSource {
     func foodShelves() -> AsyncStream<FoodShelvesView>?
     /// Start, pair, join and leave. Nil where households cannot be changed.
     var householdDoor: (any HouseholdDoor)? { get }
+    /// Export my data. Nil where the server's copy cannot be read.
+    var exports: (any ExportSource)? { get }
 }
 
 extension JournalSource {
@@ -135,6 +137,7 @@ extension JournalSource {
     func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool { false }
     func foodShelves() -> AsyncStream<FoodShelvesView>? { nil }
     var householdDoor: (any HouseholdDoor)? { nil }
+    var exports: (any ExportSource)? { nil }
 }
 
 /// Sign-in, keys and the store behind `AppModel`. `App/Live` holds the Firebase one, `App/Preview` the in-memory one;
@@ -154,6 +157,12 @@ protocol Backend: Sendable {
     func sendVerificationEmail() async -> Bool
     /// The signed-in person as the server has them now; nil when it could not be asked.
     func reloadPerson() async -> Person?
+    /// The account page and delete account. Nil where the account cannot be changed.
+    var account: (any AccountBackend)? { get }
+}
+
+extension Backend {
+    var account: (any AccountBackend)? { nil }
 }
 
 func mapped<T: Sendable, U: Sendable>(_ stream: AsyncStream<T>, _ transform: @escaping @Sendable (T) -> U?) -> AsyncStream<U> {

@@ -84,6 +84,12 @@ enum Route: Hashable {
     case householdShare
     case children
     case child(id: String)
+    /// Settings › You › App lock: the switch and what it does not cover.
+    case settingsAppLock
+    /// Settings › About › Licences.
+    case settingsLicences
+    /// Settings › About › Diagnostics: what happened recently, Send a debug bundle.
+    case settingsDiagnostics
 }
 
 /// What a label read is for: where its values go when the flow ends.
@@ -178,6 +184,13 @@ enum FlowRoute: Hashable, Identifiable {
     case childEdit(id: String?, at: ChildEditFlow.Step = .name)
     /// Raising a child's milk-ladder step: the child, the step, what it newly allows, who advised it, Confirm.
     case ladderStep(childID: String)
+    /// Export my data: progress in words, the share sheet, what it answered.
+    case export
+    /// Delete account: Export first, prove it is you, confirm. The erase itself is `AppModel.Phase.erasing`.
+    case deleteAccount
+    case changeEmail
+    /// Send a debug bundle: State only, or Full behind its warning; then the share sheet.
+    case debugBundle
 
     var id: Self { self }
 }
