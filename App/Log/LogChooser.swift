@@ -38,6 +38,7 @@ struct LogChooser: View {
                         if overflow { rows(Array(all.dropFirst(habitSlots))) }
                         // Each row's flow belongs to its own owner; the chooser only routes.
                         ChoiceRow("A meal") { navigator.start(.meal(day: day)) }
+                        ChoiceRow("A shop") { navigator.start(.shop(id: nil)) }
                         ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }
                         ChoiceRow("A note") { navigator.start(.dayNote(day: day)) }
                         ChoiceRow("A workout") { navigator.start(.workout) }
