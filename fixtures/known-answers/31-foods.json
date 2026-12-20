@@ -10429,30 +10429,26 @@
               "Lose fat",
               "Get stronger"
             ]
-          },
-          "body.weight": {
-            "at": 1763629200000,
-            "number": 72.4
           }
         },
         "coachQuestions": [],
         "nextCoachQuestion": 1
       },
-      "profileKg": null,
+      "profileKg": 72.4,
       "birthYear": 1990,
       "strengthDay": false,
       "goal": "loseSlowly",
-      "proteinLowG": 104,
-      "proteinAimLowG": 120,
-      "proteinAimHighG": 140,
-      "fatLowG": 33,
-      "fatHighG": 98,
+      "proteinLowG": 116,
+      "proteinAimLowG": 135,
+      "proteinAimHighG": 155,
+      "fatLowG": 36,
+      "fatHighG": 109,
       "caveat": null,
       "items": [
         {
           "topic": "protein",
-          "what": "Protein: at least 104 g a day, aiming for 120–140 g.",
-          "why": "1.85–2.15 g per kg for building and keeping muscle × 65 kg (a stand-in until you add your weight). Anywhere in the range is fine.",
+          "what": "Protein: at least 116 g a day, aiming for 135–155 g.",
+          "why": "1.85–2.15 g per kg for building and keeping muscle × your 72.4 kg. Anywhere in the range is fine.",
           "does": "With your lifting, it lets muscle grow and recover; in a deficit it keeps the muscle you have while the fat goes.",
           "wont": "It won’t make you bigger: muscle grows only with lifting plus eating more than you burn. At your intake, lifting makes you stronger and firmer, not bulkier.",
           "evidence": "Good: in a meta-analysis of 49 trials gains levelled off around 1.6 g per kg, though where exactly is uncertain.",
@@ -10478,7 +10474,7 @@
         },
         {
           "topic": "energy",
-          "what": "Eat a little less than you burn: a small deficit keeps your strength. Keep fat at 33 g or more.",
+          "what": "Eat a little less than you burn: a small deficit keeps your strength. Keep fat at 36 g or more.",
           "why": "You want to lose fat and get stronger at once.",
           "does": null,
           "wont": null,
@@ -10496,20 +10492,11 @@
         },
         {
           "topic": "weight",
-          "what": "Weigh yourself weekly under the same conditions: aim to lose 0.33–0.46 kg a week.",
-          "why": "0.5–0.7 % of 65 kg (a stand-in until you add your weight) a week, slow enough to keep strength.",
+          "what": "Weigh yourself weekly under the same conditions: aim to lose 0.36–0.51 kg a week.",
+          "why": "0.5–0.7 % of your 72.4 kg a week, slow enough to keep strength.",
           "does": null,
           "wont": null,
           "evidence": "A trial in lifting athletes.",
-          "taken": null
-        },
-        {
-          "topic": "weightAsk",
-          "what": "Add your weight under About you in Train’s settings to fit these numbers to you.",
-          "why": "Until then the numbers use 65 kg.",
-          "does": null,
-          "wont": null,
-          "evidence": null,
           "taken": null
         }
       ]

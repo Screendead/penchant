@@ -13330,6 +13330,7 @@
         {
           "op": "loosen",
           "atMs": 91000,
+          "of": 0,
           "breach": null,
           "count": 1
         },
@@ -13934,6 +13935,7 @@
         {
           "op": "loosen",
           "atMs": 161000,
+          "of": 2,
           "breach": null,
           "count": 3
         },
@@ -13956,6 +13958,7 @@
         {
           "op": "retract",
           "atMs": 211000,
+          "of": 0,
           "breach": null,
           "count": 2
         },

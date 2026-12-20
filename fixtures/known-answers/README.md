@@ -116,7 +116,7 @@ Made by `test/known_answers_session_test.dart` from `lib/train/bounds.dart`, `bo
 - A `watch` case is a script: each event has `op` (`enter`, `began`, `pause`, `resume`, `rangeMoved`, `reading`,
   `setDone`, `setDoneAt`, `loosen`, `retract`, `watchStop`) and `atMs`, milliseconds from the start, with the
   breach it made (`outsideMs` is how long the heart rate had stayed outside) and the count after it. `loosen` and
-  `retract` name a breach by its index among those the script made. `boundsAtEnd` is the step's bounds as judged
+  `retract` name a breach in `of`, by its index among those the script made. `boundsAtEnd` is the step's bounds as judged
   at the end, widened by each carry on.
 - `recovery-over-its-high-end` is today's answer, a breach. The rebuild changes it on purpose: over a recovery
   step's high end holds the rest on instead (`watch-and-system.md`, "Live heart-rate bounds").
@@ -126,7 +126,9 @@ Made by `test/known_answers_session_test.dart` from `lib/train/bounds.dart`, `bo
   each food's bytes as `jsonEncode` writes them.
 - A `guide` case records the intake as `IntakeState.toJson`, the profile's weight and birth year, and the whole
   guide. Every answer was given at 09:00 on 2025-11-20 and the guide is made at noon on 2026-01-05, in
-  `Europe/London`.
+  `Europe/London`. The frozen guide takes its weight from the caller (the latest weigh-in, else the profile's), so
+  no case gives a `body.weight` answer: the rebuild's `body.currentKg()` reads that answer too
+  (`food-and-household.md`).
 
 ## Coach reply checks
 

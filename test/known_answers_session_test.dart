@@ -565,9 +565,9 @@ Map<String, Object?> _script(
           kg: (e['kg'] as num?)?.toDouble(),
         );
       case 'loosen':
-        w.loosen(made[e['breach']! as int]);
+        w.loosen(made[e['of']! as int]);
       case 'retract':
-        w.retract(made[e['breach']! as int]);
+        w.retract(made[e['of']! as int]);
       case 'watchStop':
         final int? at = e['firedAtMs'] as int?;
         b = w.watchStop(
@@ -599,7 +599,7 @@ Map<String, Object?> _watch() {
   return _set(
     'BoundsWatch fed scripted steps, readings, sets and decisions: the breach '
     'after each event and the count so far; loosen and retract name a breach '
-    'by its index among those made',
+    'in `of` by its index among those made',
     <Map<String, Object?>>[
       _script('steady-above', 'every 5 s at 150 from the start', null, <_Event>[
         _enter(0, 0, StepKind.steady, hr: steadyHr),
@@ -735,7 +735,7 @@ Map<String, Object?> _watch() {
         <_Event>[
           _enter(0, 0, StepKind.steady, hr: steadyHr),
           ..._readings(30000, 90000, 5000, 150),
-          <String, Object?>{'op': 'loosen', 'atMs': 91000, 'breach': 0},
+          <String, Object?>{'op': 'loosen', 'atMs': 91000, 'of': 0},
           ..._readings(95000, 200000, 5000, 150),
           ..._readings(205000, 300000, 5000, 155),
         ],
@@ -774,10 +774,10 @@ Map<String, Object?> _watch() {
           _set1(90000, reps: 4, kg: 25),
           _set1(150000, reps: 4, kg: 20),
           _set1(160000, reps: 3, kg: 17.5),
-          <String, Object?>{'op': 'loosen', 'atMs': 161000, 'breach': 2},
+          <String, Object?>{'op': 'loosen', 'atMs': 161000, 'of': 2},
           _set1(200000, reps: 5, kg: 17),
           _set1(210000, reps: 5, kg: 16.5),
-          <String, Object?>{'op': 'retract', 'atMs': 211000, 'breach': 0},
+          <String, Object?>{'op': 'retract', 'atMs': 211000, 'of': 0},
           _set1(220000, reps: 15, kg: 23),
           _set1(230000, reps: 20),
           _set1(240000),
@@ -1533,8 +1533,7 @@ Map<String, Object?> _guide() {
       }, profileKg: 80),
       guideCase('lose-and-stronger', <String, IntakeAnswer>{
         look: choices(<String>['Lose fat', 'Get stronger']),
-        'body.weight': number(72.4),
-      }),
+      }, profileKg: 72.4),
       guideCase(
         'gain-50',
         <String, IntakeAnswer>{
