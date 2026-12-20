@@ -1,6 +1,9 @@
 import Foundation
 import Store
 
+/// `Link` under a name SwiftUI's `Link` does not shadow, for app code.
+public typealias PatternLink = Link
+
 /// Every word a finding or a "not clear yet" line says, made from the link's kind and numbers (`insights-and-models.md`
 /// section 1: copy is generated from each kind's definition and its gate values). Patterns, a habit's page and the
 /// coach's finding block all call these, so no reader types a finding's words.

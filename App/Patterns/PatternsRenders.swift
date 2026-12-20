@@ -69,7 +69,7 @@ enum PatternsRenders {
         let made = InsightsEngine.report(InsightsInput(today: journal.today, journal: PatternsModel().input(journal).journal))
         guard found else { return made }
         let other = journal.activeHabits.first { $0.id != wine(journal) }
-        let near = Link(
+        let near = PatternLink(
             source: .load, target: .habit(other?.id ?? ""), lag: .sameDay, directed: true, effect: 0.3, interval: -0.1...0.7,
             falseSignRate: 0.31, grade: nil, failed: [.interval, .weeks], rows: 64, heldFixed: .basics)
         var unclear: [String: NotClear] = [:]
@@ -81,8 +81,8 @@ enum PatternsRenders {
     }
 
     /// A seeded finding about one habit, for renders only.
-    static func finding(_ habitID: String) -> Link {
-        Link(
+    static func finding(_ habitID: String) -> PatternLink {
+        PatternLink(
             source: .habit(habitID), target: .sleepAmount, lag: .previousDay, directed: true, effect: -25,
             interval: -38 ... -12, falseSignRate: 0.03, grade: .consistent, failed: [], rows: 214, heldFixed: .basics)
     }
