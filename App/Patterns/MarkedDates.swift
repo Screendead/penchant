@@ -52,7 +52,7 @@ struct MarkedDates: View {
     /// Until the records owner's `marker.remove` lands: the model's unmark, with an Undo that marks it again.
     private func remove(_ marker: DateMarker) {
         Task {
-            await patterns.unmark(marker.id)
+            guard await patterns.unmark(marker.id) else { return }
             journal.offer(SettingChange(changes: [:], previous: [:]), words: "Removed \(marker.name).") {
                 Task { await patterns.mark(marker) }
             }

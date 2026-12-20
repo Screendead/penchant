@@ -76,7 +76,7 @@ struct MarkDateFlow: View {
         saving = true
         defer { saving = false }
         let marker = DateMarker(id: UUID().uuidString, day: dayKey, name: trimmed, habitID: habitID)
-        await patterns.mark(marker)
+        guard await patterns.mark(marker) else { return }
         navigator.endFlow()
         journal.offer(SettingChange(changes: [:], previous: [:]), words: "Marked \(marker.name).") {
             Task { await patterns.unmark(marker.id) }

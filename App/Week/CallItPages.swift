@@ -147,9 +147,9 @@ private struct CallItGuess: View {
         saving = true
         let guess = CallGuess(habitID: habit.id, low: range.low, high: range.high, madeOn: journal.today)
         Task {
-            await patterns.guess(guess, week: week)
+            let landed = await patterns.guess(guess, week: week)
             saving = false
-            next()
+            if landed { next() }
         }
     }
 }
