@@ -52,12 +52,19 @@ extension View {
     /// Everything a signed-in screen reads: the session, its navigator, the journal, the settings, the
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
-        environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
+        modifier(NavDirectionSource()).environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
             .environment(app.sessionHost).environment(\.householdDoor, journal.householdDoor)
-            .environment(\.navDirection, app.navigator.direction)
             .services(app.services)
     }
+}
+
+/// Puts the navigator's direction in the environment for Kit's pages. Its own view, so a push or a pop redraws only
+/// what reads the direction, never the window.
+private struct NavDirectionSource: ViewModifier {
+    @Environment(Navigator.self) private var navigator
+
+    func body(content: Content) -> some View { content.environment(\.navDirection, navigator.direction) }
 }
 
 /// The place shown, the pages pushed inside it and the bar under them; a flow covers all of it.

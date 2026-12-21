@@ -124,7 +124,7 @@ struct NeedsWalkThrough: View {
     }
 }
 
-/// The put-off walk-through in place: "2 things left" and Start. For the conversation's first card and Today's
+/// The put-off walk-through in place: "2 things left" and Start. For the coach's needs block and Today's
 /// Need slot; draws nothing when nothing is left.
 struct NeedsCard: View {
     @Environment(Navigator.self) private var navigator
