@@ -92,8 +92,6 @@ struct AppBar: View {
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
-    static let mark = CGSize(width: Space.l, height: 2)
-
     var body: some View {
         HStack(spacing: 0) {
             place(.today, .today) { app.home() }
@@ -111,13 +109,6 @@ struct AppBar: View {
             AppIcon(glyph, on: here)
                 .foregroundStyle(here ? look.palette.text.color : look.palette.muted.color)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .top) {
-                    if here {
-                        RoundedRectangle(cornerRadius: look.corner(Self.mark.height / 2))
-                            .fill(look.palette.text.color)
-                            .frame(width: Self.mark.width, height: Self.mark.height)
-                    }
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

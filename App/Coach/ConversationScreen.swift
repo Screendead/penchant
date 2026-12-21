@@ -6,7 +6,6 @@ import SwiftUI
 struct ConversationScreen: View {
     let entry: CoachEntry
     @Environment(ConversationModel.self) private var conversation
-    @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
@@ -62,6 +61,7 @@ struct ConversationScreen: View {
         }
         .frame(minHeight: Sizes.hitTarget)
         .overlay { Text("Coach").type(TypeScale.displayM).accessibilityAddTraits(.isHeader) }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, Space.gutter)
         .padding(.top, Space.xs)
         .contentShape(Rectangle())

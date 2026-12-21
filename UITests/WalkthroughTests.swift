@@ -134,6 +134,12 @@ import XCTest
         tap(app.buttons["Reminders"])
         see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn off all reminders'")).firstMatch)
         pause(2 * readable)
+        // A swipe in from the left edge goes back a page.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        gone(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn off all reminders'")).firstMatch)
+        see(app.buttons["Reminders"])
+        pause()
         tap(app.buttons["bar.today"])
         tap(app.buttons["coach.open"])
         see(input)

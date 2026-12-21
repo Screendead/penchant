@@ -29,6 +29,8 @@ struct PlaceHeader<Leading: View, Accessory: View>: View {
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("place.settings")
         }
+        // Like a navigation bar, the head stops growing; the page under it takes the largest sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(minHeight: Sizes.hitTarget)
         .padding(.horizontal, Space.gutter)
         .padding(.top, Space.xs)
