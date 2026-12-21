@@ -68,7 +68,7 @@ struct NeonSkin: Skin {
         switch transition {
         case .pagePushed, .pagePopped: 0.42
         case .placeSwitched: 0.3
-        case .pageTurned, .pageTurnedBack: 0
+        case .pageTurned, .pageTurnedBack: 0.26
         }
     }
 

@@ -46,11 +46,6 @@ targets:
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
-      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
-      - path: assets/private_fonts
-        includes: ["*.otf"]
-        buildPhase: resources
-        optional: true
     # The penchant:// scheme: a calendar block's link opens the recipe page (RecipeLink). No associated domain.
     info:
       path: App/Info.plist
@@ -150,11 +145,6 @@ targets:
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
-      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
-      - path: assets/private_fonts
-        includes: ["*.otf"]
-        buildPhase: resources
-        optional: true
     entitlements:
       path: Widgets/PenchantWidgets.entitlements
       properties:
@@ -182,11 +172,6 @@ targets:
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
-      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
-      - path: assets/private_fonts
-        includes: ["*.otf"]
-        buildPhase: resources
-        optional: true
     entitlements:
       path: Watch/PenchantWatch.entitlements
       properties:
@@ -216,11 +201,6 @@ targets:
       - path: assets/fonts
         includes: ["*.ttf"]
         buildPhase: resources
-      # Terminal's licensed face, copied in by tools/private-fonts.sh before `xcodegen generate`; git ignores it.
-      - path: assets/private_fonts
-        includes: ["*.otf"]
-        buildPhase: resources
-        optional: true
     entitlements:
       path: WatchWidgets/PenchantWatchWidgets.entitlements
       properties:

@@ -14,7 +14,6 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cd "$root"
 
-tools/private-fonts.sh
 xcodegen generate --quiet
 tools/build-version.sh xcodebuild archive -project Penchant.xcodeproj -scheme Penchant -configuration Release \
   -destination generic/platform=iOS -archivePath "$out/Penchant.xcarchive" -allowProvisioningUpdates \

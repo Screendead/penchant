@@ -2,7 +2,8 @@ import Kit
 import SwiftUI
 
 /// Neon's moving parts from `keep-themes.md` 5.5 and 5.9: the press, the Entry saved laser, the shooting star, the
-/// pushed-page VHS swipe and the place-switch scan line. Each is a pure function of its time or progress.
+/// pushed-page VHS swipe, the place-switch scan line and a flow page's turn, a beam crossing from the side the new
+/// page comes from. Each is a pure function of its time or progress.
 enum NeonHash {
     static func unit(_ a: Double, _ b: Double = 0) -> Double {
         let v = sin(a * 12.9898 + b * 78.233) * 43758.5453
@@ -449,9 +450,22 @@ struct NeonTransitionLayer: View {
                 core.blendMode = .plusLighter
                 core.stroke(beam, with: .color(.white.opacity(0.8 * fade)), lineWidth: 1.2)
             case .pageTurned, .pageTurnedBack:
-                break
+                let x = size.width * (1 - NeonTransition.eased(k))
+                context.fill(Path(CGRect(x: 0, y: 0, width: x, height: size.height)), with: .color(look.palette.bg.color))
+                let fade = k < 0.85 ? 1 : (1 - k) / 0.15
+                var beam = Path()
+                beam.move(to: CGPoint(x: x, y: 0))
+                beam.addLine(to: CGPoint(x: x, y: size.height))
+                var glow = context
+                glow.blendMode = .plusLighter
+                glow.addFilter(.blur(radius: 6))
+                glow.stroke(beam, with: .color(NeonInk.cyan.color.opacity(0.9 * fade)), lineWidth: 8)
+                var core = context
+                core.blendMode = .plusLighter
+                core.stroke(beam, with: .color(.white.opacity(0.8 * fade)), lineWidth: 1.2)
             }
         }
-        .scaleEffect(x: transition == .pagePopped ? -1 : 1)
+        // Going back is the same picture mirrored: the page returns from the leading edge.
+        .scaleEffect(x: transition == .pagePopped || transition == .pageTurnedBack ? -1 : 1)
     }
 }

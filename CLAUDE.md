@@ -63,7 +63,6 @@ Native dependencies come from Swift Package Manager only; `firebase-ios-sdk` is 
 ## Commands
 
 ```bash
-tools/private-fonts.sh               # optional: Terminal's licensed face into assets/private_fonts (git-ignored), before generating
 xcodegen generate
 xcodebuild build -project Penchant.xcodeproj -scheme Penchant -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO
