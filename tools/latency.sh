@@ -6,7 +6,7 @@
 #
 #   tools/latency.sh [paper|neon|terminal ...]     every theme by default
 #
-# LATENCY_TRACE=<dir> also records a Time Profiler trace of the Simulator per theme into <dir>.
+# LATENCY_TRACE=<dir> also records a 45 s Time Profiler trace of the app per theme into <dir>; tools/trace-top.py reads it.
 #
 # Shares the Simulator lock with tools/render-screens.sh. LATENCY_DEVICE names another simulator (UDID).
 set -euo pipefail
@@ -48,7 +48,8 @@ until mkdir "$lock" 2>/dev/null; do
   waited=$((waited + 5))
 done
 echo $$ > "$lock/pid"
-trap 'rm -rf "$lock"' EXIT
+tracer=""
+trap 'rm -rf "$lock"; [ -n "$tracer" ] && kill -INT "$tracer" 2>/dev/null' EXIT
 
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b > /dev/null
@@ -63,14 +64,21 @@ for theme in "${themes[@]}"; do
   if [ -n "${LATENCY_TRACE:-}" ]; then
     mkdir -p "$LATENCY_TRACE"
     rm -rf "$LATENCY_TRACE/$theme.trace"
-    xcrun xctrace record --template "Time Profiler" --device "$device" --all-processes \
-      --output "$LATENCY_TRACE/$theme.trace" --time-limit 10m > /dev/null 2>&1 &
+    # The app alone, for the walk's first two rounds: a whole-Simulator trace of a run filled the disk.
+    (
+      for _ in $(seq 1 120); do
+        pid=$(xcrun simctl spawn "$device" launchctl list | awk '/UIKitApplication:com.screendead.penchant\[/ && $1 != "-" { print $1; exit }')
+        [ -n "$pid" ] && break
+        sleep 0.5
+      done
+      [ -n "$pid" ] && exec xcrun xctrace record --template "Time Profiler" --device "$device" --attach "$pid" \
+        --output "$LATENCY_TRACE/$theme.trace" --time-limit 45s > /dev/null 2>&1
+    ) &
     tracer=$!
-    sleep 5
   fi
   xcodebuild test-without-building "${build[@]}" -only-testing:"PenchantUITests/LatencyTests/$t" -quiet ||
     echo "latency: $theme's walk failed; its taps so far follow" >&2
-  if [ -n "$tracer" ]; then kill -INT "$tracer"; wait "$tracer" || true; fi
+  if [ -n "$tracer" ]; then wait "$tracer" || true; fi
   echo "== $theme"
   xcrun simctl spawn "$device" log show --start "$start" --style compact \
     --predicate 'subsystem == "com.screendead.penchant.latency"' | grep -o 'tap .*' || true
