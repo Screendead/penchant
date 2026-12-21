@@ -3,38 +3,97 @@ import Kit
 import Store
 import SwiftUI
 
-/// Today's session on Today: its name and length, Start from an hour before its time, done once logged.
+/// Today's session, when there is one: still to do (Start from an hour before its time), else done.
+enum TodaySession {
+    case planned(ScheduledSession)
+    case logged(SessionLog)
+
+    @MainActor static func find(_ journal: JournalModel) -> TodaySession? {
+        guard journal.day == journal.today else { return nil }
+        if let next = journal.scheduled(count: 1).first, journal.days.day(containing: next.at) == journal.today {
+            return .planned(next)
+        }
+        let today = journal.today.text
+        return journal.sessionLogs.last { $0.plannedFor == today && $0.outcome != .skipped }.map(TodaySession.logged)
+    }
+}
+
+/// Today's session as a tile: when, what, and Start or how long; a logged one says Done.
 struct TodaySessionCard: View {
+    let session: TodaySession
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(SessionHost.self) private var host
+    @Environment(\.look) private var look
 
     var body: some View {
-        if journal.day == journal.today {
-            let today = journal.today.text
-            let logs = journal.sessionLogs.filter { $0.plannedFor == today && $0.outcome != .skipped }
-            let planned = journal.scheduled(count: 1)
-            if !logs.isEmpty || !planned.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(logs, id: \.id) { log in
-                        LinkRow(log.served?.spec.title ?? "Session", value: log.outcome == .done ? "Done" : "Part done") {
-                            navigator.open(.sessionLog(id: log.id))
-                        }
-                    }
-                    ForEach(Array(planned.enumerated()), id: \.offset) { _, s in
-                        let startable = journal.clock() >= s.at.addingTimeInterval(-3600)
-                        LinkRow(s.plan.title, lead: journal.timeWords(s.at), value: startable ? "Start" : "\(s.plan.minutes) min") {
-                            if startable {
-                                try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
-                                navigator.start(.player)
-                            } else if let ref = s.ref {
-                                navigator.start(.plannedSession(ref: ref))
-                            }
-                        }
-                    }
+        Button(action: act) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(alignment: .firstTextBaseline) {
+                    AppIcon(.training, size: Sizes.tabIcon).foregroundStyle(look.color(.muted))
+                    Spacer(minLength: Space.xs)
+                    if let time { Text(time).type(TypeScale.monoM, .muted) }
                 }
-                .padding(.top, Space.xl)
+                Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                status
             }
+            .todayTile()
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(([title, time] + [spoken]).compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("today.session")
+    }
+
+    @ViewBuilder private var status: some View {
+        switch session {
+        case .planned(let s) where startable(s):
+            Text("Start")
+                .type(TypeScale.label, .onAccent)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.xs)
+                .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+        case .planned(let s):
+            Text("\(s.plan.minutes) min").type(TypeScale.monoM)
+        case .logged(let log):
+            Text(log.outcome == .done ? "Done" : "Part done").type(TypeScale.label)
+        }
+    }
+
+    private var title: String {
+        switch session {
+        case .planned(let s): s.plan.title
+        case .logged(let log): log.served?.spec.title ?? "Session"
+        }
+    }
+
+    private var time: String? {
+        if case .planned(let s) = session { return journal.timeWords(s.at) }
+        return nil
+    }
+
+    private var spoken: String {
+        switch session {
+        case .planned(let s) where startable(s): "Start"
+        case .planned(let s): "\(s.plan.minutes) minutes"
+        case .logged(let log): log.outcome == .done ? "Done" : "Part done"
+        }
+    }
+
+    private func startable(_ s: ScheduledSession) -> Bool { journal.clock() >= s.at.addingTimeInterval(-3600) }
+
+    private func act() {
+        switch session {
+        case .planned(let s) where startable(s):
+            try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
+            navigator.start(.player)
+        case .planned(let s):
+            if let ref = s.ref { navigator.start(.plannedSession(ref: ref)) }
+        case .logged(let log):
+            navigator.open(.sessionLog(id: log.id))
         }
     }
 }

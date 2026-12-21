@@ -13,6 +13,8 @@ enum TodayRenders {
                 journal.day = journal.today.adding(days: -1)
             }) { _ in RootView() },
             RenderCase("today-no-habits", seed: .firstRun) { _ in RootView() },
+            RenderCase("today-needs", seed: .needsDue) { _ in RootView() },
+            RenderCase("today-areas", seed: .switchBuild) { _ in RootView() },
         ]
     }
 }

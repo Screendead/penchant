@@ -2,38 +2,33 @@ import Kit
 import Store
 import SwiftUI
 
-/// Today: the date and Settings, the day line, the put-off walk-through's card, the Day Dial, the habit rows.
+/// Today: the date and Settings, the day line, the put-off walk-through's card, the strip, the Day Dial across the
+/// page, the habit rows, then today's session and protein when those areas are on.
 struct TodayScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(AppModel.self) private var app
+    @Environment(\.appLockShown) private var appLockShown
     @Environment(\.look) private var look
 
     static let margin: CGFloat = Space.gutter
-    static let dialDiameter: CGFloat = 233
+    /// Past this width (a wide window) the dial stops growing.
+    static let dialLimit: CGFloat = 440
 
     var body: some View {
+        let today = journal.day == journal.today
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader()
-                VStack(alignment: .leading, spacing: 0) {
-                    AppLockTurnedOffLine()
-                    TodayStrip()
-                    if journal.day == journal.today, !journal.walkThrough.isEmpty {
-                        NeedsCard().skinCard(.needCard).padding(.top, Space.xl)
-                    }
-                    DayDial(
-                        beads: journal.beads(on: journal.day), centre: centre, diameter: Self.dialDiameter, now: now,
-                        marks: journal.rimMarks(on: journal.day))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Space.xxl)
-                    if journal.activeHabits.isEmpty {
-                        noHabits.padding(.top, Space.xxl)
-                    } else {
-                        rows
-                    }
-                    if journal.chosen.contains(.food) { TodayProteinLine() }
-                    if journal.chosen.contains(.training) { TodaySessionCard() }
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    if (appLockShown ?? app.appLock).turnedItselfOff { AppLockTurnedOffLine() }
+                    if today, !journal.walkThrough.isEmpty { NeedsCard().skinCard(.needCard) }
+                    if today { TodayStrip() }
+                    dial
+                    if journal.activeHabits.isEmpty { noHabits } else { rows }
+                    TodayTiles()
                 }
+                .padding(.top, Space.xl)
                 .padding(.horizontal, Self.margin)
                 .changes(on: journal.day)
             }
@@ -42,6 +37,21 @@ struct TodayScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .simultaneousGesture(swipe)
         .ground()
+    }
+
+    /// Gutter to gutter: the numerals outside the rim reach the frame's edge.
+    private var dial: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: Self.dialLimit)
+            .overlay {
+                GeometryReader { space in
+                    DayDial(
+                        beads: journal.beads(on: journal.day), centre: centre, diameter: space.size.width, now: now,
+                        marks: journal.rimMarks(on: journal.day), hours: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
     }
 
     private var rows: some View {
@@ -54,7 +64,7 @@ struct TodayScreen: View {
     }
 
     private var noHabits: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("No habits.").type(TypeScale.bodyL, .muted)
             PrimaryButton("Add a habit") { navigator.start(.habitNew) }
         }

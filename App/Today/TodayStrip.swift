@@ -103,27 +103,27 @@ struct TodayStrip: View {
     var body: some View {
         if journal.day == journal.today, let line = drawn ?? StripLine.choose(journal, outputs) {
             Button { open(line.opens) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                HStack(spacing: Space.s) {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(line.words).type(TypeScale.body).multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let label = line.label { Text(label).type(TypeScale.body, .muted) }
+                        if let label = line.label { Text(label).type(TypeScale.bodyS, .muted) }
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(look.color(.muted))
+                        .type(TypeScale.bodyS, .muted)
+                        .fontWeight(.semibold)
                         .accessibilityHidden(true)
                 }
+                .padding(.horizontal, Space.m)
                 .padding(.vertical, Space.s)
                 .frame(minHeight: Sizes.hitTarget)
-                .contentShape(Rectangle())
+                .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+                .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
             }
             .buttonStyle(.plain)
-            .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("today.strip")
-            .padding(.top, Space.l)
         }
     }
 
