@@ -259,8 +259,9 @@ class Scan:
         self.sources = {f: tokenize(f.read_text()) for f in files}
         self.enums: dict[str, dict[str, str]] = {}
         self.switch_maps: dict[str, list[tuple[str, dict[str, str | None]]]] = {}
-        self.helpers: dict[str, Shape | None] = {}
+        self.helpers: dict[str, dict[Path, Shape | None]] = {}  # name -> file -> shape, None if not one chain
         self.helper_props: set[str] = set()
+        self.defined: dict[str, dict[Path, int]] = {}  # every func and query-typed property name -> file -> count
         self.errors: list[str] = []
         self.queries: list[tuple[str, Shape]] = []
         self.clauses: dict[tuple[Path, int], str] = {}
@@ -538,6 +539,9 @@ class Scan:
                 paren -= 1
             if t.kind == "id" and t.text == "func" and toks[i + 1].kind == "id":
                 pending = ("func", i, paren, toks[i + 1].text)
+                if not final:
+                    per = self.defined.setdefault(toks[i + 1].text, {})
+                    per[f] = per.get(f, 0) + 1
             elif t.kind == "id" and t.text == "if" and pending is None:
                 pending = ("if", i, paren, None)
             elif t.kind == "id" and t.text in ("guard", "for", "while", "switch") and pending is None:
@@ -556,6 +560,9 @@ class Scan:
                     pending = None
                 elif pending is None and toks[i - 4].text == "var" and toks[i - 2].text == ":" and toks[i - 1].text in QUERY_TYPES:
                     self.helper_props.add(toks[i - 3].text)
+                    if not final:
+                        per = self.defined.setdefault(toks[i - 3].text, {})
+                        per[f] = per.get(f, 0) + 1
                     frames.append(Frame("func", func=toks[i - 3].text, helper=True, open_index=i))
                 else:
                     frames.append(Frame("other", cond=[Tok("id", "else", t.line)] if toks[i - 1].text == "else" else None,
@@ -589,11 +596,11 @@ class Scan:
                         end += 1
                     frames[-1].bindings[t.text] = toks[k + 1:end]
 
-            if t.kind == "id" and t.text in ("whereField", "whereFilter", "collectionGroup") and toks[i - 1].text == ".":
+            if t.kind == "id" and t.text in ("whereField", "whereFilter", "collectionGroup") and toks[i + 1].text == "(":
                 self.clauses[(f, i)] = f"{t.text}"
-            if t.kind == "id" and t.text == "order" and toks[i - 1].text == "." and toks[i + 1].text == "(" and toks[i + 2].text == "by":
+            if t.kind == "id" and t.text == "order" and toks[i + 1].text == "(" and toks[i + 2].text == "by":
                 self.clauses[(f, i)] = "order(by:)"
-            if t.kind == "id" and t.text == "limit" and toks[i - 1].text == "." and toks[i + 1].text == "(" and toks[i + 2].text == "toLast":
+            if t.kind == "id" and t.text == "limit" and toks[i + 1].text == "(" and toks[i + 2].text == "toLast":
                 self.clauses[(f, i)] = "limit(toLast:)"
 
             if t.kind != "id" or toks[i - 1].text == "." or t.text in KEYWORDS:
@@ -608,12 +615,21 @@ class Scan:
         if variants is not None:
             shapes = [s.extended() for s in variants]
         elif head in self.helpers and (head in self.helper_props or (len(segs) > 1 and segs[1][0] == "call")):
-            helper = self.helpers[head]
             pos = 1 if head in self.helper_props else 2
-            if helper is None:
-                if any(s[0] == "member" and s[1] in QUERY_MEMBERS - {"limit", "start", "end"} for s in segs[2:]):
-                    self.errors.append(f"{self.loc(f, toks[i].line)}: {head}(...) builds a query this check cannot "
-                                       "read (its body is not one chain), and clauses are added to it")
+            # The helper's own body is checked where it is written; only clauses added here make a new shape.
+            if not any(s[0] == "member" and s[1] in ("whereField", "order") for s in segs[pos:]):
+                return
+            # A call resolves to the one definition in its own file, else to the only definition anywhere.
+            defs = self.defined.get(head, {})
+            here = defs.get(f, 0)
+            total = sum(defs.values())
+            home = f if here else next(iter(defs), None)
+            helper = self.helpers[head].get(home) if home else None
+            if helper is None or here > 1 or (not here and total != 1):
+                why = ("it is not one chain returning a query" if (here <= 1 and (here or total == 1))
+                       else f"{total} definitions share the name")
+                self.errors.append(f"{self.loc(f, toks[i].line)}: clauses added to {head}, a query helper this check "
+                                   f"cannot read ({why})")
                 return
             shapes = [helper.extended()]
         query_value, added = True, False
@@ -715,12 +731,12 @@ class Scan:
                     tf.vars[target] = shapes
             return
         fr = next((x for x in reversed(frames) if x.kind == "func"), None)
-        if fr and fr.helper and not final and fr.func not in self.helpers:
+        if fr and fr.helper and not final and f not in self.helpers.get(fr.func, {}):
             body_start = fr.open_index + 1
             if toks[body_start].text == "return":
                 body_start += 1
             closes = toks[end].text == "}" if end < len(toks) else False
-            self.helpers[fr.func] = shapes[0] if (i == body_start and closes and len(shapes) == 1) else None
+            self.helpers.setdefault(fr.func, {})[f] = shapes[0] if (i == body_start and closes and len(shapes) == 1) else None
         if final:
             for s in shapes:
                 self.check(s, self.loc(f, toks[i].line), frames)
@@ -758,12 +774,17 @@ def main() -> int:
 
     problems = list(scan.errors)
     composite = 0
+    def key_of(where: str, s: Shape) -> tuple:
+        if s.collection is None:
+            return (s.built_at or where, s.describe(), where, tuple(text(c) for c in s.conds))
+        return (s.built_at or where, s.describe())
+
     uses: dict[tuple, list[str]] = {}
     for where, s, frames in scan.queries:
-        uses.setdefault((s.built_at or where, s.describe()), []).append(where)
+        uses.setdefault(key_of(where, s), []).append(where)
     seen = set()
     for where, s, frames in scan.queries:
-        key = (s.built_at or where, s.describe())
+        key = key_of(where, s)
         if key in seen:
             continue
         seen.add(key)
