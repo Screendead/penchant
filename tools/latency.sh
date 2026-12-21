@@ -68,7 +68,8 @@ for theme in "${themes[@]}"; do
     tracer=$!
     sleep 5
   fi
-  xcodebuild test-without-building "${build[@]}" -only-testing:"PenchantUITests/LatencyTests/$t" -quiet
+  xcodebuild test-without-building "${build[@]}" -only-testing:"PenchantUITests/LatencyTests/$t" -quiet ||
+    echo "latency: $theme's walk failed; its taps so far follow" >&2
   if [ -n "$tracer" ]; then kill -INT "$tracer"; wait "$tracer" || true; fi
   echo "== $theme"
   xcrun simctl spawn "$device" log show --start "$start" --style compact \
