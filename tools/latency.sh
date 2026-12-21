@@ -6,6 +6,8 @@
 #
 #   tools/latency.sh [paper|neon|terminal ...]     every theme by default
 #
+# LATENCY_TRACE=<dir> also records a Time Profiler trace of the Simulator per theme into <dir>.
+#
 # Shares the Simulator lock with tools/render-screens.sh. LATENCY_DEVICE names another simulator (UDID).
 set -euo pipefail
 
@@ -55,7 +57,17 @@ for theme in "${themes[@]}"; do
     *) echo "latency: unknown theme $theme" >&2; exit 2 ;;
   esac
   start=$(date "+%Y-%m-%d %H:%M:%S")
+  tracer=""
+  if [ -n "${LATENCY_TRACE:-}" ]; then
+    mkdir -p "$LATENCY_TRACE"
+    rm -rf "$LATENCY_TRACE/$theme.trace"
+    xcrun xctrace record --template "Time Profiler" --device "$device" --all-processes \
+      --output "$LATENCY_TRACE/$theme.trace" --time-limit 10m > /dev/null 2>&1 &
+    tracer=$!
+    sleep 5
+  fi
   xcodebuild test-without-building "${build[@]}" -only-testing:"PenchantUITests/LatencyTests/$t" -quiet
+  if [ -n "$tracer" ]; then kill -INT "$tracer"; wait "$tracer" || true; fi
   echo "== $theme"
   xcrun simctl spawn "$device" log show --start "$start" --style compact \
     --predicate 'subsystem == "com.screendead.penchant.latency"' | grep -o 'tap .*' || true

@@ -215,6 +215,7 @@ struct SkinPressBody<Label: View>: View {
             }
         }
         .onChange(of: pressed) { _, now in
+            PressProbe.changed?(now)
             if now {
                 downAt = Date()
                 upAt = nil

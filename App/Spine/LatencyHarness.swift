@@ -61,11 +61,22 @@
         private var long = 0
         private var worst: Double = 0
         private var label = ""
+        private var downAt: CFTimeInterval = 0
+        private var pressedAt: CFTimeInterval?
 
         func install(on window: UIWindow) {
             guard self.window !== window else { return }
             self.window = window
-            window.addGestureRecognizer(TouchWatcher { [weak self] at, label in self?.lifted(at: at, label: label) })
+            window.addGestureRecognizer(
+                TouchWatcher(
+                    down: { [weak self] at in
+                        self?.downAt = at
+                        self?.pressedAt = nil
+                    },
+                    lifted: { [weak self] at, label in self?.lifted(at: at, label: label) }))
+            PressProbe.changed = { [weak self] pressed in
+                if pressed, self?.pressedAt == nil { self?.pressedAt = CACurrentMediaTime() }
+            }
         }
 
         private func lifted(at: CFTimeInterval, label: String) {
@@ -107,12 +118,14 @@
             link.invalidate()
             self.link = nil
             let first = String(format: "%.0f", firstFrame ?? -1)
+            let held = String(format: "%.0f", (upAt - downAt) * 1000)
+            let press = pressedAt.map { String(format: "%.0f", ($0 - downAt) * 1000) } ?? "none"
             if let transition {
                 log.notice(
-                    "tap \(self.label, privacy: .public) frame_ms=\(first, privacy: .public) \(transition.kind, privacy: .public)_ms=\(String(format: "%.0f", transition.ms), privacy: .public) long_frames=\(self.long) worst_ms=\(String(format: "%.0f", self.worst), privacy: .public)"
+                    "tap \(self.label, privacy: .public) held_ms=\(held, privacy: .public) pressed_ms=\(press, privacy: .public) frame_ms=\(first, privacy: .public) \(transition.kind, privacy: .public)_ms=\(String(format: "%.0f", transition.ms), privacy: .public) long_frames=\(self.long) worst_ms=\(String(format: "%.0f", self.worst), privacy: .public)"
                 )
             } else {
-                log.notice("tap \(self.label, privacy: .public) frame_ms=\(first, privacy: .public) no_transition")
+                log.notice("tap \(self.label, privacy: .public) held_ms=\(held, privacy: .public) pressed_ms=\(press, privacy: .public) frame_ms=\(first, privacy: .public) no_transition")
             }
         }
 
@@ -136,15 +149,21 @@
 
     /// Sees every touch lift in the window and never takes part: it fails at once and delays nothing.
     private final class TouchWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        let down: (CFTimeInterval) -> Void
         let lifted: (CFTimeInterval, String) -> Void
 
-        init(lifted: @escaping (CFTimeInterval, String) -> Void) {
+        init(down: @escaping (CFTimeInterval) -> Void, lifted: @escaping (CFTimeInterval, String) -> Void) {
+            self.down = down
             self.lifted = lifted
             super.init(target: nil, action: nil)
             cancelsTouchesInView = false
             delaysTouchesBegan = false
             delaysTouchesEnded = false
             delegate = self
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if let touch = touches.first { down(touch.timestamp) }
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
