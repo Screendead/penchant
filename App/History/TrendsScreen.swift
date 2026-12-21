@@ -91,7 +91,6 @@ struct TrendsBody: View {
     let data: TrendsData
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
 
     var body: some View {
         let selection = data.selection
@@ -100,7 +99,7 @@ struct TrendsBody: View {
         let chart = ChartFigures(selection.spec, book: book, locale: journal.locale)
         let loaded = data.book != nil
         VStack(alignment: .leading, spacing: 0) {
-            HabitSwitch(selection: selection).padding(.top, Space.xs)
+            HabitSwitch(selection: data.chosen).padding(.top, Space.xs)
             AdaptiveRow(spacing: Space.s) {
                 Text(loaded ? figures.figure : "0").type(TypeScale.countXL)
                     .contentTransition(.numericText())
@@ -127,7 +126,7 @@ struct TrendsBody: View {
             .vouched(data.coverage)
             .allowsHitTesting(loaded)
             .padding(.top, Space.m)
-            TrendsControls(selection: selection).padding(.top, Space.l)
+            TrendsControls(selection: data.chosen).padding(.top, Space.l)
             if loaded, let note = figures.unitNote {
                 Text(note).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
             }
@@ -144,14 +143,6 @@ struct TrendsBody: View {
                 .padding(.top, Space.xl)
             }
         }
-        // A control's change and its read's arrival redraw in place rather than jump.
-        .animation(look.change(), value: Shown(selection: selection, coverage: data.coverage, loaded: loaded))
-    }
-
-    private struct Shown: Equatable {
-        let selection: TrendsSelection
-        let coverage: Coverage
-        let loaded: Bool
     }
 
     /// The habit's own line in one bucket's terms; only on a habit's count, where it was set.
@@ -220,15 +211,30 @@ enum TrendsWords {
 }
 
 /// What Trends' pages draw from: the selection's range as read, and its coverage. `book` is nil while it loads;
-/// `window` is the live window's book meanwhile, which holds the range only from `windowFrom`.
+/// `window` is the live window's book meanwhile, which holds the range only from `windowFrom`. Just after a tap,
+/// `selection` is the one the figures were read for and `chosen` the one the controls show.
 struct TrendsData {
     let selection: TrendsSelection
+    let chosen: TrendsSelection
     let coverage: Coverage
     let book: FigureBook?
     let window: FigureBook
     let windowFrom: DayKey
     /// The Health measure's daily values, when one is picked.
     let health: [DayValue]
+
+    init(
+        selection: TrendsSelection, chosen: TrendsSelection? = nil, coverage: Coverage, book: FigureBook?,
+        window: FigureBook, windowFrom: DayKey, health: [DayValue]
+    ) {
+        self.selection = selection
+        self.chosen = chosen ?? selection
+        self.coverage = coverage
+        self.book = book
+        self.window = window
+        self.windowFrom = windowFrom
+        self.health = health
+    }
 
     /// The Health measure per bucket of the selection's chart; empty when none is picked or it has no values.
     func under(_ book: FigureBook) -> [Double?] {
@@ -240,15 +246,23 @@ struct TrendsData {
     }
 }
 
-/// Reads the selection's range and hands its pages `TrendsData`. A read made for another selection is never shown
-/// for this one: it reads as loading until its own arrives. Reads stay held while nothing changes in the journal,
-/// so going back to a range draws it at once.
+/// Reads the selection's range and hands its pages `TrendsData`. Reads stay held while nothing changes in the
+/// journal, so going back to a range draws it at once. After a tap the last chart stays up to `patience` while the
+/// new read is made, so a quick read swaps one chart for the other without a loading flash; a slower one reads as
+/// loading until it lands. After a new entry the last chart stays until the new read lands.
 struct TrendsReading<Content: View>: View {
     let selection: TrendsSelection
     @ViewBuilder let content: (TrendsData) -> Content
     @Environment(JournalModel.self) private var journal
     @Environment(SettingsModel.self) private var settings: SettingsModel?
+    @Environment(\.look) private var look
     @State private var held: [Key: Held] = [:]
+    /// The last key drawn from its own read.
+    @State private var drawn: Key?
+    /// The key whose patience ran out before its read landed.
+    @State private var waited: Key?
+
+    private static var patience: Duration { .milliseconds(300) }
 
     private struct Held {
         let read: RangeRead
@@ -261,6 +275,8 @@ struct TrendsReading<Content: View>: View {
         let entries: Int
         let last: String?
         let whole: Int
+
+        func sameJournal(_ other: Key) -> Bool { entries == other.entries && last == other.last && whole == other.whole }
     }
 
     var body: some View {
@@ -268,24 +284,50 @@ struct TrendsReading<Content: View>: View {
         let key = Key(
             selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
             whole: journal.wholeRevision)
-        let current = held[key]
+        let (shownKey, shown) = showing(key)
         content(
             TrendsData(
-                selection: selection, coverage: current?.read.coverage ?? .loading,
-                book: current.map { journal.figureBook(history: $0.read.history, units: units) },
+                selection: shownKey.selection, chosen: selection, coverage: shown?.read.coverage ?? .loading,
+                book: shown.map { journal.figureBook(history: $0.read.history, units: units) },
                 window: journal.figureBook(units: units),
                 windowFrom: journal.today.adding(days: -JournalModel.windowDays),
-                health: current?.health ?? [])
+                health: shown?.health ?? [])
         )
         .task(id: key) {
-            guard held[key] == nil else { return }
+            guard held[key] == nil else {
+                drawn = key
+                return
+            }
             let read = await journal.rangeRead(selection.spec, units: units)
             let health = selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
             guard !Task.isCancelled else { return }
             // Reads for an older state of the journal can never be shown again.
-            held = held.filter { $0.key.entries == key.entries && $0.key.last == key.last && $0.key.whole == key.whole }
-            held[key] = Held(read: read, health: health)
+            var next = held.filter { $0.key.sameJournal(key) }
+            next[key] = Held(read: read, health: health)
+            // The first read lands as the page opens; a later one replaces a chart already drawn, so it eases in.
+            if drawn == nil {
+                held = next
+            } else {
+                withAnimation(look.change()) { held = next }
+            }
+            drawn = key
         }
+        .task(id: key) {
+            try? await Task.sleep(for: Self.patience)
+            guard !Task.isCancelled, held[key] == nil else { return }
+            withAnimation(look.change()) { waited = key }
+        }
+    }
+
+    /// What to draw for `key`: its own read; else the same selection's read for the journal before a new entry;
+    /// else, within patience, the chart last drawn; else nothing, which reads as loading.
+    private func showing(_ key: Key) -> (Key, Held?) {
+        if let own = held[key] { return (key, own) }
+        if let before = held.first(where: { $0.key.selection == key.selection && $0.key.units == key.units }) {
+            return (before.key, before.value)
+        }
+        if waited != key, let drawn, let last = held[drawn] { return (drawn, last) }
+        return (key, nil)
     }
 }
 

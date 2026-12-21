@@ -29,9 +29,9 @@ struct HabitSwitch: View {
                         .id(TrendsChoices.key(subject))
                     }
                 }
-                .padding(.horizontal, Space.gutter)
             }
-            .padding(.horizontal, -Space.gutter)
+            // Scrolled names run on into the gutters rather than stop at a cut.
+            .scrollClipDisabled()
             .onAppear { reader.scrollTo(TrendsChoices.key(selection.subject), anchor: .center) }
         }
     }

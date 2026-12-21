@@ -35,6 +35,12 @@ enum TrendsRenders {
                 selection.subject.measure = .units
                 return Choosing(selection) { Placed(.history) { Shell() } }
             },
+            RenderCase("history-trends-controls", seed: .longHistory) { journal in
+                Controls(selection: year(journal))
+            },
+            RenderCase("history-trends-controls-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
+                Controls(selection: year(journal))
+            },
             RenderCase("history-trends-loading", seed: .longHistory) { journal in
                 Loading(selection: year(journal))
             },
@@ -100,6 +106,20 @@ private struct Loading: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Space.gutter)
             .padding(.vertical, Space.m)
+        }
+        .ground()
+    }
+}
+
+/// The chart's controls alone, so the largest text sizes show all of them.
+private struct Controls: View {
+    let selection: TrendsSelection
+
+    var body: some View {
+        ScrollView {
+            TrendsControls(selection: selection)
+                .padding(.horizontal, Space.gutter)
+                .padding(.vertical, Space.m)
         }
         .ground()
     }
