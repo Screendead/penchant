@@ -51,6 +51,16 @@ struct RootView: View {
 private struct FlowCover: View {
     let app: AppModel
     let navigator: Navigator
+
+    var body: some View {
+        FlowSwap(app: app, navigator: navigator).appLockCover(app.appLock).themed(following: app.settings)
+    }
+}
+
+/// Inside the cover's theme, so the swap moves as the theme does and fades under Reduce Motion.
+private struct FlowSwap: View {
+    let app: AppModel
+    let navigator: Navigator
     /// The flow drawn: the navigator's, held through the cover's own dismissal after it goes nil.
     @State private var shown: FlowRoute?
     @Environment(\.look) private var look
@@ -69,8 +79,6 @@ private struct FlowCover: View {
                     .transition(look.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))))
             }
         }
-        .appLockCover(app.appLock)
-        .themed(following: app.settings)
         .onChange(of: navigator.flow) { old, new in
             guard let new else { return }
             if old == nil { shown = new } else { withAnimation(look.change()) { shown = new } }
