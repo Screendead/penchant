@@ -96,16 +96,19 @@ struct PlannedSessionFlow: View {
                 "\(spec.title), \(s.plan.minutes) min", eyebrow: "\(when(day)), \(journal.timeWords(s.at))", leave: close,
                 primary: today && host.run == nil ? FlowAction("Start") { start(s) } : nil
             ) {
+                let figures = spec.steps.map { Fig.id(forMove: $0.variant) }
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(spec.steps.enumerated()), id: \.offset) { _, x in
+                    ForEach(Array(spec.steps.enumerated()), id: \.offset) { i, x in
                         HStack(alignment: .center, spacing: Space.s) {
-                            ExerciseFigure(figure: Fig.id(forMove: x.variant), animate: false)
-                                .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
+                            if Set(figures).count > 1 {
+                                ExerciseFigure(figure: figures[i], animate: false)
+                                    .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
+                            }
                             Text(name(x)).type(TypeScale.rowTitle)
                             Spacer(minLength: Space.s)
                             Text(dose(x)).type(TypeScale.body, .muted)
                         }
-                        .padding(.vertical, Space.xxs)
+                        .padding(.vertical, Set(figures).count > 1 ? Space.xxs : Space.s)
                         .accessibilityElement(children: .combine)
                     }
                     VStack(spacing: 0) {

@@ -1,10 +1,21 @@
 import Actions
+import Kit
 import SwiftUI
 
 enum PlanRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            RenderCase("training-place", seed: .switchBuild) { _ in Placed(.training) { Shell() } },
+            RenderCase("training-place", seed: .switchBuild, prepare: sessionToday) { _ in Placed(.training) { Shell() } },
+            RenderCase("training-place-neon", seed: .switchBuild, theme: .neon, time: 0.6, prepare: sessionToday) { _ in
+                Placed(.training) { Shell() }
+            },
+            RenderCase("training-place-terminal", seed: .switchBuild, theme: .terminal, time: 0.6, prepare: sessionToday) { _ in
+                Placed(.training) { Shell() }
+            },
+            RenderCase("training-place-rest", seed: .switchBuild) { _ in Placed(.training) { Shell() } },
+            RenderCase("training-figures", seed: .switchBuild) { _ in FigureSheet() },
+            RenderCase("training-figures-neon", seed: .switchBuild, theme: .neon) { _ in FigureSheet() },
+            RenderCase("training-figures-terminal", seed: .switchBuild, theme: .terminal) { _ in FigureSheet() },
             RenderCase("training-plan", seed: .switchBuild) { _ in PlanScreen() },
             RenderCase("training-today", seed: .switchBuild) { _ in Placed(.today) { Shell() } },
             RenderCase("training-session-page", seed: .switchBuild) { journal in
@@ -33,9 +44,34 @@ enum PlanRenders {
     }
 }
 
+/// The next session brought to today, so Training opens on it.
+@MainActor private func sessionToday(_ journal: JournalModel) async {
+    guard let ref = journal.scheduled(count: 7).compactMap(\.ref).first else { return }
+    await journal.run(SessionDoToday.self, .init(session: ref), confirmed: true)
+    journal.dismissOffer()
+}
+
 /// The plan page scrolled to its foot, where "Changed today" sits.
 private struct ScrollToChanged: View {
     var body: some View {
         PlanScreen().defaultScrollAnchor(.bottom)
+    }
+}
+
+/// Every figure held at its telling pose, for checking the drawings by eye.
+private struct FigureSheet: View {
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: 5), spacing: Space.xs) {
+                ForEach(Fig.figureDefs.keys.sorted(), id: \.self) { id in
+                    VStack(spacing: 0) {
+                        ExerciseFigure(figure: id, animate: false).frame(height: 64)
+                        Text(id).type(TypeScale.label, .muted).lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                }
+            }
+            .padding(Space.s)
+        }
+        .ground()
     }
 }

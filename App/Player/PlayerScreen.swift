@@ -14,22 +14,28 @@ struct PlayerScreen: View {
     @State private var reps = 8
     @State private var kg: Double = 0
 
-    @ScaledMetric(relativeTo: .largeTitle) private var stage: CGFloat = 220
-
     var body: some View {
         if let run = host.run {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let now = journal.clock()
                 VStack(alignment: .leading, spacing: 0) {
                     header(run)
-                    ScrollView {
+                    // The figure takes the room the words leave; where large text leaves too little, it all scrolls.
+                    ViewThatFits(in: .vertical) {
                         VStack(alignment: .leading, spacing: 0) {
-                            figure(run)
-                            step(run, now: now).padding(.top, Space.l)
+                            figure(run).frame(minHeight: 160, idealHeight: 160, maxHeight: 360)
+                            step(run, now: now).padding(.top, Space.l).fixedSize(horizontal: false, vertical: true)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                figure(run).frame(height: 160)
+                                step(run, now: now).padding(.top, Space.l)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: .infinity, alignment: .top)
                     controls(run).padding(.top, Space.m)
                 }
                 .padding(.horizontal, Space.gutter)
@@ -75,7 +81,6 @@ struct PlayerScreen: View {
         let moving = !run.finished && !run.paused && current?.kind != .rest && run.phase != .leadIn
         ExerciseFigure(figure: current?.kind == .rest ? "breathe" : id, animate: moving)
             .frame(maxWidth: .infinity)
-            .frame(height: stage)
             .opacity(run.finished || current?.kind == .rest ? 0.55 : 1)
             .id(id)
             .padding(.top, Space.m)

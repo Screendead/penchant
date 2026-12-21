@@ -55,7 +55,7 @@ extension Fig {
         var figures: [String] { [plain, db, kb, bb, machine].compactMap { $0 } }
     }
 
-    nonisolated(unsafe) static let rules: [MatchRule] = [
+    static let rules: [MatchRule] = [
         // Warm-up, mobility and stretches named for one move, before the lifts whose words they share.
         MatchRule("breath", "breathe"), MatchRule("cat cow|cat camel", "catCow"), MatchRule("child", "childsPose"),
         MatchRule("down(ward)? dog|downward", "downDog"),

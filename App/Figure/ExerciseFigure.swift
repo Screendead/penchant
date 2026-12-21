@@ -142,7 +142,7 @@ struct FigureScene {
                 }
             }
         }
-        var props = PropMarks(map: map, scale: scale, stroke: stroke * 0.55)
+        let props = PropMarks(map: map, scale: scale, stroke: stroke * 0.55)
         def.back?(props, rig, t)
         marks += props.take()
 
@@ -269,32 +269,44 @@ extension FigureScene.Shape {
     }
 }
 
-/// Paper: ink lines, the working segments in the Train palette's dusk.
+/// Paper: ink lines, the working segments in the Train palette's dusk. Each run of marks sharing an ink and a
+/// strength is drawn opaque into one faded layer, so joints where strokes overlap never darken.
 private enum PaperFigure {
     static func draw(_ marks: [FigureScene.Mark], in ctx: inout GraphicsContext, look: Look) {
         let train = look.theme.trainPalette(look.brightness)
         let body = look.palette.text.color
         let hot = train.dusk.ink.color
         let prop = look.palette.outline.color
-        for m in marks {
-            let color: Color =
-                switch m.ink {
-                case .body: body
-                case .hot, .trace, .glow: hot
-                case .prop: prop
-                }
-            let path = m.shape.path
-            let style = StrokeStyle(lineWidth: m.width, lineCap: .round, lineJoin: .round)
-            switch m.shape {
-            case .circle(_, _, let fill) where fill:
-                ctx.fill(path, with: .color(m.ink == .prop ? color : body.opacity(m.alpha)))
-                if m.ink == .prop { ctx.stroke(path, with: .color(color), style: style) }
-            case .box:
-                ctx.fill(path, with: .color(color.opacity(0.18)))
-                ctx.stroke(path, with: .color(color), style: style)
-            default:
-                ctx.stroke(path, with: .color(color.opacity(m.alpha)), style: style)
+        func color(_ ink: FigureScene.Ink) -> Color {
+            switch ink {
+            case .body: body
+            case .hot, .trace, .glow: hot
+            case .prop: prop
             }
+        }
+        var i = 0
+        while i < marks.count {
+            var j = i + 1
+            while j < marks.count, marks[j].ink == marks[i].ink, marks[j].alpha == marks[i].alpha { j += 1 }
+            let run = marks[i..<j]
+            let ink = color(marks[i].ink)
+            ctx.drawLayer { layer in
+                layer.opacity = marks[i].alpha
+                for m in run {
+                    let path = m.shape.path
+                    let style = StrokeStyle(lineWidth: m.width, lineCap: .round, lineJoin: .round)
+                    switch m.shape {
+                    case .circle(_, _, let fill) where fill:
+                        layer.fill(path, with: .color(ink))
+                    case .box:
+                        layer.fill(path, with: .color(ink.opacity(0.18)))
+                        layer.stroke(path, with: .color(ink), style: style)
+                    default:
+                        layer.stroke(path, with: .color(ink), style: style)
+                    }
+                }
+            }
+            i = j
         }
     }
 }

@@ -18,7 +18,9 @@ struct TrainingScreen: View {
                     TrainingHero()
                     if journal.trainingProfile != nil {
                         WeekStrip().padding(.top, Space.xxxl)
-                        WeekMinutes().padding(.top, Space.xxl)
+                        if journal.minutesByWeek(8).contains(where: { $0 > 0 }) {
+                            WeekMinutes().padding(.top, Space.xxl)
+                        }
                     }
                     QuietRow("Training settings") { navigator.open(.trainingSettings) }
                         .padding(.top, Space.xxl)
@@ -38,7 +40,6 @@ struct TrainingHero: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(SessionHost.self) private var host
-    @ScaledMetric(relativeTo: .largeTitle) private var stage: CGFloat = 240
 
     var body: some View {
         let next = journal.scheduled().first
@@ -82,9 +83,12 @@ struct TrainingHero: View {
     private func figure(_ id: String, moving: Bool) -> some View {
         ExerciseFigure(figure: id, animate: moving)
             .frame(maxWidth: .infinity)
-            .frame(height: stage)
+            .frame(height: Self.stage)
             .id(id)
     }
+
+    /// The figure's box; a drawing, so it keeps its size at every text size.
+    static let stage: CGFloat = 220
 
     private func title(_ words: String) -> some View {
         Text(words).type(TypeScale.displayXL).fixedSize(horizontal: false, vertical: true)
@@ -160,7 +164,7 @@ struct WeekStrip: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
-    @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 26
+    private let mark: CGFloat = 26
 
     var body: some View {
         let days = journal.stripDays()
@@ -187,18 +191,18 @@ struct WeekStrip: View {
         let isToday = d.day == journal.today
         return VStack(spacing: Space.xs) {
             Text(letter(d.day)).type(TypeScale.label, isToday ? .text : .muted)
+            let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
             ZStack {
                 switch d.mark {
-                case .done: Circle().fill(look.palette.accent.color)
+                case .done: shape.fill(look.palette.accent.color)
                 case .planned:
-                    Circle().strokeBorder(isToday ? look.palette.accent.color : look.palette.outline.color, lineWidth: isToday ? 2.5 : 1.5)
+                    shape.stroke(isToday ? look.palette.accent.color : look.palette.outline.color, lineWidth: isToday ? 2.5 : 1.5)
                 case .missed:
-                    Circle().strokeBorder(look.palette.outline.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                case .none: Circle().fill(look.palette.line.color).frame(width: 6, height: 6)
+                    shape.stroke(look.palette.outline.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                case .none: shape.fill(look.palette.line.color).frame(width: 6, height: 6)
                 }
             }
             .frame(width: mark, height: mark)
-            .clipShape(look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle()))
         }
         .padding(.vertical, Space.xs)
         .frame(minHeight: Sizes.hitTarget)
@@ -237,10 +241,10 @@ struct WeekMinutes: View {
 
 extension JournalModel {
     /// Minutes done in each of the last `count` weeks, Monday to Sunday, this week last.
-    func minutesByWeek(_ count: Int) -> [Int] {
+    func minutesByWeek(_ count: Int, in logs: [SessionLog]? = nil) -> [Int] {
         let monday = today.monday
         var out = Array(repeating: 0, count: count)
-        for log in sessionLogs where log.outcome != .skipped {
+        for log in logs ?? sessionLogs where log.outcome != .skipped {
             let day = doneDay(log, days: days, today: today)
             let back = day.days(to: monday)
             let index = count - 1 - Int((Double(back) / 7).rounded(.up))

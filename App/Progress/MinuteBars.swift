@@ -8,18 +8,17 @@ struct MinuteBars: View {
 
     var body: some View {
         let top = max(values.max() ?? 0, 1)
-        HStack(alignment: .bottom, spacing: Space.xs) {
-            ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-                let last = i == values.count - 1
-                UnevenRoundedRectangle(
-                    topLeadingRadius: look.corner(4), topTrailingRadius: look.corner(4), style: .continuous
-                )
-                .fill(last ? look.palette.accent.color : look.palette.outline.color.opacity(0.45))
-                .frame(maxWidth: .infinity)
-                .frame(height: v == 0 ? 2 : max(4, CGFloat(v) / CGFloat(top) * 64))
+        GeometryReader { geo in
+            HStack(alignment: .bottom, spacing: Space.xs) {
+                ForEach(Array(values.enumerated()), id: \.offset) { i, v in
+                    UnevenRoundedRectangle(topLeadingRadius: look.corner(4), topTrailingRadius: look.corner(4), style: .continuous)
+                        .fill(i == values.count - 1 ? look.palette.accent.color : look.palette.outline.color.opacity(0.45))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: v == 0 ? 2 : max(4, CGFloat(v) / CGFloat(top) * geo.size.height))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(maxHeight: .infinity, alignment: .bottom)
         .accessibilityHidden(true)
     }
 }
