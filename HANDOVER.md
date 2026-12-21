@@ -38,15 +38,12 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone and Mac: build 3155 (`master` at #538: the coach without a training profile), installed
-  2026-12-17.
+- Jack's iPhone: the Swift app, 0.3.0 (4119) from `rebuild`, against production, installed 2026-12-20. His Mac
+  keeps Flutter build 3155. His first look (2026-12-21) is item 0m.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
-- Rebuild: the plan is approved (2026-12-18) and the groundwork has started (Next, items 0a to 0c). Jack's answers
-  on all three pages are applied in `docs/rebuild/plan/`. The two phones (Jack's and the second person's) keep the
-  frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
-  place, and never before logging works. Jack's phone switches with the build that holds food logging and training
-  (M7a and M8; his answer, 2026-12-18). Until then Jack sees Simulator clips and the browser prototype.
+- Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the
+  frozen app until the new one covers what that person uses (one app id: the new app replaces the old in place).
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed with "No Accounts". Xcode
   is signed in (Jack, 2026-12-20, with a screenshot): the likely cause is `xcodebuild` run inside the sandbox, which
   cannot see the account. Run the Ad Hoc export outside the sandbox before calling it a sign-in problem.
@@ -189,6 +186,36 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     descriptions; the weekly read's stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters,
     Call it); the calibration workflow needs a copy on master before its schedule fires (it will run red until the
     model passes); making the model pass its gate (research).
+0m. **Jack's first look, 2026-12-21** [local, in flight]. Jack on 0.3.0: it doesn't look like the mockups (he
+   expected Today primary with the coach input at the bottom: now a standing call, superseding "opens in the
+   conversation"); nothing loaded although online; banned mechanism copy in the offline line; odd, uneven spacing in
+   every skin; reversed back transitions (Neon) and no edge-swipe back; Terminal needs a real terminal font; the dial
+   should fill the width; a crowded text tab bar (wants bespoke per-skin icons); Training and Food are lists of
+   options (wants today's workout as an animated stick figure with Start; Food goals is a wall of prose: visualise
+   or cut); Settings only reachable from Today with no sign of it; add-rows inside lists ("Add a habit" among the
+   habits; look for more); a delay on every tap; graph controls on a separate page that doesn't update the graph.
+   - Done: the loading bug was production lacking `ownerID ASC, createdAt ASC` indexes on vices and activities (the
+     emulators never enforce indexes). #822 on `master`, deployed and READY; Jack confirmed habits and entries load.
+     #824 adds `tools/swift-index-scan.py` to `swift.yml` so a query without an index fails CI.
+   - In flight when this was written (worktrees under `~/development/tracker-worktrees/`, renders under
+     `~/development/tracker-tools/ui-sweep/<area>/`): the spine on `ui-sweep` (Today is home, coach row above an
+     icon bar); owner branches `ui-sweep-{themes,today,training,food,lists,sync,latency}` from it; `ui-sweep-history`
+     (graph controls under the chart, the "Ranges and views" page deleted, and the second loading cause: the
+     older-entries read gives up after 10 s and was never asked again, fixed in its commit 93ef4da8, unverified on
+     the phone). Each opens a PR into `ui-sweep`; none is merged.
+   - Left, in order: (1) look at each owner's renders beside `docs/rebuild/plan/mockups/`, fix or carry each
+     difference, merge into `ui-sweep`; (2) PR `ui-sweep` into `rebuild` (only PRs into `rebuild` run `swift.yml`),
+     merge when green, watch `rebuild`'s run; (3) a clip (`tools/record-clip.sh`) of edge-swipe back, back-transition
+     direction and tap response, since stills can't show them; (4) before and after beside the mockup on a page for
+     Jack; (5) install on his iPhone, read one launch's log for failed-precondition or permission-denied, and check
+     an all-time range fills in; (6) bring the plan docs into line with Today-first once the sweep shows how Today
+     and the coach input behave: `mockups/index.html`'s banner says the prototype supersedes the mockups,
+     `mockups/coach-tab.html` and `prototype/index.html` show a Coach tab, `today-and-needs.md` section 1 still lands
+     "Not now" and the walk-through in the conversation (its "2 things left" card, three tabs), `training.md:284`
+     starts proactive turns on open "because the app opens in the conversation"; anything that needs a design call
+     goes to Jack as a pitch; (7) `constitution-audit.js` still lists `test/firestore_indexes_test.dart`, gone from
+     `rebuild`; (8) remove finished worktrees, leaving `build/` for the reaper.
+
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
