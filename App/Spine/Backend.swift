@@ -24,6 +24,8 @@ struct Snapshot<T: Sendable>: Sendable {
     var pending: Set<String> = []
     /// True while the rows come only from this phone's cache and the server has not confirmed them.
     var fromCache = false
+    /// The server refused the read with this error code; `rows` are the last ones heard and the store is retrying.
+    var fault: Int? = nil
 }
 
 /// A change the server refused, worded for the refused-changes page.

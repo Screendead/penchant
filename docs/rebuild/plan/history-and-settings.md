@@ -83,8 +83,9 @@ UAT gareth major).
   `metadata.isFromCache == false`, or once the store's own persisted "synced through" mark for that query shape
   covers the range and nothing is pending. Firestore's cache is on by default on Apple platforms and a listener can
   ask for metadata changes to see where a snapshot came from (Firebase, "Access data offline", checked 2026-12-17).
-  Offline and not covered, the page shows what the phone holds with "This phone has your entries from 3 March. The
-  rest loads when you're online." and greys the figure. The cause of Priya's chart (a first snapshot from a part-filled
+  Offline (the live window unconfirmed for 3 s) and not covered, the page greys what the phone holds under "Syncs
+  when you're back online." (Jack, 2026-12-21: no lines about the mechanism). Online and unconfirmed, it shows the
+  loading line until the read lands; a read the server refuses is never treated as offline. The cause of Priya's chart (a first snapshot from a part-filled
   cache, `lib/trends/trends_sheet.dart:578-583`) is inferred, not proven, so the M5 device run includes the exact
   sequence she used: open a fresh install, Wine, 30 days to 1 year, day to week (rule 10).
 - **Group totals.** A group adds habits only in a shared measure: alcohol in UK units (8 g, the figure Trends and the

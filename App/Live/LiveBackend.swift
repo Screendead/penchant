@@ -160,23 +160,23 @@ struct LiveSource: JournalSource {
     var uid: String { store.uid }
     var journal: any Journal { FirestoreJournal(store, journalKey: journalKey) }
 
-    func habits() -> AsyncStream<Snapshot<Habit>> { mapped(store.habits()) { Self.snapshot($0) } }
+    func habits() -> AsyncStream<Snapshot<Habit>> { Self.snapshots(store.habits()) }
 
-    func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> {
-        mapped(store.entries(from: from, to: to)) { Self.snapshot($0) }
-    }
+    func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> { Self.snapshots(store.entries(from: from, to: to)) }
 
     func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
-        mapped(store.records(collection, from: from)) { Self.snapshot($0) }
+        Self.snapshots(store.records(collection, from: from))
     }
 
     func habitEntries(habitID: String, through: Store.Timestamp?, limit: Int) async -> Snapshot<Entry> {
-        // A failed read shows as nothing confirmed, never as an empty history.
-        Self.snapshot(await store.habitEntries(habitID: habitID, through: through, limit: limit))
-            ?? Snapshot(rows: [], fromCache: true)
+        switch await store.habitEntries(habitID: habitID, through: through, limit: limit) {
+        case .rows(let rows, let fromCache): Self.snapshot(rows, fromCache: fromCache)
+        // Nothing confirmed, never an empty history.
+        case .failed(let code): Snapshot(rows: [], fromCache: true, fault: code)
+        }
     }
 
-    func dayNotes() -> AsyncStream<Snapshot<DayNote>> { mapped(store.dayNotes()) { Self.snapshot($0) } }
+    func dayNotes() -> AsyncStream<Snapshot<DayNote>> { Self.snapshots(store.dayNotes()) }
 
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>? {
         store.household(journalKey: journalKey, sinceWeek: sinceWeek)
@@ -251,11 +251,31 @@ struct LiveSource: JournalSource {
         } catch { return false }
     }
 
-    /// A failed listen keeps the last rows on screen.
-    static func snapshot<T: Sendable>(_ state: ReadState<T>) -> Snapshot<T>? {
-        guard case .rows(let rows, let fromCache) = state else { return nil }
-        return Snapshot(
-            rows: rows.map(\.value), pending: Set(rows.filter(\.pending).map(\.id)), fromCache: fromCache)
+    static func snapshot<T: Sendable>(_ rows: [Row<T>], fromCache: Bool) -> Snapshot<T> {
+        Snapshot(rows: rows.map(\.value), pending: Set(rows.filter(\.pending).map(\.id)), fromCache: fromCache)
+    }
+
+    /// A failed listen keeps the last rows, unconfirmed, and says why; the store listens again on its own.
+    static func snapshots<T: Sendable>(_ states: AsyncStream<ReadState<T>>) -> AsyncStream<Snapshot<T>> {
+        AsyncStream { continuation in
+            let task = Task {
+                var last = Snapshot<T>(rows: [], fromCache: true)
+                for await state in states {
+                    switch state {
+                    case .rows(let rows, let fromCache):
+                        last = snapshot(rows, fromCache: fromCache)
+                        continuation.yield(last)
+                    case .failed(let code):
+                        var faulted = last
+                        faulted.fromCache = true
+                        faulted.fault = code
+                        continuation.yield(faulted)
+                    }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 }
 

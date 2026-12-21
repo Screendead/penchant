@@ -68,8 +68,9 @@ public struct FirestoreFoodShelves: FoodShelves {
             guard let c = ShelfPlace.collection(shelf) else { return [] }
             var q: Query = db.collection(c.rawValue).whereField("ownerID", isEqualTo: store.uid)
             if shelf == .mealPlans {
-                q = q.whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
-                    .order(by: "createdAt", descending: true)
+                q = db.query(.mealPlans, store.uid)
+                    .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
+                    .ordered(.mealPlans)
             }
             let snapshot = try await q.getDocuments()
             return snapshot.documents.compactMap { ShelfOpen.own(shelf, FirestoreCoding.document($0), sealer: store.sealer) }
@@ -470,8 +471,9 @@ final class ShelvesListen: @unchecked Sendable {
             guard let c = ShelfPlace.collection(shelf) else { continue }
             var q: Query = db.collection(c.rawValue).whereField("ownerID", isEqualTo: uid)
             if shelf == .mealPlans {
-                q = q.whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
-                    .order(by: "createdAt", descending: true)
+                q = db.query(.mealPlans, uid)
+                    .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
+                    .ordered(.mealPlans)
             }
             listen.listenQuery(q, shelf: shelf, key: shelf.rawValue, g) { ShelfOpen.own(shelf, $0, sealer: sealer) }
         }

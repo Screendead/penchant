@@ -21,13 +21,14 @@ extension JournalModel {
 
     /// What a page of a habit's history (read with `limit`) can vouch for: complete when the server answered it, or
     /// when the mark covers its oldest row; a short page claims the end of the history, so the mark must cover the
-    /// whole journal. Else it holds rows only from the mark on.
+    /// whole journal. Else, offline, it holds rows only from the mark on, and online it is still loading.
     func pageCoverage(_ page: Snapshot<Entry>, limit: Int) async -> Coverage {
         guard page.fromCache else { return .complete }
         let oldest = page.rows.last.map { days.day(containing: $0.createdAt.date) } ?? today
         let start = page.rows.count < limit ? Self.floorDay : oldest
         return Coverage.of(
-            from: start, today: today, .init(serverConfirmed: false, syncedThrough: await syncedThroughDay(), gaveUp: true))
+            from: start, today: today,
+            .init(serverConfirmed: false, syncedThrough: await syncedThroughDay(), gaveUp: offline))
     }
 
     /// Nil for a journal whose store keeps no mark.
