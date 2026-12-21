@@ -44,3 +44,6 @@ penchant-debug-*.json
 *.debug.json
 functions/.env.local
 /ScreenTime/Info.plist
+
+# Licensed faces from older device builds; never committed.
+/assets/private_fonts/
