@@ -67,7 +67,9 @@ struct ProteinRing: View {
             .padding(Self.stroke / 2)
             if !size.isAccessibilitySize {
                 VStack(spacing: 0) {
-                    Text(day.proteinWords).type(TypeScale.countXL).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(day.proteinWords)
+                        .type(TypeScale.countXL, day.protein == nil && !day.food.meals.isEmpty ? .muted : .text)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                     Text("of \(day.aimWords)").type(TypeScale.bodyS, .muted).lineLimit(1)
                 }
                 .padding(.horizontal, Space.xl)
