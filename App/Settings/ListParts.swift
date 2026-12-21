@@ -43,6 +43,7 @@ struct AddButton: View {
     let title: String
     let action: () -> Void
     @Environment(\.look) private var look
+    @ScaledMetric(relativeTo: .body) private var ring = Sizes.circleButton
 
     init(_ title: String, action: @escaping () -> Void) {
         self.title = title
@@ -52,9 +53,9 @@ struct AddButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                AppIcon(.add, size: Space.l)
+                AppIcon(.add, size: ring / 2)
                     .foregroundStyle(look.palette.text.color)
-                    .frame(width: Sizes.circleButton, height: Sizes.circleButton)
+                    .frame(width: ring, height: ring)
                     .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1))
                 Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

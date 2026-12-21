@@ -55,6 +55,9 @@ struct PrivacySettingsScreen: View {
             RowGroup {
                 LinkRow("What leaves the device") { navigator.open(.settingsLeaves) }
                 ClaudeTodayRow()
+                    .padding(.vertical, Space.m)
+                    .frame(minHeight: ChoiceRow.height)
+                    .overlay(alignment: .bottom) { LineRule() }
             }
         }
     }
