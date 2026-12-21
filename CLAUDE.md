@@ -15,7 +15,7 @@ a decision) stays one until Jack decides.
 ## How work is done
 
 `CONSTITUTION.md` (Jack, 2026-11-20): one owner per piece, done means impeccable to Jack's eye on his iPhone and Mac,
-no review rounds, and tests only for what the eye cannot see. Read it before writing a brief or a test. The workflow
+no oversight layers, and tests only for what the eye cannot see. Read it before writing a brief or a test. The workflow
 `constitution-audit` (`.claude/workflows/constitution-audit.js`) brings the code back into line between waves.
 
 ## Hard rules
