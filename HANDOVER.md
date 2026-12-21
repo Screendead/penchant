@@ -198,14 +198,40 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
    - Done: the loading bug was production lacking `ownerID ASC, createdAt ASC` indexes on vices and activities (the
      emulators never enforce indexes). #822 on `master`, deployed and READY; Jack confirmed habits and entries load.
      #824 adds `tools/swift-index-scan.py` to `swift.yml` so a query without an index fails CI.
-   - In flight when this was written (worktrees under `~/development/tracker-worktrees/`, renders under
-     `~/development/tracker-tools/ui-sweep/<area>/`): the spine on `ui-sweep` (Today is home, coach row above an
-     icon bar); owner branches `ui-sweep-{themes,today,training,food,lists,sync,latency}` from it; `ui-sweep-history`
-     (graph controls under the chart, the "Ranges and views" page deleted, and the second loading cause: the
-     older-entries read gives up after 10 s and was never asked again, fixed in its commit 93ef4da8, unverified on
-     the phone). Each opens a PR into `ui-sweep`; none is merged.
-   - Left, in order: (1) look at each owner's renders beside `docs/rebuild/plan/mockups/`, fix or carry each
-     difference, merge into `ui-sweep`; (2) PR `ui-sweep` into `rebuild` (only PRs into `rebuild` run `swift.yml`),
+   - Where the sweep stopped (2026-12-21). Most owners stopped early when the Mac's disk filled; every branch is
+     pushed, none has a PR, none is merged. Worktrees `~/development/tracker-worktrees/ui-sweep-<area>`, renders
+     and owner notes under `~/development/tracker-tools/ui-sweep/<area>/`.
+     - `ui-sweep` (spine, ffcdf73b): Today is home; coach row (field and mic) above an icon-only bar on place
+       roots; the conversation is an overlay (`navigator.openCoach`); the bar no longer slides with pages;
+       edge-swipe back on pushed pages; a Settings button in every place header; `AppIcon` with Paper glyphs and
+       hooks for Neon and Terminal. Clip walked live on the Simulator. Not watched live: the mic opening
+       listening, a flow page's edge drag, Neon's mirrored pop, a flow from a coach card returning to it.
+       Its choices beyond the brief: both day arrows on Today removed (swipe sideways instead), no coach row on
+       pushed pages, Needs only on Today.
+     - `ui-sweep-latency` (done, measured): the ~0.56 s delay on every row that opens another flow was the one
+       full-screen cover dismissing and presenting again; now one cover swaps pages (38-58 ms). Paper rows dim
+       while pressed.
+     - `ui-sweep-today` (done, last render unfinished): one gap between Today's items, a full-width dial with
+       00/06/12/18 numerals, the strip as a tile, Needs above it, habit rows on the spacing scale.
+     - `ui-sweep-training` (last commit 79d1b170 never compiled): the frozen app's 100 stick figures ported to
+       Swift, drawn per theme; Training opens on today's figure with Start; week strip and 8-week bars below.
+     - `ui-sweep-food` (last commit is the owner's uncompiled, unrendered final fixes, committed as WIP): Goals
+       drawn as a protein bar, per-meal bars and energy, "Why" behind a link; Food place as a protein ring and a
+       day strip; Kitchen, Foods and Shopping fixes. Render the food cases before merging.
+     - `ui-sweep-lists` (done, one small fix may be missing): Settings in three groups; add buttons sit under
+       their lists, apart from the items; facts shown as plain rows, not dead links; mechanism lines cut. Check
+       `settings-privacy`, `settings-tracking` renders.
+     - `ui-sweep-sync` (done, its last tests not run): a failed listen retries with backoff instead of ending
+       (the second loading cause), sealed documents open off the main thread, query shapes checked against
+       master's indexes in a Swift test.
+     - `ui-sweep-themes` (compiled, nothing rendered or eye-checked): bespoke Neon and Terminal icons; Terminal's
+       face becomes IBM 3270 (BSD, committed) and Comic Code is removed entirely. That font swap is a design
+       call for Jack, not taken. Its notes: Back in multi-step flows still slides the wrong way (each step is a
+       new `FlowPage`; fix in Kit or per flow), and its Neon page-turn beam probably never fires.
+     - `ui-sweep-history`: graph controls under the chart, the separate ranges page deleted, an unconfirmed
+       older read retried with 120 s patience. Its owner was still finishing when this was written.
+   - Left, in order: (1) finish each branch above (build, render, look beside `docs/rebuild/plan/mockups/`, fix
+     or carry each difference), then merge into `ui-sweep`, spine first; (2) PR `ui-sweep` into `rebuild` (only PRs into `rebuild` run `swift.yml`),
      merge when green, watch `rebuild`'s run; (3) a clip (`tools/record-clip.sh`) of edge-swipe back, back-transition
      direction and tap response, since stills can't show them; (4) before and after beside the mockup on a page for
      Jack; (5) install on his iPhone, read one launch's log for failed-precondition or permission-denied, and check
