@@ -860,7 +860,10 @@ struct Flash: Equatable {
         }
         if !snapshot.fromCache, readFaults[name] != nil {
             readFaults[name] = nil
-            if name == Self.windowListen { keepOffline() }
+            if name == Self.windowListen {
+                keepOffline()
+                wholeRevision += 1
+            }
         }
         return true
     }
@@ -900,7 +903,9 @@ struct Flash: Equatable {
                 guard self.heard(Self.windowListen, snapshot) else { continue }
                 self.entries = snapshot.rows
                 self.pending = snapshot.pending
+                let confirmedNow = !snapshot.fromCache && !self.windowConfirmed
                 self.windowConfirmed = !snapshot.fromCache
+                if confirmedNow { self.wholeRevision += 1 }
                 if self.windowConfirmed { self.retryUnconfirmedWhole() }
                 self.keepOffline()
                 self.entriesLoaded = true
