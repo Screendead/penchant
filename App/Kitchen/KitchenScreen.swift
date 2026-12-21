@@ -10,11 +10,11 @@ struct KitchenScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Food", back: { navigator.back() }) {
-            let kitchen = journal.kitchen
+        let kitchen = journal.kitchen
+        Page("Food", back: { navigator.back() }, trailing: { FoodAddButton("Add an item") { navigator.start(.kitchenItem(id: nil)) } }) {
             Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             if kitchen.isEmpty {
-                Text("Nothing in it yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
+                PrimaryButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xl)
             }
             // With a dinner planned tonight, use-first rides in it instead (food-and-household.md section 12).
             let soon = journal.tonight == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
@@ -27,8 +27,6 @@ struct KitchenScreen: View {
                     section(KitchenWords.place(place), items) { KitchenWords.amount($0.item, journal) }
                 }
             }
-            LinkRow("Add an item") { navigator.start(.kitchenItem(id: nil)) }
-                .padding(.top, kitchen.isEmpty ? Space.xl : Space.xxl)
         }
     }
 
@@ -162,12 +160,13 @@ struct KitchenItemFlow: View {
                     LinkRow("Where", value: KitchenWords.place(item.place)) { step = .place }
                     LinkRow("How much", value: KitchenWords.amount(item, journal) ?? "Some") { step = .amount }
                     LinkRow("Use by", value: KitchenWords.useBy(item, journal) ?? "None") { step = .amount }
-                    if let held = item.amount {
-                        LinkRow("Use some") {
-                            used = min(held, item.unit == .item ? 1 : 100)
-                            step = .use
-                        }
+                }
+                if let held = item.amount {
+                    LinkRow("Use some") {
+                        used = min(held, item.unit == .item ? 1 : 100)
+                        step = .use
                     }
+                    .padding(.top, Space.xl)
                 }
             }
         }

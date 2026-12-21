@@ -8,17 +8,34 @@ enum NutritionRenders {
         [
             RenderCase("food-place", seed: .switchBuild) { _ in Placed(.food) { Shell() } },
             RenderCase("food-day", seed: .switchBuild) { _ in FoodDayScreen(day: PreviewJournal.today) },
-            RenderCase("food-place-figures", seed: .switchBuild) { _ in
+            RenderCase("food-place-figures", seed: .switchBuild) { _ in placeFigures },
+            RenderCase("food-place-figures-terminal", seed: .switchBuild, theme: .terminal, time: 2.3) { _ in placeFigures },
+            RenderCase("food-place-figures-neon", seed: .switchBuild, theme: .neon, time: 2.3) { _ in placeFigures },
+            RenderCase("food-place-tonight", seed: .switchBuild) { _ in
                 FoodPlaceContent(
-                    food: sample, aim: guide.aim, savedFoods: 4, logMeal: {}, openDay: {}, openFoods: {}, openGoals: {})
+                    food: sample, aim: guide.aim, savedFoods: 4, now: 17 * 60 + 20, dinnerAt: 19 * 60, logMeal: {}, openDay: {},
+                    openFoods: {}, openGoals: {}, more: FoodPlaceRows(tonight: "Salmon traybake", open: { _ in }),
+                    dinner: FoodTonight(name: "Salmon traybake", had: {}))
+            },
+            RenderCase("food-place-rough", seed: .switchBuild) { _ in
+                FoodPlaceContent(
+                    food: FoodDay(day: PreviewJournal.today, meals: []), aim: MealGuide.of(FoodAnswers()).aim, savedFoods: 0,
+                    now: 9 * 60, logMeal: {}, openDay: {}, openFoods: {}, openGoals: {}, addWeight: {})
             },
             RenderCase("food-day-figures", seed: .switchBuild) { _ in
                 Page("Food", back: {}) {
                     FoodDayContent(food: sample, guide: guide, dayWords: "Today", openMeal: { _ in }, openGoals: {})
                 }
             },
-            RenderCase("food-goals", seed: .switchBuild) { _ in
-                Page("Food", back: {}) { GoalsContent(guide: guide, answer: nil) }
+            RenderCase("food-goals", seed: .switchBuild) { _ in goals },
+            RenderCase("food-goals-terminal", seed: .switchBuild, theme: .terminal, time: 2.3) { _ in goals },
+            RenderCase("food-goals-neon", seed: .switchBuild, theme: .neon, time: 2.3) { _ in goals },
+            RenderCase("food-goals-rough", seed: .switchBuild) { _ in
+                Page("Food", back: {}) {
+                    GoalsContent(
+                        guide: MealGuide.of(FoodAnswers()), food: FoodDay(day: PreviewJournal.today, meals: []), mealsADay: nil,
+                        addWeight: {}, answer: {})
+                }
             },
             RenderCase("food-dial-rim", seed: .switchBuild) { journal in
                 DayDial(
@@ -34,6 +51,16 @@ enum NutritionRenders {
                 .ground()
             },
         ]
+    }
+
+    @MainActor static var placeFigures: some View {
+        FoodPlaceContent(
+            food: sample, aim: guide.aim, savedFoods: 4, now: 14 * 60 + 5, logMeal: {}, openDay: {}, openFoods: {}, openGoals: {},
+            more: FoodPlaceRows(tonight: nil, open: { _ in }))
+    }
+
+    @MainActor static var goals: some View {
+        Page("Food", back: {}) { GoalsContent(guide: guide, food: sample, mealsADay: 3, answer: {}) }
     }
 
     @MainActor static var guide: MealGuide {

@@ -10,11 +10,11 @@ struct FoodsScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Foods", back: { navigator.back() }) {
-            let foods = Array(journal.coachState.foods.reversed())
+        let foods = Array(journal.coachState.foods.reversed())
+        Page("Food", back: { navigator.back() }, trailing: { FoodAddButton("Add a food") { navigator.start(.foodEdit(id: nil)) } }) {
             Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             if foods.isEmpty {
-                Text("None yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
+                PrimaryButton("Add a food") { navigator.start(.foodEdit(id: nil)) }.padding(.top, Space.xl)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(foods, id: \.name) { food in
@@ -26,8 +26,6 @@ struct FoodsScreen: View {
                 .padding(.top, Space.xl)
                 .changes(on: foods.map(\.name))
             }
-            LinkRow("Add a food") { navigator.start(.foodEdit(id: nil)) }
-                .padding(.top, Space.xxl)
         }
     }
 }

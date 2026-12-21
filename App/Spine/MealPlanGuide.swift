@@ -36,7 +36,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "Shopping list",
                 asks: ["shopping", "shopping list", "what to buy", "add to the shopping list", "the shop"],
-                body: "Food, then Week, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
+                body: "Food, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
                 target: .route(route))
         case .weight:
             GuideEntry(
@@ -87,7 +87,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "Log a shop",
                 asks: ["log a shop", "food spend", "what i spent on food", "a receipt", "the food shop"],
-                body: "Food, then Log a shop: the total, typed or read from a receipt on this iPhone. The week's shops and their total show on the Week.",
+                body: "Food, then Shopping, then Log a shop: the total, typed or read from a receipt on this iPhone. The week's shops and their total show on Shopping.",
                 target: .flow(flow))
         case .dinners:
             GuideEntry(

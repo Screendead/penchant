@@ -4,23 +4,26 @@ import Kit
 import Store
 import SwiftUI
 
-/// Food › Shopping: what the week still needs, lines added by hand, a tick each.
+/// Food › Shopping: a field that adds a line, what the week still needs with a tick each, then the week's shops.
 struct ShoppingScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @State private var adding = false
     @State private var newLine = ""
-    @FocusState private var typing: Bool
 
     var body: some View {
         let list = journal.shoppingList
         let plan = journal.mealPlan(weekOf: journal.today)
         let toCheck = list.check
-        Page("Week", back: { navigator.back() }, trailing: { share(list) }) {
+        Page("Food", back: { navigator.back() }, trailing: { share(list) }) {
             Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-            if list.isEmpty {
-                Text(plan == nil ? "Nothing to buy." : "Everything's in.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
+            HStack(spacing: Space.s) {
+                KitField("Add an item", text: $newLine)
+                    .submitLabel(.done)
+                    .onSubmit { Task { await add() } }
+                if !newLine.isEmpty { QuietButton("Add", ink: .text) { Task { await add() } } }
             }
+            .padding(.top, Space.xl)
+            if list.isEmpty, plan != nil { Text("Everything's in.").type(TypeScale.bodyL, .muted).padding(.top, Space.l) }
             if !list.buy.isEmpty {
                 VStack(spacing: ChoiceRow.gap) {
                     ForEach(list.buy) { line in
@@ -45,34 +48,24 @@ struct ShoppingScreen: View {
                 }
                 .padding(.top, Space.s)
             }
-            if adding {
-                HStack(spacing: Space.s) {
-                    KitField("Bin bags", text: $newLine)
-                        .focused($typing)
-                        .submitLabel(.done)
-                        .onSubmit { Task { await add() } }
-                    QuietButton("Add", ink: .text) { Task { await add() } }
-                }
-                .padding(.top, Space.xxl)
-                .onAppear { typing = true }
-            } else {
-                LinkRow("Add a line") { adding = true }.padding(.top, Space.xxl)
+            VStack(alignment: .leading, spacing: 0) {
+                ShopsLine()
+                if !journal.shelfHome.shared { LinkRow("Log a shop") { navigator.start(.shop(id: nil)) } }
             }
+            .padding(.top, Space.xxl)
         }
     }
 
     @ViewBuilder private func share(_ list: ShoppingList) -> some View {
         if let from = list.from, list.buy.contains(where: { !$0.ticked }) || list.check.contains(where: { !$0.ticked }) {
-            ShareLink(item: list.shareText(from: from, locale: journal.locale)) {
-                Image(systemName: "square.and.arrow.up").frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
-            }
-            .accessibilityLabel("Share the list")
+            ShareLink(item: list.shareText(from: from, locale: journal.locale)) { shareWords }
         } else if list.from == nil, list.buy.contains(where: { !$0.ticked }) {
-            ShareLink(item: list.buy.filter { !$0.ticked }.map { $0.shareWords(journal.locale) }.joined(separator: "\n")) {
-                Image(systemName: "square.and.arrow.up").frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
-            }
-            .accessibilityLabel("Share the list")
+            ShareLink(item: list.buy.filter { !$0.ticked }.map { $0.shareWords(journal.locale) }.joined(separator: "\n")) { shareWords }
         }
+    }
+
+    private var shareWords: some View {
+        Text("Share").underline().type(TypeScale.body, .muted).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
     }
 
     private func input(_ line: ShoppingLine, planID: String?) -> ShoppingTickInput {
@@ -93,10 +86,7 @@ struct ShoppingScreen: View {
 
     private func add() async {
         let name = newLine.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !name.isEmpty else {
-            adding = false
-            return
-        }
+        guard !name.isEmpty else { return }
         newLine = ""
         let id = ActionContext.firestoreID()
         if await applied(ShoppingAdd.self, .init(name: name, id: id)) {
@@ -163,7 +153,7 @@ private struct ShopLineRow: View {
     }
 }
 
-/// The week's shops as one line: how many, and their total so far. Drawn on the Week; a tap lists them, each one
+/// The week's shops as one line: how many, and their total so far. Drawn on Shopping; a tap lists them, each one
 /// opening to change or delete it.
 struct ShopsLine: View {
     @Environment(JournalModel.self) private var journal
@@ -182,7 +172,7 @@ struct ShopsLine: View {
                 Button {
                     open.toggle()
                 } label: {
-                    Text("Shops this week: \(week.shops), \(money(week.total, currency)) so far")
+                    Text("This week: \(week.shops) \(week.shops == 1 ? "shop" : "shops"), \(money(week.total, currency))")
                         .type(TypeScale.body, .muted)
                         .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
                         .contentShape(Rectangle())
