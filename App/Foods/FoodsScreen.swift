@@ -40,10 +40,10 @@ enum FoodWords {
         let shown = food.nutrientsFor(1, .serving) ?? food.per100
         let mark = food.source == .estimate ? "~" : ""
         let parts = [
-            shown.values[.kcal].map { "\(mark)\(journal.number($0.rounded())) kcal" },
-            shown.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10)) g protein" },
+            shown.values[.kcal].map { "\(journal.number($0.rounded())) kcal" },
+            shown.values[.proteinG].map { "\(journal.number(($0 * 10).rounded() / 10)) g protein" },
         ].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : mark + parts.joined(separator: " · ")
     }
 }
 
