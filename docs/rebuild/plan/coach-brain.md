@@ -753,7 +753,7 @@ as-is").
   review rules (one entry per amount, far-above-usual warning, quoted notes only), the alias list for habit names,
   and speech-to-text. The words-to-entries grammar is specified there and executed here.
 - **`today-and-needs.md`:** the Needs list as a function the coach reads; a Need can open the coach with a named
-  ability (the coach sits first in the bar and the app opens in the conversation: decided, Jack, 2026-12-18); when
+  ability (the coach's input sits at the bottom of the screen, not in a tab: Jack, 2026-12-21); when
   proactive turns are due and whether they may run in the
   background.
 - **`insights-and-models.md`:** the lookup functions behind fixed lookups and the comparison line's numbers; findings as a

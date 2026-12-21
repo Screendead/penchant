@@ -73,11 +73,12 @@ Hosted runners are free while the repository is public; Jack's Mac is not free, 
 
 | Where | When | What runs |
 | --- | --- | --- |
-| `swift-checks.yml`, `macos-26`, on `rebuild` | PR into `rebuild` | `swift test` for each package on the macOS host, no Simulator (inferred: needs every package to build for macOS); a diff check that regenerates `Tokens.swift`, `actions.schema.json` and the rules field sets from the collection table and fails on a difference; an unsigned build of the app, widgets and Watch app for the iOS Simulator and for a generic watchOS device (the `arm64_32` slice) |
+| `swift.yml`, `macos-26`, on `rebuild` | PR into and push to `rebuild` | `swift test` for each package on the macOS host (it checks `Tokens.swift` and the actions schema against their sources); an unsigned build of the app, widgets and Watch app for the iOS Simulator, and the app's tests; screens import no Firebase. Not built: the rules field-set check and the generic watchOS device build (`arm64_32`) |
+| `store-emulators.yml`, `macos-26`, on `rebuild` | PR touching the Store or the rules | The Store's tests against the emulators, in a Simulator |
 | `checks.yml`, Linux, on `master` (exists) | PR to `master` touching Dart or `fixtures/**` | As today, plus: the Dart tests that open Swift-made envelopes and re-open the committed vectors |
 | `rules-tests.yml`, on `master` (exists) | PR touching rules | As today; each new collection's block arrives with its tests |
 | `functions.yml`, on `master` (exists) | PR touching `functions/**` or `fixtures/actions/**` | As today, plus: the old fixtures against the old callables on every change (coach-brain section 13), and the new callables' checks against `actions.fixture.json` |
-| `swift-after-merge.yml`, `macos-26`, on `rebuild` | Push to `rebuild`, debounced like `e2e.yml` | One Simulator run against the emulators (`demo-tracker`): the two-client test below, the in-place upgrade on the Simulator, and UI-test screenshots of the fixed render scenes in Paper, uploaded as stills for the eye |
+| `swift-after-merge.yml` (not built) | Push to `rebuild`, debounced like `e2e.yml` | One Simulator run against the emulators (`demo-tracker`): the two-client test below, the in-place upgrade on the Simulator, and UI-test screenshots of the fixed render scenes in Paper, uploaded as stills for the eye |
 | `swift-calibration.yml`, `macos-26`, on `rebuild` | Weekly and by hand | The null simulations at each comparison's false-alarm line (rule 11); never on a PR |
 | `e2e.yml`, on `master` (exists) | Push to `master` touching Flutter paths | The frozen app's suite, unchanged, so a fix-forward is still proven |
 | The Mac renderbox | A `needs-mac` issue | The recorded Simulator runs and clips; the device probes; theme frames that need Metal (a hosted runner's virtual GPU is not trusted for shader stills, inferred); the Flutter theme reference set; the local-only replay of Jack's journal through both engines; after the switch, signed installs on Jack's iPhone and Watch |
@@ -236,10 +237,9 @@ quit and appears in the Flutter app on the Mac. Each tile's +1 logs one (Jack, 2
 tile opens the habit's page. There is no guest path: sign-in is Apple or email only, plus the one-screen link step
 for a frozen-app guest (`history-and-settings.md` 9.1).
 
-**M2. Needs and the phone tier.** The Needs engine and the walk-through; the conversation as the opening
-place (Jack, 2026-12-18, option C: the app opens in the conversation, or in the walk-through when something is
-needed; `today-and-needs.md` section 4) and the bar with Coach first, then Today, History absent until M5; urges
-and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
+**M2. Needs and the phone tier.** The Needs engine and the walk-through; Today as the opening place, the coach's
+text input at the bottom of the screen and no Coach tab (Jack, 2026-12-21, superseding option C), History absent
+until M5; urges and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
 and budget; day notes; weight and a workout by hand; the label reader as one flow, read on the phone, from the Log chooser's "Read a label" row, the habit form's
 strength line and the amount flow's More (its meal and Foods doors join with meal logging); "type or say it" with speech on the phone and the fixed parser;
 the phone tier in the conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the
@@ -254,8 +254,8 @@ cleared in seconds; "two coffees and a 7 for mood" typed or said, answered on th
 
 **M3 and M4: Claude in the conversation, the Watch and the system, in one build** (Jack, 2026-12-18).
 
-The conversation itself opens the app from M2, as the phone tier, because option C needs it. "The coach" in Jack's
-answer on order means Claude in the conversation, and that comes in this build with the Watch and widgets.
+"The coach" in Jack's answer on order means Claude in the conversation, and that comes in this build with the Watch
+and widgets; the conversation's phone tier comes at M2.
 
 *M3, Claude.* The consent card and sheet, "What leaves the device", the allowance (about a hundred ordinary messages
 a day, Jack, 2026-12-18), the "what I read" footer, working lines and Stop, the waiting-for-a-connection state; the
@@ -472,8 +472,8 @@ the ten section files edited in the consistency pass follow it.
 12. **Running tests on the 32-bit Watch slice.** Settled by the spine, decision 12: CI builds it for a generic
     watchOS device, tests run on the arm64 simulator, the device run proves the slice.
 13. **The spine** (place count, Settings as a place, the Coach's position, the question count). Settled by the
-    spine's own edit, then by Jack (2026-12-18): four places, Settings a page from Today, and the app opening in the
-    conversation (option C), with Coach first in the bar; every call since answered (spine section 1).
+    spine's own edit, then by Jack (2026-12-18): four places and Settings a page from Today; on 2026-12-21 the app
+    opens on Today with the coach's input at the bottom and no Coach tab, superseding option C (spine section 1).
 
 ## Seams I assumed
 
@@ -507,8 +507,8 @@ None open. Every question this plan asked is answered; the answers below are app
 
 The 18 feature-map questions were answered on 2026-12-17. The plan's own questions, by subject:
 
-- **Where the conversation sits:** option C, the app opens in the conversation; when something is needed it opens in
-  the Needs walk-through (`today-and-needs.md`).
+- **Where the conversation sits:** option C, since superseded (Jack, 2026-12-21): the app opens on Today, the coach's
+  text input sits at the bottom of the screen, and Coach is not a tab.
 - **No number on the app icon;** a dot on Today only while something is about to expire, always clearable.
 - **Claude's proposed changes:** one reversible change applies at once with Undo; anything that edits or deletes
   what you made, changes a setting or touches many records waits for a tap.
@@ -535,4 +535,4 @@ The 18 feature-map questions were answered on 2026-12-17. The plan's own questio
 - **The cut list** is approved with changes (`cut-list.md`): the label reader stays, more streamlined; protein and
   other nutrition goals stay in some form.
 - **Same project:** the new app is built on the `rebuild` branch of this repository (section 2).
-- **The plan is approved** with these changes. Groundwork has started.
+- **The plan is approved** with these changes.

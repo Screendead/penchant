@@ -16,7 +16,8 @@ one step away. The prototype (`prototype/index.html`) shows this section's shape
 morning check, the check-in's urge, its mood field at `/3` and words at `/4`, the recovery key at `/5`), each page
 with Not now; `#today/*` is Today.
 
-**Where the app opens** (Jack, 2026-12-18, option C: the app opens in the conversation).
+**Where the app opens** (Jack, 2026-12-21, superseding option C, "the app opens in the conversation"): on Today, with
+the coach's text input at the bottom of the screen; Coach is not a tab.
 
 - **When something is needed**, the app opens with the **walk-through** already open, so nothing is put off by
   default: a full-window flow, one Need per page, Closing first, each a flow page (`themes-and-design.md` 4a). With
@@ -27,8 +28,7 @@ with Not now; `#today/*` is Today.
   "2 things left" with `Start`, so the person can return from there. The rule for opening it again unasked: the
   walk-through opens at launch again at the next open at least two hours later, or at the next open after a new
   Closing Need appears, whichever is first. A Need answered elsewhere (the Watch, a notification) leaves it at once.
-- **When nothing is needed**, the app opens in the conversation. Its top line is the **status line** for today so
-  far (below). Today is one tap away in the bar.
+- **When nothing is needed**, the app opens on Today, its Need slot showing the **status line** (below).
 - **At M1**, before the conversation and the Needs engine exist (`build-order.md`), the app opens on Today with no
   walk-through.
 
@@ -325,9 +325,8 @@ Coach included, not beside Coach's message box (Jack, 2026-12-19, `logbutton-1`)
 A person with habits only has three tabs, and never sees a training or food surface they did not ask for (rule 4;
 [zoe](../../uat/2026-12-17/zoe.md)). Areas are added from Settings or by asking the coach, and the tab appears then.
 
-**The coach sits first and opens the app** (Jack, 2026-12-18, option C). The conversation's composer carries Log and
-"type or say it". A card's link opens the named route in its place, and the Coach tab returns to the thread where it
-was (UAT theme 2; trends 1).
+**The coach's input sits at the bottom of the screen**, not in a tab (Jack, 2026-12-21, superseding option C). It
+carries Log and "type or say it". A card's link opens the named route in its place (UAT theme 2; trends 1).
 
 **How it is built.** One custom bar in every theme, drawn by the design system (`themes-and-design.md`), over a
 plain `TabView` whose own bar is hidden (spine 3a, decision 10). It does not use the iOS 26 tab view bottom accessory,
@@ -548,6 +547,5 @@ with Needs for the first second:
 
 ## Questions for Jack
 
-None open. Decided on 2026-12-18 (Jack): the app opens in the conversation (option C), with the walk-through open at
-launch when something is needed; check-ins never break through a Focus; no number on the app icon, a dot on Today
-only while something is about to expire.
+None open. Decided on 2026-12-18 (Jack): the walk-through open at launch when something is needed; check-ins never
+break through a Focus; no number on the app icon, a dot on Today only while something is about to expire.

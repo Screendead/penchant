@@ -1,7 +1,7 @@
 # The rebuild plan
 
 The plan for Penchant's ground-up rebuild in Swift. Jack approved it with changes on 2026-12-18; the changes are
-applied throughout, and the groundwork has started (`build-order.md` section 5, M0). Evidence and inventory are one level up (`../README.md`, `../feature-map/`); this folder is the design.
+applied throughout. Where the work stands is in `HANDOVER.md`. Evidence and inventory are one level up (`../README.md`, `../feature-map/`); this folder is the design.
 
 This page is the spine: the decisions in force, the shape, the shared vocabulary and the seams between sections. Every
 section file follows it. Where a section needs to break it, the section says so and why, and this page is updated in
@@ -55,9 +55,9 @@ Jack, 2026-12-18, on the plan page (every call answered; `build-order.md` lists 
   subtitle; the coach consent reads exactly "Enabling lets your coach get to know you better. Your data is retained
   for 30 days by Anthropic before deletion, subject to their terms." Jack: "Stop adding subtitles unless they're
   really needed!" (`themes-and-design.md` 4a). The coach is terse when a short answer will do (`coach-brain.md`).
-- **The app opens in the conversation** (option C). When something is needed it opens with the Needs walk-through
-  already open, each page with "Not now"; otherwise in the conversation, under a short status line for today so far,
-  worked out on the phone (`today-and-needs.md` section 1).
+- **The app opens on Today** (Jack, 2026-12-21, superseding option C, "the app opens in the conversation"). The
+  coach's text input sits at the bottom of the screen; Coach is not a tab (`mockups/png/today-day10.png`). When
+  something is needed the Needs walk-through is open at launch (`today-and-needs.md` section 1).
 - **The cut list is approved with changes** (`cut-list.md`).
 - **About a hundred ordinary messages a day; no warm server** ("fast enough as-is"). At most 6 notifications a day;
   check-ins start once a day, rising only when a pattern needs it; check-ins may be answered from the Lock Screen and the Watch.
@@ -97,16 +97,16 @@ person scheduled (a session, a coach check-in); never a flood.
 
 ## 3. The shape
 
-The conversation, where the app opens, then four places (Today, History, and Training and Food only for people who
-chose them), one Log button, and a Settings page opened from Today. Names below are the vocabulary every section uses.
+Four places (Today, where the app opens; History; Training and Food only for people who chose them), the coach's input
+at the bottom of the screen, one Log button, and a Settings page opened from Today. Names below are the vocabulary every section uses.
 
 | Name | What it is |
 | --- | --- |
-| **Today** | One tap away in the bar, with room to breathe; the app opens in the conversation (option C). At most four things: the **Need slot** (the put-off walk-through's card, or the **status line**: a few words on today so far and what is next, worked out on the phone), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
+| **Today** | Where the app opens, with room to breathe. At most four things: the **Need slot** (the put-off walk-through's card, or the **status line**: a few words on today so far and what is next, worked out on the phone), the Day Dial, the habit rows (each with a +1), and the **strip** when no Need card shows. Meals, the session and the entry list are on **The day**, one tap on the dial. |
 | **Need** | One thing the app needs from the person, worked out on the phone by the **Needs engine** and resolved through one **action**. Any on open start the **walk-through**, already open at launch: one Need per full-window page, each with "Not now". Today never lists Need rows. |
 | **Flow** | Any task of more than one step: the whole window, one question per page, a quiet progress mark, Back, a way out, at most one primary button. Leaving part-way writes nothing; the last required page's primary is the one write (exceptions in `themes-and-design.md` 4a). Logging, check-ins, set-up, consent, the Monday card, Call it, the weigh-in, training intake and first run are flows. |
 | **Log** | One button on every screen. Opens a full-window chooser, "What are you logging?": the person's habits, then "Read a label", then a meal and mood where chosen, and "Something else" (urge, note, workout, weight, a shop, type or say it). Every way of logging, from every surface, goes through one **logging pipeline**. |
-| **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. It is the first tab and the place the app opens on (Jack, 2026-12-18). Replies are as short as the question allows. |
+| **Coach** | One conversation. Replies carry calm **cards** from the **message kit**, one idea per card; a reply with several decisions hands off to a flow. It reaches every place and performs every **action**. It is not a tab: its text input sits at the bottom of the screen (Jack, 2026-12-21). Replies are as short as the question allows. |
 | **History** | Trends, each habit's page, Patterns (findings, what changed), the Journal (notes, search), the year, report and export. |
 | **Training** | For people who chose it: the plan, the player, progress. |
 | **Food** | For people who chose it: foods, the day's nutrients, kitchen, meal plan, shopping, household. |
