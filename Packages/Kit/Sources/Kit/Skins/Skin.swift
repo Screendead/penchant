@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if canImport(UIKit) && !os(watchOS)
+    import UIKit
+#endif
+
 /// The parts of the kit a skin may draw chrome for.
 public enum SkinPart: String, Sendable, Hashable, CaseIterable {
     case primaryButton, quietButton, roundButton, logButton, choiceRow, field, chip, linkRow, undoBar, stepper, bar
@@ -337,8 +341,57 @@ struct SkinVeil: ViewModifier {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+        #if canImport(UIKit) && !os(watchOS)
+            .background(TouchFeed().accessibilityHidden(true))
+        #endif
     }
 }
+
+#if canImport(UIKit) && !os(watchOS)
+    /// Tells the ambient clock of every touch in its window, a scroll or a read as much as a press.
+    private struct TouchFeed: UIViewRepresentable {
+        func makeUIView(context: Context) -> Hook { Hook() }
+        func updateUIView(_ view: Hook, context: Context) {}
+
+        final class Hook: UIView {
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is Watcher }) else { return }
+                window.addGestureRecognizer(Watcher())
+            }
+        }
+
+        /// Never recognises and delays nothing: it only sees touches go down and lift.
+        final class Watcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+            init() {
+                super.init(target: nil, action: nil)
+                cancelsTouchesInView = false
+                delaysTouchesBegan = false
+                delaysTouchesEnded = false
+                delegate = self
+            }
+
+            override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { AmbientClock.shared.touch() }
+
+            override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+                AmbientClock.shared.touch()
+                state = .failed
+            }
+
+            override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+                AmbientClock.shared.touch()
+                state = .failed
+            }
+
+            override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+            override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+            func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+                true
+            }
+        }
+    }
+#endif
 
 extension View {
     /// The skin's chrome over a part that is not a button.

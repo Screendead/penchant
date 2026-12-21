@@ -56,7 +56,10 @@
         private var link: CADisplayLink?
         private var upAt: CFTimeInterval = 0
         private var firstFrame: Double?
-        private var transition: (kind: String, ms: Double)?
+        /// Each transition the tap set off, in order, with when it started; a flow opening another can dismiss and
+        /// present.
+        private var chain: [(kind: String, ms: Double)] = []
+        private var running: String?
         private var lastTick: CFTimeInterval = 0
         private var long = 0
         private var worst: Double = 0
@@ -84,7 +87,8 @@
             upAt = at
             self.label = label
             firstFrame = nil
-            transition = nil
+            chain = []
+            running = nil
             long = 0
             worst = 0
             lastTick = 0
@@ -97,7 +101,7 @@
             let now = CACurrentMediaTime()
             let ms = (now - upAt) * 1000
             if firstFrame == nil { firstFrame = ms }
-            if lastTick > 0, transition != nil {
+            if lastTick > 0, let last = chain.last, ms - last.ms < 600 {
                 let gap = (link.timestamp - lastTick) * 1000
                 let frame = (link.targetTimestamp - link.timestamp) * 1000
                 if gap > frame * 1.5 {
@@ -106,11 +110,11 @@
                 }
             }
             lastTick = link.timestamp
-            if transition == nil, let kind = window.flatMap({ Self.transitioning($0.rootViewController) }) {
-                transition = (kind, ms)
-            }
-            let settled = transition.map { ms - $0.ms > 600 } ?? (ms > 1500)
-            if settled { finish() }
+            let kind = window.flatMap { Self.transitioning($0.rootViewController) }
+            if let kind, kind != running { chain.append((kind, ms)) }
+            running = kind
+            let quiet = running == nil && (chain.last.map { ms - $0.ms > 600 } ?? (ms > 1500))
+            if quiet || ms > 4000 { finish() }
         }
 
         private func finish() {
@@ -120,12 +124,13 @@
             let first = String(format: "%.0f", firstFrame ?? -1)
             let held = String(format: "%.0f", (upAt - downAt) * 1000)
             let press = pressedAt.map { String(format: "%.0f", ($0 - downAt) * 1000) } ?? "none"
-            if let transition {
-                log.notice(
-                    "tap \(self.label, privacy: .public) held_ms=\(held, privacy: .public) pressed_ms=\(press, privacy: .public) frame_ms=\(first, privacy: .public) \(transition.kind, privacy: .public)_ms=\(String(format: "%.0f", transition.ms), privacy: .public) long_frames=\(self.long) worst_ms=\(String(format: "%.0f", self.worst), privacy: .public)"
-                )
+            let head = "tap \(label) held_ms=\(held) pressed_ms=\(press) frame_ms=\(first)"
+            if let last = chain.last {
+                let steps = chain.map { "\($0.kind)@\(String(format: "%.0f", $0.ms))" }.joined(separator: ",")
+                let tail = "screen_ms=\(String(format: "%.0f", last.ms)) chain=\(steps) long_frames=\(long) worst_ms=\(String(format: "%.0f", worst))"
+                log.notice("\(head, privacy: .public) \(tail, privacy: .public)")
             } else {
-                log.notice("tap \(self.label, privacy: .public) held_ms=\(held, privacy: .public) pressed_ms=\(press, privacy: .public) frame_ms=\(first, privacy: .public) no_transition")
+                log.notice("\(head, privacy: .public) no_transition")
             }
         }
 

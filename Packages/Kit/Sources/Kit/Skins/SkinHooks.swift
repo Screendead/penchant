@@ -186,8 +186,11 @@ extension View {
 /// A press as the skin dresses it: the part's chrome, and while held and for `pressSpan` after the release the
 /// skin's time-driven effect over the part and its wrap of the real control. A skin with a span always draws through
 /// the same timeline, paused at rest, so the label keeps its identity across a press. Under Reduce Motion the
-/// chrome's change is one fade and no press effect plays.
+/// chrome's change is one fade and no press effect plays. A part the skin draws nothing for dims while held, so
+/// every tap answers the finger at once.
 struct SkinPressBody<Label: View>: View {
+    static var dimmed: Double { 0.55 }
+
     let part: SkinPart
     let label: Label
     let pressed: Bool
@@ -212,6 +215,7 @@ struct SkinPressBody<Label: View>: View {
                 }
             } else {
                 label.modifier(SkinChrome(part: part, pressed: pressed))
+                    .opacity(pressed && skin.chrome(part, pressed: true, look: look, t: 0) == nil ? Self.dimmed : 1)
             }
         }
         .onChange(of: pressed) { _, now in
