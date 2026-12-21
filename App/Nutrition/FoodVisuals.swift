@@ -10,8 +10,9 @@ struct ProteinDay {
 
     var protein: Double? { food.totals[.proteinG] }
 
+    /// "~46"; "0" before the day's first meal, and "–" once meals are logged and none gave a figure.
     var proteinWords: String {
-        protein.map { "\(food.estimated.contains(.proteinG) ? "~" : "")\(Int($0.rounded()))" } ?? "–"
+        protein.map { "\(food.estimated.contains(.proteinG) ? "~" : "")\(Int($0.rounded()))" } ?? (food.meals.isEmpty ? "0" : "–")
     }
 
     var aimWords: String { "\(aim.rough ? "~" : "")\(aim.low)–\(aim.high) g" }
@@ -111,7 +112,7 @@ struct ProteinRangeBar: View {
                         .strokeBorder(look.palette.outline.color, lineWidth: 1.5)
                         .frame(width: band, height: Self.window)
                         .overlay(alignment: .bottom) {
-                            Text(day.aimWords).type(TypeScale.monoM, .muted).fixedSize()
+                            Text(day.aimWords).type(TypeScale.bodyS, .muted).fixedSize()
                                 .alignmentGuide(.bottom) { $0[.top] - Space.xxs }
                         }
                         .offset(x: low)
@@ -127,7 +128,7 @@ struct ProteinRangeBar: View {
             }
             .frame(height: Self.window)
             // Holds the room the aim's figures take under the window.
-            Text(day.aimWords).type(TypeScale.monoM).hidden()
+            Text(day.aimWords).type(TypeScale.bodyS).hidden()
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .changes(on: eaten)
@@ -164,7 +165,7 @@ struct MealSplit: View {
                         }
                     }
                     .frame(height: ProteinRangeBar.track)
-                    Text(n < got.count ? eaten.map { "\(Int($0.rounded())) g" } ?? "–" : " ").type(TypeScale.monoM, .muted)
+                    Text(n < got.count ? eaten.map { "\(Int($0.rounded())) g" } ?? "–" : " ").type(TypeScale.bodyS, .muted)
                 }
             }
         }
@@ -294,6 +295,7 @@ struct FoodRow: View {
                     Spacer(minLength: 0)
                     if let value { Text(value).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(look.palette.muted.color)

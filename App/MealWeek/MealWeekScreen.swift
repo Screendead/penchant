@@ -32,7 +32,7 @@ struct MealWeekScreen: View {
                     let open = dinner != nil || day >= today
                     let name = dinner?.name ?? typed?.name
                     LinkRow(
-                        name ?? "–", lead: MealWeekWords.weekdays[offset],
+                        name ?? "", lead: MealWeekWords.weekdays[offset],
                         value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) }
                             ?? MealWeekWords.value(dinner, day: day, today: today),
                         ink: dinner == nil ? .muted : .text, chevron: open

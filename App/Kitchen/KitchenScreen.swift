@@ -11,7 +11,10 @@ struct KitchenScreen: View {
 
     var body: some View {
         let kitchen = journal.kitchen
-        Page("Food", back: { navigator.back() }, trailing: { FoodAddButton("Add an item") { navigator.start(.kitchenItem(id: nil)) } }) {
+        Page(
+            "Food", back: { navigator.back() },
+            trailing: { if !kitchen.isEmpty { FoodAddButton("Add an item") { navigator.start(.kitchenItem(id: nil)) } } }
+        ) {
             Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             if kitchen.isEmpty {
                 PrimaryButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xl)

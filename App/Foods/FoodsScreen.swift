@@ -11,7 +11,10 @@ struct FoodsScreen: View {
 
     var body: some View {
         let foods = Array(journal.coachState.foods.reversed())
-        Page("Food", back: { navigator.back() }, trailing: { FoodAddButton("Add a food") { navigator.start(.foodEdit(id: nil)) } }) {
+        Page(
+            "Food", back: { navigator.back() },
+            trailing: { if !foods.isEmpty { FoodAddButton("Add a food") { navigator.start(.foodEdit(id: nil)) } } }
+        ) {
             Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             if foods.isEmpty {
                 PrimaryButton("Add a food") { navigator.start(.foodEdit(id: nil)) }.padding(.top, Space.xl)
@@ -30,7 +33,8 @@ struct FoodsScreen: View {
     }
 }
 
-/// How a saved food reads: "~120 kcal, 4 g protein a serving". "~" marks an estimate.
+/// How a saved food reads: "~120 kcal · 4 g protein", for a serving where it has one, else per 100. "~" marks an
+/// estimate.
 enum FoodWords {
     @MainActor static func summary(_ food: CoachState.Food, _ journal: JournalModel) -> String? {
         let shown = food.nutrientsFor(1, .serving) ?? food.per100
@@ -39,12 +43,7 @@ enum FoodWords {
             shown.values[.kcal].map { "\(mark)\(journal.number($0.rounded())) kcal" },
             shown.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10)) g protein" },
         ].compactMap { $0 }
-        guard !parts.isEmpty else { return nil }
-        let per =
-            food.weightless
-            ? "a serving"
-            : food.serving.map { "a \(journal.number($0)) \(food.unit.rawValue) serving" } ?? "per 100 \(food.unit.rawValue)"
-        return parts.joined(separator: ", ") + " " + per
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

@@ -149,7 +149,7 @@ struct FoodPlaceContent: View {
                             .buttonStyle(.plain)
                             .accessibilityHint("Goals")
                         if size.isAccessibilitySize { Text("\(day.proteinWords) of \(day.aimWords) protein").type(TypeScale.rowTitle) }
-                        if let energy = day.energyWords { Text(energy).type(TypeScale.monoM, .muted) }
+                        if let energy = day.energyWords { Text(energy).type(TypeScale.body, .muted) }
                         if aim.rough, let addWeight { QuietButton("Add your weight", ink: .text, action: addWeight) }
                     }
                     .frame(maxWidth: .infinity)
@@ -373,26 +373,19 @@ struct GoalsContent: View {
         let day = ProteinDay(food: food, aim: guide.aim)
         Text("Goals").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
         VStack(alignment: .leading, spacing: Space.xs) {
-            AdaptiveRow(spacing: Space.xxs) {
-                eyebrow("Protein today")
-                Spacer(minLength: 0)
-                if !guide.aim.rough, perKg != nil {
-                    Button { why.toggle() } label: {
-                        Text("Why \(day.aimWords)?").underline().type(TypeScale.bodyS, .muted)
-                            .frame(minHeight: Sizes.hitTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            eyebrow("Protein today")
             HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
                 Text(day.proteinWords).type(TypeScale.countXL)
                 Text("g").type(TypeScale.body, .muted)
             }
             .accessibilityHidden(true)
             ProteinRangeBar(day: day)
-            if why, let perKg { Text(perKg).type(TypeScale.monoM, .muted).padding(.top, Space.xs) }
-            if guide.aim.rough, let addWeight { QuietButton("Add your weight", ink: .text, action: addWeight) }
+            if guide.aim.rough {
+                if let addWeight { QuietButton("Add your weight", ink: .text, action: addWeight) }
+            } else if let perKg {
+                QuietButton("Why \(day.aimWords)?") { why.toggle() }
+                if why { Text(perKg).type(TypeScale.body, .muted) }
+            }
         }
         .padding(.top, Space.xl)
         .changes(on: why)
@@ -401,7 +394,7 @@ struct GoalsContent: View {
                 AdaptiveRow(spacing: Space.xxs) {
                     eyebrow("Each of \(mealsADay) meals")
                     Spacer(minLength: 0)
-                    Text(day.eachWords(over: mealsADay)).type(TypeScale.monoM)
+                    Text(day.eachWords(over: mealsADay)).type(TypeScale.body)
                 }
                 MealSplit(day: day, meals: mealsADay)
             }
