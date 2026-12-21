@@ -98,12 +98,15 @@ struct PlannedSessionFlow: View {
             ) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(spec.steps.enumerated()), id: \.offset) { _, x in
-                        HStack(alignment: .firstTextBaseline) {
+                        HStack(alignment: .center, spacing: Space.s) {
+                            ExerciseFigure(figure: Fig.id(forMove: x.variant), animate: false)
+                                .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
                             Text(name(x)).type(TypeScale.rowTitle)
                             Spacer(minLength: Space.s)
                             Text(dose(x)).type(TypeScale.body, .muted)
                         }
-                        .padding(.vertical, Space.s)
+                        .padding(.vertical, Space.xxs)
+                        .accessibilityElement(children: .combine)
                     }
                     VStack(spacing: 0) {
                         LinkRow("Move it") { step = .move }

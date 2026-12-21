@@ -14,25 +14,34 @@ struct PlayerScreen: View {
     @State private var reps = 8
     @State private var kg: Double = 0
 
+    @ScaledMetric(relativeTo: .largeTitle) private var stage: CGFloat = 220
+
     var body: some View {
         if let run = host.run {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let now = journal.clock()
-                VStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: 0) {
                     header(run)
-                    Spacer(minLength: 0)
-                    step(run, now: now)
-                    Spacer(minLength: 0)
-                    controls(run)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            figure(run)
+                            step(run, now: now).padding(.top, Space.l)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    controls(run).padding(.top, Space.m)
                 }
-                .padding(Space.xxl)
+                .padding(.horizontal, Space.gutter)
+                .padding(.bottom, Space.m)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            .ground()
             .confirmationDialog("End the session?", isPresented: $ending, titleVisibility: .visible) {
                 if run.worthSaving(at: journal.clock()) { Button("Save it") { finish(save: true) } }
                 Button("Discard it", role: .destructive) { finish(save: false) }
             } message: {
-                if !run.worthSaving(at: journal.clock()) { Text("Nothing is done yet, so there is nothing to save.") }
+                if !run.worthSaving(at: journal.clock()) { Text("Under a minute done.") }
             }
         } else {
             FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
@@ -40,20 +49,36 @@ struct PlayerScreen: View {
     }
 
     private func header(_ run: SessionRun) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(run.plan.title).type(TypeScale.rowTitle)
                 if !run.finished {
                     Text("Step \(min(run.step + 1, run.steps.count)) of \(run.steps.count)").type(TypeScale.label, .muted)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button { navigator.endFlow() } label: {
-                Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+                AppIcon(.close).frame(width: Sizes.hitTarget, height: Sizes.hitTarget).contentShape(Rectangle())
             }
-            .accessibilityLabel("Close")
+            .buttonStyle(.plain)
             .foregroundStyle(look.color(.text))
+            .accessibilityLabel("Close")
         }
+        .frame(minHeight: Sizes.hitTarget)
+        .padding(.top, Space.xs)
+    }
+
+    /// The step's exercise, still while paused, resting or done.
+    @ViewBuilder private func figure(_ run: SessionRun) -> some View {
+        let current = run.current
+        let id = current.map { Fig.id(for: $0.block) } ?? Fig.id(for: run.plan)
+        let moving = !run.finished && !run.paused && current?.kind != .rest && run.phase != .leadIn
+        ExerciseFigure(figure: current?.kind == .rest ? "breathe" : id, animate: moving)
+            .frame(maxWidth: .infinity)
+            .frame(height: stage)
+            .opacity(run.finished || current?.kind == .rest ? 0.55 : 1)
+            .id(id)
+            .padding(.top, Space.m)
     }
 
     @ViewBuilder private func step(_ run: SessionRun, now: Date) -> some View {
@@ -61,17 +86,17 @@ struct PlayerScreen: View {
             Text(run.worthSaving(at: now) ? "Done" : "Too short to save").type(TypeScale.displayXL)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let cue = run.cue(at: now) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                if let label = cue.label { Text(label).type(TypeScale.label, .muted) }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let label = cue.label { Text(label).type(TrainType.eyebrow, .muted).textCase(.uppercase) }
                 Text(cue.title).type(TypeScale.displayL).fixedSize(horizontal: false, vertical: true)
                 if let set = cue.set, let sets = cue.sets { Text("Set \(set) of \(sets)").type(TypeScale.bodyL, .muted) }
                 if let left = run.remaining(at: now) {
-                    Text(clock(left)).type(TypeScale.countXL).monospacedDigit()
+                    Text(clock(left)).type(TypeScale.countXL).monospacedDigit().padding(.top, Space.s)
                         .accessibilityLabel("\(Int(left.rounded(.up))) seconds left")
                 } else if run.phase == .over {
                     Text("Over time").type(TypeScale.bodyL, .muted)
                 }
-                if let next = cue.next { Text("Next: \(next)").type(TypeScale.body, .muted) }
+                if let next = cue.next { Text("Next: \(next)").type(TypeScale.body, .muted).padding(.top, Space.s) }
                 if run.phase == .waiting, run.current?.recordable == true, run.current?.kind == .set {
                     setEntry(run)
                 }
@@ -91,29 +116,32 @@ struct PlayerScreen: View {
     }
 
     @ViewBuilder private func controls(_ run: SessionRun) -> some View {
-        if run.finished && !run.worthSaving(at: journal.clock()) {
-            PrimaryButton("Close") { finish(save: false) }
-        } else if run.finished {
-            PrimaryButton("Save") { finish(save: true) }
-            Button("Discard", role: .destructive) { finish(save: false) }.frame(maxWidth: .infinity)
-        } else {
-            if run.phase == .waiting || run.phase == .over, let current = run.current {
-                PrimaryButton("Done") {
-                    let set = SetLog(
-                        step: current.specStep, reps: current.kind == .set ? reps : nil,
-                        kg: current.kind == .set && kg > 0 ? kg : nil, seconds: current.kind == .timed ? current.seconds : nil)
-                    host.apply(.setDone(set))
+        VStack(spacing: Space.s) {
+            if run.finished && !run.worthSaving(at: journal.clock()) {
+                PrimaryButton("Close") { finish(save: false) }
+            } else if run.finished {
+                PrimaryButton("Save") { finish(save: true) }
+                QuietButton("Discard", ink: .danger) { finish(save: false) }.frame(maxWidth: .infinity)
+            } else {
+                if run.phase == .waiting || run.phase == .over, let current = run.current {
+                    PrimaryButton("Done") {
+                        let set = SetLog(
+                            step: current.specStep, reps: current.kind == .set ? reps : nil,
+                            kg: current.kind == .set && kg > 0 ? kg : nil,
+                            seconds: current.kind == .timed ? current.seconds : nil)
+                        host.apply(.setDone(set))
+                    }
                 }
+                HStack(spacing: Space.m) {
+                    Button(run.paused ? "Resume" : "Pause") { host.apply(run.paused ? .resume : .pause) }
+                    Spacer()
+                    Button("Next") { host.apply(.next) }.disabled(run.breach != nil)
+                    Spacer()
+                    Button("End", role: .destructive) { ending = true }
+                }
+                .type(TypeScale.bodyL, .accent)
+                .frame(minHeight: Sizes.hitTarget)
             }
-            HStack(spacing: Space.m) {
-                Button(run.paused ? "Resume" : "Pause") { host.apply(run.paused ? .resume : .pause) }
-                Spacer()
-                Button("Next") { host.apply(.next) }.disabled(run.breach != nil)
-                Spacer()
-                Button("End", role: .destructive) { ending = true }
-            }
-            .type(TypeScale.bodyL, .accent)
-            .frame(minHeight: 44)
         }
     }
 
