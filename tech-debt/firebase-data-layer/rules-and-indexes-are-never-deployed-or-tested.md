@@ -10,5 +10,6 @@ on 2026-11-09 that production matched the file after a `--force` indexes deploy 
 
 ## Evidence
 
-- `test/firestore_indexes_test.dart` — checks the file against `lib/`'s queries only, never against the project
+- `tools/swift-index-scan.py` (and `master`'s `test/firestore_indexes_test.dart`) — checks the file against the code's
+  queries only, never against the project
 - `CLAUDE.md:35` — "the 4 production indexes `firestore.indexes.json` doesn't list stay"
