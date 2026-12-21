@@ -20,8 +20,8 @@ struct MarkedDates: View {
         VStack(alignment: .leading, spacing: 0) {
             if !chapters.isEmpty {
                 ChaptersView(chapters: chapters, habitID: habitID, markers: shown)
-                    .padding(.top, Space.m)
-                    .padding(.bottom, Space.l)
+                    .padding(.top, Space.xs)
+                    .padding(.bottom, Space.m)
             }
             ForEach(shown) { marker in
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -37,9 +37,8 @@ struct MarkedDates: View {
                 }
                 .padding(.vertical, Space.m)
             }
-            LinkRow("Mark a date") { navigator.start(.markDate(habitID: habitID)) }
+            AddButton("Mark a date") { navigator.start(.markDate(habitID: habitID)) }
         }
-        .padding(.top, Space.s)
         .confirmationDialog(
             removing.map { "Remove \($0.name)?" } ?? "", isPresented: removingShown, titleVisibility: .visible,
             presenting: removing

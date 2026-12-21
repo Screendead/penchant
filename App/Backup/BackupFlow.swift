@@ -87,7 +87,6 @@ struct BackupMaker: View {
             ) {
                 VStack(alignment: .leading, spacing: Space.m) {
                     Text(BackupWords.counts(draft.counts)).type(TypeScale.bodyL)
-                    Text("Keep this file somewhere other than this phone.").type(TypeScale.bodyL)
                     if let missing = BackupWords.newerOnly(draft.counts) {
                         Text("An older Penchant restores this file without \(missing).").type(TypeScale.body, .muted)
                     }
@@ -107,7 +106,7 @@ struct BackupMaker: View {
             }
         case .saved:
             FlowPage(
-                "Backup saved", lead: "Keep this file somewhere other than this phone.", centered: true,
+                "Backup saved", lead: "Keep a copy off this phone.", centered: true,
                 primary: FlowAction("Done", action: saved))
         }
     }
@@ -124,8 +123,8 @@ struct BackupMaker: View {
     static func lead(_ p: BackupProblem) -> String? {
         switch p {
         case .offline: "Connect, then try again."
-        case .unsynced: "Connect and wait for them, so the backup holds them."
-        case .noRecoveryKey: "Without it, the file can't be opened."
+        case .unsynced: "Connect, then try again."
+        case .noRecoveryKey: nil
         case .failed: nil
         }
     }

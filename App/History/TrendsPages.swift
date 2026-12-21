@@ -34,7 +34,7 @@ struct TrendsViewsScreen: View {
                 }
             }
         }
-        .padding(.top, Space.xxl)
+        .padding(.top, RowGroup<EmptyView>.gap)
         VStack(spacing: 0) {
             LinkRow("Habit", value: name(selection.subject)) { step = .habit }
             if selection.view == .line {
@@ -43,13 +43,15 @@ struct TrendsViewsScreen: View {
             if measures(for: selection.subject).count > 1 {
                 LinkRow("Measure", value: TrendsWords.measure(selection.subject.measure)) { step = .measure }
             }
+        }
+        .padding(.top, RowGroup<EmptyView>.gap)
+        RowGroup {
             if selection.subject.measure == .count {
                 LinkRow("Compare") { navigator.open(.trendsCompare) }
             }
             LinkRow("When it happens") { navigator.open(.trendsWhen) }
             LinkRow("What set it off") { navigator.open(.trendsTriggers) }
         }
-        .padding(.top, Space.xxl)
     }
 
     @ViewBuilder private func habits(_ selection: TrendsSelection) -> some View {
@@ -69,7 +71,7 @@ struct TrendsViewsScreen: View {
                 }
             }
         }
-        .padding(.top, Space.xxl)
+        .padding(.top, RowGroup<EmptyView>.gap)
     }
 
     @ViewBuilder private func buckets(_ selection: TrendsSelection) -> some View {
@@ -82,7 +84,7 @@ struct TrendsViewsScreen: View {
                 }
             }
         }
-        .padding(.top, Space.xxl)
+        .padding(.top, RowGroup<EmptyView>.gap)
     }
 
     @ViewBuilder private func measures(_ selection: TrendsSelection) -> some View {
@@ -95,7 +97,7 @@ struct TrendsViewsScreen: View {
                 }
             }
         }
-        .padding(.top, Space.xxl)
+        .padding(.top, RowGroup<EmptyView>.gap)
     }
 
     private func choose(_ change: (inout TrendsSelection) -> Void) {
@@ -174,7 +176,7 @@ struct TrendsCompareScreen: View {
                         .disabled(full && !on)
                     }
                 }
-                .padding(.top, Space.xxl)
+                .padding(.top, RowGroup<EmptyView>.gap)
                 VStack(spacing: ChoiceRow.gap) {
                     ChoiceRow("Mood", selected: selection.mood) {
                         choose {
@@ -252,7 +254,7 @@ struct TrendsWhenScreen: View {
                             .accessibilityChartDescriptor(TrendsAudioGraph(figures: hours, labels: []))
                             .vouched(data.coverage)
                             .padding(.top, Space.m)
-                        Text("Days of the week").type(TypeScale.label, .muted).padding(.top, Space.xxl)
+                        Text("Days of the week").type(TypeScale.label, .muted).padding(.top, RowGroup<EmptyView>.gap)
                         TrendsChart(figures: week, spec: spec(selection, .weekdays)).vouched(data.coverage)
                             .padding(.top, Space.s)
                     }

@@ -23,7 +23,7 @@ struct PatternsScreen: View {
                     VStack(alignment: .leading, spacing: Space.xl) {
                         ForEach(found) { PatternCard(pattern: $0) }
                     }
-                    .padding(.top, Space.xxl)
+                    .padding(.top, RowGroup<EmptyView>.gap)
                 }
                 let described = habits.flatMap { h in report.descriptions(for: h.id).map { (h, $0) } }
                 if !described.isEmpty {
@@ -35,7 +35,7 @@ struct PatternsScreen: View {
                             DescriptionCard(habit: habitID == nil && first ? pair.0.name : nil, description: pair.1)
                         }
                     }
-                    .padding(.top, Space.m)
+                    .padding(.top, Space.xs)
                 }
             }
             PatternsHeading("What changed and when")
@@ -47,11 +47,11 @@ struct PatternsScreen: View {
                     VStack(alignment: .leading, spacing: Space.l) {
                         ForEach(unclear, id: \.self) { NotClearCard(refusal: $0) }
                     }
-                    .padding(.top, Space.m)
+                    .padding(.top, Space.xs)
                 }
                 let wanted = Array(Set(report.unavailable.filter { $0.reason == .notConnected }.map(\.source)))
                     .sorted { $0.rawValue < $1.rawValue }
-                ForEach(wanted, id: \.self) { SourceCard(source: $0).padding(.top, Space.xxl) }
+                ForEach(wanted, id: \.self) { SourceCard(source: $0).padding(.top, RowGroup<EmptyView>.gap) }
             }
         }
         .task { await patterns.refresh(journal) }
@@ -63,7 +63,7 @@ struct PatternsHeading: View {
     init(_ words: String) { self.words = words }
 
     var body: some View {
-        Text(words).type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader).padding(.top, Space.xxl)
+        GroupLabel(words).padding(.top, RowGroup<EmptyView>.gap)
     }
 }
 
@@ -95,7 +95,7 @@ struct PatternCard: View {
     }
 }
 
-/// What the journal shows, labelled so it is never read as a finding.
+/// What the journal shows, under its own heading so it is never read as a finding.
 struct DescriptionCard: View {
     let habit: String?
     let description: Description
@@ -106,7 +106,6 @@ struct DescriptionCard: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 if let habit { Text(habit).type(TypeScale.rowTitle) }
                 Text(description.text).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
-                Text(Description.label).type(TypeScale.body, .muted)
             }
             .accessibilityElement(children: .combine)
             WhyButton(open: $why)

@@ -24,29 +24,29 @@ struct TrendsScreen: View {
                         TrendsReading(selection: selection) { data in TrendsBody(data: data) }
                     } else {
                         Text("Nothing to chart yet").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                            .padding(.top, Space.l)
-                        QuietButton("Add a habit", ink: .text) { navigator.start(.habitNew) }
-                            .padding(.top, Space.m)
+                        AddButton("Add a habit") { navigator.start(.habitNew) }
                     }
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let selection {
+                    if let selection {
+                        RowGroup {
                             if let id = selection.subject.id, selection.subject.kind == .habit, let habit = journal.habit(id) {
                                 LinkRow(habit.name) { navigator.open(.habit(id: id)) }
                             }
                             LinkRow("Ranges and views") { navigator.open(.trendsViews) }
                         }
+                    }
+                    RowGroup {
                         LinkRow("Patterns") { navigator.open(.patterns(habitID: nil)) }
                         LinkRow("Journal") { navigator.open(.journal) }
                         LinkRow("Mood") { navigator.open(.moodHistory) }
                         LinkRow("Look back") { navigator.open(.lookBack) }
-                        if !journal.activeHabits.isEmpty {
-                            LinkRow("Make a report") {
-                                navigator.start(.report(habitID: selection?.subject.kind == .habit ? selection?.subject.id : nil))
-                            }
+                    }
+                    RowGroup {
+                        // A habit on show has Share at the top, which makes the same report.
+                        if !journal.activeHabits.isEmpty && selection?.subject.kind != .habit {
+                            LinkRow("Make a report") { navigator.start(.report(habitID: nil)) }
                         }
                         LinkRow("Export my data") { navigator.start(.export) }
                     }
-                    .padding(.top, Space.xxl)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.gutter)
@@ -72,7 +72,7 @@ struct TrendsScreen: View {
     }
 }
 
-/// The five things on Trends: the switch, the figure and its usual, the chart, the description.
+/// The five things on Trends: the switch, the figure and its usual, the chart, what the journal shows.
 private struct TrendsBody: View {
     let data: TrendsData
     @Environment(JournalModel.self) private var journal
@@ -113,11 +113,7 @@ private struct TrendsBody: View {
                 Text(line).type(TypeScale.bodyS, .muted).padding(.top, Space.xxs)
             }
             if let description = figures.description {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text("Description, not a finding").type(TypeScale.bodyS, .muted)
-                    Text(description).type(TypeScale.bodyL)
-                }
-                .padding(.top, Space.xl)
+                Text(description).type(TypeScale.bodyL).padding(.top, Space.l)
             }
         } else {
             Text("0").type(TypeScale.countXL).hidden().padding(.top, Space.xl).accessibilityHidden(true)
