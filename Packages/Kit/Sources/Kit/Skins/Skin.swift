@@ -159,21 +159,79 @@ extension Look {
 // MARK: The ambient clock
 
 /// When the moving layers last had a reason to move. One for the process: every layer reads the same rest state.
+///
+/// Layers observe only `stillness`, `covered` and the power conditions, which change at the few moments a rate can
+/// change; a touch while everything already moves changes nothing they read, so it redraws nothing.
 @MainActor @Observable public final class AmbientClock {
     public static let shared = AmbientClock()
 
-    public private(set) var lastTouch = Date()
+    /// How long since the last touch, in the steps where a rate can change: 3 s, 10 s and 30 s.
+    public enum Stillness: Int, Sendable, CaseIterable {
+        case touched, settling, idle, asleep
+
+        public init(idle: TimeInterval) {
+            self = idle < 3 ? .touched : idle < 10 ? .settling : idle < 30 ? .idle : .asleep
+        }
+
+        /// The idle time at this step's start: every rate is the same through a step.
+        public var idle: TimeInterval { [0, 3, 10, 30][rawValue] }
+    }
+
+    public private(set) var stillness = Stillness.touched
+    @ObservationIgnored public private(set) var lastTouch = Date()
+    private var isCovered = false
+    private var conditions = 0
+    @ObservationIgnored private var stepper: Task<Void, Never>?
+    @ObservationIgnored private var watchers: [NSObjectProtocol] = []
+
     /// A flow, menu or dialog covers the place.
-    public var covered = false
+    public var covered: Bool {
+        get { isCovered }
+        set { if newValue != isCovered { isCovered = newValue } }
+    }
+
+    init() {
+        let center = NotificationCenter.default
+        var names = [ProcessInfo.thermalStateDidChangeNotification]
+        #if !os(macOS)
+            names.append(.NSProcessInfoPowerStateDidChange)
+        #endif
+        watchers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { AmbientClock.shared.conditions &+= 1 }
+            }
+        }
+        step()
+    }
 
     /// A touch, a press, a place change or a page arriving.
-    public func touch() { lastTouch = Date() }
+    public func touch() {
+        lastTouch = Date()
+        if stillness != .touched { stillness = .touched }
+        if stepper == nil { step() }
+    }
 
-    /// Frames a second for a layer whose own rate is `base` at `now`; 0 holds the frame.
-    public func rate(_ base: Double, now: Date = Date(), lowPower: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled,
-        thermal: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState) -> Double
-    {
-        Self.rate(base, idle: now.timeIntervalSince(lastTouch), covered: covered, lowPower: lowPower, thermal: thermal)
+    /// Moves `stillness` on at each step's edge until it is asleep; a touch on the way restarts the count.
+    private func step() {
+        stepper = Task { [weak self] in
+            while let clock = self {
+                let idle = Date().timeIntervalSince(clock.lastTouch)
+                let now = Stillness(idle: idle)
+                if now != clock.stillness { clock.stillness = now }
+                guard now != .asleep else { break }
+                let edge = Stillness(rawValue: now.rawValue + 1)!.idle
+                try? await Task.sleep(for: .seconds(edge - idle + 0.01))
+            }
+            self?.stepper = nil
+        }
+    }
+
+    /// Frames a second for a layer whose own rate is `base` now; 0 holds the frame.
+    public func rate(_ base: Double) -> Double {
+        _ = conditions
+        return Self.rate(
+            base, idle: stillness.idle, covered: isCovered, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+            thermal: ProcessInfo.processInfo.thermalState)
     }
 
     /// `themes-and-design.md` section 8: 8 fps after 10 s idle, still after 30 s; low power or a warm phone at most
