@@ -188,7 +188,7 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     descriptions; the weekly read's stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters,
     Call it); the calibration workflow needs a copy on master before its schedule fires (it will run red until the
     model passes); making the model pass its gate (research).
-0m. **The switch to the new app on Jack's phone** [Jack said install it now, 2026-12-20; blocked on signing]: built on
+0m. **The switch to the new app on Jack's phone** [installed 2026-12-21: 0.3.0 (4119) from `rebuild` 9eb4c078, Screen Time included, on his iPhone; the Watch was out of reach, so its app arrives through the phone]: built on
     `rebuild` (CI green at 9eb4c078): the intake copied once from the old `coachState` (#812), Delete account held
     back behind `DeleteAccountFlow.offered` (#812, guide on master #814), Create account's one line (#812), the
     production backend with the Flutter app's Firebase registration, App Check, release-only production and build
@@ -201,8 +201,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     (#810), offline lowering and carried milk forms (#811); master into rebuild #818, ladder charts on master #819.
     Blocked: the signed archive (`tools/archive-device.sh`) cannot make the two new profiles (Family Controls for
     the app and the Screen Time extension) because xcodebuild and Xcode log "missing Xcode-Token" for the account
-    (unified log, `DVTDeveloperAccountManager`); profiles that exist still sign. Waits on Jack: Xcode's account
-    restored, or install without the Screen Time extension. Then install per #816's description; the throwaway
+    (unified log, `DVTDeveloperAccountManager`); profiles that exist still sign. Signing came back once Jack allowed
+    Xcode's keychain prompt (2026-12-21); the profiles exist now. Next: the throwaway
     delete test on his phone turns Delete account on. Open: the server's action list (34) behind Swift's (51), seven
     actions not offered by the production coach; Mood stays under Something else for an upgrader (no
     `trackedAreas`); no dSYM upload.
