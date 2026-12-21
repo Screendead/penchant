@@ -229,7 +229,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
        call for Jack, not taken. Its notes: Back in multi-step flows still slides the wrong way (each step is a
        new `FlowPage`; fix in Kit or per flow), and its Neon page-turn beam probably never fires.
      - `ui-sweep-history`: graph controls under the chart, the separate ranges page deleted, an unconfirmed
-       older read retried with 120 s patience. Its owner was still finishing when this was written.
+       older read retried with 120 s patience; a tap keeps the last chart up to 300 ms instead of flashing
+       loading. Rendered; its two app test files never ran (the Simulator test run hung 34 min and was stopped).
    - Left, in order: (1) finish each branch above (build, render, look beside `docs/rebuild/plan/mockups/`, fix
      or carry each difference), then merge into `ui-sweep`, spine first; (2) PR `ui-sweep` into `rebuild` (only PRs into `rebuild` run `swift.yml`),
      merge when green, watch `rebuild`'s run; (3) a clip (`tools/record-clip.sh`) of edge-swipe back, back-transition
