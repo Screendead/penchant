@@ -57,7 +57,6 @@ extension ThreadCoding {
         case .foodDay(let d): ("foodDay", nil, d)
         case .foods: ("foods", nil, nil)
         case .nutritionGoals: ("nutritionGoals", nil, nil)
-        case .trendsViews: ("trendsViews", nil, nil)
         case .trendsCompare: ("trendsCompare", nil, nil)
         case .trendsWhen: ("trendsWhen", nil, nil)
         case .trendsTriggers: ("trendsTriggers", nil, nil)
@@ -110,7 +109,6 @@ extension ThreadCoding {
         case "foodDay": return day.map { .foodDay($0) }
         case "foods": return .foods
         case "nutritionGoals": return .nutritionGoals
-        case "trendsViews": return .trendsViews
         case "trendsCompare": return .trendsCompare
         case "trendsWhen": return .trendsWhen
         case "trendsTriggers": return .trendsTriggers

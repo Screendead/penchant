@@ -57,8 +57,6 @@ enum Route: Hashable {
     case foods
     /// The protein aim and the guide's other items, with Why.
     case nutritionGoals
-    /// History › Ranges and views: the range, the bucket, the measure and the group Trends draws.
-    case trendsViews
     /// History › Compare: other habits, mood, weight and one Health measure on Trends' chart.
     case trendsCompare
     /// History › When it happens: the hour ring and the average week over Trends' range.

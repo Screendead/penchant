@@ -4,7 +4,7 @@ import Store
 /// so a change here is one change to that file, made by whoever holds the spine.
 enum HistoryGuide {
     static var routes: [Route] {
-        [.trendsViews, .trendsCompare, .trendsWhen, .trendsTriggers, .journal, .moodHistory, .stillInYou]
+        [.trendsCompare, .trendsWhen, .trendsTriggers, .journal, .moodHistory, .stillInYou]
     }
 
     static var flows: [FlowRoute] { [.report(habitID: nil)] }
@@ -13,37 +13,34 @@ enum HistoryGuide {
         [
             GuideEntry(
                 title: "History",
-                asks: ["history", "trends", "my trends", "charts", "a chart", "graphs", "my average", "how much have i had"],
-                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, Patterns, the Journal, Mood, Look back and a report.",
+                asks: [
+                    "history", "trends", "my trends", "charts", "a chart", "graphs", "my average", "how much have i had",
+                    "ranges", "all time", "the whole year", "90 days", "by week", "units", "spend", "what i spent", "all alcohol",
+                ],
+                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. The rows below lead to Compare, When it happens, What set it off, the habit's page, Patterns, the Journal, Mood, Look back and a report.",
                 target: .place(.history))
         ]
     }
 
     static func entry(_ route: Route) -> GuideEntry? {
         switch route {
-        case .trendsViews:
-            GuideEntry(
-                title: "Ranges and views",
-                asks: ["ranges", "all time", "the whole year", "90 days", "by week", "units", "spend", "what i spent", "all alcohol"],
-                body: "History, then Ranges and views: 30 days, 90 days, 1 year or All time, by day or by week, as a count, units or spend, for one habit or a group such as all alcohol.",
-                target: .route(route))
         case .trendsCompare:
             GuideEntry(
                 title: "Compare",
                 asks: ["compare", "compare habits", "mood on the chart", "weight on the chart", "sleep on the chart", "connect health"],
-                body: "History, then Ranges and views, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
+                body: "History, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
                 target: .route(route))
         case .trendsWhen:
             GuideEntry(
                 title: "When it happens",
                 asks: ["when it happens", "what time of day", "which days", "by weekday", "by hour", "the hour ring"],
-                body: "History, then Ranges and views, then When it happens: the hours of the day and the days of the week a habit is logged on.",
+                body: "History, then When it happens: the hours of the day and the days of the week a habit is logged on.",
                 target: .route(route))
         case .trendsTriggers:
             GuideEntry(
                 title: "What set it off",
                 asks: ["what set it off", "triggers", "my triggers", "my tags", "why do i"],
-                body: "History, then Ranges and views, then What set it off: your tagged entries by area, counted in entries.",
+                body: "History, then What set it off: your tagged entries by area, counted in entries.",
                 target: .route(route))
         case .journal:
             GuideEntry(

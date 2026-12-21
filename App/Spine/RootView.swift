@@ -213,7 +213,6 @@ extension Route {
         case .foodDay(let day): FoodDayScreen(day: day)
         case .foods: FoodsScreen()
         case .nutritionGoals: NutritionGoalsScreen()
-        case .trendsViews: TrendsViewsScreen()
         case .trendsCompare: TrendsCompareScreen()
         case .trendsWhen: TrendsWhenScreen()
         case .trendsTriggers: TrendsTriggersScreen()

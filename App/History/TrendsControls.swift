@@ -1,0 +1,138 @@
+import Engine
+import Kit
+import Store
+import SwiftUI
+
+/// The habit Trends draws: every active habit, most logged first, then each group two or more of them share.
+/// One row that scrolls sideways; the one on show is scrolled into view.
+struct HabitSwitch: View {
+    let selection: TrendsSelection
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let choices = TrendsChoices.subjects(journal)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.l) {
+                    ForEach(choices, id: \.self) { subject in
+                        let here = subject.kind == selection.subject.kind && subject.id == selection.subject.id
+                        Button {
+                            withAnimation(look.change()) { navigator.trends = TrendsChoices.pick(subject, in: selection) }
+                        } label: {
+                            Text(TrendsChoices.name(subject, journal)).type(TypeScale.displayM, here ? .text : .muted)
+                                .frame(minHeight: Sizes.hitTarget)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(here ? .isSelected : [])
+                        .id(TrendsChoices.key(subject))
+                    }
+                }
+                .padding(.horizontal, Space.gutter)
+            }
+            .padding(.horizontal, -Space.gutter)
+            .onAppear { reader.scrollTo(TrendsChoices.key(selection.subject), anchor: .center) }
+        }
+    }
+}
+
+/// Under the chart: how far back, then the bar and the measure where there is a choice. Each change redraws the
+/// chart in place.
+struct TrendsControls: View {
+    let selection: TrendsSelection
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let measures = TrendsChoices.measures(for: selection.subject, journal)
+        let bars = selection.view == .line
+        VStack(alignment: .leading, spacing: Space.s) {
+            Segments(
+                "Range", TrendsSelection.Range.allCases.map { .init($0, TrendsWords.short($0)) }, selected: selection.range
+            ) { range in choose { $0.range = range } }
+            if bars || measures.count > 1 {
+                let wide = textSize.isAccessibilitySize
+                AdaptiveRow(spacing: Space.s) {
+                    if bars {
+                        Segments(
+                            "Each bar", [.init(ChartSpec.Bucket.day, "Daily"), .init(.week, "Weekly")],
+                            selected: TrendsChoices.bucket(selection)
+                        ) { bucket in choose { $0.bucket = bucket } }
+                        .fixedSize(horizontal: !wide, vertical: false)
+                    }
+                    if !wide { Spacer(minLength: Space.s) }
+                    if measures.count > 1 {
+                        Segments(
+                            "Measure", measures.map { .init($0, TrendsWords.measure($0)) }, selected: selection.subject.measure
+                        ) { measure in choose { $0.subject.measure = measure } }
+                        .fixedSize(horizontal: !wide, vertical: false)
+                    }
+                }
+            }
+        }
+    }
+
+    private func choose(_ change: (inout TrendsSelection) -> Void) {
+        var next = selection
+        change(&next)
+        withAnimation(look.change()) { navigator.trends = next }
+    }
+}
+
+/// What Trends can be switched to, shared by the switch and the controls.
+enum TrendsChoices {
+    /// Active habits, most logged first, then the groups.
+    @MainActor static func subjects(_ journal: JournalModel) -> [ChartSpec.Series] {
+        TrendsWords.mostLogged(journal).map { ChartSpec.Series(.habit, id: $0.id) }
+            + groups(journal).map { ChartSpec.Series(.category, id: $0, measure: groupMeasure($0, journal)) }
+    }
+
+    /// A subject whatever its measure: a group keeps its place in the switch when its measure changes.
+    static func key(_ subject: ChartSpec.Series) -> String { "\(subject.kind)-\(subject.id ?? "")" }
+
+    /// `selection` on `subject`: a habit leaves the lines it was compared with.
+    static func pick(_ subject: ChartSpec.Series, in selection: TrendsSelection) -> TrendsSelection {
+        var next = selection
+        next.subject = subject
+        next.compared.removeAll { $0 == subject.id }
+        return next
+    }
+
+    @MainActor static func name(_ subject: ChartSpec.Series, _ journal: JournalModel) -> String {
+        switch subject.kind {
+        case .habit: subject.id.flatMap { journal.habit($0)?.name } ?? ""
+        case .category: TrendsWords.group(subject.id ?? "")
+        case .mood: "Mood"
+        case .weight: "Weight"
+        }
+    }
+
+    /// Categories two or more active habits share; "other" is no group.
+    @MainActor static func groups(_ journal: JournalModel) -> [String] {
+        let counts = Dictionary(grouping: journal.activeHabits.filter { $0.category != .other }, by: \.category)
+        return HabitCategory.allCases.filter { (counts[$0]?.count ?? 0) > 1 }.map(\.rawValue)
+    }
+
+    /// Count for a habit; a group adds only in a shared measure, so it has Units and, where priced, Spend.
+    @MainActor static func measures(for subject: ChartSpec.Series, _ journal: JournalModel) -> [ChartSpec.Series.Measure] {
+        let habits = journal.activeHabits.filter {
+            subject.kind == .habit ? $0.id == subject.id : $0.category.rawValue == subject.id
+        }
+        var out: [ChartSpec.Series.Measure] = subject.kind == .habit ? [.count] : []
+        if habits.contains(where: { $0.costPerUnit != nil }) { out.append(.spend) }
+        if habits.contains(where: { $0.strength != nil }) { out.append(.units) }
+        return out
+    }
+
+    @MainActor static func groupMeasure(_ category: String, _ journal: JournalModel) -> ChartSpec.Series.Measure {
+        measures(for: ChartSpec.Series(.category, id: category), journal).last ?? .units
+    }
+
+    /// The bar the chart draws: the chosen one, else a day up to 90 days and a week past it.
+    static func bucket(_ selection: TrendsSelection) -> ChartSpec.Bucket {
+        selection.bucket ?? ((selection.range.days ?? .max) > 90 ? .week : .day)
+    }
+}
