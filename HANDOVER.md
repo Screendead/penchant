@@ -38,8 +38,9 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Swift app, 0.3.0 (4119) from `rebuild`, against production, installed 2026-12-20. His Mac
-  keeps Flutter build 3155. His first look (2026-12-21) is item 0m.
+- Jack's iPhone: back on the Flutter app, 0.2.0 (3351) from `master`, installed 2026-12-21 at his request after
+  his first look at the Swift app (item 0m). His Mac keeps Flutter build 3155. The Swift app goes back on his phone
+  only once item 0m is done and Claude has run it against production.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the
