@@ -1,0 +1,166 @@
+#if DEBUG
+    import Kit
+    import OSLog
+    import QuartzCore
+    import SwiftUI
+    import UIKit
+
+    /// The app on the preview journal with a probe timing every tap, for `tools/latency.sh`. On only when the launch
+    /// environment names a theme in `PENCHANT_LATENCY_THEME`; it never reaches a backend.
+    enum LatencyHarness {
+        static var theme: String? { ProcessInfo.processInfo.environment["PENCHANT_LATENCY_THEME"] }
+
+        struct Root: View {
+            let theme: String
+            @State private var app: AppModel?
+
+            var body: some View {
+                Group {
+                    if let app {
+                        RootView().environment(app).environment(app.navigator).themed()
+                    } else {
+                        Color.clear
+                    }
+                }
+                .background(WindowHook())
+                .task {
+                    let journal = await PreviewJournal.model(.switchBuild)
+                    let app = AppModel(preview: .ready, journal: journal)
+                    app.settings?.set(.theme, .name(theme))
+                    self.app = app
+                }
+            }
+        }
+
+        private struct WindowHook: UIViewRepresentable {
+            func makeUIView(context: Context) -> HookView { HookView() }
+            func updateUIView(_ view: HookView, context: Context) {}
+        }
+
+        final class HookView: UIView {
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                if let window { LatencyProbe.shared.install(on: window) }
+            }
+        }
+    }
+
+    /// Times each tap from the finger lifting: to the first frame after it (the main thread's work for the tap) and,
+    /// when the tap pushes, pops, presents or dismisses, to the first frame of that transition; then counts the frames
+    /// that ran long over the next 0.6 s. Results go to the unified log, subsystem `com.screendead.penchant.latency`.
+    @MainActor final class LatencyProbe: NSObject {
+        static let shared = LatencyProbe()
+
+        private let log = Logger(subsystem: "com.screendead.penchant.latency", category: "tap")
+        private weak var window: UIWindow?
+        private var link: CADisplayLink?
+        private var upAt: CFTimeInterval = 0
+        private var firstFrame: Double?
+        private var transition: (kind: String, ms: Double)?
+        private var lastTick: CFTimeInterval = 0
+        private var long = 0
+        private var worst: Double = 0
+        private var label = ""
+
+        func install(on window: UIWindow) {
+            guard self.window !== window else { return }
+            self.window = window
+            window.addGestureRecognizer(TouchWatcher { [weak self] at, label in self?.lifted(at: at, label: label) })
+        }
+
+        private func lifted(at: CFTimeInterval, label: String) {
+            finish()
+            upAt = at
+            self.label = label
+            firstFrame = nil
+            transition = nil
+            long = 0
+            worst = 0
+            lastTick = 0
+            let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+
+        @objc private func tick(_ link: CADisplayLink) {
+            let now = CACurrentMediaTime()
+            let ms = (now - upAt) * 1000
+            if firstFrame == nil { firstFrame = ms }
+            if lastTick > 0, transition != nil {
+                let gap = (link.timestamp - lastTick) * 1000
+                let frame = (link.targetTimestamp - link.timestamp) * 1000
+                if gap > frame * 1.5 {
+                    long += 1
+                    worst = max(worst, gap)
+                }
+            }
+            lastTick = link.timestamp
+            if transition == nil, let kind = window.flatMap({ Self.transitioning($0.rootViewController) }) {
+                transition = (kind, ms)
+            }
+            let settled = transition.map { ms - $0.ms > 600 } ?? (ms > 1500)
+            if settled { finish() }
+        }
+
+        private func finish() {
+            guard let link else { return }
+            link.invalidate()
+            self.link = nil
+            let first = String(format: "%.0f", firstFrame ?? -1)
+            if let transition {
+                log.notice(
+                    "tap \(self.label, privacy: .public) frame_ms=\(first, privacy: .public) \(transition.kind, privacy: .public)_ms=\(String(format: "%.0f", transition.ms), privacy: .public) long_frames=\(self.long) worst_ms=\(String(format: "%.0f", self.worst), privacy: .public)"
+                )
+            } else {
+                log.notice("tap \(self.label, privacy: .public) frame_ms=\(first, privacy: .public) no_transition")
+            }
+        }
+
+        /// The kind of the transition running anywhere under `controller`, if one is.
+        private static func transitioning(_ controller: UIViewController?) -> String? {
+            guard let controller else { return nil }
+            if let coordinator = controller.transitionCoordinator {
+                let from = coordinator.viewController(forKey: .from)
+                let to = coordinator.viewController(forKey: .to)
+                if let nav = controller as? UINavigationController ?? controller.navigationController {
+                    return from.map { nav.viewControllers.contains($0) } == true ? "push" : "pop"
+                }
+                return to?.presentingViewController === from ? "present" : "dismiss"
+            }
+            for child in controller.children {
+                if let kind = transitioning(child) { return kind }
+            }
+            return transitioning(controller.presentedViewController)
+        }
+    }
+
+    /// Sees every touch lift in the window and never takes part: it fails at once and delays nothing.
+    private final class TouchWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        let lifted: (CFTimeInterval, String) -> Void
+
+        init(lifted: @escaping (CFTimeInterval, String) -> Void) {
+            self.lifted = lifted
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesBegan = false
+            delaysTouchesEnded = false
+            delegate = self
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            if let touch = touches.first, let view = touch.window {
+                let point = touch.location(in: view)
+                lifted(touch.timestamp, "\(Int(point.x)),\(Int(point.y))")
+            }
+            state = .failed
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
+        override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+    }
+#endif
