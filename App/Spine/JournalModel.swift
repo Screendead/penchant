@@ -119,6 +119,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]
     @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
     @ObservationIgnored private var olderEntries: Task<WholeRead<Entry>, Never>?
+    /// Asks the server again for an older read it did not confirm; one at a time.
+    @ObservationIgnored private var olderRetry: Task<Void, Never>?
     /// False until the server has confirmed the live window's entries.
     private(set) var windowConfirmed = false
     @ObservationIgnored private var olderUnconfirmed = false
@@ -288,6 +290,7 @@ struct Flash: Equatable {
         reportUpkeep.waiting = nil
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
+        olderRetry?.cancel()
         offerTask?.cancel()
         confirmWaiters.forEach { $0.resume() }
         confirmWaiters = []
@@ -659,6 +662,8 @@ struct Flash: Equatable {
     static let journalFloor = DateComponents(year: 2000, month: 1, day: 1)
     /// How long a whole-journal read waits for the server before answering from this phone's cache.
     static let wholeReadPatience: Duration = .seconds(10)
+    /// How long the background read behind an unconfirmed one waits for the server.
+    static let wholeRetryPatience: Duration = .seconds(120)
 
     /// Every entry from `journalFloor` on, oldest first, for Ask and charts past the window. What lies before the
     /// window is read once per open, never listened to, and held in memory only; the window stays live.
@@ -675,10 +680,37 @@ struct Flash: Equatable {
             return read
         }()
         let older = await task.value
-        if olderEntries == task { olderUnconfirmed = !older.confirmed }
+        if olderEntries == task {
+            olderUnconfirmed = !older.confirmed
+            if !older.confirmed { retryOlder() }
+        }
         let live = entries
         let ids = Set(live.map(\.id))
         return WholeRead(rows: older.rows.filter { !ids.contains($0.id) } + live, confirmed: older.confirmed && windowConfirmed)
+    }
+
+    /// Reads what lies before the window again, waiting longer for the server. The listener only drops an
+    /// unconfirmed read when the window itself goes from cache to confirmed, which never happens while the window
+    /// stays confirmed and the older read was merely slow, so 90 days and longer kept drawing the cache's rows for
+    /// the rest of the session. A confirmed answer replaces the read and moves `wholeRevision`, so pages read again.
+    private func retryOlder() {
+        guard olderRetry == nil else { return }
+        let to = days.start(of: windowStart)
+        let stream = source.entries(from: floor, to: to)
+        olderRetry = Task { [weak self] in
+            let read = await Self.readWhole(stream, patience: Self.wholeRetryPatience)
+            guard let self else { return }
+            self.olderRetry = nil
+            guard read.confirmed, self.olderUnconfirmed, self.days.start(of: self.windowStart) == to,
+                let held = self.olderEntries
+            else { return }
+            // A write may have patched the held read while this waited; the server's answer already has it.
+            _ = await held.value
+            guard self.olderEntries == held else { return }
+            self.olderEntries = Task { read }
+            self.olderUnconfirmed = false
+            self.wholeRevision += 1
+        }
     }
 
     /// An entry by id wherever it lies: the live window's copy, else read from the store. For a page that opens
@@ -783,7 +815,9 @@ struct Flash: Equatable {
         await readWhole(stream).rows
     }
 
-    private static func readWhole<T: Sendable>(_ stream: AsyncStream<Snapshot<T>>) async -> WholeRead<T> {
+    private static func readWhole<T: Sendable>(
+        _ stream: AsyncStream<Snapshot<T>>, patience: Duration = wholeReadPatience
+    ) async -> WholeRead<T> {
         let latest = LatestRows<T>()
         let reader = Task {
             for await snapshot in stream {
@@ -791,7 +825,6 @@ struct Flash: Equatable {
                 if !snapshot.fromCache { return }
             }
         }
-        let patience = wholeReadPatience
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await reader.value }
             group.addTask { try? await Task.sleep(for: patience) }
