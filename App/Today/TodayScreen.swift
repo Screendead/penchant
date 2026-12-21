@@ -9,6 +9,7 @@ struct TodayScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(AppModel.self) private var app
     @Environment(\.appLockShown) private var appLockShown
+    @Environment(\.todayScrolledToEnd) private var scrolledToEnd
     @Environment(\.look) private var look
 
     static let margin: CGFloat = Space.gutter
@@ -35,6 +36,7 @@ struct TodayScreen: View {
             .padding(.bottom, Space.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(scrolledToEnd ? .bottom : .top)
         .simultaneousGesture(swipe)
         .ground()
     }
@@ -96,4 +98,9 @@ struct TodayScreen: View {
     let next = journal.day.adding(days: offset)
     guard next <= journal.today, next != journal.day else { return }
     withAnimation(look.change()) { journal.day = next }
+}
+
+extension EnvironmentValues {
+    /// For renders: Today opened at the end of its page, where the rows and tiles are.
+    @Entry var todayScrolledToEnd = false
 }

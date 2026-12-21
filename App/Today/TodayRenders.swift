@@ -15,6 +15,8 @@ enum TodayRenders {
             RenderCase("today-no-habits", seed: .firstRun) { _ in RootView() },
             RenderCase("today-needs", seed: .needsDue) { _ in RootView() },
             RenderCase("today-areas", seed: .switchBuild) { _ in RootView() },
+            RenderCase("today-areas-end", seed: .switchBuild) { _ in RootView().environment(\.todayScrolledToEnd, true) },
+            RenderCase("today-end") { _ in RootView().environment(\.todayScrolledToEnd, true) },
         ]
     }
 }
