@@ -33,17 +33,18 @@ struct FoodsScreen: View {
     }
 }
 
-/// How a saved food reads: "~120 kcal · 4 g protein", for a serving where it has one, else per 100. "~" marks an
-/// estimate.
+/// How a saved food reads, over two lines: "~120 kcal · ~4 g protein", then "per 30 g". "~" marks an estimate.
 enum FoodWords {
     @MainActor static func summary(_ food: CoachState.Food, _ journal: JournalModel) -> String? {
         let shown = food.nutrientsFor(1, .serving) ?? food.per100
         let mark = food.source == .estimate ? "~" : ""
         let parts = [
-            shown.values[.kcal].map { "\(journal.number($0.rounded())) kcal" },
-            shown.values[.proteinG].map { "\(journal.number(($0 * 10).rounded() / 10)) g protein" },
+            shown.values[.kcal].map { "\(mark)\(journal.number($0.rounded()))\u{a0}kcal" },
+            shown.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10))\u{a0}g\u{a0}protein" },
         ].compactMap { $0 }
-        return parts.isEmpty ? nil : mark + parts.joined(separator: " · ")
+        guard !parts.isEmpty else { return nil }
+        let per = food.weightless ? "per serving" : "per \(journal.number(food.serving ?? 100)) \(food.unit.rawValue)"
+        return parts.joined(separator: " · ") + "\n" + per
     }
 }
 

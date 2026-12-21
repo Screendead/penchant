@@ -30,6 +30,15 @@ enum NutritionRenders {
             RenderCase("food-goals", seed: .switchBuild) { _ in goals },
             RenderCase("food-goals-terminal", seed: .switchBuild, theme: .terminal, time: 2.3) { _ in goals },
             RenderCase("food-goals-neon", seed: .switchBuild, theme: .neon, time: 2.3) { _ in goals },
+            RenderCase("food-goals-why", seed: .switchBuild) { _ in
+                Page("Food", back: {}) { GoalsContent(guide: guide, food: sample, mealsADay: 3, answer: {}, why: true) }
+            },
+            RenderCase("food-aim-card", seed: .switchBuild) { _ in
+                CoachCard { AimCard() }.padding(Space.gutter).frame(maxHeight: .infinity, alignment: .top).ground()
+            },
+            RenderCase("food-children", seed: .mealWeek) { _ in ChildrenScreen() },
+            RenderCase("food-children-empty", seed: .switchBuild) { _ in ChildrenScreen() },
+            RenderCase("food-shops-open", seed: .mealWeekAlone) { _ in ShoppingScreen(shopsOpen: true) },
             RenderCase("food-goals-rough", seed: .switchBuild) { _ in
                 Page("Food", back: {}) {
                     GoalsContent(

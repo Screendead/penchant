@@ -30,7 +30,7 @@ struct ProteinDay {
     }
 
     var spoken: String {
-        protein == nil ? "Protein not known, aim \(aimWords)" : "Protein \(proteinWords) of \(aimWords)"
+        protein == nil && !food.meals.isEmpty ? "Protein not known, aim \(aimWords)" : "Protein \(proteinWords) of \(aimWords)"
     }
 
     /// The aim over `meals` meals, rounded to five as the meal guide rounds it.
@@ -40,7 +40,8 @@ struct ProteinDay {
     }
 }
 
-/// The day's protein as a ring: the whole turn is the top of the aim, its last stretch the aim's range.
+/// The day's protein as a ring: the whole turn is the top of the aim, and a thin arc outside the ring brackets the
+/// aim's range.
 struct ProteinRing: View {
     let day: ProteinDay
     @Environment(\.look) private var look
@@ -48,6 +49,7 @@ struct ProteinRing: View {
 
     static let diameter: CGFloat = 176
     static let stroke: CGFloat = Space.s
+    static let bracket: CGFloat = 2
 
     var body: some View {
         let full = Double(max(day.aim.high, 1))
@@ -55,16 +57,19 @@ struct ProteinRing: View {
         let cap: CGLineCap = look.theme.square ? .butt : .round
         ZStack {
             Group {
-                Circle().stroke(look.palette.line.color, lineWidth: Self.stroke)
                 Circle().trim(from: Double(day.aim.low) / full, to: 1)
-                    .stroke(look.palette.outline.color, style: StrokeStyle(lineWidth: Self.stroke, lineCap: .butt))
-                if share > 0 {
-                    Circle().trim(from: 0, to: share)
-                        .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Self.stroke, lineCap: cap))
+                    .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Self.bracket, lineCap: .butt))
+                    .padding(Self.bracket / 2)
+                Group {
+                    Circle().stroke(look.palette.line.color, lineWidth: Self.stroke)
+                    if share > 0 {
+                        Circle().trim(from: 0, to: share)
+                            .stroke(look.palette.text.color, style: StrokeStyle(lineWidth: Self.stroke, lineCap: cap))
+                    }
                 }
+                .padding(Self.bracket + Space.xxs + Self.stroke / 2)
             }
             .rotationEffect(.degrees(-90))
-            .padding(Self.stroke / 2)
             if !size.isAccessibilitySize {
                 VStack(spacing: 0) {
                     Text(day.proteinWords)
@@ -72,7 +77,7 @@ struct ProteinRing: View {
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("of \(day.aimWords)").type(TypeScale.bodyS, .muted).lineLimit(1)
                 }
-                .padding(.horizontal, Space.xl)
+                .padding(.horizontal, Space.xxl)
             }
         }
         .frame(width: Self.diameter, height: Self.diameter)

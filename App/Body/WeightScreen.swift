@@ -41,7 +41,7 @@ struct WeightScreen: View {
                 section("Body fat, estimated")
                 Text("~\(Int(fat.pct.rounded()))%").type(TypeScale.displayL)
                     .accessibilityLabel("About \(Int(fat.pct.rounded())) percent, an estimate")
-                Text("Tape measure, US Navy formula · \(dayWords(fat.atMs))").type(TypeScale.body, .muted)
+                Text("Tape measure · \(dayWords(fat.atMs))").type(TypeScale.body, .muted)
                     .padding(.top, Space.xxs)
             }
             if !weighIns.isEmpty {

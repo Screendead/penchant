@@ -9,6 +9,10 @@ struct ShoppingScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @State private var newLine = ""
+    private let shopsOpen: Bool
+
+    /// `shopsOpen` lists the week's shops from the start, for renders.
+    init(shopsOpen: Bool = false) { self.shopsOpen = shopsOpen }
 
     var body: some View {
         let list = journal.shoppingList
@@ -49,8 +53,8 @@ struct ShoppingScreen: View {
                 .padding(.top, Space.s)
             }
             VStack(alignment: .leading, spacing: 0) {
-                ShopsLine()
-                if !journal.shelfHome.shared { LinkRow("Log a shop") { navigator.start(.shop(id: nil)) } }
+                ShopsLine(open: shopsOpen)
+                if !journal.shelfHome.shared { QuietButton("Log a shop", ink: .text) { navigator.start(.shop(id: nil)) } }
             }
             .padding(.top, Space.xxl)
         }

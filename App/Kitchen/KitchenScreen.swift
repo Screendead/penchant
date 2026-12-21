@@ -158,18 +158,19 @@ struct KitchenItemFlow: View {
             secondary: entry.map { _ in FlowAction("Remove", enabled: !saving, ink: .danger) { Task { await remove() } } }
         ) {
             if let item = entry?.item {
-                VStack(alignment: .leading, spacing: 0) {
-                    LinkRow("Name", value: item.name) { step = .name }
-                    LinkRow("Where", value: KitchenWords.place(item.place)) { step = .place }
-                    LinkRow("How much", value: KitchenWords.amount(item, journal) ?? "Some") { step = .amount }
-                    LinkRow("Use by", value: KitchenWords.useBy(item, journal) ?? "None") { step = .amount }
-                }
-                if let held = item.amount {
-                    LinkRow("Use some") {
-                        used = min(held, item.unit == .item ? 1 : 100)
-                        step = .use
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        LinkRow("Name", value: item.name) { step = .name }
+                        LinkRow("Where", value: KitchenWords.place(item.place)) { step = .place }
+                        LinkRow("How much", value: KitchenWords.amount(item, journal) ?? "Some") { step = .amount }
+                        LinkRow("Use by", value: KitchenWords.useBy(item, journal) ?? "None") { step = .amount }
                     }
-                    .padding(.top, Space.xl)
+                    if let held = item.amount {
+                        LinkRow("Use some") {
+                            used = min(held, item.unit == .item ? 1 : 100)
+                            step = .use
+                        }
+                    }
                 }
             }
         }

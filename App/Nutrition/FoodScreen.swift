@@ -148,12 +148,18 @@ struct FoodPlaceContent: View {
                         Button(action: openGoals) { ProteinRing(day: day) }
                             .buttonStyle(.plain)
                             .accessibilityHint("Goals")
-                        if size.isAccessibilitySize { Text("\(day.proteinWords) of \(day.aimWords) protein").type(TypeScale.rowTitle) }
+                        if size.isAccessibilitySize {
+                            Text("\(day.proteinWords) of \(day.aimWords) protein").type(TypeScale.rowTitle).multilineTextAlignment(.center)
+                        }
                         if let energy = day.energyWords { Text(energy).type(TypeScale.body, .muted) }
                         if aim.rough, let addWeight { QuietButton("Add your weight", ink: .text, action: addWeight) }
                     }
                     .frame(maxWidth: .infinity)
-                    Button(action: openDay) { FoodDayStrip(meals: food.meals, planned: dinnerAt, now: now).contentShape(Rectangle()) }
+                    Button(action: openDay) {
+                        FoodDayStrip(meals: food.meals, planned: dinnerAt, now: now)
+                            .frame(minHeight: Sizes.hitTarget)
+                            .contentShape(Rectangle())
+                    }
                         .buttonStyle(.plain)
                         .accessibilityHint("The day")
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -367,7 +373,19 @@ struct GoalsContent: View {
     let mealsADay: Int?
     var addWeight: (() -> Void)? = nil
     let answer: (() -> Void)?
-    @State private var why = false
+    @State private var why: Bool
+
+    /// `why` opens the sum behind the aim, for renders.
+    init(
+        guide: MealGuide, food: FoodDay, mealsADay: Int?, addWeight: (() -> Void)? = nil, answer: (() -> Void)?, why: Bool = false
+    ) {
+        self.guide = guide
+        self.food = food
+        self.mealsADay = mealsADay
+        self.addWeight = addWeight
+        self.answer = answer
+        _why = State(initialValue: why)
+    }
 
     var body: some View {
         let day = ProteinDay(food: food, aim: guide.aim)
