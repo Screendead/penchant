@@ -33,7 +33,8 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 - `/finish-and-pitch`: its DECIDED list is **Next**; its UNDECIDED list is **Waiting on Jack**.
 - Subagents write PR bodies to uniquely named scratchpad files. A shared `pr-body.md` once put one PR's text on
   another.
-- A UI change merges only after Claude has looked at a render of it.
+- A UI change's render sits beside the same state of the reference, in one image committed with the PR; each
+  difference is fixed or carried onto the next page Jack is sent.
 
 ## Now
 
