@@ -16,6 +16,22 @@ themes=("$@")
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
+device=${LATENCY_DEVICE:-}
+if [ -z "$device" ]; then
+  list=$(xcrun simctl list devices available)
+  for name in "iPhone 18 Pro" "iPhone 18 Pro Max" "iPhone"; do
+    device=$(printf '%s\n' "$list" | grep -F "    $name" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
+    [ -n "$device" ] && break
+  done
+fi
+[ -n "$device" ] || { echo "latency: no iPhone simulator is installed" >&2; exit 1; }
+
+# Built before the lock is taken, so a render run elsewhere waits only for the taps.
+xcodegen generate --quiet
+build=(-project Penchant.xcodeproj -scheme PenchantClip -destination "platform=iOS Simulator,id=$device"
+  -derivedDataPath build/dd-opt -clonedSourcePackagesDirPath "$HOME/Library/Caches/penchant-spm")
+xcodebuild build-for-testing "${build[@]}" SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO -quiet
+
 lock="$HOME/Library/Caches/claude-busy/penchant-sim.lock"
 mkdir -p "$(dirname "$lock")"
 waited=0
@@ -34,22 +50,8 @@ done
 echo $$ > "$lock/pid"
 trap 'rm -rf "$lock"' EXIT
 
-device=${LATENCY_DEVICE:-}
-if [ -z "$device" ]; then
-  list=$(xcrun simctl list devices available)
-  for name in "iPhone 18 Pro" "iPhone 18 Pro Max" "iPhone"; do
-    device=$(printf '%s\n' "$list" | grep -F "    $name" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
-    [ -n "$device" ] && break
-  done
-fi
-[ -n "$device" ] || { echo "latency: no iPhone simulator is installed" >&2; exit 1; }
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b > /dev/null
-
-xcodegen generate --quiet
-build=(-project Penchant.xcodeproj -scheme PenchantClip -destination "platform=iOS Simulator,id=$device"
-  -derivedDataPath build/dd-opt -clonedSourcePackagesDirPath "$HOME/Library/Caches/penchant-spm")
-xcodebuild build-for-testing "${build[@]}" SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO -quiet
 
 for theme in "${themes[@]}"; do
   case "$theme" in
