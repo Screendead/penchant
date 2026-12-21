@@ -6,6 +6,8 @@ import SwiftUI
 /// said. Heard words wait in the field until the person sends them.
 struct InputBar: View {
     @Binding var text: String
+    /// How it starts: `.typing` with the keyboard up, `.listening` with the microphone on.
+    var opens: CoachEntry = .reading
     let send: (_ words: String, _ spoken: Bool) -> Void
 
     @Environment(\.dictation) private var dictation
@@ -14,6 +16,7 @@ struct InputBar: View {
     @State private var spoken = false
     @State private var trouble: String?
     @State private var listen: Task<Void, Never>?
+    @FocusState private var typing: Bool
 
     private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -25,17 +28,28 @@ struct InputBar: View {
             HStack(spacing: Space.s) {
                 field
                 if !words.isEmpty && !listening {
-                    round("arrow.up", says: "Send", filled: true, action: submit)
+                    round(says: "Send", filled: true, action: submit) { AppIcon(.send) }
                 } else if dictation.available(for: .current) {
-                    round(
-                        listening ? "stop.fill" : "mic", says: listening ? "Stop listening" : "Say it",
-                        filled: listening, action: toggleListening)
+                    round(says: listening ? "Stop listening" : "Say it", filled: listening, action: toggleListening) {
+                        if listening {
+                            RoundedRectangle(cornerRadius: look.corner(Space.xxs)).frame(width: Space.m, height: Space.m)
+                        } else {
+                            AppIcon(.mic)
+                        }
+                    }
                 }
             }
         }
         .changes(on: listening)
         .changes(on: trouble)
         .onChange(of: text) { if words.isEmpty && !listening { spoken = false } }
+        .onAppear {
+            switch opens {
+            case .reading: break
+            case .typing: typing = true
+            case .listening: if dictation.available(for: .current) { startListening() } else { typing = true }
+            }
+        }
         .onDisappear {
             listen?.cancel()
             Task { await dictation.stop() }
@@ -46,6 +60,7 @@ struct InputBar: View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.input))
         return TextField(listening ? "Listening" : "Ask or tell your coach", text: $text)
             .font(look.font(TypeScale.bodyL))
+            .focused($typing)
             .submitLabel(.send)
             .onSubmit(submit)
             .padding(.horizontal, Space.l)
@@ -56,10 +71,11 @@ struct InputBar: View {
             .accessibilityIdentifier("coach.input")
     }
 
-    private func round(_ symbol: String, says: String, filled: Bool, action: @escaping () -> Void) -> some View {
+    private func round<Mark: View>(
+        says: String, filled: Bool, action: @escaping () -> Void, @ViewBuilder mark: () -> Mark
+    ) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 20, weight: .semibold))
+            mark()
                 .foregroundStyle(filled ? look.palette.onAccent.color : look.palette.text.color)
                 .frame(width: Sizes.pillHeight, height: Sizes.pillHeight)
                 .background(filled ? look.palette.accent.color : look.palette.surface.color, in: Circle())

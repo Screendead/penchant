@@ -8,7 +8,7 @@ struct TodayScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
-    static let margin: CGFloat = 28
+    static let margin: CGFloat = Space.gutter
     static let dialDiameter: CGFloat = 233
 
     var body: some View {

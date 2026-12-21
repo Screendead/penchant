@@ -44,8 +44,7 @@ private struct InThread: View {
     init(_ lines: [(CoachMessage.Speaker, [CoachBlock])]) { self.lines = lines }
 
     var body: some View {
-        Shell().onAppear {
-            navigator.show(.coach)
+        CoachShell().onAppear {
             guard conversation.messages.isEmpty else { return }
             var still = Transaction()
             still.disablesAnimations = true

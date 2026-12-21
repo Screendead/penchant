@@ -1,21 +1,31 @@
 import Engine
+import Kit
 import Observation
 import Store
 import SwiftUI
 
 /// The bar's places, in its order. Training and Food show only for people who chose them (`JournalModel.chosen`).
-enum Place: String, Hashable, Sendable {
-    case coach, today, history, training, food
+enum Place: String, Hashable, Sendable, CaseIterable {
+    case today, history, training, food
 
     var name: String {
         switch self {
-        case .coach: "Coach"
         case .today: "Today"
         case .history: "History"
         case .training: "Training"
         case .food: "Food"
         }
     }
+}
+
+/// How the conversation opens over the place shown.
+enum CoachEntry: Hashable, Sendable {
+    /// The thread, the keyboard down: a reply's notification, a link.
+    case reading
+    /// The keyboard up: a tap on a place's coach row.
+    case typing
+    /// Listening at once: the coach row's microphone.
+    case listening
 }
 
 /// A page pushed inside the place shown; the bar stays.
@@ -218,9 +228,22 @@ enum FlowRoute: Hashable, Identifiable {
 
 /// Where the person is. Screens open places, pages and flows only through this.
 @MainActor @Observable final class Navigator {
-    var place: Place = .coach
-    var path: [Route] = []
-    var flow: FlowRoute?
+    var place: Place = .today
+    var path: [Route] = [] {
+        didSet {
+            if path.count != oldValue.count { direction = path.count > oldValue.count ? .forward : .back }
+            if !path.isEmpty { coach = nil }
+        }
+    }
+    var flow: FlowRoute? {
+        didSet {
+            if (flow == nil) != (oldValue == nil) { direction = flow == nil ? .back : .forward }
+        }
+    }
+    /// The conversation, open over the place shown; nil while it is closed. A flow covers it and returns to it.
+    private(set) var coach: CoachEntry?
+    /// Which way the last move went: the system's Back and edge swipe write `path` themselves, so it is read there.
+    private(set) var direction: NavDirection = .forward
     /// What Trends, History's root, is showing; nil until something chooses, when it shows the first habit.
     var trends: TrendsSelection?
     /// The last notification tap, with any Lock Screen answer, for the flow it opened to read.
@@ -228,11 +251,23 @@ enum FlowRoute: Hashable, Identifiable {
 
     /// The bar: shows a place with nothing pushed on it.
     func show(_ place: Place) {
+        coach = nil
         self.place = place
         path = []
     }
 
     func open(_ route: Route) { path.append(route) }
+
+    /// Opens the conversation over wherever the person is.
+    func openCoach(_ entry: CoachEntry = .reading) {
+        if coach == nil { direction = .forward }
+        coach = entry
+    }
+
+    func closeCoach() {
+        if coach != nil { direction = .back }
+        coach = nil
+    }
 
     /// History at Trends on `selection`: a habit page's chart, a coach chart's tap, a strip line.
     func showTrends(_ selection: TrendsSelection) {
@@ -257,6 +292,7 @@ enum FlowRoute: Hashable, Identifiable {
 
     func home() {
         flow = nil
+        coach = nil
         path = []
     }
 }

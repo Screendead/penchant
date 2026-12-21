@@ -77,13 +77,13 @@ struct Consented<Content: View>: View {
 enum ClaudeRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            RenderCase("claude-turn") { _ in Asked("why are my Thursdays so heavy?", consent: true) { Shell() } },
-            RenderCase("claude-no-consent") { _ in Asked("why are my Thursdays so heavy?", consent: false) { Shell() } },
+            RenderCase("claude-turn") { _ in Asked("why are my Thursdays so heavy?", consent: true) { CoachShell() } },
+            RenderCase("claude-no-consent") { _ in Asked("why are my Thursdays so heavy?", consent: false) { CoachShell() } },
             RenderCase("claude-working") { journal in
                 Threaded(
                     [.person("why are my Thursdays so heavy?")],
                     working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .writing])
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("claude-blocks") { journal in
                 let note = NoteRef(day: journal.today, entryID: nil, quote: "long day")
@@ -95,7 +95,7 @@ enum ClaudeRenders {
                             .question(FollowUp(note: note, question: "Was that at work?", answer: nil)),
                         ], read: ReadLine(areas: [.habits, .notes])),
                     .coach(.gate(.failed(.busy, messageID: ""))),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
         ]
     }

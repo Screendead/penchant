@@ -186,6 +186,7 @@ extension View {
                 }
             }
             .themed(theme)
+            .appGlyphs()
             .preferredColorScheme(only.map { $0 == .dark ? ColorScheme.dark : .light })
     }
 }

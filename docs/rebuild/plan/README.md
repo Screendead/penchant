@@ -55,7 +55,9 @@ Jack, 2026-12-18, on the plan page (every call answered; `build-order.md` lists 
   subtitle; the coach consent reads exactly "Enabling lets your coach get to know you better. Your data is retained
   for 30 days by Anthropic before deletion, subject to their terms." Jack: "Stop adding subtitles unless they're
   really needed!" (`themes-and-design.md` 4a). The coach is terse when a short answer will do (`coach-brain.md`).
-- **The app opens in the conversation** (option C). When something is needed it opens with the Needs walk-through
+- **The app opens on Today** (Jack, 2026-12-21, superseding option C, "the app opens in the conversation"): Today is
+  the home, an "Ask or tell your coach" row sits above the bar on every place and opens the conversation over the
+  window, and Coach is not a place in the bar. What follows is option C as first decided. When something is needed it opens with the Needs walk-through
   already open, each page with "Not now"; otherwise in the conversation, under a short status line for today so far,
   worked out on the phone (`today-and-needs.md` section 1).
 - **The cut list is approved with changes** (`cut-list.md`).

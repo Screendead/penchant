@@ -8,14 +8,14 @@ enum WorkingRenders {
                 Threaded(
                     [.person("am I drinking more than last month?")],
                     working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing])
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("working-counting") { journal in
                 Threaded(
                     [.person("am I drinking more than last month?")],
                     working: WorkingTurn(
                         messageID: "", startedAt: journal.clock().addingTimeInterval(-14), stages: [.routing, .counting])
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("working-detail") { journal in
                 Threaded(
@@ -23,7 +23,7 @@ enum WorkingRenders {
                     working: WorkingTurn(
                         messageID: "", startedAt: journal.clock().addingTimeInterval(-9), stages: [.routing, .reading],
                         details: [nil, "Reading the buying guide"])
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("working-prose") { journal in
                 Threaded(
@@ -31,21 +31,21 @@ enum WorkingRenders {
                     working: WorkingTurn(
                         messageID: "", startedAt: journal.clock().addingTimeInterval(-6), stages: [.routing, .writing],
                         prose: "Move legs to Monday, when you")
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("working-waiting") { journal in
-                Threaded([.person("why are my Thursdays so heavy?", waitingSince: journal.clock())]) { Shell() }
+                Threaded([.person("why are my Thursdays so heavy?", waitingSince: journal.clock())]) { CoachShell() }
             },
             RenderCase("working-failed") { _ in
-                Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.failed(.timeout, messageID: "")))]) { Shell() }
+                Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.failed(.timeout, messageID: "")))]) { CoachShell() }
             },
             RenderCase("working-failed-update") { _ in
                 Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.failed(.needsUpdate, messageID: "")))]) {
-                    Shell()
+                    CoachShell()
                 }
             },
             RenderCase("working-verify") { _ in
-                Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.verify))]) { Shell() }
+                Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.verify))]) { CoachShell() }
             },
         ]
     }

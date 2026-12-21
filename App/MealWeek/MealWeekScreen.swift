@@ -43,7 +43,7 @@ struct MealWeekScreen: View {
                 if let first = rest.first {
                     LinkRow("Plan with the coach") {
                         MealPlanning.days = rest
-                        navigator.show(.coach)
+                        navigator.openCoach()
                         Task { await conversation.planDay(MealPlanning.ask(first, slots: [], another: false, journal: journal)) }
                     }
                 }

@@ -10,6 +10,8 @@ import Store
 
 /// Where a `link` or `flow` block goes.
 enum BlockTarget: Equatable, Sendable {
+    /// The conversation itself: the guide's "Coach" entry and the wire route `coach`.
+    case coach
     case place(Place)
     case route(Route)
     case flow(FlowRoute)
@@ -554,6 +556,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// Opens what a `link` or `flow` block points at.
     func open(_ target: BlockTarget) {
         switch target {
+        case .coach: context.navigator.openCoach()
         case .place(let place): context.navigator.show(place)
         case .route(let route):
             context.navigator.show(.today)

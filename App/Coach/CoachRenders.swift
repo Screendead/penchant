@@ -7,15 +7,14 @@ import SwiftUI
 enum CoachRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            RenderCase("coach-empty") { _ in Shell() },
-            RenderCase("coach-needs", seed: .needsDue) { _ in Shell() },
+            RenderCase("coach-empty") { _ in CoachShell() },
             RenderCase("coach-coffees", prepare: logCoffee) { journal in
                 Seeded([
                     .person("had two coffees"),
                     .coach(
                         CoachBlock(.text("Logged.")),
                         loggedReceipt("Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups")),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-mood-number", prepare: logCoffee) { journal in
                 Seeded([
@@ -24,13 +23,13 @@ enum CoachRenders {
                         CoachBlock(.text("Logged.")),
                         loggedReceipt("Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups"),
                         CoachBlock(.moodWheel(said: 7, outOf: 10))),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-undone") { journal in
                 Seeded([
                     .person("had two coffees"),
                     .coach(.receipt(words: "Undone: Coffee · 2 cups · \(clock(journal))", undo: nil, refused: false)),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-saved") { journal in
                 Seeded([
@@ -46,7 +45,7 @@ enum CoachRenders {
                         .text("Saved."),
                         .receipt(words: "Wine · 1 glass · \(clock(journal))\nToday: 0 → 1 glass", undo: nil, refused: false),
                         .link(label: "Wine", target: habitTarget(journal, 1), button: false)),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-remove-date") { journal in
                 Seeded([
@@ -57,13 +56,13 @@ enum CoachRenders {
                                 ActionProposal(
                                     action: ProposedAction(tool: MarkerRemove.id.rawValue, input: .object(["markerId": .string("m1")])),
                                     line: "Remove New job, \(journal.dayWords(journal.today.adding(days: -45)))?", button: "Remove")))),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-unknown") { _ in
                 Seeded([
                     .person("plan dinners for the week"),
                     .coach(.notice("Meal plans aren't on this iPhone yet."), .replies(["what's next today?", "had a coffee"])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-why") { journal in
                 Seeded([
@@ -71,7 +70,7 @@ enum CoachRenders {
                     .coach(
                         .stat("3 vapes today\nUsually 4 by now."),
                         .link(label: "Open Vape", target: habitTarget(journal, 2), button: true)),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-blocks-a") { journal in
                 Seeded([
@@ -82,7 +81,7 @@ enum CoachRenders {
                     .coach(
                         .checkIn(promptID: "seed", closesAt: journal.clock().addingTimeInterval(3600)),
                         .checkIn(promptID: "seed-old", closesAt: journal.clock().addingTimeInterval(-3600))),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("coach-blocks-b") { journal in
                 Seeded([
@@ -93,7 +92,7 @@ enum CoachRenders {
                             target: habitTarget(journal, 1)),
                         .flow(label: "Log how you feel.", route: .mood(entryID: nil))),
                     .coach(.day(journal.today), .needs),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
         ]
     }

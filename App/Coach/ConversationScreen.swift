@@ -1,21 +1,28 @@
 import Kit
 import SwiftUI
 
-/// The conversation: the place the app opens in when nothing is needed. Today's Needs card at the top, the thread
-/// under it (or three things to try while it is empty), and the input bar above the app bar.
+/// The conversation, over the whole window: opened from a place's coach row, closed by its button or a pull down
+/// on its head. The thread (or three things to try while it is empty) and the input.
 struct ConversationScreen: View {
+    let entry: CoachEntry
     @Environment(ConversationModel.self) private var conversation
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
+    @State private var pulled: CGFloat = 0
+
+    /// How far the head is pulled down before letting go closes the conversation.
+    static let pull: CGFloat = 96
 
     var body: some View {
         @Bindable var conversation = conversation
         VStack(spacing: 0) {
             header
             thread
+            UndoSlot(gap: Space.xs)
             AllowanceLine()
-            InputBar(text: $conversation.draft) { words, spoken in
+            InputBar(text: $conversation.draft, opens: entry) { words, spoken in
                 Task { await conversation.send(words, spoken: spoken) }
             }
             .padding(.horizontal, Space.gutter)
@@ -23,6 +30,9 @@ struct ConversationScreen: View {
             .overlay(alignment: .top) { LineRule() }
         }
         .ground()
+        .offset(y: pulled)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { navigator.closeCoach() }
         // The thread is seen whenever it is on screen with the app in front.
         .onAppear { seen() }
         .onChange(of: scenePhase) { seen() }
@@ -34,17 +44,38 @@ struct ConversationScreen: View {
     }
 
     private var header: some View {
-        Text("Coach")
-            .type(TypeScale.body, .muted)
-            .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
-            .accessibilityAddTraits(.isHeader)
-            .overlay(alignment: .trailing) {
-                if !conversation.messages.isEmpty {
-                    QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
-                        .padding(.trailing, Space.gutter)
-                        .accessibilityIdentifier("coach.clear")
-                }
+        HStack(spacing: Space.s) {
+            Button { navigator.closeCoach() } label: {
+                AppIcon(.close)
+                    .foregroundStyle(look.palette.text.color)
+                    .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("coach.close")
+            Spacer(minLength: 0)
+            if !conversation.messages.isEmpty {
+                QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
+                    .accessibilityIdentifier("coach.clear")
+            }
+        }
+        .frame(minHeight: Sizes.hitTarget)
+        .overlay { Text("Coach").type(TypeScale.displayM).accessibilityAddTraits(.isHeader) }
+        .padding(.horizontal, Space.gutter)
+        .padding(.top, Space.xs)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: Space.s)
+                .onChanged { drag in pulled = max(0, drag.translation.height) }
+                .onEnded { drag in
+                    if drag.translation.height > Self.pull || drag.predictedEndTranslation.height > Self.pull * 3 {
+                        navigator.closeCoach()
+                    } else {
+                        withAnimation(look.change()) { pulled = 0 }
+                    }
+                }
+        )
     }
 
     private var thread: some View {
@@ -52,7 +83,6 @@ struct ConversationScreen: View {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
-                        if !journal.walkThrough.isEmpty { NeedsCard() }
                         if conversation.messages.isEmpty {
                             Spacer(minLength: Space.xl)
                             TryList().transition(.identity)
@@ -171,9 +201,4 @@ private struct TryList: View {
             "turn off check-ins",
         ]
     }
-}
-
-struct LineRule: View {
-    @Environment(\.look) private var look
-    var body: some View { look.palette.line.color.frame(height: 1) }
 }

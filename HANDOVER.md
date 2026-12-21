@@ -51,6 +51,12 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   cannot see the account. Run the Ad Hoc export outside the sandbox before calling it a sign-in problem.
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
   off by default.
+- **Today is the home (Jack, 2026-12-21, after the first Swift build reached his phone)**, superseding "the app
+  opens in the conversation": "i thought today would be the primary, with the coach text input at the bottom of the
+  screen". The app launches on Today, with the Needs walk-through over it when a Need is due. Coach is not a place in
+  the bar: every place's root has an "Ask or tell your coach" row above the bar with the Log button beside it, and the
+  conversation opens over the whole window from it (`Navigator.openCoach`). The bar is icons only (`AppIcon`), Settings
+  is at the top right of every place (`PlaceHeader`), and a swipe from the left edge goes back on every pushed page.
 
 ## Next
 
@@ -292,7 +298,8 @@ Rebuild, third page, "the plan" (https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3
 2026-12-18; nothing from it waits. Two new calls followed from those answers (below, answered). Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
 no-subtitle rule, terse coach replies, Plan your week's chips, macros and calendar blocks, a "How many glasses of
 wine?" line with draggable handles, fuller mood words, the Needs walk-through open at launch with "Not now", a status
-line in place of "Nothing needed."); the app opens in the conversation (C); the cut list with changes (the label
+line in place of "Nothing needed."); the app opens in the conversation (C; superseded 2026-12-21, Today is the home:
+see Now); the cut list with changes (the label
 reader stays, streamlined; nutrition goals stay); about a hundred messages a day; no warm server; 6 notifications a
 day; check-ins once a day, rising when a pattern needs it; Lock Screen and Watch answers allowed; no second app id;
 the phone switches as soon as the new app covers what Jack uses, never before logging works; no last release; the

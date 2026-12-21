@@ -13,16 +13,11 @@ struct TrendsScreen: View {
     var body: some View {
         let selection = navigator.trendsSelection(journal)
         VStack(spacing: 0) {
-            HStack {
-                Text(selection.map { TrendsWords.range($0.range) } ?? "History").type(TypeScale.label, .muted)
-                Spacer()
+            PlaceHeader("History", detail: selection.map { TrendsWords.range($0.range) }) {
                 if let id = selection?.subject.id, selection?.subject.kind == .habit {
                     QuietButton("Share") { navigator.start(.report(habitID: id)) }
                 }
             }
-            .frame(minHeight: Sizes.hitTarget)
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let selection {

@@ -133,13 +133,7 @@ struct FoodPlaceContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Food").type(TypeScale.label, .muted)
-                Spacer()
-            }
-            .frame(minHeight: Sizes.hitTarget)
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
+            PlaceHeader("Food")
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(dinner == nil ? "Today" : "Tonight").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)

@@ -66,9 +66,9 @@ struct NeonSkin: Skin {
 
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval {
         switch transition {
-        case .pagePushed: 0.42
+        case .pagePushed, .pagePopped: 0.42
         case .placeSwitched: 0.3
-        case .pageTurned: 0
+        case .pageTurned, .pageTurnedBack: 0
         }
     }
 

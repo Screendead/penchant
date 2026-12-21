@@ -346,6 +346,8 @@ public enum Sizes {
     public static let tallyRow: CGFloat = 38
     public static let tallyPlus: CGFloat = 32
     public static let hitTarget: CGFloat = 44
+    public static let tabBar: CGFloat = 49
+    public static let tabIcon: CGFloat = 26
 }
 
 /// The Day Dial in its own units; the face is drawn at `diameter` and scaled.

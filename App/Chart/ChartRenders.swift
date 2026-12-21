@@ -15,7 +15,7 @@ enum ChartRenders {
                     .claude(
                         journal.chartFigures(spec).comparison?.answer ?? "", blocks: [.chart(spec)],
                         read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             }
         }
         return [
@@ -28,7 +28,7 @@ enum ChartRenders {
                     .claude(
                         "", blocks: [.chart(ChartSpec(series: [.init(.habit, id: id("Wine", journal))], view: .hours))],
                         read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-weekdays-compare", prepare: seedDrinks) { journal in
                 Threaded([
@@ -42,7 +42,7 @@ enum ChartRenders {
                                     compare: .init(.habit, id: id("Coffee", journal))))
                         ],
                         read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-previous", prepare: seedDrinks) { journal in
                 let spec = ChartSpec(
@@ -50,7 +50,7 @@ enum ChartRenders {
                 Threaded([
                     .person("wine against the four weeks before"),
                     .claude("", blocks: [.chart(spec)], read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-drinks", prepare: seedBeerAndWine) { journal in
                 let spec = ChartSpec(
@@ -61,7 +61,7 @@ enum ChartRenders {
                     .claude(
                         journal.chartFigures(spec).comparison?.answer ?? "", blocks: [.chart(spec)],
                         read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-mixed-units", prepare: seedDrinks) { journal in
                 let spec = ChartSpec(
@@ -70,7 +70,7 @@ enum ChartRenders {
                 Threaded([
                     .person("wine and coffee this month"),
                     .claude("", blocks: [.chart(spec)], read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-mood", prepare: seedLevels) { journal in
                 Threaded([
@@ -78,7 +78,7 @@ enum ChartRenders {
                     .claude(
                         "", blocks: [.chart(ChartSpec(series: [.init(.mood)], rangeDays: 28))],
                         read: ReadLine(areas: [.mood])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-weight-wine", prepare: { journal in
                 await seedDrinks(journal)
@@ -95,7 +95,7 @@ enum ChartRenders {
                                     compare: .init(.habit, id: id("Wine", journal))))
                         ],
                         read: ReadLine(areas: [.training, .habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("chart-empty", seed: .noEntries) { journal in
                 Threaded([
@@ -103,7 +103,7 @@ enum ChartRenders {
                     .claude(
                         "", blocks: [.chart(ChartSpec(series: [.init(.habit, id: id("Wine", journal))], rangeDays: 28))],
                         read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
         ]
     }

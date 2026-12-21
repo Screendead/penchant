@@ -20,7 +20,7 @@ enum NoteTagsRenders {
                         blocks: [
                             .note(target.ref), .question(FollowUp(note: quoted, question: "Switch off from what?", answer: nil)),
                         ], read: ReadLine(areas: [.notes], counts: [ReadCount(.notes, "1 note")])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("notetags-answered") { journal in
                 let target = NoteTarget(entryID: "render-answered", day: journal.today, text: note)
@@ -34,7 +34,7 @@ enum NoteTagsRenders {
                             .note(target.ref),
                             .question(FollowUp(note: quoted, question: "Switch off from what?", answer: "The deadline on Friday")),
                         ], read: ReadLine(areas: [.notes], counts: [ReadCount(.notes, "1 note")])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             // The whole path: the gates, the scripted transport's `notes` reply, the phone's checks.
             RenderCase("notetags-read") { journal in
@@ -82,7 +82,7 @@ private struct ReadNote: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Shell().task {
+        CoachShell().task {
             guard conversation.messages.isEmpty else { return }
             coach.consent.enable()
             await NoteReading.read(
