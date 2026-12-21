@@ -44,7 +44,6 @@ struct TrendsControls: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let measures = TrendsChoices.measures(for: selection.subject, journal)
@@ -53,25 +52,36 @@ struct TrendsControls: View {
             Segments(
                 "Range", TrendsSelection.Range.allCases.map { .init($0, TrendsWords.short($0)) }, selected: selection.range
             ) { range in choose { $0.range = range } }
-            if bars || measures.count > 1 {
-                let wide = textSize.isAccessibilitySize
-                AdaptiveRow(spacing: Space.s) {
-                    if bars {
-                        Segments(
-                            "Each bar", [.init(ChartSpec.Bucket.day, "Daily"), .init(.week, "Weekly")],
-                            selected: TrendsChoices.bucket(selection)
-                        ) { bucket in choose { $0.bucket = bucket } }
-                        .fixedSize(horizontal: !wide, vertical: false)
+            if bars, measures.count > 1 {
+                // Side by side while both fit at their own widths, the measure taking the rest of the row; else
+                // each on its own row, full width like the range.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.s) {
+                        bar.fixedSize(horizontal: true, vertical: false)
+                        measure(measures)
                     }
-                    if !wide { Spacer(minLength: Space.s) }
-                    if measures.count > 1 {
-                        Segments(
-                            "Measure", measures.map { .init($0, TrendsWords.measure($0)) }, selected: selection.subject.measure
-                        ) { measure in choose { $0.subject.measure = measure } }
-                        .fixedSize(horizontal: !wide, vertical: false)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        bar
+                        measure(measures)
                     }
                 }
+            } else if bars {
+                bar
+            } else if measures.count > 1 {
+                measure(measures)
             }
+        }
+    }
+
+    private var bar: some View {
+        Segments(
+            "Each bar", [.init(ChartSpec.Bucket.day, "Daily"), .init(.week, "Weekly")], selected: TrendsChoices.bucket(selection)
+        ) { bucket in choose { $0.bucket = bucket } }
+    }
+
+    private func measure(_ measures: [ChartSpec.Series.Measure]) -> some View {
+        Segments("Measure", measures.map { .init($0, TrendsWords.measure($0)) }, selected: selection.subject.measure) {
+            measure in choose { $0.subject.measure = measure }
         }
     }
 
