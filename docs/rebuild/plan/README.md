@@ -56,7 +56,8 @@ Jack, 2026-12-18, on the plan page (every call answered; `build-order.md` lists 
   for 30 days by Anthropic before deletion, subject to their terms." Jack: "Stop adding subtitles unless they're
   really needed!" (`themes-and-design.md` 4a). The coach is terse when a short answer will do (`coach-brain.md`).
 - **The app opens on Today** (Jack, 2026-12-21, superseding option C, "the app opens in the conversation"). The
-  coach's text input sits at the bottom of the screen; Coach is not a tab (`mockups/png/today-day10.png`).
+  coach's text input sits at the bottom of the screen; Coach is not a tab (`mockups/png/today-day10.png`). When
+  something is needed the Needs walk-through is open at launch (`today-and-needs.md` section 1).
 - **The cut list is approved with changes** (`cut-list.md`).
 - **About a hundred ordinary messages a day; no warm server** ("fast enough as-is"). At most 6 notifications a day;
   check-ins start once a day, rising only when a pattern needs it; check-ins may be answered from the Lock Screen and the Watch.

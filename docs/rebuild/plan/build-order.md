@@ -73,8 +73,8 @@ Hosted runners are free while the repository is public; Jack's Mac is not free, 
 
 | Where | When | What runs |
 | --- | --- | --- |
-| `swift.yml`, `macos-26`, on `rebuild` | PR into and push to `rebuild` | `swift test` for each package on the macOS host; an unsigned build of the app for the iOS Simulator and its tests; a check that screens import no Firebase. Not built: the diff check that regenerates `Tokens.swift`, `actions.schema.json` and the rules field sets, and the generic watchOS device build (the `arm64_32` slice) |
-| `store-emulators.yml`, `macos-26`, on `rebuild` | PR touching the Store or the rules | The Store's Firebase tests against the Auth and Firestore emulators, in a Simulator |
+| `swift.yml`, `macos-26`, on `rebuild` | PR into and push to `rebuild` | `swift test` for each package on the macOS host (it checks `Tokens.swift` and the actions schema against their sources); an unsigned build of the app, widgets and Watch app for the iOS Simulator, and the app's tests; screens import no Firebase. Not built: the rules field-set check and the generic watchOS device build (`arm64_32`) |
+| `store-emulators.yml`, `macos-26`, on `rebuild` | PR touching the Store or the rules | The Store's tests against the emulators, in a Simulator |
 | `checks.yml`, Linux, on `master` (exists) | PR to `master` touching Dart or `fixtures/**` | As today, plus: the Dart tests that open Swift-made envelopes and re-open the committed vectors |
 | `rules-tests.yml`, on `master` (exists) | PR touching rules | As today; each new collection's block arrives with its tests |
 | `functions.yml`, on `master` (exists) | PR touching `functions/**` or `fixtures/actions/**` | As today, plus: the old fixtures against the old callables on every change (coach-brain section 13), and the new callables' checks against `actions.fixture.json` |
@@ -238,8 +238,8 @@ tile opens the habit's page. There is no guest path: sign-in is Apple or email o
 for a frozen-app guest (`history-and-settings.md` 9.1).
 
 **M2. Needs and the phone tier.** The Needs engine and the walk-through; Today as the opening place, the coach's
-text input at the bottom of the screen and no Coach tab (Jack, 2026-12-21, superseding option C); urges
-and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
+text input at the bottom of the screen and no Coach tab (Jack, 2026-12-21, superseding option C), History absent
+until M5; urges and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
 and budget; day notes; weight and a workout by hand; the label reader as one flow, read on the phone, from the Log chooser's "Read a label" row, the habit form's
 strength line and the amount flow's More (its meal and Foods doors join with meal logging); "type or say it" with speech on the phone and the fixed parser;
 the phone tier in the conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the

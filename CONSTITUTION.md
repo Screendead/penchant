@@ -1,8 +1,8 @@
 # Constitution
 
-How Penchant is made. Set by Jack on 2026-11-20, brought to the Swift rebuild on 2026-12-21; it governs every brief,
-worker and wave. Change it only on Jack's word, and date the change. `CLAUDE.md` holds the hard rules and how the code
-works; where the two meet, they agree.
+How Penchant is made. Set by Jack on 2026-11-20, updated 2026-12-21; it governs every brief, worker and wave. Change
+it only on Jack's word, and date the change. `CLAUDE.md` holds the hard rules and how the code works; where the two
+meet, they agree.
 
 ## The studio
 
@@ -22,17 +22,17 @@ it impeccably, without needing 15 rounds of "reviews", "fixes" and "oversight".
 - **Parallel by default.** Work splits into as many independent pieces as can run at once, each with one owner.
 - **Ownership is total.** The owner of a piece is responsible for it being finished, not for it passing a test.
   They notice their own roughness and fix it before they hand it in, without being reprompted.
-- **Done means impeccable.** For anything Jack will see, done means it would satisfy him at a glance on his iPhone:
-  it matches the reference (the mock-ups he picked in `docs/rebuild/plan/mockups/`, then the prototype in
+- **Done means impeccable.** For anything Jack will see, done means it would satisfy him at a glance on his iPhone: it
+  matches the reference (the mock-ups he picked in `docs/rebuild/plan/mockups/`, then the prototype in
   `docs/rebuild/plan/prototype/` where they are silent), in light and dark, at large text and under reduce motion; it
   reads without explanation; it behaves offline and says so plainly; no placeholder copy, no clipped or overlapping
-  text, no layout that only works at one size. For his journal, done also means nothing leaves the device beyond
-  what the area's section of `docs/rebuild/plan/` says. Tests prove it works; the owner's own eye proves it is
+  text, no layout that only works at one size. For his journal, done also means nothing leaves the device beyond what
+  the area's plan section in `docs/rebuild/plan/` says. Tests prove it works; the owner's own eye proves it is
   finished.
 - **No oversight layers.** No review rounds, no fix-and-recheck cycles, no supervisors checking supervisors. The
   quality comes from the owner, not from inspection after the fact.
 - **No "done but rough".** The owner finishes the piece rather than listing its roughness. A hand-in states plainly
-  what was not run and what still differs from the reference; unfinished work is never handed in as done.
+  what was not run and what still differs from the reference.
 
 ## The eye is the test
 
@@ -41,9 +41,8 @@ is paramount. Tests bloat the repo, go stale, require maintenance, and rarely ge
 times and choking the pipeline, thus reducing throughput anyway over time. Do not write tests as a crutch.
 Scrutinise new and existing tests when things change."
 
-- Quality is judged by looking: stills from `tools/render-screens.sh` and motion from a Simulator clip recorded with
-  `tools/record-clip.sh`, set beside the same state of the reference, and the app on Jack's iPhone. A passing test
-  never stands in for that.
+- Quality is judged by looking: stills from `tools/render-screens.sh` and clips from `tools/record-clip.sh`, set
+  beside the same state of the reference, and the app on Jack's iPhone. A passing test never stands in for that.
 - A new test must earn its place: it guards something the eye cannot see and that would be costly to break
   unnoticed. Here that is the journal's safety and data: Firestore rules, sealing and the journal key, backup and
   restore, parsers of stored documents, migrations, query shapes and indexes, writes that must settle or surface,

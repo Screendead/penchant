@@ -325,8 +325,8 @@ Coach included, not beside Coach's message box (Jack, 2026-12-19, `logbutton-1`)
 A person with habits only has three tabs, and never sees a training or food surface they did not ask for (rule 4;
 [zoe](../../uat/2026-12-17/zoe.md)). Areas are added from Settings or by asking the coach, and the tab appears then.
 
-**The coach's input sits at the bottom of the screen**, not in a tab (Jack, 2026-12-21, superseding option C). A
-card's link opens the named route in its place (UAT theme 2; trends 1).
+**The coach's input sits at the bottom of the screen**, not in a tab (Jack, 2026-12-21, superseding option C). It
+carries Log and "type or say it". A card's link opens the named route in its place (UAT theme 2; trends 1).
 
 **How it is built.** One custom bar in every theme, drawn by the design system (`themes-and-design.md`), over a
 plain `TabView` whose own bar is hidden (spine 3a, decision 10). It does not use the iOS 26 tab view bottom accessory,
