@@ -59,7 +59,7 @@ public struct AmountStepper: View {
 
     @ViewBuilder private var figure: some View {
         if typed != nil {
-            TextField("", text: Binding(get: { typed ?? "" }, set: take), prompt: Text(text(value)))
+            TextField("", text: Binding(get: { typed ?? "" }, set: { take($0) }), prompt: Text(text(value)))
                 .textFieldStyle(.plain)
                 .font(look.font(style))
                 .tracking(style.tracking)

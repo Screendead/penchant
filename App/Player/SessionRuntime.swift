@@ -35,6 +35,7 @@ import Wire
         }
         tape = stored
         alerts = SessionAlerts(notifier)
+        showActivity(run, at: journal.clock())
         return run
     }
 
@@ -148,7 +149,11 @@ import Wire
         let content = ActivityContent(state: state, staleDate: stale)
         if Activity<SessionActivityAttributes>.activities.isEmpty {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-            _ = try? Activity.request(attributes: SessionActivityAttributes(sessionID: run.id), content: content)
+            // Refused while the app is in the background: the next step asks again.
+            guard (try? Activity.request(attributes: SessionActivityAttributes(sessionID: run.id), content: content)) != nil else {
+                activityShown = nil
+                return
+            }
         } else {
             Task.detached {
                 for a in Activity<SessionActivityAttributes>.activities { await a.update(content) }
@@ -166,7 +171,8 @@ import Wire
         let detail = [set, cue.label].compactMap { $0 }.joined(separator: " \u{00B7} ")
         return SessionActivityState(
             title: run.plan.title, step: cue.title, stepIndex: Int32(run.step), steps: Int32(run.steps.count),
-            endsAtMs: cue.ends.map { Int64($0 * 1000) }, paused: run.paused, detail: detail.isEmpty ? nil : detail, next: cue.next)
+            endsAtMs: cue.ends.map { Int64($0 * 1000) }, paused: run.paused,
+            secondsLeft: run.paused ? run.remaining(at: now).map { Int32($0.rounded(.up)) } : nil, detail: detail.isEmpty ? nil : detail, next: cue.next)
     }
 }
 

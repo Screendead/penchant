@@ -51,6 +51,9 @@ struct SessionActivityView: View {
         if !over, !state.paused, let endsAt, endsAt > Date() {
             Text(timerInterval: Date()...endsAt, countsDown: true)
                 .font(.title.monospacedDigit().weight(.semibold)).multilineTextAlignment(.trailing).frame(maxWidth: 92)
+        } else if state.paused, let left = state.secondsLeft {
+            Text(Duration.seconds(left), format: .time(pattern: .minuteSecond))
+                .font(.title.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary)
         }
     }
 

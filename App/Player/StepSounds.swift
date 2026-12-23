@@ -14,8 +14,10 @@ import AVFoundation
         static let speaker = "train.cues.speaker"
     }
 
-    private static func on(_ key: String, unset: Bool) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? unset }
-    static var soundsOn: Bool { on(Key.sounds, unset: true) }
+    nonisolated private static func on(_ key: String, unset: Bool) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? unset
+    }
+    nonisolated static var soundsOn: Bool { on(Key.sounds, unset: true) }
     static var voiceOn: Bool { on(Key.voice, unset: true) }
     static var speakerOn: Bool { on(Key.speaker, unset: false) }
 
