@@ -48,6 +48,21 @@ struct RemindersScreen: View {
                 LinkRow("Weigh-in", value: weighInWords) { editing = .weighIn }
                 LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
             }
+            if journal.trainingProfile != nil {
+                RowGroup {
+                    SwitchRow(
+                        "When a session is due",
+                        on: Binding(
+                            get: { settings.isOn(.sessionReminders) },
+                            set: { change([.sessionReminders: .on($0)], $0 ? "Session reminders on." : "Session reminders off.") }))
+                    SwitchRow(
+                        "How you feel the morning after",
+                        value: settings.isOn(.morningChecks) ? "09:00" : nil,
+                        on: Binding(
+                            get: { settings.isOn(.morningChecks) },
+                            set: { change([.morningChecks: .on($0)], $0 ? "Morning-after question on." : "Morning-after question off.") }))
+                }
+            }
             RowGroup {
                 SwitchRow(
                     "\u{201C}Still there?\u{201D} after an urge",

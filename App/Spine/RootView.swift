@@ -24,7 +24,7 @@ struct RootView: View {
             case .erasing: ErasingScreen()
             case .ready:
                 if let journal = app.journal {
-                    Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
+                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
                         .environment(\.weekWords, WeekRead.source(app))
                 }
             }

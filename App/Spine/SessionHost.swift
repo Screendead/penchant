@@ -139,6 +139,16 @@ enum SessionRecorder: Equatable, Sendable {
         self.recorder = recorder
     }
 
+    /// A button on the Lock Screen player.
+    func control(_ control: SessionControl) async {
+        switch control {
+        case .done: await command(.done, at: journal?.clock() ?? Date())
+        case .next: apply(.next)
+        case .pause: apply(.pause)
+        case .resume: apply(.resume)
+        }
+    }
+
     /// The player has gone on from a session the wrist ended.
     func seenWristEnd() { endedOnWrist = nil }
 
