@@ -150,10 +150,17 @@ test('training: the menu, the kit and the loads hold a week, and a kit changed i
   ]);
   const said = answers(r).map((x) => x.content);
   assert.match(said[0], /^refused: load/);
-  assert.match(said[1], /^refused: off_menu/);
+  assert.equal(said[1], 'refused: off_menu: kettlebell-swing not on the menu with the kit they have');
   assert.match(said[3], /^refused: no_session/);
   assert.deepEqual(r.reply.actions.map((a) => a.tool), ['plan.setWeek']);
   assert.equal(r.reply.text, 'Squats stay at 16 until you own something nearer.');
+  // The programme's own warm-up, as the plan shows it, can be written back.
+  const own = week('goblet-squat-db', 16);
+  own.sessions[0].session.warmup = [{
+    variant: 'warm-up', seconds: 300, zone: { type: 'rpe', low: 9, high: 11 },
+    moves: [['march', 60], ['leg-swings', 60], ['hip-circles', 45], ['arm-circles', 45], ['inchworm', 90]].map(([id, seconds]) => ({ id, seconds })),
+  }];
+  assert.deepEqual((await train([uses('Same warm-up as before.', ['a', 'set_week', own])])).reply.actions.map((x) => x.tool), ['plan.setWeek']);
 
   const kettlebell = VARIANTS.train.actionTools.length && require('./contract/menu.json').find((m) => m.needs.join() === 'kettlebell');
   if (kettlebell) {
@@ -215,6 +222,12 @@ test('a week turn runs on opus and ends with a week; a breach is one decide, ins
   assert.equal(planned.client.requests[0].model, 'claude-opus-5-5');
   assert.equal(planned.client.requests[1].messages.at(-1).content[0].text, 'End with set_week.');
   assert.equal(planned.reply.actions[0].tool, 'plan.setWeek');
+  const why = 'Three short strength days next week, since you trained twice today.';
+  const mute = await run([uses(['a', 'set_week', week]), { stop_reason: 'end_turn', content: [] }, text(why)], data({ trigger: 'weekStart', text: null, domain: undefined }));
+  assert.equal(mute.reply.text, why);
+  const last = mute.client.requests[2].messages;
+  assert.ok(last.every((m) => m.content.length > 0));
+  assert.match(last.at(-1).content[0].text, /what you changed and why/);
 
   const parts = { ...PARTS, plan: { ...PARTS.plan, live: { ref: '2026-12-20/1', step: 0, spec: SQUATS, on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3' } }, breach: { kind: 'reps_high', step: 0, value: 20, bpm: null } };
   const breach = (replies, docs) => run(replies, data({ trigger: 'breach', text: null, domain: undefined, parts }), docs);

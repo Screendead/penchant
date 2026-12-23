@@ -72,8 +72,16 @@ function letterAreas(input) {
   return notes ? ['habits', 'notes'] : ['habits'];
 }
 
-// The frozen letter's prompt, which its module exports only inside a request.
-const LETTER = { model: OPUS, effort: 'medium', maxTokens: 16000, system: [letter.messageRequest({}).system], schema: letter.SCHEMA };
+const LETTER_MANNER = [
+  'Start with the person, never with the journal: nothing about how many notes, entries or tags it holds, what was counted,',
+  'how it was recorded or how the figures are split. Give a figure only where the sentence turns on it, and never go through',
+  'the habits one after another with their totals. In the things worth testing say what to compare, not where to look it up.',
+].join('\n');
+
+// The frozen letter's prompt, which its module exports only inside a request, and this app's manner on top.
+const LETTER = {
+  model: OPUS, effort: 'medium', maxTokens: 16000, system: [letter.messageRequest({}).system, LETTER_MANNER], schema: letter.SCHEMA,
+};
 
 async function runLetter(ctx, req) {
   ctx.status('writing');
@@ -180,7 +188,11 @@ const WEEK_SYSTEM = [
   'came to, and its score); patterns (lines the phone found); skipped (Mondays of earlier weeks never graded).',
   'verdict: one line, a word for the week then the habit with the most entries and its figures, as',
   '"Heavier: 14 drinks, usually 9", "Lighter: 3 cigarettes, usually 8" or "About the same: 12 cups, usually 11";',
-  'with no usual, the figure alone. text: 2 to 4 short sentences, second person, on what else the figures show.',
+  'with no usual, the figure alone. text: one or two short sentences, 30 words at most, second person, on what the',
+  'page above your words does not show. It already lists every habit\'s total beside its usual, so never set a total',
+  'against a usual. Yours to say: on how many days a habit came where that stands out (all of it on a few days, or',
+  'every day), urges that passed, sessions, a guess beside what it came to. Take the one or two that stand out most',
+  'and leave the rest unsaid; never go through the habits one after another.',
   'Write every number as digits exactly as the figures give it. Do no arithmetic: no differences, sums, shares or',
   'percentages. Never write a number as a word (two, twice, couple, dozen). Name each habit exactly as the card does.',
   'Mention a call only as its figures, never as praise. Restate at most one pattern line, adding nothing to it.',

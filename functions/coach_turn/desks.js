@@ -260,7 +260,18 @@ function readInput(tool, input, view) {
 // Why [input] cannot be proposed, with how to mend it, or null.
 function refusal(tool, input, view) {
   const why = refusalCode(tool, input, view);
+  // Named, so that a week of three sessions is not written again to find the one exercise at fault.
+  const off = why === 'off_menu' ? [...new Set(exercises(input))].filter((id) => !view.menu.has(id)) : [];
+  if (off.length > 0) return `off_menu: ${off.join(', ').slice(0, 200)} not on the menu with the kit they have`;
   return why == null ? null : HINTS[why] ? `${why}: ${HINTS[why]}` : why;
+}
+
+// Every exercise id in a proposal: its steps', their moves', a swap's.
+function exercises(v) {
+  if (Array.isArray(v)) return v.flatMap(exercises);
+  if (v == null || typeof v !== 'object') return [];
+  const own = [v.variant, v.to, v.activity, v.seconds != null && v.variant == null ? v.id : null].filter((x) => typeof x === 'string');
+  return [...own, ...Object.values(v).flatMap(exercises)];
 }
 
 function refusalCode(tool, input, view) {
