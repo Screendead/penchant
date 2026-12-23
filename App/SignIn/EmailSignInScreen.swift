@@ -12,7 +12,8 @@ struct EmailSignInScreen: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var note: String?
-    @FocusState private var focused: Bool
+    private enum Field { case email, password }
+    @FocusState private var focused: Field?
 
     init(back: @escaping () -> Void) { self.init(back: back, page: 0) }
 
@@ -44,8 +45,8 @@ struct EmailSignInScreen: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.next)
-                .focused($focused)
-                .onAppear { focused = true }
+                .focused($focused, equals: .email)
+                .onAppear { focused = .email }
                 .onSubmit { if trimmed.contains("@") { turn(to: 1) } }
         }
     }
@@ -60,9 +61,9 @@ struct EmailSignInScreen: View {
                 KitField("Password", text: $password, kind: .password)
                     .accessibilityIdentifier("signin.password")
                     .submitLabel(.go)
-                    .focused($focused)
+                    .focused($focused, equals: .password)
                     // As it arrives: asked for as the page turns, the keyboard stays with the page going out.
-                    .onAppear { focused = true }
+                    .onAppear { focused = .password }
                     .onSubmit { if !password.isEmpty { submit(create: false) } }
                 ProblemLine(text: problem)
                 if let note {

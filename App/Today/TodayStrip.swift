@@ -80,7 +80,15 @@ extension JournalModel {
         let year = Year.inSeason(today).flatMap { y in entries.isEmpty && report == nil ? nil : y }
         return ModelOutputs(
             callItOpen: !activeHabits.isEmpty && CallIt.open(monday, today: today) && !guessed, report: report,
-            weeklyCardReady: patterns.weekWaiting, yearReady: year)
+            weeklyCardReady: patterns.weekWaiting.flatMap { holds(week: $0) ? $0 : nil }, yearReady: year)
+    }
+
+    /// A week from before the first thing logged has nothing to look back on.
+    private func holds(week monday: DayKey) -> Bool {
+        let logged = derived.eveningDays.value
+        let week = (0..<7).map { monday.adding(days: $0) }
+        return week.contains { day in logged.habitIDs.contains { logged.total($0, on: day) > 0 } }
+            || sessionLogs.contains { log in week.contains { $0.text == log.plannedFor } }
     }
 }
 
