@@ -3,8 +3,7 @@ import Testing
 import Engine
 import Store
 
-// The descriptions that name another habit, a mood word or a saved food, hiding one a finding already says, and
-// "New" lasting until the card is seen.
+// The descriptions that name another habit, a mood word or a saved food.
 
 /// `insightsJournal` with coffee on every other day.
 private func twoHabits() -> JournalDays {
@@ -32,7 +31,7 @@ private let last90 = (0..<90).map { insightsToday.adding(days: -$0) }
 @Test func aMoodWordComparesOnlyDaysWithAMoodLogged() {
     let journal = insightsJournal()
     func mood(_ day: DayKey, _ word: String) -> MoodMoment {
-        MoodMoment(at: insightsWhen(day, 21), pleasantness: 0, energy: 0, source: .selfLogged, words: [word])
+        MoodMoment(at: insightsWhen(day, 21), words: [word])
     }
     // Fridays (two glasses) tired, Mondays (one) calm; the other days hold no mood and count on neither side.
     let moods = last90.filter { $0.weekdayIndex == 4 }.map { mood($0, "tired") }
@@ -69,56 +68,13 @@ private let last90 = (0..<90).map { insightsToday.adding(days: -$0) }
 @Test func theNewWordsSayNoCause() {
     let named = InsightsInput(
         today: insightsToday, journal: twoHabits(),
-        moods: last90.map { MoodMoment(at: insightsWhen($0, 21), pleasantness: 0, energy: 0, source: .selfLogged,
-                                       words: [$0.weekdayIndex == 4 ? "tired" : "calm"]) },
+        moods: last90.map { MoodMoment(at: insightsWhen($0, 21), words: [$0.weekdayIndex == 4 ? "tired" : "calm"]) },
         meals: last90.map { MealMoment(at: insightsWhen($0, 19), kinds: ["Pizza"]) }, habitNames: ["coffee": "Coffee"])
     let texts = named.descriptions("wine").map(\.text)
     #expect(texts.count >= 3)
     for text in texts {
-        for banned in PatternWords.banned { #expect(!" \(text.lowercased()) ".contains(" \(banned) "), "\(text)") }
+        for banned in Description.banned { #expect(!" \(text.lowercased()) ".contains(" \(banned) "), "\(text)") }
     }
-}
-
-private func shown(_ source: LinkNode, _ target: LinkNode, lag: LagWindow?) -> Pattern {
-    let link = Link(
-        source: source, target: target, lag: lag, directed: true, effect: 0.4, interval: 0.1...0.7, falseSignRate: 0.02,
-        grade: .consistent, failed: [], rows: 120, heldFixed: .basics)
-    return Pattern(id: "p", link: link, isNew: false)
-}
-
-@Test func aDescriptionAFindingAlreadySaysIsHidden() {
-    let tuesdays = last90.filter { $0.weekdayIndex == 1 }
-    let input = InsightsInput(
-        today: insightsToday, journal: twoHabits(), sessions: tuesdays.map { SessionMoment(day: $0, state: .done) },
-        habitNames: ["coffee": "Coffee"])
-    let all = input.descriptions("wine")
-    #expect(all.contains { $0.kind == .sessionDays } && all.contains { $0.kind == .withHabit("coffee") })
-
-    let training = InsightsEngine.unrepeated(all, shown: [shown(.training, .habit("wine"), lag: .sameDay)])
-    #expect(!training.contains { $0.kind == .sessionDays } && training.count == all.count - 1)
-    let coffee = InsightsEngine.unrepeated(all, shown: [shown(.habit("wine"), .habit("coffee"), lag: nil)])
-    #expect(!coffee.contains { $0.kind == .withHabit("coffee") })
-    // Another slice, or another habit, says something else.
-    #expect(InsightsEngine.unrepeated(all, shown: [shown(.training, .habit("wine"), lag: .previousDay)]) == all)
-    #expect(InsightsEngine.unrepeated(all, shown: [shown(.training, .habit("coffee"), lag: .sameDay)]) == all)
-}
-
-@Test func aFindingStaysNewUntilItsCardIsSeen() {
-    let link = shown(.load, .habit("wine"), lag: .sameDay).link
-    let first = InsightsReport(asOf: insightsToday, patterns: [Pattern(id: "a", link: link, isNew: false)])
-    // No kept report: a first run calls nothing new.
-    #expect(!InsightsEngine.isNew("a", previous: nil, seen: []))
-    // Not in the kept report: new.
-    #expect(InsightsEngine.isNew("b", previous: first, seen: []))
-    // New in the kept report and no card shown: still new, run after run.
-    let second = InsightsReport(asOf: insightsToday, patterns: [Pattern(id: "b", link: link, isNew: true)])
-    #expect(InsightsEngine.isNew("b", previous: second, seen: []))
-    let third = InsightsReport(asOf: insightsToday, patterns: [Pattern(id: "b", link: link, isNew: InsightsEngine.isNew("b", previous: second, seen: []))])
-    #expect(InsightsEngine.isNew("b", previous: third, seen: []))
-    // Seen once: no longer new.
-    #expect(!InsightsEngine.isNew("b", previous: third, seen: ["b"]))
-    // Shown before and never new: stays old.
-    #expect(!InsightsEngine.isNew("a", previous: first, seen: []))
 }
 
 @Test func theKeptReportKeepsTheNewKinds() throws {

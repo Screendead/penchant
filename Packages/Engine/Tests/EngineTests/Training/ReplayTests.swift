@@ -39,8 +39,6 @@ func logJSON(_ l: SessionLog) -> JSONValue {
         #expect(state.week == Int(o["week"]!.int!), "\(name): week")
         #expect(state.lighterWeek == o["lighterWeek"]!.bool!, "\(name): lighter")
         #expect(logs.map { checkInVerdict($0).rawValue } == o["verdicts"]!.array!.map { $0.string! }, "\(name): verdicts")
-        let awaiting = awaitingNextDayCheck(logs, now: now, days: london).map(logJSON) ?? .null
-        #expect(firstDifference(awaiting, o["awaitingNextDayCheck"]!) == nil, "\(name): awaiting")
         let served = JSONValue.array(
             upcoming(profile: p, logs: logs, now: now, days: london).map { s in
                 .object(

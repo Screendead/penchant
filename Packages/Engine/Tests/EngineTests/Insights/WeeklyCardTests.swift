@@ -40,7 +40,7 @@ import Store
     #expect(card.headline?.habitID == "wine" && card.headline?.total == 9 && card.headline?.usual == 9)
     #expect(card.headline?.comparison.line == "1.3 a day. Usually 1.3.")
     #expect(card.headline?.urges?.line == "2 urges this week, 1 passed")
-    #expect(card.others.isEmpty && card.patterns.isEmpty)
+    #expect(card.others.isEmpty)
 }
 
 @Test func aRelaunchNeverRaisesAnOpenedCardAndLateOpensKeepTheirSkippedWeeks() throws {

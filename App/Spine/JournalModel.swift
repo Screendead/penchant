@@ -347,8 +347,6 @@ struct Flash: Equatable {
     /// Stops listening. The model is dropped after this.
     func close() {
         fileGate.shut()
-        reportUpkeep.waiting?.cancel()
-        reportUpkeep.waiting = nil
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
         offerTask?.cancel()

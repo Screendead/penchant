@@ -143,7 +143,7 @@ func day100Input(heavyDay: Bool = true) -> NeedsInput {
         dinnerToday: DinnerFact(id: "m1", name: "salmon traybake"),
         account: AccountFacts(consentGivenAt: created, emailVerified: true,
                               recoveryKeySavedAt: time(day100.adding(days: -40), 12)),
-        models: ModelOutputs(heavyDayYesterday: heavyDay, callItOpen: true))
+        models: ModelOutputs(callItOpen: true))
 }
 
 @Test func day100HoldsSessionWeighInAndBackup() {

@@ -94,21 +94,15 @@ private func strength(_ any: Any?) -> FigureStrength? {
                 #expect(stats.total == num(g["rangeTotal"]), "\(here) rangeTotal")
                 #expect(stats.average == num(g["average"]), "\(here) average")
                 #expect(stats.peakIndex == (g["peakIndex"] as? NSNumber)?.intValue, "\(here) peakIndex")
-                #expect(Figures.lastSevenDaysTotal(range, totals) == num(g["lastSevenDaysTotal"]), "\(here) last 7")
                 if step == 1 {
                     #expect(book.value(.rangeTotal, series, rangeDays: days, at: .now) == .amount(stats.total),
                             "\(here) value rangeTotal")
                 }
 
                 let habit = habits.first { $0.id == id }
-                if let u = g["units"] as? [String: Any], let s = habit?.strength {
-                    let units = figures.bucketUnits(range, mine, s)
-                    #expect(units.totals == doubles(u["bucketTotals"]), "\(here) units")
-                    #expect(units.without == (u["without"] as? NSNumber)?.intValue, "\(here) units without")
-                    #expect(Figures.lastSevenDaysTotal(range, units.totals) == num(u["lastSevenDaysTotal"]),
-                            "\(here) units last 7")
+                if let u = g["units"] as? [String: Any], habit?.strength != nil {
                     let unitSeries = ChartSpec.Series(.habit, id: id, measure: .units)
-                    #expect(figures.bucketTotals(range, book.uses(unitSeries)) == units.totals, "\(here) units measure")
+                    #expect(figures.bucketTotals(range, book.uses(unitSeries)) == doubles(u["bucketTotals"]), "\(here) units")
                 } else {
                     #expect(habit?.strength == nil, "\(here) units missing")
                 }

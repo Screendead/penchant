@@ -169,8 +169,6 @@ public struct WeeklyCard: Hashable, Sendable {
     public let headline: HabitLine?
     public let others: [HabitLine]
     public let training: Training?
-    /// Patterns new or no longer clear that week; empty until the model has passed its gates.
-    public let patterns: [Pattern]
     /// The headline habit's totals for the six weeks before and this one, oldest first; empty without a headline.
     public let weeks: [Double]
     /// The week's three busiest hours, every habit together.
@@ -183,7 +181,7 @@ public struct WeeklyCard: Hashable, Sendable {
     /// From the journal as of the end of the week. `moodWords`: one word per feeling named in the week's mood logs.
     public init(
         week: DayKey, journal: JournalDays, urges: [UrgeMoment] = [], moodWords: [String] = [], training: Training? = nil,
-        patterns: [Pattern] = [], skipped: Bool = false
+        skipped: Bool = false
     ) {
         let end = week.adding(days: 6)
         let review = WeeklyReview(today: week.adding(days: 7), journal: journal)
@@ -214,7 +212,6 @@ public struct WeeklyCard: Hashable, Sendable {
         self.headline = top.map { lines[$0] }
         self.others = lines.indices.filter { $0 != top }.map { lines[$0] }
         self.training = training
-        self.patterns = patterns
         self.weeks = headline.map { line in
             (0..<7).map { n -> Double in
                 let monday = week.adding(days: -7 * (6 - n))

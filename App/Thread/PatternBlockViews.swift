@@ -4,13 +4,10 @@ import Kit
 import Store
 import SwiftUI
 
-// M6's blocks in the thread (`coach-kit-and-actions.md` 5.2): a Patterns card or the deeper look's reading, a
-// description, a saved letter and a week or year card. Each reads live: a letter deleted since, or a finding the
-// engine withdrew, says so.
+// M6's blocks in the thread (`coach-kit-and-actions.md` 5.2): the deeper look's reading, a description, a
+// saved letter and a week or year card. Each reads live: a letter deleted since says so.
 
 enum PatternBlock: Equatable, Sendable {
-    /// A pattern in the kept report, by id.
-    case finding(id: String)
     /// The deeper look's checked account: never a finding, and labelled so.
     case reading(headline: String, body: String)
     /// A plain average, split or count.
@@ -25,7 +22,6 @@ enum PatternBlock: Equatable, Sendable {
 
     var alt: String {
         switch self {
-        case .finding: "A pattern."
         case .reading(let headline, _): "\(Self.readingLabel): \(headline)"
         case .description(let words): "\(Description.label): \(words)"
         case .letter: "A letter."
@@ -42,7 +38,6 @@ enum PatternBlock: Equatable, Sendable {
         let f = wire.fields
         let kind: PatternBlock? =
             switch wire.type {
-            case "finding": f["findingId"]?.string.map { .finding(id: $0) }
             case "description": (f["text"]?.string ?? Self.stripped(wire.alt)).flatMap { $0.isEmpty ? nil : .description($0) }
             case "letter": f["letterId"]?.string.map { .letter(id: $0) }
             case "moment": moment(f)
@@ -78,7 +73,6 @@ enum PatternBlock: Equatable, Sendable {
 
     var stored: (type: String, fields: JSONObject) {
         switch self {
-        case .finding(let id): ("finding", JSONObject(["findingId": .string(id)]))
         case .reading(let headline, let body): ("finding", JSONObject(["headline": .string(headline), "body": .string(body)]))
         case .description(let words): ("description", JSONObject(["text": .string(words)]))
         case .letter(let id): ("letter", JSONObject(["letterId": .string(id)]))
@@ -92,9 +86,7 @@ enum PatternBlock: Equatable, Sendable {
     /// `blockID`: a moment stored before `ref` wrote its week or year as `id`, over the block's own.
     static func stored(type: String, _ f: JSONObject, blockID: String) -> PatternBlock? {
         switch type {
-        case "finding":
-            if let id = f["findingId"]?.string { return .finding(id: id) }
-            return f["headline"]?.string.map { .reading(headline: $0, body: f["body"]?.string ?? "") }
+        case "finding": return f["headline"]?.string.map { .reading(headline: $0, body: f["body"]?.string ?? "") }
         case "description": return f["text"]?.string.map { .description($0) }
         case "letter": return f["letterId"]?.string.map { .letter(id: $0) }
         case "lookOffer":
@@ -116,16 +108,6 @@ struct PatternBlockView: View {
 
     var body: some View {
         switch block {
-        case .finding(let id):
-            CoachCard {
-                if let pattern = patterns.report?.patterns.first(where: { $0.id == id }) {
-                    PatternCard(pattern: pattern)
-                    Pill("Why?", filled: false) { navigator.open(.patterns(habitID: pattern.habitIDs.first)) }
-                } else {
-                    Text("No longer holds").type(TypeScale.rowTitle, .muted)
-                    Text("Patterns stopped showing it after new entries.").type(TypeScale.body, .muted)
-                }
-            }
         case .reading(let headline, let body):
             CoachCard {
                 Chip(PatternBlock.readingLabel)

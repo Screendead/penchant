@@ -245,9 +245,6 @@ public func estimatedMax(kg: Double, reps: Int) -> Double? {
     kg <= 0 || reps < 1 ? nil : kg * (1 + Double(reps) / 30)
 }
 
-/// Past this many reps the estimate reads high as a true one-rep max, and is labelled so.
-public let estimateRepsLimit = 15
-
 /// One medal: its id prefix, its title and its rule in words, as the frozen app's `medalRules` say them.
 public struct MedalRule: Equatable, Sendable {
     public var id: String

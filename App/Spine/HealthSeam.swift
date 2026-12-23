@@ -21,18 +21,11 @@ struct HealthFiles: Sendable {
     let uid: String
     let asked: SealedDeviceFile?
     let daily: SealedDeviceFile?
-    /// After a refresh wrote `daily`.
-    var refreshed: @Sendable () -> Void = {}
 }
 
 extension JournalModel {
     var healthFiles: HealthFiles {
-        HealthFiles(uid: uid, asked: deviceFile(.healthAsked), daily: deviceFile(.healthDaily)) { [weak self] in
-            Task { @MainActor in
-                guard let self, let patterns = self.patterns else { return }
-                await patterns.healthChanged(self)
-            }
-        }
+        HealthFiles(uid: uid, asked: deviceFile(.healthAsked), daily: deviceFile(.healthDaily))
     }
 }
 

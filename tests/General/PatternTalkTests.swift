@@ -33,7 +33,7 @@ import XCTest
         let id = wine(journal)
         XCTAssertEqual(
             PatternAsk("does wine affect my sleep", journal: journal),
-            .link(habitID: id, other: .measure("sleep", [.sleepAmount, .sleepTiming])))
+            .link(habitID: id, other: .measure("sleep", [])))
         let vape = journal.activeHabits.first { $0.name == "Vape" }!.id
         XCTAssertEqual(PatternAsk("what leads to vaping", journal: journal), .leadsTo(habitID: vape))
         guard case .changed(let span?, let said)? = PatternAsk("what changed in october", journal: journal) else {
@@ -47,27 +47,14 @@ import XCTest
         XCTAssertNil(PatternAsk("2 coffees", journal: journal))
     }
 
-    /// While the model is gated the report holds no finding: the phone says so plainly and offers the deeper look.
-    func testNoFindingSaysSoAndOffersTheDeeperLook() async {
+    func testNothingToShowSaysSoAndOffersTheDeeperLook() async {
         let journal = await PreviewJournal.model(.longHistory)
         let model = PatternsModel(report: InsightsReport(asOf: journal.today))
         journal.patterns = model
         let reply = await PhoneTier().answer("Does wine affect my sleep?", spoken: false, context: context(journal))
         XCTAssertNil(reply.handOff)
-        XCTAssertTrue(reply.blocks.contains { $0.kind == .text("Patterns has nothing on wine and sleep yet.") })
+        XCTAssertTrue(reply.blocks.contains { $0.kind == .text("Your journal shows nothing on wine and sleep.") })
         XCTAssertTrue(offers(reply.blocks))
-        XCTAssertFalse(reply.blocks.contains { if case .pattern(.finding) = $0.kind { true } else { false } })
-    }
-
-    func testAFindingInTheReportIsShownAsItsCard() async {
-        let journal = await PreviewJournal.model(.longHistory)
-        let link = PatternsRenders.finding(wine(journal))
-        let model = PatternsModel(report: InsightsReport(asOf: journal.today, patterns: [Pattern(id: "p", link: link, isNew: false)]))
-        journal.patterns = model
-        let reply = await PhoneTier().answer("does wine affect my sleep", spoken: false, context: context(journal))
-        XCTAssertEqual(reply.blocks.map(\.kind), [.pattern(.finding(id: "p"))])
-        let other = await PhoneTier().answer("does wine affect my mood", spoken: false, context: context(journal))
-        XCTAssertFalse(other.blocks.contains { $0.kind == .pattern(.finding(id: "p")) })
     }
 
     /// "What leads to" gets the trigger shares, labelled, as the engine words them.
@@ -121,7 +108,7 @@ import XCTest
         for said in ["does wine affect my sleep", "what leads to vaping", "what changed in october", "did anything change"] {
             let reply = await PhoneTier().answer(said, spoken: false, context: context(journal))
             let text = words(reply.blocks.filter { if case .text = $0.kind { true } else { false } })
-            for banned in PatternWords.banned { XCTAssertFalse(text.contains(banned), "\(said): \(banned)") }
+            for banned in Description.banned { XCTAssertFalse(text.contains(banned), "\(said): \(banned)") }
         }
     }
 

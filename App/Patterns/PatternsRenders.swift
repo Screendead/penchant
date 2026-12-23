@@ -15,14 +15,8 @@ enum PatternsRenders {
                 PatternsScreen().environment(seeded(journal)).environment(\.removingMarker, "m1")
             },
             RenderCase("patterns-new-journal") { _ in PatternsScreen() },
-            RenderCase("patterns-finding", seed: .longHistory, prepare: held) { journal in
-                PatternsScreen().environment(seeded(journal, found: true))
-            },
             RenderCase("habit-patterns", seed: .longHistory, prepare: held) { journal in
                 HabitScreen(habitID: wine(journal)).environment(seeded(journal))
-            },
-            RenderCase("habit-patterns-finding", seed: .longHistory, prepare: held) { journal in
-                HabitScreen(habitID: wine(journal)).environment(seeded(journal, found: true))
             },
         ] + stripCases
     }
@@ -30,17 +24,9 @@ enum PatternsRenders {
     /// Today with each M6 strip line, drawn as the engine words it.
     @MainActor static var stripCases: [RenderCase] {
         let lines: [(String, @MainActor (JournalModel) -> StripLine)] = [
-            ("pattern", { journal in
-                StripLine(words: "New: " + PatternWords.sentence(finding(wine(journal))) { journal.habit($0)?.name ?? "" },
-                          label: nil, opens: .patterns(habitID: wine(journal)))
-            }),
             ("week", { journal in StripLine(words: "Your week is ready", label: nil, opens: .week(journal.today.monday)) }),
             ("year", { journal in
                 StripLine(words: "Your \(journal.today.year) is ready", label: nil, opens: .year(journal.today.year))
-            }),
-            ("waiting", { _ in
-                StripLine(words: ModelProgress(unit: .days, needs: LinkModel.showsFromDays, has: 41).line, label: nil,
-                          opens: .patterns(habitID: nil))
             }),
         ]
         let drawn = lines.map { name, line in
@@ -67,35 +53,11 @@ enum PatternsRenders {
         (journal.activeHabits.first { $0.name == "Wine" } ?? journal.activeHabits.first)?.id ?? ""
     }
 
-    /// The report over the journal's window; with `found`, a seeded finding, a "not clear yet" line and the
-    /// calendar card, as the page shows them once the model passes.
-    @MainActor static func report(_ journal: JournalModel, found: Bool = false) -> InsightsReport {
-        let made = InsightsEngine.report(PatternsModel().input(journal))
-        guard found else { return made }
-        let other = journal.activeHabits.first { $0.id != wine(journal) }
-        let near = PatternLink(
-            source: .load, target: .habit(other?.id ?? ""), lag: .sameDay, directed: true, effect: 0.3, interval: -0.1...0.7,
-            falseSignRate: 0.31, grade: nil, failed: [.interval, .weeks], rows: 64, heldFixed: .basics)
-        var unclear: [String: NotClear] = [:]
-        if let other { unclear[other.id] = NotClear(habitID: other.id, link: near) }
-        return InsightsReport(
-            asOf: made.asOf, patterns: [Pattern(id: "seeded", link: finding(wine(journal)), isNew: true)], notClear: unclear,
-            descriptions: made.descriptions, changes: made.changes,
-            unavailable: [Unavailable(node: .load, source: .calendar, reason: .notConnected)], modelDays: made.modelDays)
-    }
-
-    /// A seeded finding about one habit, for renders only.
-    static func finding(_ habitID: String) -> PatternLink {
-        PatternLink(
-            source: .habit(habitID), target: .sleepAmount, lag: .previousDay, directed: true, effect: -25,
-            interval: -38 ... -12, falseSignRate: 0.03, grade: .consistent, failed: [], rows: 214, heldFixed: .basics)
-    }
-
     /// A model holding the report and two marked dates, one of them about Wine.
-    @MainActor static func seeded(_ journal: JournalModel, found: Bool = false) -> PatternsModel {
+    @MainActor static func seeded(_ journal: JournalModel) -> PatternsModel {
         let today = journal.today
         return PatternsModel(
-            report: report(journal, found: found),
+            report: InsightsEngine.report(PatternsModel().input(journal)),
             markers: [
                 DateMarker(id: "m1", day: today.adding(days: -45), name: "New job"),
                 DateMarker(id: "m2", day: today.adding(days: -80), name: "Moved house", habitID: wine(journal)),

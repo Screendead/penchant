@@ -80,7 +80,7 @@ public struct ChartFigures: Hashable, Sendable {
         }
         let rangeWords =
             spec.span.map { "this \($0.rawValue)" }
-            ?? (rangeDays == nil ? "since \(Self.dayWords(range.start))" : "last \(range.days) days")
+            ?? (rangeDays == nil ? "since \(Self.dayWords(book.today.adding(days: 1 - book.averagedDays(nil, drawn, range))))" : "last \(range.days) days")
         // Several counted series speak as one total when they share a unit, and as none when they do not.
         let counted = book.distinct(drawn.filter { $0.kind != .mood && $0.kind != .weight && !book.habitIDs($0).isEmpty })
         let unitWords = Set(counted.map(\.measure)).count == 1
