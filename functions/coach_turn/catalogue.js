@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, 'actions.schema.json'), 'utf8'));
+const CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, 'contract', 'actions.schema.json'), 'utf8'));
 
 const dateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
