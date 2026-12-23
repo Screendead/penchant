@@ -8,6 +8,7 @@ import Wire
 final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
     init() {}
 
+    func willAsk() async -> Bool { await PhoneWorkout.shared.willAsk() }
     func connect() async -> Bool { await PhoneWorkout.shared.connect() }
     func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent> {
         await PhoneWorkout.shared.start(id: id, kind: kind, activity: activity, at: at)
@@ -31,12 +32,18 @@ final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
     private var sink: AsyncStream<WorkoutEvent>.Continuation?
     private var ending = false
 
+    private static let shares: Set<HKSampleType> = [HKObjectType.workoutType()]
+    private static let reads: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+
+    func willAsk() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: Self.shares, read: Self.reads)) == .shouldRequest
+    }
+
     func connect() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
-        let workouts = HKObjectType.workoutType()
-        let read: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
         return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            store.requestAuthorization(toShare: [workouts], read: read) { answered, _ in c.resume(returning: answered) }
+            store.requestAuthorization(toShare: Self.shares, read: Self.reads) { answered, _ in c.resume(returning: answered) }
         }
     }
 

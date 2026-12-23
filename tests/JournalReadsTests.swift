@@ -45,7 +45,7 @@ import XCTest
         follow {
             _ = (journal.entries, journal.dayLine, journal.beads(on: day), journal.count(of: coffee.id, on: day), journal.needs)
             runs += 1
-            return runs < 5000
+            return runs < 200
         }
         for n in 1...8 {
             await journal.logOne(coffee)

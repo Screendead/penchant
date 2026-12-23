@@ -2,6 +2,11 @@ import Kit
 import SwiftUI
 import UIKit
 
+extension EnvironmentValues {
+    /// False in a place kept out of sight, which SwiftUI goes on updating: figures that cost work wait until it is back.
+    @Entry var placeShown = true
+}
+
 /// The bar's places, each left as it was: going back to one is instant and finds its scroll where it stood. The ones not
 /// yet visited are made once the app has settled, so the first visit is as quick.
 struct Places: View {
@@ -16,6 +21,7 @@ struct Places: View {
             // Not held like the others: the dial's place in the window is where the theme's moments play.
             TodayScreen()
                 .environment(\.scenePhase, shown == .today ? scenePhase : .inactive)
+                .environment(\.placeShown, shown == .today)
                 .opacity(shown == .today ? 1 : 0)
                 .allowsHitTesting(shown == .today)
                 .accessibilityHidden(shown != .today)
@@ -39,8 +45,8 @@ struct Places: View {
     }
 }
 
-/// A place in a hosting view of its own, out of the window while another is shown. There SwiftUI keeps its state and
-/// draws nothing, so a log costs no more for the pages behind the one on screen; it catches up as it comes back.
+/// A place in a hosting view of its own, out of the window while another is shown: it keeps its state and scroll, and
+/// nothing in it is laid out or ticks.
 private struct HeldPlace: UIViewControllerRepresentable {
     let place: Place
     let shown: Bool
@@ -48,7 +54,7 @@ private struct HeldPlace: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Holder { Holder() }
 
     func updateUIViewController(_ holder: Holder, context: Context) {
-        holder.show(shown, AnyView(page.environment(\.self, context.environment)))
+        holder.show(shown, AnyView(page.environment(\.placeShown, shown).environment(\.self, context.environment)))
     }
 
     @ViewBuilder private var page: some View {
@@ -65,7 +71,7 @@ private struct HeldPlace: UIViewControllerRepresentable {
 
         func show(_ shown: Bool, _ page: AnyView) {
             if let host {
-                if shown { host.rootView = page }
+                host.rootView = page
             } else {
                 let made = UIHostingController(rootView: page)
                 made.view.backgroundColor = .clear

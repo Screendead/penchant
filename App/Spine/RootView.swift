@@ -63,18 +63,21 @@ private struct FlowSwap: View {
     let navigator: Navigator
     /// The flow drawn: the navigator's, held through the cover's own dismissal after it goes nil.
     @State private var shown: FlowRoute?
+    /// What could be undone when the cover opened: the page under it shows that, and shows it again after.
+    @State private var before: String?
 
     init(app: AppModel, navigator: Navigator) {
         self.app = app
         self.navigator = navigator
         _shown = State(initialValue: navigator.flow)
+        _before = State(initialValue: app.journal?.offer?.id)
     }
 
     var body: some View {
         ZStack {
             if let shown, let journal = app.journal {
                 FlowSteps(shown) { flow in
-                    flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
+                    flow.page.undoHost(except: before).session(app, journal).environment(\.weekWords, WeekRead.source(app))
                 }
             }
         }
@@ -196,12 +199,14 @@ struct Shell: View {
 struct UndoSlot: View {
     /// Room under the bar while it shows.
     var gap: CGFloat = 0
+    /// An offer shown elsewhere.
+    var except: String?
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
     var body: some View {
         ZStack {
-            if let offer = journal.offer {
+            if let offer = journal.offer, offer.id != except {
                 UndoBar(offer.words, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, gap)
@@ -228,8 +233,8 @@ struct OfferHaptics: ViewModifier {
 
 extension View {
     /// Shows the Undo bar at the foot of a full-window screen. The shell and every flow already have it.
-    func undoHost() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { UndoSlot(gap: Space.xs) }
+    func undoHost(except: String? = nil) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { UndoSlot(gap: Space.xs, except: except) }
     }
 }
 
