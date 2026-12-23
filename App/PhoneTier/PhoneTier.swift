@@ -13,7 +13,7 @@ import Store
     func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> PhoneReply {
         let journal = context.journal
         let said = Self.plain(text)
-        if let blocks = Self.patterns(text, said, journal: journal) { return PhoneReply(blocks) }
+        if let blocks = await Self.patterns(text, said, journal: journal) { return PhoneReply(blocks) }
         if let blocks = await Self.history(said, journal: journal, settings: context.settings) { return PhoneReply(blocks) }
         if let blocks = Self.next(said, journal) { return PhoneReply(blocks) }
         if let blocks = Self.count(said, journal) { return PhoneReply(blocks) }

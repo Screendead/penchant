@@ -123,12 +123,13 @@ enum CallItRenders {
     }
 
     @MainActor private static func lastWeek(_ journal: JournalModel) -> some View {
-        CallItLastWeekPage(week: journal.today.monday.adding(days: -7), page: 1, of: 3, back: {}, close: FlowAction("Close") {}, next: {})
+        CallItLastWeekPage(
+            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), page: 1, of: 3, back: {}, close: FlowAction("Close") {}, next: {})
     }
 
     @MainActor private static func guess(_ journal: JournalModel, held: RangeLine.Held?) -> some View {
         CallItGuessPage(
-            week: journal.today.monday.adding(days: -7), headline: nil, page: 2, of: 3, back: {}, close: FlowAction("Close") {},
+            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), headline: nil, page: 2, of: 3, back: {}, close: FlowAction("Close") {},
             next: {}, shownHeld: held)
     }
 

@@ -379,7 +379,6 @@ public enum Durations {
     public static let fanClose = 160
     public static let holdForAmount = 400
     public static let undoWindow = 8000
-    /// A line that only says what was done.
     public static let noticeWindow = 2500
     public static let reducedFade = 150
 }

@@ -18,6 +18,8 @@ struct WeekFlow: View {
     @State private var detail: Detail?
     /// The card over the journal before the week's window: nil until read.
     @State private var read: WeeklyCard?
+    /// The days behind `read`, which Call it's pages count from.
+    @State private var days: JournalDays?
     @State private var words: WeekCoachWords?
     private let forcedSkipped: Bool?
     @Environment(Navigator.self) private var navigator
@@ -94,9 +96,10 @@ struct WeekFlow: View {
                         training: card.training, skipped: card.skipped, grade: grade, page: index, of: steps.count,
                         back: back, close: close, on: on)
                 case .lastGuess:
-                    CallItLastWeekPage(week: week, page: index, of: steps.count, back: back, close: close, next: next)
+                    CallItLastWeekPage(week: week, days: days, page: index, of: steps.count, back: back, close: close, next: next)
                 case .guess:
-                    CallItGuessPage(week: week, headline: card.headline, page: index, of: steps.count, back: back, close: close, next: next)
+                    CallItGuessPage(
+                        week: week, days: days, headline: card.headline, page: index, of: steps.count, back: back, close: close, next: next)
                 }
             }
         }
@@ -114,7 +117,9 @@ struct WeekFlow: View {
 
     private func load() async {
         let mark = forcedSkipped ?? patterns.skipped(week: week)
-        let figures = await WeekReads.card(week, journal: journal, skipped: mark)
+        let days = await WeekReads.days(for: week, calls: patterns.calls, journal: journal)
+        let figures = await WeekReads.card(week, days: days, journal: journal, skipped: mark)
+        self.days = days
         read = figures
         if words == nil { words = await wordsSource(figures) }
     }

@@ -15,6 +15,13 @@ public struct RGBA: Sendable, Hashable, CustomStringConvertible {
     }
 
     public var alpha: Double { Double(a) / 255 }
+
+    /// Half this and half `other`.
+    func mixed(_ other: RGBA) -> RGBA {
+        func half(_ x: UInt8, _ y: UInt8) -> UInt32 { (UInt32(x) + UInt32(y)) / 2 }
+        return RGBA(half(r, other.r) << 24 | half(g, other.g) << 16 | half(b, other.b) << 8 | UInt32(a))
+    }
+
     public var isOpaque: Bool { a == 0xFF }
 
     public var color: Color {

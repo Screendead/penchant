@@ -1054,9 +1054,49 @@ private func target(_ z: Zone?) -> Target {
 private func zoneWord(_ z: Zone?) -> String {
     guard let z else { return "" }
     switch z.type {
-    case .hr: return " · \(z.low)–\(z.high) % of max"
-    case .rpe: return " · effort \(z.low)–\(z.high)"
+    case .hr: return " · \(EffortWord(percentOfMax: (z.low + z.high) / 2).rawValue)"
+    case .rpe: return " · \(EffortWord(borg: (z.low + z.high) / 2).rawValue)"
     case .rir: return ""
+    }
+}
+
+/// How hard, in the words a workout logged by hand is asked in.
+public enum EffortWord: String, CaseIterable, Sendable {
+    case easy, steady, hard
+    case veryHard = "very hard"
+    case flatOut = "flat out"
+
+    /// Borg's 6 to 20.
+    public init(borg: Int) {
+        self = switch borg {
+        case ...10: .easy
+        case 11...13: .steady
+        case 14...16: .hard
+        case 17...18: .veryHard
+        default: .flatOut
+        }
+    }
+
+    /// A share of the most the heart can do, by the ACSM's bands.
+    init(percentOfMax p: Int) {
+        self = switch p {
+        case ..<64: .easy
+        case 64..<77: .steady
+        case 77..<90: .hard
+        case 90..<96: .veryHard
+        default: .flatOut
+        }
+    }
+
+    /// What a workout logged as this keeps.
+    public var borg: Int {
+        switch self {
+        case .easy: 9
+        case .steady: 12
+        case .hard: 15
+        case .veryHard: 17
+        case .flatOut: 19
+        }
     }
 }
 

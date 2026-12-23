@@ -487,7 +487,7 @@ struct SessionLogScreen: View {
 
     private func feltWords(_ log: SessionLog) -> String? {
         var parts: [String] = []
-        if let e = log.effort { parts.append("Effort \(e) of 20") }
+        if let e = log.effort { parts.append("\(EffortWord(borg: e).rawValue.capitalizedFirst) effort") }
         if let f = log.feltAfter { parts.append("\(f.rawValue) after") }
         if let f = log.feltNextDay { parts.append("\(f.rawValue) the next day") }
         if let load = log.feedback?.load {

@@ -405,7 +405,7 @@ public struct TerminalScope: View {
                 let u = hit.age / Self.hitSeconds
                 let side = (18 + 16 * u) * max(unit, 0.6)
                 let p = CGPoint(x: c.x + hit.center.x, y: c.y + hit.center.y)
-                let hue = palette.data[HabitMark.hue(slot: hit.slot)].color
+                let hue = palette.habit(hit.slot, from: palette.data).color
                 context.stroke(
                     Path(CGRect(x: p.x - side / 2, y: p.y - side / 2, width: side, height: side)),
                     with: .color(hue.opacity(0.8 * (1 - u))), lineWidth: 1.2)

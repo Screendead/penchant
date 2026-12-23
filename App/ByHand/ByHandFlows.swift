@@ -1,4 +1,5 @@
 import Actions
+import Engine
 import Kit
 import Store
 import SwiftUI
@@ -312,10 +313,7 @@ struct WeightFlow: View {
 struct WorkoutFlow: View {
     enum Step: Hashable { case kind, when, distance, effort, confirm }
 
-    /// Borg values behind the effort words.
-    static let efforts: [(words: String, borg: Int64)] = [
-        ("Easy", 9), ("Steady", 12), ("Hard", 15), ("Very hard", 17), ("Flat out", 19),
-    ]
+    static let efforts = EffortWord.allCases.map { (words: $0.rawValue.capitalizedFirst, borg: Int64($0.borg)) }
 
     @State private var step: Step
     @State private var kind: String

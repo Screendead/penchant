@@ -6,6 +6,8 @@ import SwiftUI
 /// How the guess for `week` went, with the running score. The weekly card shows it only when there was one.
 struct CallItLastWeekPage: View {
     let week: DayKey
+    /// Nil until read: the live window holds last week, not every week scored.
+    let days: JournalDays?
     let page: Int
     let of: Int
     let back: () -> Void
@@ -15,14 +17,16 @@ struct CallItLastWeekPage: View {
     @Environment(PatternsModel.self) private var patterns
 
     var body: some View {
-        let days = patterns.input(journal).journal
+        let held = days ?? patterns.input(journal).journal
         if let guess = patterns.calls.first(where: { $0.week == week.text })?.guesses.first, let habit = journal.habit(guess.habitID) {
             FlowPage(
-                CallItWords.outcome(guess, total: CallIt.total(habit.id, week: week, journal: days), journal: journal),
+                CallItWords.outcome(guess, total: CallIt.total(habit.id, week: week, journal: held), journal: journal),
                 eyebrow: "Call it · last week", page: page, of: of, back: back, leave: close,
                 primary: FlowAction("Guess this week", action: next)
             ) {
-                CallItScoreLines(score: CallIt.score(habit.id, calls: patterns.calls, journal: days, today: journal.today), habit: habit)
+                if let days {
+                    CallItScoreLines(score: CallIt.score(habit.id, calls: patterns.calls, journal: days, today: journal.today), habit: habit)
+                }
             }
         } else {
             // The habit guessed at is gone.
@@ -37,6 +41,8 @@ struct CallItLastWeekPage: View {
 /// had nothing logged. Until a first guess has been made it offers the practice round over the 8 weeks before.
 struct CallItGuessPage: View {
     let week: DayKey
+    /// Nil until read: the live window starts part-way through the first practice week.
+    let days: JournalDays?
     let headline: WeeklyCard.HabitLine?
     let page: Int
     let of: Int
@@ -48,9 +54,10 @@ struct CallItGuessPage: View {
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
 
-    init(week: DayKey, headline: WeeklyCard.HabitLine?, page: Int, of: Int, back: @escaping () -> Void, close: FlowAction,
+    init(week: DayKey, days: JournalDays?, headline: WeeklyCard.HabitLine?, page: Int, of: Int, back: @escaping () -> Void, close: FlowAction,
          next: @escaping () -> Void, shownHeld: RangeLine.Held? = nil) {
         self.week = week
+        self.days = days
         self.headline = headline
         self.page = page
         self.of = of
@@ -63,21 +70,23 @@ struct CallItGuessPage: View {
     var body: some View {
         let open = journal.today.monday
         if let id = headline?.habitID ?? journal.activeHabits.first?.id, let habit = journal.habit(id) {
-            let days = patterns.input(journal).journal
+            let held = days ?? patterns.input(journal).journal
             let made = patterns.calls.first { $0.week == open.text }?.guesses.first { $0.habitID == id }
-            let top = max(CallIt.lineTop(id, journal: days, today: journal.today), made?.high ?? 0)
+            let top = max(CallIt.lineTop(id, journal: held, today: journal.today), made?.high ?? 0)
             let range = made.map { CallRange(low: $0.low, high: $0.high, top: top) }
-                ?? CallIt.startRange(id, week: open, journal: days, top: top)
-            let mark = CallIt.total(id, week: open.adding(days: -7), journal: days)
-            if practising {
+                ?? CallIt.startRange(id, week: open, journal: held, top: top)
+            let mark = CallIt.total(id, week: open.adding(days: -7), journal: held)
+            if practising, let days {
                 CallItPractice(
                     habit: habit, days: days, today: journal.today, page: page, of: of, back: { practising = false },
                     leave: close, done: { practising = false })
             } else {
                 CallItGuess(
                     habit: habit, week: open, initial: range, mark: mark, page: page, of: of, back: back, close: close,
-                    practise: patterns.calls.isEmpty ? FlowAction("Practise on the last 8 weeks") { practising = true } : nil,
-                    next: next, shownHeld: shownHeld)
+                    practise: days != nil && patterns.calls.isEmpty ? FlowAction("Practise on the last 8 weeks") { practising = true } : nil,
+                    next: next, shownHeld: shownHeld
+                )
+                .id(days == nil)
             }
         } else {
             FlowPage(

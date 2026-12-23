@@ -7,7 +7,7 @@ import Store
 /// dates. With nothing to show, a plain line and the
 /// deeper look's offer.
 extension PhoneTier {
-    static func patterns(_ text: String, _ lower: String, journal: JournalModel) -> [CoachBlock]? {
+    static func patterns(_ text: String, _ lower: String, journal: JournalModel) async -> [CoachBlock]? {
         guard let ask = PatternAsk(lower, journal: journal) else { return nil }
         let model = journal.patterns
         let report = model?.report
@@ -17,7 +17,7 @@ extension PhoneTier {
         case .leadsTo(let habitID):
             return leadsTo(habitID, text: text, report: report, journal: journal)
         case .changed(let span, let words):
-            return changed(span, words: words, text: text, model: model, journal: journal)
+            return await changed(span, words: words, text: text, model: model, journal: journal)
         }
     }
 
@@ -49,7 +49,7 @@ extension PhoneTier {
     /// with each habit's four weeks before and after.
     static func changed(
         _ span: ClosedRange<DayKey>?, words: String?, text: String, model: PatternsModel?, journal: JournalModel
-    ) -> [CoachBlock] {
+    ) async -> [CoachBlock] {
         let chapters = model?.report?.changes ?? []
         var blocks: [CoachBlock] = []
         let picked = chapters.indices.dropFirst().reversed().filter { span?.contains(chapters[$0].start) ?? true }
@@ -63,9 +63,12 @@ extension PhoneTier {
             blocks.append(CoachBlock(.text(lines.joined(separator: "\n"))))
         }
         let markers = (model?.markers ?? []).filter { m in m.dayKey.map { span?.contains($0) ?? true } ?? false }
-        if let model, !markers.isEmpty {
-            let days = model.input(journal).journal
-            for marker in markers.sorted(by: { $0.day > $1.day }).prefix(Self.changesShown) {
+            .sorted { $0.day > $1.day }.prefix(Self.changesShown)
+        if let first = markers.last?.dayKey {
+            let entries = await journal.entries(from: first.adding(days: -MarkedComparison.days))
+            let days = JournalDays(
+                dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:)))
+            for marker in markers {
                 guard let day = marker.dayKey else { continue }
                 var lines = ["\(marker.name), \(ChapterWords.date(day, journal: journal))"]
                 let about = journal.activeHabits.filter { marker.habitID == nil || marker.habitID == $0.id }

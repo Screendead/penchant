@@ -5,8 +5,15 @@ import Store
 /// What a weekly card reads: the week and the six before it, every urge and mood log of the week, and the training
 /// record. Counted in evenings, as History counts, so the card and Trends agree about a drink after midnight.
 @MainActor enum WeekReads {
-    static func card(_ week: DayKey, journal: JournalModel, skipped: Bool) async -> WeeklyCard {
-        let entries = await journal.entries(from: week.adding(days: -42))
+    /// Every day the review counts from: the card's six weeks before, each week guessed at, and what a guess's line and
+    /// the practice round look back on.
+    static func days(for week: DayKey, calls: [WeekCalls], journal: JournalModel) async -> JournalDays {
+        let line = journal.today.monday.adding(days: -7 * CallIt.lineWeeks)
+        let first = ([week.adding(days: -42), line] + calls.compactMap { DayKey(parsing: $0.week) }).min()!
+        return days(await journal.entries(from: first), journal: journal)
+    }
+
+    static func card(_ week: DayKey, days: JournalDays, journal: JournalModel, skipped: Bool) async -> WeeklyCard {
         let urges = await journal.allRecords(.urges).compactMap(\.urge)
         let moods = moodWords(week, records: await journal.allRecords(.moods), journal: journal)
         var training: WeeklyCard.Training?
@@ -15,7 +22,7 @@ import Store
             training = WeeklyCard.Training(statuses: record.statuses, keptWeeks: record.keptWeeks, week: week)
         }
         return WeeklyCard(
-            week: week, journal: days(entries, journal: journal), urges: Self.urges(urges), moodWords: moods,
+            week: week, journal: days, urges: Self.urges(urges), moodWords: moods,
             training: training, skipped: skipped)
     }
 
