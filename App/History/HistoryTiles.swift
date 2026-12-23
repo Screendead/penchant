@@ -104,10 +104,18 @@ private struct MoodTile: View {
     @Environment(\.look) private var look
 
     var body: some View {
+        WhileShown(read) { tile($0.days, last: $0.last) }
+    }
+
+    private func read() -> (days: [DayKey: Double], last: String?) {
         let records = journal.records[.moods] ?? []
-        let days = Dictionary(journal.moodDays(records).map { ($0.day, $0.value) }, uniquingKeysWith: { a, _ in a })
-        let points = journal.moodPoints(records)
-        PlaceTile("Mood", says: points.last.map { "\($0.name.capitalizedFirst), \(journal.nearDayWords($0.day))" } ?? "None logged", action: { navigator.open(.moodHistory) }) {
+        return (
+            Dictionary(journal.moodDays(records).map { ($0.day, $0.value) }, uniquingKeysWith: { a, _ in a }),
+            journal.moodPoints(records).last.map { "\($0.name.capitalizedFirst), \(journal.nearDayWords($0.day))" })
+    }
+
+    private func tile(_ days: [DayKey: Double], last: String?) -> some View {
+        PlaceTile("Mood", says: last ?? "None logged", action: { navigator.open(.moodHistory) }) {
             VStack(spacing: Space.xxs) {
                 ForEach(0..<2, id: \.self) { row in
                     HStack(spacing: Space.xxs) {
@@ -131,11 +139,18 @@ struct WeeksGrid: View {
     @Environment(\.look) private var look
 
     var body: some View {
+        WhileShown(counts) { grid($0) }
+    }
+
+    private func counts() -> [Int] {
         let first = journal.today.monday.adding(days: 7 * (1 - weeks))
-        let counts = (0..<weeks * 7).map { journal.derived.index.value.byDay[first.adding(days: $0)]?.count ?? 0 }
+        return (0..<weeks * 7).map { journal.derived.index.value.byDay[first.adding(days: $0)]?.count ?? 0 }
+    }
+
+    private func grid(_ counts: [Int]) -> some View {
         let top = Double(max(counts.max() ?? 0, 1))
         let none = look.palette.line.color, full = look.palette.text.color, corner = look.corner(2)
-        Canvas { context, box in
+        return Canvas { context, box in
             let across = (box.width + Space.xxs) / CGFloat(weeks), down = (box.height + 2) / 7
             for (i, n) in counts.enumerated() {
                 let square = CGRect(x: CGFloat(i / 7) * across, y: CGFloat(i % 7) * down, width: across - Space.xxs, height: down - 2)
@@ -155,7 +170,10 @@ private struct NoteTile: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        let note = latest
+        WhileShown { latest } content: { tile($0) }
+    }
+
+    private func tile(_ note: (day: DayKey, text: String)?) -> some View {
         PlaceTile("Journal", says: note.map { journal.nearDayWords($0.day) } ?? "Nothing written", spoken: note?.text, action: { navigator.open(.journal) }) {
             if let note {
                 Text("\u{201C}\(note.text)\u{201D}").type(TypeScale.body).lineLimit(3).multilineTextAlignment(.leading)

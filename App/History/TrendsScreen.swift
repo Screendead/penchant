@@ -48,6 +48,8 @@ struct TrendsScreen: View {
             } else if let kept = TrendsMemory.restore(journal) {
                 navigator.trends = kept
                 restored = true
+            } else if !journal.entries.isEmpty, let most = TrendsWords.mostLogged(journal).first {
+                navigator.trends = TrendsSelection(habit: most.id)
             }
         }
         .onChange(of: navigator.trends) { _, chosen in
@@ -249,14 +251,21 @@ struct TrendsReading<Content: View>: View {
     }
 
     var body: some View {
-        let units = settings?.units ?? .kilograms
-        let key = Key(
-            selection: selection, units: units, today: journal.today, entries: journal.entries.count, last: journal.entries.last?.id,
-            whole: journal.wholeRevision)
+        WhileShown { key } content: { reading($0) }
+    }
+
+    private var key: Key {
+        Key(
+            selection: selection, units: settings?.units ?? .kilograms, today: journal.today, entries: journal.entries.count,
+            last: journal.entries.last?.id, whole: journal.wholeRevision)
+    }
+
+    private func reading(_ key: Key) -> some View {
+        let units = key.units
         let (shownKey, shown) = showing(key)
-        content(
+        return content(
             TrendsData(
-                selection: shownKey.selection, chosen: selection, coverage: shown?.coverage ?? .loading, drawn: shown?.drawing,
+                selection: shownKey.selection, chosen: key.selection, coverage: shown?.coverage ?? .loading, drawn: shown?.drawing,
                 windowDrawn: shown?.drawing
                     ?? window.of(shownKey.selection, book: journal.figureBook(units: units), locale: journal.locale),
                 windowFrom: journal.today.adding(days: -JournalModel.windowDays), under: shown?.under ?? [])
@@ -266,13 +275,19 @@ struct TrendsReading<Content: View>: View {
                 drawn = key
                 return
             }
-            let read = await journal.rangeRead(selection.spec, units: units)
-            let health = selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
+            let read = await journal.rangeRead(key.selection.spec, units: units)
+            let health = key.selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
             guard !Task.isCancelled else { return }
-            let book = journal.figureBook(history: read.history, units: units)
-            let selection = selection, locale = journal.locale
+            let selection = key.selection, locale = journal.locale, today = key.today, days = journal.days
+            let habits = journal.habits, figureHabits = journal.derived.figureHabits.value, history = read.history
+            // The book too is made off the main thread: it places every entry of the range on its day.
             let made = await Task.detached(priority: .userInitiated) {
-                (TrendsDrawing.make(selection, book: book, locale: locale), TrendsData.under(selection, health, book: book))
+                let book = FigureBook(
+                    days: JournalDays(
+                        dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:)),
+                        counting: .evening),
+                    habits: figureHabits, today: today, moods: history.moods, weights: history.weights)
+                return (TrendsDrawing.make(selection, book: book, locale: locale), TrendsData.under(selection, health, book: book))
             }.value
             guard !Task.isCancelled else { return }
             // Reads for an older state of the journal can never be shown again.

@@ -61,7 +61,8 @@ struct IntakeItem: Identifiable {
     /// Whether it is worth asking, by the answers before it.
     func applies(_ answers: [String: CoachState.IntakeAnswer], age: Int?) -> Bool {
         func choice(_ id: String) -> String? { answers[id].flatMap { $0.skipped ? nil : $0.choices?.first } }
-        let male = choice(I.sex) == I.male
+        // Asked only once a sex other than male is given.
+        let male = [nil, I.male].contains(choice(I.sex))
         switch asks {
         case nil: return true
         case .pregnancy: return !male && (age == nil || age! <= 55)
@@ -100,8 +101,8 @@ struct AboutYouScreen: View {
     var body: some View {
         let answers = answers
         let age = journal.trainingProfile.map { journal.today.year - Int($0.birthYear) }
-        Group {
-            if let question = IntakeItem.all.first(where: { $0.id == asking }) {
+        FlowSteps(asking) { asked in
+            if let question = IntakeItem.all.first(where: { $0.id == asked }) {
                 IntakePage(question: question, given: answers[question.id]) { asking = nil }
             } else {
                 SettingsPage(title: "About you") {
@@ -114,7 +115,6 @@ struct AboutYouScreen: View {
                 }
             }
         }
-        .changes(on: asking)
     }
 
     private var weight: String? {

@@ -140,7 +140,9 @@ private struct CaffeineStat: View {
     let goal: NutrientGoal?
     @Environment(JournalModel.self) private var journal
 
-    var body: some View { FoodStat(name: "mg caffeine", value: journal.caffeineMg(on: day) ?? 0, estimated: false, goal: goal) }
+    var body: some View {
+        WhileShown { journal.caffeineMg(on: day) ?? 0 } content: { FoodStat(name: "mg caffeine", value: $0, estimated: false, goal: goal) }
+    }
 }
 
 /// One of the day's figures, with its share of the goal under it where there is one.

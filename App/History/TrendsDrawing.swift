@@ -23,14 +23,12 @@ struct TrendsDrawing: Sendable {
 
     static func make(_ selection: TrendsSelection, book: FigureBook, locale: Locale) -> TrendsDrawing {
         let chart = ChartFigures(selection.spec, book: book, locale: locale)
-        func alone(_ view: ChartSpec.View) -> [Double] {
-            let spec = ChartSpec(series: [selection.subject], rangeDays: selection.range.days, view: view)
-            return ChartFigures(spec, book: book, locale: locale).series.first?.values ?? []
-        }
+        let range = book.range(selection.range.days, [selection.subject]), uses = book.uses(selection.subject)
         return TrendsDrawing(
             selection: selection, book: book, locale: locale,
             figures: TrendsFigures.make(selection, book: book, chart: chart, locale: locale), chart: chart,
-            hours: alone(.hours), weekdays: alone(.weekdays), triggers: TriggerBreakdown.make(selection, book: book))
+            hours: book.figures.hourProfile(range, uses, capped: false).hours,
+            weekdays: book.figures.weekdayHours(range, uses, capped: false).days, triggers: TriggerBreakdown.make(selection, book: book))
     }
 }
 

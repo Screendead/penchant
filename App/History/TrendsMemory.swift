@@ -29,8 +29,9 @@ enum TrendsMemory {
 }
 
 extension Navigator {
-    /// What Trends and its pages draw: the chosen selection, else the most logged habit, else none.
+    /// What Trends and its pages draw: the chosen selection, else the first habit, else none. History chooses the
+    /// most logged as it opens; reading that here would redraw every page of Trends at every entry.
     func trendsSelection(_ journal: JournalModel) -> TrendsSelection? {
-        trends ?? TrendsWords.mostLogged(journal).first.map { TrendsSelection(habit: $0.id) }
+        trends ?? journal.activeHabits.first.map { TrendsSelection(habit: $0.id) }
     }
 }

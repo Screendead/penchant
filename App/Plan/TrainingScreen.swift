@@ -17,13 +17,13 @@ struct TrainingScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     TrainingHero()
                     if journal.trainingProfile != nil {
-                        WeekStrip().padding(.top, Space.xxxl)
+                        WeekStrip().padding(.top, Space.xl)
                         if journal.minutesByWeek(8).contains(where: { $0 > 0 }) {
-                            WeekMinutes().padding(.top, Space.xxl)
+                            WeekMinutes().padding(.top, Space.xs)
                         }
                     }
                     QuietRow("Training settings") { navigator.open(.trainingSettings) }
-                        .padding(.top, Space.xxl)
+                        .padding(.top, Space.l)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.gutter)
@@ -178,7 +178,8 @@ struct WeekStrip: View {
                     ForEach(days) { d in column(d).frame(maxWidth: .infinity) }
                 }
             }
-            .contentShape(Rectangle())
+            .padding(Space.m)
+            .card(.tile)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -228,7 +229,8 @@ struct WeekMinutes: View {
                 SectionHead("Minutes a week", value: journal.minutesWords(weeks.last ?? 0) + " this week")
                 MinuteBars(values: weeks).frame(height: 64)
             }
-            .contentShape(Rectangle())
+            .padding(Space.m)
+            .card(.tile)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)

@@ -12,7 +12,11 @@ struct HabitSwitch: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let choices = TrendsChoices.subjects(journal)
+        // The order counts every entry of the window.
+        WhileShown { TrendsChoices.subjects(journal) } content: { row($0) }
+    }
+
+    private func row(_ choices: [ChartSpec.Series]) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.l) {

@@ -497,14 +497,15 @@ struct TrainingSettingsScreen: View {
     var body: some View {
         Group {
             if let profile = journal.trainingProfile {
-                if let editing { editor(editing, profile) } else { page(profile) }
+                FlowSteps(editing) { e in
+                    if let e { editor(e, profile) } else { page(profile) }
+                }
             } else {
                 SettingsPage(title: "Training") {
                     LinkRow("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xxl)
                 }
             }
         }
-        .changes(on: editing)
     }
 
     private func open(_ e: Editing, _ profile: TrainingProfile) {
