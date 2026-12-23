@@ -120,6 +120,23 @@ enum TalkRenders {
                 Reply(text: "Four weeks without a miss.", blocks: [block("progress", [:])])
             },
         ] + round.flatMap(looks) + [
+            talk("reply-home", "spent forty at the shop, and Sam's gone off peas", seed: .mealWeek) { journal in
+                let meals = journal.mealPlans.first.map { plan in
+                    PlannedMealRef.all(in: plan.value).map(\.ref).filter { $0.day == journal.today.text }.map { WireValue.string($0.id) }
+                }
+                return Reply(
+                    text: "",
+                    actions: [
+                        action("spend.log", ["total": .number(40)]),
+                        action("child.draft", ["childId": .string("c1"), "dislikes": .string("Peas")]),
+                        action("child.offMeals", ["childId": .string("c1"), "planId": .string(journal.mealPlans.first?.id ?? ""), "meals": .array(meals ?? [])]),
+                        action("child.remove", ["childId": .string("c1")]),
+                        action("spend.delete", ["id": .string(journal.shops.last?.id ?? "")]),
+                    ])
+            },
+            RenderCase("reply-week-failed", seed: .switchBuild) { _ in
+                Threaded([ThreadLine(from: .coach, blocks: PlanTurn.failure(.busy), read: nil)]) { CoachShell() }
+            },
             card("reply-week-card-knee", knee), card("reply-week-card-move") { journal in
                 let next = journal.scheduled().first { journal.days.day(containing: $0.at) > journal.today }?.ref ?? ""
                 let to = DayKey(parsing: String(next.prefix(10)))?.adding(days: 1).text ?? ""

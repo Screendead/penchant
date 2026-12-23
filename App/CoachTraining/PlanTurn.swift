@@ -48,7 +48,7 @@ import Store
         return conversation.messages.contains { $0.from == .coach && $0.at >= from && failed($0.blocks) }
     }
 
-    private static func failure(_ reason: Reason?) -> [CoachBlock] {
+    static func failure(_ reason: Reason?) -> [CoachBlock] {
         let why = reason.map(WorkingWords.failure) ?? ""
         return [
             CoachBlock(.text([notWritten, why, "You're on the programme's week until it is."].filter { !$0.isEmpty }.joined(separator: " "))),
