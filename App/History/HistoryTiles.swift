@@ -104,7 +104,7 @@ private struct MoodTile: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        WhileShown(read) { tile($0.days, last: $0.last) }
+        WhileShown { read() } content: { tile($0.days, last: $0.last) }
     }
 
     private func read() -> (days: [DayKey: Double], last: String?) {
@@ -139,7 +139,7 @@ struct WeeksGrid: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        WhileShown(counts) { grid($0) }
+        WhileShown { counts() } content: { grid($0) }
     }
 
     private func counts() -> [Int] {
