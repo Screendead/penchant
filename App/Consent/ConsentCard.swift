@@ -65,6 +65,9 @@ struct AreaGateCard: View {
 
 /// The areas' words, in one place for the card, the flow, the Privacy page and the footer's list.
 enum ConsentWords {
+    /// What the pages ask about. Nothing the app sends is under Findings any more; a record that ticks it keeps it.
+    static let asked = CoachArea.allCases.filter { $0 != .findings }
+
     static func name(_ area: CoachArea) -> String { area.rawValue }
 
     /// The areas page's row: "Habits and urges: names, amounts, times".

@@ -3,7 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// The day's protein against the aim, as a tile on Today; it opens the day's food.
+/// The day's food as a tile on Today: protein against the aim, with energy and caffeine beside it when known. It
+/// opens the day's food.
 struct TodayProteinLine: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -16,25 +17,31 @@ struct TodayProteinLine: View {
         let protein = food.totals[.proteinG]
         let target = "\(aim.rough ? "~" : "")\(aim.low) g"
         let eaten = protein.map { "\(food.estimated.contains(.proteinG) ? "~" : "")\(Int($0.rounded()))" }
+        let beside = [
+            food.totals[.kcal].map { "\(food.estimated.contains(.kcal) ? "~" : "")\(journal.number($0.rounded())) kcal" },
+            journal.caffeineMg(on: day).map { "\(journal.number($0.rounded())) mg caffeine" },
+        ].compactMap { $0 }
         Button { navigator.open(.foodDay(day)) } label: {
             VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(alignment: .firstTextBaseline) {
-                    AppIcon(.food, size: Sizes.tabIcon).foregroundStyle(look.color(.muted))
-                    Spacer(minLength: Space.xs)
-                    Text("Protein").type(TypeScale.bodyS, .muted)
-                }
                 HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                    Text(eaten ?? "–").type(TypeScale.monoL).fontWeight(.bold)
-                    Text("/ \(target)").type(TypeScale.monoM, .muted)
+                    AppIcon(.food, size: Space.l).foregroundStyle(look.color(.muted))
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                    Text(eaten ?? "0").type(TypeScale.monoL, eaten == nil ? .muted : .text).fontWeight(.bold)
+                    Text("/ \(target) protein").type(TypeScale.bodyS, .muted)
                 }
-                Spacer(minLength: 0)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 ProteinBar(share: (protein ?? 0) / Double(max(aim.low, 1)))
+                if !beside.isEmpty {
+                    WordFlow(spacing: Space.xs) { ForEach(beside, id: \.self) { Text($0).type(TypeScale.bodyS) } }
+                }
             }
             .todayTile()
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(eaten.map { "Protein: \($0) of \(target)" } ?? "Protein: none logged, aim \(target)")
+        .accessibilityLabel(
+            ([eaten.map { "Protein: \($0) of \(target)" } ?? "Protein: none logged, aim \(target)"] + beside).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today.protein")
     }
@@ -52,39 +59,5 @@ private struct ProteinBar: View {
             }
         }
         .frame(height: Space.xs)
-    }
-}
-
-/// "Protein" and "62 of 120 g" over a bar; a day with no protein figure says so rather than 0.
-struct ProteinMeter: View {
-    let food: FoodDay
-    let aim: ProteinAim
-    let action: () -> Void
-    @Environment(\.look) private var look
-
-    var body: some View {
-        let protein = food.totals[.proteinG]
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                AdaptiveRow(spacing: Space.xs) {
-                    Text("Protein").type(TypeScale.body, .muted)
-                    Spacer(minLength: 0)
-                    Text(figures(protein)).type(TypeScale.monoM, .text)
-                }
-                ProteinBar(share: (protein ?? 0) / Double(max(aim.low, 1)))
-            }
-            .frame(minHeight: Sizes.hitTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Protein: \(figures(protein))")
-        .accessibilityAddTraits(.isButton)
-    }
-
-    private func figures(_ protein: Double?) -> String {
-        let target = "\(aim.rough ? "~" : "")\(aim.low) g"
-        guard let protein else { return "Not known, aim \(target)" }
-        return "\(food.estimated.contains(.proteinG) ? "~" : "")\(Int(protein.rounded())) of \(target)"
     }
 }

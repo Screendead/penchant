@@ -316,7 +316,7 @@ enum DiagnosticsWords {
 /// this phone once the sheet answers. A coach card offers State only (`diagnostics.bundle`); Full is this flow's own
 /// choice and nothing else's.
 struct DebugBundleFlow: View {
-    enum Step: Equatable {
+    enum Step: Hashable {
         case choose, fullWarning, making(DiagScope), failed(DiagScope)
     }
 
@@ -329,18 +329,20 @@ struct DebugBundleFlow: View {
 
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
-    var body: some View {
+    var body: some View { FlowSteps(step, content: page) }
+
+    @ViewBuilder private func page(_ step: Step) -> some View {
         switch step {
         case .choose:
             FlowPage("Send a debug bundle", page: 0, of: 2, leave: close) {
                 VStack(spacing: ChoiceRow.gap) {
                     ChoiceRow("State only") { make(.state) }
-                    ChoiceRow("Full") { step = .fullWarning }
+                    ChoiceRow("Full") { self.step = .fullWarning }
                 }
             }
         case .fullWarning:
             FlowPage(
-                DiagnosticsWords.fullWarning, page: 1, of: 2, back: { step = .choose }, leave: close,
+                DiagnosticsWords.fullWarning, page: 1, of: 2, back: { self.step = .choose }, leave: close,
                 primary: FlowAction("Make the full bundle") { make(.full) })
         case .making:
             FlowPage("Making the bundle", page: 1, of: 2, leave: close) {
@@ -348,7 +350,7 @@ struct DebugBundleFlow: View {
             }
         case .failed(let scope):
             FlowPage(
-                "Couldn't make the bundle", page: 1, of: 2, back: { step = .choose }, leave: close,
+                "Couldn't make the bundle", page: 1, of: 2, back: { self.step = .choose }, leave: close,
                 primary: FlowAction("Try again") { make(scope) })
         }
     }

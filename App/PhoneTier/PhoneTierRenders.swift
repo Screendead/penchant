@@ -22,7 +22,6 @@ enum PhoneTierRenders {
             thread("phone-reminders", "turn off all reminders"),
             thread("phone-guide", "how do I add a habit?"),
             patterns("phone-pattern-link", "does wine affect my sleep?"),
-            patterns("phone-pattern-link-found", "does wine affect my sleep?", found: true),
             patterns("phone-pattern-leads", "what leads to vaping?"),
             patterns("phone-pattern-leads-wine", "what leads to wine?", shares: true),
             patterns("phone-pattern-changed", "what changed in October?"),
@@ -30,13 +29,12 @@ enum PhoneTierRenders {
         ]
     }
 
-    /// A pattern question answered from the seeded report; with `found`, the report holds a finding about Wine and
-    /// sleep, as it will once the model passes.
-    @MainActor static func patterns(_ name: String, _ said: String, found: Bool = false, shares: Bool = false) -> RenderCase {
+    /// A pattern question answered from the seeded report.
+    @MainActor static func patterns(_ name: String, _ said: String, shares: Bool = false) -> RenderCase {
         RenderCase(
             name, seed: .longHistory,
             prepare: { journal in
-                let model = PatternsRenders.seeded(journal, found: found)
+                let model = PatternsRenders.seeded(journal)
                 if shares, let report = model.report {
                     let wine = PatternsRenders.wine(journal)
                     model.report = describing(report, [

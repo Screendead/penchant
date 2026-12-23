@@ -11,6 +11,12 @@ struct WatchStatus: Equatable, Sendable {
     var present: Bool { paired && appInstalled }
 }
 
+/// A check-in answered on the Watch, whose row there goes only when `reply` says the answer is saved.
+struct WatchCheckInDelivery: Sendable {
+    let answer: WatchCheckInAnswer
+    let reply: @Sendable (Bool) -> Void
+}
+
 /// The iPhone's end of WatchConnectivity. `PhoneWatchLink` in `App/WatchLink` is the only code that imports it.
 protocol WatchLinking: Sendable {
     func status() async -> WatchStatus
@@ -18,7 +24,13 @@ protocol WatchLinking: Sendable {
     func push(_ context: WatchContext, extras: WatchExtras) async
     /// Logs and undos from the wrist, already checked against the signed-in uid.
     func requests() -> AsyncStream<ActionRequest>
-    func checkInAnswers() -> AsyncStream<WatchCheckInAnswer>
+    /// A request from `requests()` ran, was refused or is on disk elsewhere; until then the next launch hands it on again.
+    func finished(_ request: ActionRequest)
+    func checkInAnswers() -> AsyncStream<WatchCheckInDelivery>
+}
+
+extension WatchLinking {
+    func finished(_ request: ActionRequest) {}
 }
 
 /// A Watch that sends nothing and remembers the last context pushed.
@@ -31,7 +43,7 @@ actor PreviewWatchLink: WatchLinking {
     func status() -> WatchStatus { fixed }
     func push(_ context: WatchContext, extras: WatchExtras) { pushed = (context, extras) }
     nonisolated func requests() -> AsyncStream<ActionRequest> { AsyncStream { $0.finish() } }
-    nonisolated func checkInAnswers() -> AsyncStream<WatchCheckInAnswer> { AsyncStream { $0.finish() } }
+    nonisolated func checkInAnswers() -> AsyncStream<WatchCheckInDelivery> { AsyncStream { $0.finish() } }
 }
 
 extension EnvironmentValues {

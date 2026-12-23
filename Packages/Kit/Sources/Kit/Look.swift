@@ -71,11 +71,12 @@ struct Themed: ViewModifier {
             theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion,
             dimFlashingLights: dimFlashing)
         content
-            .environment(\.look, look)
             .foregroundStyle(look.palette.text.color)
             .tint(look.palette.accent.color)
             .ground()
             .skinVeil()
+            // Last: the ground and the veil read the look too, and outside it they draw the parent's theme.
+            .environment(\.look, look)
     }
 }
 

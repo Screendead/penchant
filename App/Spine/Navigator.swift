@@ -57,6 +57,8 @@ enum Route: Hashable {
     case foods
     /// The protein aim and the guide's other items, with Why.
     case nutritionGoals
+    /// Food › Trends on one nutrient, by its id.
+    case foodTrends(String)
     /// History › Compare: other habits, mood, weight and one Health measure on Trends' chart.
     case trendsCompare
     /// History › When it happens: the hour ring and the average week over Trends' range.
@@ -131,6 +133,8 @@ enum FlowRoute: Hashable, Identifiable {
     case logHabit(id: String, day: DayKey)
     /// The same pages on an existing entry, with Delete.
     case entryEdit(id: String)
+    /// "What was going on?" for one entry: its note and tags.
+    case entryNote(id: String)
     case habitNew
     case habitEdit(id: String)
     case habitLine(id: String)
@@ -178,8 +182,6 @@ enum FlowRoute: Hashable, Identifiable {
     case plannedSession(ref: String)
     /// A walk, a run or a stretch on a day.
     case addSession
-    /// A week or block the coach proposed, with Use it.
-    case planProposal(id: String)
     /// A day of the meal plan, or a child's details, the coach proposed, with Keep.
     case planDay(id: String)
     /// The one-page report: its habits and period, the preview, Share. `habitID` presets it from where it was opened.
@@ -244,6 +246,8 @@ enum FlowRoute: Hashable, Identifiable {
     private(set) var direction: NavDirection = .forward
     /// What Trends, History's root, is showing; nil until something chooses, when it shows the first habit.
     var trends: TrendsSelection?
+    /// The Need the walk-through opens on; nil opens it on its first.
+    @ObservationIgnored var needWanted: NeedID?
     /// The last notification tap, with any Lock Screen answer, for the flow it opened to read.
     private(set) var lastTap: NotificationTap?
 

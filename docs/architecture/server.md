@@ -51,30 +51,32 @@ UTC day, exact, in `allowances/{uid}`, charged once per `turnId` when a turn end
 words for each. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
 else).
 
-- `coachTurn` (120 s, 512 MiB): the router (Haiku) and `talk`, `log`, `ask`, `notes`, `tags`, `names`.
-  - General `talk`'s M6 tools (`variants.js`, `abilities.js` `generalTalk`). A request without them gets
-    `SPECIALISTS.talk` unchanged. With cap `patterns1` (no phone sends it yet; the build that applies these from a
-    talk reply adds it) the model may propose `marker.add` (`mark_date`), `marker.remove` (`unmark_date`) and
-    `callIt.guess` (`call_it`), schemas from the catalogue, needing `block.confirm` as every action does. Beyond
-    the schema the server makes the phone's own checks against what round 0 sent: a real day and a non-blank
-    name; `markerId` listed in `parts.markers` (else `gone`); the week is the person's current Monday (`week_start`,
-    `closed`), `low <= high` (`range`); every `habitId` listed in `parts.habits.habits[].id` (`unknown_habit`), so a
-    `patterns1` build attaches `parts.habits` with each habit's `id` beside its `n` (ids in a `look_up` result
-    are not taken).
-    A `show_block` tool is offered for each of `finding`, `description` and `letter` whose `block.` cap the request
-    carries and whose part lists one: `parts.findings` `[{id, text}]` (area Findings), `parts.descriptions`
-    `[{id, text}]` and `parts.letters` `[{id, from, to}]` (both Habits; `parts.markers` `[{id, day, name}]` too).
-    The model names only a kind and an id; the server writes the block from the part: `finding {findingId}`,
-    `letter {letterId}`, `description {text}` with the phone's text verbatim, and the alts the phone uses ("A
-    pattern.", "A letter.", "Description, not a finding: ..."). No model-written figure reaches a block.
-    `moment` is offered when the request carries `block.moment` and `parts.moments` `[{id, kind, ref}]` (Habits) lists
-    a row: `kind` `week card` with `ref` a week's Monday (`yyyy-MM-dd`; weeks with a built weekly card) or `year
-    card` with `ref` the year (`yyyy`; only the year in season, 1 December to 15 January). The model names the row's
-    `id`; the block is `{type: "moment", kind, ref}` written from the row, alt "A week card." or "A year card."
-    (the phone reads `ref`; the flat wire's `id` is the block's own). A row with another kind, a `ref` that is not a
-    Monday or four digits, or no `id` is ignored. The rebuild phone sends `block.moment` already but no `parts.moments`
-    yet, so nothing is offered until its build attaches that part.
-    Later rounds carry no parts, so ids are checked against the parts in the carried first message.
+- `coachTurn` (270 s, 512 MiB): the router (Haiku), `talk`, `ask` and `label` (Sonnet), `log`, `notes`, `tags`, `names` (Haiku).
+  - **The contract** is `fixtures/coach/`, written by the Swift build: every action's schema, the phone's capability list, the
+    app guide, the exercise menu, the intake questions and the mood words. `functions/coach_turn/contract/` holds the copies
+    a deploy uploads, and `contract.test.js` fails when they differ, when an action is on no desk, or when the coach's words
+    name a tool or a part that does not exist. A change goes to `master` first; `swift.yml` on `rebuild` compares its files
+    with `master`'s.
+  - **Talk has three desks** (`desks.js`): `general` (the journal and settings), `food` and `train`, for a phone that sends
+    `acts1`; any other gets the base tools and no change to the journal. The phone names a desk in `domain`, or the router
+    picks one. Each desk's own tools are in the prompt; the others are `defer_loading` and join when `more_tools` names them,
+    so the cached prefix holds. `session.decide` belongs to a breach turn alone.
+  - **What it knows** is read when needed (`guides.js`, `know/`): `open_guide` gives an area's rules with their evidence. The
+    rules are the frozen coach's, in these tools' names; `functions/coach/` itself is `coachTalk`'s and is not edited.
+  - **Checks.** A proposal passes the phone's schema, then `desks.js`: an id must be one the phone sent this turn (a
+    `look_up`'s included), a week or a session change passes the frozen `checkTurnAction` against the menu for their kit and
+    their loads, and a kit set earlier in the same reply counts. A refusal goes back to the model with how to mend it. Times
+    come from the model on the person's clock and get their zone here. The phone checks everything again.
+  - **A turn ends on its last accepted call**: the app shows the change, so no second model call says so. Training explains
+    itself. A view is streamed as `{type: "block"}` as soon as it is made, and `ask` sends its chart beside its queries.
+    `ask` gives no verdict before something was counted, and a sentence holding an id or a wire date is dropped.
+  - **Reads.** `look_up` names one part a call (`LOOK_UP_PARTS`), at most three rounds; what a turn had already shown or
+    proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins.
+  - `log` gives meals under Food and moods under Mood beside its entries; words that record nothing go to talk.
+  - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else. In talk, `labelPhoto` goes to the food
+    desk and `kitPhoto` (Training) to training; the model sees a photo once and `carry` never holds one.
+  - `breach` (one `decide`, 25 s, needs Health and Training), `weekStart` and `intakeDone` (Opus, ends with `set_week`) are
+    training's turns with no words; `planDay` is food's.
 - `coachLong` (360 s, 1 GiB; the turn ends itself at 330 s with reason `timeout`, inside the SDK's 340 s): `look`
   (weight 10), `letter` (20) and `week` (4), all on `claude-opus-5-5` (`week` at effort `low`, the others `medium`)
   (`long.js`). The phone always names the ability; nothing is routed. Triggers `message`, `escalate` (ask handed the

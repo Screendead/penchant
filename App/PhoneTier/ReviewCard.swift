@@ -55,7 +55,7 @@ struct ReviewCard: View {
                                         next.quantity = q
                                         row.kind = .entry(next)
                                     }),
-                                unit: "", in: 0.5...99, step: input.quantity < 1 ? 0.5 : 1)
+                                unit: "", in: 0.5...99, step: 0.5, compact: true)
                         }
                     }
                 }
@@ -66,8 +66,7 @@ struct ReviewCard: View {
             }
         }
         .padding(Space.l)
-        .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.card)))
-        .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.card)).strokeBorder(look.palette.line.color, lineWidth: 1))
+        .card()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(heard)
     }

@@ -1,4 +1,6 @@
 import Actions
+import Engine
+import Store
 import XCTest
 
 @testable import Penchant
@@ -9,6 +11,14 @@ final class LabelTextTests: XCTestCase {
         XCTAssertEqual(f.abv, 13.5)
         XCTAssertEqual(f.volumeMl, 750)
         XCTAssertEqual(f.name, "Rioja Reserva")
+    }
+
+    func testARaisedPointIsAPointAndTwoTightHeadingsAreTwo() {
+        XCTAssertEqual(LabelText.fields(["Rioja 2023", "13•5% vol", "75cl"]).abv, 13.5)
+        let tight = LabelText.fields(["Typical values Per 100gPer pack (400g)", "Energy 610kJ 2440kJ", "145kcal 580kcal", "Protein 8.1g 32.4g"])
+        XCTAssertEqual(tight.per100["kcal"], 145)
+        XCTAssertEqual(tight.perServing["kcal"], 580)
+        XCTAssertEqual(tight.perServing["proteinG"], 32.4)
     }
 
     func testAPercentWithNoWordForAlcoholIsLeftOut() {
@@ -40,5 +50,31 @@ final class LabelTextTests: XCTestCase {
         let r = LabelResult(fields: LabelFields(abv: 13.5, volumeMl: 750), servingMl: 175)
         XCTAssertEqual(r.units ?? 0, 2.3625, accuracy: 0.0001)
         XCTAssertEqual(r.strength, StrengthInput(unit: "ukUnit", servingMl: 175, abv: 13.5))
+    }
+
+    /// What the page shows is what the journal counts: a 250 ml glass on a habit of 175 ml glasses is 250 ml.
+    func testTheQuantityLoggedCarriesTheMillilitresShown() throws {
+        let habit = HabitStrength(unit: .ukUnit, servingMl: 175, abv: 12)
+        let read = LabelResult(fields: LabelFields(abv: 13.5), servingMl: 250)
+        let quantity = read.quantity(2, of: habit)
+        XCTAssertEqual(quantity * 175, 500, accuracy: 0.0001)
+        let counted = try XCTUnwrap(FigureStrength(habit).perServing(abv: 13.5)) * quantity
+        XCTAssertEqual(counted, 2 * (try XCTUnwrap(read.units)), accuracy: 0.0001)
+        XCTAssertEqual(LabelResult(fields: LabelFields(abv: 13.5), servingMl: 175).quantity(1, of: habit), 1)
+        XCTAssertEqual(read.quantity(2, of: nil), 2)
+        XCTAssertEqual(LabelResult(fields: LabelFields(caffeineMg: 80), servingMl: 250).quantity(2, of: habit), 2)
+    }
+
+    func testTheCameraMovesOnOnlyWhenTwoReadingsAgree() {
+        var steady = SteadyRead()
+        XCTAssertNil(steady.take(LabelFields(volumeMl: 750)))
+        XCTAssertNil(steady.take(LabelFields(volumeMl: 750)), "a volume alone is nothing to log")
+        XCTAssertNil(steady.take(LabelFields(abv: 13)))
+        XCTAssertNil(steady.take(LabelFields(abv: 13.5, volumeMl: 750, name: "Rioja")))
+        let read = steady.take(LabelFields(abv: 13.5, name: "RIOJA"))
+        XCTAssertEqual(read?.abv, 13.5)
+        XCTAssertEqual(read?.volumeMl, 750)
+        XCTAssertNil(steady.take(LabelFields(per100: ["kcal": 368, "fatG": 7.6])))
+        XCTAssertNil(steady.take(LabelFields(per100: ["kcal": 368, "fatG": 7.6])), "part of a panel")
     }
 }

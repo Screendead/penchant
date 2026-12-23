@@ -22,7 +22,7 @@ struct CheckInFlow: View {
     }
 
     var body: some View {
-        Group {
+        FlowSteps(answered) { answered in
             if answered {
                 MoodPages(
                     via: .checkIn, leave: leave, page: step?.page ?? 1, of: step?.pages ?? 2, done: finish)
@@ -32,7 +32,6 @@ struct CheckInFlow: View {
                 closed
             }
         }
-        .changes(on: answered)
         .changes(on: chosen)
         .task { answerFromLockScreen() }
     }
@@ -64,7 +63,7 @@ struct CheckInFlow: View {
             leave: leave
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
-                scale(moment)
+                UrgeScale(chosen: chosen) { answer($0, moment) }.disabled(chosen != nil)
                 Group {
                     if size.isAccessibilitySize {
                         Text("0 is none, 5 the strongest.")
@@ -88,41 +87,55 @@ struct CheckInFlow: View {
             back: step?.back, leave: leave, primary: FlowAction("Done") { finish() })
     }
 
-    @ViewBuilder private func scale(_ moment: Date) -> some View {
+    private func answer(_ n: Int, _ moment: Date) {
+        chosen = n
+        Task {
+            if await Self.save(n, promptID: promptID, at: moment, journal: journal, notifier: notifier) {
+                answered = true
+            } else {
+                chosen = nil
+            }
+        }
+    }
+
+    /// Saves the urge and drops the prompt's notification. False when nothing was saved.
+    static func save(_ n: Int, promptID: String, at moment: Date, journal: JournalModel, notifier: any Notifying) async -> Bool {
+        let receipt = await journal.run(
+            CheckInAnswer.self,
+            .init(
+                promptId: promptID, promptedAt: moment, closesAt: moment.addingTimeInterval(CheckInSchedule.counts),
+                urge: Int64(n)))
+        guard receipt?.outcome == .applied else { return false }
+        await notifier.cancel(ids: [promptID])
+        return true
+    }
+}
+
+/// 0 to 5, a tap each, the ground deepening with the urge.
+struct UrgeScale: View {
+    let chosen: Int?
+    let answer: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
         if size.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Space.s) {
-                HStack(spacing: Space.s) { ForEach(0..<3) { circle($0, moment) } }
-                HStack(spacing: Space.s) { ForEach(3..<6) { circle($0, moment) } }
+                HStack(spacing: Space.s) { ForEach(0..<3) { circle($0) } }
+                HStack(spacing: Space.s) { ForEach(3..<6) { circle($0) } }
             }
         } else {
             HStack(spacing: 0) {
                 ForEach(0..<6) { n in
-                    if n > 0 { Spacer(minLength: Space.xs) }
-                    circle(n, moment)
+                    if n > 0 { Spacer(minLength: Space.xxs) }
+                    circle(n)
                 }
             }
         }
     }
 
-    private func circle(_ n: Int, _ moment: Date) -> some View {
-        UrgeCircle(number: n, on: chosen == n) { answer(n, moment) }
-            .disabled(chosen != nil)
+    private func circle(_ n: Int) -> some View {
+        UrgeCircle(number: n, on: chosen == n) { answer(n) }
             .accessibilityLabel(n == 0 ? "No urge" : n == 5 ? "5, the strongest" : "\(n) of 5")
-    }
-
-    private func answer(_ n: Int, _ moment: Date) {
-        chosen = n
-        Task {
-            let receipt = await journal.run(
-                CheckInAnswer.self,
-                .init(promptId: promptID, promptedAt: moment, closesAt: closes(moment), urge: Int64(n)))
-            guard receipt?.outcome == .applied else {
-                chosen = nil
-                return
-            }
-            await notifier.cancel(ids: [promptID])
-            answered = true
-        }
     }
 }
 
@@ -138,14 +151,15 @@ private struct UrgeCircle: View {
     private var side: CGFloat { min(max(diameter, Sizes.hitTarget), 84) }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
         Button(action: action) {
             Text("\(number)")
                 .type(TypeScale.monoM, on ? .onAccent : .text)
                 .minimumScaleFactor(0.5)
                 .frame(width: side, height: side)
-                .background(on ? look.palette.accent.color : look.palette.surface.color, in: Circle())
-                .overlay(Circle().strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
-                .contentShape(Circle())
+                .background(look.palette.accent.color.opacity(on ? 1 : Double(number) * 0.05), in: shape)
+                .overlay(shape.strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

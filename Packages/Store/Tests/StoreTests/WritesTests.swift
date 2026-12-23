@@ -236,7 +236,7 @@ final class MemoryDirectory: KeyDirectory, @unchecked Sendable {
     @Test func aNewAccountMakesKeysAndPublishesThem() async throws {
         let store = MemoryJournalKeyStore()
         let directory = MemoryDirectory()
-        let state = try await KeyResolver(store: store, directory: directory).resolve(uid: "u")
+        let state = try await KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u")
         guard case .ready(let stored) = state else { throw KeyStoreError.unreadable }
         #expect(directory.records["u"]?.keyID == stored.journalKey.keyID)
         #expect(stored.recoveryKey != nil)
@@ -245,10 +245,10 @@ final class MemoryDirectory: KeyDirectory, @unchecked Sendable {
     @Test func aSecondDeviceWaitsForTheKeyOrTheRecoveryKey() async throws {
         let directory = MemoryDirectory()
         let first = MemoryJournalKeyStore()
-        guard case .ready(let original) = try await KeyResolver(store: first, directory: directory).resolve(uid: "u")
+        guard case .ready(let original) = try await KeyResolver(store: first, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u")
         else { throw KeyStoreError.unreadable }
         let second = MemoryJournalKeyStore()
-        let resolver = KeyResolver(store: second, directory: directory)
+        let resolver = KeyResolver(store: second, directory: directory, unpublished: MemoryUnpublishedKeys())
         guard case .needsRecovery(let record, let otherKeyHere) = try await resolver.resolve(uid: "u") else {
             throw KeyStoreError.unreadable
         }
@@ -263,7 +263,7 @@ final class MemoryDirectory: KeyDirectory, @unchecked Sendable {
         let store = MemoryJournalKeyStore()
         try store.save(uid: "earlier", journalKey: .generate(), recoveryKey: .generate())
         let directory = MemoryDirectory()
-        let resolver = KeyResolver(store: store, directory: directory)
+        let resolver = KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys())
         #expect(try await resolver.resolve(uid: "new") == .secondAccount(others: ["earlier"]))
         #expect(try directory.records.isEmpty && store.read(uid: "new") == nil)
         guard case .ready = try await resolver.resolve(uid: "new", newJournalConfirmed: true) else {
@@ -275,9 +275,9 @@ final class MemoryDirectory: KeyDirectory, @unchecked Sendable {
         let store = MemoryJournalKeyStore()
         let directory = MemoryDirectory()
         directory.offline = true
-        #expect(try await KeyResolver(store: store, directory: directory).resolve(uid: "u") == .unknown)
+        #expect(try await KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u") == .unknown)
         let k = try store.save(uid: "v", journalKey: .generate(), recoveryKey: nil)
-        #expect(try await KeyResolver(store: store, directory: directory).resolve(uid: "v") == .ready(k))
+        #expect(try await KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "v") == .ready(k))
     }
 }
 

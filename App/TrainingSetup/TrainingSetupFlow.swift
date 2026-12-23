@@ -11,46 +11,6 @@ enum IntakeWrites {
     }
 }
 
-/// One question of the bank, as master's `IntakeQuestion` holds it.
-struct IntakeItem: Identifiable {
-    enum Asks { case pregnancy, feeding, dairyFree, menopause, cycle }
-
-    let id: String
-    let section: CoachState.IntakeSection
-    let kind: CoachState.IntakeKind
-    let text: String
-    var choices: [String] = []
-    var low: Int64? = nil
-    var high: Int64? = nil
-    var lowWord: String? = nil
-    var highWord: String? = nil
-    var unit: String? = nil
-    var reask = false
-    var asks: Asks? = nil
-
-    static let sections: [CoachState.IntakeSection] = [
-        .goals, .history, .health, .body, .activity, .strength, .diet, .sleep, .habits, .schedule, .kit, .push, .style,
-        .motivation, .now,
-    ]
-
-    /// `asks` in `lib/train/coach/intake_bank.dart`.
-    func applies(_ answers: [String: CoachState.IntakeAnswer], age: Int?) -> Bool {
-        func choice(_ id: String) -> String? { answers[id].flatMap { $0.skipped ? nil : $0.choices?.first } }
-        let male = choice("body.sex") == "Male"
-        let pregnant = (choice("body.pregnancy") ?? "").hasPrefix("Pregnant:")
-        switch asks {
-        case nil: return true
-        case .pregnancy: return !male && (age == nil || age! <= 55)
-        case .menopause: return !male && !pregnant && (age == nil || age! >= 35)
-        case .cycle: return !male && !pregnant && choice("body.menopause") != "Past it"
-        case .feeding: return choice("body.pregnancy") == "I had a baby in the last year"
-        case .dairyFree:
-            return choice("body.pregnancy") == "I had a baby in the last year"
-                && ["Yes, only breast milk", "Partly: breast milk and formula or food"].contains(choice("body.feeding") ?? "")
-        }
-    }
-}
-
 // MARK: - Setup
 
 /// What setup collects before it writes anything.
@@ -163,6 +123,7 @@ struct TrainingSetupFlow: View {
 
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(\.notifier) private var notifier
     @State private var answers: SetupAnswers
     @State private var step: Step
     @State private var problem: String?
@@ -201,8 +162,8 @@ struct TrainingSetupFlow: View {
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
-        Group {
-            switch step {
+        FlowSteps(step) { shown in
+            switch shown {
             case .goal:
                 SetupGoalPage(answers: $answers, page: page(.goal), of: steps.count, back: nil, leave: leave) {
                     next(after: .goal)
@@ -237,7 +198,6 @@ struct TrainingSetupFlow: View {
                 BuildingPage()
             }
         }
-        .changes(on: step)
     }
 
     private func build() {
@@ -255,6 +215,8 @@ struct TrainingSetupFlow: View {
                 return
             }
             await SetupAnswersSave.intake(a, in: journal)
+            // The reminder before a session and the steps of one on a locked phone are on from here.
+            if await notifier.permission() == .notAsked { _ = await notifier.ask() }
             navigator.endFlow()
             navigator.show(.training)
         }
@@ -319,7 +281,7 @@ struct SetupGoalWordsPage: View {
                 done()
             }
         ) {
-            KitField("Say it in a few words", text: $answers.goalWords)
+            KitField("Say it in a few words", text: $answers.goalWords).startsTyping()
         }
     }
 }
@@ -486,7 +448,7 @@ struct SetupBornPage: View {
             primary: FlowAction("Build my plan", enabled: valid, action: done)
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
-                KitField("Year", text: $answers.birthYear)
+                KitField("Year", text: $answers.birthYear).startsTyping()
                     .keyboardType(.numberPad)
                 ProblemLine(text: problem)
             }
@@ -510,6 +472,21 @@ struct BuildingPage: View {
 
 // MARK: - Settings
 
+/// What a session sounds like: chimes, the few spoken words, and whether they may come from the speaker.
+private struct SessionCueSwitches: View {
+    @AppStorage(StepSounds.Key.sounds) private var sounds = true
+    @AppStorage(StepSounds.Key.voice) private var voice = true
+    @AppStorage(StepSounds.Key.speaker) private var speaker = false
+
+    var body: some View {
+        RowGroup {
+            SwitchRow("Chime at each step", on: $sounds)
+            SwitchRow("Say the next step", value: voice && !speaker ? "In headphones" : nil, on: $voice)
+            if voice { SwitchRow("Say it from the speaker too", on: $speaker) }
+        }
+    }
+}
+
 struct TrainingSettingsScreen: View {
     enum Editing: Hashable { case goal, goalWords, place, kit, when, loads }
 
@@ -523,14 +500,15 @@ struct TrainingSettingsScreen: View {
     var body: some View {
         Group {
             if let profile = journal.trainingProfile {
-                if let editing { editor(editing, profile) } else { page(profile) }
+                FlowSteps(editing) { e in
+                    if let e { editor(e, profile) } else { page(profile) }
+                }
             } else {
                 SettingsPage(title: "Training") {
                     LinkRow("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xxl)
                 }
             }
         }
-        .changes(on: editing)
     }
 
     private func open(_ e: Editing, _ profile: TrainingProfile) {
@@ -557,6 +535,7 @@ struct TrainingSettingsScreen: View {
                 LinkRow("About you") { navigator.open(.trainingAbout) }
             }
             .padding(.top, Space.xxl)
+            SessionCueSwitches().padding(.top, Space.xl)
         }
     }
 
@@ -697,157 +676,5 @@ struct LoadsPage: View {
         let input = TrainingSetLoads.Input(dumbbells: keepDb ? nil : db, kettlebells: keepKb ? nil : kb, pairs: pairs)
         back()
         Task { await journal.run(TrainingSetLoads.self, input) }
-    }
-}
-
-// MARK: - About you
-
-/// The whole bank by section; each section a flow of one question per page.
-struct AboutYouScreen: View {
-    @Environment(JournalModel.self) private var journal
-    @State private var section: CoachState.IntakeSection?
-
-    init(section: CoachState.IntakeSection? = nil) { _section = State(initialValue: section) }
-
-    private var answers: [String: CoachState.IntakeAnswer] {
-        Dictionary(journal.appState.intake.answers.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
-    }
-
-    private var age: Int? {
-        journal.trainingProfile.map { Calendar.current.component(.year, from: Date()) - Int($0.birthYear) }
-    }
-
-    private func questions(_ s: CoachState.IntakeSection) -> [IntakeItem] {
-        IntakeItem.bank.filter { $0.section == s && $0.applies(answers, age: age) }
-    }
-
-    var body: some View {
-        Group {
-            if let section {
-                IntakeSectionFlow(questions: questions(section), answers: answers) { self.section = nil }
-            } else {
-                SettingsPage(title: "About you") {
-                    VStack(spacing: 0) {
-                        ForEach(IntakeItem.sections, id: \.self) { s in
-                            let qs = questions(s)
-                            let done = qs.filter { answers[$0.id] != nil }.count
-                            LinkRow(IntakeItem.title(s), value: "\(done) of \(qs.count)") { section = s }
-                        }
-                    }
-                    .padding(.top, Space.xxl)
-                }
-            }
-        }
-        .changes(on: section)
-    }
-}
-
-struct IntakeSectionFlow: View {
-    let questions: [IntakeItem]
-    let answers: [String: CoachState.IntakeAnswer]
-    let close: () -> Void
-    @Environment(JournalModel.self) private var journal
-    @State private var index = 0
-    @State private var text = ""
-    @State private var picked: [String] = []
-
-    var body: some View {
-        if questions.indices.contains(index) {
-            page(questions[index]).id(index)
-        } else {
-            Color.clear.onAppear(perform: close)
-        }
-    }
-
-    private func advance() {
-        if index + 1 < questions.count {
-            index += 1
-            load()
-        } else {
-            close()
-        }
-    }
-
-    private func load() {
-        guard questions.indices.contains(index) else { return }
-        let a = answers[questions[index].id]
-        picked = a?.choices ?? []
-        text = a?.text ?? a?.number?.number.map { $0.rounded() == $0 ? String(Int($0)) : String($0) } ?? ""
-    }
-
-    private func save(_ input: IntakeAnswerSave.Input) {
-        Task { await IntakeWrites.save(input, in: journal) }
-        advance()
-    }
-
-    private func page(_ q: IntakeItem) -> some View {
-        let leave = FlowAction("Done", action: close)
-        let back: (() -> Void)? = index > 0 ? { index -= 1; load() } : close
-        let skip = FlowAction("Skip") { save(.init(id: q.id, skipped: true)) }
-        let given = answers[q.id]
-        return Group {
-            switch q.kind {
-            case .choice, .yesNo:
-                let options = q.kind == .yesNo ? ["Yes", "No"] : q.choices
-                let current = q.kind == .yesNo ? given?.yes.map { $0 ? "Yes" : "No" } : given?.choices?.first
-                FlowPage(q.text, page: index, of: questions.count, back: back, leave: leave, secondary: skip) {
-                    VStack(spacing: ChoiceRow.gap) {
-                        ForEach(options, id: \.self) { o in
-                            ChoiceRow(o, selected: current == nil ? nil : current == o) {
-                                save(q.kind == .yesNo ? .init(id: q.id, yes: o == "Yes") : .init(id: q.id, choices: [o]))
-                            }
-                        }
-                    }
-                }
-            case .multi:
-                FlowPage(
-                    q.text, page: index, of: questions.count, back: back, leave: leave,
-                    primary: FlowAction("Continue", enabled: !picked.isEmpty) { save(.init(id: q.id, choices: picked)) },
-                    secondary: skip
-                ) {
-                    VStack(spacing: ChoiceRow.gap) {
-                        ForEach(q.choices, id: \.self) { o in
-                            ChoiceRow(o, selected: picked.contains(o)) {
-                                if let i = picked.firstIndex(of: o) { picked.remove(at: i) } else { picked.append(o) }
-                            }
-                        }
-                    }
-                }
-            case .scale:
-                let current = given?.number?.number.map { Int64($0) }
-                FlowPage(q.text, page: index, of: questions.count, back: back, leave: leave, secondary: skip) {
-                    VStack(alignment: .leading, spacing: ChoiceRow.gap) {
-                        ForEach(Array((q.low ?? 1)...(q.high ?? 5)), id: \.self) { n in
-                            let label = n == q.low ? "\(n) · \(q.lowWord ?? "")" : n == q.high ? "\(n) · \(q.highWord ?? "")" : "\(n)"
-                            ChoiceRow(label, selected: current == nil ? nil : current == n) {
-                                save(.init(id: q.id, number: Double(n)))
-                            }
-                        }
-                    }
-                }
-            case .number:
-                let value = Double(text.replacingOccurrences(of: ",", with: "."))
-                let fits = value.map { $0 >= Double(q.low ?? 0) && $0 <= Double(q.high ?? 100_000) } ?? false
-                FlowPage(
-                    q.text, page: index, of: questions.count, back: back, leave: leave,
-                    primary: FlowAction("Continue", enabled: fits) { save(.init(id: q.id, number: value)) }, secondary: skip
-                ) {
-                    HStack(spacing: Space.s) {
-                        KitField(q.unit ?? "Number", text: $text).keyboardType(.decimalPad)
-                        if let unit = q.unit { Text(unit).type(TypeScale.bodyL, .muted) }
-                    }
-                }
-            case .text:
-                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                FlowPage(
-                    q.text, page: index, of: questions.count, back: back, leave: leave,
-                    primary: FlowAction("Continue", enabled: !trimmed.isEmpty) { save(.init(id: q.id, text: String(trimmed.prefix(1000)))) },
-                    secondary: skip
-                ) {
-                    KitField("Your answer", text: $text)
-                }
-            }
-        }
-        .onAppear { if text.isEmpty && picked.isEmpty { load() } }
     }
 }

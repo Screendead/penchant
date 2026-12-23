@@ -137,6 +137,14 @@ public enum FontProbe {
     }
 }
 
+extension MotionCurve {
+    /// How far a change is at `progress` of its time, for drawing something in step with it.
+    public func value(at progress: Double) -> Double {
+        guard case let .cubic(x1, y1, x2, y2) = self else { return progress }
+        return UnitCurve.bezier(startControlPoint: UnitPoint(x: x1, y: y1), endControlPoint: UnitPoint(x: x2, y: y2)).value(at: progress)
+    }
+}
+
 extension Font {
     /// `style` in `faces`, growing with Dynamic Type from its text style unless it sits in fixed geometry.
     public static func kit(_ style: TypeStyle, faces: FaceSet = .redHat) -> Font {

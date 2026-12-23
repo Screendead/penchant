@@ -27,9 +27,37 @@ import Store
         }
     }
 
+    // MARK: At a glance
+
+    static let nextSessions = 4
+
+    /// Whether training is set up, and if so when, with what, who runs the plan and what comes next.
+    static func now(_ journal: JournalModel) -> AttachedPart? {
+        guard let profile = journal.trainingProfile else {
+            return AttachedPart(.training, .object(["setUp": .bool(false)]), count: "no training set up")
+        }
+        let at = Int(profile.trainAtMinute)
+        let next = journal.scheduled(count: nextSessions).map { s -> WireValue in
+            .object([
+                "ref": .string(s.ref ?? ""), "title": .string(cut(s.plan.title, 60)),
+                "day": .string(journal.days.day(containing: s.at).text), "minutes": .number(Double(s.plan.minutes)),
+            ])
+        }
+        // The logs on the phone reach back eight weeks; an owed session older than this might only be missing its log.
+        let from = journal.today.adding(days: -logDays).text
+        let owed = journal.record(journal.sessionLogs).owed.filter { $0.ref.day >= from }.count
+        let value = WireValue.object([
+            "setUp": .bool(true), "weekdays": .array(profile.weekdays.map { .number(Double($0)) }),
+            "trainAt": .string(String(format: "%02d:%02d", at / 60, at % 60)),
+            "equipment": .array(profile.equipment.map { .string($0.rawValue) }), "runsPlan": .bool(journal.coachState.runsPlan),
+            "next": .array(next), "owed": .number(Double(owed)),
+        ])
+        return AttachedPart(.training, value, count: "your training at a glance")
+    }
+
     // MARK: plan
 
-    /// `{lighterWeek, runsPlan, weekStarts, authored, days}`, and `live` during a session. Nil without a profile, as
+    /// `{lighterWeek, runsPlan, weekStarts, authored, kit, loads, programmeWeek, block, days}`, and `live` during a session. Nil without a profile, as
     /// the frozen request leaves `plan` out for a person who never set training up.
     static func plan(_ journal: JournalModel, live: WireValue? = nil) -> AttachedPart? {
         guard let profile = journal.trainingProfile else { return nil }
@@ -62,8 +90,30 @@ import Store
             "days": .array(days),
         ]
         if let live { o["live"] = live }
+        o["kit"] = .array(profile.equipment.map { .string($0.rawValue) })
+        let loads = coachLoads(profile.kit)
+        if !loads.isEmpty { o["loads"] = .object(loads) }
+        if let week = journal.trainingHeadline?.programmeWeek { o["programmeWeek"] = .number(Double(week)) }
+        if let b = state.block {
+            o["block"] = .object([
+                "start": .string(b.start), "weeks": .number(Double(b.weeks)), "goal": .string(b.goal),
+                "phases": .array(b.phases.map {
+                    .object(["weeks": .number(Double($0.weeks)), "name": .string($0.name), "focus": .string($0.focus)])
+                }),
+                "retests": .array(b.retests.map {
+                    .object(["id": .string($0.id), "day": .string($0.day), "title": .string($0.title), "measure": .string($0.measure.rawValue)])
+                }),
+            ])
+        }
         let planned = days.reduce(0) { n, d in n + (d["sessions"]?.arrayCount ?? 0) }
         return AttachedPart(.training, .object(o), count: planned == 1 ? "1 planned session" : "\(planned) planned sessions")
+    }
+
+    /// The loads a plan may set, by how the weight is held; a kind the person never set up takes any load.
+    static func coachLoads(_ kit: JSONObject?) -> [String: WireValue] {
+        Dictionary(uniqueKeysWithValues: kitLoads(kit).map { kind, loads in
+            (kind.rawValue, .array(loads.filter { (0.5...200).contains($0) }.prefix(40).map { .number($0) }))
+        })
     }
 
     /// A week the coach wrote serves its own sessions; any other day serves the table's.
@@ -114,7 +164,7 @@ import Store
         guard !shown.isEmpty else { return nil }
         let rows: [WireValue] = shown.map { l in
             var o: [String: WireValue] = [
-                "day": .string(l.plannedFor), "title": .string(cut(l.served?.spec.title ?? "Session", 60)),
+                "id": .string(l.id), "day": .string(l.plannedFor), "title": .string(cut(l.served?.spec.title ?? "Session", 60)),
                 "outcome": .string(l.outcome.rawValue),
             ]
             if let ref = l.ref { o["ref"] = .string(ref) }

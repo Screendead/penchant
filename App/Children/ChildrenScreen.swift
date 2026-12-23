@@ -198,8 +198,8 @@ struct ChildEditFlow: View {
     }
 
     var body: some View {
-        ZStack {
-            switch step {
+        FlowSteps(step) { shown in
+            switch shown {
             case .name: namePage
             case .born: bornPage
             case .allergies: allergyPage
@@ -214,7 +214,6 @@ struct ChildEditFlow: View {
             case .nameToCoach: nameToCoachPage
             }
         }
-        .animation(look.change(), value: step)
         .onAppear(perform: fill)
     }
 
@@ -223,7 +222,7 @@ struct ChildEditFlow: View {
             "What's their name?", page: index, of: steps.count, leave: leave,
             primary: FlowAction("Next", enabled: !trimmed.isEmpty, action: next), secondary: saveNow
         ) {
-            KitField("Name", text: $name).submitLabel(.next).onSubmit { if !trimmed.isEmpty { next() } }
+            KitField("Name", text: $name).startsTyping().submitLabel(.next).onSubmit { if !trimmed.isEmpty { next() } }
         }
     }
 
@@ -417,7 +416,7 @@ struct LadderStepFlow: View {
     @Environment(\.ladderTable) private var table
     @Environment(\.look) private var look
 
-    enum Stage: Equatable {
+    enum Stage: Hashable {
         case pick
         case confirm(step: Int64)
         /// After a lowering: the meals that need a swap, whether taking them off the plan was reached, and whether
@@ -443,8 +442,8 @@ struct LadderStepFlow: View {
     private var top: Int { chart?.steps.count ?? Int(DependentBounds.maxLadderStep) }
 
     var body: some View {
-        ZStack {
-            switch stage {
+        FlowSteps(stage) { shown in
+            switch shown {
             case .pick: pickPage
             case .confirm(let step):
                 LadderConfirmPage(childID: childID, step: step, back: { stage = .pick }, done: { navigator.endFlow() })
@@ -452,7 +451,6 @@ struct LadderStepFlow: View {
             case .notSaved: notSavedPage
             }
         }
-        .animation(look.change(), value: stage)
     }
 
     private var pickPage: some View {

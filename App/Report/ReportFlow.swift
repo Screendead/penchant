@@ -27,8 +27,8 @@ struct ReportFlow: View {
 
     var body: some View {
         let leave = FlowAction("Close") { navigator.endFlow() }
-        Group {
-            switch page {
+        FlowSteps(page) { shown in
+            switch shown {
             case 0:
                 FlowPage(
                     "Which habits?", page: 0, of: 3, leave: leave,
@@ -87,9 +87,6 @@ struct ReportFlow: View {
         ) {
             if let data {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    Text("Once you share this file, it is outside Penchant's encryption for good.")
-                        .type(TypeScale.bodyL, .muted)
-                        .fixedSize(horizontal: false, vertical: true)
                     if failed {
                         Text("The report couldn't be made. Try again.").type(TypeScale.body, .danger)
                     }

@@ -96,6 +96,7 @@ public struct FlowPage<Content: View>: View {
                         .padding(.bottom, footScrolls ? Space.m : Self.bottom)
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.interactively)
                     // The edge blur would reach up over the head, which sits in the top inset.
                     .scrollEdgeEffectHidden(true, for: .top)
                 }
@@ -107,8 +108,6 @@ public struct FlowPage<Content: View>: View {
         }
         .ground()
         .edgeBack(back)
-        .skinTransition(.pageTurned, back: .pageTurnedBack, on: page)
-        .haptic(.pageTurn, trigger: page)
     }
 
     @Environment(\.dynamicTypeSize) private var size

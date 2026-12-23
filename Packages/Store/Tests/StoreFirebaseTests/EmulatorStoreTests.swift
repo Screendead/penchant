@@ -4,7 +4,7 @@ import Foundation
 import Store
 import Testing
 
-import StoreFirebase
+@testable import StoreFirebase
 
 // Against the Auth and Firestore emulators under master's firestore.rules (tools/store-emulator-tests.sh). Each
 // test signs up its own account on its own Firebase app.
@@ -277,18 +277,80 @@ private func collect<T: Sendable>(
         #expect(again.ledger().isEmpty)
     }
 
+    /// Lines left by a run that ended before the server took the writes: what the server still holds says which were lost.
+    @Test func anEditOrDeleteTheServerNeverTookIsReportedAtLaunch() async throws {
+        let h = try Emulators.app("lost")
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let dir = outboxDir()
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: dir)
+        func habit(_ id: String, _ name: String) -> Habit { Habit(id: "\(id)-\(uid)", ownerID: uid, name: name, unit: .item, category: .other) }
+        for id in ["lost", "landed", "kept", "gone"] {
+            try await store.apply(Writes.createHabit(habit(id, "Before"), sealer: sealer), action: "habit.create")
+        }
+        #expect(try await settled(store) == .idle)
+        let stored = Dictionary(
+            uniqueKeysWithValues: try await h.firestore.collection("vices").whereField("ownerID", isEqualTo: uid)
+                .getDocuments(source: .server).documents.map { ($0.documentID, FirestoreCoding.document($0)) })
+        let edit = try Writes.updateHabit(habit("landed", "After"), sealer: sealer)
+        try await store.apply(edit, action: "habit.edit")
+        try await store.apply(Writes.delete(.vices, id: "gone-\(uid)"), action: "habit.delete")
+        #expect(try await settled(store) == .idle)
+
+        let left = try Outbox(directory: dir, uid: uid, sealer: sealer)
+        try left.append(
+            Writes.updateHabit(habit("lost", "After"), sealer: sealer), action: "lost", replacing: stored["lost-\(uid)"])
+        try left.append(edit, action: "landed", replacing: stored["landed-\(uid)"])
+        try left.append(Writes.delete(.vices, id: "kept-\(uid)"), action: "kept")
+        try left.append(Writes.delete(.vices, id: "gone-\(uid)"), action: "gone")
+        let again = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: dir)
+        await again.reconcile()
+        guard case .refused(let refusals) = await again.state else {
+            Issue.record("nothing was reported")
+            return
+        }
+        #expect(refusals.map(\.line.action) == ["lost", "kept"])
+        #expect(refusals.allSatisfy { $0.code == .notLanded })
+        #expect(again.ledger().isEmpty)
+    }
+
+    @Test func aBatchLandsWholeOrNotAtAll() async throws {
+        let h = try Emulators.app("batch")
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
+        let habit = try Writes.createHabit(
+            Habit(id: "b-\(uid)", ownerID: uid, name: "Tea", unit: .item, category: .other), sealer: sealer)
+        // Refused by the rules (no such habit).
+        let entry = try Writes.createEntry(
+            id: "b-entry-\(uid)", ownerID: uid, viceID: "no-such-habit", measure: Measure.whole(1).stored(),
+            createdAt: Date(), content: EntryContent(JSONObject(), keepRest: true), sealer: sealer)
+        try await store.apply([habit, entry], action: "meal.countAs")
+        guard case .refused(let refusals) = try await settled(store) else {
+            Issue.record("the batch was not refused")
+            return
+        }
+        #expect(refusals.count == 1 && store.ledger().isEmpty)
+        let found = try await h.firestore.collection("vices").whereField("ownerID", isEqualTo: uid).getDocuments(source: .server)
+        #expect(found.documents.isEmpty)
+        for r in refusals { await store.dismiss(r) }
+        try await store.apply([habit, Writes.setDayNote(
+            ownerID: uid, day: DayKey(year: 2026, month: 12, day: 1)!, content: JSONObject(["text": .string("x")]), replacing: false, sealer: sealer)], action: "two")
+        #expect(try await settled(store) == .idle)
+    }
+
     @Test func keysResolveAgainstTheServerRecord() async throws {
         try await Emulators.warmUp()
         let h = try Emulators.app("keys")
         let uid = try await Emulators.signUp(h)
         let directory = FirestoreKeyDirectory(h.firestore)
         let phone = MemoryJournalKeyStore()
-        guard case .ready(let made) = try await KeyResolver(store: phone, directory: directory).resolve(uid: uid) else {
+        guard case .ready(let made) = try await KeyResolver(store: phone, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: uid) else {
             Issue.record("no key made")
             return
         }
         let mac = MemoryJournalKeyStore()
-        let resolver = KeyResolver(store: mac, directory: directory)
+        let resolver = KeyResolver(store: mac, directory: directory, unpublished: MemoryUnpublishedKeys())
         guard case .needsRecovery(let record, _) = try await resolver.resolve(uid: uid) else {
             Issue.record("the second device did not ask for the recovery key")
             return

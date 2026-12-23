@@ -11,8 +11,10 @@ struct RenderCase {
     let view: @MainActor (JournalModel) -> AnyView
     /// Nil: Paper. A theme with one brightness is drawn in that one only.
     let theme: Theme?
-    /// Nil: the iPhone window with its safe areas. A size draws the view alone at it: a widget, a Watch screen.
+    /// Nil: the iPhone window with its safe areas. A size draws the view alone at it: a widget, a Watch screen; but
+    /// `proMax` is an iPhone 13 Pro Max's window with that phone's safe areas.
     let size: CGSize?
+    static let proMax = CGSize(width: 428, height: 926)
     /// The time every moving layer is drawn at.
     let time: TimeInterval
 
@@ -44,14 +46,14 @@ enum RenderCatalog {
             + UrgeRenders.cases + CheckInRenders.cases + ByHandRenders.cases + LabelRenders.cases + SettingsRenders.cases
         let m4 =
             WidgetRenders.cases + IntentRenders.cases + WatchRenders.cases + AnswerRenders.cases + HealthRenders.cases
-            + TerminalRenders.cases + NeonRenders.cases + BackupRenders.cases
+            + TerminalRenders.cases + NeonRenders.cases + ControlRenders.cases + BackupRenders.cases
         let m3 =
             ClaudeRenders.cases + ConsentRenders.cases + AllowanceRenders.cases + WorkingRenders.cases + GeneralRenders.cases
             + WordsRenders.cases + QuestionsRenders.cases + NoteTagsRenders.cases + ChartRenders.cases
         let switchBuild =
             SwitchRenders.cases + MealRenders.cases + FoodsRenders.cases + NutritionRenders.cases
             + TrainingSetupRenders.cases + ProgrammeRenders.cases + PlanRenders.cases + ProgressRenders.cases
-            + PlayerRenders.cases + ScreenTimeRenders.cases + CoachFoodRenders.cases + CoachTrainingRenders.cases
+            + PlayerRenders.cases + ScreenTimeRenders.cases + TalkRenders.cases
         let m5 =
             HistoryRenders.cases + CoverageRenders.cases + TrendsRenders.cases + JournalRenders.cases
             + MoodHistoryRenders.cases + StillInYouRenders.cases + ReportRenders.cases

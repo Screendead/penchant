@@ -82,7 +82,7 @@ enum ClaudeRenders {
             RenderCase("claude-working") { journal in
                 Threaded(
                     [.person("why are my Thursdays so heavy?")],
-                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .writing])
+                    working: WorkingTurn(messageID: "")
                 ) { CoachShell() }
             },
             RenderCase("claude-blocks") { journal in

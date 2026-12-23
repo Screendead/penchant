@@ -9,8 +9,9 @@ final class WatchSession: NSObject, WatchSending, @unchecked Sendable {
     static let shared = WatchSession()
 
     private let lock = NSLock()
-    /// Messages made before activation: `transferUserInfo` is an error until then.
-    private var waiting: [WatchMessage] = []
+    /// Messages made before activation: `transferUserInfo` is an error until then. On disk, since the system keeps only
+    /// what it was given.
+    private var waiting: [WatchMessage] = WatchFiles.unsent { didSet { WatchFiles.unsent = waiting } }
     private var transfers: [String: WCSessionUserInfoTransfer] = [:]
     @MainActor private weak var model: WatchModel?
 
@@ -18,6 +19,11 @@ final class WatchSession: NSObject, WatchSending, @unchecked Sendable {
 
     @MainActor func start(into model: WatchModel) {
         self.model = model
+        model.restore(WatchFiles.uncounted)
+        model.keep = { uncounted in
+            WatchFiles.uncounted = uncounted
+            WidgetCenter.shared.reloadTimelines(ofKind: "habit-today")
+        }
         WatchLogIntent.log = { [weak model] id in
             guard let model, let habit = model.habits.first(where: { $0.id == id }) else { return }
             model.log(habit)

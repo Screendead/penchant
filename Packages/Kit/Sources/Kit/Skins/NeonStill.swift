@@ -5,18 +5,22 @@ import SwiftUI
 public struct NeonStill: Skin {
     public init() {}
 
-    public func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? {
-        NeonParts.chrome(part, pressed: pressed, look: look, t: nil, glow: .still)
+    public func chrome(_ part: SkinPart, pressed: Bool, look: Look) -> AnyView? {
+        NeonParts.chrome(part, pressed: pressed, look: look, glow: .still)
     }
 
-    public func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? {
-        AnyView(NeonRing(diameter: diameter, comet: nil, glow: .still))
-    }
+    public func drawsEdge(_ part: SkinPart) -> Bool { NeonParts.drawsEdge(part) }
+
+    public func dialRest(look: Look, diameter: CGFloat) -> AnyView? { AnyView(NeonRing(diameter: diameter, glow: .still)) }
+
+    public func card(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.card(card, look: look, glow: .still) }
+
+    public var drawsCardEdge: Bool { true }
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
 }
 
-/// The brightest the backdrop may be, as WCAG relative luminance. Over `ceiling` (its fills and glows) `muted` and
+/// The brightest the backdrop may be under bare words, as WCAG relative luminance. Over `ceiling` (its fills and glows) `muted` and
 /// `danger`, the dimmest text inks, keep 4.5:1; over `hairlineCeiling` (stars, line cores) `text` keeps 4.5:1 and
 /// `muted` 3:1. `Neon.metal` holds
 /// the same two numbers and must change with them.
@@ -29,7 +33,8 @@ public enum NeonGround {
 public enum NeonGlow: Sendable { case blurred, still }
 
 /// The one tube every lit outline draws (`keep-themes.md` 5.3): glass, glow, core and the hot centre line. Power 0 is
-/// off, 1 lit, above 1 a flash.
+/// off, 1 lit, above 1 a flash. All of it is one picture, blurred when it is drawn and never again, so a screenful of
+/// tubes over a moving backdrop costs what as many images would.
 public struct NeonTube<S: Shape>: View {
     let shape: S
     let ink: NeonTubeInk
@@ -59,33 +64,53 @@ public struct NeonTube<S: Shape>: View {
         rounded ? StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) : StrokeStyle(lineWidth: width)
     }
 
+    private var halo: CGFloat { (5 + 2 * width) * spread }
+    /// How far the light falls outside the shape.
+    private var reach: CGFloat { (1.5 * width + 2.6 * max(halo, 1 + 0.8 * width) + 2).rounded(.up) }
+
     public var body: some View {
+        let reach = reach
+        Canvas { context, size in
+            draw(&context, in: CGRect(x: reach, y: reach, width: size.width - 2 * reach, height: size.height - 2 * reach))
+        }
+        .padding(-reach)
+        .allowsHitTesting(false)
+    }
+
+    private func draw(_ context: inout GraphicsContext, in rect: CGRect) {
+        guard rect.width >= 0, rect.height >= 0 else { return }
+        let path = shape.path(in: rect)
         let lit = min(power, 1)
         let flash = max(power - 1, 0)
         let hot = 0.85 * smoothstep(0.45, 1, power)
-        ZStack {
-            if glass {
-                shape.stroke(NeonInk.glass.color, style: line(width + 1.2)).opacity(0.9 - 0.5 * lit)
-            }
-            Group {
-                switch glow {
-                case .blurred:
-                    shape.stroke(ink.style, style: line(3 * width)).opacity(0.5).blur(radius: (5 + 2 * width) * spread)
-                    shape.stroke(ink.style, style: line(1.8 * width)).opacity(0.95).blur(radius: 1 + 0.8 * width)
-                case .still:
-                    shape.stroke(ink.style, style: line((3 + 4 * spread) * width)).opacity(0.10)
-                    shape.stroke(ink.style, style: line(3 * width)).opacity(0.18)
-                    shape.stroke(ink.style, style: line(1.8 * width)).opacity(0.35)
-                }
-            }
-            .opacity(min(1, lit * 0.85 * (1 + 0.6 * min(flash, 1))))
-            .blendMode(.plusLighter)
-            shape.stroke(ink.coreStyle, style: line(width)).opacity(lit)
-            if hot > 0 {
-                shape.stroke(Color.white, style: line(width * (0.38 + 0.4 * min(1, flash)))).opacity(hot)
-            }
+        let shading = ink.shading(in: rect)
+        if glass {
+            context.stroke(path, with: .color(NeonInk.glass.color.opacity(0.9 - 0.5 * lit)), style: line(width + 1.2))
         }
-        .allowsHitTesting(false)
+        var light = context
+        light.blendMode = .plusLighter
+        light.opacity = min(1, lit * 0.85 * (1 + 0.6 * min(flash, 1)))
+        func shine(_ w: CGFloat, _ alpha: Double, blur: CGFloat = 0) {
+            var one = light
+            one.opacity *= alpha
+            if blur > 0 { one.addFilter(.blur(radius: blur)) }
+            one.stroke(path, with: shading, style: line(w))
+        }
+        switch glow {
+        case .blurred:
+            shine(3 * width, 0.5, blur: halo)
+            shine(1.8 * width, 0.95, blur: 1 + 0.8 * width)
+        case .still:
+            shine((3 + 4 * spread) * width, 0.10)
+            shine(3 * width, 0.18)
+            shine(1.8 * width, 0.35)
+        }
+        var core = context
+        core.opacity = lit
+        core.stroke(path, with: ink.shading(in: rect, whitened: 0.18), style: line(width))
+        if hot > 0 {
+            context.stroke(path, with: .color(.white.opacity(hot)), style: line(width * (0.38 + 0.4 * min(1, flash))))
+        }
     }
 }
 
@@ -110,12 +135,21 @@ public enum NeonTubeInk: Sendable {
         }
     }
 
-    /// The ink lerped 18% towards white.
-    var coreStyle: AnyShapeStyle {
+    /// The same ink for a canvas; `whitened` lerps a plain colour towards white.
+    func shading(in rect: CGRect, whitened: Double = 0) -> GraphicsContext.Shading {
         switch self {
-        case .pink: AnyShapeStyle(NeonInk.pink.whitened(0.18))
-        case .cyan: AnyShapeStyle(NeonInk.cyan.whitened(0.18))
-        case .dusk, .ring: style
+        case .pink: .color(NeonInk.pink.whitened(whitened))
+        case .cyan: .color(NeonInk.cyan.whitened(whitened))
+        case .dusk:
+            .linearGradient(
+                Gradient(colors: [NeonInk.pink.color, NeonInk.cyan.color]), startPoint: rect.origin,
+                endPoint: CGPoint(x: rect.maxX, y: rect.maxY))
+        case .ring:
+            .conicGradient(
+                Gradient(stops: [
+                    .init(color: NeonInk.pink.color, location: 0), .init(color: NeonInk.violet.color, location: 0.35),
+                    .init(color: NeonInk.cyan.color, location: 0.7), .init(color: NeonInk.pink.color, location: 1),
+                ]), center: CGPoint(x: rect.midX, y: rect.midY), angle: .degrees(-90))
         }
     }
 }
@@ -134,8 +168,27 @@ private func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
 
 /// The parts at rest and held (`keep-themes.md` 5.4), shared by the app's skin and the still one.
 public enum NeonParts {
-    /// `t` turns the Log button's glint; nil holds it off.
-    @MainActor public static func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval?, glow: NeonGlow) -> AnyView? {
+    public static func drawsEdge(_ part: SkinPart) -> Bool {
+        switch part {
+        case .roundButton, .field, .choiceRow, .undoBar: true
+        default: false
+        }
+    }
+
+    /// A pane of dark glass in a pink-to-cyan tube; the card's own surface is the glass.
+    @MainActor public static func card(_ card: SkinCard, look: Look, glow: NeonGlow) -> AnyView? {
+        let shape = RoundedRectangle(cornerRadius: look.corner(card.radius))
+        return AnyView(
+            ZStack {
+                shape.fill(
+                    LinearGradient(
+                        stops: [.init(color: .white.opacity(0.055), location: 0), .init(color: .clear, location: 0.35)],
+                        startPoint: .top, endPoint: .bottom))
+                NeonTube(shape, ink: .dusk, width: 1.5, power: card == .needCard ? 1 : 0.85, spread: 1.4, glow: glow)
+            })
+    }
+
+    @MainActor public static func chrome(_ part: SkinPart, pressed: Bool, look: Look, glow: NeonGlow) -> AnyView? {
         let held = capped(pressed ? heldPower(part) : 1, look)
         switch part {
         case .primaryButton:
@@ -166,10 +219,10 @@ public enum NeonParts {
             guard pressed else { return nil }
             return AnyView(NeonTube(Underline(), ink: .pink, width: 1.6, power: held, glow: glow, glass: false))
         case .logButton:
-            return AnyView(NeonLogRings(power: held, t: look.reduceMotion ? nil : t, glow: glow, ground: look.palette.bg.color))
+            return AnyView(NeonLogRings(power: held, glow: glow, ground: look.palette.bg.color))
         case .bar:
             return AnyView(NeonTube(TopEdge(), ink: .pink, width: 1.2, power: 0.6, glow: glow, glass: false))
-        case .chip, .stepper:
+        case .chip:
             return nil
         }
     }
@@ -197,7 +250,7 @@ public enum NeonParts {
         case .linkRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)), .cyan, 1.5)
         case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: 16)), .cyan, 1.6)
         case .quietButton: (AnyShape(Underline()), .pink, 1.6)
-        case .field, .bar, .chip, .stepper: nil
+        case .field, .bar, .chip: nil
         }
     }
 
@@ -231,12 +284,10 @@ private struct TopEdge: Shape {
     }
 }
 
-/// The Log button's two rings and a glint that rounds the outer one every 4 s. Both stand inside the button's
-/// bounds, so the row's gaps are the layout's: the cyan ring on the edge, the pink round the disc `inner` points in,
-/// and `ground` between them over the button's own fill.
+/// The Log button's two rings. Both stand inside the button's bounds, so the row's gaps are the layout's: the cyan
+/// ring on the edge, the pink round the disc `inner` points in, and `ground` between them over the button's own fill.
 struct NeonLogRings: View {
     let power: Double
-    let t: TimeInterval?
     let glow: NeonGlow
     let ground: Color
 
@@ -244,47 +295,54 @@ struct NeonLogRings: View {
     static let inner: CGFloat = 5
 
     var body: some View {
-        GeometryReader { geo in
-            let r = min(geo.size.width, geo.size.height) / 2 - Self.outer
-            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-            ZStack {
-                Circle().inset(by: Self.inner / 2).stroke(ground, lineWidth: Self.inner)
-                NeonTube(Circle().inset(by: Self.inner), ink: .pink, width: 2.2, power: power, spread: 0.5, glow: glow)
-                NeonTube(Circle().inset(by: Self.outer), ink: .cyan, width: 1.2, power: power * 0.8, spread: 0.5, glow: glow)
-                if let t {
-                    let head = t.truncatingRemainder(dividingBy: 4) / 4 * 2 * .pi - .pi / 2
-                    ForEach(0..<6, id: \.self) { i in
-                        let end = head - Double(i) * 0.1
-                        Path { p in
-                            p.addArc(center: c, radius: r, startAngle: .radians(end - 0.1), endAngle: .radians(end), clockwise: false)
-                        }
-                        .stroke(Color.white.opacity(0.7 * (1 - Double(i) / 6)), lineWidth: 1.6)
-                    }
-                }
+        ZStack {
+            Circle().inset(by: Self.inner / 2).stroke(ground, lineWidth: Self.inner)
+            NeonTube(Circle().inset(by: Self.inner), ink: .pink, width: 2.2, power: power, spread: 0.9, glow: glow)
+            NeonTube(Circle().inset(by: Self.outer), ink: .cyan, width: 1.4, power: power, spread: 1.1, glow: glow)
+        }
+    }
+}
+
+/// The glint that rounds the Log button's outer ring every 4 s.
+public struct NeonGlint: View {
+    let t: TimeInterval
+
+    public init(t: TimeInterval) { self.t = t }
+
+    public var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = min(size.width, size.height) / 2 - NeonLogRings.outer
+            let head = t.truncatingRemainder(dividingBy: 4) / 4 * 2 * .pi - .pi / 2
+            for i in 0..<6 {
+                let end = head - Double(i) * 0.1
+                var arc = Path()
+                arc.addArc(center: c, radius: r, startAngle: .radians(end - 0.1), endAngle: .radians(end), clockwise: false)
+                context.stroke(arc, with: .color(.white.opacity(0.7 * (1 - Double(i) / 6))), lineWidth: 1.6)
             }
         }
     }
 }
 
-/// The dial's ring as a tube at 134 of 320 units with 24 hour ticks inside it, and the comet when `comet` (its head,
-/// radians clockwise from the top) is set.
+/// The dial's ring as a tube at 134 of 320 units with 24 hour ticks inside it.
 public struct NeonRing: View {
     let diameter: CGFloat
-    let comet: Double?
     let glow: NeonGlow
 
-    public init(diameter: CGFloat, comet: Double?, glow: NeonGlow) {
+    static let radius: CGFloat = 134
+
+    public init(diameter: CGFloat, glow: NeonGlow) {
         self.diameter = diameter
-        self.comet = comet
         self.glow = glow
     }
 
+    static func width(_ diameter: CGFloat) -> CGFloat { max(2.4 * diameter / DialGeometry.diameter, 1.2) }
+
     public var body: some View {
         let scale = diameter / DialGeometry.diameter
-        let r = 134 * scale
-        let w = max(2.4 * scale, 1.2)
+        let r = Self.radius * scale
         ZStack {
-            NeonTube(Circle().inset(by: diameter / 2 - r), ink: .ring, width: w, glow: glow)
+            NeonTube(Circle().inset(by: diameter / 2 - r), ink: .ring, width: Self.width(diameter), glow: glow)
             Canvas { context, size in
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
                 for hour in 0..<24 {
@@ -298,26 +356,44 @@ public struct NeonRing: View {
                         p, with: .color(NeonInk.cyan.color.opacity(major ? 0.75 : 0.32)),
                         lineWidth: (major ? 1.8 : 1.1) * max(scale, 0.6))
                 }
-                guard let comet else { return }
-                for k in 0..<14 {
-                    let f = Double(k) / 14
-                    let end = comet - Double(k) * 0.085 - .pi / 2
-                    var p = Path()
-                    p.addArc(center: c, radius: r, startAngle: .radians(end - 0.09), endAngle: .radians(end), clockwise: false)
-                    let ink = Color(
-                        .sRGB, red: 1 - f * (1 - 0x19 / 255.0), green: 1 - f * (1 - 0xE6 / 255.0), blue: 1,
-                        opacity: 0.85 * (1 - f) * (1 - f))
-                    context.stroke(p, with: .color(ink), lineWidth: w * (1.5 - f))
-                }
-                let head = CGPoint(x: c.x + r * cos(comet - .pi / 2), y: c.y + r * sin(comet - .pi / 2))
-                let sprite = 4.5 * w
-                context.fill(
-                    Path(ellipseIn: CGRect(x: head.x - sprite, y: head.y - sprite, width: 2 * sprite, height: 2 * sprite)),
-                    with: .radialGradient(
-                        Gradient(colors: [.white.opacity(0.9), NeonInk.cyan.color.opacity(0.35), .clear]), center: head,
-                        startRadius: 0, endRadius: sprite))
             }
-            .blendMode(.plusLighter)
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+/// The comet on the dial's ring, its head at `angle` radians clockwise from the top.
+public struct NeonComet: View {
+    let diameter: CGFloat
+    let angle: Double
+
+    public init(diameter: CGFloat, angle: Double) {
+        self.diameter = diameter
+        self.angle = angle
+    }
+
+    public var body: some View {
+        let r = NeonRing.radius * diameter / DialGeometry.diameter
+        let w = NeonRing.width(diameter)
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            for k in 0..<14 {
+                let f = Double(k) / 14
+                let end = angle - Double(k) * 0.085 - .pi / 2
+                var p = Path()
+                p.addArc(center: c, radius: r, startAngle: .radians(end - 0.09), endAngle: .radians(end), clockwise: false)
+                let ink = Color(
+                    .sRGB, red: 1 - f * (1 - 0x19 / 255.0), green: 1 - f * (1 - 0xE6 / 255.0), blue: 1,
+                    opacity: 0.85 * (1 - f) * (1 - f))
+                context.stroke(p, with: .color(ink), lineWidth: w * (1.5 - f))
+            }
+            let head = CGPoint(x: c.x + r * cos(angle - .pi / 2), y: c.y + r * sin(angle - .pi / 2))
+            let sprite = 4.5 * w
+            context.fill(
+                Path(ellipseIn: CGRect(x: head.x - sprite, y: head.y - sprite, width: 2 * sprite, height: 2 * sprite)),
+                with: .radialGradient(
+                    Gradient(colors: [.white.opacity(0.9), NeonInk.cyan.color.opacity(0.35), .clear]), center: head,
+                    startRadius: 0, endRadius: sprite))
         }
         .frame(width: diameter, height: diameter)
     }

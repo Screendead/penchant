@@ -58,7 +58,7 @@ struct WeightScreen: View {
             }
         }
         .task {
-            guard healthDays == nil, let daily = journal.healthFiles.daily?.read(HealthDaily.self) else { return }
+            guard healthDays == nil, let daily = journal.derived.health.value else { return }
             readHealth = daily.days.compactMap { key, row in
                 guard let day = DayKey(parsing: key), let kg = row["bodyMass"] else { return nil }
                 return (day, kg)
@@ -175,6 +175,7 @@ private struct WeightChart: View {
                 }
             }
             .chartYScale(domain: lo...hi)
+            .chartXScale(range: .plotDimension(padding: Space.xs))
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                     AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)

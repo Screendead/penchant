@@ -343,14 +343,19 @@ extension FirestoreStore {
             }
             let listen = ShelvesListen { continuation.yield($0) }
             let resolving = ResolveQueue()
-            let outer = db.collection("households").whereField("members", arrayContains: uid)
-                .addSnapshotListener(includeMetadataChanges: true) { snapshot, _ in
-                    guard auth.currentUser?.uid == uid else {
-                        continuation.finish()
+            let mine = db.collection("households").whereField("members", arrayContains: uid)
+            let alive: @Sendable () -> Bool = { auth.currentUser?.uid == uid }
+            let outer = OpenedListen(
+                "households", alive: alive, ended: { continuation.finish() }, add: { mine.listenRaw($0) },
+                open: HouseholdRecord.read,
+                hear: { state in
+                    guard case .rows(let rows, let fromCache) = state else {
+                        if case .failed(let code) = state { listen.membership(code) }
                         return
                     }
-                    guard let snapshot, !snapshot.metadata.isFromCache || !snapshot.documents.isEmpty else { return }
-                    let records = snapshot.documents.compactMap { HouseholdRecord.read(FirestoreCoding.document($0)) }
+                    if !fromCache { listen.membership(nil) }
+                    guard !fromCache || !rows.isEmpty else { return }
+                    let records = rows.compactMap(\.value)
                     resolving.run {
                         let standing = await HouseholdResolve.resolve(records, uid: uid, journalKey: journalKey) { hid in
                             let d = try? await db.collection("households").document(hid).collection("keys").document(uid)
@@ -360,19 +365,18 @@ extension FirestoreStore {
                         guard !listen.isCurrent(standing) else { return }
                         switch standing {
                         case .none:
-                            ShelvesListen.own(uid: uid, sealer: sealer, db: db, since: since, standing: standing, into: listen)
+                            ShelvesListen.own(uid: uid, sealer: sealer, db: db, since: since, standing: standing, alive: alive, into: listen)
                         case .locked(let hid, _):
                             let members = records.first { $0.hid == hid }?.members ?? [uid]
                             _ = listen.begin(standing, home: .household(hid: hid, members: members), listens: nil)
                         case .open(let opened):
                             ShelvesListen.household(
-                                opened, uid: uid, sealer: sealer, db: db, sinceWeek: sinceWeek, into: listen)
+                                opened, uid: uid, sealer: sealer, db: db, sinceWeek: sinceWeek, alive: alive, into: listen)
                         }
                     }
-                }
-            let box = Registration(outer)
+                })
             continuation.onTermination = { _ in
-                box.registration.remove()
+                outer.stop()
                 listen.stop()
                 streams.remove(id)
             }
@@ -386,8 +390,9 @@ final class ShelvesListen: @unchecked Sendable {
     private var view = FoodShelvesView(home: .own(uid: ""))
     private var standing: HouseholdStanding?
     private var heard: Set<String> = []
+    private var faults: [String: Int] = [:]
     private var pending: Set<String>?
-    private var inner: [ListenerRegistration] = []
+    private var inner: [OpenedListen] = []
     private var generation = 0
     let yield: @Sendable (FoodShelvesView) -> Void
 
@@ -397,74 +402,101 @@ final class ShelvesListen: @unchecked Sendable {
 
     /// Starts a new home; earlier listens stop. `listens` nil: nothing is read and the view is never `fromServer`.
     func begin(_ s: HouseholdStanding, home: ShelfHome, listens: Set<String>?) -> Int {
-        let (old, out, g) = lock.withLock { () -> ([ListenerRegistration], FoodShelvesView, Int) in
+        let (old, out, g) = lock.withLock { () -> ([OpenedListen], FoodShelvesView, Int) in
             generation += 1
             standing = s
             let old = inner
             inner = []
             heard = []
+            faults = [:]
             pending = listens
             view = FoodShelvesView(home: home, docs: [:], fromServer: listens?.isEmpty ?? false)
             return (old, view, generation)
         }
-        old.forEach { $0.remove() }
+        old.forEach { $0.stop() }
         yield(out)
         return g
     }
 
-    func keep(_ r: ListenerRegistration, _ g: Int) {
+    func keep(_ r: OpenedListen, _ g: Int) {
         let stale = lock.withLock { () -> Bool in
             guard g == generation else { return true }
             inner.append(r)
             return false
         }
-        if stale { r.remove() }
+        if stale { r.stop() }
     }
 
     func update(_ g: Int, _ listen: String, fromCache: Bool, _ change: (inout FoodShelvesView) -> Void) {
         let out = lock.withLock { () -> FoodShelvesView? in
             guard g == generation else { return nil }
             change(&view)
-            if !fromCache { heard.insert(listen) }
+            if !fromCache {
+                heard.insert(listen)
+                faults[listen] = nil
+            }
             view.fromServer = pending.map { heard.isSuperset(of: $0) } ?? false
+            view.fault = faults.values.first
+            return view
+        }
+        if let out { yield(out) }
+    }
+
+    /// The server refused `listen`, which is being asked again; what it last said stays.
+    func refused(_ g: Int, _ listen: String, _ code: Int) {
+        let out = lock.withLock { () -> FoodShelvesView? in
+            guard g == generation else { return nil }
+            faults[listen] = code
+            view.fault = code
+            return view
+        }
+        if let out { yield(out) }
+    }
+
+    /// The membership listen, which outlives each home's listens: its refusal (nil: the server answered).
+    func membership(_ code: Int?) {
+        let out = lock.withLock { () -> FoodShelvesView? in
+            guard faults["members"] != code else { return nil }
+            faults["members"] = code
+            view.fault = faults.values.first
             return view
         }
         if let out { yield(out) }
     }
 
     func stop() {
-        let old = lock.withLock { () -> [ListenerRegistration] in
+        let old = lock.withLock { () -> [OpenedListen] in
             generation += 1
             standing = nil
             defer { inner = [] }
             return inner
         }
-        old.forEach { $0.remove() }
+        old.forEach { $0.stop() }
     }
 
-    /// A query's documents onto one shelf of the view, merged with what another listen keeps on it.
-    private func listenQuery(
-        _ q: Query, shelf: FoodShelf, key: String, _ g: Int, open: @escaping @Sendable (StoredDocument) -> ShelfDoc?
+    /// A listen's documents onto one shelf of the view.
+    private func listen(
+        _ shelf: FoodShelf, _ g: Int, alive: @escaping @Sendable () -> Bool,
+        add: @escaping @Sendable (@escaping @Sendable (RawSnapshot) -> Void) -> ListenerRegistration,
+        open: @escaping @Sendable (StoredDocument) -> ShelfDoc?
     ) {
         keep(
-            q.addSnapshotListener(includeMetadataChanges: true) { [weak self] s, _ in
-                guard let s else { return }
-                let docs = s.documents.compactMap { open(FirestoreCoding.document($0)) }
-                self?.update(g, key, fromCache: s.metadata.isFromCache) { $0.docs[shelf] = docs }
-            }, g)
-    }
-
-    private func listenDoc(_ ref: DocumentReference, shelf: FoodShelf, _ g: Int, open: @escaping @Sendable (StoredDocument) -> ShelfDoc?) {
-        keep(
-            ref.addSnapshotListener(includeMetadataChanges: true) { [weak self] d, _ in
-                guard let d else { return }
-                let docs = d.exists ? [open(FirestoreCoding.document(d))].compactMap { $0 } : []
-                self?.update(g, shelf.rawValue, fromCache: d.metadata.isFromCache) { $0.docs[shelf] = docs }
-            }, g)
+            OpenedListen(
+                shelf.rawValue, alive: alive, add: add, open: open,
+                hear: { [weak self] state in
+                    switch state {
+                    case .rows(let rows, let fromCache):
+                        self?.update(g, shelf.rawValue, fromCache: fromCache) { $0.docs[shelf] = rows.compactMap(\.value) }
+                    case .failed(let code): self?.refused(g, shelf.rawValue, code)
+                    }
+                }), g)
     }
 
     /// A person alone: each own collection by `ownerID`, plans by `ownerID, createdAt` newest first (master's index).
-    static func own(uid: String, sealer: Sealer, db: Firestore, since: Date, standing: HouseholdStanding, into listen: ShelvesListen) {
+    static func own(
+        uid: String, sealer: Sealer, db: Firestore, since: Date, standing: HouseholdStanding,
+        alive: @escaping @Sendable () -> Bool, into listen: ShelvesListen
+    ) {
         let shelves: [FoodShelf] = [.kitchenItems, .mealPlans, .dependents, .foodSpend, .mealExtras, .shopping]
         let g = listen.begin(standing, home: .own(uid: uid), listens: Set(shelves.map(\.rawValue)))
         for shelf in shelves {
@@ -475,13 +507,15 @@ final class ShelvesListen: @unchecked Sendable {
                     .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
                     .ordered(.mealPlans)
             }
-            listen.listenQuery(q, shelf: shelf, key: shelf.rawValue, g) { ShelfOpen.own(shelf, $0, sealer: sealer) }
+            let query = q
+            listen.listen(shelf, g, alive: alive, add: { query.listenRaw($0) }) { ShelfOpen.own(shelf, $0, sealer: sealer) }
         }
     }
 
     /// A household: its shelves under the household key, and the member's own spend.
     static func household(
-        _ opened: HouseholdOpened, uid: String, sealer: Sealer, db: Firestore, sinceWeek: String, into listen: ShelvesListen
+        _ opened: HouseholdOpened, uid: String, sealer: Sealer, db: Firestore, sinceWeek: String,
+        alive: @escaping @Sendable () -> Bool, into listen: ShelvesListen
     ) {
         let home = ShelfHome.household(hid: opened.hid, members: opened.record.members)
         let shelves: [FoodShelf] = [.kitchenItems, .mealPlans, .dependents, .mealExtras, .shopping, .dinner, .eveningSpans]
@@ -491,18 +525,20 @@ final class ShelvesListen: @unchecked Sendable {
             guard let (collection, fixed) = shelf.path(in: home) else { continue }
             let open: @Sendable (StoredDocument) -> ShelfDoc? = { ShelfOpen.household(shelf, $0, opened) }
             if let fixed {
-                listen.listenDoc(base.collection(collection).document(fixed), shelf: shelf, g, open: open)
+                let doc = base.collection(collection).document(fixed)
+                listen.listen(shelf, g, alive: alive, add: { doc.listenRaw($0) }, open: open)
                 continue
             }
             var q: Query = base.collection(collection)
             if shelf == .mealPlans || shelf == .mealExtras {
                 q = q.order(by: FieldPath.documentID()).start(at: [sinceWeek])
             }
-            listen.listenQuery(q, shelf: shelf, key: shelf.rawValue, g, open: open)
+            let query = q
+            listen.listen(shelf, g, alive: alive, add: { query.listenRaw($0) }, open: open)
         }
-        listen.listenQuery(
-            db.collection(StoreCollection.foodSpend.rawValue).whereField("ownerID", isEqualTo: uid), shelf: .foodSpend,
-            key: FoodShelf.foodSpend.rawValue, g
-        ) { ShelfOpen.own(.foodSpend, $0, sealer: sealer) }
+        let spend = db.collection(StoreCollection.foodSpend.rawValue).whereField("ownerID", isEqualTo: uid)
+        listen.listen(.foodSpend, g, alive: alive, add: { spend.listenRaw($0) }) {
+            ShelfOpen.own(.foodSpend, $0, sealer: sealer)
+        }
     }
 }

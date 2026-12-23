@@ -78,10 +78,12 @@ public struct TurnInput: Sendable {
     public var parts: [String: AttachedPart]
     /// Set to send a turn again without a second charge.
     public var turnId: String
+    public var domain: TalkDomain?
 
     public init(
         callable: CoachCallable = .coachTurn, ability: Ability? = nil, trigger: Trigger = .message, text: String?,
-        card: ContextCard, parts: [String: AttachedPart] = [:], turnId: String = UUID().uuidString
+        card: ContextCard, parts: [String: AttachedPart] = [:], turnId: String = UUID().uuidString,
+        domain: TalkDomain? = nil
     ) {
         self.callable = callable
         self.ability = ability
@@ -90,6 +92,7 @@ public struct TurnInput: Sendable {
         self.card = card
         self.parts = parts
         self.turnId = turnId
+        self.domain = domain
     }
 }
 
@@ -108,6 +111,8 @@ public enum TurnUpdate: Sendable, Equatable {
     case status(Stage, detail: String?)
     /// Prose so far, whole; dropped if the turn then fails.
     case text(String)
+    /// A finished block, ahead of the rest of the reply.
+    case block(WireBlock)
     case finished(TurnOutcome)
 }
 
@@ -155,7 +160,7 @@ public actor CoachClient {
         var request = TurnRequest(
             v: CoachCaps.version, caps: CoachCaps.all, turnId: input.turnId, round: 0, ability: input.ability,
             trigger: input.trigger, text: input.text.map { String($0.prefix(2000)) }, card: card,
-            parts: parts.mapValues(\.value), carry: nil, toolResults: [])
+            parts: parts.mapValues(\.value), carry: nil, toolResults: [], domain: input.domain)
         var ability = input.ability
         var prose = ""
         var retried = false
@@ -180,6 +185,7 @@ public actor CoachClient {
                     case .text(let delta):
                         prose += delta
                         continuation.yield(.text(prose))
+                    case .block(let block): continuation.yield(.block(block))
                     case .need(let calls, let carry, let routed): next = (calls, carry, routed)
                     case .done(let done):
                         if done.reason == .enough, done.left.level != .spent { band = AllowanceBand(.spent) }

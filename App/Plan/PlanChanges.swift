@@ -26,6 +26,12 @@ extension JournalModel {
                 PlanMenuItem(name: $0.name, variantClass: $0.variantClass, strength: $0.strength, perSide: $0.perSide)
             }
         }
+        let loads = kitLoads(trainingProfile?.kit)
+        let held = Dictionary(uniqueKeysWithValues: loads.isEmpty ? [] : wholeMenu().map { ($0.exercise.id, $0.load) })
+        ctx.kitMakes = { variant, kg in
+            guard let kind = held[variant] ?? nil, let list = loads[kind] else { return true }
+            return list.contains { abs($0 - kg) < 0.005 }
+        }
         let week = trainingHeadline?.programmeWeek ?? 1
         ctx.strengthSession = { strengthSession($0, week: week, kit: kit) }
         // Light and full misses differ only in the standing number, which this build never shows.
@@ -68,7 +74,7 @@ struct PlannedSessionFlow: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SessionHost.self) private var host
 
-    enum Step: Equatable {
+    enum Step: Hashable {
         case session, move, skip, swapWhich, swapFor(step: Int), changeWhich, change(step: Int)
     }
 
@@ -78,7 +84,7 @@ struct PlannedSessionFlow: View {
 
     var body: some View {
         if let (s, spec) = journal.plannedSession(ref) {
-            page(s, spec)
+            FlowSteps(step) { page($0, s, spec) }
         } else {
             FlowPage("This session isn't in your plan any more", leave: FlowAction("Close") { navigator.endFlow() })
         }
@@ -87,7 +93,7 @@ struct PlannedSessionFlow: View {
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
     private func back(to s: Step) -> () -> Void { { step = s } }
 
-    @ViewBuilder private func page(_ s: ScheduledSession, _ spec: SessionSpec) -> some View {
+    @ViewBuilder private func page(_ step: Step, _ s: ScheduledSession, _ spec: SessionSpec) -> some View {
         let day = journal.days.day(containing: s.at)
         let today = day == journal.today
         switch step {
@@ -112,11 +118,11 @@ struct PlannedSessionFlow: View {
                         .accessibilityElement(children: .combine)
                     }
                     VStack(spacing: 0) {
-                        LinkRow("Move it") { step = .move }
-                        LinkRow("Skip it") { step = .skip }
+                        LinkRow("Move it") { self.step = .move }
+                        LinkRow("Skip it") { self.step = .skip }
                         if !today && host.run == nil { LinkRow("Do it today") { run(SessionDoToday.self, .init(session: ref)) } }
-                        if spec.steps.contains(where: { !swaps($0).isEmpty }) { LinkRow("Swap an exercise") { step = .swapWhich } }
-                        LinkRow("Change a step") { step = .changeWhich }
+                        if spec.steps.contains(where: { !swaps($0).isEmpty }) { LinkRow("Swap an exercise") { self.step = .swapWhich } }
+                        LinkRow("Change a step") { self.step = .changeWhich }
                     }
                     .padding(.top, Space.xl)
                 }
@@ -149,7 +155,7 @@ struct PlannedSessionFlow: View {
             FlowPage("Swap which exercise?", back: back(to: .session), leave: close) {
                 VStack(spacing: ChoiceRow.gap) {
                     ForEach(Array(spec.steps.enumerated()), id: \.offset) { i, x in
-                        if !swaps(x).isEmpty { ChoiceRow(name(x)) { step = .swapFor(step: i) } }
+                        if !swaps(x).isEmpty { ChoiceRow(name(x)) { self.step = .swapFor(step: i) } }
                     }
                 }
             }
@@ -170,7 +176,7 @@ struct PlannedSessionFlow: View {
                     ForEach(Array(spec.steps.enumerated()), id: \.offset) { i, x in
                         ChoiceRow(name(x)) {
                             amount = Double(x.seconds.map { $0 / 60 } ?? x.sets ?? 3)
-                            step = .change(step: i)
+                            self.step = .change(step: i)
                         }
                     }
                 }
@@ -189,7 +195,7 @@ struct PlannedSessionFlow: View {
                             : .init(session: ref, step: Int64(i), sets: n))
                 }
             ) {
-                AmountStepper(value: $amount, unit: timed ? "min" : (amount == 1 ? "set" : "sets"), in: timed ? 1...240 : 1...6)
+                AmountStepper(value: $amount, unit: timed ? "min" : (amount == 1 ? "set" : "sets"), in: timed ? 1...240 : 1...6, whole: true)
                     .frame(maxWidth: .infinity)
                     .padding(.top, Space.xxl)
             }
@@ -248,44 +254,46 @@ struct AddSessionFlow: View {
     var body: some View {
         let close = FlowAction("Close") { navigator.endFlow() }
         let pages = strength ? 2 : 3
-        switch page {
-        case 0:
-            FlowPage("Add what?", page: 0, of: pages, leave: close) {
-                VStack(alignment: .leading, spacing: ChoiceRow.gap) {
-                    ForEach(SessionAdd.activities, id: \.id) { a in
-                        ChoiceRow(a.title, selected: activity == a.id) { pick(a.id, strength: false) }
-                    }
-                    let lifts = journal.addableStrength
-                    if !lifts.isEmpty {
-                        Text("Strength").type(TrainType.eyebrow, .muted).textCase(.uppercase)
-                            .padding(.top, Space.l)
-                        ForEach(lifts, id: \.id) { m in
-                            ChoiceRow(m.name, selected: activity == m.id) { pick(m.id, strength: true) }
+        FlowSteps(page) { shown in
+            switch shown {
+            case 0:
+                FlowPage("Add what?", page: 0, of: pages, leave: close) {
+                    VStack(alignment: .leading, spacing: ChoiceRow.gap) {
+                        ForEach(SessionAdd.activities, id: \.id) { a in
+                            ChoiceRow(a.title, selected: activity == a.id) { pick(a.id, strength: false) }
+                        }
+                        let lifts = journal.addableStrength
+                        if !lifts.isEmpty {
+                            Text("Strength").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                                .padding(.top, Space.l)
+                            ForEach(lifts, id: \.id) { m in
+                                ChoiceRow(m.name, selected: activity == m.id) { pick(m.id, strength: true) }
+                            }
                         }
                     }
                 }
-            }
-        case 1:
-            FlowPage("Which day?", page: 1, of: pages, back: { page = 0 }, leave: close) {
-                VStack(spacing: ChoiceRow.gap) {
-                    ForEach(0..<7, id: \.self) { i in
-                        let d = journal.today.adding(days: i)
-                        ChoiceRow(i == 0 ? "Today" : i == 1 ? "Tomorrow" : journal.dayWords(d), selected: day == d) {
-                            day = d
-                            if strength { add() } else { page = 2 }
+            case 1:
+                FlowPage("Which day?", page: 1, of: pages, back: { page = 0 }, leave: close) {
+                    VStack(spacing: ChoiceRow.gap) {
+                        ForEach(0..<7, id: \.self) { i in
+                            let d = journal.today.adding(days: i)
+                            ChoiceRow(i == 0 ? "Today" : i == 1 ? "Tomorrow" : journal.dayWords(d), selected: day == d) {
+                                day = d
+                                if strength { add() } else { page = 2 }
+                            }
                         }
                     }
                 }
-            }
-        default:
-            FlowPage(
-                "How long?", page: 2, of: 3, back: { page = 1 }, leave: close,
-                primary: FlowAction("Add", enabled: !busy) { add() }
-            ) {
-                AmountStepper(value: $minutes, unit: "min", in: 5...240, step: 5)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Space.xxl)
-            }
+            default:
+                FlowPage(
+                    "How long?", page: 2, of: 3, back: { page = 1 }, leave: close,
+                    primary: FlowAction("Add", enabled: !busy) { add() }
+                ) {
+                    AmountStepper(value: $minutes, unit: "min", in: 5...240, step: 5, whole: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Space.xxl)
+                }
+        }
         }
     }
 

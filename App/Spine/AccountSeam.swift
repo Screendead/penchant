@@ -9,7 +9,7 @@ import SwiftUI
 // MARK: Account
 
 /// The signed-in account as Settings › You shows it.
-struct AccountDetails: Equatable, Sendable {
+struct AccountDetails: Hashable, Sendable {
     var name: String?
     var email: String?
     var emailVerified: Bool

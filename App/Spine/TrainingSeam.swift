@@ -18,10 +18,12 @@ enum WorkoutEvent: Equatable, Sendable {
 /// An `HKWorkoutSession` on this iPhone, for a session started with no Watch. A workout the Watch owns arrives
 /// through `WatchWorkoutLinking` instead.
 protocol WorkoutRunning: Sendable {
+    /// Whether `connect` will put iOS's own question on the screen.
+    func willAsk() async -> Bool
     /// Asks for the workout types once. True once the sheet was answered.
     func connect() async -> Bool
     /// Starts a workout for the session `id`; events follow until it ends.
-    func start(id: String, kind: String, at: Date) async -> AsyncStream<WorkoutEvent>
+    func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent>
     func pause() async
     func resume() async
     /// Ends and saves the workout to Health, or discards it.
@@ -31,8 +33,9 @@ protocol WorkoutRunning: Sendable {
 }
 
 actor PreviewWorkouts: WorkoutRunning {
+    func willAsk() -> Bool { false }
     func connect() -> Bool { true }
-    func start(id: String, kind: String, at: Date) -> AsyncStream<WorkoutEvent> { AsyncStream { $0.finish() } }
+    func start(id: String, kind: String, activity: String, at: Date) -> AsyncStream<WorkoutEvent> { AsyncStream { $0.finish() } }
     func pause() {}
     func resume() {}
     func end(save: Bool) {}

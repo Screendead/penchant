@@ -1,5 +1,6 @@
 import Actions
 import CoachPhone
+import Engine
 import Kit
 import Store
 import SwiftUI
@@ -16,7 +17,7 @@ struct BlockView: View {
         switch block.kind {
         case .meal(let id): MealCard(mealID: id)
         case .aim: AimCard()
-        case .planPreview(let weekStart): PlanPreviewCard(weekStart: weekStart)
+        case .planPreview(let weekStart): WeekCard(start: weekStart)
         case .sessionPreview(let ref): SessionPreviewCard(ref: ref)
         case .progress: ProgressCard()
         case .medal(let id, let detail): MedalCard(id: id, detail: detail)
@@ -36,6 +37,7 @@ struct BlockView: View {
             }
         case .confirm(let proposal):
             confirm(proposal)
+        case .link(_, .flow(.planDay(let id)), _) where MealPlanning.isDay(id): PlanDayCard(id: id)
         case .link(let label, let target, let button):
             if button {
                 Pill(label, filled: false, wide: true) { conversation.open(target) }
@@ -108,8 +110,29 @@ struct BlockView: View {
     }
 
     @ViewBuilder private func confirm(_ proposal: Proposal) -> some View {
+        let busy = conversation.confirming.contains(block.id)
+        let run: () -> Void = { Task { await conversation.confirm(block) } }
+        if case .action(let p) = proposal, let week = TalkReply.week(p.action) {
+            WeekCard(start: week.start, proposed: week.sessions, busy: busy, use: run)
+        } else if case .action(let p) = proposal, p.action.tool == PlanSetBlock.id.rawValue,
+            let input = FoodCoach.decode(PlanSetBlock.Input.self, p.action.input)
+        {
+            BlockPlanCard(input: input, busy: busy, use: run)
+        } else {
+            asked(proposal, busy: busy)
+        }
+    }
+
+    private func asked(_ proposal: Proposal, busy: Bool) -> some View {
         CoachCard {
-            Text(proposal.line).type(TypeScale.rowTitle)
+            if case .action(let p) = proposal, let slot = slot(p.action) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    HabitDot(slot: slot)
+                    VStack(alignment: .leading, spacing: Space.xxs) { split(proposal.line) }
+                }
+            } else {
+                split(proposal.line)
+            }
             switch proposal {
             case .settings(let p):
                 AdaptiveRow(spacing: Space.l) {
@@ -117,10 +140,16 @@ struct BlockView: View {
                     QuietButton("Change") { conversation.open(.route(p.key.route)) }
                 }
             case .action(let p):
-                Pill(p.button, filled: true) { Task { await conversation.confirm(block) } }
-                    .disabled(conversation.confirming.contains(block.id))
+                Pill(p.button, filled: true) { Task { await conversation.confirm(block) } }.disabled(busy)
             }
         }
+    }
+
+    /// The colour of the habit a change is to, or whose entry it is to.
+    private func slot(_ action: ProposedAction) -> Int? {
+        let habit = action.input["habitId"]?.string
+            ?? action.input["entryId"]?.string.flatMap { id in journal.entries.first { $0.id == id }?.viceID }
+        return habit.flatMap(journal.habit).map { journal.slot(of: $0.id) }
     }
 
     @ViewBuilder private func receipt(_ words: String, undo: String?, refused: Bool) -> some View {
@@ -194,15 +223,12 @@ struct MoodWheelCard: View {
 /// A reply's card: surface, hairline, the theme's corner.
 struct CoachCard<Content: View>: View {
     @ViewBuilder let content: Content
-    @Environment(\.look) private var look
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
         VStack(alignment: .leading, spacing: Space.m) { content }
             .padding(Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(look.palette.surface.color, in: shape)
-            .overlay(shape.strokeBorder(look.palette.line.color, lineWidth: 1))
+            .card()
             .accessibilityElement(children: .contain)
     }
 }

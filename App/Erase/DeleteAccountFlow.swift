@@ -26,8 +26,8 @@ struct DeleteAccountFlow: View {
     }
 
     var body: some View {
-        Group {
-            switch page {
+        FlowSteps(page) { shown in
+            switch shown {
             case .start:
                 FlowPage(
                     "Delete your account?", leave: FlowAction("Close") { navigator.endFlow() },

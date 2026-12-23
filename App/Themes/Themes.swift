@@ -9,38 +9,29 @@ import SwiftUI
     }
 }
 
-/// The veil both dark themes share: scanlines at `pitch` points and up to `lines` alpha, a vignette clear out to
-/// `vignetteStart` of the half-diagonal and reaching `vignetteAlpha` at the corners, with Terminal's refresh band
-/// when `band` is set. One full-window fragment pass. The defaults draw the veil as it was before it took strengths.
+/// Neon's veil, which never moves: scanlines every 3 points and a vignette clear out to 0.55 of the half-diagonal
+/// (`keep-themes.md` 5.6).
 struct ThemeVeil: View {
-    let t: TimeInterval
-    var pitch: CGFloat = 3
-    var band = false
-    var lines: Double = 0.18
-    var vignetteStart: Double = 0
-    var vignetteAlpha: Double = 0.45
-    @Environment(\.displayScale) private var scale
-
     var body: some View {
-        GeometryReader { geo in
-            // ShaderLibrary is looked up by name: an argument list that differs from Veil.metal's compiles and draws nothing.
-            Rectangle().fill(
-                ShaderLibrary.themeVeil(
-                    .float2(geo.size), .float(scale), .float(t), .float(pitch), .float(band ? 1 : 0), .float(lines),
-                    .float(vignetteStart), .float(vignetteAlpha)))
-        }
+        // ShaderLibrary is looked up by name: an argument list that differs from Veil.metal's compiles and draws nothing.
+        ShaderFill(t: 0) { size, _, _ in ShaderLibrary.themeVeil(size, .float(3), .float(0.07), .float(0.55), .float(0.22)) }
     }
 }
 
-/// A full-window backdrop drawn by one of the theme shaders, each `(size, scale, t)`.
-struct ShaderBackdrop: View {
-    let shader: (Shader.Argument, Shader.Argument, Shader.Argument) -> Shader
+/// A full-window fill by one of the theme shaders, handed the size, the display scale and the time.
+struct ShaderFill: View {
     let t: TimeInterval
+    let shader: (Shader.Argument, Shader.Argument, Shader.Argument) -> Shader
     @Environment(\.displayScale) private var scale
+
+    /// A shader's floats hold 24 bits, so seconds since 2001 would step a minute at a time. Every loop in the shaders
+    /// (1.6 s, 7 s, 1/2.3 s) closes on this many seconds.
+    static let period: TimeInterval = 1400
 
     var body: some View {
         GeometryReader { geo in
-            Rectangle().fill(shader(.float2(geo.size), .float(scale), .float(t)))
+            Rectangle().fill(
+                shader(.float2(geo.size), .float(scale), .float(t.truncatingRemainder(dividingBy: Self.period))))
         }
     }
 }

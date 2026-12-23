@@ -113,8 +113,6 @@ func figuresMatchTheFrozenApp(_ name: String) throws {
             #expect(stats.total == (want["total"] as? NSNumber)?.doubleValue, "\(h): total")
             #expect(stats.average == (want["average"] as? NSNumber)?.doubleValue, "\(h): average")
             #expect(stats.peakIndex == (want["peakIndex"] as? NSNumber)?.intValue, "\(h): peakIndex")
-            #expect(Figures.lastSevenDaysTotal(range, totals) == (want["lastSevenDaysTotal"] as? NSNumber)?.doubleValue,
-                    "\(h): lastSevenDaysTotal")
 
             let hp = figures.hourProfile(range, uses)
             let wantHP = try #require(want["hourProfile"] as? [String: Any])

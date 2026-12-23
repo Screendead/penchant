@@ -380,8 +380,10 @@ enum PreviewJournal {
     /// A loaded journal. Changes made to it go through the same actions and Undo as the real one.
     /// `wrap` stands between the journal and the preview's source: a test's flaky server.
     @MainActor static func model(
-        _ seed: Seed = .threeHabits, wrap: (PreviewSource) -> any JournalSource = { $0 }
+        _ seed: Seed = .threeHabits, running: Bool = false, wrap: (PreviewSource) -> any JournalSource = { $0 }
     ) async -> JournalModel {
+        let opened = running ? Date() : nil
+        let clock: @Sendable () -> Date = { opened.map { now.addingTimeInterval(Date().timeIntervalSince($0)) } ?? now }
         let sealer = try! Sealer(key: Data(repeating: 7, count: 32))
         let store = PreviewStore(
             sealer: sealer, start: now.addingTimeInterval(-Double(seed == .longHistory ? HistorySeed.days : 60) * 86400))
@@ -488,7 +490,8 @@ enum PreviewJournal {
             }
         }
         let model = JournalModel(
-            source: wrap(PreviewSource(uid: uid, store: store, shelves: shelves)), clock: { now }, timeZone: timeZone, locale: locale)
+            source: wrap(PreviewSource(uid: uid, store: store, shelves: shelves)), clock: clock,
+            timeZone: timeZone, locale: locale)
         if seed == .needsDue {
             model.account = AccountFacts(emailVerified: false)
             model.checkInFacts = CheckInFacts(moments: [CheckInMoment(id: checkInPromptID, at: now.addingTimeInterval(-22 * 60))])

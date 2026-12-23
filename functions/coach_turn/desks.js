@@ -1,0 +1,330 @@
+'use strict';
+
+// Talk's three desks, the journal's, food's and training's: the action tools each holds, and the check every proposal
+// passes before it reaches a reply. Each action's schema is the phone's own (contract/actions.schema.json); the plan
+// and its sessions also pass the frozen coachTalk's checks of the same name, against the menu, kit and loads.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const coachTalk = require('../coach_talk.js');
+const catalogue = require('./catalogue.js');
+const { localNow } = require('./log_part.js');
+
+const contract = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'contract', name), 'utf8'));
+const MENU = contract('menu.json');
+const MOODS = contract('moods.json');
+const INTAKE = contract('intake.json');
+
+const FROZEN = new Map(coachTalk.TOOLS6.map((t) => [t.name, t]));
+const FROZEN_CAPS = ['train2', 'train3', 'train4', 'train5', 'train6'];
+// The cap of a phone that applies every action of its catalogue from a talk reply.
+const ACTS_CAP = 'acts1';
+
+const WHEN = 'yyyy-MM-ddTHH:mm on their clock, left out for now';
+
+// [action id, the model's name for it, what it is for]. A frozen name is kept where the frozen checks read it.
+const JOURNAL = [
+  ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
+  ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names.'],
+  ['habit.setLine', 'habit_set_line', 'Set the line they want to stay under: amount for each period (day or week); amount null takes it away.'],
+  ['habit.archive', 'habit_archive', 'Put a habit away: its entries stay.'],
+  ['habit.unarchive', 'habit_unarchive', 'Bring an archived habit back.'],
+  ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`],
+  ['entry.edit', 'entry_edit', 'Correct a logged entry by its id in parts.entries: quantity, at (yyyy-MM-ddTHH:mm on their clock), abv or caffeineMg.'],
+  ['entry.delete', 'entry_delete', 'Delete a logged entry by its id in parts.entries.'],
+  ['entry.setContext', 'entry_context', 'Say what was going on for an entry by its id: note, tags, or urge 1 to 5.'],
+  ['day.note', 'day_note', 'Write the note for a day (replaces what it says: look up notes first and keep what still holds).'],
+  ['day.markClean', 'day_clean', 'Mark a day as one with none of the habits named, or of any when habitIds is left out.'],
+  ['urge.log', 'urge_log', 'Log an urge for a habit they did not act on yet: level 1 to 5.'],
+  ['urge.resolve', 'urge_resolve', 'Say how an urge in parts.urges went.'],
+  ['checkIn.answer', 'check_in_answer', 'Answer the open check-in in parts.checkIns with their urge now, copying its ids and times.'],
+  ['mood.log', 'mood_log', `Log how they feel: family, then word when one fits, strength 1 to 5 when they say; at (${WHEN}).`],
+  ['mood.edit', 'mood_edit', 'Correct a logged mood by its id in parts.mood.'],
+  ['mood.delete', 'mood_delete', 'Delete a logged mood by its id in parts.mood.'],
+  ['marker.add', 'mark_date', 'Mark a date they name ("the day I started the new job"): day, name in a few words of theirs, habitId only when they tie it to one habit.'],
+  ['marker.remove', 'unmark_date', 'Remove a marked date by its id in parts.markers.'],
+  ['callIt.guess', 'call_it', 'Their guess for this week ("about 10 coffees this week"): week is this week\'s Monday, low and high whole numbers, the same for one number.'],
+];
+const WEIGHT = ['weight.log', 'weight_log', `Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape, at (${WHEN}).`];
+const AREAS_SET = ['areas.set', 'set_area', 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.'];
+const ANSWER = ['intake.answer', 'intake_answer', 'Write down what they told you about themselves under the question it answers: exactly one of text, choices, number or yes, as that question takes.'];
+
+const FOOD = [
+  ['meal.log', 'log_meal', 'Log a meal they had: day, time (HH:mm) when they say, text their words, items.'],
+  ['meal.fix', 'fix_meal', 'Correct a logged meal by its id in parts.meals: only what changes; items replaces the whole list.'],
+  ['meal.delete', 'meal_delete', 'Delete a logged meal by its id in parts.meals.'],
+  ['meal.countAs', 'meal_count_as', 'Count a logged meal\'s drink or snack as a habit too, or stop with habitId left out.'],
+  ['food.save', 'save_food', 'Keep a food with its figures so it can be logged by name.'],
+  ['food.edit', 'food_edit', 'Change a saved food, named by its exact name in parts.foods.'],
+  ['food.delete', 'food_delete', 'Delete a saved food, named by its exact name in parts.foods.'],
+  ['mealPlan.editMeal', 'plan_meal', 'Put one dish in one slot of one day of their meal plan: day, slot, and dish: name, servings (how many it feeds), per (one serving\'s kcal, proteinG, carbG, fatG, fibreG), minutes to cook, 1 to 15 ingredients for the whole dish (unit g, ml, item, tsp or tbsp) and 3 to 6 short steps. mealID (parts.kitchen.plans) only to replace a planned meal.'],
+  ['mealPlan.had', 'meal_had', 'Mark a planned meal eaten: planID and mealID from parts.kitchen.plans.'],
+  ['mealPlan.setCook', 'set_cook', 'Set who cooks a planned meal in a household: planID and mealID from parts.kitchen.plans, cooks the member ids in parts.household.'],
+  ['kitchen.add', 'kitchen_add', 'Add food they have: each item\'s name, place, amount with unit, opened and useBy when they say.'],
+  ['kitchen.set', 'kitchen_set', 'Replace everything in one place when they list all of it.'],
+  ['kitchen.edit', 'kitchen_edit', 'Change one kitchen item by its id; null clears amount, unit or useBy.'],
+  ['kitchen.use', 'kitchen_use', 'Take an amount, in the item\'s own unit, out of kitchen items by id.'],
+  ['kitchen.remove', 'kitchen_remove', 'Remove kitchen items by id when they are gone.'],
+  ['shopping.add', 'shopping_add', 'Put one thing on the shopping list; amount and unit together or neither.'],
+  ['shopping.remove', 'shopping_remove', 'Take a line added by hand off the shopping list by its id in parts.shopping.'],
+  ['shopping.tick', 'shopping_tick', 'Tick a shopping line as bought: line is its id in parts.shopping.'],
+  ['shopping.untick', 'shopping_untick', 'Untick a shopping line: line is its id in parts.shopping.'],
+  ['dinner.setTime', 'dinner_time', 'Set when dinner is on the table, in minutes after midnight.'],
+  ['child.draft', 'child_draft', 'Add a child, or change a child\'s everyday details by childId from parts.household. Never allergies, diet rules or a milk ladder step.'],
+  WEIGHT, AREAS_SET, ANSWER,
+];
+
+const TRAINING = [
+  ['plan.setWeek', 'set_week', null],
+  ['plan.setBlock', 'set_block', null],
+  ['plan.recordRetest', 'record_retest', null],
+  ['session.move', 'move_session', null],
+  ['session.skip', 'skip_session', null],
+  ['session.swapExercise', 'swap_exercise', null],
+  ['session.adjustDose', 'adjust_dose', null],
+  ['session.doToday', 'do_today', 'Bring a session of the coming days to today.'],
+  ['session.add', 'add_session', 'Add one session on a day beside the plan: activity is a cardio move or a strength exercise from the menu; minutes for cardio.'],
+  ['session.logWithoutPlayer', 'log_session', 'Log a workout they did without the app: kind, start (yyyy-MM-ddTHH:mm on their clock), minutes, and distanceM and effort (6 to 20) when they say.'],
+  ['session.fixSet', 'fix_set', 'Correct one logged set: logId from parts.logs, step and set from 0.'],
+  ['session.deleteLog', 'delete_log', 'Delete a logged session by its id in parts.logs.'],
+  ['session.feedback', 'session_feedback', 'Keep how a logged session went, by its id in parts.logs: felt, effort 6 to 20, enjoy 1 to 5, note.'],
+  ['training.setProfile', 'set_training', 'Set training up, or change it: weekdays (1 Monday to 7), trainAtMinute after midnight, equipment (replaces the list), cardio, and birthYear, which setting it up needs.'],
+  ['training.setLoads', 'set_loads', 'The weights they own, in kg: dumbbells, kettlebells, and pairs true when they have two of each dumbbell.'],
+  ['training.setStartWeek', 'set_start_week', 'Start the table programme afresh at one of its weeks, when they ask for the programme rather than your own weeks.'],
+  ['coach.setRunsPlan', 'run_my_plan', 'Turn on or off "Let the coach run my plan": on, you write each new week yourself and it applies at once.'],
+  WEIGHT, ANSWER,
+];
+
+// Not the conversation's: an undo needs the token its receipt holds, and a follow-up's answer is its own card's.
+const NOT_TALKED = ['undo', 'note.followUp'];
+
+// The one action no catalogue lists: the phone's session applies it (App/CoachTraining/BreachTurn.swift).
+const DECIDE = { id: 'session.decide', name: 'decide', frozen: 'decide', tool: strip(FROZEN.get('decide')) };
+
+function strip({ name, description, input_schema }) {
+  return { name, description, input_schema };
+}
+
+const EXTRA = {
+  'mood.log': (s) => withMoods(s),
+  'mood.edit': (s) => withMoods(s),
+  'session.add': (s) => withEnum(s, 'activity', MENU.map((m) => m.id)),
+  'intake.answer': (s) => withEnum(s, 'id', INTAKE.map((q) => q.id)),
+};
+const withEnum = (s, key, values) => ({ ...s, properties: { ...s.properties, [key]: { type: 'string', enum: values } } });
+const withMoods = (s) => {
+  const out = withEnum(s, 'family', MOODS.map((f) => f.id));
+  return withEnum(out, 'word', MOODS.flatMap((f) => f.words));
+};
+
+function resolve([id, name, words]) {
+  const entry = catalogue.entry(id);
+  if (entry == null) throw new Error(`${id} is not in the catalogue`);
+  const frozen = words == null ? name : null;
+  const schema = catalogue.modelSchema(entry.input);
+  return {
+    id,
+    name,
+    frozen,
+    input: entry.input,
+    tool: {
+      name,
+      description: `${words ?? FROZEN.get(frozen).description}${entry.policy === 'confirm' ? ' They confirm it on a card.' : ''}`,
+      input_schema: EXTRA[id] ? EXTRA[id](schema) : schema,
+    },
+  };
+}
+
+const DESKS = {
+  general: [...JOURNAL, WEIGHT, AREAS_SET].map(resolve),
+  food: FOOD.map(resolve),
+  train: TRAINING.map(resolve),
+};
+const BREACH_ACTIONS = [DECIDE, ...DESKS.train.filter((t) => ['swap_exercise', 'adjust_dose'].includes(t.name))];
+
+// ------------------------------------------------------------- the checks
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const realDay = (s) => {
+  if (typeof s !== 'string' || !DAY.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : d;
+};
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const mondayOf = (day) => addDays(day, -((realDay(day).getUTCDay() + 6) % 7));
+
+// Planning reaches from today to the end of the week after next.
+const PLAN_AHEAD_DAYS = 13;
+function planDayRefusal(day, today) {
+  if (realDay(day) == null) return 'day: not a real date';
+  if (day < today || day > addDays(today, PLAN_AHEAD_DAYS)) return 'day: plan from today to two weeks ahead';
+  return null;
+}
+
+// Fields that name a record by an id: the phone must have sent it, in this turn's parts or a look_up's result.
+const ID_FIELDS = {
+  habitId: 'unknown_habit', habitIds: 'unknown_habit', entryId: 'gone', mealId: 'gone', moodId: 'gone', urgeId: 'gone',
+  markerId: 'gone', promptId: 'gone', planID: 'gone', mealID: 'gone', itemId: 'no_item', itemIds: 'no_item', logId: 'gone',
+  logID: 'gone', session: 'no_session', food: 'gone', line: 'gone', childId: 'gone',
+};
+function idRefusal(input, sent) {
+  for (const [key, why] of Object.entries(ID_FIELDS)) {
+    const v = input[key];
+    if (v == null) continue;
+    for (const id of Array.isArray(v) ? v : [v]) if (typeof id === 'string' && !sent.has(id)) return why;
+  }
+  if (Array.isArray(input.items)) for (const i of input.items) if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+  return null;
+}
+
+// Every string value the phone sent, so an id is known by being one.
+function stringsIn(value, out = new Set()) {
+  if (typeof value === 'string') out.add(value);
+  else if (Array.isArray(value)) for (const v of value) stringsIn(v, out);
+  else if (value != null && typeof value === 'object') for (const v of Object.values(value)) stringsIn(v, out);
+  return out;
+}
+
+// What the checks read: the parts sent and looked up, and what this turn already proposed (a new kit counts for the
+// week after it).
+function checkView(parts, card, actions) {
+  const now = localNow(card.now, card.timeZone);
+  const plan = parts.plan ?? {};
+  const kit = new Set(actions.filter((a) => a.tool === 'training.setProfile' && a.input.equipment).map((a) => a.input.equipment).at(-1) ??
+    plan.kit ?? parts.trainingNow?.equipment ?? []);
+  const loads = { ...(plan.loads ?? {}) };
+  for (const { input } of actions.filter((a) => a.tool === 'training.setLoads')) {
+    if (input.dumbbells) Object.assign(loads, { db: input.dumbbells, db2: input.pairs ? input.dumbbells : [] });
+    if (input.kettlebells) loads.kb = input.kettlebells;
+  }
+  const specs = new Map();
+  for (const d of plan.days ?? []) for (const s of d?.sessions ?? []) if (s?.spec && typeof s.ref === 'string') specs.set(s.ref, s.spec);
+  let live = plan.live ?? null;
+  if (parts.breach != null) live = { ...(live ?? {}), breach: parts.breach };
+  const at = { date: now.day, time: now.time };
+  return {
+    now: at,
+    zone: card.timeZone,
+    habits: (card.habits ?? []).map((h) => h.name.trim().toLowerCase()),
+    sent: stringsIn(parts),
+    setUp: parts.trainingNow?.setUp !== false || actions.some((a) => a.tool === 'training.setProfile'),
+    menu: new Map(MENU.filter((m) => m.needs.every((n) => kit.has(n))).map((m) => [m.id, { ...m, perSide: m.perSide === true }])),
+    context: { caps: FROZEN_CAPS, habits: (card.habits ?? []).map((h) => h.name), intake: parts.intake, loads, specs, live, now: at },
+  };
+}
+
+// "2026-12-22T21:10" on the person's clock as the phone's schema wants a moment: with seconds and the zone's offset.
+const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+function zoned(text, timeZone) {
+  if (typeof text !== 'string' || !LOCAL.test(text)) return text;
+  const asUtc = Date.parse(`${text.slice(0, 16)}:00Z`);
+  if (Number.isNaN(asUtc)) return text;
+  const offsetAt = (ms) => {
+    const l = localNow(ms, timeZone);
+    return Date.parse(`${l.day}T${l.time}:00Z`) - Math.floor(ms / 60000) * 60000;
+  };
+  const offset = offsetAt(asUtc - offsetAt(asUtc)) / 60000;
+  const two = (n) => String(n).padStart(2, '0');
+  const size = Math.abs(offset);
+  return `${text.slice(0, 16)}:00${offset < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
+}
+const MOMENTS = ['at', 'start'];
+const TIMED = new Set(['entry.log', 'entry.edit', 'urge.log', 'mood.log', 'weight.log', 'session.logWithoutPlayer']);
+function readInput(tool, input, view) {
+  if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
+  return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
+}
+
+// Why [input] cannot be proposed, with how to mend it, or null.
+function refusal(tool, input, view) {
+  const why = refusalCode(tool, input, view);
+  return why == null ? null : HINTS[why] ? `${why}: ${HINTS[why]}` : why;
+}
+
+function refusalCode(tool, input, view) {
+  if (input == null || typeof input !== 'object' || Array.isArray(input)) return 'shape';
+  if (tool.input) {
+    const why = catalogue.check(tool.input, input);
+    if (why != null) return why;
+  }
+  const { id } = tool;
+  const today = view.now.date;
+  if (id !== 'session.decide') {
+    const unknown = idRefusal(input, view.sent);
+    if (unknown) return unknown;
+  }
+  if (tool.frozen) {
+    if (!view.setUp && id !== 'session.decide') return 'no_plan';
+    const refs = view.context.specs;
+    if (typeof input.session === 'string' && !refs.has(input.session) && view.context.live?.ref !== input.session) return 'no_session';
+    return coachTalk.checkTurnAction({ ...input, type: tool.frozen }, view.menu, view.now, view.context);
+  }
+  switch (id) {
+    case 'habit.create':
+      return view.habits.includes(input.name.trim().toLowerCase()) ? 'same_name' : null;
+    case 'habit.edit':
+      return Object.keys(input).length < 2 ? 'shape' : null;
+    case 'marker.add':
+      return realDay(input.day) == null || input.name.trim() === '' ? 'shape' : null;
+    case 'callIt.guess':
+      if (realDay(input.week) == null || mondayOf(input.week) !== input.week) return 'week_start';
+      if (input.week !== mondayOf(today)) return 'closed';
+      return input.low > input.high ? 'range' : null;
+    case 'day.markClean':
+    case 'day.note':
+    case 'meal.log':
+      return realDay(input.day) == null ? 'day' : input.day > today ? 'future' : null;
+    case 'mealPlan.editMeal':
+      return planDayRefusal(input.day, today);
+    case 'session.add':
+      return view.menu.has(input.activity) ? null : 'off_menu';
+    case 'training.setLoads':
+    case 'training.setStartWeek':
+      return view.setUp ? null : 'no_plan';
+    case 'training.setProfile':
+      return view.setUp || input.birthYear != null ? null : 'birth_year';
+    case 'intake.answer': {
+      const q = INTAKE.find((x) => x.id === input.id);
+      const given = ['text', 'choices', 'number', 'yes', 'skipped'].filter((k) => input[k] !== undefined);
+      const wants = { text: 'text', choice: 'choices', multi: 'choices', number: 'number', scale: 'number', yesNo: 'yes' }[q?.kind];
+      if (q == null || given.length !== 1 || (given[0] !== wants && given[0] !== 'skipped')) return 'answer';
+      if (wants === 'choices' && input.choices && !input.choices.every((c) => q.choices.includes(c))) return `answer: choices are ${q.choices.join(' | ')}`;
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+const HINTS = {
+  shape: 'a field is missing, unknown or of the wrong type',
+  unknown_habit: 'use a habit\'s id as parts.habits gives it',
+  gone: 'use an id or name the phone sent; look_up the part that lists it',
+  no_item: 'use an id parts.kitchen lists',
+  no_session: 'use a session\'s ref as parts.plan gives it',
+  same_name: 'they already have a habit of that name',
+  future: 'that day is still to come',
+  off_menu: 'use an exercise id from the menu whose kit they have',
+  week_start: 'weekStart must be one of parts.plan.weekStarts, and call_it is for this week\'s Monday',
+  phases: 'the phases\' weeks must add up to the block\'s weeks',
+  past: 'that day has passed',
+  too_far: 'at most 13 days ahead',
+  per_day: 'at most two sessions a day',
+  minutes: 'a session lasts 5 to 240 minutes, each strength set counting 40 s (doubled per side) plus its rest',
+  load: 'kg goes only on a strength exercise with a load tag, and must be one of parts.plan.loads for that tag',
+  moves: '2 to 8 mobility or cardio moves of 10 to 600 s each, on a timed step, adding up to its seconds',
+  bounds: 'bounds holds hr (whole % of HRmax, 40 to 110), kg (0 to 500) or reps (whole, 0 to 100), kg and reps on strength steps only, each {low, high} with at least one end',
+  dose: 'a strength step has sets and reps and no seconds; any other has seconds and no sets',
+  kind: 'swap within one kind of exercise; a session with a strength exercise is kind strength',
+  zone: 'rir or rpe on strength, hr or rpe on cardio, rpe on mobility',
+  rest_sec: 'rest needs restSec, 15 to 600',
+  stop_verdict: 'past hrStop the verdict is rest, ease, skip, cooldown or end',
+  breach_turn: 'only decide, and adjust_dose or swap_exercise on the session under way',
+  no_plan: 'training is not set up: set_training first',
+  birth_year: 'setting training up needs the year they were born: ask for it',
+  answer: 'give the one field that question takes: text, choices, number or yes',
+};
+
+module.exports = {
+  ACTS_CAP, BREACH_ACTIONS, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
+};

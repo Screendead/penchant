@@ -82,6 +82,22 @@ private let book = FigureBook(
     #expect(TrendsFigures.make(weekly, book: book).figure == Comparison.number(54.0 / 28))
 }
 
+/// 101 days is fourteen weeks and three days: the first three once fell off a chart drawn a bar a week.
+@Test func theWholeJournalCountsItsFirstPartWeek() {
+    let first = today.adding(days: -100)
+    let habit = FigureHabit(info: HabitInfo(id: "tea", createdAt: at(first, 9), archived: false), name: "Tea", category: "caffeine", unitLabel: "cups", unitSingular: "cup")
+    let whole = FigureBook(
+        days: JournalDays(dayModel: model, habits: [habit.info], uses: (0...100).map {
+            HabitUse(habitID: "tea", at: at(first.adding(days: $0), 18), measure: 1)
+        }, counting: .evening), habits: [habit], today: today)
+    var all = TrendsSelection(habit: "tea")
+    all.range = .all
+    let chart = ChartFigures(all.spec, book: whole)
+    #expect(chart.stepDays == 7 && chart.starts.count == 15 && chart.figure == "101 cups")
+    #expect(chart.label.contains("since 11 Sep"))
+    #expect(TrendsFigures.make(all, book: whole).figure == "1")
+}
+
 @Test func spendIsMoneyAndUnitsSayWhatAUnitIs() {
     let spend = TrendsFigures.make(TrendsSelection(subject: .init(.habit, id: "wine", measure: .spend)), book: book)
     #expect(spend.figure == "£11.60" && spend.basis == "a day" && spend.usual == "Usually £12.00.")

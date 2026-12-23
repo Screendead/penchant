@@ -99,6 +99,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             self.coach = coach
             conversation.coach = coach
             MoodVocabulary.shared.install(on: journal)
+            sessionHost.attach(journal, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier)
         }
     }
 
@@ -245,6 +246,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     func finishFirstRun(areas: Set<TrackArea>) {
         guard let person else { return }
         defaults.set(areas.map(\.rawValue).sorted(), forKey: Self.areasKey(person.uid))
+        journal?.picked = areas
         finishFirstRun()
     }
 
@@ -275,7 +277,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             await Self.settled(model, feed)
             guard let self, self.journal === model, self.phase == .ready, self.navigator.flow == nil,
                 self.navigator.path.isEmpty, self.navigator.place == .today, self.navigator.coach == nil,
-                model.opensInWalkThrough
+                model.opensInWalkThrough, !model.answerable(model.walkThrough, feed).isEmpty
             else { return }
             self.navigator.start(.needs)
         }
@@ -319,21 +321,9 @@ enum TrackArea: String, CaseIterable, Sendable {
             return
         }
         keyTask?.cancel()
-        surfaces?.stop()
-        surfaces = nil
-        midnights?.cancel()
-        midnights = nil
-        journal?.close()
-        journal = nil
-        settings = nil
-        conversation = nil
-        coach = nil
-        accountFeed = nil
-        patterns = PatternsModel(calendar: LiveCalendar())
-        source = nil
+        closeJournal()
         record = nil
         person = next
-        navigator.home()
         guard let next else {
             // Sign-out and deletion both forget the event log.
             let diagnostics = services.diagnostics
@@ -355,6 +345,24 @@ enum TrackArea: String, CaseIterable, Sendable {
         watchKey(uid: next.uid, confirmed: false)
     }
 
+    /// Lets go of the open journal and everything reading or writing it.
+    private func closeJournal() {
+        surfaces?.stop()
+        surfaces = nil
+        midnights?.cancel()
+        midnights = nil
+        journal?.close()
+        journal = nil
+        settings = nil
+        conversation?.stop()
+        conversation = nil
+        coach = nil
+        accountFeed = nil
+        patterns = PatternsModel(calendar: LiveCalendar())
+        source = nil
+        navigator.home()
+    }
+
     private func watchKey(uid: String, confirmed: Bool) {
         keyTask?.cancel()
         keyTask = Task { [weak self, backend] in
@@ -369,6 +377,9 @@ enum TrackArea: String, CaseIterable, Sendable {
         switch state {
         case .ready(let key): open(uid: uid, key: key)
         case .needsRecovery(let record, let otherKeyHere):
+            // The journal opened on the key that was here; the server names another. Nothing more may be sealed under
+            // the wrong one.
+            if journal != nil { closeJournal() }
             self.record = record
             phase = .needsRecoveryKey(otherKeyHere: otherKeyHere)
         case .secondAccount: phase = .secondAccount
@@ -407,12 +418,16 @@ enum TrackArea: String, CaseIterable, Sendable {
         KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
         TypedDinnerFiller.attach(model, coach)
+        PlanTurn.attach(conversation, coach)
+        coach.session = SessionCoach(context: conversation.context, coach: coach)
+        sessionHost.coach = coach.session
         return conversation
     }
 
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
+        model.picked = trackedAreas
         model.notifier = services.notifier
         services.diagnostics.attach(model.deviceFile(.diagEvents))
         MoodVocabulary.shared.install(on: model)
@@ -425,7 +440,10 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.settings = settings
         let conversation = talk(model, source, settings, uid: uid)
         ScreenTimeSealing.attach(model, services.screenTime)
-        sessionHost.attach(model, workouts: services.workouts, watch: services.watchWorkouts)
+        let link = services.watch
+        sessionHost.attach(
+            model, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier,
+            watchPresent: { await link.status().present })
         services.crash.setEnabled(settings.isOn(.crashReports))
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed

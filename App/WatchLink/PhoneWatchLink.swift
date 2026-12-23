@@ -10,29 +10,21 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
 
     private let requestStream: AsyncStream<ActionRequest>
     private let requestSink: AsyncStream<ActionRequest>.Continuation
-    private let answerStream: AsyncStream<WatchCheckInAnswer>
-    private let answerSink: AsyncStream<WatchCheckInAnswer>.Continuation
+    private let answerStream: AsyncStream<WatchCheckInDelivery>
+    private let answerSink: AsyncStream<WatchCheckInDelivery>.Continuation
 
     /// The last context and extras the app wanted on the Watch; sent again whenever the session can take it, since
     /// `SurfaceFeed` pushes only on change.
     private var wanted: (context: WatchContext, extras: WatchExtras)?
-    /// Messages that arrived before the app said who is signed in (a background launch).
-    private var held: [WatchMessage] = []
-    /// Watch log ids already handed on, newest last. An undo is honoured only for one of these: a delete for an
-    /// entry that never arrived would be refused and shown as a failure.
-    private var taken: [String]
+    private let intake = WatchIntake()
     private var activationWaiters: [CheckedContinuation<Void, Never>] = []
-
-    private static let takenKey = "watch.taken"
-    private static let takenLimit = 200
 
     /// One per process: each instance becomes WCSession's delegate.
     static let shared = PhoneWatchLink()
 
     override private init() {
         (requestStream, requestSink) = AsyncStream.makeStream(of: ActionRequest.self)
-        (answerStream, answerSink) = AsyncStream.makeStream(of: WatchCheckInAnswer.self)
-        taken = UserDefaults.standard.stringArray(forKey: Self.takenKey) ?? []
+        (answerStream, answerSink) = AsyncStream.makeStream(of: WatchCheckInDelivery.self)
         super.init()
         // Queued transfers arrive right after activation, so activate before anyone asks for a stream.
         session?.delegate = self
@@ -50,17 +42,24 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
     }
 
     func push(_ context: WatchContext, extras: WatchExtras) async {
-        let release: [WatchMessage] = lock.withLock {
-            wanted = (context, extras)
-            defer { held.removeAll() }
-            return held
-        }
+        lock.withLock { wanted = (context, extras) }
         send()
-        for message in release { accept(message) }
+        hand(intake.signedIn(as: context.uid))
     }
 
     func requests() -> AsyncStream<ActionRequest> { requestStream }
-    func checkInAnswers() -> AsyncStream<WatchCheckInAnswer> { answerStream }
+    func finished(_ request: ActionRequest) {
+        intake.finished(request)
+        Task { @MainActor in WatchWake.end() }
+    }
+    func checkInAnswers() -> AsyncStream<WatchCheckInDelivery> { answerStream }
+
+    private func hand(_ requests: [ActionRequest]) {
+        for request in requests {
+            Task { @MainActor in WatchWake.begin() }
+            requestSink.yield(request)
+        }
+    }
 
     /// The application context: `context` under its version 1 key, the extras under keys an older Watch ignores, and
     /// today's sessions under `train` only while signed in and for the context's day.
@@ -120,37 +119,6 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
         }
         for waiter in waiters { waiter.resume() }
     }
-
-    private func accept(_ message: WatchMessage) {
-        let request: ActionRequest? = lock.withLock {
-            guard let wanted else {
-                held.append(message)
-                return nil
-            }
-            guard let request = Self.request(message, uid: wanted.context.uid) else { return nil }
-            switch message.op {
-            case .log:
-                guard !taken.contains(message.id) else { return nil }
-                taken = Array((taken + [message.id]).suffix(Self.takenLimit))
-            case .undo:
-                guard let index = taken.firstIndex(of: message.id) else { return nil }
-                taken.remove(at: index)
-            }
-            UserDefaults.standard.set(taken, forKey: Self.takenKey)
-            return request
-        }
-        if let request { requestSink.yield(request) }
-    }
-
-    private func accept(_ answer: WatchCheckInAnswer) -> Bool {
-        let ok = lock.withLock {
-            guard let wanted, wanted.extras.caps.contains(WatchExtras.checkInCap), let uid = wanted.context.uid
-            else { return false }
-            return uid == answer.uid
-        }
-        if ok { answerSink.yield(answer) }
-        return ok
-    }
 }
 
 extension PhoneWatchLink: WCSessionDelegate {
@@ -175,7 +143,14 @@ extension PhoneWatchLink: WCSessionDelegate {
             return
         }
         guard let message = WatchMessage(dictionary: userInfo) else { return }
-        accept(message)
+        hand(intake.receive(message))
+        // Before the app has said who is signed in, the wake must last until it has.
+        Task { @MainActor [intake] in
+            guard !intake.isEmpty else { return }
+            WatchWake.begin()
+            try? await Task.sleep(for: .seconds(20))
+            WatchWake.end()
+        }
     }
 
     /// The workout's second road, sent with no reply: marks, the Watch's state with no mirror, a failed start.
@@ -194,6 +169,12 @@ extension PhoneWatchLink: WCSessionDelegate {
             replyHandler(["ok": false])
             return
         }
-        replyHandler(["ok": accept(answer)])
+        nonisolated(unsafe) let reply = replyHandler
+        Task { @MainActor in WatchWake.begin() }
+        answerSink.yield(
+            WatchCheckInDelivery(answer: answer) { saved in
+                reply(["ok": saved])
+                Task { @MainActor in WatchWake.end() }
+            })
     }
 }

@@ -1,4 +1,5 @@
 import CoachPhone
+import Engine
 import Foundation
 import Store
 
@@ -70,43 +71,67 @@ struct BreachDecision: Sendable, Equatable {
     static let maxWhy = 240
 }
 
-/// The breach turn (`coach-brain.md` 5.2): no message, talk's train variant on the server, one `session.decide`.
-/// It never holds the session up: past `limit` the device's own default stands and the person is told the coach
-/// was not asked.
-@MainActor enum BreachTurn {
+/// The coach during a session: whether it can be asked, and its answer to a broken bound (one `session.decide`, with any
+/// change to what is ahead). It never holds the session past `limit`: the device's own default then stands.
+@MainActor final class SessionCoach: SessionCoaching {
     static let limit: Duration = .seconds(25)
-
-    /// The server's `breach` trigger. Nil until `CoachPhone.Trigger` carries it, and then no breach is sent.
-    static var trigger: Trigger? { Trigger(rawValue: "breach") }
-
-    /// The live heart rate and a heart-rate breach go only under the Health tick, so a breach turn needs it whatever
-    /// the kind: the server refuses a breach turn without `parts.breach`.
+    /// The live heart rate goes only under the Health tick, and the server refuses a breach turn without it.
     static let needs: Set<CoachArea> = [.training, .health]
 
-    static func decide(_ ask: BreachAsk, context: PhoneTierContext, coach: CoachCenter) async -> BreachDecision? {
-        let journal = context.journal
-        guard let trigger, await coach.gate(needs: needs) == .open, let consent = coach.consent.record else { return nil }
-        var parts: [String: AttachedPart] = [
-            "breach": AttachedPart(.health, ask.wire, count: "this set's reading")
-        ]
-        let live = TrainingParts.live(ref: ask.ref, step: ask.step, spec: ask.spec)
-        parts["plan"] = TrainingParts.plan(journal, live: live) ?? AttachedPart(
-            .training, .object(["live": live]), count: "this session")
-        let card = coach.card(hint: nil, thread: [], context: context)
-        let input = TurnInput(ability: .talk, trigger: trigger, text: nil, card: card, parts: parts)
-        let tools = HandlerTools { call, areas, _ in
-            await TrainingCoach().tool(call, areas: areas, context: context)
-        }
+    private let context: PhoneTierContext
+    private weak var coach: CoachCenter?
 
+    init(context: PhoneTierContext, coach: CoachCenter) {
+        self.context = context
+        self.coach = coach
+    }
+
+    func reachable() -> AsyncStream<Bool> {
+        AsyncStream { sink in
+            let task = Task { [weak coach] in
+                guard let changes = coach?.reach.changes() else { return sink.finish() }
+                for await _ in changes {
+                    guard let gate = await coach?.gate(needs: Self.needs) else { break }
+                    sink.yield(gate == .open)
+                }
+                sink.finish()
+            }
+            sink.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func answer(_ ask: BreachAsk) async -> (decision: BreachDecision, plan: SessionPlan?)? {
+        guard let decision = await decide(ask) else { return nil }
+        guard !decision.changes.isEmpty else { return (decision, nil) }
+        let journal = context.journal
+        var landed = false
+        for change in decision.changes {
+            let blocks = await TalkReply.run(change, journal: journal, confirmed: true)
+            if blocks.contains(where: { if case .receipt(_, _, false) = $0.kind { true } else { false } }) { landed = true }
+        }
+        let plan = landed ? journal.scheduled(count: 14).first { $0.ref == ask.ref }?.plan : nil
+        return (decision, plan)
+    }
+
+    private func decide(_ ask: BreachAsk) async -> BreachDecision? {
+        let journal = context.journal
+        guard let coach, await coach.gate(needs: Self.needs) == .open, let consent = coach.consent.record else { return nil }
+        let live = TrainingParts.live(ref: ask.ref, step: ask.step, spec: ask.spec)
+        let parts: [String: AttachedPart] = [
+            "breach": AttachedPart(.health, ask.wire, count: "this set's reading"),
+            "plan": TrainingParts.plan(journal, live: live)
+                ?? AttachedPart(.training, .object(["live": live]), count: "this session"),
+        ]
+        let card = coach.card(hint: nil, thread: [], context: context)
+        let input = TurnInput(ability: .talk, trigger: .breach, text: nil, card: card, parts: parts)
+        let client = coach.client
         let outcome = await withTaskGroup(of: TurnOutcome?.self) { group in
             group.addTask {
-                for await update in coach.client.run(input, consent: consent, tools: tools) {
-                    if case .finished(let done) = update { return done }
-                }
+                for await update in client.run(input, consent: consent) { if case .finished(let done) = update { return done } }
                 return nil
             }
             group.addTask {
-                try? await Task.sleep(for: limit)
+                try? await Task.sleep(for: Self.limit)
                 return nil
             }
             let first = await group.next() ?? nil
@@ -115,7 +140,6 @@ struct BreachDecision: Sendable, Equatable {
         }
         guard let outcome else { return nil }
         coach.recordRead(outcome.read, at: journal.clock())
-        guard outcome.reason == .ok else { return nil }
-        return BreachDecision.read(outcome.reply, ask: ask)
+        return outcome.reason == .ok ? BreachDecision.read(outcome.reply, ask: ask) : nil
     }
 }

@@ -28,7 +28,7 @@ enum TerminalRenders {
         let borrowed =
             again(CoachRenders.cases, ["coach-saved", "coach-blocks-a"]) + again(LogRenders.cases, ["log", "log-habit-wine"])
             + again(NeedsRenders.cases, ["needs"]) + again(CheckInRenders.cases, ["check-in"])
-            + again(SettingsRenders.cases, ["settings", "settings-appearance"])
+            + again(SettingsRenders.cases, ["settings", "settings-appearance"]) + again(WordsRenders.cases, ["words-claude-review"])
         return screens + borrowed + watch + widgets
     }
 

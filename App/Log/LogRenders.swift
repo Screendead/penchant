@@ -5,6 +5,24 @@ enum LogRenders {
     @MainActor static var cases: [RenderCase] {
         [
             RenderCase("log") { journal in LogChooser(day: journal.day) },
+            RenderCase("log-neon", theme: .neon) { journal in LogChooser(day: journal.day) },
+            RenderCase("log-terminal", theme: .terminal) { journal in LogChooser(day: journal.day) },
+            RenderCase("log-nine", prepare: { await TodayRenders.keep(9, $0) }) { journal in LogChooser(day: journal.day) },
+            RenderCase("log-habit-wine-neon", theme: .neon) { journal in
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day)
+            },
+            RenderCase("log-habit-wine-terminal", theme: .terminal) { journal in
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day)
+            },
+            RenderCase("log-habit-time-neon", theme: .neon) { journal in
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, start: .time)
+            },
+            RenderCase("log-habit-time-terminal", theme: .terminal) { journal in
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, start: .time)
+            },
+            RenderCase("log-habit-day") { journal in
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, start: .day)
+            },
             // Food in the bar: A meal on the first page.
             RenderCase("log-food", seed: .switchBuild) { journal in LogChooser(day: journal.day) },
             RenderCase("log-more", prepare: { journal in
@@ -23,7 +41,7 @@ enum LogRenders {
                 journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day)
             },
             RenderCase("log-what-was-going-on", prepare: alcoholWine) { journal in
-                WhatWasGoingOn(entryID: lastWine(journal), back: {}, done: {})
+                WhatWasGoingOn(entryID: lastWine(journal), done: {})
             },
             RenderCase("log-what-was-going-on-typed", prepare: alcoholWine) { journal in
                 WhatWasGoingOn(entryID: lastWine(journal), typing: true, done: {})

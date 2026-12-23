@@ -253,6 +253,8 @@ public struct LiveMessage: Codable, Equatable, Sendable {
     public var c: String?
     public var title: String?
     public var kind: String?
+    /// The person's cardio activity, which decides how Health files the workout.
+    public var activity: String?
     public var ceiling: Int32?
     public var max: Int32?
     public var cue: TrainCue?
@@ -282,12 +284,15 @@ public struct LiveMessage: Codable, Equatable, Sendable {
         self = message
     }
 
-    /// A start from the iPhone: the session, its stop ceiling and the maximum the zones colour by.
-    public static func begin(id: String, title: String, kind: String, ceiling: Int32?, max: Int32?) -> LiveMessage {
+    /// A start from the iPhone: the session, its stop ceiling in bpm and the maximum the zones colour by.
+    public static func begin(
+        id: String, title: String, kind: String, activity: String? = nil, ceiling: Int32?, max: Int32?
+    ) -> LiveMessage {
         var m = LiveMessage(.begin)
         m.id = id
         m.title = WireText.title(title)
         m.kind = kind
+        m.activity = activity
         m.ceiling = ceiling
         m.max = max
         return m

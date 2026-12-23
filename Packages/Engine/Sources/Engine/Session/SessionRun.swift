@@ -6,11 +6,20 @@ import Wire
 public enum SessionOp: Equatable, Sendable {
     case pause, resume, next, previous, addRest, end
     case setDone(SetLog)
+    /// The coach's answer to a breach; ignored once nobody is waiting for it.
     case decide(BreachVerdict, restSeconds: Int?)
+    /// The person's own answer, at any point of a breach. It stands, over the stop ceiling too.
+    case answer(BreachVerdict)
     /// A heart-rate reading; `apply`'s time is when it was taken.
     case heart(bpm: Int)
     /// The Watch's own stop check fired at `bpm`; `apply`'s time is when it fired.
     case watchStop(bpm: Int)
+    /// The Watch's own average and peak, as its workout ended.
+    case heartEnded(avg: Int?, peak: Int?)
+    /// Whether a coach will answer a breach from now on. One being asked about when it stops is the device's to answer.
+    case coach(reachable: Bool)
+    /// The coach changed what is ahead in this session.
+    case revise(SessionPlan)
 }
 
 public enum PlayerPhase: String, Sendable { case leadIn, running, waiting, over, finished }
@@ -34,7 +43,7 @@ public struct SessionRun: Equatable, Sendable {
 
     public let id: String
     public let ref: SessionRef?
-    public let plan: SessionPlan
+    public private(set) var plan: SessionPlan
     public let startedAt: Date
     public private(set) var steps: [PlayerStep]
     public private(set) var step = 0
@@ -54,11 +63,15 @@ public struct SessionRun: Equatable, Sendable {
     public private(set) var breaches: [BreachRecord] = []
     public private(set) var watch: BoundsWatch
     public private(set) var breach: HeldBreach?
-    let hrMax: Int?
-    let pregnant: Bool
-    let hrMeds: Bool
-    /// False where the coach cannot be reached: a breach is answered by the device at once.
-    public var coachReachable = true
+    public let hrMax: Int?
+    public let pregnant: Bool
+    public let hrMeds: Bool
+    /// Last time's sets by exercise, which a set starts from.
+    public let lastDone: [String: LastDone]
+    public let inPounds: Bool
+    /// True only while a coach will answer: a breach holds the session for one, and with none the device answers at once.
+    public var coachReachable = false
+    public private(set) var heart = HeartTally()
     var asked = 0
     var highs = 0
     var stops = 0
@@ -66,7 +79,7 @@ public struct SessionRun: Equatable, Sendable {
 
     public init(
         id: String, ref: SessionRef?, plan: SessionPlan, startedAt: Date, hrMax: Int? = nil, pregnant: Bool = false,
-        hrMeds: Bool = false
+        hrMeds: Bool = false, lastDone: [String: LastDone] = [:], inPounds: Bool = false
     ) {
         self.id = id
         self.ref = ref
@@ -75,6 +88,8 @@ public struct SessionRun: Equatable, Sendable {
         self.hrMax = hrMax
         self.pregnant = pregnant
         self.hrMeds = hrMeds
+        self.lastDone = lastDone
+        self.inPounds = inPounds
         steps = PlayerSteps.of(plan)
         watch = BoundsWatch(
             stopBpm: hrMax.flatMap { Bounds.stopBpm(plan, hrMax: $0, pregnant: pregnant, hrMeds: hrMeds) })
@@ -112,6 +127,17 @@ public struct SessionRun: Equatable, Sendable {
 
     func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded(.down)) }
 
+    /// The coach changed this session while it runs: what is ahead takes the new plan. Refused, and the plan kept,
+    /// when the new one does not begin with the steps already done.
+    mutating func revise(_ next: SessionPlan) {
+        let ahead = PlayerSteps.of(next)
+        guard ahead.count > step, zip(steps, ahead).prefix(step).allSatisfy({ $0.kind == $1.kind && $0.stepIndex == $1.stepIndex }),
+            ahead[step].kind == steps[step].kind, ahead[step].stepIndex == steps[step].stepIndex
+        else { return }
+        steps = ahead
+        plan = next
+    }
+
     // MARK: Ops
 
     public mutating func apply(_ op: SessionOp, at now: Date) {
@@ -122,13 +148,13 @@ public struct SessionRun: Equatable, Sendable {
         case .resume:
             if breach == nil, !held { resumeClock(now) }
         case .next:
-            if breach == nil, !finished, !held {
+            if breach == nil, !finished, !held, !turn(by: 1, now) {
                 keepHoldSoFar(now)
                 resumeClock(now)
                 advance(now)
             }
         case .previous:
-            if breach == nil, !finished, !held { previous(now) }
+            if breach == nil, !finished, !held, !turn(by: -1, now) { previous(now) }
         case .addRest:
             addRest()
         case .end:
@@ -137,16 +163,39 @@ public struct SessionRun: Equatable, Sendable {
             setDone(set, now)
         case .decide(let verdict, let rest):
             if let held = breach, held.askUntil != nil { act(verdict, restSeconds: rest, by: .coach, held.breach, now) }
+        case .answer(let verdict):
+            if let held = breach { answered(verdict, held, now) }
         case .heart(let bpm):
             heart(bpm, now)
         case .watchStop(let bpm):
             if breach == nil, !finished, let b = watch.watchStop(bpm: bpm, atMs: ms(now)) { open(b, now) }
+        case .heartEnded(let avg, let peak):
+            heart.ended(avg: avg, peak: peak)
+        case .coach(let reachable):
+            coachReachable = reachable
+            if !reachable, let held = breach, held.askUntil != nil, held.restUntil == nil { deviceAnswer(held.breach, now) }
+        case .revise(let next):
+            revise(next)
         }
         sync(now)
     }
 
+    /// What the clock alone does by `now`, with no op.
+    public mutating func pass(at now: Date) {
+        tick(now)
+        sync(now)
+    }
+
+    /// When the clock alone next changes what is shown: a step's or a move's end, a breach's rest or the coach's wait.
+    public func nextChange(after now: Date) -> Date? {
+        if let held = breach { return held.askUntil ?? held.restUntil }
+        guard !paused, let endsAt else { return nil }
+        guard phase == .running, let left = move(at: now)?.left else { return endsAt }
+        return min(endsAt, now.addingTimeInterval(left))
+    }
+
     /// Moves the clocks on: timers, the coach's wait and a breach's rest.
-    public mutating func tick(_ now: Date) {
+    mutating func tick(_ now: Date) {
         if let held = breach {
             if let until = held.askUntil, now >= until { deviceAnswer(held.breach, until) }
             if let until = breach?.restUntil, now >= until {
@@ -181,6 +230,8 @@ public struct SessionRun: Equatable, Sendable {
 
     mutating func heart(_ bpm: Int, _ at: Date) {
         guard !finished else { return }
+        let range = current?.kind == .rest ? nil : watch.bounds?.hr
+        heart.take(bpm, at: at, startedAt: startedAt, low: range?.low.map { Int($0) }, high: range?.high.map { Int($0) })
         let broken = watch.reading(bpm: bpm, atMs: ms(at))
         if restHeldFrom != nil, !watch.judge.restHeld, phase == .running {
             restHeldFrom = nil
@@ -221,6 +272,18 @@ public struct SessionRun: Equatable, Sendable {
         guard held else { return }
         held = false
         resumeClock(now)
+    }
+
+    /// To the move after or before this one inside a step that has several, as a warm-up does. False when there is none.
+    private mutating func turn(by way: Int, _ now: Date) -> Bool {
+        guard let s = current, let total = s.seconds, let at = move(at: now)?.index else { return false }
+        let lengths = Self.moveLengths(s)
+        guard lengths.indices.contains(at + way) else { return false }
+        resumeClock(now)
+        if phase == .leadIn { watch.began(atMs: ms(now)) }
+        phase = .running
+        endsAt = now.addingTimeInterval(TimeInterval(total - lengths[..<(at + way)].reduce(0, +)))
+        return true
     }
 
     mutating func previous(_ now: Date) {
@@ -398,9 +461,22 @@ public struct SessionRun: Equatable, Sendable {
         }
     }
 
-    mutating func act(_ verdict: BreachVerdict, restSeconds: Int?, by: BreachBy, _ b: Breach, _ now: Date) {
+    /// The log keeps who answered as the coach or the device: a person's answer replaces the device's own.
+    mutating func answered(_ verdict: BreachVerdict, _ held: HeldBreach, _ now: Date) {
+        if held.restUntil != nil {
+            breach = nil
+            watch.loosen(held.breach)
+            verdict == .end ? endEarly(now) : verdict == .cooldown ? toCooldown(now) : release(now)
+        } else {
+            act(verdict, restSeconds: nil, by: .device, held.breach, now, byPerson: true)
+        }
+    }
+
+    mutating func act(
+        _ verdict: BreachVerdict, restSeconds: Int?, by: BreachBy, _ b: Breach, _ now: Date, byPerson: Bool = false
+    ) {
         var verdict = verdict
-        if b.kind == .hrStop && (verdict == .carryOn || verdict == .push) { verdict = .cooldown }
+        if b.kind == .hrStop, !byPerson, verdict == .carryOn || verdict == .push { verdict = .cooldown }
         if breaches.count < BreachRecord.maxPerLog {
             breaches.append(BreachRecord(kind: b.kind, step: b.step, value: Bounds.out(b.value), verdict: verdict, by: by))
         }
@@ -422,49 +498,7 @@ public struct SessionRun: Equatable, Sendable {
         breach = nil
     }
 
-    // MARK: Faces
-
-    /// What the Watch and the Live Activity show now.
-    public func cue(at now: Date) -> TrainCue? {
-        guard !finished, let s = current else { return nil }
-        let n = ms(now)
-        if let held = breach {
-            if let until = held.restUntil {
-                return TrainCue.make(
-                    n: n, title: "Rest", endsAtMs: ms(until), totalSeconds: nil, step: "breach")
-            }
-            return TrainCue.make(n: n, title: Self.breachTitle(held.breach.kind), paused: true, step: "breach")
-        }
-        let hr = watch.bounds?.hr
-        let left = paused ? remaining(at: now).map { Int32($0.rounded(.up)) } : nil
-        let title = s.kind == .rest ? "Rest" : Self.stepName(s.block)
-        let label = [s.section.isEmpty ? nil : s.section, s.side.map { "Side \($0) of 2" }].compactMap { $0 }
-            .joined(separator: " · ")
-        let ends: Int64? = endsAt.map { ms(phase == .leadIn ? $0.addingTimeInterval(TimeInterval(s.seconds ?? 0)) : $0) }
-        return TrainCue.make(
-            n: n, title: title, label: label.isEmpty ? nil : label, endsAtMs: paused ? nil : ends,
-            secondsLeft: left, totalSeconds: s.seconds.map { Int32($0) },
-            set: s.kind == .rest ? nil : s.set.map { Int32($0) }, sets: s.kind == .rest ? nil : s.sets.map { Int32($0) },
-            bpmLow: hr?.low.map { Int32($0) }, bpmHigh: hr?.high.map { Int32($0) },
-            next: steps.indices.contains(step + 1) ? (steps[step + 1].kind == .rest ? "Rest" : Self.stepName(steps[step + 1].block)) : nil,
-            paused: paused, step: "\(s.specStep)")
-    }
-
-    static func breachTitle(_ kind: BreachKind) -> String {
-        switch kind {
-        case .hrStop: "Over your limit"
-        case .hrHigh: "Heart rate high"
-        case .hrLow: "Heart rate low"
-        case .kgHigh: "Heavier than planned"
-        case .kgLow: "Lighter than planned"
-        case .repsHigh: "More reps than planned"
-        case .repsLow: "Fewer reps than planned"
-        }
-    }
-
-    static func stepName(_ b: Block) -> String {
-        b.sets == nil ? b.name : b.name.replacing(/\s+\d+×.*$/, with: "")
-    }
+    // MARK: The log
 
     /// The log `session.end` saves, as the frozen `loggedRun` writes it: logged when the run finished, with the plan
     /// as served. Nil while nothing is worth saving.
@@ -483,6 +517,7 @@ public struct SessionRun: Equatable, Sendable {
         return SessionLog(
             id: id, sessionKey: plan.key, plannedFor: day, outcome: outcome, loggedAtMs: ms(finishedAt ?? now),
             zone: zone.identifier, served: snapshotOf(plan), ref: ref?.description,
-            results: Array(sets.prefix(SetLog.maxPerLog)), breaches: breaches, startedAtMs: ms(startedAt), timeline: timeline)
+            results: Array(sets.prefix(SetLog.maxPerLog)), heart: heart.summary, breaches: breaches, startedAtMs: ms(startedAt),
+            timeline: timeline)
     }
 }

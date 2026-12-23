@@ -5,8 +5,9 @@ using namespace metal;
 // two wire mountain ranges, the floor's converging grid with its rows rolling one a 1.6 s, the horizon glint and
 // twinkling stars. Positions are in points.
 //
-// Text can sit anywhere over this, so the fills and glows are held to relative luminance 0.05 and the points and
-// line cores to 0.11 (NeonGround in Kit's NeonStill.swift holds the same two numbers and the contrast they keep).
+// Bare text can sit over this, so the fills and glows are held to relative luminance 0.05 and the points and line
+// cores to 0.11 (NeonGround in Kit's NeonStill.swift holds the same two numbers and the contrast they keep). `sun` is
+// the sun's own ceiling: 0.05 too under bare words, higher where every word stands on a card, 1 at launch.
 // Colours here are sRGB-encoded, as SwiftUI composites a fill.
 
 constant float kCeiling = 0.05;
@@ -44,7 +45,10 @@ static float ridge(float x, float w, float peaks, float height, float seed) {
 
 static float3 over(float3 under, float3 ink, float alpha) { return mix(under, ink, clamp(alpha, 0.0, 1.0)); }
 
-[[ stitchable ]] half4 neonBackdrop(float2 position, float2 size, float scale, float t) {
+// `rise` 0 to 1 brings the sun up from behind the mountains, `lit` 0 to 1 the rest of the scene out of black. `star` is
+// a shooting star's start, its angle and how far along it is; none under 0.
+[[ stitchable ]] half4 neonBackdrop(
+    float2 position, float2 size, float scale, float t, float sun, float rise, float lit, float4 star) {
     float w = size.x, h = size.y;
     float x = position.x, y = position.y;
     float hy = 0.86 * h;
@@ -52,6 +56,9 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
     float3 col;
     float3 glow = float3(0.0);
     float3 light = float3(0.0);
+    float sunlit = 0.0;
+    float bright = smoothstep(0.05, 0.3, sun);
+    float3 sunCol = float3(0.0);
 
     if (y < hy) {
         float k = y / hy;
@@ -63,7 +70,7 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
         }
 
         float r = clamp(min(w * 0.32, 0.2 * h), 60.0, 230.0);
-        float2 sc = float2(w * 0.5, hy - 0.3 * r);
+        float2 sc = float2(w * 0.5, hy - 0.3 * r + (1.0 - rise) * 1.5 * r);
         float2 d = position - sc;
         float dist = length(d);
         float g = dist / (2.1 * r);
@@ -75,8 +82,9 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
         if (dist < r) {
             float s = clamp((d.y + r) / (1.6 * r), 0.0, 1.0);
             float3 body = s < 0.5 ? mix(hex3(0xFFE65C), hex3(0xFF9A3C), smoothstep(0.05, 0.5, s)) : mix(hex3(0xFF9A3C), hex3(0xFF2B8A), (s - 0.5) / 0.5);
-            // Held under the ceiling, yellow turns olive; leaning the body towards sunLow keeps it a lit sun.
-            body = mix(body, hex3(0xFF2B8A), 0.4);
+            // Held under the ceiling, yellow turns olive and orange brown; pink keeps its colour, so a dim sun is a pink one.
+            body = mix(body, hex3(0xFF2B8A), 0.85 * (1.0 - bright));
+            body = mix(body, hex3(0xFF8A3C), bright * (1.0 - smoothstep(0.4, 0.9, sun)) * (1.0 - s) * 0.75);
             float cut = 0.0;
             float pos = -0.42 * r, gap = 0.012 * r, stripe = 0.13 * r;
             for (int i = 0; i < 14 && pos < r; i++) {
@@ -86,13 +94,14 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
                 stripe *= 0.86;
             }
             float edge = smoothstep(r, r - 1.0, dist);
-            col = over(col, body, edge * (1.0 - cut));
+            sunlit = edge * (1.0 - cut);
+            sunCol = body;
         }
 
         float farH = min(0.13 * h, 0.13 * w);
         float farTop = hy - ridge(x, w, max(3.0, w / 120.0), farH, 1.0);
         float nearTop = hy - ridge(x + 37.0, w, max(2.0, w / 190.0), 0.55 * farH, 7.0);
-        if (y > farTop) { col = hex3(0x0C0520); }
+        if (y > farTop) { col = hex3(0x0C0520); sunlit = 0.0; }
         float farLine = abs(y - farTop);
         glow += hex3(0x7B4DFF) * 0.5 * 0.25 * smoothstep(2.0, 0.0, farLine);
         light += hex3(0x7B4DFF) * 0.5 * smoothstep(0.55, 0.0, farLine);
@@ -101,7 +110,7 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
         glow += hex3(0x19E6FF) * 0.75 * 0.25 * smoothstep(2.0, 0.0, nearLine);
         light += hex3(0x19E6FF) * 0.75 * smoothstep(0.55, 0.0, nearLine);
 
-        if (y < farTop) {
+        if (y < farTop && sunlit < 0.5) {
             float cell = 26.0;
             float2 id = floor(position / cell);
             float n = neonHash(id + 3.1);
@@ -113,6 +122,17 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
                 float pr = 0.5 * (1.2 + 0.6 * grp);
                 float sd = length(position - at);
                 light += hex3(0xFFF2FF) * tw * smoothstep(pr + 0.6, pr - 0.2, sd);
+            }
+            if (star.w >= 0.0) {
+                float2 along = float2(cos(star.z), -sin(star.z));
+                float2 from = position - star.xy;
+                float gone = 0.45 * w * star.w;
+                float d = dot(from, along);
+                float off = abs(dot(from, float2(-along.y, along.x)));
+                float tail = (gone - d) / 84.0;
+                if (d > 0.0 && tail > 0.0 && tail < 1.0) {
+                    light += float3(0.5, 0.27, 0.58) * sin(3.14159 * star.w) * (1.0 - tail) * smoothstep(1.2, 0.3, off);
+                }
             }
         }
     } else {
@@ -151,7 +171,9 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
     glow += hex3(0xFF2BD6) * 0.55 * smoothstep(8.0, 0.0, hd) * 0.5;
     light += hex3(0xFFB0E6) * smoothstep(0.8, 0.0, hd);
 
-    col = hold(col + glow, kCeiling);
-    col = hold(col + light, kHairlineCeiling);
-    return half4(half3(col), 1.0);
+    // The haze round a bright sun may be brighter with it, but never as bright.
+    col = hold(col + glow, max(kCeiling, 0.4 * sun * bright));
+    col = mix(col, hold(sunCol, sun), sunlit);
+    col = hold(col + light, max(kHairlineCeiling, sun * sunlit + 0.35 * bright));
+    return half4(half3(col * lit), 1.0);
 }

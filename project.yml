@@ -55,6 +55,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.screendead.penchant
             CFBundleURLSchemes: [penchant]
+        # Paper's ground, light and dark, so opening the app never flashes white.
+        UILaunchScreen:
+          UIColorName: LaunchGround
+        # The step sounds and words while the phone is locked.
+        UIBackgroundModes: [audio]
     entitlements:
       path: App/Penchant.entitlements
       properties:
@@ -79,11 +84,11 @@ targets:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Penchant listens only while the microphone is on, to turn what you say into text on this iPhone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: What you say is turned into text on this iPhone and never sent anywhere.
-        INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label from the photo on this iPhone. The photo is not kept or sent.
+        INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label on this iPhone. A photo is sent only when you give it to your coach.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Penchant reads when you are busy, never what an event is, and adds the meal blocks you choose.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Penchant asks for Face ID to open while App lock is on.
         TARGETED_DEVICE_FAMILY: "1"
@@ -180,13 +185,20 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_WKBackgroundModes: workout-processing
         INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads your heart rate during a session to keep it in range.
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health.
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.screendead.penchant
         INFOPLIST_KEY_WKApplication: YES
+    # Xcode writes no build setting for this key into the plist, and without it a workout stops when the wrist drops.
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKBackgroundModes: [workout-processing]
     dependencies:
       - package: Wire
       - package: Kit

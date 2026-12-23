@@ -85,7 +85,7 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
     func ticked(_ area: CoachArea) -> Bool { record?.areas.contains(area) ?? false }
 
     /// Enable: every area.
-    func enable() { save(Set(CoachArea.allCases)) }
+    func enable() { save(Set(ConsentWords.asked)) }
 
     /// "Choose what" then Save, and each switch on the Privacy page.
     func save(_ areas: Set<CoachArea>) {
@@ -199,6 +199,8 @@ struct CoachAsk: Sendable {
     var text: String
     var trigger: Trigger = .message
     var hint: ParseHint?
+    /// Which of talk's coaches the words are for, when they make it plain.
+    var domain: TalkDomain?
 }
 
 /// What the router decided on the phone. `ability` nil: the server's router chooses.
@@ -208,6 +210,7 @@ struct RoutePlan: Sendable {
     var needs: Set<CoachArea> = []
     /// Part names to attach up front.
     var parts: [String] = []
+    var domain: TalkDomain?
 }
 
 /// The phone's side of routing (`coach-brain.md` 5.1): skip the server's router when the entry names the ability.
@@ -284,6 +287,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
     private(set) var kept: [KeptMessage] = []
 
     @ObservationIgnored let client: CoachClient
+    /// The coach as a running session asks it; the session host outlives a journal and holds it weakly.
+    @ObservationIgnored var session: SessionCoach?
     @ObservationIgnored let reach: any Reaching
     @ObservationIgnored var router: any CoachRouting = CoachRouter()
     @ObservationIgnored private let journal: JournalModel
@@ -320,8 +325,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
         case .notes: NoteTags()
         case .tags: TagTidy()
         case .names: HabitNames()
-        case .talk, nil: TalkCoach()
-        case .look, .letter, .week, .some(.none): GeneralCoach()
+        case .talk, .look, .letter, .week, .label, .some(.none), nil: TalkCoach()
         }
     }
 

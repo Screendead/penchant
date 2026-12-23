@@ -17,6 +17,7 @@ public struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .type(TypeScale.label, .onAccent)
+                .textCase(look.faces.upperCaseLabels ? .uppercase : nil)
                 .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
                 .padding(.horizontal, Space.l)
                 .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
@@ -70,7 +71,7 @@ public struct RoundButton: View {
                 Text(label).type(TypeScale.label).lineLimit(1).fixedSize().padding(Space.xs)
             }
             .background(look.palette.surface.color, in: ring)
-            .overlay(ring.strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .overlay { if !look.skin.drawsEdge(.roundButton) { ring.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(SkinPress(.roundButton))
@@ -169,7 +170,9 @@ public struct HabitDot: View {
     }
 
     public var body: some View {
-        Circle().fill(look.habitFill(slot: slot)).frame(width: diameter, height: diameter).accessibilityHidden(true)
+        RoundOrSquare(square: look.theme.square).fill(look.habitFill(slot: slot))
+            .frame(width: diameter, height: diameter)
+            .accessibilityHidden(true)
     }
 }
 
@@ -207,11 +210,9 @@ public struct ChoiceRow: View {
                 Text(title).type(TypeScale.rowTitle, quiet ? .muted : .text).multilineTextAlignment(.leading)
                 Spacer(minLength: Space.xs)
                 if selected != nil {
-                    Circle()
-                        .fill(on ? look.palette.accent.color : .clear)
-                        .overlay(
-                            Circle().strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5)
-                        )
+                    let ring = RoundOrSquare(square: look.theme.square)
+                    ring.fill(on ? look.palette.accent.color : .clear)
+                        .overlay(ring.strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
                         .frame(width: Self.tick, height: Self.tick)
                         .accessibilityHidden(true)
                 }
@@ -220,9 +221,12 @@ public struct ChoiceRow: View {
             .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, minHeight: Self.height)
             .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-            .overlay(
-                RoundedRectangle(cornerRadius: look.corner(Radius.tile))
-                    .strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: on ? 2 : 1))
+            .overlay {
+                if on || !look.skin.drawsEdge(.choiceRow) {
+                    RoundedRectangle(cornerRadius: look.corner(Radius.tile))
+                        .strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: on ? 2 : 1)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         }
         .buttonStyle(SkinPress(.choiceRow))
@@ -254,7 +258,7 @@ public struct KitField: View {
             .padding(.vertical, kind == .code ? Space.s : 0)
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
-            .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)
     }
 
@@ -293,8 +297,12 @@ public struct Chip: View {
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.xxs)
             .frame(minHeight: Sizes.chipHeight)
-            .background(look.palette.surface.color, in: Capsule())
-            .overlay(Capsule().strokeBorder(look.palette.line.color, lineWidth: 1.5))
+            .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+            .overlay {
+                if !look.skin.drawsEdge(.chip) {
+                    RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.line.color, lineWidth: 1.5)
+                }
+            }
             .skinned(.chip)
     }
 }
@@ -397,81 +405,12 @@ public struct UndoBar: View {
         .padding(.vertical, Space.xs)
         .frame(minHeight: Sizes.pillHeight)
         .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-        .overlay(
-            RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
+        .overlay {
+            if !look.skin.drawsEdge(.undoBar) {
+                RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1)
+            }
+        }
         .skinned(.undoBar)
         .accessibilityElement(children: .contain)
-    }
-}
-
-/// A large amount with its unit under it and a round minus and plus either side, or under it where the figure
-/// needs the width.
-public struct AmountStepper: View {
-    @Binding var value: Double
-    let unit: String
-    let range: ClosedRange<Double>
-    let step: Double
-    let text: (Double) -> String
-
-    /// `text` words the figure ("2", "1.5") in the person's number format.
-    public init(
-        value: Binding<Double>, unit: String, in range: ClosedRange<Double> = 1...99, step: Double = 1,
-        text: @escaping (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...3))) }
-    ) {
-        _value = value
-        self.unit = unit
-        self.range = range
-        self.step = step
-        self.text = text
-    }
-
-    public var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.xxl - Space.xxs) {
-                less
-                figure(fixed: true)
-                more
-            }
-            VStack(spacing: Space.xl) {
-                figure(fixed: false)
-                HStack(spacing: Space.xxl) {
-                    less
-                    more
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .skinned(.stepper)
-        .changes(on: value, Curves.enter, milliseconds: Durations.tallyRoll)
-        .haptic(.pageTurn, trigger: value)
-    }
-
-    /// `fixed` false shrinks the figure to the width rather than wrap it, for the stacked layout.
-    @ViewBuilder private func figure(fixed: Bool) -> some View {
-        let words = VStack(spacing: Space.xxs) {
-            Text(text(value)).type(TypeScale.stepperFigure).contentTransition(.numericText())
-            Text(unit).type(TypeScale.bodyL, .muted)
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-        if fixed {
-            words.fixedSize().frame(minWidth: 96)
-        } else {
-            words.minimumScaleFactor(0.4)
-        }
-    }
-
-    private var less: some View {
-        RoundButton("\u{2212}", says: "Less", diameter: Sizes.logButton) {
-            value = max(range.lowerBound, value - step)
-        }
-        .disabled(value <= range.lowerBound)
-    }
-
-    private var more: some View {
-        RoundButton("+", says: "More", diameter: Sizes.logButton) {
-            value = min(range.upperBound, value + step)
-        }
-        .disabled(value >= range.upperBound)
     }
 }

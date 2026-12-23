@@ -14,7 +14,10 @@ enum LabelText {
 
     /// `name`: the line or lines printed largest, when the reader could tell.
     static func fields(_ lines: [String], name: String? = nil) -> LabelFields {
-        let text = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let text = lines.map { line in
+            raisedPoint.stringByReplacingMatches(in: line, range: NSRange(line.startIndex..., in: line), withTemplate: ".")
+                .trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
         let volume = sure(volumes(text))
         var fields = LabelFields(
             abv: sure(abvs(text)), volumeMl: volume, caffeineMg: sure(doses(text, word: caffeineWord, volume: volume, max: maxCaffeineMg)),
@@ -27,7 +30,16 @@ enum LabelText {
         return fields
     }
 
+    /// "13·5%": British labels set the decimal point high, and Vision reads it as a bullet.
+    private static let raisedPoint = try! NSRegularExpression(pattern: #"(?<=\d)\s?[·•‧∙⋅]\s?(?=\d)"#)
+
     // MARK: Nutrition panel
+
+    /// A line of the panel itself, never the product's name.
+    static func isPanel(_ line: String) -> Bool { has(panelWord, line) || rows.contains { has($0.word, line) } }
+
+    private static let panelWord = try! NSRegularExpression(
+        pattern: "nutrition|typical values|of which|per (100|pack|serving|portion)|reference intake", options: .caseInsensitive)
 
     /// A panel row's words, most specific first: "of which saturates" is not fat, "of which sugars" is not
     /// carbohydrate.
@@ -36,7 +48,8 @@ enum LabelText {
         ("carbohydrate", "carbG"), ("fib(re|er)", "fibreG"), ("protein", "proteinG"), (#"\bsalt\b"#, "saltG"),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: .caseInsensitive), $0.1) }
 
-    private static let per100 = try! NSRegularExpression(pattern: #"(per|/)\s*100\s*(g|ml)\b|\b100\s*(g|ml)\b"#, options: .caseInsensitive)
+    /// "Per 100g", and "Per 100gPer pack" where two headings are printed close.
+    private static let per100 = try! NSRegularExpression(pattern: #"(?<!\d)100\s*(?:g|ml)(?:(?![a-z])|(?=per))"#, options: .caseInsensitive)
     private static let serving = try! NSRegularExpression(
         pattern: #"(?:per|/)\s*(?:serving|portion|pack)?\s*\(?\s*(\d{1,4}(?:[.,]\d)?)\s*(g|ml)\b|(\d{1,4}(?:[.,]\d)?)\s*(g|ml)\s*(?:serving|portion)"#,
         options: .caseInsensitive)

@@ -95,7 +95,7 @@ private func cached(_ db: Firestore, owner: String) async throws -> Int {
         let uid = try await Emulators.signUp(h)
         let directory = FirestoreKeyDirectory(h.firestore)
         let first = MemoryJournalKeyStore()
-        guard case .ready(let old) = try await KeyResolver(store: first, directory: directory).resolve(uid: uid) else {
+        guard case .ready(let old) = try await KeyResolver(store: first, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: uid) else {
             Issue.record("no key made")
             return
         }
@@ -108,7 +108,7 @@ private func cached(_ db: Firestore, owner: String) async throws -> Int {
         // This phone: another sign-in's key, none for this uid; the journal is locked.
         let here = MemoryJournalKeyStore()
         let someoneElse = try here.save(uid: "another-sign-in", journalKey: .generate(), recoveryKey: .generate())
-        let resolver = KeyResolver(store: here, directory: directory)
+        let resolver = KeyResolver(store: here, directory: directory, unpublished: MemoryUnpublishedKeys())
         guard case .needsRecovery(let locked, _) = try await resolver.resolve(uid: uid) else {
             Issue.record("not locked")
             return
@@ -128,18 +128,32 @@ private func cached(_ db: Firestore, owner: String) async throws -> Int {
         try await store.signOut(deviceFiles: deviceRoot(uid).root, discardUnsynced: true)
     }
 
+    /// The household summary, a household plan's ticks and the consent go straight to Firestore's queue.
+    @Test func signOutAsksWhenOnlyAWriteWithNoLineIsWaiting() async throws {
+        let h = try Emulators.app("no-line")
+        let uid = try await Emulators.signUp(h)
+        let (root, outbox) = deviceRoot(uid)
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: JournalKey.generate().sealer, outboxDirectory: outbox)
+        try await h.firestore.disableNetwork()
+        h.firestore.collection("accountState").document(uid).setData(["ownerID": uid]) { _ in }
+        #expect(store.ledger().isEmpty)
+        await #expect(throws: SignOutError.unsynced(1)) { try await store.signOut(deviceFiles: root, wait: .milliseconds(300)) }
+        #expect(h.auth.currentUser != nil)
+        try await store.signOut(deviceFiles: root, discardUnsynced: true)
+    }
+
     @Test func aLockedJournalOpensWhenTheKeychainDeliversTheKey() async throws {
         let h = try Emulators.app("rechecks")
         let uid = try await Emulators.signUp(h)
         let directory = FirestoreKeyDirectory(h.firestore)
-        guard case .ready(let original) = try await KeyResolver(store: MemoryJournalKeyStore(), directory: directory)
+        guard case .ready(let original) = try await KeyResolver(store: MemoryJournalKeyStore(), directory: directory, unpublished: MemoryUnpublishedKeys())
             .resolve(uid: uid)
         else {
             Issue.record("no key made")
             return
         }
         let here = MemoryJournalKeyStore()
-        let stream = KeyResolver(store: here, directory: directory)
+        let stream = KeyResolver(store: here, directory: directory, unpublished: MemoryUnpublishedKeys())
             .watch(uid: uid, rechecks: { KeyResolver.rechecks(every: .milliseconds(200)) })
         var it = stream.makeAsyncIterator()
         guard case .needsRecovery = await it.next() else {

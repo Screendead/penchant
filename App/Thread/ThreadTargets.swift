@@ -57,6 +57,7 @@ extension ThreadCoding {
         case .foodDay(let d): ("foodDay", nil, d)
         case .foods: ("foods", nil, nil)
         case .nutritionGoals: ("nutritionGoals", nil, nil)
+        case .foodTrends(let id): ("foodTrends", id, nil)
         case .trendsCompare: ("trendsCompare", nil, nil)
         case .trendsWhen: ("trendsWhen", nil, nil)
         case .trendsTriggers: ("trendsTriggers", nil, nil)
@@ -109,6 +110,7 @@ extension ThreadCoding {
         case "foodDay": return day.map { .foodDay($0) }
         case "foods": return .foods
         case "nutritionGoals": return .nutritionGoals
+        case "foodTrends": return .foodTrends(id ?? "")
         case "trendsCompare": return .trendsCompare
         case "trendsWhen": return .trendsWhen
         case "trendsTriggers": return .trendsTriggers
@@ -147,6 +149,7 @@ extension ThreadCoding {
         case .log(let d): ("log", nil, d)
         case .logHabit(let id, let d): ("logHabit", id, d)
         case .entryEdit(let id): ("entryEdit", id, nil)
+        case .entryNote(let id): ("entryNote", id, nil)
         case .habitNew: ("habitNew", nil, nil)
         case .habitEdit(let id): ("habitEdit", id, nil)
         case .habitLine(let id): ("habitLine", id, nil)
@@ -177,7 +180,6 @@ extension ThreadCoding {
         case .screenTimeSetup: ("screenTimeSetup", nil, nil)
         case .plannedSession(let ref): ("plannedSession", ref, nil)
         case .addSession: ("addSession", nil, nil)
-        case .planProposal(let id): ("planProposal", id, nil)
         case .planDay(let id): ("planDay", id, nil)
         case .report(let habitID): ("report", habitID, nil)
         case .kitchenItem(let id): ("kitchenItem", id, nil)
@@ -208,6 +210,7 @@ extension ThreadCoding {
         case "log": return day.map { .log(day: $0) }
         case "logHabit": return id.flatMap { i in day.map { .logHabit(id: i, day: $0) } }
         case "entryEdit": return id.map { .entryEdit(id: $0) }
+        case "entryNote": return id.map { .entryNote(id: $0) }
         case "habitNew": return .habitNew
         case "habitEdit": return id.map { .habitEdit(id: $0) }
         case "habitLine": return id.map { .habitLine(id: $0) }
@@ -241,7 +244,6 @@ extension ThreadCoding {
         case "screenTimeSetup": return .screenTimeSetup
         case "plannedSession": return id.map { .plannedSession(ref: $0) }
         case "addSession": return .addSession
-        case "planProposal": return id.map { .planProposal(id: $0) }
         case "planDay": return id.map { .planDay(id: $0) }
         case "report": return .report(habitID: id)
         case "kitchenItem": return .kitchenItem(id: id)

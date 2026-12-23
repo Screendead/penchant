@@ -65,8 +65,11 @@ struct WatchWorkoutScreen: View {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         step(now)
                         HStack(alignment: .firstTextBaseline) {
-                            Text(trainClock(face.elapsed(now))).type(TypeScale.monoM, .muted)
-                            Spacer(minLength: Space.xxs)
+                            // With no step from the iPhone the large figure is this one.
+                            if face.shown(now) != nil {
+                                Text(trainClock(face.elapsed(now))).type(TypeScale.monoM, .muted)
+                                Spacer(minLength: Space.xxs)
+                            }
                             heart
                         }
                         controls(now)
@@ -133,9 +136,10 @@ struct WatchWorkoutScreen: View {
     @ViewBuilder private func controls(_ now: Date) -> some View {
         switch face.phase {
         case .running:
-            let waits = face.shown(now).map { !$0.timed } ?? false
             HStack(spacing: Space.xs) {
-                if waits { button("Done", .accent, train.done) } else { button("Next", .surface, train.next) }
+                if let cue = face.shown(now) {
+                    if cue.timed { button("Next", .surface, train.next) } else { button("Done", .accent, train.done) }
+                }
                 button("Pause", .surface, train.pause)
             }
             button("End", .danger, train.end)

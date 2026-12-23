@@ -114,8 +114,8 @@ public enum SessionFeedbackSave: Action {
     }
 
     public static let id = ActionID("session.feedback")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("session.feedback"), .need("sessionFeedback")]
+    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("session.feedback"), .need("sessionFeedback"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("logID", SessionRules.logID), ("felt", SessionRules.felt),

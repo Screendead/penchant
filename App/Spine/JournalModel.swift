@@ -4,6 +4,7 @@ import Foundation
 import Kit
 import Observation
 import Store
+import UIKit
 
 /// What the Undo bar shows: a change that was made, or the words for one that was refused.
 struct UndoOffer: Identifiable, Equatable {
@@ -14,6 +15,8 @@ struct UndoOffer: Identifiable, Equatable {
     let refused: Bool
     /// A settings change, taken back by the Undo bar as an action's token is.
     var setting: SettingChange? = nil
+    /// The entry just logged, which "Add a note" opens.
+    var entryID: String? = nil
 
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
@@ -30,6 +33,7 @@ struct Flash: Equatable {
     let uid: String
     let timeZone: TimeZone
     let locale: Locale
+    let days: DayModel
     @ObservationIgnored let clock: @Sendable () -> Date
     @ObservationIgnored let runner: ActionRunner
     @ObservationIgnored private let source: any JournalSource
@@ -40,6 +44,8 @@ struct Flash: Equatable {
     private(set) var habits: [Habit] = []
     /// Entries from `windowStart` on, oldest first.
     private(set) var entries: [Entry] = []
+    /// `SessionHost` holds a session, so nothing asks to start one.
+    var inSession = false
     /// Ids of entries written on this phone and not yet on the server.
     private(set) var pending: Set<String> = []
     private(set) var loaded = false
@@ -51,7 +57,19 @@ struct Flash: Equatable {
     /// Advances when today's plan changes with Undo (`changedToday`) gain or lose one.
     private(set) var planUndos = 0
     /// The born-sealed collections' records from `windowStart` on, oldest first.
-    private(set) var records: [StoreCollection: [SealedRecord]] = [:]
+    @ObservationIgnored let records = RecordShelves()
+    /// What screens read that is worked out from the rest of this model.
+    @ObservationIgnored private(set) lazy var derived = JournalDerived(self)
+    /// Minutes since 1970, moved on the minute and when the app comes to the front: values that follow the clock read
+    /// it, so their readers redraw.
+    private(set) var minute: Int
+    /// The day as last announced; `today` itself is always the clock's.
+    private var turnedTo: DayKey
+    @ObservationIgnored private var todayHeld: (day: DayKey, from: Date, to: Date)?
+    /// Counts writes to the sealed `health-daily` file through any handle this journal gave out.
+    private var healthWrites = 0
+    /// What the last of those writes held.
+    @ObservationIgnored private var healthHeard: HealthDaily?
     /// The engine's only memory, kept in the sealed device file `need-state` for this sign-in.
     var needState = NeedState() { didSet { needStateFile?.write(NeedStateFile(needState)) } }
     /// What the Needs read about the account; `AppModel` keeps the email half current.
@@ -88,12 +106,23 @@ struct Flash: Equatable {
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
-    @ObservationIgnored private var windowStart: DayKey
+    private(set) var windowStart: DayKey
+    /// The session logs from before the window, read once the ledger reaches back past it; nil until the server has
+    /// given them.
+    private(set) var logsBeforeWindow: [SessionLog]?
+    /// The weigh-ins from before the window, read once: the last one may be older than it, and the meal guide's aim, the
+    /// weigh-in's starting weight and Weight all go by it.
+    private(set) var weighInsBeforeWindow: [SealedRecord] = []
+    @ObservationIgnored private var readingWeighIns = false
+    @ObservationIgnored private var readingLogs = false
+    @ObservationIgnored private var logsWaiting = false
     @ObservationIgnored private var heardFromServer: Set<StoreCollection> = []
     @ObservationIgnored private var areasRecorded = false
     @ObservationIgnored private var intakeCopyStarted = false
     /// The launch's one-off app state writes, one after another: each makes the document from the same snapshot.
     @ObservationIgnored private var launchWrites: Task<Void, Never>?
+    /// What first run chose on this phone; nil for a person it never asked.
+    var picked: Set<TrackArea>?
     /// Food switched on or off here, shown until the app state says the same or the write is refused.
     var foodSwitched: Bool?
     @ObservationIgnored var foodSwitches = 0
@@ -114,7 +143,11 @@ struct Flash: Equatable {
     /// When this journal's insights report last ran (`PatternsModel.runReport`).
     @ObservationIgnored let reportUpkeep = ReportUpkeep()
     /// This person's patterns, which the Needs and the strip read. Set by the shell's `patternsUpkeep`.
-    @ObservationIgnored weak var patterns: PatternsModel?
+    @ObservationIgnored weak var patterns: PatternsModel? {
+        didSet { if oldValue !== patterns { patternsSet += 1 } }
+    }
+    /// Read beside `patterns`, which observation cannot see.
+    private(set) var patternsSet = 0
     /// The urge each live `urge.log` token made, so its Undo can drop the urge's "Still there?".
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]
     @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
@@ -129,13 +162,22 @@ struct Flash: Equatable {
     private(set) var offline = false
     /// Listens the server is refusing (a missing index, a rule), by name, with the error code.
     private(set) var readFaults: [String: Int] = [:]
+    /// Those refused for `troubleAfter` together, long enough for a few more tries to have failed.
+    private var troubled: Set<String> = []
+    @ObservationIgnored private var troubleTimers: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var troubleAfter: Duration = .seconds(8)
     @ObservationIgnored private var offlineTimer: Task<Void, Never>?
     @ObservationIgnored private var olderUnconfirmed = false
     @ObservationIgnored private var wholeRecords: [StoreCollection: Task<WholeRead<SealedRecord>, Never>] = [:]
     @ObservationIgnored private var recordReaders: [StoreCollection: WholeReader<SealedRecord>] = [:]
     @ObservationIgnored private var recordsUnconfirmed: Set<StoreCollection> = []
     /// Moves each time a write patches a whole-journal read, so a page holding one reads again.
-    private(set) var wholeRevision = 0
+    private(set) var wholeRevision = 0 {
+        didSet {
+            if logsWaiting || logsBeforeWindow != nil { readLedgerLogs() }
+            if heardFromServer.contains(.weighIns) { readWeighIns() }
+        }
+    }
     /// The latest patch of the whole-journal reads; nil before the first write.
     @ObservationIgnored private(set) var patching: Task<Void, Never>?
 
@@ -150,10 +192,13 @@ struct Flash: Equatable {
         self.clock = clock
         self.timeZone = timeZone
         self.locale = locale
+        days = DayModel(timeZone: timeZone)
         uid = source.uid
         runner = ActionRunner(journal: source.journal, sealer: source.sealer)
-        let today = DayModel(timeZone: timeZone).day(containing: clock())
+        let today = days.day(containing: clock())
         day = today
+        turnedTo = today
+        minute = Self.minute(of: clock())
         windowStart = today.adding(days: -Self.windowDays)
         let gate = DeviceFileGate()
         fileGate = gate
@@ -178,7 +223,7 @@ struct Flash: Equatable {
                 for await snapshot in source.dayNotes() {
                     guard let self else { return }
                     guard self.heard("dayNotes", snapshot) else { continue }
-                    self.dayNotes = snapshot.rows
+                    if self.dayNotes != snapshot.rows { self.dayNotes = snapshot.rows }
                 }
             })
         tasks.append(
@@ -186,7 +231,7 @@ struct Flash: Equatable {
                 for await snapshot in source.habits() {
                     guard let self else { return }
                     guard self.heard("habits", snapshot) else { continue }
-                    self.habits = snapshot.rows
+                    if self.habits != snapshot.rows { self.habits = snapshot.rows }
                     self.habitsLoaded = true
                     if !snapshot.fromCache || !snapshot.rows.isEmpty { self.confirmHabits() }
                     if !snapshot.fromCache { self.fillOtherNames() }
@@ -194,12 +239,16 @@ struct Flash: Equatable {
                 }
             })
         listen()
+        followClock()
         if let households = source.household(sinceWeek: Self.householdPlansFrom(today, timeZone: timeZone)) {
             tasks.append(
                 Task { [weak self] in
                     for await view in households {
                         guard let self else { return }
-                        self.household = view
+                        self.heardFault("household", view.fault)
+                        // Refused before it was ever heard: a view of nowhere, which would read as living alone.
+                        if self.household == nil, view.fault != nil { continue }
+                        if self.household != view { self.household = view }
                         self.householdUpkeep.keep(view, door: self.householdDoor)
                         self.keepHouseholdSummary()
                     }
@@ -209,8 +258,11 @@ struct Flash: Equatable {
             tasks.append(
                 Task { [weak self] in
                     for await view in shelves {
-                        self?.foodShelves = view
-                        self?.flushHeldLowerings()
+                        guard let self else { return }
+                        self.heardFault("foodShelves", view.fault)
+                        if self.foodShelves == nil, view.fault != nil { continue }
+                        if self.foodShelves != view { self.foodShelves = view }
+                        self.flushHeldLowerings()
                     }
                 })
         }
@@ -221,8 +273,11 @@ struct Flash: Equatable {
                     for await snapshot in source.records(collection, from: collection.perPerson ? .distantPast : from) {
                         guard let self else { return }
                         guard self.heard(collection.rawValue, snapshot) else { continue }
-                        self.records[collection] = snapshot.rows
+                        let first = self.records[collection] == nil
+                        self.records.hear(collection, snapshot.rows)
                         if collection == .appState { self.heardFoodSwitch() }
+                        if collection == .weighIns, first { self.readWeighIns() }
+                        if collection == .coachState, self.logsBeforeWindow == nil { self.readLedgerLogs() }
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
                         if !snapshot.fromCache {
                             self.heardFromServer.insert(collection)
@@ -298,12 +353,11 @@ struct Flash: Equatable {
     /// Stops listening. The model is dropped after this.
     func close() {
         fileGate.shut()
-        reportUpkeep.waiting?.cancel()
-        reportUpkeep.waiting = nil
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
         offerTask?.cancel()
         offlineTimer?.cancel()
+        troubleTimers.values.forEach { $0.cancel() }
         olderReader?.stop()
         recordReaders.values.forEach { $0.stop() }
         confirmWaiters.forEach { $0.resume() }
@@ -328,12 +382,18 @@ struct Flash: Equatable {
 
     // MARK: Reads
 
-    var days: DayModel { DayModel(timeZone: timeZone) }
-    var today: DayKey { days.day(containing: clock()) }
+    var today: DayKey {
+        _ = turnedTo
+        let now = clock()
+        if let todayHeld, todayHeld.from <= now, now < todayHeld.to { return todayHeld.day }
+        let day = days.day(containing: now)
+        todayHeld = (day, days.start(of: day), days.start(of: day.adding(days: 1)))
+        return day
+    }
     /// Habits that can be logged, oldest first.
     var activeHabits: [Habit] { habits.filter { !$0.archived } }
 
-    func habit(_ id: String) -> Habit? { habits.first { $0.id == id } }
+    func habit(_ id: String) -> Habit? { derived.habitPlaces.value[id].map { habits[$0] } }
 
     /// Starts, joins, leaves and moves a household; nil where the source has no households.
     var householdDoor: (any HouseholdDoor)? { source.householdDoor }
@@ -343,7 +403,28 @@ struct Flash: Equatable {
 
     /// A sealed file of this sign-in's on this phone, which sign-out deletes; nil where the source keeps no files.
     func deviceFile(_ name: DeviceFileName) -> SealedDeviceFile? {
-        source.deviceFiles.map { SealedDeviceFile(directory: $0, uid: uid, name: name, sealer: source.sealer, gate: fileGate) }
+        guard let directory = source.deviceFiles else { return nil }
+        var file = SealedDeviceFile(directory: directory, uid: uid, name: name, sealer: source.sealer, gate: fileGate)
+        if name == .healthDaily {
+            file.wrote = { [weak self] bytes in
+                // Decoded on the writer's own thread, which is never the main one: two years of days is a long read.
+                let daily = try? JSONDecoder().decode(HealthDaily.self, from: bytes)
+                Task { @MainActor in self?.heardHealth(daily) }
+            }
+        }
+        return file
+    }
+
+    private func heardHealth(_ daily: HealthDaily?) {
+        guard daily == nil || daily != healthHeard else { return }
+        healthHeard = daily
+        healthWrites += 1
+    }
+
+    /// The `health-daily` file as last written, else as it lies on the phone.
+    func readHealth() -> HealthDaily? {
+        _ = healthWrites
+        return healthHeard ?? deviceFile(.healthDaily)?.read(HealthDaily.self)
     }
 
     /// An erase began: nothing more is written to this phone for the journal, whose folder the erase removes.
@@ -352,28 +433,28 @@ struct Flash: Equatable {
     /// The erase stopped before anything was removed and the journal is back.
     func reopenDeviceFiles() { fileGate.reopen() }
 
-    func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
+    func entry(_ id: String) -> Entry? { derived.index.value.places[id].map { entries[$0] } }
 
     /// A habit's place in creation order, archived habits counted: its colour.
-    func slot(of habitID: String) -> Int { habits.firstIndex { $0.id == habitID } ?? 0 }
+    func slot(of habitID: String) -> Int { derived.habitPlaces.value[habitID] ?? 0 }
 
     /// The day's entries, oldest first; one habit's when `habitID` is given.
     func entries(on day: DayKey, habitID: String? = nil) -> [Entry] {
-        let model = days
-        return entries.filter {
-            model.day(containing: $0.createdAt.date) == day && (habitID == nil || $0.viceID == habitID)
-        }
+        let all = derived.index.value.byDay[day] ?? []
+        return habitID.map { id in all.filter { $0.viceID == id } } ?? all
     }
 
     func amount(of entry: Entry) -> Double { Measure(quantity: Int(entry.quantity), amount: entry.amount).value }
 
     /// The day's total for a habit.
     func count(of habitID: String, on day: DayKey) -> Double {
-        entries(on: day, habitID: habitID).reduce(0) { $0 + amount(of: $1) }
+        derived.index.value.counts[day]?[habitID] ?? 0
     }
 
     /// The day's entries as the dial takes them.
-    func beads(on day: DayKey) -> [DialBead] {
+    func beads(on day: DayKey) -> [DialBead] { derived.beads.value[day] }
+
+    func makeBeads(on day: DayKey) -> [DialBead] {
         let model = days
         return entries(on: day).map {
             DialBead(
@@ -389,19 +470,16 @@ struct Flash: Equatable {
     }
 
     /// Today's status line: "3 vapes. Usually 4 by now."
-    var dayLine: String {
-        StatusLine.make(
-            habits: habits.map(NeedsHabit.init(habit:)),
-            days: JournalDays(dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:))),
-            sessionDoneToday: TrainingNeeds.doneToday(self), next: TrainingNeeds.next(self), now: clock())
-    }
+    var dayLine: String { derived.dayLine.value }
 
     /// Back to today, as the bar's Today does.
     func showToday() { day = today }
 
-    /// "3", "1.5": a count in the person's number format.
+    /// "3", "1.5": a count in the person's number format. A share of a serving (250 ml of a 175 ml glass) reads as "1.4".
     func number(_ x: Double) -> String {
-        x.formatted(.number.precision(.fractionLength(0...3)).locale(locale))
+        let hundredths = x * 100
+        let long = abs(hundredths - hundredths.rounded()) > 0.001
+        return x.formatted(.number.precision(.fractionLength(0...(long ? 1 : 2))).locale(locale))
     }
 
     /// "2 glasses", "1 cup": a count in the habit's own unit.
@@ -433,15 +511,13 @@ struct Flash: Equatable {
 
     // MARK: M2's records
 
-    var urges: [Urge] { (records[.urges] ?? []).compactMap(\.urge) }
-    var moods: [Mood] { (records[.moods] ?? []).compactMap(\.mood) }
+    var urges: [Urge] { derived.urges.value }
+    var moods: [Mood] { derived.moods.value }
     /// Answered check-ins; a record's id is its prompt's.
     var checkIns: [SealedRecord] { records[.checkIns] ?? [] }
-    var weighIns: [(id: String, weighIn: WeighIn)] {
-        (records[.weighIns] ?? []).compactMap { r in r.weighIn.map { (r.id, $0) } }
-    }
-    var sessionLogs: [SessionLog] { (records[.trainingSessions] ?? []).compactMap(\.sessionLog) }
-    var dayStates: [DayState] { (records[.dayStates] ?? []).compactMap(\.dayState) }
+    var weighIns: [(id: String, weighIn: WeighIn)] { derived.weighIns.value }
+    var sessionLogs: [SessionLog] { derived.sessionLogs.value }
+    var dayStates: [DayState] { derived.dayStates.value }
 
     func urge(_ id: String) -> Urge? { urges.first { $0.id == id } }
     func mood(_ id: String) -> Mood? { moods.first { $0.id == id } }
@@ -464,7 +540,9 @@ struct Flash: Equatable {
     private var cleanDays: Set<DayKey> { Set(dayStates.compactMap { DayKey(parsing: $0.day) }) }
 
     /// Today's Needs from the one engine: every surface reads this.
-    var needs: NeedsResult {
+    var needs: NeedsResult { derived.needs.value }
+
+    func needsInput() -> NeedsInput {
         let answered = Set(checkIns.map { CheckInAnswer.promptID(ofRecord: $0.id, person: uid) })
         let checkIns = checkInFacts.map { facts in
             CheckInFacts(
@@ -474,8 +552,8 @@ struct Flash: Equatable {
                 })
         }
         var input = NeedsInput(
-            habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)), cleanDays: cleanDays,
-            sessions: TrainingNeeds.sessions(self), checkIns: checkIns,
+            habits: habits.map(NeedsHabit.init(habit:)), uses: derived.index.value.uses, cleanDays: cleanDays,
+            sessions: TrainingNeeds.sessions(self).filter { !inSession || $0.doneAt != nil }, checkIns: checkIns,
             urges: urges.map {
                 UrgeFact(
                     id: $0.id, at: $0.createdAt.date, followUpAccepted: urgeFollowUps.contains($0.id),
@@ -484,20 +562,16 @@ struct Flash: Equatable {
             account: account)
         FoodNeeds.fill(&input, self)
         input.models = modelOutputs
-        return Needs.needs(input, state: needState, now: clock(), dayModel: days)
+        return input
     }
 
-    /// The Need kinds M2 has pages for; the engine's others wait for their milestone.
-    static let builtKinds: Set<NeedKind> = [
+    /// The Need kinds with a page to show; the engine gives the walk-through's pages to these alone.
+    static let builtKinds: Set<NeedKind> = Set([
         .checkIn, .stillThere, .yesterdaysGaps, .refusedChanges, .logFirstOne, .verifyEmail, .saveRecoveryKey,
-    ]
+    ]).union(TrainingNeeds.builtKinds).union(FoodNeeds.builtKinds)
 
     /// The walk-through's pages, in the engine's order.
-    var walkThrough: [Need] {
-        needs.walkThrough.filter {
-            Self.builtKinds.contains($0.kind) || TrainingNeeds.builtKinds.contains($0.kind) || FoodNeeds.builtKinds.contains($0.kind)
-        }
-    }
+    var walkThrough: [Need] { needs.walkThrough }
 
     /// Whether this launch opens in the walk-through, not the conversation.
     var opensInWalkThrough: Bool { !walkThrough.isEmpty && needs.opensAtLaunch(state: needState, now: clock()) }
@@ -518,13 +592,10 @@ struct Flash: Equatable {
 
     func context(via: LoggedVia) -> ActionContext {
         var ctx = ActionContext(person: uid, locale: locale, timeZone: timeZone, now: clock(), via: via)
-        let model = days
-        let entries = entries
         // Late days, as the Needs engine reads "yesterday": a 01:00 entry fills the evening before, so a habit the
         // gaps page offers is never refused as already logged.
-        ctx.loggedOn = { day in
-            Set(entries.filter { model.lateDay(of: $0.createdAt.date) == day }.map(\.viceID))
-        }
+        let logged = derived.index.value.lateLogged
+        ctx.loggedOn = { logged[$0] ?? [] }
         ctx.knownMoodID = knownMoodID
         ctx.moodVocabulary = moodVocabulary
         ctx.farAboveUsual = farAboveUsual
@@ -560,7 +631,8 @@ struct Flash: Equatable {
             {
                 urgeOfToken[token.id] = urge.id
             }
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false))
+            let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
@@ -657,6 +729,58 @@ struct Flash: Equatable {
         offer = nil
     }
 
+    // MARK: The clock
+
+    static func minute(of now: Date) -> Int { Int((now.timeIntervalSince1970 / 60).rounded(.down)) }
+    static func nextMinute(after now: Date) -> Date { Date(timeIntervalSince1970: Double(minute(of: now) + 1) * 60) }
+
+    private func followClock() {
+        tasks.append(
+            Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let wait = self.map({ Self.nextMinute(after: $0.clock()).timeIntervalSince($0.clock()) }) else { return }
+                    try? await Task.sleep(for: .seconds(wait + 0.05))
+                    self?.tick()
+                }
+            })
+        tasks.append(
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.protectedDataDidBecomeAvailableNotification)
+                    .map({ _ in })
+                {
+                    guard let self else { return }
+                    self.readWhatTheLockHeld()
+                }
+            })
+        for name in [UIApplication.didBecomeActiveNotification, UIApplication.significantTimeChangeNotification] {
+            tasks.append(
+                Task { [weak self] in
+                    for await _ in NotificationCenter.default.notifications(named: name).map({ _ in }) {
+                        guard let self else { return }
+                        self.tick()
+                    }
+                })
+        }
+    }
+
+    /// A journal opened on a locked phone (the Watch, Health) read these as absent.
+    private func readWhatTheLockHeld() {
+        if needStateFile?.missed == true, let saved = needStateFile?.read(NeedStateFile.self) { needState = saved.state }
+        if let file = deviceFile(.heldLadder), file.missed, let held = file.read(HeldLowerings.self) { heldLowerings = held }
+    }
+
+    /// Announces a new minute and a new day. Today left open past midnight moves on with it, so a +1 lands on the day
+    /// the person is in.
+    func tick() {
+        let now = Self.minute(of: clock())
+        guard now != minute else { return }
+        minute = now
+        let before = turnedTo
+        guard today != before else { return }
+        turnedTo = today
+        if day == before { day = today }
+    }
+
     // MARK: Listening
 
     func show(_ next: UndoOffer) {
@@ -675,7 +799,7 @@ struct Flash: Equatable {
     /// The frozen app's floor for whole-journal reads, its date picker's earliest day.
     static let journalFloor = DateComponents(year: 2000, month: 1, day: 1)
     /// How long a whole-journal read waits for the server before answering from this phone's cache.
-    static let wholeReadPatience: Duration = .seconds(10)
+    @ObservationIgnored var wholeReadPatience: Duration = .seconds(10)
 
     /// Every entry from `journalFloor` on, oldest first, for Ask and charts past the window. What lies before the
     /// window is read once per open, never listened to, and held in memory only; the window stays live.
@@ -710,9 +834,20 @@ struct Flash: Equatable {
     /// Whether `day` lies inside the live window.
     func windowHolds(_ day: DayKey) -> Bool { day >= windowStart }
 
-    /// One page of a habit's entries, newest first, at or before `through`.
+    /// One page of a habit's entries, newest first, at or before `through`. A page the server refuses is asked for
+    /// again until it answers or the page that wants it closes.
     func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry> {
-        await source.habitEntries(habitID: habitID, through: through, limit: limit)
+        var tries = 0.0
+        while true {
+            let page = await source.habitEntries(habitID: habitID, through: through, limit: limit)
+            guard let fault = page.fault, !Task.isCancelled else {
+                heardFault(Self.pageRead, nil)
+                return page
+            }
+            heardFault(Self.pageRead, fault)
+            try? await Task.sleep(for: .seconds(min(60, pow(2, tries))))
+            tries += 1
+        }
     }
 
     /// Entries from `day` on, oldest first: the window when it reaches back that far, else the whole-journal read.
@@ -735,11 +870,39 @@ struct Flash: Equatable {
         return read.rows.filter { !ids.contains($0.id) } + live
     }
 
+    private func readWeighIns() {
+        guard !readingWeighIns else { return }
+        readingWeighIns = true
+        Task { [weak self] in
+            guard let self else { return }
+            let all = await allRecords(.weighIns)
+            readingWeighIns = false
+            if weighInsBeforeWindow != all { weighInsBeforeWindow = all }
+        }
+    }
+
+    private func readLedgerLogs() {
+        guard !readingLogs, let first = coachState.ledger.map(\.ref.day).min(), first < windowStart.text else { return }
+        readingLogs = true
+        Task { [weak self] in
+            guard let self else { return }
+            let all = await allRecords(.trainingSessions)
+            readingLogs = false
+            // Read from the cache alone, a missing log would read as a session owed; the server's rows move
+            // `wholeRevision` and this reads again.
+            if recordsUnconfirmed.contains(.trainingSessions) { return logsWaiting = true }
+            logsWaiting = false
+            logsBeforeWindow = all.compactMap(\.sessionLog)
+        }
+    }
+
     private func readOlder() -> Task<WholeRead<Entry>, Never> {
         olderReader?.stop()
-        let whole = WholeReader(source.entries(from: floor, to: days.start(of: windowStart)))
+        let whole = WholeReader(source.entries(from: floor, to: days.start(of: windowStart))) { [weak self] code in
+            self?.heardFault(Self.olderListen, code)
+        }
         olderReader = whole
-        let answer = Task { await whole.answer(within: Self.wholeReadPatience) }
+        let answer = Task { [wholeReadPatience] in await whole.answer(within: wholeReadPatience) }
         olderEntries = answer
         Task { [weak self] in
             let late = await whole.late()
@@ -755,9 +918,11 @@ struct Flash: Equatable {
 
     private func readAllRecords(_ collection: StoreCollection) -> Task<WholeRead<SealedRecord>, Never> {
         recordReaders[collection]?.stop()
-        let whole = WholeReader(source.records(collection, from: floor))
+        let whole = WholeReader(source.records(collection, from: floor)) { [weak self] code in
+            self?.heardFault("older.\(collection.rawValue)", code)
+        }
         recordReaders[collection] = whole
-        let answer = Task { await whole.answer(within: Self.wholeReadPatience) }
+        let answer = Task { [wholeReadPatience] in await whole.answer(within: wholeReadPatience) }
         wholeRecords[collection] = answer
         Task { [weak self] in
             let late = await whole.late()
@@ -854,20 +1019,57 @@ struct Flash: Equatable {
     /// False for a refused read, which keeps the rows already shown. A fault clears only when the server answers.
     private func heard<T>(_ name: String, _ snapshot: Snapshot<T>) -> Bool {
         if let fault = snapshot.fault {
-            if readFaults[name] != fault { readFaults[name] = fault }
-            if name == Self.windowListen { keepOffline() }
+            heardFault(name, fault)
             return false
         }
-        if !snapshot.fromCache, readFaults[name] != nil {
-            readFaults[name] = nil
-            if name == Self.windowListen {
-                keepOffline()
-                wholeRevision += 1
-            }
-        }
+        if !snapshot.fromCache { heardFault(name, nil) }
         return true
     }
 
+    /// The server's word on a listen: refused with `code`, or answered (nil).
+    private func heardFault(_ name: String, _ code: Int?) {
+        let before = readFaults[name]
+        guard before != code else { return }
+        readFaults[name] = code
+        if name == Self.windowListen {
+            keepOffline()
+            if code == nil { wholeRevision += 1 }
+        }
+        if code == nil {
+            troubleTimers.removeValue(forKey: name)?.cancel()
+            troubled.remove(name)
+        } else if before == nil {
+            troubleTimers[name] = Task { [weak self, troubleAfter] in
+                try? await Task.sleep(for: troubleAfter)
+                guard !Task.isCancelled else { return }
+                self?.troubled.insert(name)
+            }
+        }
+    }
+
+    /// What to say of a read the server keeps refusing; nil while none is, and once it answers. The store goes on
+    /// asking.
+    var readTrouble: String? {
+        guard !troubled.isEmpty else { return nil }
+        let what =
+            if troubled.contains(Self.windowListen) || troubled.contains(Self.olderListen)
+                || troubled.contains(Self.pageRead)
+            {
+                "your entries"
+            } else if troubled.contains("habits") {
+                "your habits"
+            } else if troubled.contains("household") {
+                "your household"
+            } else if troubled.contains("foodShelves") {
+                "your kitchen"
+            } else {
+                "some of your journal"
+            }
+        return "Can't reach \(what). Trying again."
+    }
+
+    private static let olderListen = "older.entries"
+    private static let pageRead = "habitPage"
     private static let windowListen = "entries"
     /// How long the window may go without the server's word before the phone counts as offline.
     static let offlineGrace: Duration = .seconds(3)
@@ -901,10 +1103,11 @@ struct Flash: Equatable {
             for await snapshot in source.entries(from: from, to: .distantFuture) {
                 guard let self, !Task.isCancelled else { return }
                 guard self.heard(Self.windowListen, snapshot) else { continue }
-                self.entries = snapshot.rows
-                self.pending = snapshot.pending
+                // A snapshot that only confirms what is shown redraws nothing.
+                if self.entries != snapshot.rows { self.entries = snapshot.rows }
+                if self.pending != snapshot.pending { self.pending = snapshot.pending }
                 let confirmedNow = !snapshot.fromCache && !self.windowConfirmed
-                self.windowConfirmed = !snapshot.fromCache
+                if self.windowConfirmed == snapshot.fromCache { self.windowConfirmed = !snapshot.fromCache }
                 if confirmedNow { self.wholeRevision += 1 }
                 if self.windowConfirmed { self.retryUnconfirmedWhole() }
                 self.keepOffline()
@@ -982,13 +1185,18 @@ final class WholeReader<T: Sendable>: Sendable {
     private let rows: WholeRows<T>
     private let reading: Task<Void, Never>
 
-    init(_ stream: AsyncStream<Snapshot<T>>) {
+    /// `refused` hears each refusal's code, and nil once the server answers.
+    init(_ stream: AsyncStream<Snapshot<T>>, refused: @escaping @MainActor @Sendable (Int?) -> Void = { _ in }) {
         let rows = WholeRows<T>()
         self.rows = rows
         reading = Task {
-            for await snapshot in stream where snapshot.fault == nil {
+            for await snapshot in stream {
+                if let fault = snapshot.fault {
+                    await refused(fault)
+                    continue
+                }
                 await rows.heard(snapshot.rows, confirmed: !snapshot.fromCache)
-                if !snapshot.fromCache { return }
+                if !snapshot.fromCache { return await refused(nil) }
             }
         }
     }

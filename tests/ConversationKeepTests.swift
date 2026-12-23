@@ -104,7 +104,7 @@ import XCTest
         // An unrouted request plays `talk`'s script, standing in for the server's router.
         let transport = ScriptedCoachTransport(scripts: [.talk: ask, .ask: ask])
         let (_, conversation, _) = await open(transport: transport)
-        let asked = conversation.append(.person, [CoachBlock(.text("how many coffees this month?"))])
+        let asked = conversation.append(.person, [CoachBlock(.text("is my coffee creeping up?"))])
 
         await conversation.askClaude(asked)
 
@@ -116,18 +116,69 @@ import XCTest
         XCTAssertTrue(reply.blocks.contains { if case .chart = $0.kind { true } else { false } })
     }
 
-    func testAStatusLineKeepsItsDetail() async throws {
-        let transport = ScriptedCoachTransport(
-            scripts: [.talk: { _ in [.status(.reading, detail: "Reading the buying guide")] }], holds: true)
+    /// A second message goes when the first is answered, a chart shows before its words, and Stop drops only the
+    /// answer under way.
+    func testASecondMessageIsAnsweredAfterTheFirst() async throws {
+        let transport = ScriptedCoachTransport()
         let (_, conversation, _) = await open(transport: transport)
+        let first = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
+        let second = conversation.append(.person, [CoachBlock(.text("and my Fridays?"))])
+        async let one: Void = conversation.askClaude(first)
+        async let two: Void = conversation.askClaude(second)
+        _ = await (one, two)
+        XCTAssertEqual(conversation.messages.compactMap(\.answers), [first, second])
+        XCTAssertEqual(transport.requests.compactMap(\.text), ["why are my Thursdays so heavy?", "and my Fridays?"])
+    }
+
+    func testAChartShowsWhileTheWordsAreStillComing() async throws {
+        let spec = WireValue.object([
+            "series": .array([.object(["habit": .number(1), "measure": .string("count")])]), "range": .string("30d"),
+            "view": .string("line"),
+        ])
+        let chart = WireBlock(type: "chart", id: "b1", alt: "Coffee", fields: .object(["spec": spec]))
+        let (_, conversation, _) = await open(transport: ScriptedCoachTransport(scripts: [.talk: { _ in [.block(chart)] }], holds: true))
         let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
         let turn = Task { await conversation.askClaude(asked, ability: .talk) }
-        for _ in 0..<100 where conversation.working?.details.isEmpty != false {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        XCTAssertEqual(conversation.working?.stages, [.reading])
-        XCTAssertEqual(conversation.working?.details, ["Reading the buying guide"])
+        for _ in 0..<100 where conversation.working?.blocks.isEmpty != false { try await Task.sleep(for: .milliseconds(10)) }
+        guard case .chart? = conversation.working?.blocks.first?.kind else { return XCTFail("\(String(describing: conversation.working))") }
         conversation.stop()
-        _ = await turn.value
+        await turn.value
+        XCTAssertNil(conversation.working)
+        XCTAssertFalse(conversation.messages.contains { $0.answers == asked })
+    }
+
+    /// Clear is for good: an answer under way is dropped, and what the store still holds is not read back.
+    func testClearedMessagesDoNotComeBack() async throws {
+        let (journal, conversation, coach) = await open(transport: ScriptedCoachTransport(holds: true))
+        let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
+        let stored = conversation.messages
+        let turn = Task { await conversation.askClaude(asked, ability: .talk) }
+        for _ in 0..<100 where conversation.working == nil { try await Task.sleep(for: .milliseconds(10)) }
+        conversation.clear()
+        await turn.value
+        conversation.restore(stored)
+        XCTAssertTrue(conversation.messages.isEmpty)
+        XCTAssertTrue(coach.kept.isEmpty)
+        let later = CoachMessage(id: "later", from: .person, at: journal.clock().addingTimeInterval(60), blocks: [CoachBlock(.text("hello"))])
+        conversation.restore([later])
+        XCTAssertEqual(conversation.messages.map(\.id), ["later"])
+    }
+
+    /// The server's router is skipped only where the words are plain.
+    func testPlainWordsNameTheirCoach() async {
+        let journal = await PreviewJournal.model()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        let cases: [(String, Ability?, TalkDomain?)] = [
+            ("how many coffees this month?", .ask, nil), ("am I drinking more than last month?", .ask, nil),
+            ("how much coffee should I have?", nil, nil), ("move tomorrow's session to Friday", .talk, .train),
+            ("I want to start training again, 3 days a week with dumbbells", .talk, .train),
+            ("plan dinners for the week", .talk, .food), ("rename wine to red wine and delete the last thing I logged", .talk, .general),
+            ("did a workout this morning", nil, nil), ("had chicken for dinner", nil, nil), ("why am I so tired?", nil, nil),
+        ]
+        for (said, ability, domain) in cases {
+            let plan = CoachRouter().plan(CoachAsk(text: said), ability: nil, context: context)
+            XCTAssertEqual(plan.ability, ability, said)
+            XCTAssertEqual(plan.domain, domain, said)
+        }
     }
 }

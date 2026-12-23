@@ -24,7 +24,7 @@ struct RootView: View {
             case .erasing: ErasingScreen()
             case .ready:
                 if let journal = app.journal {
-                    Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
+                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
                         .environment(\.weekWords, WeekRead.source(app))
                 }
             }
@@ -63,26 +63,25 @@ private struct FlowSwap: View {
     let navigator: Navigator
     /// The flow drawn: the navigator's, held through the cover's own dismissal after it goes nil.
     @State private var shown: FlowRoute?
-    @Environment(\.look) private var look
+    /// What could be undone when the cover opened: the page under it shows that, and shows it again after.
+    @State private var before: String?
 
     init(app: AppModel, navigator: Navigator) {
         self.app = app
         self.navigator = navigator
         _shown = State(initialValue: navigator.flow)
+        _before = State(initialValue: app.journal?.offer?.id)
     }
 
     var body: some View {
         ZStack {
-            if let flow = shown, let journal = app.journal {
-                flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
-                    .id(flow)
-                    .transition(look.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))))
+            if let shown, let journal = app.journal {
+                FlowSteps(shown) { flow in
+                    flow.page.undoHost(except: before).session(app, journal).environment(\.weekWords, WeekRead.source(app))
+                }
             }
         }
-        .onChange(of: navigator.flow) { old, new in
-            guard let new else { return }
-            if old == nil { shown = new } else { withAnimation(look.change()) { shown = new } }
-        }
+        .onChange(of: navigator.flow) { _, new in if let new { shown = new } }
     }
 }
 
@@ -116,25 +115,23 @@ struct Shell: View {
     var body: some View {
         @Bindable var navigator = navigator
         ZStack {
-            NavigationStack(path: $navigator.path) {
-                ZStack {
-                    switch navigator.place {
-                    case .today: TodayScreen()
-                    case .history: TrendsScreen()
-                    case .training: TrainingScreen()
-                    case .food: FoodScreen()
+            // Stacked, not an inset on the stack: an inset never reaches the pages inside it, so the end of every page
+            // lay behind the bar. The bar stays put while pages slide over it.
+            VStack(spacing: 0) {
+                NavigationStack(path: $navigator.path) {
+                    Places(shown: navigator.place)
+                    // Here, not on Today: the report and Needs need it whichever place is shown.
+                    .patternsUpkeep()
+                    .skinTransition(.placeSwitched, on: navigator.place)
+                    // Once, under every place, so none can miss it.
+                    .ground(under: navigator.place == .today ? .cards : .words)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Route.self) { route in
+                        route.page.toolbar(.hidden, for: .navigationBar)
                     }
                 }
-                // Here, not on Today: the report and Needs need it whichever place is shown.
-                .patternsUpkeep()
-                .skinTransition(.placeSwitched, on: navigator.place)
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { route in
-                    route.page.toolbar(.hidden, for: .navigationBar)
-                }
+                BottomChrome()
             }
-            // On the stack, not on each page: the bar stays put while pages slide over it.
-            .safeAreaInset(edge: .bottom, spacing: 0) { BottomChrome() }
             .accessibilityHidden(navigator.coach != nil)
             if let entry = navigator.coach {
                 ConversationScreen(entry: entry)
@@ -175,7 +172,7 @@ struct Shell: View {
         case .today: navigator.show(.today)
         case .needs: journal.walkThrough.isEmpty ? navigator.show(.today) : navigator.start(.needs)
         case .checkIn(let promptID): navigator.start(.checkIn(promptID: promptID))
-        case .entryNote(let entryID): if journal.entry(entryID) != nil { navigator.start(.entryEdit(id: entryID)) }
+        case .entryNote(let entryID): if journal.entry(entryID) != nil { navigator.start(.entryNote(id: entryID)) }
         }
     }
 
@@ -183,7 +180,7 @@ struct Shell: View {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
         case .replyReady: navigator.openCoach()
-        case .sessionDue: navigator.start(.sessionPreview(ref: tap.id), from: tap)
+        case .sessionDue: navigator.start(.plannedSession(ref: tap.id), from: tap)
         case .sessionStep: navigator.start(.player, from: tap)
         case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
         case .stillThere:
@@ -202,12 +199,14 @@ struct Shell: View {
 struct UndoSlot: View {
     /// Room under the bar while it shows.
     var gap: CGFloat = 0
+    /// An offer shown elsewhere.
+    var except: String?
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
     var body: some View {
         ZStack {
-            if let offer = journal.offer {
+            if let offer = journal.offer, offer.id != except {
                 UndoBar(offer.words, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, gap)
@@ -216,16 +215,26 @@ struct UndoSlot: View {
             }
         }
         .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
-        .haptic(.log, trigger: journal.flash)
-        .haptic(.undo, trigger: journal.undone)
-        .haptic(.error, trigger: journal.refusals)
+        .modifier(OfferHaptics())
+    }
+}
+
+/// A log, an Undo and a refusal, felt once wherever the offer is drawn.
+struct OfferHaptics: ViewModifier {
+    @Environment(JournalModel.self) private var journal
+
+    func body(content: Content) -> some View {
+        content
+            .haptic(.log, trigger: journal.flash)
+            .haptic(.undo, trigger: journal.undone)
+            .haptic(.error, trigger: journal.refusals)
     }
 }
 
 extension View {
     /// Shows the Undo bar at the foot of a full-window screen. The shell and every flow already have it.
-    func undoHost() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { UndoSlot(gap: Space.xs) }
+    func undoHost(except: String? = nil) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { UndoSlot(gap: Space.xs, except: except) }
     }
 }
 
@@ -251,6 +260,7 @@ extension Route {
         case .foodDay(let day): FoodDayScreen(day: day)
         case .foods: FoodsScreen()
         case .nutritionGoals: NutritionGoalsScreen()
+        case .foodTrends(let id): FoodTrendsScreen(nutrient: id)
         case .trendsCompare: TrendsCompareScreen()
         case .trendsWhen: TrendsWhenScreen()
         case .trendsTriggers: TrendsTriggersScreen()
@@ -287,6 +297,7 @@ extension FlowRoute {
         case .log(let day): LogChooser(day: day)
         case .logHabit(let id, let day): LogHabitFlow(habitID: id, day: day)
         case .entryEdit(let id): EntryEditFlow(entryID: id)
+        case .entryNote(let id): EntryNoteFlow(entryID: id)
         case .habitNew: HabitEditFlow(habitID: nil)
         case .habitEdit(let id): HabitEditFlow(habitID: id)
         case .habitLine(let id): HabitLineFlow(habitID: id)
@@ -311,14 +322,13 @@ extension FlowRoute {
         case .foodAnswers: FoodAnswersFlow()
         case .trainingSetup: TrainingSetupFlow()
         case .startWeek: StartWeekFlow()
-        case .sessionPreview(let ref): SessionPreviewFlow(ref: ref)
+        case .sessionPreview(let ref): PlannedSessionFlow(ref: ref)
         case .player: PlayerScreen()
         case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID)
         case .morningCheck(let logID): MorningCheckFlow(logID: logID)
         case .screenTimeSetup: ScreenTimeSetupFlow()
         case .plannedSession(let ref): PlannedSessionFlow(ref: ref)
         case .addSession: AddSessionFlow()
-        case .planProposal(let id): PlanProposalFlow(id: id)
         case .planDay(let id): PlanDayFlow(id: id)
         case .report(let habitID): ReportFlow(habitID: habitID)
         case .kitchenItem(let id): KitchenItemFlow(itemID: id)

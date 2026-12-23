@@ -7,15 +7,6 @@ import Store
 @MainActor final class ReportUpkeep {
     var ranAt: Date?
     var running = false
-    /// What the last run read from Health, so a Health refresh that changed nothing runs nothing.
-    var health: HealthDaily?
-    var healthStamp: Date?
-    /// The one run waiting for the hour to pass after Health changed.
-    var waiting: Task<Void, Never>?
-    /// Health changed while a run was under way; looked at again when it ends.
-    var healthPending = false
-    /// Findings whose card has been shown while new; read from the sealed file on first use.
-    var seen: Set<String>?
 }
 
 /// The kept report: what the engine reads and when it runs.
@@ -32,7 +23,7 @@ extension PatternsModel {
             uses: journal.entries.map(HabitUse.init(entry:)))
         let held = journal.records
         var input = InsightsInput(
-            today: journal.today, journal: days, markers: markers, previous: report, habitNames: Self.names(journal))
+            today: journal.today, journal: days, habitNames: Self.names(journal))
         input.cleanDays = ReportInputs.cleanDays(held[.dayStates] ?? [])
         input.moods = ReportInputs.moods(held[.moods] ?? [], days: journal.days)
         input.meals = ReportInputs.meals(journal.meals.map(\.meal), days: journal.days)
@@ -44,11 +35,10 @@ extension PatternsModel {
         Dictionary(journal.habits.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// The whole journal, as the engine reads it: every entry and record from the journal's floor, Health's days
-    /// and the calendar's busy times while each is connected.
-    func wholeInput(_ journal: JournalModel, health: HealthDaily?) async -> InsightsInput {
+    /// The whole journal, as the engine reads it: every entry and record from the journal's floor, and the calendar's
+    /// busy times while it is connected.
+    func wholeInput(_ journal: JournalModel) async -> InsightsInput {
         let entries = await journal.allEntries()
-        let urges = await journal.allRecords(.urges).compactMap(\.urge)
         let logs = await journal.allRecords(.trainingSessions).compactMap(\.sessionLog)
         let moodRecords = await journal.allRecords(.moods)
         let meals = await journal.allRecords(.meals).compactMap { r in r.opened.flatMap { Meal.read(.object($0)) } }
@@ -61,14 +51,6 @@ extension PatternsModel {
             // An empty read is a calendar that gave nothing, not one with no busy time.
             calendar = read.isEmpty ? nil : read
         }
-        let moments: [UrgeMoment] = urges.map { urge in
-            let outcome: UrgeMoment.Outcome = switch urge.content.outcome {
-            case .passed: .passed
-            case .hadOne: .hadOne
-            case .stillThere, nil: .unknown
-            }
-            return UrgeMoment(habitID: urge.viceID, at: urge.createdAt.date, strength: Int(urge.content.strength ?? 0), outcome: outcome)
-        }
         let sessions: [SessionMoment] = logs.compactMap { log in
             guard let day = DayKey(parsing: log.plannedFor) else { return nil }
             let state: SessionMoment.State = switch log.outcome {
@@ -76,19 +58,14 @@ extension PatternsModel {
             case .partial: .partial
             default: .done
             }
-            return SessionMoment(day: day, state: state, effort: log.effort.map(Double.init))
+            return SessionMoment(day: day, state: state)
         }
         var input = InsightsInput(
-            today: journal.today, journal: days, urges: moments, sessions: sessions, calendar: calendar, markers: markers,
-            previous: report, seen: seen(journal), habitNames: Self.names(journal))
+            today: journal.today, journal: days, sessions: sessions, calendar: calendar, habitNames: Self.names(journal))
         input.cleanDays = ReportInputs.cleanDays(await journal.allRecords(.dayStates))
         input.moods = ReportInputs.moods(moodRecords, days: journal.days)
-        input.prompts = ReportInputs.prompts(moods: moodRecords, checkIns: await journal.allRecords(.checkIns))
         input.meals = ReportInputs.meals(meals, days: journal.days)
         input.weights = ReportInputs.weights(await journal.allRecords(.weighIns))
-        input.health = ReportInputs.health(health)
-        input.screen = ReportInputs.screen(await journal.allRecords(.screenDays))
-        input.planChanges = ReportInputs.planChanges(journal.coachState, days: journal.days)
         return input
     }
 
@@ -111,26 +88,11 @@ extension PatternsModel {
         if !force, Self.waitUntil(ranAt: upkeep.ranAt, now: journal.clock()) != nil { return }
         upkeep.running = true
         defer { upkeep.running = false }
-        let healthFile = journal.healthFiles.daily
-        let stamp = healthFile.flatMap { Self.stamp($0) }
-        let health = healthFile?.read(HealthDaily.self)
-        let input = await wholeInput(journal, health: health)
-        let ran = await Task.detached(priority: .utility) { InsightsEngine.report(input) }.value
-        // A card shown while the run was under way.
-        let made = Self.marking(ran, seen: seen(journal))
+        let input = await wholeInput(journal)
+        let made = await Task.detached(priority: .utility) { InsightsEngine.report(input) }.value
         upkeep.ranAt = journal.clock()
-        upkeep.health = health
-        upkeep.healthStamp = stamp
-        upkeep.waiting?.cancel()
-        upkeep.waiting = nil
         report = made
         if let data = KeptReport.encode(made) { file?.write(data) }
-        keepSeen(made, journal)
-        upkeep.running = false
-        if upkeep.healthPending {
-            upkeep.healthPending = false
-            await healthChanged(journal)
-        }
     }
 
     /// Nil when a run may start now; otherwise when the hour since the last run is up.
@@ -138,87 +100,5 @@ extension PatternsModel {
         guard let ranAt else { return nil }
         let next = ranAt.addingTimeInterval(reportEvery)
         return now < next ? next : nil
-    }
-
-    nonisolated static func stamp(_ file: SealedDeviceFile) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: file.url.path))?[.modificationDate] as? Date
-    }
-
-    // MARK: Health
-
-    /// After a Health refresh wrote its file: when what the report reads from it differs, the report runs again, now if the
-    /// hour since the last run is up, else once when it is.
-    func healthChanged(_ journal: JournalModel) async {
-        let upkeep = journal.reportUpkeep
-        if upkeep.running {
-            upkeep.healthPending = true
-            return
-        }
-        // Before the first run nothing waits on Health: that run reads the file.
-        guard upkeep.ranAt != nil, let file = journal.healthFiles.daily else { return }
-        let stamp = Self.stamp(file)
-        guard stamp != upkeep.healthStamp else { return }
-        let health = file.read(HealthDaily.self)
-        guard ReportInputs.health(health) != ReportInputs.health(upkeep.health) else {
-            upkeep.healthStamp = stamp
-            return
-        }
-        guard let next = Self.waitUntil(ranAt: upkeep.ranAt, now: journal.clock()) else {
-            await runReport(journal)
-            return
-        }
-        guard upkeep.waiting == nil else { return }
-        let wait = max(0, next.timeIntervalSince(journal.clock()))
-        upkeep.waiting = Task { [weak self, weak journal] in
-            try? await Task.sleep(for: .seconds(wait))
-            guard !Task.isCancelled, let self, let journal, journal.reportUpkeep === upkeep else { return }
-            upkeep.waiting = nil
-            await self.runReport(journal)
-        }
-    }
-
-    // MARK: Seen
-
-    /// The findings whose card has been shown while new, kept sealed on this phone.
-    func seen(_ journal: JournalModel) -> Set<String> {
-        let upkeep = journal.reportUpkeep
-        if let held = upkeep.seen { return held }
-        let read = journal.deviceFile(.patternsSeen)?.read([String].self).map(Set.init) ?? []
-        upkeep.seen = read
-        return read
-    }
-
-    /// A new finding's card was shown: it is new no longer, here and in the kept report.
-    func shown(_ pattern: Pattern, _ journal: JournalModel) {
-        guard pattern.isNew else { return }
-        var held = seen(journal)
-        guard held.insert(pattern.id).inserted else { return }
-        journal.reportUpkeep.seen = held
-        journal.deviceFile(.patternsSeen)?.write(held.sorted())
-        guard let report else { return }
-        let next = Self.marking(report, seen: held)
-        self.report = next
-        if let data = KeptReport.encode(next) { journal.deviceFile(.insightsReport)?.write(data) }
-    }
-
-    /// The report with every seen finding no longer new.
-    nonisolated static func marking(_ report: InsightsReport, seen: Set<String>) -> InsightsReport {
-        guard report.patterns.contains(where: { $0.isNew && seen.contains($0.id) }) else { return report }
-        let patterns = report.patterns.map { p in
-            p.isNew && seen.contains(p.id) ? Pattern(id: p.id, link: p.link, isNew: false) : p
-        }
-        return InsightsReport(
-            asOf: report.asOf, patterns: patterns, notClear: report.notClear, descriptions: report.descriptions,
-            changes: report.changes, unavailable: report.unavailable, modelDays: report.modelDays)
-    }
-
-    /// Keeps only ids a finding still new in this run needs. Once a run has made a seen finding old, the kept
-    /// report says so and its id goes.
-    private func keepSeen(_ made: InsightsReport, _ journal: JournalModel) {
-        let held = seen(journal)
-        let kept = held.intersection(made.patterns.filter(\.isNew).map(\.id))
-        guard kept != held else { return }
-        journal.reportUpkeep.seen = kept
-        journal.deviceFile(.patternsSeen)?.write(kept.sorted())
     }
 }

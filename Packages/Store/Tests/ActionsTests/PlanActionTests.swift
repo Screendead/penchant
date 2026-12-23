@@ -128,7 +128,7 @@ private func state(_ j: FoodJournal) async throws -> CoachState { try #require(t
 
 @Test func swapKeepsTheDosesAndDropsTheOldLoadLimit() async throws {
     let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
-    let (wrong, _) = try await run(SessionSwapExercise.self, .init(session: "2026-12-19/1", from: "goblet-squat", to: "push-up"), j)
+    let (wrong, _) = try await run(SessionSwapExercise.self, .init(session: "2026-12-19/1", from: "goblet-squat", to: "walk"), j)
     #expect(wrong.outcome == .refused([.kind]))
     let (r, _) = try await run(SessionSwapExercise.self, .init(session: "2026-12-19/1", from: "goblet-squat", to: "split-squat"), j)
     #expect(r.words == "Swapped Goblet squat for Split squat in Strength A.")

@@ -40,6 +40,25 @@ public struct NeedsInput: Sendable {
     public init(habits: [Habit], entries: [Entry]) {
         self.init(habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)))
     }
+
+    /// The next moment after `now` that a check-in, an urge or a session changes the list by itself. Everything else
+    /// changes on a whole minute.
+    public func nextEdge(after now: Date) -> Date? {
+        var edges: [Date] = []
+        for m in checkIns?.moments ?? [] where !m.answered && !m.withdrawn {
+            edges += [m.at, m.at.addingTimeInterval(Needs.checkInOpenFor)]
+        }
+        for u in urges where u.followUpAccepted && !u.outcomeSaved {
+            edges.append(u.at.addingTimeInterval(Needs.urgeFollowUpAfter))
+        }
+        for s in sessions {
+            if let at = s.at { edges += [at.addingTimeInterval(-Needs.sessionShowsBefore), at] }
+            if let done = s.doneAt {
+                edges += [done.addingTimeInterval(Needs.morningCheckFrom), done.addingTimeInterval(Needs.afterSessionFor)]
+            }
+        }
+        return edges.filter { $0 > now }.min()
+    }
 }
 
 /// A habit as the status line names it.
@@ -190,10 +209,8 @@ public struct AccountFacts: Hashable, Sendable {
     }
 }
 
-/// What `insights-and-models.md` publishes that the Needs and the strip read (its section 11).
+/// What Patterns, the weekly card and the year publish that the Needs and the strip read.
 public struct ModelOutputs: Hashable, Sendable {
-    /// Read by the engine and by nothing here: the heavy-day question is cut (`cut-list.md`), so it makes no Need.
-    public var heavyDayYesterday: Bool
     /// `callItOpen(week)`.
     public var callItOpen: Bool
     /// The kept report; nil before the first run.
@@ -202,45 +219,14 @@ public struct ModelOutputs: Hashable, Sendable {
     public var weeklyCardReady: DayKey?
     /// The year whose cards are in season.
     public var yearReady: Int?
-    /// A source a pattern or the coach waits for, asked once per reason.
-    public var sourceWanted: InsightSource?
-    /// Each waiting model's threshold and progress: "Patterns need 14 days with a check-in. You have 6."
-    public var waitingFor: [ModelProgress]
 
     public init(
-        heavyDayYesterday: Bool = false, callItOpen: Bool = false, report: InsightsReport? = nil,
-        weeklyCardReady: DayKey? = nil, yearReady: Int? = nil, sourceWanted: InsightSource? = nil,
-        waitingFor: [ModelProgress] = []
+        callItOpen: Bool = false, report: InsightsReport? = nil, weeklyCardReady: DayKey? = nil, yearReady: Int? = nil
     ) {
-        self.heavyDayYesterday = heavyDayYesterday
         self.callItOpen = callItOpen
         self.report = report
         self.weeklyCardReady = weeklyCardReady
         self.yearReady = yearReady
-        self.sourceWanted = sourceWanted
-        self.waitingFor = waitingFor
-    }
-}
-
-/// A count against a threshold the model owns; copy reads both and types neither.
-public struct ModelProgress: Hashable, Sendable {
-    public enum Unit: String, Hashable, Sendable { case days, daysWithCheckIn }
-
-    public let unit: Unit
-    public let needs: Int
-    public let has: Int
-
-    public init(unit: Unit, needs: Int, has: Int) {
-        self.unit = unit
-        self.needs = needs
-        self.has = has
-    }
-
-    public var line: String {
-        switch unit {
-        case .days: "Patterns need \(needs) days. You have \(has)."
-        case .daysWithCheckIn: "Patterns need \(needs) days with a check-in. You have \(has)."
-        }
     }
 }
 

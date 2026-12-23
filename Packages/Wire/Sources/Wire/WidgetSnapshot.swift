@@ -51,7 +51,12 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.top = top
     }
 
-    public var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
+    /// The same snapshot always gives the same bytes: the writer tells a change by them.
+    public var data: Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(self)) ?? Data()
+    }
 
     /// A habit as the snapshot needs it, archived and locked ones included so the marks match the app's.
     public struct Source: Equatable, Sendable {

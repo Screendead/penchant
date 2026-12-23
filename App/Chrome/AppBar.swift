@@ -2,19 +2,26 @@ import Kit
 import SwiftUI
 import UIKit
 
-/// What sits under every place and pushed page: the Undo bar, the coach row on a place's root, and the bar. The
-/// keyboard takes the row's and the bar's room while it is up.
+/// What sits under every place and pushed page: the coach row on a place's root, and the bar. After a change the
+/// offer to undo it stands where the coach's field was, so it covers nothing and nothing moves; a pushed page has no
+/// field, so there it comes in over the bar. The keyboard takes the row's and the bar's room while it is up.
 struct BottomChrome: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
     @State private var typing = false
 
     var body: some View {
+        let root = navigator.path.isEmpty
         VStack(spacing: 0) {
-            UndoSlot(gap: Space.xs)
+            if typing || !root { UndoSlot(gap: Space.xs) }
             if !typing {
                 VStack(spacing: 0) {
-                    if navigator.path.isEmpty { CoachRow().transition(look.transition(.move(edge: .bottom).combined(with: .opacity))) }
+                    ReadTroubleLine()
+                    RunningSessionBar().padding(.horizontal, Space.gutter).padding(.top, Space.s)
+                    if root {
+                        CoachRow().modifier(OfferHaptics())
+                            .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                    }
                     AppBar()
                 }
                 .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
@@ -22,16 +29,56 @@ struct BottomChrome: View {
                 .skinned(.bar)
             }
         }
-        .changes(on: navigator.path.isEmpty)
+        .changes(on: root)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
 }
 
-/// "Ask or tell your coach" above the bar, with the microphone in it and the Log button beside it. It is a way
-/// into the conversation, not a field: a tap opens the conversation with the keyboard up, the microphone opens it
-/// listening.
+/// What of the journal the server keeps refusing, in a few words, while it does.
+private struct ReadTroubleLine: View {
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        ZStack {
+            if let trouble = journal.readTrouble {
+                Text(trouble).type(TypeScale.bodyS, .muted).multilineTextAlignment(.center)
+                    .padding(.horizontal, Space.gutter).padding(.top, Space.xs)
+                    .accessibilityIdentifier("read.trouble")
+            }
+        }
+        .changes(on: journal.readTrouble)
+    }
+}
+
+/// "Ask or tell your coach" above the bar, with the label reader's camera and the microphone in it and the Log button
+/// beside it. It is a way into the conversation, not a field: a tap opens the conversation with the keyboard up, the
+/// microphone opens it listening.
 struct CoachRow: View {
+    @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            ZStack {
+                if let offer = journal.offer {
+                    OfferField(offer: offer).id(offer.id).transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                } else {
+                    CoachField().transition(.opacity)
+                }
+            }
+            .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
+            LogButton { navigator.start(.log(day: journal.day)) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, Space.gutter)
+        .padding(.top, Space.s)
+        .padding(.bottom, Space.xxs)
+    }
+}
+
+private struct CoachField: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
     @Environment(ConversationModel.self) private var conversation
@@ -42,45 +89,85 @@ struct CoachRow: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.input))
-        HStack(spacing: Space.s) {
-            HStack(spacing: 0) {
-                Button { navigator.openCoach(.typing) } label: {
-                    HStack(spacing: Space.xs) {
-                        if conversation.unseenReply {
-                            Circle().fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
-                        }
-                        Text(Self.prompt).type(TypeScale.bodyL, .muted).lineLimit(1).minimumScaleFactor(0.7)
+        HStack(spacing: 0) {
+            Button { navigator.openCoach(.typing) } label: {
+                HStack(spacing: Space.xs) {
+                    if conversation.unseenReply {
+                        Circle().fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
                     }
-                    .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight, alignment: .leading)
-                    .padding(.leading, Space.l)
-                    .contentShape(Rectangle())
+                    Text(Self.prompt).type(TypeScale.body, .muted).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Self.prompt)
-                .accessibilityValue(conversation.unseenReply ? "New reply" : "")
-                .accessibilityIdentifier("coach.open")
-                if dictation.available(for: .current) {
-                    Button { navigator.openCoach(.listening) } label: {
-                        AppIcon(.mic, size: Sizes.tabIcon - Space.xxs)
-                            .foregroundStyle(look.palette.text.color)
-                            .frame(width: Sizes.pillHeight, height: Sizes.pillHeight)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Say it")
-                    .accessibilityIdentifier("coach.say")
-                } else {
-                    Color.clear.frame(width: Space.l, height: 1)
+                .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight, alignment: .leading)
+                .padding(.leading, Space.l)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Self.prompt)
+            .accessibilityValue(conversation.unseenReply ? "New reply" : "")
+            .accessibilityIdentifier("coach.open")
+            glyph(.camera, says: "Read a label", id: "coach.label") { navigator.start(.label(.log(day: journal.day))) }
+            if dictation.available(for: .current) {
+                glyph(.mic, says: "Say it", id: "coach.say") { navigator.openCoach(.listening) }
+            }
+        }
+        .padding(.trailing, Space.xxs)
+        .background(look.palette.surface.color, in: shape)
+        .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5))
+    }
+
+    private func glyph(_ glyph: AppGlyph, says: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            AppIcon(glyph, size: Sizes.tabIcon - Space.xxs)
+                .foregroundStyle(look.palette.text.color)
+                .frame(width: Sizes.hitTarget, height: Sizes.pillHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(says)
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// What just changed, in the coach field's place: its words, a note where an entry was logged, and Undo.
+private struct OfferField: View {
+    let offer: UndoOffer
+    @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(offer.words).type(TypeScale.bodyS)
+                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let id = offer.entryID {
+                button("Note", says: "Add a note") {
+                    journal.dismissOffer()
+                    navigator.start(.entryNote(id: id))
                 }
             }
-            .background(look.palette.surface.color, in: shape)
-            .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5))
-            LogButton { navigator.start(.log(day: journal.day)) }
+            if offer.undoable { button("Undo", says: "Undo") { Task { await journal.takeBack() } } }
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, Space.gutter)
-        .padding(.top, Space.s)
-        .padding(.bottom, Space.xxs)
+        .padding(.leading, Space.m)
+        .padding(.trailing, Space.xs)
+        .padding(.vertical, Space.xxs)
+        .frame(minHeight: Sizes.pillHeight)
+        .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+        .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
+        .skinned(.undoBar)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func button(_ title: String, says: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).type(TypeScale.label).fixedSize()
+                .padding(.horizontal, Space.xs)
+                .frame(minHeight: Sizes.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(SkinPress(.quietButton))
+        .accessibilityLabel(says)
     }
 }
 

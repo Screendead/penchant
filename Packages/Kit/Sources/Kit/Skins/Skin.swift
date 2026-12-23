@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The parts of the kit a skin may draw chrome for.
 public enum SkinPart: String, Sendable, Hashable, CaseIterable {
-    case primaryButton, quietButton, roundButton, logButton, choiceRow, field, chip, linkRow, undoBar, stepper, bar
+    case primaryButton, quietButton, roundButton, logButton, choiceRow, field, chip, linkRow, undoBar, bar
 }
 
 /// One-off overlays a skin may play.
@@ -40,18 +40,19 @@ public struct AmbientRates: Sendable, Hashable {
     public var backdrop: Double
     public var veil: Double
     public var dial: Double
-    /// Chrome and cards at rest: Terminal's cursor blink.
-    public var chrome: Double
 
-    public init(backdrop: Double = 0, veil: Double = 0, dial: Double = 0, chrome: Double = 0) {
+    public init(backdrop: Double = 0, veil: Double = 0, dial: Double = 0) {
         self.backdrop = backdrop
         self.veil = veil
         self.dial = dial
-        self.chrome = chrome
     }
 
     public static let still = AmbientRates()
 }
+
+/// What stands on a ground. Over `cards` a backdrop may be as bright as it likes, since text there has a card behind
+/// it; over `words` it stays dark enough to read bare text on.
+public enum SkinGroundKind: String, Sendable, Hashable, CaseIterable { case words, cards }
 
 /// A bead's place on the dial for a skin's face: its centre in the dial's own points from the middle, and its hue.
 public struct SkinBead: Sendable, Hashable {
@@ -64,56 +65,71 @@ public struct SkinBead: Sendable, Hashable {
     }
 }
 
-/// What a theme draws beyond its tokens. Every hook returns the same picture for the same `t`, keeps nothing
-/// between frames, and returns nil to draw nothing. Skins draw with `Canvas`, gradients and shapes here; a skin that
-/// needs a Metal shader lives in the app target, since `ShaderLibrary` is missing on watchOS.
+/// What a theme draws beyond its tokens. Every hook returns the same picture for the same input, keeps nothing
+/// between frames, and returns nil to draw nothing. What moves is a hook of its own, apart from what stands still
+/// beside it, so a frame of one never redraws the other. Skins draw with `Canvas`, gradients and shapes here; a skin
+/// that needs a Metal shader lives in the app target, since `ShaderLibrary` is missing on watchOS.
 @MainActor public protocol Skin: Sendable {
     /// Over a part, in the part's own bounds; it may draw past them. Never hit-testable.
-    func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView?
+    func chrome(_ part: SkinPart, pressed: Bool, look: Look) -> AnyView?
+    /// What moves on a part at rest, over its chrome: Terminal's cursor, the glint on Neon's Log button.
+    func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView?
+    /// Frames a second for `chromeMotion`; 0 has none.
+    func chromeRate(_ part: SkinPart) -> Double
+    /// Whether `chrome` draws the part's edge, so Kit leaves its own line off.
+    func drawsEdge(_ part: SkinPart) -> Bool
     /// Behind every place and flow.
-    func backdrop(look: Look, t: TimeInterval) -> AnyView?
+    func backdrop(look: Look, t: TimeInterval, under: SkinGroundKind) -> AnyView?
     /// Over the window; never hit-testable.
     func veil(look: Look, t: TimeInterval) -> AnyView?
-    /// Over the dial's face, under its beads, in a square of `diameter`.
+    /// Over the dial's face, in a square of `diameter`: what stands still.
+    func dialRest(look: Look, diameter: CGFloat) -> AnyView?
+    /// Over `dialRest`, under the beads: what moves.
     func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView?
-    func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView?
-    func transcript(_ role: TranscriptRole) -> TranscriptStyle
     var ambientRates: AmbientRates { get }
+    /// Seconds a moment plays; 0 has none.
+    func momentSpan(_ moment: SkinMoment) -> TimeInterval
+    /// `anchors` are the places on screen a moment may draw between, as Neon's laser from the Log button to the ring.
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView?
+    func transcript(_ role: TranscriptRole) -> TranscriptStyle
 
     /// Seconds a press effect plays after the release (it plays while held too); 0 has none. Under Reduce Motion no
     /// press effect plays.
     func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval
-    /// Over a pressed part, in its bounds, held and for `pressSpan` after (`SkinPressPhase.rest` between presses): Terminal's particles and pane scan, Neon's bloom pulse,
-    /// streak and sparks. Under Dim Flashing Lights (`look.dimFlashingLights`) it draws nothing that flashes.
+    /// Over a pressed part, in its bounds, held and for `pressSpan` after: Terminal's particles and pane scan, Neon's
+    /// bloom pulse, streak and sparks. Under Dim Flashing Lights (`look.dimFlashingLights`) nothing in it flashes.
     func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView?
-    /// The real control, through every press and at rest: Terminal's tear and colour guns, Neon's flicker power.
-    /// Return the same view type for every phase, or the label is rebuilt mid-press; return `content` to leave it be.
-    /// Parts holding a text field are not torn: a `layerEffect` blanks them.
+    /// Whether the part itself is redrawn through a press by `pressWrap`.
+    func wrapsPress(_ part: SkinPart) -> Bool
+    /// The real control through every press and at rest: Terminal's tear and colour guns. Return the same view type
+    /// for every phase, or the label is rebuilt mid-press. A part holding a text field is not wrapped: a `layerEffect`
+    /// blanks it.
     func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView
+    /// Felt as the finger goes down.
+    func pressHaptic(_ part: SkinPart) -> Haptic?
     /// Copies drawn behind a heading's text (the display steps).
     func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow]
     func chartLook(look: Look) -> ChartLook
-    /// Over a card, in its bounds, at `ambientRates.chrome`.
-    func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView?
+    /// Over a card, in its bounds. Still: a dozen are on screen at once.
+    func card(_ card: SkinCard, look: Look) -> AnyView?
+    /// Whether `card` draws the card's edge, so Kit leaves its own line off.
+    var drawsCardEdge: Bool { get }
     /// Seconds a transition plays; 0 has none.
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval
-    /// Over the changing page or place at `progress`, 0 to 1, while it plays.
+    /// Over the changing page or place at `progress`, 0 to 1, while it plays. Never a wrap of the page: a page that
+    /// changes its place in the tree loses its scroll and focus.
     func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView?
-    /// The page or place itself, at `progress` while a transition plays and at 1 between: Neon's band distortion,
-    /// Terminal's line-by-line reveal. Return the same view type for every progress, or the page loses its scroll and
-    /// focus; a `layerEffect` here blanks text fields. Return `content` to leave it be.
-    func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView
-    /// A moment that draws between places on screen, as Neon's Entry saved laser from the Log button to the ring.
-    /// By default the moment without anchors.
-    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView?
 }
 
 extension Skin {
-    public func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? { nil }
-    public func backdrop(look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func chrome(_ part: SkinPart, pressed: Bool, look: Look) -> AnyView? { nil }
+    public func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func chromeRate(_ part: SkinPart) -> Double { 0 }
+    public func drawsEdge(_ part: SkinPart) -> Bool { false }
+    public func backdrop(look: Look, t: TimeInterval, under: SkinGroundKind) -> AnyView? { nil }
     public func veil(look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func dialRest(look: Look, diameter: CGFloat) -> AnyView? { nil }
     public func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? { nil }
-    public func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView? { nil }
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle {
         switch role {
         case .person: TranscriptStyle(shape: .bubble)
@@ -123,20 +139,19 @@ extension Skin {
         }
     }
     public var ambientRates: AmbientRates { .still }
+    public func momentSpan(_ moment: SkinMoment) -> TimeInterval { 0 }
+    public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? { nil }
     public func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval { 0 }
     public func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView? { nil }
+    public func wrapsPress(_ part: SkinPart) -> Bool { false }
     public func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView { content }
+    public func pressHaptic(_ part: SkinPart) -> Haptic? { nil }
     public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { [] }
     public func chartLook(look: Look) -> ChartLook { .standard(look) }
-    public func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView? { nil }
+    public func card(_ card: SkinCard, look: Look) -> AnyView? { nil }
+    public var drawsCardEdge: Bool { false }
     public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval { 0 }
     public func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? { nil }
-    public func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView {
-        content
-    }
-    public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
-        self.moment(moment, look: look, progress: progress)
-    }
 }
 
 /// Paper: tokens only.
@@ -292,11 +307,15 @@ struct SkinChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         let skin = look.skin
+        let rate = skin.chromeRate(part)
         content.overlay {
-            Ambient(rate: skin.ambientRates.chrome) { t in skin.chrome(part, pressed: pressed, look: look, t: t) }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .animation(look.reduceMotion ? look.change() : nil, value: pressed)
+            ZStack {
+                skin.chrome(part, pressed: pressed, look: look)
+                if rate > 0 { Ambient(rate: rate) { t in skin.chromeMotion(part, look: look, t: t) } }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .animation(look.reduceMotion ? look.change() : nil, value: pressed)
         }
     }
 }
@@ -315,6 +334,7 @@ public struct SkinPress: ButtonStyle {
 /// The ground a window, a place or a page stands on: the theme's `bg`, then the skin's backdrop over it. A page that
 /// covers another paints its own, the same picture at the same time, so nothing shows through.
 struct SkinGround: ViewModifier {
+    let under: SkinGroundKind
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
@@ -322,7 +342,7 @@ struct SkinGround: ViewModifier {
         content.background {
             ZStack {
                 look.palette.bg.color
-                Ambient(rate: skin.ambientRates.backdrop) { t in skin.backdrop(look: look, t: t) }
+                Ambient(rate: skin.ambientRates.backdrop) { t in skin.backdrop(look: look, t: t, under: under) }
             }
             .ignoresSafeArea()
             .accessibilityHidden(true)
@@ -398,8 +418,8 @@ extension View {
     public func skinned(_ part: SkinPart) -> some View { modifier(SkinChrome(part: part, pressed: false)) }
 
     /// The theme's ground behind this view: `bg` and the skin's backdrop. Every place and page uses this, never
-    /// `palette.bg` itself.
-    public func ground() -> some View { modifier(SkinGround()) }
+    /// `palette.bg` itself. A place whose words all stand on cards says `cards`.
+    public func ground(under kind: SkinGroundKind = .words) -> some View { modifier(SkinGround(under: kind)) }
 
     /// The skin's veil over this view: once per window.
     public func skinVeil() -> some View { modifier(SkinVeil()) }
@@ -425,6 +445,7 @@ struct SkinMomentOverlay: ViewModifier {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+                .transition(.opacity)
             }
         }
     }

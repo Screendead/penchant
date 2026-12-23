@@ -36,12 +36,11 @@ struct WeekFiguresSent: Equatable {
     var habits: [Habit]
     var training: (done: String, planned: String, weeksInARow: String)?
     var calls: [Call] = []
-    var patterns: [String] = []
     /// Mondays of earlier weeks never graded: the app was not opened.
     var skipped: [DayKey] = []
 
     static func == (a: WeekFiguresSent, b: WeekFiguresSent) -> Bool {
-        a.week == b.week && a.habits == b.habits && a.calls == b.calls && a.patterns == b.patterns && a.skipped == b.skipped
+        a.week == b.week && a.habits == b.habits && a.calls == b.calls && a.skipped == b.skipped
             && a.training?.done == b.training?.done && a.training?.planned == b.training?.planned
             && a.training?.weeksInARow == b.training?.weeksInARow
     }
@@ -49,7 +48,6 @@ struct WeekFiguresSent: Equatable {
     var areas: Set<CoachArea> {
         var out: Set<CoachArea> = [.habits]
         if training != nil { out.insert(.training) }
-        if !patterns.isEmpty { out.insert(.findings) }
         return out
     }
 
@@ -73,7 +71,7 @@ struct WeekFiguresSent: Equatable {
                         "n": .number(Double($0.n)), "guess": .string($0.guess), "actual": .string($0.actual), "score": .string($0.score),
                     ])
                 }),
-            "patterns": .array(patterns.map(WireValue.string)), "skipped": .array(skipped.map { .string($0.text) }),
+            "patterns": .array([]), "skipped": .array(skipped.map { .string($0.text) }),
         ])
     }
 
@@ -88,7 +86,6 @@ struct WeekFiguresSent: Equatable {
         }
         if let t = training { out += [t.done, t.planned, t.weeksInARow] }
         out += calls.flatMap { [$0.guess, $0.actual, $0.score] }
-        out += patterns
         return out
     }
 }

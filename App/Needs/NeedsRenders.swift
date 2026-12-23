@@ -7,14 +7,9 @@ import SwiftUI
 enum NeedsRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            // The launch with three things due: the cover.
+            // The launch with three things due opens on the first question.
             RenderCase("needs", seed: .needsDue) { _ in
                 PreviewAccountHost(account: PreviewAccount()) { NeedsWalkThrough() }
-            },
-            // Inside the walk-through: the check-in, Still there?, and the last page with the one cut Need as
-            // "1 more".
-            RenderCase("needs-walk-checkin", seed: .needsDue) { _ in
-                PreviewAccountHost(account: PreviewAccount()) { NeedsWalkThrough(opensAt: 0) }
             },
             RenderCase("needs-walk-still", seed: .needsDue) { _ in
                 PreviewAccountHost(account: PreviewAccount()) { NeedsWalkThrough(opensAt: 1) }
@@ -44,10 +39,30 @@ enum NeedsRenders {
             RenderCase("settings-recovery-key") { _ in
                 PreviewAccountHost(account: PreviewAccount()) { RecoveryKeyFlow() }
             },
-            RenderCase("needs-card", seed: .needsDue) { _ in
-                NeedsCard().padding(Space.gutter).frame(maxHeight: .infinity, alignment: .top).themedBackground()
-            },
+            RenderCase("needs-card", seed: .needsDue, prepare: refused) { cards($0) },
+            RenderCase("needs-card-neon", seed: .needsDue, theme: .neon, prepare: refused) { cards($0) },
+            RenderCase("needs-card-terminal", seed: .needsDue, theme: .terminal, prepare: refused) { cards($0) },
+            RenderCase("needs-card-weigh", seed: .mealWeek, prepare: { journal in
+                let at = journal.clock().addingTimeInterval(-7 * 86_400)
+                await journal.run(WeightLog.self, .init(value: 82.4, unit: .kilograms, at: at))
+                journal.dismissOffer()
+                try? await Task.sleep(for: .milliseconds(200))
+            }) { cards($0) },
         ]
+    }
+
+    /// Every Need due, each as Today's card asks it.
+    @MainActor static func cards(_ journal: JournalModel) -> some View {
+        PreviewAccountHost(account: refusedAccount) {
+            ScrollView {
+                VStack(spacing: Space.m) {
+                    ForEach(journal.needs.needs) { need in
+                        NeedAnswers(need: need, more: FlowAction("2 more") {}).card(.needCard)
+                    }
+                }
+                .padding(Space.gutter)
+            }
+        }
     }
 
     @MainActor static func refused(_ journal: JournalModel) {
@@ -78,13 +93,4 @@ enum NeedsRenders {
             }
         }
     }
-}
-
-extension View {
-    fileprivate func themedBackground() -> some View { modifier(Backdrop()) }
-}
-
-private struct Backdrop: ViewModifier {
-    @Environment(\.look) private var look
-    func body(content: Content) -> some View { content.background(look.palette.bg.color.ignoresSafeArea()) }
 }

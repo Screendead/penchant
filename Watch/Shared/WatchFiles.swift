@@ -6,6 +6,8 @@ import Wire
 enum WatchFiles {
     private static let contextKey = "watch.context"
     private static let extrasKey = "watch.extras"
+    private static let uncountedKey = "watch.uncounted"
+    private static let unsentKey = "watch.unsent"
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: AppGroup.id) }
 
@@ -21,6 +23,22 @@ enum WatchFiles {
             context?.version == WatchContext.supportedVersion ? context : nil,
             saved.map { WatchExtras(caps: $0.caps, checkIn: $0.checkIn, theme: $0.theme) } ?? WatchExtras()
         )
+    }
+
+    /// This watch's logs that the saved context does not count.
+    static var uncounted: [WatchMessage] {
+        get { messages(uncountedKey) }
+        set { defaults?.set(newValue.map(\.dictionary), forKey: uncountedKey) }
+    }
+
+    /// Logs and undos not yet given to WatchConnectivity.
+    static var unsent: [WatchMessage] {
+        get { messages(unsentKey) }
+        set { defaults?.set(newValue.map(\.dictionary), forKey: unsentKey) }
+    }
+
+    private static func messages(_ key: String) -> [WatchMessage] {
+        (defaults?.array(forKey: key) as? [[String: Any]] ?? []).compactMap(WatchMessage.init(dictionary:))
     }
 
     private struct Saved: Codable {

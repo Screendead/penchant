@@ -22,11 +22,6 @@ struct StripLine: Hashable {
     static let comparisonDays = 7
 
     @MainActor static func choose(_ journal: JournalModel, _ models: ModelOutputs) -> StripLine? {
-        let name = { (id: String) in journal.habit(id)?.name ?? "" }
-        if let new = models.report?.patterns.first(where: \.isNew) {
-            return StripLine(words: "New: " + PatternWords.sentence(new.link, name: name), label: nil,
-                             opens: .patterns(habitID: new.habitIDs.first))
-        }
         if let week = models.weeklyCardReady {
             return StripLine(words: "Your week is ready", label: nil, opens: .week(week))
         }
@@ -36,17 +31,15 @@ struct StripLine: Hashable {
             return StripLine(words: "Your \(year) is ready", label: nil, opens: .year(year))
         }
         if let line = description(journal, models.report) { return line }
-        if let waiting = models.waitingFor.first {
-            return StripLine(words: waiting.line, label: nil, opens: .patterns(habitID: nil))
-        }
         return nil
     }
 
-    /// The habit furthest from its usual over the last week, when any is outside its usual band.
-    @MainActor static func comparison(_ journal: JournalModel) -> StripLine? {
-        let days = JournalDays(
-            dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)),
-            uses: journal.entries.map(HabitUse.init(entry:)))
+    @MainActor static func comparison(_ journal: JournalModel) -> StripLine? { journal.derived.stripComparison.value }
+
+    /// The habit furthest from its usual over the last week, when any is outside its usual band. It counts evenings, as
+    /// the habit page it opens does.
+    @MainActor static func compare(_ journal: JournalModel) -> StripLine? {
+        let days = journal.derived.eveningDays.value
         let last = journal.today.adding(days: -1)
         let span = last.adding(days: 1 - comparisonDays)...last
         var best: (habit: Habit, comparison: Comparison, gap: Double)?
@@ -60,7 +53,7 @@ struct StripLine: Hashable {
         return StripLine(words: "\(best.habit.name), the last 7 days: \(best.comparison.line)", label: nil, opens: .habit(best.habit.id))
     }
 
-    /// One labelled description, a different one each day, when no habit is outside its usual band.
+    /// One description, a different one each day, when no habit is outside its usual band.
     @MainActor static func description(_ journal: JournalModel, _ report: InsightsReport?) -> StripLine? {
         guard let report else { return nil }
         let live = Set(journal.activeHabits.filter { !$0.locked }.map(\.id))
@@ -68,27 +61,40 @@ struct StripLine: Hashable {
         guard !shown.isEmpty else { return nil }
         let pick = shown[DayKey(year: 2000, month: 1, day: 1)!.days(to: journal.today) % shown.count]
         let name = journal.habit(pick.habitID)?.name ?? ""
-        return StripLine(words: "\(name): \(pick.text)", label: Description.label, opens: .patterns(habitID: pick.habitID))
+        return StripLine(words: "\(name): \(pick.text)", label: nil, opens: .patterns(habitID: pick.habitID))
     }
 }
 
 extension JournalModel {
     /// What the Needs and the strip read from this person's patterns (`ModelOutputs`).
-    var modelOutputs: ModelOutputs { modelOutputs(patterns) }
+    var modelOutputs: ModelOutputs {
+        _ = patternsSet
+        return modelOutputs(patterns)
+    }
 
     func modelOutputs(_ patterns: PatternsModel?) -> ModelOutputs {
         guard let patterns else { return ModelOutputs() }
         let monday = today.monday
         let guessed = patterns.calls.contains { $0.week == monday.text && !$0.guesses.isEmpty }
         let report = patterns.report
-        let days = report?.modelDays ?? 0
-        // Counting toward a threshold that brings nothing is a promise; the line waits for the model.
-        let waiting: [ModelProgress] = LinkModel.passedItsGates && report != nil && days < LinkModel.showsFromDays
-            ? [ModelProgress(unit: .days, needs: LinkModel.showsFromDays, has: days)] : []
-        let year = Year.inSeason(today).flatMap { y in entries.isEmpty && report == nil ? nil : y }
+        let year = Year.inSeason(today).flatMap { y in began.map { $0.adding(days: 30) <= today } == true ? y : nil }
         return ModelOutputs(
             callItOpen: !activeHabits.isEmpty && CallIt.open(monday, today: today) && !guessed, report: report,
-            weeklyCardReady: patterns.weekWaiting, yearReady: year, sourceWanted: nil, waitingFor: waiting)
+            weeklyCardReady: patterns.weekWaiting.flatMap { holds(week: $0) ? $0 : nil }, yearReady: year)
+    }
+
+    /// The day of the first entry.
+    private var began: DayKey? {
+        let logged = derived.eveningDays.value
+        return logged.habitIDs.compactMap { logged.span(of: $0)?.lowerBound }.min()
+    }
+
+    /// A week from before the first thing logged has nothing to look back on.
+    private func holds(week monday: DayKey) -> Bool {
+        let logged = derived.eveningDays.value
+        let week = (0..<7).map { monday.adding(days: $0) }
+        return week.contains { day in logged.habitIDs.contains { logged.total($0, on: day) > 0 } }
+            || sessionLogs.contains { log in week.contains { $0.text == log.plannedFor } }
     }
 }
 
@@ -97,7 +103,6 @@ struct TodayStrip: View {
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
     @Environment(\.stripLine) private var drawn
 
     var body: some View {
@@ -118,8 +123,7 @@ struct TodayStrip: View {
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, Space.s)
                 .frame(minHeight: Sizes.hitTarget)
-                .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-                .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+                .card(.tile)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)

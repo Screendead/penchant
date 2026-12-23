@@ -20,7 +20,7 @@ struct RestoreFlow: View {
     init(start: RestoreStep = .checking) { _step = State(initialValue: start) }
 
     var body: some View {
-        page.task(id: step == .checking) {
+        FlowSteps(step, id: step.page, content: page).task(id: step == .checking) {
             guard step == .checking, let backups = journal.backups else { return }
             switch await backups.accountIsEmpty() {
             case true?: step = .pick
@@ -32,7 +32,7 @@ struct RestoreFlow: View {
 
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func page(_ step: RestoreStep) -> some View {
         switch step {
         case .checking:
             FlowPage("Restore from a backup", centered: true, leave: close) {
@@ -41,13 +41,13 @@ struct RestoreFlow: View {
         case .offline:
             FlowPage(
                 "You're offline", lead: "Connect, then try again.", centered: true, leave: close,
-                primary: FlowAction("Try again") { step = .checking })
+                primary: FlowAction("Try again") { self.step = .checking })
         case .notEmpty:
             FlowPage(
                 "This account already has a journal", centered: true, leave: close,
                 primary: FlowAction("Finish a stopped restore") {
                     finishing = true
-                    step = .pick
+                    self.step = .pick
                 })
         case .pick:
             FlowPage(
@@ -63,11 +63,11 @@ struct RestoreFlow: View {
         case .key(let file, let header):
             FlowPage(
                 "Type the recovery key", eyebrow: BackupWords.made(Date(timeIntervalSince1970: Double(header.createdAtMs) / 1000)),
-                page: 1, of: 4, back: { step = .pick }, leave: close,
+                page: 1, of: 4, back: { self.step = .pick }, leave: close,
                 primary: FlowAction("Open", enabled: !keyText.isEmpty) { open(file) }
             ) {
                 VStack(alignment: .leading, spacing: Space.s) {
-                    KitField("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", text: $keyText, kind: .code)
+                    KitField("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", text: $keyText, kind: .code).startsTyping()
                     if let problem { Text(problem).type(TypeScale.body, .danger) }
                 }
             }
@@ -75,7 +75,7 @@ struct RestoreFlow: View {
             let blocked = BackupRestore.unsupported(backup)
             FlowPage(
                 blocked.isEmpty ? "Restore this?" : "This file can't be restored here yet",
-                page: 2, of: 4, back: { step = .pick }, leave: close,
+                page: 2, of: 4, back: { self.step = .pick }, leave: close,
                 primary: blocked.isEmpty ? FlowAction("Restore") { run(backup) } : nil
             ) {
                 VStack(alignment: .leading, spacing: Space.m) {
@@ -189,6 +189,20 @@ enum RestoreStep: Equatable {
     case running(done: Int, total: Int)
     case finished(restored: Int, skipped: [String: Int])
     case failed(BackupProblem)
+
+    fileprivate var page: Int {
+        switch self {
+        case .checking: 0
+        case .offline: 1
+        case .notEmpty: 2
+        case .pick: 3
+        case .key: 4
+        case .confirm: 5
+        case .running: 6
+        case .finished: 7
+        case .failed: 8
+        }
+    }
 
     static func == (a: RestoreStep, b: RestoreStep) -> Bool {
         switch (a, b) {

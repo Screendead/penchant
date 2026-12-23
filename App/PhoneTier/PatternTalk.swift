@@ -3,8 +3,8 @@ import Foundation
 import Store
 
 /// Pattern questions answered on the phone from the kept report, with nothing sent (`insights-and-models.md` 11):
-/// "does wine affect my sleep", "what leads to vaping", "what changed in October". Findings only when the report
-/// holds them; descriptions with their label; chapters and marked dates. With nothing to show, a plain line and the
+/// "does wine affect my sleep", "what leads to vaping", "what changed in October". Descriptions, chapters and marked
+/// dates. With nothing to show, a plain line and the
 /// deeper look's offer.
 extension PhoneTier {
     static func patterns(_ text: String, _ lower: String, journal: JournalModel) -> [CoachBlock]? {
@@ -24,33 +24,22 @@ extension PhoneTier {
     static func link(
         _ habitID: String, _ other: PatternAsk.Other, text: String, report: InsightsReport?, journal: JournalModel
     ) -> [CoachBlock] {
-        let nodes = other.nodes
-        let found = (report?.patterns(for: habitID) ?? []).filter { p in
-            let far = p.link.source == .habit(habitID) ? p.link.target : p.link.source
-            return nodes.contains(far)
-        }
-        if !found.isEmpty { return found.map { CoachBlock(.pattern(.finding(id: $0.id))) } }
         let kinds = other.descriptionKinds
         let described = (report?.descriptions(for: habitID) ?? []).filter { kinds.contains($0.kind) }
         if !described.isEmpty { return described.map { CoachBlock(.pattern(.description($0.text))) } }
         let name = journal.habit(habitID)?.name.lowercased() ?? ""
-        return nothing("Patterns has nothing on \(name) and \(other.words(journal)) yet.", text: text)
+        return nothing("Your journal shows nothing on \(name) and \(other.words(journal)).", text: text)
     }
 
-    /// Findings into the habit first, then the share of its entries carrying each trigger, as the engine words them.
+    /// The share of the habit's entries carrying each trigger, as the engine words them.
     static func leadsTo(_ habitID: String, text: String, report: InsightsReport?, journal: JournalModel) -> [CoachBlock] {
-        let found = (report?.patterns(for: habitID) ?? []).filter { p in
-            !p.link.directed || p.link.target == .habit(habitID)
-        }
         let shares = (report?.descriptions(for: habitID) ?? []).filter {
             if case .triggerShare = $0.kind { true } else { false }
         }
-        let blocks =
-            found.map { CoachBlock(.pattern(.finding(id: $0.id))) }
-            + shares.prefix(Self.sharesShown).map { CoachBlock(.pattern(.description($0.text))) }
+        let blocks = shares.prefix(Self.sharesShown).map { CoachBlock(.pattern(.description($0.text))) }
         if !blocks.isEmpty { return blocks }
         let name = journal.habit(habitID)?.name.lowercased() ?? ""
-        return nothing("Nothing in your journal shows what comes with \(name) yet.", text: text)
+        return nothing("Nothing in your journal shows what comes with \(name).", text: text)
     }
 
     static let sharesShown = 3
@@ -67,7 +56,7 @@ extension PhoneTier {
         for c in picked.prefix(Self.changesShown) {
             let chapter = chapters[c]
             var lines = [ChapterWords.boundary(chapter, journal: journal) + "."]
-            for level in chapter.levels.prefix(ChaptersView.linesPerChapter) {
+            for level in chapter.levels.prefix(ChapterWords.linesPerChapter) {
                 let before = chapters[c - 1].levels.first { $0.series == level.series }?.value
                 if let line = ChapterWords.line(level, before: before, journal: journal) { lines.append(line) }
             }
@@ -105,20 +94,14 @@ enum PatternAsk: Equatable {
     /// What the habit is asked about: another habit, or a measure.
     enum Other: Equatable {
         case habit(String)
-        case measure(String, [LinkNode])
+        case measure(String, [Description.Kind])
 
-        var nodes: [LinkNode] {
-            switch self {
-            case .habit(let id): [.habit(id)]
-            case .measure(_, let nodes): nodes
-            }
-        }
-
-        /// Descriptions that answer the same question without a test.
+        /// The descriptions that answer the question.
         var descriptionKinds: [Description.Kind] {
-            if nodes.contains(.training) { return [.sessionDays] }
-            if nodes.contains(.load) { return [.busyEvenings] }
-            return []
+            switch self {
+            case .habit(let id): [.withHabit(id)]
+            case .measure(_, let kinds): kinds
+            }
         }
 
         @MainActor func words(_ journal: JournalModel) -> String {
@@ -208,26 +191,27 @@ enum PatternAsk: Equatable {
         let said = Set(words.split { !$0.isLetter }.map { String($0) })
         let measures = Self.measures.filter { !said.isDisjoint(with: $0.words) }
         guard measures.count == 1, let measure = measures.first else { return nil }
-        return .measure(measure.name, measure.nodes)
+        return .measure(measure.name, measure.kinds)
     }
 
     static let fillers: Set<String> = ["my", "the", "a", "much", "more", "less", "late", "evening", "morning", "night", "i", "me"]
 
-    /// What the person may ask a habit about, by the words they use for it.
-    static let measures: [(name: String, words: Set<String>, nodes: [LinkNode])] = [
-        ("sleep", ["sleep", "sleeping", "slept"], [.sleepAmount, .sleepTiming]),
-        ("bedtime", ["bedtime"], [.sleepTiming]),
-        ("mood", ["mood", "feel", "feeling", "feelings", "happiness"], [.moodPleasantness]),
-        ("energy", ["energy", "tired", "tiredness"], [.moodEnergy]),
-        ("weight", ["weight", "weigh"], [.weightTrend]),
-        ("training", ["training", "train", "sessions", "session", "workouts", "workout", "gym", "exercise"], [.training]),
-        ("steps", ["steps", "walking"], [.movement]),
-        ("urges", ["urges", "urge", "cravings", "craving"], [.urge]),
-        ("caffeine", ["caffeine"], [.caffeine]),
-        ("alcohol", ["alcohol", "drinking"], [.alcohol]),
-        ("eating", ["eating", "food", "calories", "meals", "eat"], [.eatingEnergy, .eatingTiming]),
-        ("busy days", ["busy", "work", "calendar", "meetings"], [.load]),
-        ("recovery", ["recovery", "hrv"], [.recovery]),
+    /// What the person may ask a habit about, by the words they use for it, and the descriptions that answer. One with
+    /// none is still understood, so the answer names it and offers the deeper look.
+    static let measures: [(name: String, words: Set<String>, kinds: [Description.Kind])] = [
+        ("sleep", ["sleep", "sleeping", "slept"], []),
+        ("bedtime", ["bedtime"], []),
+        ("mood", ["mood", "feel", "feeling", "feelings", "happiness"], []),
+        ("energy", ["energy", "tired", "tiredness"], []),
+        ("weight", ["weight", "weigh"], []),
+        ("training", ["training", "train", "sessions", "session", "workouts", "workout", "gym", "exercise"], [.sessionDays]),
+        ("steps", ["steps", "walking"], []),
+        ("urges", ["urges", "urge", "cravings", "craving"], []),
+        ("caffeine", ["caffeine"], []),
+        ("alcohol", ["alcohol", "drinking"], []),
+        ("eating", ["eating", "food", "calories", "meals", "eat"], []),
+        ("busy days", ["busy", "work", "calendar", "meetings"], [.busyEvenings]),
+        ("recovery", ["recovery", "hrv"], []),
     ]
 
     /// "vaping", "vapes" and "vape" read alike.

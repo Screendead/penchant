@@ -21,8 +21,9 @@ struct WatchRoot: View {
                 WatchTrainSummary(summary: summary)
             } else {
                 TabView(selection: $page) {
-                    ScrollView { habits }.tag(Page.habits)
-                    ScrollView { WatchTrainList() }.tag(Page.train)
+                    // Clear of the page dots, which sit over the right edge.
+                    ScrollView { habits.padding(.trailing, Space.xs) }.tag(Page.habits)
+                    ScrollView { WatchTrainList().padding(.trailing, Space.xs) }.tag(Page.train)
                 }
                 #if os(watchOS)
                     .tabViewStyle(.verticalPage)

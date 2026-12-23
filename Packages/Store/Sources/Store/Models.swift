@@ -221,6 +221,19 @@ public struct HabitStrength: Equatable, Sendable {
     }
 }
 
+/// An amount of a habit in words: "2 glasses of Wine"; "3 vapes" where the unit already names the habit; and for a unit
+/// that says nothing about it, "Cannabis" once and "Cannabis 3 times" or "Coffee, 3" after.
+public func amountPhrase(_ number: String, unit: String, name: String) -> String {
+    let word = unit.lowercased(), bare = name.lowercased()
+    switch word {
+    case "time", "times": return number == "1" ? name : "\(name) \(number) \(unit)"
+    case "item", "items": return number == "1" ? name : "\(name), \(number)"
+    default:
+        let named = !bare.isEmpty && !word.isEmpty && (word.contains(bare) || bare.contains(word))
+        return named ? "\(number) \(unit)" : "\(number) \(unit) of \(name)"
+    }
+}
+
 /// A habit (`vices`).
 public struct Habit: Equatable, Sendable {
     public static let lockedName = "Locked habit"

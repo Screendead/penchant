@@ -23,7 +23,7 @@ enum AppGuide {
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
-        [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .habitNew, .habitEdit(id: ""),
+        [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .entryNote(id: ""), .habitNew, .habitEdit(id: ""),
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
             .label(.log(day: today)), .backup, .restore, .consent, .tagTidy] + SwitchGuide.flows(today: today)
@@ -33,7 +33,7 @@ enum AppGuide {
     static func entry(_ route: Route) -> GuideEntry? {
         switch route {
         case .settingsScreenTime, .trainingPlan, .trainingProgress, .trainingSettings, .trainingAbout, .sessionLog,
-            .foodDay, .foods, .nutritionGoals:
+            .foodDay, .foods, .nutritionGoals, .foodTrends:
             SwitchGuide.entry(route)
         case .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
             .moodHistory, .stillInYou:
@@ -97,7 +97,7 @@ enum AppGuide {
     static func entry(_ flow: FlowRoute) -> GuideEntry? {
         switch flow {
         case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
-            .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession, .planProposal:
+            .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession:
             SwitchGuide.entry(flow)
         case .planDay: nil
         case .report: HistoryGuide.entry(flow)
@@ -112,7 +112,7 @@ enum AppGuide {
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
                 body: "Tap Log at the bottom, then a habit. Or type it here: “2 coffees”.", target: .flow(flow))
-        case .logHabit, .entryEdit, .habitEdit, .habitLine, .moodEdit, .stillThere, .checkIn:
+        case .logHabit, .entryEdit, .entryNote, .habitEdit, .habitLine, .moodEdit, .stillThere, .checkIn:
             // Each opens from the thing it changes: a habit row, an entry, a mood, a reminder.
             nil
         case .habitNew:
@@ -226,23 +226,22 @@ enum AppGuide {
         }
     }
 
-    static let leads = [
-        "how do i ", "how can i ", "where do i ", "where is ", "where are ", "where's ", "what is ", "what's ",
-        "what are ", "can i ", "how to ",
-    ]
+    static let leads = ["how do i ", "how can i ", "how to ", "where do i ", "where can i ", "where is ", "where are ", "where's "]
 
-    /// "Where is / what is / how do I" plus a name the guide knows.
+    /// "Where is" or "how do I" with the whole of a name the guide knows. Advice ("how do I lose weight") and figures
+    /// ("what's my weight") are not in the guide.
     @MainActor static func answer(_ question: String) -> GuideEntry? {
-        let q = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        guard let lead = leads.first(where: q.hasPrefix) else { return nil }
-        var rest = String(q.dropFirst(lead.count))
+        guard let lead = leads.first(where: question.hasPrefix) else { return nil }
+        var rest = String(question.dropFirst(lead.count))
+        let all = entries
+        func named() -> GuideEntry? { all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest } }
+        if let entry = named() { return entry }
         for verb in ["turn off ", "turn on ", "change ", "find ", "see ", "open ", "use ", "set ", "the ", "my ", "a "]
         where rest.hasPrefix(verb) {
             rest = String(rest.dropFirst(verb.count))
+            if let entry = named() { return entry }
         }
-        let all = entries
-        return all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest }
-            ?? all.first { e in e.asks.contains { rest.contains($0) } }
+        return nil
     }
 
     // MARK: For the server
@@ -308,6 +307,7 @@ enum AppGuide {
         case .foodDay: "food.day"
         case .foods: "foods"
         case .nutritionGoals: "food.goals"
+        case .foodTrends: "food.trends"
         case .trendsCompare: "history.compare"
         case .trendsWhen: "history.when"
         case .trendsTriggers: "history.triggers"
@@ -360,9 +360,9 @@ enum AppGuide {
         case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
         case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
-            .addSession, .planProposal, .planDay:
+            .addSession, .planDay:
             nil
-        case .logHabit, .entryEdit, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
+        case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:
             nil
         }

@@ -50,8 +50,8 @@ struct TodaySessionCard: View {
 
     @ViewBuilder private var status: some View {
         switch session {
-        case .planned(let s) where startable(s):
-            Text("Start")
+        case .planned(let s) where startable(s) || running:
+            Text(running ? "Open" : "Start")
                 .type(TypeScale.label, .onAccent)
                 .padding(.horizontal, Space.l)
                 .padding(.vertical, Space.xs)
@@ -77,16 +77,21 @@ struct TodaySessionCard: View {
 
     private var spoken: String {
         switch session {
-        case .planned(let s) where startable(s): "Start"
+        case .planned(let s) where startable(s) || running: running ? "Open" : "Start"
         case .planned(let s): "\(s.plan.minutes) minutes"
         case .logged(let log): log.outcome == .done ? "Done" : "Part done"
         }
     }
 
+    /// A session is under way: today's tile leads back to it.
+    private var running: Bool { host.run != nil }
+
     private func startable(_ s: ScheduledSession) -> Bool { journal.clock() >= s.at.addingTimeInterval(-3600) }
 
     private func act() {
         switch session {
+        case .planned where running:
+            navigator.start(.player)
         case .planned(let s) where startable(s):
             try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
             navigator.start(.player)

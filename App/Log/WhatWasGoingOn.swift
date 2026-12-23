@@ -3,98 +3,126 @@ import Kit
 import Store
 import SwiftUI
 
-/// The optional page after a log: one-tap answers that amend the entry.
+/// "Add a note" after a log.
+struct EntryNoteFlow: View {
+    let entryID: String
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        WhatWasGoingOn(entryID: entryID, done: { navigator.endFlow() })
+    }
+}
+
+/// What an entry carries besides its amount: a note, and the tags of what was going on.
 struct WhatWasGoingOn: View {
     let entryID: String
-    let page: Int
-    let pages: Int
     let back: (() -> Void)?
     let done: () -> Void
     @State private var typing: Bool
     @State private var typed = ""
+    @State private var note: String
+    @State private var tags: [String]
     @State private var saving = false
     /// The entry as read by id: one before the live window is not in `journal.entries`.
     @State private var read: Entry?
+    /// Set once the entry has filled the page; later updates never overwrite typing.
+    @State private var filled = false
     @Environment(JournalModel.self) private var journal
-    @Environment(\.look) private var look
 
-    static let answers = 4
-    static let nothing = "Nothing to add"
+    static let offered = 6
+    static let maxTags = 10
 
-    /// `typing` opens on the page for an answer of the person's own, for renders. `opened` is the entry as the flow
+    /// `typing` opens on the page for a tag of the person's own, for renders. `opened` is the entry as the flow
     /// holds it, shown until the read by id answers.
     init(
-        entryID: String, opened: Entry? = nil, page: Int = 1, of pages: Int = 2, back: (() -> Void)? = nil,
-        typing: Bool = false, done: @escaping () -> Void
+        entryID: String, opened: Entry? = nil, back: (() -> Void)? = nil, typing: Bool = false, done: @escaping () -> Void
     ) {
         self.entryID = entryID
-        _read = State(initialValue: opened?.id == entryID ? opened : nil)
-        self.page = page
-        self.pages = pages
+        let entry = opened?.id == entryID ? opened : nil
+        _read = State(initialValue: entry)
+        _note = State(initialValue: entry?.content.note ?? "")
+        _tags = State(initialValue: entry?.content.triggers ?? [])
+        _filled = State(initialValue: entry != nil)
         self.back = back
         self.done = done
         _typing = State(initialValue: typing)
     }
 
     private var entry: Entry? { journal.entry(entryID) ?? read }
+    private var left: Int { TextBound.note.limit - note.utf16.count }
+    private var changed: Bool { clean(note) != (entry?.content.note ?? "") || tags != (entry?.content.triggers ?? []) }
+    private var leave: FlowAction { FlowAction("Close", action: done) }
 
     var body: some View {
-        ZStack {
-            if typing {
-                FlowPage(
-                    "What was it?", page: page, of: pages, back: { typing = false },
-                    leave: FlowAction("Close", action: done),
-                    primary: FlowAction("Save", enabled: !clean(typed).isEmpty && !saving) {
-                        Task { await answer(clean(typed)) }
-                    }
-                ) {
-                    KitField("Work, a party, a long day", text: $typed)
-                        .submitLabel(.done)
-                        .onSubmit { if !clean(typed).isEmpty { Task { await answer(clean(typed)) } } }
-                }
-                .transition(look.transition(.move(edge: .trailing)))
-            } else {
-                FlowPage(
-                    "What was going on?", page: page, of: pages, back: back,
-                    leave: FlowAction("Close", action: done),
-                    secondary: FlowAction("Something else") { typing = true }
-                ) {
-                    VStack(spacing: ChoiceRow.gap) {
-                        ForEach(choices, id: \.self) { tag in
-                            ChoiceRow(tag, selected: current.contains(tag) ? true : nil) {
-                                Task { await answer(tag) }
-                            }
-                            .disabled(saving)
-                        }
-                        ChoiceRow(Self.nothing, quiet: true) { Task { await answer(nil) } }.disabled(saving)
-                    }
-                }
-                .transition(look.transition(.move(edge: .leading)))
-            }
+        FlowSteps(typing) { typing in
+            if typing { tagPage } else { page }
         }
-        .changes(on: typing)
         .task(id: entryID) {
-            guard journal.entry(entryID) == nil, let fresh = await journal.entry(byID: entryID) else { return }
-            read = fresh
+            if journal.entry(entryID) == nil, let fresh = await journal.entry(byID: entryID) { read = fresh }
+            guard !filled, let entry else { return }
+            filled = true
+            note = entry.content.note ?? ""
+            tags = entry.content.triggers
         }
     }
 
-    private var current: [String] { entry?.content.triggers ?? [] }
+    private var page: some View {
+        FlowPage(
+            "What was going on?", eyebrow: about, back: back, leave: leave,
+            primary: FlowAction("Save", enabled: changed && left >= 0 && !saving) { Task { await save() } }
+        ) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .trailing, spacing: Space.xs) {
+                    KitField("A note", text: $note).submitLabel(.done)
+                    if left < 50 {
+                        Text(left >= 0 ? "\(left) left" : "\(-left) too many").type(TypeScale.bodyS, left >= 0 ? .muted : .danger)
+                    }
+                }
+                WordFlow(spacing: Space.xs) {
+                    ForEach(choices, id: \.self) { tag in
+                        let on = tags.contains(tag)
+                        WordChip(tag, selected: on) { toggle(tag) }.disabled(!on && tags.count >= Self.maxTags)
+                    }
+                    WordChip("+ New", selected: false, says: "A tag of your own") { typing = true }
+                        .disabled(tags.count >= Self.maxTags)
+                }
+                .changes(on: tags)
+            }
+        }
+    }
 
-    /// The habit's most used tags, then its kind's usual ones, then whatever the entry already carries.
+    private var tagPage: some View {
+        let tag = String(clean(typed).prefix(TextBound.trigger.limit))
+        return FlowPage(
+            "What was it?", back: { typing = false }, leave: leave,
+            primary: FlowAction("Add", enabled: !tag.isEmpty) { add(tag) }
+        ) {
+            KitField("Work, a party, a long day", text: $typed).startsTyping()
+                .submitLabel(.done)
+                .onSubmit { if !tag.isEmpty { add(tag) } }
+        }
+    }
+
+    /// "1 cup of Coffee, 09:12".
+    private var about: String? {
+        guard let entry, let habit = journal.habit(entry.viceID) else { return nil }
+        return "\(habit.name), \(journal.amountWords(journal.amount(of: entry), of: habit)), \(journal.timeWords(entry.createdAt.date))"
+    }
+
+    /// The entry's own tags, the habit's most used, then its kind's usual ones.
     private var choices: [String] {
-        guard let entry, let habit = journal.habit(entry.viceID) else { return [] }
+        guard let entry, let habit = journal.habit(entry.viceID) else { return tags }
         var counts: [String: Int] = [:]
         for e in journal.entries where e.viceID == habit.id && e.id != entryID {
             for tag in e.content.triggers { counts[tag, default: 0] += 1 }
         }
         let used = counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
         var list: [String] = []
-        for tag in current + used + Self.starters(habit.category)
+        for tag in entry.content.triggers + used + Self.starters(habit.category) + tags
         where !list.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
             list.append(tag)
         }
-        return Array(list.prefix(max(Self.answers, current.count)))
+        return list.enumerated().filter { $0.offset < Self.offered || tags.contains($0.element) }.map(\.element)
     }
 
     static func starters(_ category: HabitCategory) -> [String] {
@@ -107,18 +135,28 @@ struct WhatWasGoingOn: View {
         }
     }
 
+    /// One line, as the entry's note is stored.
     private func clean(_ text: String) -> String {
-        String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Nil is "Nothing to add": an entry with no tags already says that, so nothing is written and the log's own
-    /// Undo stays on the bar.
-    private func answer(_ tag: String?) async {
-        let tags = tag.map { [$0] } ?? []
-        if tags == current { return done() }
+    private func toggle(_ tag: String) {
+        if let i = tags.firstIndex(of: tag) { tags.remove(at: i) } else { tags.append(tag) }
+    }
+
+    private func add(_ tag: String) {
+        let known = choices.first { $0.caseInsensitiveCompare(tag) == .orderedSame } ?? tag
+        if !tags.contains(known) { tags.append(known) }
+        typed = ""
+        typing = false
+    }
+
+    private func save() async {
         saving = true
         defer { saving = false }
-        let receipt = await journal.run(EntrySetContext.self, .init(entryId: entryID, tags: tags))
-        if receipt?.outcome == .applied { done() }
+        let was = entry?.content
+        let input = EntrySetContext.Input(
+            entryId: entryID, tags: tags == was?.triggers ? nil : tags, note: clean(note) == (was?.note ?? "") ? nil : clean(note))
+        if await journal.run(EntrySetContext.self, input)?.outcome == .applied { done() }
     }
 }

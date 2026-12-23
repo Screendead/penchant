@@ -14,6 +14,8 @@ public protocol Journal: Sendable {
     func record(_ collection: StoreCollection, id: String) async throws -> SealedRecord?
     /// Queues `write` and returns once it is durable on this device (the outbox's ledger line written).
     func apply(_ write: DocumentWrite, action: String) async throws
+    /// Queues `writes`, no two of one document, so that they land together or not at all.
+    func apply(_ writes: [DocumentWrite], action: String) async throws
     /// Requirements, not only extension methods, so an action holding `any Journal` reaches the conformer's own.
     func coachState() async throws -> CoachStateCopy?
     func applyCoachState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
@@ -21,6 +23,13 @@ public protocol Journal: Sendable {
     func applyAppState(_ write: DocumentWrite, basedOn rev: Int64?, action: String) async throws
     /// The kitchen, plans, children and what hangs off them, in the household when the person is in one.
     func foodShelves() async throws -> any FoodShelves
+}
+
+extension Journal {
+    /// One after another, for a journal in memory, where a write cannot fail half way.
+    public func apply(_ writes: [DocumentWrite], action: String) async throws {
+        for w in writes { try await apply(w, action: action) }
+    }
 }
 
 /// The coach state as stored: the envelope's plaintext, kept whole so a rewrite keeps keys this build does not

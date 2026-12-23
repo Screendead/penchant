@@ -14,8 +14,11 @@ enum MealRenders {
                 MealFlow(day: PreviewJournal.today, typed: "porridge at 8, soup at 1, curry at 7")
             },
             RenderCase("meal-edit", seed: .switchBuild) { _ in MealFlow(editing: "seed-meal") },
+            RenderCase("meal-edit-items", seed: .mealWeekAlone, prepare: LivedIn.food) { journal in
+                MealFlow(editing: journal.meals.last { !$0.meal.items.isEmpty }?.id ?? "")
+            },
             RenderCase("meal-label", seed: .switchBuild) { _ in
-                LabelFlow(target: .meal(day: PreviewJournal.today), start: .result, fields: panel)
+                LabelFlow(target: .log(day: PreviewJournal.today), start: .meal, fields: panel)
             },
         ]
     }

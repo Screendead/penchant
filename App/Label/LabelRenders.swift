@@ -9,24 +9,34 @@ enum LabelRenders {
         [
             RenderCase("label-0") { journal in LabelFlow(target: .log(day: journal.day)) },
             RenderCase("label-1") { journal in LabelFlow(target: .log(day: journal.day), start: .result, fields: rioja) },
+            RenderCase("label-1-neon", theme: .neon) { journal in
+                LabelFlow(target: .log(day: journal.day), start: .result, fields: rioja)
+            },
+            RenderCase("label-1-terminal", theme: .terminal) { journal in
+                LabelFlow(target: .log(day: journal.day), start: .result, fields: rioja)
+            },
             RenderCase("label-nothing") { journal in
                 LabelFlow(target: .log(day: journal.day), start: .result, fields: LabelFields(lines: ["RIOJA"]))
             },
-            RenderCase("label-pick") { journal in
-                LabelFlow(
-                    target: .log(day: journal.day), start: .pick,
-                    fields: LabelFields(nicotineMg: 20, lines: ["20 mg nicotine"]))
+            RenderCase("label-ask") { journal in
+                LabelFlow(target: .meal(day: journal.day), start: .result, fields: LabelFields(), unread: TalkRenders.samplePhoto)
             },
-            RenderCase("label-habit-strength") { journal in HabitEditFlow(habitID: id("Wine", journal), page: 1) },
+            // No habit is certain: the choice is on the page.
+            RenderCase("label-which", prepare: { await TodayRenders.keep(9, $0) }) { journal in
+                LabelFlow(
+                    target: .log(day: journal.day), start: .result,
+                    fields: LabelFields(caffeineMg: 160, name: "Monster Ultra", lines: ["160 mg caffeine"]))
+            },
+            RenderCase("label-habit-strength") { journal in HabitEditFlow(habitID: id("Wine", journal)) },
             RenderCase("label-habit-strength-set", prepare: wineStrength) { journal in
-                HabitEditFlow(habitID: id("Wine", journal), page: 1)
+                HabitEditFlow(habitID: id("Wine", journal))
             },
             RenderCase("label-habit-strength-read") { journal in
                 LabelFlow(target: .habitStrength(habitID: id("Wine", journal)), back: {}, start: .result, fields: rioja)
             },
             RenderCase("label-amount") { journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day) },
             RenderCase("label-amount-used") { journal in
-                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, read: rioja)
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, read: LabelResult(fields: rioja))
             },
             RenderCase("label-amount-read") { journal in
                 LabelFlow(

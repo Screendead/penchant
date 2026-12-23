@@ -131,8 +131,8 @@ struct KitchenItemFlow: View {
     private var useByText: String? { useBy.map { journal.days.day(containing: $0).text } }
 
     var body: some View {
-        ZStack {
-            switch step {
+        FlowSteps(step) { shown in
+            switch shown {
             case .item: itemPage
             case .name: namePage
             case .place: placePage
@@ -140,7 +140,6 @@ struct KitchenItemFlow: View {
             case .use: usePage
             }
         }
-        .changes(on: step)
         .onChange(of: entry, initial: true) { _, entry in
             var quiet = Transaction()
             quiet.disablesAnimations = true
@@ -266,7 +265,7 @@ struct KitchenItemFlow: View {
         ) {
             AmountStepper(
                 value: $used, unit: item?.unit.map { $0 == .item ? "items" : $0.rawValue } ?? "",
-                in: (whole ? 1 : min(10, most))...most, step: whole ? 1 : 50, text: journal.number)
+                in: (whole ? 1 : min(10, most))...most, step: whole ? 1 : 50, whole: whole, text: journal.number)
         }
     }
 

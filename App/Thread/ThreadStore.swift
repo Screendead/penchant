@@ -74,13 +74,12 @@ import Store
     }
 
     func watch() {
-        withObservationTracking {
-            _ = conversation?.messages
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.write()
-                self?.watch()
-            }
+        follow { [weak self] in
+            guard let self, let conversation else { return false }
+            _ = conversation.messages
+            return true
+        } then: { [weak self] in
+            self?.write()
         }
     }
 

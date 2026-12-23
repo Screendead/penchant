@@ -20,7 +20,7 @@ import XCTest
         let notifier = PreviewNotifier()
         let watch = ReplyWatch(conversation, notifier: notifier, clock: journal.clock, days: journal.days)
         let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
-        conversation.hold(WorkingTurn(messageID: asked, startedAt: journal.clock()))
+        conversation.hold(WorkingTurn(messageID: asked))
 
         watch.left()
         conversation.hold(nil)

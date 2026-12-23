@@ -3,26 +3,10 @@ import Testing
 import Engine
 import Store
 
-@Test func untilTheModelPassesItsGatesTheReportHoldsNoFindingAndNoRefusal() {
+@Test func theReportDescribesEachHabitInUse() {
     let report = InsightsEngine.report(InsightsInput(today: insightsToday, journal: insightsJournal()))
-    #expect(!LinkModel.passedItsGates)
-    #expect(report.patterns.isEmpty && report.notClear.isEmpty && report.unavailable.isEmpty)
     #expect(report.format == InsightsReport.currentFormat && report.asOf == insightsToday)
-    #expect(report.modelDays == 120)
-}
-
-@Test func descriptionsRideTheReportLabelledAndNeverAsPatterns() {
-    let report = InsightsEngine.report(InsightsInput(today: insightsToday, journal: insightsJournal()))
     #expect(!report.descriptions(for: "wine").isEmpty)
-    #expect(report.patterns(for: "wine").isEmpty)
-    #expect(Description.label == "Description, not a finding")
-}
-
-@Test func urgesAreNeverATargetAndLateNodesWaitFor180Days() {
-    #expect(!LinkNode.urge.canBeTarget && LinkNode.habit("wine").canBeTarget)
-    #expect(LinkNode.load.fromDays == 180 && LinkNode.sleepAmount.fromDays == 90)
-    #expect(LagWindow.windows(days: 100) == [.sameDay, .previousDay])
-    #expect(LagWindow.windows(days: 200).count == 4 && LagWindow.windows(days: 400).count == 6)
 }
 
 @Test func theGeneratorRepeats() {
@@ -33,8 +17,27 @@ import Store
     #expect(zero.next() == 0xE220_A839_7B1D_CDAF)
 }
 
-@Test func theStripLineReadsTheModelsOwnThreshold() {
-    let progress = ModelProgress(unit: .days, needs: LinkModel.showsFromDays, has: 41)
-    #expect(progress.line == "Patterns need 90 days. You have 41.")
-    #expect(ModelOutputs().report == nil)
+@Test func theKeptReportReadsBackWholeAndAnotherFormatReadsAsAbsent() throws {
+    let report = InsightsReport(
+        asOf: insightsToday,
+        descriptions: InsightsEngine.report(InsightsInput(today: insightsToday, journal: insightsJournal())).descriptions,
+        changes: [Chapter(start: insightsToday.adding(days: -60), end: insightsToday, startRange: insightsToday.adding(days: -64)...insightsToday.adding(days: -58),
+                          levels: [.init(series: "wine", value: 1.4)], sure: false)])
+    let data = try #require(KeptReport.encode(report))
+    #expect(KeptReport.decode(data) == report)
+    // The last format held findings; its file is made again, not half read.
+    let older = String(decoding: data, as: UTF8.self)
+        .replacingOccurrences(of: "\"format\":\(InsightsReport.currentFormat)", with: "\"format\":3")
+    #expect(KeptReport.decode(Data(older.utf8)) == nil)
+    #expect(KeptReport.decode(Data("{}".utf8)) == nil)
+}
+
+@Test func sessionDaysDescribeOnlyAboveTheirFloor() {
+    let journal = insightsJournal()
+    let tuesdays = (0..<90).map { insightsToday.adding(days: -$0) }.filter { $0.weekdayIndex == 1 }
+    let few = InsightsInput(today: insightsToday, journal: journal, sessions: tuesdays.prefix(9).map { SessionMoment(day: $0, state: .done) })
+    #expect(!few.descriptions("wine").contains { $0.kind == .sessionDays })
+    let input = InsightsInput(today: insightsToday, journal: journal, sessions: tuesdays.map { SessionMoment(day: $0, state: .done) })
+    let made = input.descriptions("wine").first { $0.kind == .sessionDays }
+    #expect(made?.text == "On days with a session: 1 a day. Without one: 1.3 a day. Last 90 days.")
 }

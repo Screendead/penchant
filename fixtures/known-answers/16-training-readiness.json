@@ -41,7 +41,7 @@
       },
       "level": "easy",
       "reasons": [
-        "You drank last evening, and alcohol disturbs recovery overnight."
+        "You drank last night."
       ]
     },
     {
@@ -52,7 +52,7 @@
       },
       "level": "rest",
       "reasons": [
-        "You drank a fair amount last evening, and alcohol disturbs recovery overnight."
+        "You drank a fair amount last night."
       ]
     },
     {
@@ -64,7 +64,7 @@
       },
       "level": "rest",
       "reasons": [
-        "You drank a fair amount last evening, and alcohol disturbs recovery overnight."
+        "You drank a fair amount last night."
       ]
     },
     {

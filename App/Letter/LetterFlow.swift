@@ -8,7 +8,7 @@ import SwiftUI
 /// one primary, Send and write. Then the working page with Stop, then the saved letter. Nothing leaves before the tap.
 /// The letter is written by a `LetterRun`, so leaving the flow lets it carry on and land in the thread.
 struct LetterFlow: View {
-    enum Step: Equatable { case confirm, everything, working, failed(String) }
+    enum Step: Hashable { case confirm, everything, working, failed(String) }
 
     let asked: LetterSpan?
     /// Renders only: the page to draw and a smaller budget, so a trimmed period shows without a year of entries.
@@ -42,8 +42,8 @@ struct LetterFlow: View {
     private var span: LetterSpan { chosen ?? asked ?? LetterSpan.usual(journal.today) }
 
     var body: some View {
-        Group {
-            switch step {
+        FlowSteps(step) { shown in
+            switch shown {
             case .confirm: confirm
             case .everything: everything
             case .working: working
@@ -89,9 +89,6 @@ struct LetterFlow: View {
                             Text("Covers \(journal.dayWords(payload.from)) to today. Earlier days don't fit.").type(TypeScale.bodyL)
                         }
                         Text(LetterWords.sends(payload)).type(TypeScale.bodyL, payload.isEmpty ? .muted : .text)
-                        if !payload.isEmpty {
-                            Text("A big one: about a tenth of today's Claude time.").type(TypeScale.body, .muted)
-                        }
                     } else {
                         Text("Counting").type(TypeScale.bodyL, .muted)
                     }
@@ -210,25 +207,11 @@ struct LetterFlow: View {
     }
 }
 
-/// A long turn's working lines: what it is doing, the seconds since it started, in the thread's working style.
+/// A long turn at work: the lens and its last line.
 struct LongWorking: View {
     let turn: LongTurn
-    @Environment(JournalModel.self) private var journal
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            ForEach(Array(turn.lines.enumerated()), id: \.offset) { Text($0.element).type(TypeScale.bodyL, .muted) }
-            if let started = turn.startedAt {
-                TimelineView(.periodic(from: started, by: 1)) { _ in
-                    let seconds = WorkingWords.seconds(since: started, now: journal.clock())
-                    Text("\(seconds) s").type(TypeScale.bodyS, .muted).monospacedDigit()
-                        .accessibilityLabel("\(seconds) seconds")
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
+    var body: some View { LensWorking(word: turn.lines.last ?? "Thinking") }
 }
 
 /// One saved letter: its period, its sections, what it rested on, and Share, Print, Copy and Delete.

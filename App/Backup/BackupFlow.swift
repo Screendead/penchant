@@ -42,6 +42,15 @@ enum BackupStep: Equatable {
     case problem(BackupProblem)
     case ready(BackupDraft)
     case saved
+
+    fileprivate var page: Int {
+        switch self {
+        case .making: 0
+        case .problem: 1
+        case .ready: 2
+        case .saved: 3
+        }
+    }
 }
 
 struct BackupMaker: View {
@@ -59,7 +68,7 @@ struct BackupMaker: View {
     }
 
     var body: some View {
-        page
+        FlowSteps(step, id: step.page, content: page)
             .task(id: step == .making) {
                 guard step == .making, let backups = journal.backups else { return }
                 switch await backups.make() {
@@ -69,7 +78,7 @@ struct BackupMaker: View {
             }
     }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func page(_ step: BackupStep) -> some View {
         let close = FlowAction("Close", action: leave)
         switch step {
         case .making:
@@ -79,7 +88,7 @@ struct BackupMaker: View {
         case .problem(let problem):
             FlowPage(
                 Self.title(problem), lead: Self.lead(problem), centered: true, leave: close,
-                primary: problem == .noRecoveryKey ? nil : FlowAction("Try again") { step = .making })
+                primary: problem == .noRecoveryKey ? nil : FlowAction("Try again") { self.step = .making })
         case .ready(let draft):
             FlowPage(
                 "Your backup is ready", eyebrow: BackupWords.made(draft.createdAt), leave: close,
@@ -100,7 +109,7 @@ struct BackupMaker: View {
                 defaultFilename: draft.fileName
             ) { result in
                 switch result {
-                case .success: step = .saved
+                case .success: self.step = .saved
                 case .failure: saveFailed = true
                 }
             }

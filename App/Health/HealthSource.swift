@@ -110,6 +110,8 @@ final class HealthSource: HealthReading, @unchecked Sendable {
 
     private func read(_ files: HealthFiles) async {
         guard let file = files.daily else { return }
+        // Behind the lock the topics read as never asked and the days as none, which would drop every anchor.
+        if file.heldByLock || files.asked?.heldByLock == true { return refreshOnUnlock(files) }
         let anchors = AnchorStore(uid: files.uid)
         var daily: HealthDaily
         if let held = file.read(HealthDaily.self) {
@@ -159,7 +161,6 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         file.write(daily)
         guard file.read(HealthDaily.self) == daily else { return }
         for (id, anchor) in advanced { anchors.save(anchor, id) }
-        files.refreshed()
     }
 
     /// Replaces `metric`'s values for every day in `[lo, hi]`, so a day whose samples are gone loses its value.

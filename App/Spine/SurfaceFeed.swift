@@ -2,7 +2,6 @@ import Engine
 import AppIntents
 import Foundation
 import Kit
-import Observation
 import Store
 import WidgetKit
 import Wire
@@ -19,6 +18,7 @@ import Wire
     private let habitNamesChanged: @MainActor () -> Void
     private var running = false
     private var lastPushed: (WatchContext, WatchExtras)?
+    private var lastNames: [[String]]?
     /// Writes again at midnight and when a check-in's window opens or closes, which no journal change marks.
     private var boundary: Task<Void, Never>?
 
@@ -38,7 +38,12 @@ import Wire
     func start() {
         guard !running else { return }
         running = true
-        track()
+        // A log changes several things in a row and a first sync brings thousands: one write follows them all.
+        follow(settle: .milliseconds(300)) { [weak self] in
+            guard let self, running else { return false }
+            write()
+            return true
+        }
     }
 
     /// Sign-out: nothing of this person stays in the App Group or on the Watch.
@@ -46,20 +51,11 @@ import Wire
         running = false
         boundary?.cancel()
         boundary = nil
-        host.files.clear()
+        host.forget()
         reload()
         let watch = watch
         let day = journal.today.text
         Task { await watch.push(.signedOut(day: day), extras: WatchExtras()) }
-    }
-
-    private func track() {
-        guard running else { return }
-        withObservationTracking {
-            write()
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.track() }
-        }
     }
 
     func write() {
@@ -69,8 +65,13 @@ import Wire
         let snapshotChanged = host.files.write(snapshot)
         let stateChanged = host.files.write(state)
         if snapshotChanged || stateChanged { reload() }
-        // Siri's "Log {habit}" phrases are built from the snapshot's names.
-        if snapshotChanged { habitNamesChanged() }
+        // Siri's "Log {habit}" phrases are built from the snapshot's names. iOS rebuilds them all at each call, so
+        // only for a new name.
+        let names = snapshot.habits.map { [$0.id, $0.name] }
+        if names != lastNames {
+            lastNames = names
+            habitNamesChanged()
+        }
         scheduleBoundary(state.checkIn)
         let context = Self.watchContext(journal, snapshot: snapshot, received: host.receivedFromWatch)
         let extras = WatchExtras(
@@ -116,11 +117,13 @@ import Wire
                 unitOther: habit.unitLabel ?? habit.unit.rawValue + "s", createdAt: habit.createdAt.date,
                 archived: habit.archived, locked: habit.locked)
         }
-        let entries = journal.entries.map {
+        let now = journal.clock()
+        let since = calendar.date(byAdding: .day, value: -WidgetSnapshot.topWindowDays, to: now) ?? .distantPast
+        let entries = journal.entries.reversed().prefix { $0.createdAt.date >= since }.map {
             WidgetSnapshot.Entry(viceID: $0.viceID, measure: journal.amount(of: $0), at: $0.createdAt.date)
         }
         return WidgetSnapshot.build(
-            uid: journal.uid, habits: habits, entries: entries, today: journal.clock(), calendar: calendar)
+            uid: journal.uid, habits: habits, entries: entries, today: now, calendar: calendar)
     }
 
     static func state(_ journal: JournalModel, _ settings: SettingsModel, lastLog: LastLog?) -> SurfaceState {

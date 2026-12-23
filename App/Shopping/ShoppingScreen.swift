@@ -146,11 +146,9 @@ private struct ShopLineRow: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, minHeight: ChoiceRow.height)
-            .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-            .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+            .card(.tile)
         }
-        .buttonStyle(SkinPress(.choiceRow))
+        .buttonStyle(SkinPress(.linkRow))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(ticked ? .isSelected : [])
         .changes(on: ticked)
@@ -249,9 +247,9 @@ struct ShopFlow: View {
     }
 
     private var flow: some View {
-        ZStack {
-            switch step {
-            case .total: totalPage.transition(look.transition(.move(edge: .leading)))
+        FlowSteps(step) { shown in
+            switch shown {
+            case .total: totalPage
             case .receipt:
                 ReceiptPage(back: { step = .total }, leave: { navigator.endFlow() }) { got in
                     reading = got
@@ -261,11 +259,9 @@ struct ShopFlow: View {
                         step = .pick
                     }
                 }
-                .transition(look.transition(.move(edge: .trailing)))
-            case .pick: pickPage.transition(look.transition(.move(edge: .trailing)))
+            case .pick: pickPage
             }
         }
-        .animation(look.change(), value: step)
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -285,7 +281,7 @@ struct ShopFlow: View {
         ) {
             HStack(spacing: Space.s) {
                 Text(currencySymbol).type(TypeScale.displayXL, .muted)
-                KitField("0.00", text: $total).keyboardType(.decimalPad)
+                KitField("0.00", text: $total).startsTyping().keyboardType(.decimalPad)
                     .onChange(of: total) { _, _ in if reading?.choices.contains(amount ?? -1) != true { fromReceipt = false } }
             }
         }

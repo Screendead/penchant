@@ -12,7 +12,8 @@ struct EmailSignInScreen: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var note: String?
-    @FocusState private var focused: Bool
+    private enum Field { case email, password }
+    @FocusState private var focused: Field?
 
     init(back: @escaping () -> Void) { self.init(back: back, page: 0) }
 
@@ -27,10 +28,9 @@ struct EmailSignInScreen: View {
     private var trimmed: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Group {
-            if page == 0 { emailPage } else { passwordPage }
+        FlowSteps(page) { shown in
+            if shown == 0 { emailPage } else { passwordPage }
         }
-        .onAppear { focused = true }
     }
 
     private var emailPage: some View {
@@ -45,7 +45,8 @@ struct EmailSignInScreen: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.next)
-                .focused($focused)
+                .focused($focused, equals: .email)
+                .onAppear { focused = .email }
                 .onSubmit { if trimmed.contains("@") { turn(to: 1) } }
         }
     }
@@ -60,7 +61,9 @@ struct EmailSignInScreen: View {
                 KitField("Password", text: $password, kind: .password)
                     .accessibilityIdentifier("signin.password")
                     .submitLabel(.go)
-                    .focused($focused)
+                    .focused($focused, equals: .password)
+                    // As it arrives: asked for as the page turns, the keyboard stays with the page going out.
+                    .onAppear { focused = .password }
                     .onSubmit { if !password.isEmpty { submit(create: false) } }
                 ProblemLine(text: problem)
                 if let note {
@@ -78,7 +81,6 @@ struct EmailSignInScreen: View {
         problem = nil
         note = nil
         page = next
-        focused = true
     }
 
     private func submit(create: Bool) {

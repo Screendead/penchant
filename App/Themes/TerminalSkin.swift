@@ -6,13 +6,22 @@ import SwiftUI
 struct TerminalSkin: Skin, TranscriptMarks {
     private let still = TerminalStill()
 
-    /// Chrome at 4 fps so the cursor's half-second blink lands within a quarter second.
-    var ambientRates: AmbientRates { AmbientRates(backdrop: 15, veil: 15, dial: 15, chrome: 4) }
+    var ambientRates: AmbientRates { AmbientRates(backdrop: 15, veil: 15, dial: 15) }
 
-    func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? {
-        let steady = look.reduceMotion || look.dimFlashingLights
-        return TerminalArt.chrome(part, pressed: pressed, cursor: steady || TerminalArt.cursorOn(t))
+    func chrome(_ part: SkinPart, pressed: Bool, look: Look) -> AnyView? { still.chrome(part, pressed: pressed, look: look) }
+
+    /// At 4 fps, so the cursor's half-second blink lands within a quarter second.
+    func chromeRate(_ part: SkinPart) -> Double { part == .primaryButton ? 4 : 0 }
+
+    func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView? {
+        look.reduceMotion || look.dimFlashingLights || TerminalArt.cursorOn(t) ? AnyView(TermCursor()) : nil
     }
+
+    func drawsEdge(_ part: SkinPart) -> Bool { still.drawsEdge(part) }
+
+    func card(_ card: SkinCard, look: Look) -> AnyView? { still.card(card, look: look) }
+
+    var drawsCardEdge: Bool { true }
 
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { still.transcript(role) }
 
@@ -34,8 +43,11 @@ struct TerminalSkin: Skin, TranscriptMarks {
         return AnyView(TermPressLayer(kind: kind, phase: phase, calm: look.dimFlashingLights))
     }
 
+    func wrapsPress(_ part: SkinPart) -> Bool { TermPress.kind(part) == .control }
+
+    func pressHaptic(_ part: SkinPart) -> Haptic? { TermPress.kind(part) == .none ? nil : .terminalPress }
+
     func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView {
-        guard TermPress.kind(part) == .control else { return content }
         let amount = look.dimFlashingLights ? 0 : TermPress.tear(phase)
         let seed = floor(phase.sinceDown.isFinite ? phase.sinceDown * 30 : 0)
         let jump = ((TermROM.hash(seed, 13) - 0.5) * 6 * amount).rounded()
@@ -49,11 +61,13 @@ struct TerminalSkin: Skin, TranscriptMarks {
                 .offset(x: jump))
     }
 
-    func backdrop(look: Look, t: TimeInterval) -> AnyView? {
-        AnyView(GlyphRain(t: t, opacity: look.reduceMotion ? 0.7 : 1))
+    func backdrop(look: Look, t: TimeInterval, under: SkinGroundKind) -> AnyView? {
+        AnyView(ShaderFill(t: t) { ShaderLibrary.termRain($0, $2, .float(look.reduceMotion ? 0.7 : 1)) })
     }
 
-    func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(TermGlass(t: t, moving: !look.reduceMotion)) }
+    func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(ShaderFill(t: t) { ShaderLibrary.termGlass($0, $1, $2, .float(look.reduceMotion ? 0 : 1)) }) }
+
+    func dialRest(look: Look, diameter: CGFloat) -> AnyView? { still.dialRest(look: look, diameter: diameter) }
 
     func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? {
         guard !look.reduceMotion else { return still.dialFace(look: look, t: t, diameter: diameter, beads: beads) }
@@ -69,12 +83,33 @@ struct TerminalSkin: Skin, TranscriptMarks {
         return AnyView(TerminalScope(diameter: diameter, beam: beam, hits: hits))
     }
 
-    func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView? {
+    func momentSpan(_ moment: SkinMoment) -> TimeInterval {
+        switch moment {
+        case .launch: 0.96
+        case .themeChosen: 1.3
+        case .entrySaved: 1.7
+        }
+    }
+
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
         switch moment {
         case .launch: AnyView(TermBoot(progress: progress))
         case .themeChosen: AnyView(TermPowerOn(progress: progress))
-        case .entrySaved: AnyView(TermCommitted(progress: progress))
+        case .entrySaved: AnyView(TermCommitted(progress: progress, from: anchors[.logButton]))
         }
+    }
+
+    func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval {
+        switch transition {
+        case .pagePushed: 0.32
+        case .pagePopped: 0.24
+        case .placeSwitched: 0.26
+        case .pageTurned, .pageTurnedBack: 0.36
+        }
+    }
+
+    func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? {
+        AnyView(TermTransition(transition: transition, progress: progress, calm: look.dimFlashingLights))
     }
 }
 
@@ -90,7 +125,7 @@ enum TermPress {
         switch part {
         case .primaryButton, .quietButton, .logButton: .control
         case .roundButton, .chip: .small
-        case .choiceRow, .linkRow, .stepper, .undoBar: .pane
+        case .choiceRow, .linkRow, .undoBar: .pane
         case .field, .bar: .none
         }
     }
@@ -194,73 +229,96 @@ private struct TermPressLayer: View {
     }
 }
 
-/// The glass over the window: one shader fill.
-private struct TermGlass: View {
-    let t: TimeInterval
-    let moving: Bool
-    @Environment(\.displayScale) private var scale
+// MARK: Transitions
 
-    var body: some View {
-        GeometryReader { geo in
-            Rectangle().fill(
-                ShaderLibrary.termGlass(.float2(geo.size), .float(scale), .float(t), .float(moving ? 1 : 0)))
-        }
-    }
-}
+/// A page typed in from the top behind a block cursor; a flow's page led in by a hot scan edge shedding characters; a
+/// place torn for a few frames, then refreshed by one scan down the tube.
+private struct TermTransition: View {
+    let transition: SkinTransition
+    let progress: Double
+    let calm: Bool
 
-// MARK: The rain
-
-/// Glyph rain from the character ROM (`keep-themes.md` 4.4): columns at random depths, each a drop that steps a
-/// whole cell at a time and rests off screen between drops. One fill per glyph.
-private struct GlyphRain: View {
-    let t: TimeInterval
-    let opacity: Double
+    static let line: CGFloat = 18
 
     var body: some View {
         Canvas { context, size in
-            let ground = Gradient(stops: [
-                .init(color: TermInk.phosphor.color.opacity(0.075), location: 0),
-                .init(color: TermInk.phosphor.color.opacity(0.02), location: 0.5),
-                .init(color: TermInk.phosphor.color.opacity(0), location: 1),
-            ])
-            context.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .radialGradient(
-                    ground, center: CGPoint(x: size.width * 0.5, y: size.height * 0.38), startRadius: 0,
-                    endRadius: 0.7 * max(size.width, size.height)))
-
-            let columns = min(64, max(3, Int((size.width / 30).rounded())))
-            let spread = size.width / CGFloat(columns)
-            for col in 0..<columns {
-                let h = { (salt: Double) in TermROM.hash(Double(col), salt) }
-                let depth = h(1)
-                let cell = 9 + 6 * depth
-                let pitch = 1.5 * cell
-                let x = ((CGFloat(col) + 0.5 + CGFloat(h(2) - 0.5) * 0.6) * spread).rounded()
-                let rows = Int(size.height / pitch) + 1
-                let trail = 5 + Int(h(3) * 10)
-                let speed = 2.5 + 6 * depth * (0.6 + 0.6 * h(4))
-                let cycle = Double(rows + trail + 12 + Int(h(5) * 30))
-                let head = Int((t * speed + h(6) * cycle).truncatingRemainder(dividingBy: cycle))
-                let peak = (0.12 + 0.2 * depth) * opacity
-                let dot = cell / 9
-                for k in 0...trail {
-                    let row = head - k
-                    guard row >= 0, row < rows else { continue }
-                    let rate = 1.5 + 3 * TermROM.hash(Double(col * 131 + row), 7)
-                    let pick = TermROM.hash(Double(col * 977 + row * 31), floor(t * rate))
-                    let glyph = TermROM.glyph(pick)
-                    let alpha = k == 0 ? min(1, peak * 2.2) : peak * pow(1 - Double(k) / Double(trail + 1), 1.4)
-                    let ink = k == 0 ? TermInk.bright.color : TermInk.phosphor.color
-                    let origin = CGPoint(x: x - 2.5 * dot, y: CGFloat(row) * pitch)
-                    context.fill(
-                        glyph.applying(CGAffineTransform(a: dot, b: 0, c: 0, d: dot, tx: origin.x, ty: origin.y)),
-                        with: .color(ink.opacity(alpha)))
-                }
+            let k = progress
+            guard k < 1 else { return }
+            switch transition {
+            case .pagePushed: typed(&context, size, k)
+            case .pagePopped: scan(&context, size, k)
+            case .pageTurned, .pageTurnedBack: seam(&context, size, k)
+            case .placeSwitched:
+                if k < 0.3, !calm { tear(&context, size, k) }
+                scan(&context, size, k)
             }
+        }
+        .scaleEffect(x: transition == .pageTurnedBack ? -1 : 1)
+    }
+
+    private func typed(_ context: inout GraphicsContext, _ size: CGSize, _ k: Double) {
+        let at = k * size.height / Self.line
+        let row = at.rounded(.down) * Self.line
+        let x = (at - at.rounded(.down)) * size.width
+        context.fill(Path(CGRect(x: 0, y: row + Self.line, width: size.width, height: size.height)), with: .color(TermInk.tube.color))
+        context.fill(Path(CGRect(x: x, y: row, width: size.width - x, height: Self.line)), with: .color(TermInk.tube.color))
+        let block = CGRect(x: x, y: row + 2, width: 0.55 * Self.line, height: 14)
+        context.fill(Path(block.insetBy(dx: -3, dy: -3)), with: .color(TermInk.phosphor.color.opacity(0.25)))
+        context.fill(Path(block), with: .color(TermInk.hot.color))
+        context.fill(Path(CGRect(x: 0, y: row + 1, width: x, height: Self.line - 2)), with: .color(TermInk.phosphor.color.opacity(0.10)))
+    }
+
+    private func scan(_ context: inout GraphicsContext, _ size: CGSize, _ k: Double) {
+        let y = size.height * Curves.enter.value(at: k)
+        let fade = 1 - k * k
+        context.fill(
+            Path(CGRect(x: 0, y: y - 90, width: size.width, height: 90)),
+            with: .linearGradient(
+                Gradient(colors: [.clear, TermInk.phosphor.color.opacity(0.20 * fade)]), startPoint: CGPoint(x: 0, y: y - 90),
+                endPoint: CGPoint(x: 0, y: y)))
+        context.fill(Path(CGRect(x: 0, y: y - 1, width: size.width, height: 2)), with: .color(TermInk.hot.color.opacity(0.85 * fade)))
+    }
+
+    private func tear(_ context: inout GraphicsContext, _ size: CGSize, _ k: Double) {
+        let seed = (k * 16).rounded(.down)
+        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(TermInk.red.color.opacity(0.08)))
+        var inverted = context
+        inverted.blendMode = .difference
+        for i in 0..<5 {
+            let n = Double(i)
+            let y = TermROM.hash(n, seed + 3) * size.height
+            let h = 4 + 34 * TermROM.hash(n, seed + 5)
+            let x = (TermROM.hash(n, seed + 7) - 0.5) * size.width
+            inverted.fill(Path(CGRect(x: x, y: y, width: size.width, height: h)), with: .color(TermInk.phosphor.color.opacity(0.9)))
+        }
+    }
+
+    /// In step with the page itself, whose edge it rides.
+    private func seam(_ context: inout GraphicsContext, _ size: CGSize, _ k: Double) {
+        let slide = min(1, k * 0.36 / (Double(Durations.fadeThrough) / 1000))
+        let x = size.width * (1 - Curves.enter.value(at: slide))
+        let fade = k < 0.7 ? 1 : (1 - k) / 0.3
+        context.fill(
+            Path(CGRect(x: x, y: 0, width: 70, height: size.height)),
+            with: .linearGradient(
+                Gradient(colors: [TermInk.phosphor.color.opacity(0.28 * fade), .clear]), startPoint: CGPoint(x: x, y: 0),
+                endPoint: CGPoint(x: x + 70, y: 0)))
+        context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(TermInk.hot.color.opacity(0.9 * fade)))
+        let frame = (k * 20).rounded(.down)
+        for i in 0..<34 {
+            let n = Double(i)
+            let y = TermROM.hash(n, 21) * size.height
+            let off = pow(TermROM.hash(n, 23), 2) * 90
+            let glyph = TermROM.glyph(TermROM.hash(n * 7 + (calm ? 0 : frame), 25))
+            let dot = 1.5 + TermROM.hash(n, 27)
+            context.fill(
+                glyph.applying(CGAffineTransform(a: dot, b: 0, c: 0, d: dot, tx: x + off, ty: y)),
+                with: .color(TermInk.bright.color.opacity(fade * (1 - off / 110))))
         }
     }
 }
+
+// MARK: The character ROM
 
 /// 5×7 dot glyphs: 0-9, A-F and katakana. Dots are 0.8 of their pitch, so the grid shows.
 enum TermROM {
@@ -399,18 +457,19 @@ private struct TermPowerOn: View {
 /// An entry saved: a commit line at the foot of the window and bits thrown up from the Log button.
 private struct TermCommitted: View {
     let progress: Double
+    let from: CGRect?
     @Environment(\.look) private var look
 
     var body: some View {
         GeometryReader { geo in
             let fade = progress < 0.8 ? 1 : max(0, (1 - progress) / 0.2)
-            let origin = CGPoint(x: geo.size.width - 60, y: geo.size.height - 40)
+            let origin = from.map { CGPoint(x: $0.midX, y: $0.minY) } ?? CGPoint(x: geo.size.width - 60, y: geo.size.height - 60)
             ZStack(alignment: .bottomLeading) {
                 Canvas { context, _ in
                     for k in 0..<14 {
                         let a = -Double.pi / 2 + (TermROM.hash(Double(k), 3) - 0.5) * 1.6
                         let v = 160 + 260 * TermROM.hash(Double(k), 5)
-                        let s = progress * 0.6
+                        let s = progress * 1.4
                         let p = CGPoint(x: origin.x + cos(a) * v * s, y: origin.y + sin(a) * v * s + 90 * s * s)
                         let bit = TermROM.hash(Double(k), 9) < 0.5 ? "0" : "1"
                         let ink = progress < 0.13 ? TermInk.hot.color : TermInk.phosphor.color
@@ -418,7 +477,7 @@ private struct TermCommitted: View {
                             Text(bit).font(look.font(TypeScale.monoM)).foregroundStyle(ink.opacity(pow(1 - progress, 1.2))), at: p)
                     }
                 }
-                Text("> entry committed [ ok ]")
+                Text("> saved [ ok ]")
                     .font(look.font(TypeScale.monoM))
                     .foregroundStyle(TermInk.bright.color)
                     .padding(.horizontal, 8)
