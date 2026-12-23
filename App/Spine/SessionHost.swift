@@ -272,6 +272,8 @@ enum SessionClose: Equatable, Sendable {
     /// log will not save, the session is still there to save again.
     func end(save: Bool) async {
         guard run != nil, saving == nil else { return }
+        // Over from the tap, not from when its log is in.
+        if save, run?.finished == false { apply(.end) }
         await conclude(save: save).value
     }
 

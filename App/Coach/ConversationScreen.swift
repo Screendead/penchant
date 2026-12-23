@@ -111,7 +111,7 @@ struct ConversationScreen: View {
                             TryList().transition(.identity)
                         } else {
                             ForEach(conversation.messages) { message in
-                                MessageView(message: message)
+                                MessageView(message: message, last: message.id == conversation.messages.last?.id)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[message.id] = $0 }
                                     .id(message.id)
                                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
@@ -175,6 +175,8 @@ struct ConversationScreen: View {
 /// One message: the person's words in a bubble on the right, the coach's blocks on the left.
 private struct MessageView: View {
     let message: CoachMessage
+    /// The small print, what it read and the way to say it missed, sits under the newest reply alone.
+    let last: Bool
     @Environment(\.look) private var look
 
     var body: some View {
@@ -195,9 +197,11 @@ private struct MessageView: View {
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
                 ReplyView(blocks: message.blocks)
-                // Only a Claude reply says what it read; a phone reply has no footer.
-                if let read = message.read { ReadFooter(read: read) }
-                ReplyRecovery(message: message)
+                if last {
+                    // Only a Claude reply says what it read; a phone reply has no footer.
+                    if let read = message.read { ReadFooter(read: read) }
+                    ReplyRecovery(message: message)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
