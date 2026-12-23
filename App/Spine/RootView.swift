@@ -39,11 +39,49 @@ struct RootView: View {
         .appLockCover(app.appLock)
         .themed(following: app.settings)
         // Here, not in the shell, so first run can open a flow too.
-        .fullScreenCover(item: $navigator.flow) { flow in
-            if let journal = app.journal {
+        .fullScreenCover(isPresented: Binding(get: { navigator.flow != nil }, set: { if !$0 { navigator.flow = nil } })) {
+            FlowCover(app: app, navigator: navigator)
+        }
+    }
+}
+
+/// The one cover every flow is shown in. A flow that opens another (the Log chooser's rows) swaps its page here: a
+/// cover keyed on the flow itself made the system dismiss it and present it again, about 0.6 s before the next page
+/// began to show.
+private struct FlowCover: View {
+    let app: AppModel
+    let navigator: Navigator
+
+    var body: some View {
+        FlowSwap(app: app, navigator: navigator).appLockCover(app.appLock).themed(following: app.settings)
+    }
+}
+
+/// Inside the cover's theme, so the swap moves as the theme does and fades under Reduce Motion.
+private struct FlowSwap: View {
+    let app: AppModel
+    let navigator: Navigator
+    /// The flow drawn: the navigator's, held through the cover's own dismissal after it goes nil.
+    @State private var shown: FlowRoute?
+    @Environment(\.look) private var look
+
+    init(app: AppModel, navigator: Navigator) {
+        self.app = app
+        self.navigator = navigator
+        _shown = State(initialValue: navigator.flow)
+    }
+
+    var body: some View {
+        ZStack {
+            if let flow = shown, let journal = app.journal {
                 flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
-                    .appLockCover(app.appLock).themed(following: app.settings)
+                    .id(flow)
+                    .transition(look.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))))
             }
+        }
+        .onChange(of: navigator.flow) { old, new in
+            guard let new else { return }
+            if old == nil { shown = new } else { withAnimation(look.change()) { shown = new } }
         }
     }
 }
