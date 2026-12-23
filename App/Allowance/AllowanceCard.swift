@@ -3,9 +3,8 @@ import Foundation
 import Kit
 import SwiftUI
 
-// Owner 2. The allowance's three states: nothing, the quiet line above the composer, and the spent card; and the
-// line on Settings › Privacy. The server sends a band, never a count, so no number can be shown here. A kept message
-// sends through the spine's `KeptSends`, never from here.
+// The server sends a band, never a count, so no number can be shown here. A kept message sends through the spine's
+// `KeptSends`, never from here.
 
 /// Spent: the message waits for the allowance only if the person keeps it.
 struct AllowanceCard: View {

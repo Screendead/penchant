@@ -10,6 +10,8 @@ struct HabitRow: View {
     @Environment(\.look) private var look
     @State private var lit = false
 
+    static let dot: CGFloat = 12
+
     init(habit: Habit) { self.habit = habit }
 
     var body: some View {
@@ -19,8 +21,8 @@ struct HabitRow: View {
         HStack(spacing: Space.m) {
             Button { navigator.open(.habit(id: habit.id)) } label: {
                 AdaptiveRow(spacing: Space.s) {
-                    HStack(spacing: 14) {
-                        HabitDot(slot: slot, diameter: 12)
+                    HStack(spacing: Space.s) {
+                        HabitDot(slot: slot, diameter: Self.dot)
                         Text(habit.name).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -40,8 +42,7 @@ struct HabitRow: View {
             .accessibilityIdentifier("today.row.\(habit.name)")
             RoundButton("+1", says: "Log one \(habit.name)") { Task { await journal.logOne(habit) } }
         }
-        .padding(.vertical, 10)
-        .frame(minHeight: 64)
+        .padding(.vertical, Space.xs)
         .background {
             RoundedRectangle(cornerRadius: look.corner(Radius.tile))
                 .fill(look.habitFill(slot: slot).opacity(lit ? 0.22 : 0))

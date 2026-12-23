@@ -32,7 +32,6 @@ struct AppLockTurnedOffLine: View {
                 }
                 .padding(.vertical, Space.xs)
                 .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
-                .padding(.top, Space.l)
             }
         }
         .changes(on: lock.turnedItselfOff)
