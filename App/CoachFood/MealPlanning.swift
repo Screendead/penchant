@@ -111,7 +111,7 @@ extension ConversationModel {
         MealPlanning.waiting[id] = nil
         for block in messages.flatMap(\.blocks) {
             if case .link(_, .flow(.planDay(id)), _) = block.kind {
-                replace(block.id, with: .receipt(words: words, undo: nil, refused: false))
+                replace(block.id, with: .receipt(words: words, undo: nil, refused: false), did: ProposedAction(tool: MealPlanEditMeal.id.rawValue, input: .null))
             }
         }
     }

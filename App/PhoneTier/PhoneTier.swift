@@ -66,16 +66,6 @@ import Store
 
     static func asksForAChange(_ said: String) -> Bool { words(said).contains(where: changeWords.contains) }
 
-    /// Three things to say in an empty conversation, each of which this build answers.
-    static func suggestions(_ journal: JournalModel, asksClaude: Bool) -> [String] {
-        guard let habit = journal.activeHabits.first else { return ["What's next today?", "How do I add a habit?"] }
-        let name = habit.name.lowercased()
-        return [
-            "Had \(journal.amountWords(1, of: habit)) of \(name)", "What's next today?",
-            asksClaude ? "Am I having more \(name) than last month?" : "How much \(name) today?",
-        ]
-    }
-
     // MARK: Log by words
 
     static func parser(_ journal: JournalModel, _ settings: SettingsModel) -> WordsParser {
@@ -150,7 +140,7 @@ import Store
         guard case .applied = receipt.outcome else {
             return [CoachBlock(.receipt(words: receipt.words, undo: nil, refused: true))]
         }
-        return [CoachBlock(.receipt(words: line, undo: receipt.undo?.id, refused: false))]
+        return [CoachBlock(.receipt(words: line, undo: receipt.undo?.id, refused: false), did: ReviewItem.Kind.mood(input).did)]
     }
 
     /// Runs each line and answers "Logged." with a receipt per change. The thread's receipt carries the Undo, so the
@@ -160,13 +150,13 @@ import Store
     {
         let via: LoggedVia = spoken ? .spoken : .coach
         var receipts: [CoachBlock] = []
-        func add(_ receipt: ActionReceipt?, _ words: String) {
+        func add(_ receipt: ActionReceipt?, _ words: String, _ kind: ReviewItem.Kind) {
             guard let receipt else {
                 receipts.append(CoachBlock(.receipt(words: "That wasn't saved. Try it again.", undo: nil, refused: true)))
                 return
             }
             if case .applied = receipt.outcome {
-                receipts.append(CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false)))
+                receipts.append(CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), did: kind.did))
             } else {
                 receipts.append(CoachBlock(.receipt(words: receipt.words, undo: nil, refused: true)))
             }
@@ -174,7 +164,7 @@ import Store
         for line in lines {
             let before = journal.count(of: line.input.habitId, on: line.day)
             let receipt = await journal.run(EntryLog.self, line.input, via: via)
-            add(receipt, entryLine(line, journal))
+            add(receipt, entryLine(line, journal), .entry(line.input))
             if case .applied? = receipt?.outcome, let habit = journal.habit(line.input.habitId) {
                 journal.flashRow(habit.id)
                 let after = before + line.input.quantity
@@ -184,12 +174,11 @@ import Store
             }
         }
         for (input, line) in moods(result) {
-            add(await journal.run(MoodNew.self, input, via: via), line)
+            add(await journal.run(MoodNew.self, input, via: via), line, .mood(input))
         }
         for weight in result.weights {
-            let receipt = await journal.run(
-                WeightLog.self, WeightLog.Input(value: weight.value, unit: weight.unit), via: via)
-            add(receipt, weightLine(weight, journal))
+            let input = WeightLog.Input(value: weight.value, unit: weight.unit)
+            add(await journal.run(WeightLog.self, input, via: via), weightLine(weight, journal), .weight(input))
         }
         journal.dismissOffer()
         return receipts.isEmpty ? [] : [CoachBlock(.text("Logged."))] + receipts
@@ -304,7 +293,7 @@ import Store
                 CoachBlock(
                     .receipt(
                         words: applied ? item.line : (receipt?.words ?? "That wasn't saved. Try it again."),
-                        undo: applied ? receipt?.undo?.id : nil, refused: !applied)))
+                        undo: applied ? receipt?.undo?.id : nil, refused: !applied), did: item.kind.did))
             // Where a meal leaves the day, under its receipt.
             if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
                 blocks.append(CoachBlock(.meal(id: id)))
@@ -332,7 +321,9 @@ import Store
         guard let receipt = await journal.run(HabitEdit.self, input, via: via, confirmed: true),
             case .applied = receipt.outcome
         else { return nil }
-        return CoachBlock(.receipt(words: receipt.words, undo: receipt.undo?.id, refused: false))
+        return CoachBlock(
+            .receipt(words: receipt.words, undo: receipt.undo?.id, refused: false),
+            did: ProposedAction(tool: HabitEdit.id.rawValue, input: .object(["habitId": .string(habitID)])))
     }
 
     /// Quick replies that answer a clarify question by saying the sentence again with the answer in it.

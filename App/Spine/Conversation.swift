@@ -153,11 +153,19 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
     var kind: Kind
     /// A receipt's "Change": where the change it reports can be edited.
     var change: BlockTarget?
+    /// A receipt's action: its mark in the card, and what is made again when a later one is taken back around it.
+    var did: ProposedAction?
+    /// A week card's marks.
+    var plan: PlanChange?
 
-    init(_ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil) {
+    init(
+        _ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil, did: ProposedAction? = nil, plan: PlanChange? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.change = change
+        self.did = did
+        self.plan = plan
     }
 }
 
@@ -657,10 +665,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
     }
 
-    func replace(_ blockID: String, with kind: CoachBlock.Kind) {
+    func replace(_ blockID: String, with kind: CoachBlock.Kind, did: ProposedAction? = nil) {
         for m in messages.indices {
             for b in messages[m].blocks.indices where messages[m].blocks[b].id == blockID {
                 messages[m].blocks[b].kind = kind
+                if let did { messages[m].blocks[b].did = did }
             }
         }
     }

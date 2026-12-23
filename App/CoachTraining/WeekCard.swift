@@ -5,31 +5,37 @@ import Store
 import SwiftUI
 
 /// One training week in the conversation: its seven days, each session as the figure that does it, what the coach
-/// changed ringed, and the day tapped laid out under them. A proposed week is taken up on the card.
+/// changed ringed, and one session laid out under them with the old lines struck through beside the new. A proposed week
+/// is taken up on the card.
 struct WeekCard: View {
     let start: DayKey
     /// The coach's sessions for a week not yet in the plan; nil draws the plan as it stands.
-    var proposed: [(day: DayKey, spec: SessionSpec)]?
+    var proposed: [PlanChange.Planned]?
+    /// What a reply changed in this week; nil for a week only shown.
+    var change: PlanChange?
     var busy = false
     var use: (() -> Void)?
 
     @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
     @State private var picked: DayKey?
 
     private struct Session {
         let title: String
-        let minutes: Int
-        let steps: [StepSpec]
+        var minutes = 0
+        var steps: [StepSpec] = []
         var done = false
-        var changed = false
+        var change: PlanChange.Session?
+        /// The change's lines the session still holds.
+        var lines: [PlanChange.Line] = []
     }
 
     var body: some View {
-        let week = sessions
+        let change = change ?? proposed.flatMap(against)
+        let week = sessions(change)
         let days = week.keys.sorted()
-        let shown = picked ?? days.first { week[$0]?.contains(where: \.changed) == true } ?? days.first { $0 >= journal.today } ?? days.first
+        let changed = days.filter { week[$0]?.contains { $0.change != nil } == true }
+        let shown = picked ?? changed.first ?? days.first { $0 >= journal.today } ?? days.first
         VStack(alignment: .leading, spacing: Space.l) {
             Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
             HStack(spacing: Space.xxs) {
@@ -39,8 +45,11 @@ struct WeekCard: View {
                 }
             }
             if let shown, let of = week[shown] {
-                ForEach(Array(of.enumerated()), id: \.offset) { _, s in detail(s, on: shown) }
+                ForEach(Array(of.enumerated()), id: \.offset) { _, s in
+                    detail(s, on: shown, listed: change == nil || s.change != nil)
+                }
             }
+            if !changed.isEmpty, let later = change?.later { Text(later).type(TypeScale.body, .muted) }
             if let use { PrimaryButton("Use this week", enabled: !busy, action: use) }
         }
         .padding(Space.l)
@@ -48,6 +57,13 @@ struct WeekCard: View {
         .card(.pane)
         .changes(on: picked)
         .accessibilityElement(children: .contain)
+    }
+
+    /// A proposed week against the plan; nil when it is new from end to end, which has nothing to mark.
+    private func against(_ proposed: [PlanChange.Planned]) -> PlanChange? {
+        let ahead = proposed.filter { $0.day >= journal.today }
+        let sessions = PlanChange.between(PlanChange.ahead(start, journal), ahead, journal: journal)
+        return sessions.filter { !$0.gone }.count < ahead.count ? PlanChange(sessions: sessions) : nil
     }
 
     private var title: String {
@@ -58,7 +74,7 @@ struct WeekCard: View {
     // MARK: The days
 
     private func column(_ day: DayKey, _ of: [Session], picked: Bool) -> some View {
-        let holds = of.map { $0.title + ($0.done ? ", done" : $0.changed ? ", new" : "") }.joined(separator: ", ")
+        let holds = of.map { $0.title + ($0.done ? ", done" : $0.change?.gone == true ? ", taken out" : $0.change != nil ? ", changed" : "") }.joined(separator: ", ")
         return Button {
             self.picked = day
         } label: {
@@ -79,10 +95,10 @@ struct WeekCard: View {
     @ViewBuilder private func tile(_ of: [Session], picked: Bool) -> some View {
         if let s = of.first {
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile), style: .continuous)
-            let ring = of.contains(where: \.changed)
+            let ring = of.contains { $0.change != nil }
             ZStack(alignment: .topTrailing) {
                 shape.fill(picked ? look.palette.accent.color.opacity(0.16) : look.palette.surface.color)
-                ExerciseFigure(figure: figure(s), animate: false).padding(Space.xxs).opacity(s.done ? 0.45 : 1)
+                ExerciseFigure(figure: figure(s), animate: false).padding(Space.xxs).opacity(s.done || s.change?.gone == true ? 0.45 : 1)
                 if of.count > 1 { Text("\(of.count)").type(TypeScale.label).padding(Space.xxs) }
                 shape.strokeBorder(ring ? look.palette.accent.color : look.palette.line.color, lineWidth: ring ? 2 : 1)
             }
@@ -100,60 +116,105 @@ struct WeekCard: View {
 
     // MARK: The day tapped
 
-    private func detail(_ s: Session, on day: DayKey) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+    private func detail(_ s: Session, on day: DayKey, listed: Bool) -> some View {
+        let gone = s.change?.gone == true
+        return VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.m) {
-                ExerciseFigure(figure: figure(s), animate: !s.done).frame(width: 84, height: 84)
+                ExerciseFigure(figure: figure(s), animate: !s.done && !gone).frame(width: 84, height: 84).opacity(gone ? 0.45 : 1)
                 VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(s.title).type(TypeScale.displayM).fixedSize(horizontal: false, vertical: true)
-                    Text("\(journal.dayWords(day)), \(s.done ? "done" : "\(s.minutes) min")").type(TypeScale.body, .muted)
+                    Text(s.title).strikethrough(gone).type(TypeScale.displayM, gone ? .muted : .text).fixedSize(horizontal: false, vertical: true)
+                    when(s, day)
                 }
             }
-            let work = s.steps.filter { $0.variant != "warm-up" }
-            VStack(spacing: Space.xs) {
-                ForEach(Array(work.enumerated()), id: \.offset) { _, x in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Text(x.name ?? menuName(x.variant) ?? "A step").type(TypeScale.body)
-                        Spacer(minLength: Space.s)
-                        Text(StepWords.dose(x, journal: journal)).type(TypeScale.body, .muted).multilineTextAlignment(.trailing)
+            if listed && !gone {
+                VStack(spacing: Space.xs) {
+                    ForEach(Array(s.steps.filter { $0.variant != "warm-up" }.enumerated()), id: \.offset) { _, x in line(x, of: s) }
+                    ForEach(Array(s.lines.filter { $0.now == nil }.enumerated()), id: \.offset) { _, went in
+                        Text(went.wasName ?? "").strikethrough().type(TypeScale.body, .muted).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel("\(went.wasName ?? ""), taken out")
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
+    private func when(_ s: Session, _ day: DayKey) -> some View {
+        let was = s.change?.wasDay.flatMap(DayKey.init(parsing:)).map(journal.dayWords)
+        let words = s.done ? "\(journal.dayWords(day)), done" : s.change?.gone == true ? journal.dayWords(day) : "\(journal.dayWords(day)), \(s.minutes) min"
+        return VStack(alignment: .leading, spacing: 0) {
+            if let was { Text(was).strikethrough().type(TypeScale.body, .muted).accessibilityLabel("Was \(was)") }
+            Text(words).type(TypeScale.body, was == nil ? .muted : .accent)
+        }
+    }
+
+    /// A step: its name and dose, a changed one in the accent with what stood there struck through.
+    private func line(_ x: StepSpec, of s: Session) -> some View {
+        let dose = StepWords.dose(x, journal: journal)
+        let changed = s.lines.first { $0.variant == x.variant && $0.now == dose }
+        let renamed = changed != nil && changed?.wasDose == nil
+        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let was = changed?.wasName { Text(was).strikethrough().type(TypeScale.body, .muted) }
+                Text(StepWords.name(x)).type(TypeScale.body, renamed ? .accent : .text)
+            }
+            Spacer(minLength: Space.s)
+            VStack(alignment: .trailing, spacing: 0) {
+                if let was = changed?.wasDose { Text(was).strikethrough().type(TypeScale.body, .muted) }
+                Text(dose).type(TypeScale.body, changed?.wasDose == nil ? .muted : .accent)
+            }
+            .multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(StepWords.name(x)), \(dose)" + ((changed?.wasName ?? changed?.wasDose).map { ", was \($0)" } ?? ""))
+    }
+
     // MARK: What each day holds
 
-    private var sessions: [DayKey: [Session]] {
+    /// The plan's sessions from `start` on, as far as it is known.
+    static func planned(_ start: DayKey, _ journal: JournalModel) -> [PlanChange.Planned] {
+        if let week = authoredWeek(for: start, in: journal.coachState.weeks) {
+            return week.sessions.compactMap { p in DayKey(parsing: p.ref.day).map { ($0, p.snapshot.spec) } }
+        }
+        return journal.scheduled(count: 21).compactMap { s in snapshotOf(s.plan).map { (journal.days.day(containing: s.at), $0.spec) } }
+    }
+
+    private func sessions(_ change: PlanChange?) -> [DayKey: [Session]] {
         var out: [DayKey: [Session]] = [:]
         let end = start.adding(days: 7)
-        var now: [(day: DayKey, spec: SessionSpec)] = []
-        if let week = authoredWeek(for: start, in: journal.coachState.weeks) {
-            now = week.sessions.compactMap { p in DayKey(parsing: p.ref.day).map { ($0, p.snapshot.spec) } }
-        } else {
-            now = journal.scheduled(count: 21).compactMap { s in snapshotOf(s.plan).map { (journal.days.day(containing: s.at), $0.spec) } }
-        }
         for log in journal.sessionLogs where log.outcome != .skipped {
             guard let day = DayKey(parsing: log.plannedFor), day >= start, day < end, let spec = log.served?.spec else { continue }
             out[day, default: []].append(Session(title: spec.title, minutes: sessionMinutes(spec), steps: spec.steps, done: true))
         }
-        let next = proposed ?? now
-        let old = Dictionary(grouping: now, by: \.day).mapValues { $0.map(\.spec) }
-        let same = { (p: (day: DayKey, spec: SessionSpec)) in old[p.day]?.contains { $0.title == p.spec.title && $0.steps == p.spec.steps } == true }
-        // A week that is new from end to end has nothing to ring.
-        let rings = proposed != nil && next.contains(where: same)
-        for p in next where p.day >= start && p.day < end {
+        for p in proposed ?? Self.planned(start, journal) where p.day >= start && p.day < end {
             if out[p.day]?.contains(where: { $0.done && $0.title == p.spec.title }) == true { continue }
-            out[p.day, default: []].append(
-                Session(title: p.spec.title, minutes: sessionMinutes(p.spec), steps: p.spec.steps, changed: rings && !same(p)))
+            var s = Session(title: p.spec.title, minutes: sessionMinutes(p.spec), steps: p.spec.steps)
+            if let made = change?.sessions.first(where: { $0.day == p.day.text && $0.title == s.title && !$0.gone }) {
+                s.lines = standing(made.lines, in: p.spec)
+                if !s.lines.isEmpty || made.added || made.wasDay != nil { s.change = made }
+            }
+            out[p.day, default: []].append(s)
+        }
+        for went in change?.sessions ?? [] where went.gone {
+            guard let day = DayKey(parsing: went.day), out[day]?.contains(where: { $0.title == went.title }) != true else { continue }
+            out[day, default: []].append(Session(title: went.title, change: went))
         }
         return out
+    }
+
+    private func standing(_ lines: [PlanChange.Line], in spec: SessionSpec) -> [PlanChange.Line] {
+        let variants = Set(spec.steps.map(\.variant))
+        let doses = Set(spec.steps.map { "\($0.variant) \(StepWords.dose($0, journal: journal))" })
+        return lines.filter { l in
+            guard let now = l.now else { return !variants.contains(l.variant) }
+            return doses.contains("\(l.variant) \(now)")
+        }
     }
 }
 
 /// A step's dose as the coach's cards write it: "4 × 12–15 · 16 kg", "40 min".
 @MainActor enum StepWords {
+    static func name(_ x: StepSpec) -> String { x.name ?? menuName(x.variant) ?? "A step" }
+
     static func dose(_ x: StepSpec, journal: JournalModel) -> String {
         if let s = x.seconds { return s < 60 ? "\(s) s" : "\(Int((Double(s) / 60).rounded())) min" }
         let sets = [x.sets.map { "\($0)" }, x.reps].compactMap { $0 }.joined(separator: " × ")
