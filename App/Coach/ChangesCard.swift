@@ -64,6 +64,7 @@ struct ChangeRow: Identifiable {
     struct Words: Equatable {
         let title: String
         var detail: String?
+        var time: String?
     }
 
     var words: Words { if case .receipt(let words, _, _) = blocks[0].kind { Self.words(blocks[0], words) } else { Words(title: "") } }
@@ -77,11 +78,10 @@ struct ChangeRow: Identifiable {
         case IntakeAnswerSave.id.rawValue:
             if let at = said.range(of: ": ") { return Words(title: String(said[..<at.lowerBound]), detail: String(said[at.upperBound...])) }
         case MealLog.id.rawValue:
-            // "13:00 Soup and bread · 420 kcal": the meal is the change; its time goes with the figures.
+            // "13:00 Soup and bread · 420 kcal": the meal is the change.
             guard let text = block.did?.input["text"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), let at = said.range(of: text) else { break }
             let rest = [said[..<at.lowerBound], said[at.upperBound...]].map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " ·")) }
-            let detail = rest.filter { !$0.isEmpty }.joined(separator: " · ")
-            return Words(title: text, detail: detail.isEmpty ? nil : detail)
+            return Words(title: text, detail: rest[1].isEmpty ? nil : rest[1], time: rest[0].isEmpty ? nil : rest[0])
         default: break
         }
         for between in ["\n", " · "] {
@@ -183,7 +183,8 @@ private struct ChangeRowView: View {
     private func details(_ words: ChangeRow.Words) -> [String] {
         let stats: [String] = row.isUndone ? [] : row.under.compactMap { if case .stat(let s) = $0.kind { s } else { nil } }
         let mealDay = meal.flatMap { DayKey(parsing: $0.day) }.flatMap { $0 == journal.today ? nil : journal.dayWords($0) }
-        let own: [String] = [mealDay, words.detail, row.sessions(journal)].compactMap { $0 }
+        let when = [mealDay, words.time].compactMap { $0 }.joined(separator: " ")
+        let own: [String] = [when.isEmpty ? nil : when, words.detail, row.sessions(journal)].compactMap { $0 }
         return own + stats
     }
 
