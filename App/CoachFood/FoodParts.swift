@@ -56,6 +56,33 @@ import Store
         return AttachedPart(.food, value, count: "\(count) from the last \(mealDays) days")
     }
 
+    /// Today at a glance: the totals so far, the aim and how many meals.
+    static func today(_ journal: JournalModel) -> AttachedPart? {
+        let day = journal.foodDay(journal.today)
+        guard case .object(var o) = dayFigures(day, keep: onLabel) else { return nil }
+        o["meals"] = .number(Double(day.meals.count))
+        if let aim = aim(journal) { o["aim"] = aim.value }
+        return AttachedPart(.food, .object(o), count: "today's food")
+    }
+
+    /// The week's list: what the plan still needs and what was added by hand.
+    static func shopping(_ journal: JournalModel) -> AttachedPart? {
+        let list = journal.shoppingList
+        let lines = (list.buy + list.check).map { line -> WireValue in
+            var o: [String: WireValue] = [
+                "id": .string(line.id), "name": .string(line.name), "by": .string(line.byHand ? "hand" : "plan"),
+                "ticked": .bool(line.ticked),
+            ]
+            if let need = line.need, let unit = line.measure?.kitchen {
+                o["amount"] = number(need)
+                o["unit"] = .string(unit.rawValue)
+            }
+            return .object(o)
+        }
+        guard !lines.isEmpty else { return nil }
+        return AttachedPart(.food, .array(lines), count: lines.count == 1 ? "1 shopping line" : "\(lines.count) shopping lines")
+    }
+
     static func dayFigures(_ day: FoodDay, keep: [Nutrient]) -> WireValue {
         var totals: [String: WireValue] = [:]
         for n in keep { if let v = day.totals[n] { totals[n.rawValue] = number(v) } }

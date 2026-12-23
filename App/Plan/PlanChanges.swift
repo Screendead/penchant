@@ -26,6 +26,12 @@ extension JournalModel {
                 PlanMenuItem(name: $0.name, variantClass: $0.variantClass, strength: $0.strength, perSide: $0.perSide)
             }
         }
+        let loads = kitLoads(trainingProfile?.kit)
+        let held = Dictionary(uniqueKeysWithValues: loads.isEmpty ? [] : wholeMenu().map { ($0.exercise.id, $0.load) })
+        ctx.kitMakes = { variant, kg in
+            guard let kind = held[variant] ?? nil, let list = loads[kind] else { return true }
+            return list.contains { abs($0 - kg) < 0.005 }
+        }
         let week = trainingHeadline?.programmeWeek ?? 1
         ctx.strengthSession = { strengthSession($0, week: week, kit: kit) }
         // Light and full misses differ only in the standing number, which this build never shows.

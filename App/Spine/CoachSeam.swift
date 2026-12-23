@@ -199,6 +199,8 @@ struct CoachAsk: Sendable {
     var text: String
     var trigger: Trigger = .message
     var hint: ParseHint?
+    /// Which of talk's coaches the words are for, when they make it plain.
+    var domain: TalkDomain?
 }
 
 /// What the router decided on the phone. `ability` nil: the server's router chooses.
@@ -208,6 +210,7 @@ struct RoutePlan: Sendable {
     var needs: Set<CoachArea> = []
     /// Part names to attach up front.
     var parts: [String] = []
+    var domain: TalkDomain?
 }
 
 /// The phone's side of routing (`coach-brain.md` 5.1): skip the server's router when the entry names the ability.
@@ -320,8 +323,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
         case .notes: NoteTags()
         case .tags: TagTidy()
         case .names: HabitNames()
-        case .talk, nil: TalkCoach()
-        case .look, .letter, .week, .label, .some(.none): GeneralCoach()
+        case .talk, .look, .letter, .week, .label, .some(.none), nil: TalkCoach()
         }
     }
 

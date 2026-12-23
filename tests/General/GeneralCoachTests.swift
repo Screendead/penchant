@@ -20,34 +20,4 @@ import XCTest
             XCTAssertNotNil(AppGuide.target(named: name, today: day), name)
         }
     }
-
-    func testLookUpReadsNothingOutsideTheConsent() async {
-        let journal = await PreviewJournal.model()
-        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
-        let call = ToolCall(id: "1", tool: "look_up", input: .object(["part": .string("habits")]))
-
-        let refused = await GeneralCoach().tool(call, areas: [.mood], context: context)
-        XCTAssertEqual(refused.refused, "area")
-        XCTAssertEqual(refused.output, .null)
-
-        let read = await GeneralCoach().tool(call, areas: [.habits], context: context)
-        XCTAssertNil(read.refused)
-        XCTAssertEqual(read.areas, [.habits])
-    }
-
-    /// A reply never stands as a change that did not happen, and never lands blank.
-    func testUnrunActionsAndUnbuiltLinksNeverPassAsDone() async {
-        let journal = await PreviewJournal.model()
-        let settings = SettingsModel(uid: "t", defaults: nil)
-        let reply = Reply(
-            text: "",
-            blocks: [WireBlock(type: "link", id: "t", alt: "Trends", fields: .object(["target": .object(["route": .string("trends")])]))],
-            actions: [ProposedAction(tool: "entry.log", input: .object([:]))])
-        let kinds = GeneralCoach.blocks(reply, messageID: "m", journal: journal, settings: settings).map(\.kind)
-        XCTAssertFalse(kinds.contains { if case .link = $0 { true } else { false } })
-        XCTAssertTrue(kinds.contains { if case .receipt(_, nil, true) = $0 { true } else { false } })
-
-        let empty = GeneralCoach.blocks(Reply(text: " "), messageID: "m", journal: journal, settings: settings)
-        XCTAssertEqual(empty.map(\.kind), [.gate(.failed(.other, messageID: "m"))])
-    }
 }

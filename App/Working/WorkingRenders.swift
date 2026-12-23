@@ -4,45 +4,28 @@ import SwiftUI
 enum WorkingRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            RenderCase("working-routing") { journal in
+            RenderCase("working-neon", seed: .longHistory, theme: .neon, time: 2.3) { _ in
                 Threaded(
                     [.person("am I drinking more than last month?")],
-                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing])
+                    working: WorkingTurn(messageID: "")
                 ) { CoachShell() }
             },
-            RenderCase("working-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
+            RenderCase("working-terminal", seed: .longHistory, theme: .terminal, time: 5.25) { _ in
                 Threaded(
                     [.person("am I drinking more than last month?")],
-                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .counting])
+                    working: WorkingTurn(messageID: "")
                 ) { CoachShell() }
             },
-            RenderCase("working-terminal", seed: .longHistory, theme: .terminal, time: 5.25) { journal in
+            RenderCase("working", seed: .longHistory, time: 4) { _ in
                 Threaded(
                     [.person("am I drinking more than last month?")],
-                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .counting])
+                    working: WorkingTurn(messageID: "")
                 ) { CoachShell() }
             },
-            RenderCase("working-counting", seed: .longHistory, time: 4) { journal in
-                Threaded(
-                    [.person("am I drinking more than last month?")],
-                    working: WorkingTurn(
-                        messageID: "", startedAt: journal.clock().addingTimeInterval(-14), stages: [.routing, .counting])
-                ) { CoachShell() }
-            },
-            RenderCase("working-detail") { journal in
-                Threaded(
-                    [.person("what should I cook tonight?")],
-                    working: WorkingTurn(
-                        messageID: "", startedAt: journal.clock().addingTimeInterval(-9), stages: [.routing, .reading],
-                        details: [nil, "Reading the buying guide"])
-                ) { CoachShell() }
-            },
-            RenderCase("working-prose") { journal in
+            RenderCase("working-prose") { _ in
                 Threaded(
                     [.person("I keep skipping leg day, help")],
-                    working: WorkingTurn(
-                        messageID: "", startedAt: journal.clock().addingTimeInterval(-6), stages: [.routing, .writing],
-                        prose: "Move legs to Monday, when you")
+                    working: WorkingTurn(messageID: "", prose: "Move legs to Monday, when you")
                 ) { CoachShell() }
             },
             RenderCase("working-waiting") { journal in

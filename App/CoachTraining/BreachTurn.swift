@@ -95,7 +95,7 @@ struct BreachDecision: Sendable, Equatable {
         let card = coach.card(hint: nil, thread: [], context: context)
         let input = TurnInput(ability: .talk, trigger: trigger, text: nil, card: card, parts: parts)
         let tools = HandlerTools { call, areas, _ in
-            await TrainingCoach().tool(call, areas: areas, context: context)
+            await TalkParts.lookUp(call, areas: areas, journal: journal)
         }
 
         let outcome = await withTaskGroup(of: TurnOutcome?.self) { group in

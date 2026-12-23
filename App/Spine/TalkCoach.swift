@@ -1,42 +1,34 @@
 import CoachPhone
 import Foundation
 
-/// `talk` on the phone. The server's router picks the variant (general, food or train) and the phone is not told
-/// which, so each part, tool call and reply goes to whichever variant's handler knows it: the food and training
-/// handlers first, the general coach for the rest.
+/// `talk` on the phone, whichever of its coaches answers: the parts it carries, the reads it answers and what its reply
+/// becomes. The words, and the coach the router named, choose what goes beyond the glance.
 struct TalkCoach: AbilityHandling {
-    private var food: FoodCoach { FoodCoach() }
-    private var training: TrainingCoach { TrainingCoach() }
-    private var general: GeneralCoach { GeneralCoach() }
-
-    func needs(_ ask: CoachAsk, context: PhoneTierContext) -> Set<CoachArea> { general.needs(ask, context: context) }
-
     func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart] {
-        var out = await general.parts(ask, attach: attach, context: context)
-        if ask.trigger != .planDay {
-            for (name, part) in await GeneralCoach.talkParts(journal: context.journal) { out[name] = part }
-        }
-        for (name, part) in await training.parts(ask, attach: attach, context: context) { out[name] = part }
-        for (name, part) in await food.parts(ask, attach: attach, context: context) { out[name] = part }
-        return out
+        let journal = context.journal
+        // One day of the meal plan is asked for by the phone itself, and reads food only.
+        guard ask.trigger != .planDay else { return await TalkParts.parts(TalkParts.food, journal: journal) }
+        var names = Set(["habits", "foodToday", "trainingNow", "checkIns"]).union(attach)
+        if Self.speaksOfOne(ask.text) { names.formUnion(TalkParts.records) }
+        if ask.domain == .food || FoodCoach.aboutFood(ask.text, journal: journal) { names.formUnion(TalkParts.food) }
+        if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake"]) }
+        let named = await TalkParts.parts(names, journal: journal)
+        return named.merging(await PatternParts.all(journal)) { a, _ in a }
     }
 
     func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
-        for handler in [food, training] as [any AbilityHandling] {
-            let result = await handler.tool(call, areas: areas, context: context)
-            if result.refused != "unknown_tool" { return result }
-        }
-        return await general.tool(call, areas: areas, context: context)
+        await TalkParts.lookUp(call, areas: areas, journal: context.journal)
     }
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
-        let tools = outcome.reply?.actions.map(\.tool) ?? []
-        if tools.contains(where: FoodCoach.applies) || outcome.reply?.blocks.contains(where: { $0.type == "mealDays" }) == true {
-            return await food.blocks(outcome, ask: ask, context: context)
-        }
-        if tools.contains(where: TrainingCoach.applies) {
-            return await training.blocks(outcome, ask: ask, context: context)
-        }
-        return await general.blocks(outcome, ask: ask, context: context)
+        await TalkReply.blocks(outcome.reply, heard: ask.text, messageID: ask.messageID ?? "", context: context)
+    }
+
+    static let one: Set<String> = ["last", "latest", "that", "those", "one", "urge", "craving"]
+
+    /// The words change something, or speak of one thing already logged: the turn carries the recent records' ids.
+    static func speaksOfOne(_ text: String) -> Bool {
+        let said = PhoneTier.plain(text)
+        return PhoneTier.asksForAChange(said) || PhoneTier.words(said).contains(where: one.contains)
     }
 }

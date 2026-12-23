@@ -53,7 +53,7 @@ enum RenderCatalog {
         let switchBuild =
             SwitchRenders.cases + MealRenders.cases + FoodsRenders.cases + NutritionRenders.cases
             + TrainingSetupRenders.cases + ProgrammeRenders.cases + PlanRenders.cases + ProgressRenders.cases
-            + PlayerRenders.cases + ScreenTimeRenders.cases + CoachFoodRenders.cases + CoachTrainingRenders.cases
+            + PlayerRenders.cases + ScreenTimeRenders.cases + TalkRenders.cases
         let m5 =
             HistoryRenders.cases + CoverageRenders.cases + TrendsRenders.cases + JournalRenders.cases
             + MoodHistoryRenders.cases + StillInYouRenders.cases + ReportRenders.cases

@@ -385,17 +385,20 @@ public enum TurnEvent: Equatable, Sendable {
     case status(Stage, detail: String?)
     /// A prose delta; `talk` only.
     case text(String)
+    /// A block of the reply that needs nothing more, drawn before the words are done; `done` holds it again.
+    case block(WireBlock)
     /// Run these on the phone and call again with the results. `ability`: the one the server's router chose.
     case need(tools: [ToolCall], carry: String, ability: Ability? = nil)
     case done(TurnDone)
 }
 
-/// A streamed chunk or the final result as JSON: `type` is "status", "text", "need" or "done".
+/// A streamed chunk or the final result as JSON: `type` is "status", "text", "block", "need" or "done".
 public struct WireEvent: Codable, Sendable {
     public var type: String
     public var stage: Stage?
     public var detail: String?
     public var text: String?
+    public var block: WireBlock?
     public var tools: [ToolCall]?
     public var carry: String?
     /// A raw value, so an ability this build does not know reads as none rather than failing the event.
@@ -411,6 +414,9 @@ public struct WireEvent: Codable, Sendable {
         case .text(let words):
             type = "text"
             text = words
+        case .block(let block):
+            type = "block"
+            self.block = block
         case .need(let tools, let carry, let ability):
             type = "need"
             self.tools = tools
@@ -427,6 +433,7 @@ public struct WireEvent: Codable, Sendable {
         switch type {
         case "status": stage.map { .status($0, detail: detail) }
         case "text": text.map { .text($0) }
+        case "block": block.map { .block($0) }
         case "need": tools.map { .need(tools: $0, carry: carry ?? "", ability: ability.flatMap(Ability.init(rawValue:))) }
         case "done": done.map { .done($0) }
         default: nil

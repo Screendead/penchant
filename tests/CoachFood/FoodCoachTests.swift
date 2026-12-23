@@ -20,43 +20,15 @@ import XCTest
                 ])
             ]),
         ])
-        let outcome = await FoodCoach.dispose(ProposedAction(tool: "meal.log", input: input), journal: journal)
-        guard case .review(let row) = outcome, case .meal(let meal) = row.kind else {
-            return XCTFail("\(outcome)")
+        let reply = Reply(text: "", actions: [ProposedAction(tool: "meal.log", input: input)])
+        let blocks = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context(journal))
+        guard case .review(_, let rows)? = blocks.first?.kind, let row = rows.first, case .meal(let meal) = row.kind else {
+            return XCTFail("\(blocks)")
         }
         XCTAssertNil(meal.time)
         XCTAssertEqual(meal.items.first?.nutrients?["proteinG"], 31)
         XCTAssertTrue(row.ticked)
         XCTAssertEqual(journal.meals.count, before)
-    }
-
-    /// `meal.fix` waits on the meal's page; a meal that is not there is refused in the action's words.
-    func testAMealChangeWaitsOnThePersonAndAMissingMealIsRefused() async {
-        let journal = await PreviewJournal.model(.switchBuild)
-        let fix = ProposedAction(tool: "meal.fix", input: .object(["mealId": .string("seed-meal"), "time": .string("07:00")]))
-        let waiting = await FoodCoach.dispose(fix, journal: journal)
-        XCTAssertEqual(waiting, .confirm(mealID: "seed-meal", label: "Change it"))
-        XCTAssertEqual(journal.meals.first { $0.id == "seed-meal" }?.meal.time, "08:10")
-
-        let gone = ProposedAction(tool: "meal.delete", input: .object(["mealId": .string("nope")]))
-        guard case .refused = await FoodCoach.dispose(gone, journal: journal) else { return XCTFail() }
-    }
-
-    func testFoodIsReadOnlyUnderTheFoodTickAndOnlyForFoodWords() async {
-        let journal = await PreviewJournal.model(.switchBuild)
-        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
-        let call = ToolCall(id: "1", tool: "look_up", input: .object(["part": .string("meals")]))
-        let refused = await FoodCoach().tool(call, areas: [.habits], context: context)
-        XCTAssertEqual(refused.refused, "area")
-        XCTAssertEqual(refused.output, .null)
-        let read = await FoodCoach().tool(call, areas: [.food], context: context)
-        XCTAssertEqual(read.areas, [.food])
-        XCTAssertNotEqual(read.output, .null)
-
-        let mood = await FoodCoach().parts(CoachAsk(text: "why am I so tired?"), attach: [], context: context)
-        XCTAssertTrue(mood.isEmpty)
-        let food = await FoodCoach().parts(CoachAsk(text: "how much protein today?"), attach: [], context: context)
-        XCTAssertEqual(food["meals"]?.area, .food)
     }
 
     /// A planning reply holds the days asked for and one day's dishes behind a card; nothing is saved before Keep.
@@ -80,16 +52,19 @@ import XCTest
         }
         let days = WireBlock(type: "mealDays", id: "b1", alt: "Two dinners", fields: .object(["days": .array([.string(day.text), .string(later.text)])]))
         let reply = Reply(text: "Risotto tomorrow.", blocks: [days], actions: [dinner(day, "Risotto"), dinner(later, "Chilli")])
-        let done = await FoodCoach.proposals(reply, journal: journal)
+        let blocks = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context(journal))
         XCTAssertEqual(MealPlanning.days, [day, later])
-        XCTAssertEqual(done.count, 1)
-        guard case .planDay(let id, let held, let slots) = done.first, case .day(_, let inputs)? = MealPlanning.waiting[id] else {
-            return XCTFail("\(done)")
-        }
+        guard case .link(_, .flow(.planDay(let id)), _)? = blocks.last?.kind, blocks.count == 2,
+            case .day(let held, let inputs)? = MealPlanning.waiting[id]
+        else { return XCTFail("\(blocks)") }
         XCTAssertEqual(held, day)
-        XCTAssertEqual(slots, ["dinner"])
+        XCTAssertEqual(inputs.map(\.slot), ["dinner"])
         XCTAssertEqual(inputs.map(\.dish.name), ["Risotto"])
         XCTAssertEqual(journal.mealPlans.count, plansBefore)
         XCTAssertEqual(MealPlanning.next(after: day, journal: journal), later)
+    }
+
+    private func context(_ journal: JournalModel) -> PhoneTierContext {
+        PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
     }
 }

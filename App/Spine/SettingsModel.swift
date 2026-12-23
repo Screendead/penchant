@@ -87,6 +87,7 @@ struct SettingChange: Equatable, Sendable {
 
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let prefix: String
+    @ObservationIgnored private var cleared: Date?
 
     /// `defaults` nil keeps everything in memory, for previews and renders.
     init(uid: String, defaults: UserDefaults? = .standard) {
@@ -105,6 +106,15 @@ struct SettingChange: Equatable, Sendable {
     func isOn(_ key: SettingKey) -> Bool { if case .on(let on) = self[key] { on } else { false } }
     func number(_ key: SettingKey) -> Int { if case .number(let n) = self[key] { n } else { 0 } }
     func name(_ key: SettingKey) -> String { if case .name(let s) = self[key] { s } else { "" } }
+
+    /// When the conversation was last cleared: nothing said before it is shown again.
+    var threadClearedAt: Date? {
+        get { cleared ?? (defaults?.object(forKey: prefix + "threadClearedAt") as? Date) }
+        set {
+            cleared = newValue
+            defaults?.set(newValue, forKey: prefix + "threadClearedAt")
+        }
+    }
 
     var units: MassUnits { MassUnits(rawValue: name(.units)) ?? .kilograms }
     var theme: Theme { Theme.named(name(.theme)) }

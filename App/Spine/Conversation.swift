@@ -189,15 +189,11 @@ struct FollowUp: Equatable, Sendable {
     var answer: String?
 }
 
-/// The Claude turn in flight: its status lines as they arrive, and when it began.
+/// The Claude turn in flight, with what has arrived of its reply; dropped if the turn fails.
 struct WorkingTurn: Equatable, Sendable {
     let messageID: String
-    let startedAt: Date
-    var stages: [Stage] = []
-    /// `talk`'s prose so far; dropped if the turn fails.
     var prose = ""
-    /// Each status line's detail, by the index of its stage in `stages`; nil where the server sent none.
-    var details: [String?] = []
+    var blocks: [CoachBlock] = []
 }
 
 /// What the phone tier made of a message. `handOff` set: the request is not routine, and `blocks` is what the
@@ -256,7 +252,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 @MainActor @Observable final class ConversationModel {
     private(set) var messages: [CoachMessage] = []
     /// True while the phone tier is answering.
-    private(set) var answering = false
+    var answering: Bool { answers > 0 }
+    private var answers = 0
     /// The Claude turn in flight; nil when none is.
     private(set) var working: WorkingTurn?
     /// A Claude reply landed while the conversation was not on screen; Today shows a strip line until it is seen.
@@ -277,6 +274,17 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     @ObservationIgnored var replyLanded: (@MainActor (CoachMessage) -> Void)?
     @ObservationIgnored private var turn: Task<TurnOutcome?, Never>?
 
+    /// A message for Claude, held while an earlier one is answered.
+    private struct Asked {
+        let messageID: String
+        let ability: Ability?
+        let trigger: Trigger
+        let hint: ParseHint?
+        let fallback: [CoachBlock]
+    }
+    @ObservationIgnored private var next: [Asked] = []
+    @ObservationIgnored private var asking = false
+
     init(journal: JournalModel, settings: SettingsModel, navigator: Navigator, tier: (any PhoneAnswering)? = nil) {
         context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
         self.tier = tier ?? PhoneTier()
@@ -285,12 +293,13 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// Sends the person's words and appends the phone's answer.
     func send(_ text: String, spoken: Bool = false) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !answering else { return }
+        guard !words.isEmpty else { return }
         draft = ""
         let id = append(.person, [CoachBlock(.text(words))], spoken: spoken)
-        answering = true
+        answers += 1
         let reply = await tier.answer(words, spoken: spoken, context: context)
-        answering = false
+        answers -= 1
+        guard isShown(id) else { return }
         guard let handOff = reply.handOff, coach != nil else {
             append(.coach, reply.blocks.isEmpty ? [CoachBlock(.notice("I didn't follow that."))] : reply.blocks, answers: id)
             return
@@ -302,16 +311,29 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 
     /// Sends a person's message to Claude: the gates, then one turn. `ability` set skips the router ("Ask Claude
     /// instead", a clarify option, "Not what I meant"). `fallback`: what the phone shows when Claude cannot be asked.
+    /// One at a time: a message sent while another is being answered goes when that one is done.
     func askClaude(
         _ messageID: String, ability: Ability? = nil, trigger: Trigger = .message, hint: ParseHint? = nil,
         fallback: [CoachBlock] = []
     ) async {
-        guard let coach, working == nil, let text = words(of: messageID) else { return }
-        let ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint)
-        let plan = coach.router.plan(ask, ability: ability, context: context)
+        next.removeAll { $0.messageID == messageID }
+        next.append(Asked(messageID: messageID, ability: ability, trigger: trigger, hint: hint, fallback: fallback))
+        guard !asking else { return }
+        asking = true
+        while !next.isEmpty { await ask(next.removeFirst()) }
+        asking = false
+    }
+
+    private func ask(_ asked: Asked) async {
+        let (messageID, trigger, hint, fallback) = (asked.messageID, asked.trigger, asked.hint, asked.fallback)
+        guard let coach, let text = words(of: messageID) else { return }
+        var ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint)
+        let plan = coach.router.plan(ask, ability: asked.ability, context: context)
+        ask.domain = plan.domain
         let handler = coach.handler(for: plan.ability)
         let needs = plan.needs.union(handler.needs(ask, context: context))
         let gate = await coach.gate(needs: needs)
+        guard isShown(messageID) else { return }
         // A gate that answers ends the wait; only offline keeps the message.
         if gate != .open && gate != .offline { forget(messageID) }
         switch gate {
@@ -329,22 +351,24 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         guard let consent = coach.consent.record else { return }
         // `keptSince` stays, so a send that goes offline again keeps the first time the message was kept.
         setWaiting(messageID, nil)
-        working = WorkingTurn(messageID: messageID, startedAt: context.journal.clock())
+        working = WorkingTurn(messageID: messageID)
         await RecordKeeper.beforeTurn(context.journal, self)
         let input = TurnInput(
             ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
-            parts: await handler.parts(ask, attach: plan.parts, context: context))
+            parts: await handler.parts(ask, attach: plan.parts, context: context), domain: plan.domain)
+        // Cleared while the parts were read: nothing is sent.
+        guard working != nil else { return }
         let planned = plan.ability
         let tools = HandlerTools { @MainActor [context] call, areas, routed in
             await coach.handler(for: routed ?? planned).tool(call, areas: areas, context: context)
         }
         let stream = coach.client.run(input, consent: consent, tools: tools)
-        let task = Task { [weak self] () -> TurnOutcome? in
+        let task = Task { [weak self, context] () -> TurnOutcome? in
             for await update in stream {
                 switch update {
-                case .status(let stage, let detail):
-                    self?.working?.stages.append(stage)
-                    self?.working?.details.append(detail)
+                case .status: break
+                case .block(let wire):
+                    if let block = GeneralCoach.block(wire, journal: context.journal) { self?.working?.blocks.append(block) }
                 case .text(let prose): self?.working?.prose = prose
                 case .finished(let outcome): return outcome
                 }
@@ -356,7 +380,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn = nil
         working = nil
         // Stop: the call is dropped, nothing is applied and nothing is said.
-        guard let outcome, outcome.reason != .stopped else { return }
+        guard let outcome, outcome.reason != .stopped, isShown(messageID) else { return }
         coach.allowance.band = outcome.band
         if outcome.reason != .offline { forget(messageID) }
         switch outcome.reason {
@@ -383,7 +407,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     }
 
     /// Stop: cancels the call. A turn that never reached its end is not charged.
-    func stop() { turn?.cancel() }
+    func stop() {
+        if turn == nil { working = nil }
+        turn?.cancel()
+    }
 
     /// "Send now" on a message kept for a connection, and the automatic send when one returns. A message kept for
     /// the allowance waits for its time.
@@ -461,8 +488,18 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }.joined(separator: "\n")
     }
 
-    /// The prototype's Clear: an empty thread.
-    func clear() { messages = [] }
+    /// An empty conversation, for good: what was said is not read back, and an answer under way is dropped.
+    func clear() {
+        context.settings.threadClearedAt = context.journal.clock()
+        messages = []
+        next = []
+        working = nil
+        turn?.cancel()
+        coach?.keepWaiting([])
+    }
+
+    /// False once the message was cleared.
+    private func isShown(_ messageID: String) -> Bool { messages.contains { $0.id == messageID } }
 
     /// A receipt's Undo: takes the change back and marks the block.
     func undo(_ block: CoachBlock) async {
@@ -535,19 +572,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         case .action(let p):
             confirming.insert(block.id)
             defer { confirming.remove(block.id) }
-            let journal = context.journal
-            guard let input = try? JSONEncoder().encode(p.action.input),
-                let receipt = try? await journal.runner.run(
-                    tool: p.action.tool, input: input, ctx: journal.context(via: .coach), confirmed: true)
-            else { return replace(block.id, with: .receipt(words: "That wasn't saved. Try it again.", undo: nil, refused: true)) }
-            switch receipt.outcome {
-            case .applied:
-                journal.refreshWhole(receipt.refs)
-                await journal.patterns?.loadRecords()
-                replace(block.id, with: .receipt(words: receipt.words, undo: receipt.undo?.id, refused: false))
-            case .refused, .needsConfirm:
-                replace(block.id, with: .receipt(words: receipt.words, undo: nil, refused: true))
-            }
+            swap(block, for: await TalkReply.run(p.action, journal: context.journal, confirmed: true))
         }
     }
 
@@ -586,7 +611,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// here. An id already shown keeps its place and state.
     func restore(_ stored: [CoachMessage]) {
         let have = Set(messages.map(\.id))
-        let new = stored.filter { !have.contains($0.id) }
+        let cleared = context.settings.threadClearedAt
+        let new = stored.filter { m in !have.contains(m.id) && cleared.map { m.at > $0 } ?? true }
         guard !new.isEmpty else { return }
         // A phone reply can land in the same millisecond as the message it answers, and a reload brings records in
         // the store's order, so at a tie the person's message goes first, then a reply after the one it answers.

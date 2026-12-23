@@ -20,25 +20,22 @@ import Store
         return state.weeks.contains { $0.weekStart == monday.text } ? nil : monday
     }
 
-    /// The outcomes of the weeks it wrote, or nil when nothing was sent: the gate was shut, the switch is off, or
-    /// this build cannot name the trigger.
+    /// The weeks it wrote as the conversation shows them, or nil when nothing was sent: the gate was shut or the switch
+    /// is off.
     static func write(
         _ why: Why, context: PhoneTierContext, coach: CoachCenter
-    ) async -> [TrainingCoach.ProposedOutcome]? {
+    ) async -> [CoachBlock]? {
         let journal = context.journal
         guard journal.coachState.runsPlan, let trigger = trigger(why),
             await coach.gate(needs: [.training]) == .open, let consent = coach.consent.record
         else { return nil }
-        var parts: [String: AttachedPart] = [:]
-        for name in ["plan", "intake", "logs", "ledger"] {
-            if let part = TrainingParts.part(name, journal: journal) { parts[name] = part }
-        }
+        let parts = await TalkParts.parts(["plan", "intake", "logs", "ledger"], journal: journal)
         guard parts["plan"] != nil else { return nil }
         let card = coach.card(hint: nil, thread: [], context: context)
         let input = TurnInput(
             callable: .coachTurn, ability: .talk, trigger: trigger, text: nil, card: card, parts: parts)
         let tools = HandlerTools { call, areas, _ in
-            await TrainingCoach().tool(call, areas: areas, context: context)
+            await TalkParts.lookUp(call, areas: areas, journal: journal)
         }
         var outcome: TurnOutcome?
         for await update in coach.client.run(input, consent: consent, tools: tools) {
@@ -47,10 +44,10 @@ import Store
         guard let outcome else { return nil }
         coach.recordRead(outcome.read, at: journal.clock())
         guard outcome.reason == .ok, let reply = outcome.reply else { return nil }
-        var done: [TrainingCoach.ProposedOutcome] = []
+        var done: [CoachBlock] = []
         // Only weeks: anything else a plan turn proposes waits for a turn the person started.
         for action in reply.actions where action.tool == "plan.setWeek" {
-            done.append(await TrainingCoach.dispose(action, journal: journal))
+            done += await TalkReply.run(action, journal: journal)
         }
         return done
     }

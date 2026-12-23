@@ -8,32 +8,25 @@ import SwiftUI
 struct WorkingRow: View {
     let turn: WorkingTurn
     @Environment(ConversationModel.self) private var conversation
-    @Environment(JournalModel.self) private var journal
-    @State private var announcedAt: Date?
-
-    /// VoiceOver hears a new line at most this often.
-    static let announceEvery: TimeInterval = 5
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.m) {
             if !turn.prose.isEmpty { TranscriptLine(turn.prose, role: .coach) }
-            LensWorking(word: WorkingWords.line(turn.stages.last ?? .routing)) { conversation.stop() }
+            ForEach(turn.blocks) { BlockView(block: $0) }
+            LensWorking(word: WorkingWords.waiting) { conversation.stop() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // The reply takes the row's place at once: a fade would leave the row over the reply's text.
         .transition(.identity)
-        .onChange(of: turn.stages.count) { announce() }
-    }
-
-    private func announce() {
-        let now = journal.clock()
-        if let announcedAt, now.timeIntervalSince(announcedAt) < Self.announceEvery { return }
-        announcedAt = now
-        AccessibilityNotification.Announcement(WorkingWords.line(turn.stages.last ?? .routing)).post()
+        .onAppear { AccessibilityNotification.Announcement(WorkingWords.waiting).post() }
     }
 }
 
 enum WorkingWords {
+    /// The conversation's one waiting state, whatever the turn is doing.
+    static let waiting = "Thinking"
+
+    /// A long turn's stages, on its own page.
     static func line(_ stage: Stage) -> String {
         switch stage {
         case .routing: "Thinking"
@@ -42,8 +35,6 @@ enum WorkingWords {
         case .writing: "Writing"
         }
     }
-
-    static func seconds(since start: Date, now: Date) -> Int { max(0, Int(now.timeIntervalSince(start))) }
 
     /// Words for every reason a turn can end on. `.other` is only for the truly unknown.
     static func failure(_ reason: Reason) -> String {

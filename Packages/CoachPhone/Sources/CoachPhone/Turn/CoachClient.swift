@@ -111,6 +111,8 @@ public enum TurnUpdate: Sendable, Equatable {
     case status(Stage, detail: String?)
     /// Prose so far, whole; dropped if the turn then fails.
     case text(String)
+    /// A finished block, ahead of the rest of the reply.
+    case block(WireBlock)
     case finished(TurnOutcome)
 }
 
@@ -183,6 +185,7 @@ public actor CoachClient {
                     case .text(let delta):
                         prose += delta
                         continuation.yield(.text(prose))
+                    case .block(let block): continuation.yield(.block(block))
                     case .need(let calls, let carry, let routed): next = (calls, carry, routed)
                     case .done(let done):
                         if done.reason == .enough, done.left.level != .spent { band = AllowanceBand(.spent) }

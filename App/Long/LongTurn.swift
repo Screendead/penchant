@@ -34,7 +34,7 @@ import Store
             for await update in stream {
                 switch update {
                 case .status(let stage, _): self?.stages.append(stage)
-                case .text: break
+                case .text, .block: break
                 case .finished(let outcome): return outcome
                 }
             }

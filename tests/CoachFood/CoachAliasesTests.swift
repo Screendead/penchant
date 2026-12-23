@@ -45,8 +45,8 @@ import XCTest
         XCTAssertNotNil(journal.partnerID)
         XCTAssertFalse(journal.children.isEmpty)
         var sent = ""
-        for name in FoodCoach.partNames {
-            guard let part = FoodCoach.part(name, journal: journal) else { continue }
+        for name in TalkParts.food {
+            guard let part = await TalkParts.part(name, journal: journal) else { continue }
             sent += String(decoding: try JSONEncoder().encode(part.value), as: UTF8.self)
         }
         let ids = [journal.uid, journal.partnerID!] + journal.children.map(\.id)
@@ -67,9 +67,10 @@ import XCTest
                     input: .object(["planID": .string("p"), "mealID": .string("m"), "cooks": .array([.string("grandma")])])),
                 ProposedAction(tool: ChildDraft.id.rawValue, input: .object(["childId": .string("c4"), "texture": .string("soft")])),
             ])
-        let done = await FoodCoach.proposals(reply, journal: journal)
+        let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context(journal)).map(\.kind)
         XCTAssertEqual(
-            done, [.refused(FoodCoach.unknownName(MealPlanSetCook.id.rawValue)), .refused(FoodCoach.unknownName(ChildDraft.id.rawValue))])
+            kinds,
+            [MealPlanSetCook.id, ChildDraft.id].map { .receipt(words: TalkReply.unknownName($0.rawValue), undo: nil, refused: true) })
     }
 
     func testTheCoachSetsTheCookByAlias() async throws {
@@ -84,8 +85,12 @@ import XCTest
                         "planID": .string(tonight.planID), "mealID": .string(tonight.ref.id), "cooks": .array([.string("partner")]),
                     ]))
             ])
-        let done = await FoodCoach.proposals(reply, journal: journal)
-        guard case .applied = done.first else { return XCTFail("\(done)") }
+        let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context(journal)).map(\.kind)
+        guard case .receipt(_, _, false)? = kinds.first else { return XCTFail("\(kinds)") }
         XCTAssertEqual(journal.tonight?.cooks, [journal.partnerID!])
+    }
+
+    private func context(_ journal: JournalModel) -> PhoneTierContext {
+        PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
     }
 }

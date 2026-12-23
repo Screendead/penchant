@@ -109,7 +109,7 @@ struct BlockView: View {
 
     @ViewBuilder private func confirm(_ proposal: Proposal) -> some View {
         CoachCard {
-            Text(proposal.line).type(TypeScale.rowTitle)
+            split(proposal.line)
             switch proposal {
             case .settings(let p):
                 AdaptiveRow(spacing: Space.l) {

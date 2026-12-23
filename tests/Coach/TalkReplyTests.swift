@@ -1,0 +1,136 @@
+import Actions
+import CoachPhone
+import Store
+import XCTest
+
+@testable import Penchant
+
+@MainActor final class TalkReplyTests: XCTestCase {
+    private func open(_ seed: PreviewJournal.Seed = .threeHabits) async -> (JournalModel, ConversationModel, PhoneTierContext) {
+        let journal = await PreviewJournal.model(seed)
+        let settings = SettingsModel(uid: journal.uid, defaults: nil), navigator = Navigator()
+        let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        return (journal, conversation, PhoneTierContext(journal: journal, settings: settings, navigator: navigator))
+    }
+
+    private func action(_ tool: String, _ input: [String: WireValue]) -> ProposedAction { ProposedAction(tool: tool, input: .object(input)) }
+
+    private func until(_ done: () -> Bool) async { for _ in 0..<60 where !done() { try? await Task.sleep(for: .milliseconds(50)) } }
+
+    /// Proposes `action`, checks its card says `words` and changes nothing, then taps it.
+    private func tap(_ action: ProposedAction, _ words: String, _ conversation: ConversationModel, _ context: PhoneTierContext) async throws {
+        let blocks = await TalkReply.blocks(Reply(text: "", actions: [action]), heard: "", messageID: "m", context: context)
+        guard case .confirm(let proposal)? = blocks.first?.kind, blocks.count == 1 else { return XCTFail("\(blocks)") }
+        XCTAssertTrue(proposal.line.contains(words), proposal.line)
+        conversation.append(.coach, blocks)
+        await conversation.confirm(blocks[0])
+        let kinds = conversation.messages.last?.blocks.map(\.kind) ?? []
+        guard case .receipt(_, _, false)? = kinds.first else { return XCTFail("\(kinds)") }
+    }
+
+    func testDeletingAnEntryWaitsForItsCard() async throws {
+        let (journal, conversation, context) = await open()
+        let last = try XCTUnwrap(journal.entries.max { $0.createdAt.date < $1.createdAt.date })
+        let habit = try XCTUnwrap(journal.habit(last.viceID))
+        let delete = action("entry.delete", ["entryId": .string(last.id)])
+        let line = "Delete \(habit.name), \(journal.amountWords(journal.amount(of: last), of: habit)), "
+        _ = await TalkReply.blocks(Reply(text: "", actions: [delete]), heard: "", messageID: "m", context: context)
+        XCTAssertTrue(journal.entries.contains { $0.id == last.id })
+        try await tap(delete, line, conversation, context)
+        await until { !journal.entries.contains { $0.id == last.id } }
+        XCTAssertFalse(journal.entries.contains { $0.id == last.id })
+    }
+
+    func testRenamingAHabit() async throws {
+        let (journal, conversation, context) = await open()
+        let wine = try XCTUnwrap(journal.habits.first { $0.name == "Wine" })
+        try await tap(
+            action("habit.edit", ["habitId": .string(wine.id), "name": .string("Alcohol")]), "Rename Wine to Alcohol?", conversation, context)
+        await until { journal.habit(wine.id)?.name == "Alcohol" }
+        XCTAssertEqual(journal.habit(wine.id)?.name, "Alcohol")
+    }
+
+    func testFixingAMealAndSavingAFood() async throws {
+        let (journal, conversation, context) = await open(.switchBuild)
+        let item = WireValue.object([
+            "name": .string("Porridge"), "amount": .number(2), "unit": .string("serving"),
+            "nutrients": .object(["kcal": .number(420), "proteinG": .number(16)]),
+        ])
+        try await tap(
+            action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]), "420 kcal, 16 g protein", conversation, context)
+        await until { journal.meals.first { $0.id == "seed-meal" }?.meal.items.count == 1 }
+        XCTAssertEqual(journal.meals.first { $0.id == "seed-meal" }?.meal.items.first?.amount, 2)
+
+        let figures = WireValue.object([
+            "unit": .string("g"), "basis": .number(100), "nutrients": .object(["kcal": .number(450), "proteinG": .number(10)]),
+        ])
+        try await tap(
+            action("food.save", ["name": .string("Granola"), "figures": figures]), "Save Granola?\n450 kcal, 10 g protein per 100 g",
+            conversation, context)
+        await until { journal.coachState.foods.contains { $0.name == "Granola" } }
+        XCTAssertTrue(journal.coachState.foods.contains { $0.name == "Granola" })
+    }
+
+    /// What applies at once lands in the reply's order with Undo; a record that is gone is refused in words.
+    func testChangesThatNeedNoTapLandWithUndo() async throws {
+        let (journal, _, context) = await open()
+        let reply = Reply(
+            text: "Noted.",
+            actions: [
+                action("day.note", ["day": .string(journal.today.text), "text": .string("Slept badly")]),
+                action("entry.delete", ["entryId": .string("nope")]),
+            ])
+        let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
+        XCTAssertEqual(kinds.count, 3)
+        guard case .receipt(_, _?, false) = kinds[1], case .receipt(_, nil, true) = kinds[2] else { return XCTFail("\(kinds)") }
+        await until { journal.dayNote(on: journal.today)?.text == "Slept badly" }
+        XCTAssertEqual(journal.dayNote(on: journal.today)?.text, "Slept badly")
+    }
+
+    /// "Dumbbells only, Mondays and Fridays", then a session with them: the second is checked against what the first wrote.
+    func testAKitChangeCountsForTheNextAction() async throws {
+        let (journal, _, context) = await open(.switchBuild)
+        XCTAssertEqual(journal.trainingProfile?.equipment, [])
+        let reply = Reply(
+            text: "",
+            actions: [
+                action("training.setProfile", ["equipment": .array([.string("dumbbells")])]),
+                action("session.add", ["day": .string(journal.today.adding(days: 1).text), "activity": .string("goblet-squat-db")]),
+            ])
+        let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
+        for kind in kinds { guard case .receipt(_, _, false) = kind else { return XCTFail("\(kinds)") } }
+        XCTAssertEqual(kinds.count, 2)
+    }
+
+    /// Every part a talk turn attaches or looks up is under one area, and none leaves with its area unticked.
+    func testNoPartLeavesOutsideATickedArea() async throws {
+        let (journal, _, context) = await open(.switchBuild)
+        let ask = CoachAsk(text: "delete the last meal, and change my plan and that mood")
+        let parts = await TalkCoach().parts(ask, attach: Array(TalkParts.areas.keys), context: context)
+        XCTAssertTrue(Set(parts.keys).isSuperset(of: ["habits", "entries", "foodToday", "meals", "trainingNow", "plan"]))
+        for (name, part) in parts {
+            XCTAssertEqual(part.area, TalkParts.areas[name], name)
+            XCTAssertNil(part.sendable(under: Set(CoachArea.allCases).subtracting([part.area])), name)
+        }
+        for (name, area) in TalkParts.areas {
+            let call = ToolCall(id: "1", tool: "look_up", input: .object(["part": .string(name)]))
+            let refused = await TalkCoach().tool(call, areas: Set(CoachArea.allCases).subtracting([area]), context: context)
+            XCTAssertEqual(refused.refused, "area", name)
+            XCTAssertEqual(refused.output, .null, name)
+            let read = await TalkCoach().tool(call, areas: Set(CoachArea.allCases), context: context)
+            XCTAssertNil(read.refused, name)
+            XCTAssertEqual(read.areas, [area], name)
+        }
+        _ = journal
+    }
+
+    /// A reply never lands blank, and a link this build cannot open is not shown.
+    func testAnEmptyReplyIsAFailureCard() async {
+        let (_, _, context) = await open()
+        let empty = await TalkReply.blocks(Reply(text: " "), heard: "", messageID: "m", context: context)
+        XCTAssertEqual(empty.map(\.kind), [.gate(.failed(.other, messageID: "m"))])
+        let link = WireBlock(type: "link", id: "t", alt: "", fields: .object(["target": .object(["route": .string("trends")])]))
+        let unknown = await TalkReply.blocks(Reply(text: "Look.", blocks: [link]), heard: "", messageID: "m", context: context)
+        XCTAssertEqual(unknown.map(\.kind), [.text("Look.")])
+    }
+}

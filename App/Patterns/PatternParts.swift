@@ -22,6 +22,7 @@ import Store
             ("findings", findings(report, names: names)),
             ("descriptions", descriptions(report, names: names)),
             ("letters", letters(model.letters, days: journal.days)),
+            ("moments", moments(model.lastWeekBuilt, today: journal.today)),
         ]
         var out: [String: AttachedPart] = [:]
         for (name, part) in built { if let part { out[name] = part } }
@@ -82,6 +83,17 @@ import Store
             WireValue.object(["id": .string(l.id), "from": .string(day(l.fromMs)), "to": .string(day(l.toMs))])
         }
         return AttachedPart(.habits, .array(rows), count: counted(rows.count, "letter", "letters"))
+    }
+
+    /// The last four week cards, as Look back lists them, and the year's in its season.
+    static func moments(_ last: DayKey?, today: DayKey) -> AttachedPart? {
+        var rows = (0..<4).compactMap { n in last?.adding(days: -7 * n).text }.map {
+            WireValue.object(["id": .string("w\($0)"), "kind": .string("week card"), "ref": .string($0)])
+        }
+        if let year = Year.inSeason(today) {
+            rows.append(.object(["id": .string("y\(year)"), "kind": .string("year card"), "ref": .string("\(year)")]))
+        }
+        return rows.isEmpty ? nil : AttachedPart(.habits, .array(rows), count: counted(rows.count, "week or year card", "week and year cards"))
     }
 
     static func counted(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
