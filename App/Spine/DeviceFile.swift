@@ -9,6 +9,8 @@ struct SealedDeviceFile: Sendable {
     let context: String
     let sealer: Sealer
     let gate: DeviceFileGate
+    /// Called with the bytes after each write that landed.
+    var wrote: (@Sendable (Data) -> Void)?
 
     init(directory: URL, uid: String, name: DeviceFileName, sealer: Sealer, gate: DeviceFileGate = DeviceFileGate()) {
         url = directory.appending(path: name.rawValue)
@@ -29,7 +31,8 @@ struct SealedDeviceFile: Sendable {
         guard gate.isOpen else { return }
         let manager = FileManager.default
         try? manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? sealer.sealFile(bytes, context: context).write(to: url, options: [.atomic, .completeFileProtection])
+        do { try sealer.sealFile(bytes, context: context).write(to: url, options: [.atomic, .completeFileProtection]) } catch { return }
+        wrote?(bytes)
     }
 
     func delete() { try? FileManager.default.removeItem(at: url) }

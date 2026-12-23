@@ -22,7 +22,9 @@ extension JournalModel {
     }
 
     /// By place (fridge, freezer, cupboard), then name, as the frozen app lists them.
-    var kitchen: [KitchenEntry] {
+    var kitchen: [KitchenEntry] { derived.kitchen.value }
+
+    func makeKitchen() -> [KitchenEntry] {
         let order: [KitchenPlace] = [.fridge, .freezer, .cupboard]
         return shelved(.kitchenItems, KitchenItem.read)
             .map { KitchenEntry(id: $0.id, item: $0.value, createdAtMs: $0.doc.createdAtMs ?? $0.value.atMs) }
@@ -34,7 +36,9 @@ extension JournalModel {
 
     /// One plan a week, the later set winning, newest week first. From this week on, a child with a lowering held on
     /// this phone is off the meals the lower step no longer allows, and a plan left with none is not shown.
-    var mealPlans: [Shelved<MealPlan>] {
+    var mealPlans: [Shelved<MealPlan>] { derived.mealPlans.value }
+
+    func makeMealPlans() -> [Shelved<MealPlan>] {
         var byWeek: [String: Shelved<MealPlan>] = [:]
         for plan in shelved(.mealPlans, { MealPlan.read(.object($0)) }) {
             if let had = byWeek[plan.value.weekStart], had.value.atMs >= plan.value.atMs { continue }
@@ -82,7 +86,9 @@ extension JournalModel {
 
     /// Oldest first, which is the order the coach's `c1` to `c4` handles follow. A step lowered on this phone with
     /// no connection is in force here until the household holds it.
-    var children: [Shelved<Dependent>] {
+    var children: [Shelved<Dependent>] { derived.children.value }
+
+    func makeChildren() -> [Shelved<Dependent>] {
         let home = shelfHome
         return savedChildren.map { Shelved(doc: $0.doc, value: heldLowerings.applied(to: $0.value, id: $0.id, in: home)) }
     }
@@ -171,11 +177,11 @@ extension JournalModel {
         return foodShelves?[.dinner].first.flatMap { DinnerSettings.read(.object($0.body)) }?.minute
     }
 
-    var tonight: Tonight? {
-        Tonight.of(plans: mealPlans.map { ($0.id, $0.value) }, kitchen: kitchen, today: today)
-    }
+    var tonight: Tonight? { derived.tonight.value }
 
-    var shoppingList: ShoppingList {
+    var shoppingList: ShoppingList { derived.shoppingList.value }
+
+    func makeShoppingList() -> ShoppingList {
         let plan = mealPlan(weekOf: today)
         return ShoppingList.of(
             plan: plan?.value, ticks: plan.flatMap(ticks), kitchen: kitchen, extras: shoppingExtras, today: today)

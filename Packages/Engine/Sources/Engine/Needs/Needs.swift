@@ -162,9 +162,14 @@ public enum Needs {
     /// A habit logged on this many of the 7 days before yesterday is a gap when yesterday has none.
     static let gapHabitDays = 5
 
-    /// The one pure function: same inputs, same list, on every surface.
-    public static func needs(_ input: NeedsInput, state: NeedState, now: Date, dayModel: DayModel) -> NeedsResult {
-        let days = JournalDays(dayModel: dayModel, habits: input.habits.map(\.info), uses: input.uses)
+    /// The one pure function: same inputs, same list, on every surface. `pages`: the kinds the surface has a page for;
+    /// the walk-through's pages and its "N more" are shared out among those alone. `counted`: `input`'s habits and uses
+    /// as calendar days, for a caller that already holds them.
+    public static func needs(
+        _ input: NeedsInput, state: NeedState, now: Date, dayModel: DayModel,
+        pages: Set<NeedKind> = Set(NeedKind.allCases), counted: JournalDays? = nil
+    ) -> NeedsResult {
+        let days = counted ?? JournalDays(dayModel: dayModel, habits: input.habits.map(\.info), uses: input.uses)
         let today = dayModel.day(containing: now)
         let endOfToday = dayModel.start(of: today.adding(days: 1))
         var raised: [Need] = []
@@ -207,7 +212,7 @@ public enum Needs {
             raise(.todaysSession, s.id, appears: appears, expires: endOfToday,
                   "Today: \(s.title), \(s.minutes) min\(time)")
         }
-        let dinnerFrom = dayModel.start(of: today).addingTimeInterval(Double(dinnerFromMinutes) * 60)
+        let dinnerFrom = dayModel.instant(today, minute: dinnerFromMinutes)
         if let dinner = input.dinnerToday, !dinner.eaten, dinnerFrom <= now {
             raise(.tonight, dinner.id, appears: dinnerFrom, expires: endOfToday, "Tonight: \(dinner.name)")
         }
@@ -266,7 +271,7 @@ public enum Needs {
             return a.appears < b.appears
         }
 
-        let (walk, more) = walkThrough(sorted, state: state, today: today, dayModel: dayModel)
+        let (walk, more) = walkThrough(sorted.filter { pages.contains($0.kind) }, state: state, today: today, dayModel: dayModel)
         let next = nextUp(input, raised: sorted, now: now, today: today, dayModel: dayModel)
         let line = StatusLine.make(habits: input.habits, days: days, sessionDoneToday: input.sessions.contains {
             $0.doneAt.map { dayModel.day(containing: $0) == today } ?? false
@@ -300,8 +305,8 @@ public enum Needs {
     ) {
         let yesterday = dayModel.lateDay(of: now).adding(days: -1)
         guard !input.cleanDays.contains(yesterday),
-              let first = input.uses.filter({ $0.measure > 0 }).map({ dayModel.day(containing: $0.at) }).min(),
-              yesterday >= first else { return }
+              let first = input.uses.lazy.filter({ $0.measure > 0 }).map(\.at).min(),
+              yesterday >= dayModel.day(containing: first) else { return }
         let live = input.habits.filter { !$0.info.archived }
         let logged = live.filter { days.lateDayTotal($0.id, on: yesterday) > 0 }
         let gaps: [String]
@@ -315,8 +320,7 @@ public enum Needs {
             }.map(\.id)
         }
         guard !gaps.isEmpty else { return }
-        let appears = dayModel.start(of: yesterday.adding(days: 1))
-            .addingTimeInterval(Double(DayModel.lateNightCutoffHour) * 3600)
+        let appears = dayModel.instant(yesterday.adding(days: 1), minute: DayModel.lateNightCutoffHour * 60)
         let ends = dayModel.start(of: yesterday.adding(days: 2))
         guard appears <= now, now < ends else { return }
         raise(.yesterdaysGaps, nil, appears, ends, "Anything to add to yesterday?", gaps)
@@ -333,7 +337,7 @@ public enum Needs {
             moments.append(.init(kind: .session, at: at, words: "Session at \(clock(dayModel.clockMinutes(of: at)))."))
         }
         if let c = input.checkIns, !isNeed(.checkIn) {
-            let end = dayModel.start(of: today).addingTimeInterval(Double(c.windowEnd) * 60)
+            let end = dayModel.instant(today, minute: c.windowEnd)
             let pending = c.moments.contains {
                 !$0.answered && !$0.withdrawn && $0.at > now && dayModel.day(containing: $0.at) == today
             }
@@ -341,7 +345,7 @@ public enum Needs {
                 moments.append(.init(kind: .checkIn, at: end, words: "Check-in before \(clock(c.windowEnd))."))
             }
         }
-        let dinnerFrom = dayModel.start(of: today).addingTimeInterval(Double(dinnerFromMinutes) * 60)
+        let dinnerFrom = dayModel.instant(today, minute: dinnerFromMinutes)
         if let d = input.dinnerToday, !d.eaten, !isNeed(.tonight), dinnerFrom > now {
             moments.append(.init(kind: .dinner, at: dinnerFrom, words: "Tonight: \(d.name)."))
         }

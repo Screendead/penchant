@@ -283,3 +283,37 @@ func day100Input(heavyDay: Bool = true) -> NeedsInput {
     #expect(!Needs.needs(clean, state: NeedState(), now: time(thu, 7), dayModel: needsModel)
         .needs.contains { $0.kind == .yesterdaysGaps })
 }
+
+// MARK: The pages a surface can show, and the clock changes
+
+@Test func aKindWithNoPageTakesNoPlaceInTheWalkThrough() {
+    let now = time(day10Today, 18, 30)
+    var input = day10Input(weighIn: WeighInFacts(weekdayIndex: day10Today.weekdayIndex, lastWeight: 80, weighedToday: false))
+    input.checkIns = nil
+    input.sessions += (0..<3).map {
+        SessionFact(id: "past-\($0)", title: "run", minutes: 30, day: day10Today.adding(days: -1),
+                    doneAt: now.addingTimeInterval(-24 * 3600), feedbackSaved: true)
+    }
+    let shown: Set<NeedKind> = [.todaysSession, .weighIn]
+    let r = Needs.needs(input, state: NeedState(), now: now, dayModel: needsModel, pages: shown)
+    #expect(kinds(r.walkThrough) == [.todaysSession, .weighIn])
+    #expect(r.more == 0)
+    #expect(r.needs.contains { $0.kind == .nextMorningCheck })
+}
+
+@Test(arguments: ["2026-03-29", "2026-10-25"]) func dinnerAndGapsKeepTheirClockTimeWhenTheClocksChange(_ day: String) {
+    let day = key(day)
+    let created = time(day.adding(days: -20), 9)
+    var input = NeedsInput(
+        habits: [needsHabit("wine", "Wine", created: created)],
+        uses: (2...10).map { needsUse("wine", time(day.adding(days: -$0), 20)) },
+        dinnerToday: DinnerFact(id: "d", name: "Soup"))
+    input.account = AccountFacts()
+    func at(_ hour: Int, _ minute: Int = 0) -> [NeedKind] {
+        kinds(Needs.needs(input, state: NeedState(), now: time(day, hour, minute), dayModel: needsModel).needs)
+    }
+    #expect(!at(15, 59).contains(.tonight))
+    #expect(at(16).contains(.tonight))
+    #expect(!at(4, 59).contains(.yesterdaysGaps))
+    #expect(at(5).contains(.yesterdaysGaps))
+}

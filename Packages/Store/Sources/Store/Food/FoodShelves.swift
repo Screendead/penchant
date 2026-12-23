@@ -135,6 +135,8 @@ public struct FoodShelvesView: Equatable, Sendable {
     public var docs: [FoodShelf: [ShelfDoc]]
     /// Every listen behind this view has heard from the server, so an absence is real.
     public var fromServer: Bool
+    /// The server is refusing one of those listens with this code; it is being asked again and what it last said stays.
+    public var fault: Int?
 
     public init(home: ShelfHome, docs: [FoodShelf: [ShelfDoc]] = [:], fromServer: Bool = false) {
         self.home = home

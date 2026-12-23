@@ -8,32 +8,26 @@ enum Area: String, Hashable, Sendable { case training, food }
 
 extension JournalModel {
     /// `trainingProfiles/{uid}`; nil for a person who has not set training up.
-    var trainingProfile: TrainingProfile? {
-        records[.trainingProfiles]?.first?.opened.flatMap { TrainingProfile.read($0, zone: timeZone) }
-    }
+    var trainingProfile: TrainingProfile? { derived.trainingProfile.value }
 
     /// `coachState/{uid}` as last heard: saved foods, the coach's weeks, the ledger and medals. A blank state for a
     /// person without one.
-    var coachState: CoachState {
-        records[.coachState]?.first?.opened.map { CoachState.read(.object($0)) } ?? CoachState()
-    }
+    var coachState: CoachState { derived.coachState.value }
 
     /// `appState/{uid}` as last heard: the intake answers and the areas chosen for the bar. A blank state for a
     /// person without one.
-    var appState: AppState {
-        records[.appState]?.first?.opened.map { AppState.read(.object($0)) } ?? AppState()
-    }
+    var appState: AppState { derived.appState.value }
 
     /// The window's meals, oldest first.
-    var meals: [(id: String, meal: Meal)] {
-        (records[.meals] ?? []).compactMap { r in r.opened.flatMap { Meal.read(.object($0)) }.map { (r.id, $0) } }
-    }
+    var meals: [(id: String, meal: Meal)] { derived.meals.value }
 
-    func foodDay(_ day: DayKey) -> FoodDay { FoodDay.of(meals.map(\.meal), day: day) }
+    func foodDay(_ day: DayKey) -> FoodDay { derived.foodDays.value[day] }
 
     /// The areas whose places show in the bar. Training: a training profile exists. Food: chosen (first run,
     /// Settings or the coach) and never dropped for not logging; before any choice, `foodInUse`.
-    var chosen: Set<Area> {
+    var chosen: Set<Area> { derived.chosen.value }
+
+    func makeChosen() -> Set<Area> {
         var out: Set<Area> = []
         if trainingProfile != nil { out.insert(.training) }
         if foodSwitched ?? storedFood { out.insert(.food) }
