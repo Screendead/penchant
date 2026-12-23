@@ -149,10 +149,9 @@ user and vice lists stay uncapped for 1.0 (`r4-vice-cap`, Jack, 2026-11-06).
 
 **Indexes.** A new composite query shape needs a `firestore.indexes.json` entry; until deployed, Firestore throws
 `failed-precondition` at runtime, and the emulators never enforce indexes. On `master`,
-`test/firestore_indexes_test.dart` (#90) checks `lib/`'s queries. On `rebuild`, `tools/swift-index-scan.py` (run by
-`swift.yml` against `master`'s `firestore.indexes.json`, the file that deploys) reads every Swift Firestore query outside
-tests and tools and fails when one needs a composite index that file lacks, or when a `whereField`, `order(by:)`,
-`whereFilter`, `collectionGroup` or `limit(toLast:)` sits where it cannot follow the query. The delta read's `ownerID` + `updatedAt` range has its own
+`test/firestore_indexes_test.dart` (#90) checks `lib/`'s queries. On `rebuild`, every ordered query is built from a
+`QueryShape`, and `IndexCoverageTests` (run by `swift.yml` against `master`'s `firestore.indexes.json`, the file that
+deploys) fails when a shape needs a composite index that file lacks, or when code orders a query without one. The delta read's `ownerID` + `updatedAt` range has its own
 (`activities`: `ownerID` asc, `updatedAt` asc); nothing reads every day note, so they have none.
 
 **Train** (`training.md`). `trainingProfiles/{uid}` (one per person, read by an `ownerID` query because a get of a
@@ -227,7 +226,7 @@ queues offline (`coach-kitchen.md`, "Ticks").
 **The Swift rebuild's collections** (no reader in `lib/`; `docs/rebuild/plan/data-sync-and-sealing.md` section 8 on
 `rebuild`). `coachThread`: the Swift conversation, born sealed in the file envelope at most 16 KiB, plaintext `ownerID`
 and `createdAt` only, an update changing `sealed` alone, read by `ownerID` with a `createdAt` window newest first
-(index `ownerID` asc, `createdAt` desc, checked by `tools/swift-index-scan.py`). `accountState/{uid}`:
+(index `ownerID` asc, `createdAt` desc, checked by `IndexCoverageTests`). `accountState/{uid}`:
 `ownerID` and `createdAt`, and optionally the file envelope (at most 256 KiB), `level` (an integer from 1 that never
 falls) and the plaintext `consent` map `{version, areas, at}` (`version` an integer from 1, `areas` each of habits,
 food, training, mood, notes, health, calendar, findings at most once, `at` integer milliseconds), which `coachTurn`

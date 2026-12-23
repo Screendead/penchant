@@ -8,8 +8,8 @@ import Testing
 /// failed-precondition (9), which once read as being offline.
 ///
 /// Indexes reach production only from `master` (CI's `deploy-firestore.yml`), and the `rebuild` branch's copy of
-/// `firestore.indexes.json` lags it, so this reads `firestore.indexes.master.json` beside this file: master's file at
-/// afcfb0db (#822, the ascending `createdAt` indexes for activities and vices). Refresh it with
+/// `firestore.indexes.json` lags it. CI names `master`'s file as it is now in `MASTER_INDEXES`; elsewhere this reads
+/// `firestore.indexes.master.json` beside this file, refreshed with
 /// `git show origin/master:firestore.indexes.json > Packages/Store/Tests/StoreTests/Indexes/firestore.indexes.master.json`.
 /// The matching rule follows master's `test/firestore_index_coverage.dart` and
 /// firebase.google.com/docs/firestore/query-data/index-overview: equality fields in any order, then the order
@@ -18,7 +18,8 @@ import Testing
     static let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
     static func indexes() throws -> [Index] {
-        let data = try Data(contentsOf: here.appendingPathComponent("firestore.indexes.master.json"))
+        let live = ProcessInfo.processInfo.environment["MASTER_INDEXES"].map { URL(fileURLWithPath: $0) }
+        let data = try Data(contentsOf: live ?? here.appendingPathComponent("firestore.indexes.master.json"))
         let root = try #require(try JSON.decode(data).object)
         return try #require(root["indexes"]?.array).compactMap { Index($0) }
     }
@@ -40,12 +41,12 @@ import Testing
         #expect(Self.covered(.habitPage, by: without))
     }
 
-    /// `StoreFirebase` builds every ordered query from a shape, so the list above is the whole list.
+    /// The code that reaches Firestore builds every ordered query from a shape, so the list above is the whole list.
     @Test func everyOrderedQueryComesFromAShape() throws {
-        let sources = Self.here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/StoreFirebase")
-        let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
+        let root = (0..<5).reduce(Self.here) { url, _ in url.deletingLastPathComponent() }
+        let files = try ["Packages/Store/Sources/StoreFirebase", "App/Live"].flatMap {
+            try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent($0), includingPropertiesForKeys: nil)
+        }.filter { $0.pathExtension == "swift" }
         #expect(!files.isEmpty)
         let known = ["habits", "entries", "habitPage", "mealPlans", "since"]
         for file in files {

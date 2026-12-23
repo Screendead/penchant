@@ -994,13 +994,7 @@ final class WholeReader<T: Sendable>: Sendable {
     }
 
     func answer(within patience: Duration) async -> WholeRead<T> {
-        let reading = reading
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await reading.value }
-            group.addTask { try? await Task.sleep(for: patience) }
-            await group.next()
-            group.cancelAll()
-        }
+        _ = await firstWithin(patience, reading)
         return await rows.answer()
     }
 
