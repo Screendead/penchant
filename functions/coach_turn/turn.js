@@ -160,6 +160,20 @@ function specFor(ability, variant, caps) {
 }
 const ASK_WITH_TABLES = { ...SPECIALISTS.ask, system: [...SPECIALISTS.ask.system, MORE_TABLES] };
 
+// The queries the phone ran in this turn, by id: only their rows can be shown.
+function queriesRan(messages) {
+  const ran = new Set();
+  for (const b of messages.flatMap((m) => m.content)) {
+    if (b.type !== 'tool_result' || b.is_error || typeof b.content !== 'string' || !b.content.startsWith('{"results"')) continue;
+    try {
+      for (const r of JSON.parse(b.content).results) if (r?.id && !r.refused) ran.add(r.id);
+    } catch {
+      // Not a query's result.
+    }
+  }
+  return ran;
+}
+
 // Every part the phone sent in this turn: round 0's, which the first message holds, and each look_up's result since.
 function partsSent(messages) {
   let parts = {};
@@ -355,7 +369,7 @@ async function runStructured(ctx, req, ability) {
 }
 
 // "a couple of beers" is the entry itself, not what was going on.
-const ONLY_AMOUNT = /^(had |drank |ate )?(a|an|one|two|three|four|five|six|\d+|some|a couple|a few|couple|few)( more)?( of)?( \S+){1,2}$/i;
+const ONLY_AMOUNT = /^(last night|yesterday|today|tonight|this morning|earlier)$|^(had |drank |ate )?(a|an|one|two|three|four|five|six|\d+|some|a couple|a few|couple|few)( more)?( of)?( \S+){1,2}$/i;
 
 const MEAL_RULE = [
   'Also give meals: each meal or snack they say they ate, one per time they name, with day from the dates listed,',
@@ -493,6 +507,8 @@ function serverTool(turn, call) {
   const no = (why) => ({ content: why, error: true });
   const show = (block) => {
     if (blocks.length >= MAX_BLOCKS) return no('too_many_blocks');
+    const same = ({ id, alt, ...rest }) => JSON.stringify(rest);
+    if (blocks.some((b) => same(b) === same(block))) return { content: 'shown already' };
     const whole = { type: block.type, id: `b${blocks.length + 1}`, ...block };
     blocks.push(whole);
     // Drawn while the words are still being written; the reply holds it too.
@@ -553,7 +569,7 @@ function serverTool(turn, call) {
   }
 }
 
-function showResult({ req }, input, show, no) {
+function showResult({ req, ran }, input, show, no) {
   const kind = ['table', 'stat', 'chart'].includes(input.as) ? input.as : 'table';
   if (!req.caps.includes(`block.${kind}`)) return no('needs_update: this app cannot show that');
   const alt = plainText(input.alt || '').slice(0, 200);
@@ -562,6 +578,7 @@ function showResult({ req }, input, show, no) {
     return spec == null ? no('invalid: not a chart spec this app draws') : show({ type: kind, alt, spec });
   }
   if (typeof input.query !== 'string') return no('invalid: name a query');
+  if (!ran.has(input.query)) return no('invalid: name a query the phone has run and not refused; show it once its count is back');
   const block = { type: kind, alt, query: input.query };
   if (kind === 'table') {
     block.maxRows = 20;
@@ -645,7 +662,7 @@ async function runTools(ctx, req, ability, short) {
   const spec = specFor(ability, variant, req.caps);
   const parts = partsSent(messages);
   const turn = {
-    ctx, req, spec, blocks, actions, parts, today: localNow(req.card.now, req.card.timeZone).day,
+    ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today: localNow(req.card.now, req.card.timeZone).day,
     view: () => checkView(parts, req.card, actions),
   };
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
@@ -731,7 +748,9 @@ async function runTools(ctx, req, ability, short) {
       }
     }
     // The journal's changes speak for themselves; beside them the model only says what it looked at.
-    if (variant === 'general' && ability === 'talk' && actions.length > 0 && blocks.length === 0 && !text.includes('?')) text = '';
+    // A question, or what could not be done, stays.
+    const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
+    if (variant === 'general' && ability === 'talk' && actions.length > 0 && blocks.length === 0 && !matters.test(text)) text = '';
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
     if (text === '' && blocks.length === 0 && actions.length === 0) return { reason: 'other' };
     return finish(text);

@@ -197,7 +197,7 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   const carried = decodeCarry(first.result.carry);
   assert.equal(carried.m.at(-1).content[0].type, 'thinking');
   const second = await run({
-    reqData: data({ ability: 'ask', round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output: { a: { rows: [[14]] } }, areas: ['habits'], refused: null }] }),
+    reqData: data({ ability: 'ask', round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output: { results: [{ id: 'a', rows: 14, columns: ['n'] }] }, areas: ['habits'], refused: null }] }),
     replies: [
       { stop_reason: 'tool_use', content: [{ type: 'text', text: '14 this week, 99 last.' }, { type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'table', alt: 'Coffees this week' } }] },
     ],
