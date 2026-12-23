@@ -28,7 +28,7 @@ public enum InsightsEngine {
     /// The whole report. Runs off the main actor, never on a page opening.
     public static func report(_ input: InsightsInput) -> InsightsReport {
         InsightsReport(
-            asOf: input.today, descriptions: input.journal.habits.filter { !$0.archived }.flatMap { input.descriptions($0.id) },
+            asOf: input.today, descriptions: input.descriptions(),
             changes: Chapters.find(input))
     }
 }

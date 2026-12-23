@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import Engine
+@testable import Engine
 import Store
 
 // usualByNow, plainComparison and the descriptions have no Dart oracle; these pin the plan's rules
@@ -109,24 +109,24 @@ private func use(_ day: DayKey, _ hour: Int, _ measure: Double = 1, triggers: [S
     // 20 evenings at 20:00, 12 of them stressed; Saturdays hold the most.
     var uses = (0..<20).map { use(today.adding(days: -$0), 20, triggers: $0 < 12 ? ["feeling/stressed"] : []) }
     uses += (1...10).map { use(today.adding(days: -$0 * 7 + 1), 21) }  // ten more on Saturdays, two of them days above
-    let d = journal(uses).descriptions("h", today: today)
+    let d = journal(uses).descriptions("h", today: today).map(\.description)
     #expect(d.map(\.kind) == [.weekdays([5]), .hours(from: 19), .triggerShare("feeling/stressed")])
     #expect(d[0].text == "Saturdays hold 12 of 30 entries in the last 90 days.")
     #expect(d[1].text == "30 of 30 entries fall between 19:00 and 22:00 in the last 90 days.")
     #expect(d[2].text == "Stressed comes with 40% of entries: 12 of 30 in the last 90 days.")
 
     // A caller holding fewer days says so.
-    #expect(journal(uses).descriptions("h", today: today, span: 28)[0].text.hasSuffix("in the last 28 days."))
+    #expect(journal(uses).descriptions("h", today: today, span: 28)[0].description.text.hasSuffix("in the last 28 days."))
 
     // Nine stressed entries is under the slice floor.
     let nine = (0..<20).map { use(today.adding(days: -$0), 20, triggers: $0 < 9 ? ["feeling/stressed"] : []) }
-    #expect(!journal(nine).descriptions("h", today: today).contains { $0.kind == .triggerShare("feeling/stressed") })
+    #expect(!journal(nine).descriptions("h", today: today).contains { $0.description.kind == .triggerShare("feeling/stressed") })
 }
 
 @Test func noJudgementOrCauseWordsInTheTemplates() throws {
     let banned = ["good", "well done", "only", "too much", "careful", "makes", "leads to", "because", "great", "bad"]
     let uses = (0..<30).map { use(today.adding(days: -$0), 20, triggers: ["feeling/stressed"]) }
-    var texts = journal(uses).descriptions("h", today: today).map(\.text) + [Description.label]
+    var texts = journal(uses).descriptions("h", today: today).map(\.description.text) + [Description.label]
     for (perDay, usual) in [(1.0, 1.0), (1.3, 1.0), (1.0, 1.3), (3.0, 1.0), (1.0, 3.0)] {
         let band = Comparison.band(perDay: perDay, usual: usual)
         texts.append(Comparison(perDay: perDay, usualPerDay: usual, band: band).answer)
