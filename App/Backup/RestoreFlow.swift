@@ -44,9 +44,7 @@ struct RestoreFlow: View {
                 primary: FlowAction("Try again") { step = .checking })
         case .notEmpty:
             FlowPage(
-                "This account already has a journal",
-                lead: "If a restore stopped partway, choose the same file to finish it.",
-                centered: true, leave: close,
+                "This account already has a journal", centered: true, leave: close,
                 primary: FlowAction("Finish a stopped restore") {
                     finishing = true
                     step = .pick
@@ -114,7 +112,7 @@ struct RestoreFlow: View {
             }
         case .failed(.offline):
             FlowPage(
-                "The restore stopped", lead: "Connect, then restore the same file again to finish.", centered: true,
+                "The restore stopped", lead: "Connect, then choose the same file.", centered: true,
                 leave: close)
         case .failed:
             FlowPage(

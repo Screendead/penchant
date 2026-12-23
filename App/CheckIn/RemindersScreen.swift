@@ -5,8 +5,8 @@ import SwiftUI
     import UIKit
 #endif
 
-/// Settings › Reminders: check-ins (pace, window, bedtime), mood prompts, "Still there?", and "Turn off all
-/// reminders". Every change is offered in the Undo bar.
+/// Settings › Reminders: "Turn off all reminders", then check-ins (pace, window, bedtime), weigh-in and mood
+/// prompts, then the "Still there?" switch. Every change is offered in the Undo bar.
 struct RemindersScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings
@@ -33,29 +33,29 @@ struct RemindersScreen: View {
     private var list: some View {
         Page("Settings", back: { navigator.back() }) {
             Text("Reminders").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
+            RowGroup {
                 SwitchRow("Turn off all reminders", on: Binding(get: { allOff }, set: { turnOffAll($0) }))
                 if permission == .denied && !allOff {
                     LinkRow("Notifications are off for Penchant", value: "iPhone Settings") { openSystemSettings() }
                 }
             }
-            .padding(.top, Space.xxl)
-            VStack(spacing: 0) {
+            RowGroup {
                 LinkRow("Check-ins on this iPhone", value: paceWords) { editing = .pace }
                 if settings.checkInPace != .off {
                     LinkRow("Check-in window", value: windowWords) { editing = .window }
                 }
+                LinkRow("Bedtime", value: clock(settings.number(.bedtime))) { editing = .bedtime }
+                LinkRow("Weigh-in", value: weighInWords) { editing = .weighIn }
+                LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
+            }
+            RowGroup {
                 SwitchRow(
                     "\u{201C}Still there?\u{201D} after an urge",
-                    value: settings.isOn(.stillThereReminders) ? "15 minutes later" : "Off",
+                    value: settings.isOn(.stillThereReminders) ? "15 minutes later" : nil,
                     on: Binding(
                         get: { settings.isOn(.stillThereReminders) },
                         set: { change([.stillThereReminders: .on($0)], $0 ? "\u{201C}Still there?\u{201D} on." : "\u{201C}Still there?\u{201D} off.") }))
-                LinkRow("Weigh-in", value: weighInWords) { editing = .weighIn }
-                LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
-                LinkRow("Bedtime", value: clock(settings.number(.bedtime))) { editing = .bedtime }
             }
-            .padding(.top, Space.xl)
         }
     }
 

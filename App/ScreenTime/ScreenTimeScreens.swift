@@ -22,22 +22,25 @@ struct ScreenTimeSettingsScreen: View {
 
     var body: some View {
         SettingsPage(title: "Screen Time") {
-            VStack(alignment: .leading, spacing: 0) {
-                switch shown {
-                case nil: EmptyView()
-                case .unavailable:
-                    LinkRow("Not available on this device", chevron: false) {}.disabled(true)
-                case .off, .denied:
+            switch shown {
+            case nil: EmptyView()
+            case .unavailable:
+                RowGroup { ValueRow("Not available on this device") }
+            case .off, .denied:
+                RowGroup {
                     SwitchRow(
                         "Log Screen Time", value: shown == .denied ? "Not allowed" : nil,
                         on: Binding(get: { false }, set: { if $0 { navigator.start(.screenTimeSetup) } }))
-                case .on:
-                    SwitchRow("Log Screen Time", on: Binding(get: { true }, set: { if !$0 { turnOff() } }))
-                    LinkRow("What counts") { picking = true }
-                    recent
                 }
+            case .on:
+                RowGroup {
+                    SwitchRow("Log Screen Time", on: Binding(get: { true }, set: { if !$0 { turnOff() } }))
+                }
+                RowGroup {
+                    LinkRow("What counts") { picking = true }
+                }
+                recent
             }
-            .padding(.top, Space.xxl)
         }
         .modifier(ScreenTimePicker(isPresented: $picking) { Task { await screenTime.watch() } })
         .task(id: navigator.flow == nil) { await load() }
@@ -50,13 +53,9 @@ struct ScreenTimeSettingsScreen: View {
             return days.days[day.text]?.top.map { (day, $0) }
         }
         if !kept.isEmpty {
-            VStack(spacing: 0) {
-                ForEach(kept, id: \.0) { day, top in
-                    LinkRow(journal.dayWords(day), value: ScreenStepWords.over(top), chevron: false) {}
-                        .disabled(true)
-                }
+            RowGroup("Last 7 days") {
+                ForEach(kept, id: \.0) { day, top in ValueRow(journal.dayWords(day), value: ScreenStepWords.over(top)) }
             }
-            .padding(.top, Space.xl)
         }
     }
 
@@ -122,10 +121,7 @@ struct ScreenTimeSetupFlow: View {
             "Log Screen Time", page: 0, of: 2, leave: FlowAction("Not now") { navigator.endFlow() },
             primary: FlowAction("Allow", enabled: !busy) { allow() }
         ) {
-            VStack(alignment: .leading, spacing: Space.l) {
-                ScreenLadderMarks()
-                Text("Never which apps, and never the minutes.").type(TypeScale.body, .muted)
-            }
+            ScreenLadderMarks()
         }
     }
 

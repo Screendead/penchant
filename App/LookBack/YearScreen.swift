@@ -38,7 +38,9 @@ struct YearScreen: View {
                 CoverageLine(coverage: .loading, range: "the year").padding(.top, Space.l)
             }
             if shown == journal.today.year {
-                LinkRow("Write my year") { navigator.start(.letterWrite(.thisYear)) }.padding(.top, Space.xxl)
+                RowGroup {
+                    LinkRow("Write my year") { navigator.start(.letterWrite(.thisYear)) }
+                }
             }
         }
         .task(id: "\(shown) \(journal.wholeRevision)") { read = await YearRead.load(shown, journal: journal) }

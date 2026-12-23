@@ -63,44 +63,45 @@ struct YouSettingsScreen: View {
 
     private var page: some View {
         SettingsPage(title: "You") {
-            VStack(spacing: 0) {
+            Group {
                 if let details {
-                    LinkRow("Name", value: details.name) {
-                        name = details.name ?? ""
-                        stage = .name
+                    RowGroup {
+                        LinkRow("Name", value: details.name) {
+                            name = details.name ?? ""
+                            stage = .name
+                        }
+                        LinkRow("Email", value: details.email ?? "None") { navigator.start(.changeEmail) }
+                        if details.email != nil && !details.emailVerified { verifyRow }
+                        appleRow(details)
                     }
-                    LinkRow("Email", value: details.email ?? "None") { navigator.start(.changeEmail) }
-                    if details.email != nil { verifyRow(details) }
-                    appleRow(details)
                 }
-                LinkRow("Units", value: settings.units == .pounds ? "Pounds" : "Kilograms") { stage = .units }
-                LinkRow(AppLockWords.row, value: app.appLock.on ? "On" : "Off") { navigator.open(.settingsAppLock) }
-                LinkRow("Sign out", chevron: false) { stage = .signingOut }
-                if DeleteAccountFlow.offered {
-                    LinkRow("Delete account", ink: .danger) { navigator.start(.deleteAccount) }
+                RowGroup {
+                    LinkRow("Units", value: settings.units == .pounds ? "Pounds" : "Kilograms") { stage = .units }
+                    LinkRow(AppLockWords.row, value: app.appLock.on ? "On" : "Off") { navigator.open(.settingsAppLock) }
+                }
+                RowGroup {
+                    LinkRow("Sign out", chevron: false) { stage = .signingOut }
+                    if DeleteAccountFlow.offered {
+                        LinkRow("Delete account", ink: .danger, chevron: false) { navigator.start(.deleteAccount) }
+                    }
                 }
             }
             .disabled(busy)
-            .padding(.top, Space.xxl)
             ProblemLine(text: problem)
         }
     }
 
-    @ViewBuilder private func verifyRow(_ details: AccountDetails) -> some View {
-        if details.emailVerified {
-            LinkRow("Verified", value: "Yes", chevron: false) {}.allowsHitTesting(false)
-        } else {
-            LinkRow("Verify your email", value: linkSent ? "Link sent" : nil, ink: .accent, chevron: false) {
-                Task { await sendVerification() }
-            }
+    private var verifyRow: some View {
+        LinkRow("Verify your email", value: linkSent ? "Link sent" : nil, ink: .accent, chevron: false) {
+            Task { await sendVerification() }
         }
     }
 
     @ViewBuilder private func appleRow(_ details: AccountDetails) -> some View {
         if details.hasApple {
-            LinkRow("Sign in with Apple", value: "On", chevron: false) {}.allowsHitTesting(false)
+            ValueRow("Sign in with Apple", value: "On")
         } else {
-            LinkRow("Add Sign in with Apple", chevron: false) { Task { await linkApple(proved: false) } }
+            LinkRow("Sign in with Apple", value: "Off") { Task { await linkApple(proved: false) } }
         }
     }
 
@@ -140,7 +141,7 @@ struct YouSettingsScreen: View {
 
     private var signOutQuestion: some View {
         FlowPage(
-            "Sign out?", lead: "Unsent entries are sent first.", back: { stage = .page },
+            "Sign out?", back: { stage = .page },
             primary: FlowAction(busy ? "Sending" : "Sign out", enabled: !busy) { signOut(discarding: false) }
         ) {
             ProblemLine(text: problem)

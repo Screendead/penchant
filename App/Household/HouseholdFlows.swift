@@ -178,7 +178,6 @@ struct HouseholdLeaveFlow: View {
         let isLocked: Bool = locked ?? { if case .locked = standing { true } else { false } }()
         FlowPage(
             isLocked ? "Leave the household?" : "Keep a copy of the kitchen and the plan?",
-            lead: isLocked ? "This phone can't open the household, so nothing can be copied." : nil,
             leave: FlowAction("Close") { navigator.endFlow() }
         ) {
             VStack(spacing: ChoiceRow.gap) {

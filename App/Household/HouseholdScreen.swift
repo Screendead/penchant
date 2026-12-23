@@ -13,37 +13,40 @@ struct HouseholdScreen: View {
 
     var body: some View {
         Page("Food settings", back: { navigator.back() }) {
-            Text("Household").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Household").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             switch standing ?? HouseholdWords.standing(journal) {
             case .none:
                 VStack(spacing: Space.s) {
                     PrimaryButton("Start a household") { navigator.start(.householdStart) }
                     QuietButton("Join one") { navigator.start(.householdJoin) }
                 }
-                .padding(.top, Space.xxl)
+                .padding(.top, RowGroup<EmptyView>.gap)
             case .locked:
-                Text("This phone can't open the household.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
-                VStack(alignment: .leading, spacing: 0) {
+                Text("This phone can't open the household.").type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+                RowGroup {
                     LinkRow("Pair again with a code") { navigator.start(.householdJoin) }
-                    LinkRow("Leave household", ink: .danger) { navigator.start(.householdLeave) }
                 }
-                .padding(.top, Space.xxl)
+                leave
             case .open(let members):
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(members, id: \.self) { id in LinkRow(journal.memberName(id), chevron: false) {} }
+                RowGroup("Members") {
+                    ForEach(members, id: \.self) { id in ValueRow(journal.memberName(id)) }
                 }
-                .padding(.top, Space.xl)
-                VStack(alignment: .leading, spacing: 0) {
-                    if members.count < 2 { LinkRow("Invite someone") { navigator.start(.householdStart) } }
+                if members.count < 2 { AddButton("Invite someone") { navigator.start(.householdStart) } }
+                RowGroup {
                     LinkRow("What you share") { navigator.open(.householdShare) }
                     LinkRow("Dinner time", value: DinnerWords.clock(journal.dinnerMinute ?? DinnerSettings.defaultMinute)) {
                         navigator.start(.dinnerTime)
                     }
-                    LinkRow("Children", value: journal.children.isEmpty ? nil : "\(journal.children.count)") { navigator.open(.children) }
-                    LinkRow("Leave household", ink: .danger) { navigator.start(.householdLeave) }
+                    LinkRow("Children", value: journal.children.isEmpty ? "None" : "\(journal.children.count)") { navigator.open(.children) }
                 }
-                .padding(.top, Space.xxl)
+                leave
             }
+        }
+    }
+
+    private var leave: some View {
+        RowGroup {
+            LinkRow("Leave household", ink: .danger, chevron: false) { navigator.start(.householdLeave) }
         }
     }
 }
@@ -129,11 +132,11 @@ struct HouseholdShareScreen: View {
 
     var body: some View {
         Page("Household", back: { navigator.back() }) {
-            Text("What you share").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("What you share").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             HouseholdShareRows(chosen: Binding(get: { chosen ?? HouseholdWords.chosen(journal) }, set: { chosen = $0 })) { now in
                 Task { _ = await journal.run(HouseholdSetShares.self, now.input) }
             }
-            .padding(.top, Space.xl)
+            .padding(.top, RowGroup<EmptyView>.gap)
         }
     }
 }

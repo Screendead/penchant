@@ -34,10 +34,10 @@ struct MoodHistoryScreen: View {
                 }
                 let mapped = points.filter { $0.day > journal.today.adding(days: -Self.mapDays) }
                 if !mapped.isEmpty {
-                    MoodMap(points: mapped, today: journal.today, named: $named).padding(.top, Space.xxl)
+                    MoodMap(points: mapped, today: journal.today, named: $named).padding(.top, RowGroup<EmptyView>.gap)
                 }
-                calendar(points, records: records).padding(.top, Space.xxxl)
-                logs(records, points: points).padding(.top, Space.xxl)
+                calendar(points, records: records).padding(.top, RowGroup<EmptyView>.gap)
+                logs(records, points: points).padding(.top, RowGroup<EmptyView>.gap)
             }
         }
         .task(id: journal.wholeRevision) {

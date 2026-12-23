@@ -18,7 +18,7 @@ struct HabitPatterns: View {
                     ForEach(found) { PatternCard(pattern: $0) }
                     ForEach(described.prefix(2), id: \.self) { DescriptionCard(habit: nil, description: $0) }
                 }
-                .padding(.top, Space.xxl)
+                .padding(.top, RowGroup<EmptyView>.gap)
             }
         }
     }
