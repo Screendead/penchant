@@ -4,6 +4,7 @@ import SwiftUI
 /// Every mark the app draws itself.
 enum AppGlyph: String, CaseIterable, Sendable {
     case today, history, training, food, coach, settings, log, mic, camera, send, back, close, add
+    case pause, play, skip, previous, down, help, heart
 }
 
 /// One glyph in the theme's own drawing, `size` points square, in the foreground style. `on` is the selected
@@ -164,6 +165,32 @@ struct PaperIcon: View {
             return on ? [.fill(gear), .cut(hub)] : [.stroke(gear), .stroke(hub)]
         case .log:
             return [.stroke(lines([(12, 4.5), (12, 19.5)])), .stroke(lines([(4.5, 12), (19.5, 12)]))]
+        case .pause:
+            return [.fill(Path(CGRect(x: 7, y: 5.5, width: 2.6, height: 13))), .fill(Path(CGRect(x: 14.4, y: 5.5, width: 2.6, height: 13)))]
+        case .play:
+            var mark = lines([(8, 5), (18.5, 12), (8, 19)])
+            mark.closeSubpath()
+            return [.fill(mark)]
+        case .skip:
+            var mark = lines([(6, 6), (14.5, 12), (6, 18)])
+            mark.closeSubpath()
+            return [.fill(mark), .stroke(lines([(18, 6), (18, 18)]))]
+        case .previous:
+            var mark = lines([(18, 6), (9.5, 12), (18, 18)])
+            mark.closeSubpath()
+            return [.fill(mark), .stroke(lines([(6, 6), (6, 18)]))]
+        case .down: return [.stroke(lines([(5.5, 9), (12, 15.5), (18.5, 9)]))]
+        case .help:
+            var hook = Path()
+            hook.addArc(center: CGPoint(x: 12, y: 8.5), radius: 3.7, startAngle: .degrees(180), endAngle: .degrees(60), clockwise: false)
+            hook.addLine(to: CGPoint(x: 12, y: 14))
+            return [.stroke(hook), .fill(Path(ellipseIn: CGRect(x: 11.4, y: 17.6, width: 1.2, height: 1.2)))]
+        case .heart:
+            var mark = Path()
+            mark.move(to: CGPoint(x: 12, y: 19.5))
+            mark.addCurve(to: CGPoint(x: 12, y: 7.6), control1: CGPoint(x: 0.5, y: 11.5), control2: CGPoint(x: 6.5, y: 2))
+            mark.addCurve(to: CGPoint(x: 12, y: 19.5), control1: CGPoint(x: 17.5, y: 2), control2: CGPoint(x: 23.5, y: 11.5))
+            return [on ? .fill(mark) : .stroke(mark)]
         case .add:
             return [.stroke(lines([(12, 6.5), (12, 17.5)])), .stroke(lines([(6.5, 12), (17.5, 12)]))]
         case .mic:

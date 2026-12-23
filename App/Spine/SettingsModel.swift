@@ -9,6 +9,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case units, theme, reduceMotion, bedtime
     case checkInPace, checkInWindowStart, checkInWindowEnd
     case moodPrompts, stillThereReminders, weighInDay
+    /// A notification at a session's time, and "How do you feel today?" the morning after one.
+    case sessionReminders, morningChecks
     case crashReports
 
     var route: Route {
@@ -16,7 +18,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .units: .settingsYou
         case .theme, .reduceMotion: .settingsAppearance
         case .bedtime, .checkInPace, .checkInWindowStart, .checkInWindowEnd, .moodPrompts, .stillThereReminders,
-            .weighInDay:
+            .weighInDay, .sessionReminders, .morningChecks:
             .settingsReminders
         case .crashReports: .settingsPrivacy
         }
@@ -25,7 +27,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     /// Whether "Turn off all reminders" turns it off.
     var isReminder: Bool {
         switch self {
-        case .checkInPace, .moodPrompts, .stillThereReminders, .weighInDay: true
+        case .checkInPace, .moodPrompts, .stillThereReminders, .weighInDay, .sessionReminders, .morningChecks: true
         default: false
         }
     }
@@ -42,7 +44,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .checkInWindowStart: .number(9 * 60)
         case .checkInWindowEnd: .number(21 * 60)
         case .moodPrompts: .name(MoodPromptPace.oneInThree.rawValue)
-        case .stillThereReminders: .on(true)
+        case .stillThereReminders, .sessionReminders, .morningChecks: .on(true)
         case .weighInDay: .number(0)
         case .crashReports: .on(true)
         }
@@ -53,7 +55,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         switch self {
         case .checkInPace: .name(CheckInPace.off.rawValue)
         case .moodPrompts: .name(MoodPromptPace.never.rawValue)
-        case .stillThereReminders: .on(false)
+        case .stillThereReminders, .sessionReminders, .morningChecks: .on(false)
         // 0: no weigh-in day.
         case .weighInDay: .number(0)
         default: nil

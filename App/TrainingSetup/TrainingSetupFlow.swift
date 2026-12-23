@@ -510,6 +510,21 @@ struct BuildingPage: View {
 
 // MARK: - Settings
 
+/// What a session sounds like: chimes, the few spoken words, and whether they may come from the speaker.
+private struct SessionCueSwitches: View {
+    @AppStorage(StepSounds.Key.sounds) private var sounds = true
+    @AppStorage(StepSounds.Key.voice) private var voice = true
+    @AppStorage(StepSounds.Key.speaker) private var speaker = false
+
+    var body: some View {
+        RowGroup {
+            SwitchRow("Chime at each step", on: $sounds)
+            SwitchRow("Say the next step", value: voice && !speaker ? "In headphones" : nil, on: $voice)
+            if voice { SwitchRow("Say it from the speaker too", on: $speaker) }
+        }
+    }
+}
+
 struct TrainingSettingsScreen: View {
     enum Editing: Hashable { case goal, goalWords, place, kit, when, loads }
 
@@ -557,6 +572,7 @@ struct TrainingSettingsScreen: View {
                 LinkRow("About you") { navigator.open(.trainingAbout) }
             }
             .padding(.top, Space.xxl)
+            SessionCueSwitches().padding(.top, Space.xl)
         }
     }
 

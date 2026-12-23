@@ -425,7 +425,10 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.settings = settings
         let conversation = talk(model, source, settings, uid: uid)
         ScreenTimeSealing.attach(model, services.screenTime)
-        sessionHost.attach(model, workouts: services.workouts, watch: services.watchWorkouts)
+        let link = services.watch
+        sessionHost.attach(
+            model, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier,
+            watchPresent: { await link.status().present })
         services.crash.setEnabled(settings.isOn(.crashReports))
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed

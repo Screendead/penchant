@@ -27,6 +27,7 @@ migrate_working_dir/
 /Widgets/Info.plist
 /App/Info.plist
 /WatchWidgets/Info.plist
+/Watch/Info.plist
 DerivedData/
 /build/
 

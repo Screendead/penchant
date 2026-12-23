@@ -3,29 +3,43 @@
 # extension), exports it signed for development, and checks what was built before anything is installed:
 #   - the bundled GoogleService-Info.plist is the committed copy of the Flutter app's registration;
 #   - nothing of the emulators' setup is compiled in;
-#   - the app, every extension and the Watch app carry one version and build number.
+#   - the app, every extension and the Watch app carry one version and build number;
+#   - the Watch app may run a workout with the wrist down, and the phone may sound a session's steps while locked.
 # Prints the app id, project id, version and build number, and the .app to install. Installs nothing.
 #
-#   tools/archive-device.sh [out-dir]        default build/device
+#   tools/archive-device.sh [--ad-hoc] [out-dir]        default build/device, or build/ad-hoc
+#
+# --ad-hoc signs for a phone whose Watch has no Developer Mode, which refuses a development-signed Watch app. It leaves
+# out Screen Time: Apple must approve that entitlement before any build but a development one may carry it.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-out=${1:-$root/build/device}
+adhoc=false
+[ "${1:-}" = --ad-hoc ] && { adhoc=true; shift; }
+out=${1:-$root/build/$($adhoc && echo ad-hoc || echo device)}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cd "$root"
 
-xcodegen generate --quiet
+spec=project.yml
+method=debugging
+if $adhoc; then
+  spec=project.ad-hoc.yml
+  method=release-testing
+  trap 'rm -f "$root/project.ad-hoc.yml"; cd "$root" && xcodegen generate --quiet' EXIT
+  grep -v -e '- target: PenchantScreenTime' -e 'com.apple.developer.family-controls' project.yml > "$spec"
+fi
+xcodegen generate --quiet --spec "$spec"
 tools/build-version.sh xcodebuild archive -project Penchant.xcodeproj -scheme Penchant -configuration Release \
   -destination generic/platform=iOS -archivePath "$out/Penchant.xcarchive" -allowProvisioningUpdates \
   -derivedDataPath build/dd -clonedSourcePackagesDirPath "$HOME/Library/Caches/penchant-spm" -quiet
 
-cat > "$out/export.plist" <<'PLIST'
+cat > "$out/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>method</key>
-	<string>debugging</string>
+	<string>$method</string>
 	<key>teamID</key>
 	<string>8N575942RT</string>
 	<key>signingStyle</key>
@@ -56,6 +70,11 @@ while IFS= read -r info; do
   got="$(plist "$info" CFBundleShortVersionString) ($(plist "$info" CFBundleVersion))"
   [ "$got" = "$want" ] || fail "${info#"$app"/} is $got, the app is $want"
 done < <(find "$app" \( -path '*.appex/Info.plist' -o -path '*.app/Info.plist' \) -not -path '*/Frameworks/*')
+
+modes() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null || true; }
+modes "$app/Watch/PenchantWatch.app/Info.plist" WKBackgroundModes | grep -q workout-processing ||
+  fail "the Watch app has no workout-processing background mode, so a workout would stop when the wrist drops"
+modes "$app/Info.plist" UIBackgroundModes | grep -q audio || fail "the app has no audio background mode"
 
 echo "app id:  $(plist "$app/GoogleService-Info.plist" GOOGLE_APP_ID)"
 echo "project: $(plist "$app/GoogleService-Info.plist" PROJECT_ID)"

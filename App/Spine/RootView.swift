@@ -24,7 +24,7 @@ struct RootView: View {
             case .erasing: ErasingScreen()
             case .ready:
                 if let journal = app.journal {
-                    Shell().keepsCheckInsScheduled().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
+                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
                         .environment(\.weekWords, WeekRead.source(app))
                 }
             }
@@ -184,7 +184,7 @@ struct Shell: View {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
         case .replyReady: navigator.openCoach()
-        case .sessionDue: navigator.start(.sessionPreview(ref: tap.id), from: tap)
+        case .sessionDue: navigator.start(.plannedSession(ref: tap.id), from: tap)
         case .sessionStep: navigator.start(.player, from: tap)
         case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
         case .stillThere:
@@ -323,7 +323,7 @@ extension FlowRoute {
         case .foodAnswers: FoodAnswersFlow()
         case .trainingSetup: TrainingSetupFlow()
         case .startWeek: StartWeekFlow()
-        case .sessionPreview(let ref): SessionPreviewFlow(ref: ref)
+        case .sessionPreview(let ref): PlannedSessionFlow(ref: ref)
         case .player: PlayerScreen()
         case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID)
         case .morningCheck(let logID): MorningCheckFlow(logID: logID)

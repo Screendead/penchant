@@ -11,10 +11,13 @@ public struct SessionActivityState: Codable, Hashable, Sendable {
     public var endsAtMs: Int64?
     public var paused: Bool
     public var bpm: Int32?
+    /// The step's set, reps and load, or what a rest is before.
+    public var detail: String?
+    public var next: String?
 
     public init(
         title: String, step: String, stepIndex: Int32, steps: Int32, endsAtMs: Int64? = nil, paused: Bool = false,
-        bpm: Int32? = nil
+        bpm: Int32? = nil, detail: String? = nil, next: String? = nil
     ) {
         self.title = title
         self.step = step
@@ -23,5 +26,7 @@ public struct SessionActivityState: Codable, Hashable, Sendable {
         self.endsAtMs = endsAtMs
         self.paused = paused
         self.bpm = bpm
+        self.detail = detail
+        self.next = next
     }
 }

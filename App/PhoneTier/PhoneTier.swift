@@ -444,6 +444,8 @@ enum SettingWords {
         case .checkInWindowStart: "Check-ins from"
         case .checkInWindowEnd: "Check-ins until"
         case .moodPrompts: "Mood prompts"
+        case .sessionReminders: "Session reminders"
+        case .morningChecks: "The morning-after question"
         case .stillThereReminders: "Still there? reminders"
         case .weighInDay: "Weigh-in day"
         case .crashReports: "Crash reports"

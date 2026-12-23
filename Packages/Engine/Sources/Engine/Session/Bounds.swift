@@ -201,3 +201,9 @@ public struct LiveBounds: Equatable, Sendable {
             restGate: kind == .recovery ? true : nil)
     }
 }
+
+public enum HeartRate {
+    /// The highest rate a heart is taken to reach at an age: 208 less 0.7 a year (Tanaka 2001). Only the birth year is
+    /// known, so the age is the one reached this year, which errs low by under a beat.
+    public static func max(birthYear: Int, year: Int) -> Int { Int((208 - 0.7 * Double(Swift.max(0, year - birthYear))).rounded()) }
+}

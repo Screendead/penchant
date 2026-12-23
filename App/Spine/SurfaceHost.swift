@@ -30,6 +30,7 @@ import Wire
             await self?.answerCheckIn(promptID: promptID, answer: answer, at: at)
                 ?? SurfaceOutcome(result: .refused, words: "Open Penchant to answer.", request: nil)
         }
+        IntentBridge.session = { [weak app] control in await app?.sessionHost.control(control) }
         app.start()
         let watch = app.services.watch
         listeners = [

@@ -24,6 +24,9 @@ struct SurfaceOutcome: Equatable, Sendable {
     static var perform: (@MainActor (ActionRequest, _ confirmed: Bool) async -> SurfaceOutcome)?
     static var answerCheckIn: (@MainActor (_ promptID: String, _ answer: Int32, _ at: Date) async -> SurfaceOutcome)?
 
+    /// The running session's Done, Next, Pause and Go on, from the Lock Screen.
+    static var session: (@MainActor (SessionControl) async -> Void)?
+
     static func send(_ request: ActionRequest, confirmed: Bool = false) async -> SurfaceOutcome {
         if let perform { return await perform(request, confirmed) }
         SurfaceFiles.appGroup.appendHandoff(request)
