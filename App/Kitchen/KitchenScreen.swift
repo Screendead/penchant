@@ -38,7 +38,7 @@ struct KitchenScreen: View {
             Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase).accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Space.xs)
             ForEach(items) { entry in
-                LinkRow(entry.item.name, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
+                LinkRow(entry.item.name.capitalizedFirst, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
             }
         }
         .padding(.top, Space.xl)
@@ -181,7 +181,7 @@ struct KitchenItemFlow: View {
 
     private var itemPage: some View {
         FlowPage(
-            entry?.item.name ?? "No longer in the kitchen", eyebrow: entry.map { KitchenWords.place($0.item.place) },
+            entry?.item.name.capitalizedFirst ?? "No longer in the kitchen", eyebrow: entry.map { KitchenWords.place($0.item.place) },
             leave: leave,
             primary: entry.map { _ in FlowAction("Used it up", enabled: !saving) { Task { await useAll() } } },
             secondary: entry.map { _ in FlowAction("Remove", enabled: !saving, ink: .danger) { Task { await remove() } } }

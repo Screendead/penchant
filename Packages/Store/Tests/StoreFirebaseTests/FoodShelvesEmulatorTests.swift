@@ -205,6 +205,30 @@ struct FoodShelvesEmulatorTests {
         #expect(view[.mealPlans].first?.rev == 1)
     }
 
+    /// Typed one after another as fast as a thumb goes: every one rewrites the same list.
+    @Test func itemsAddedAtOnceAllStayOnTheList() async throws {
+        try await Emulators.warmUp()
+        let app = try Emulators.app("quick-list")
+        let uid = try await Emulators.signUp(app)
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: app, uid: uid, sealer: sealer, outboxDirectory: tempDir("quick-list"))
+        let journal = FirestoreJournal(store)
+        let runner = ActionRunner(journal: journal, sealer: sealer)
+        let names = ["bread", "butter", "eggs", "milk", "tea"]
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for name in names {
+                group.addTask {
+                    let ctx = ActionContext(person: uid, timeZone: TimeZone(identifier: "Europe/London")!, now: Date(), via: .sheet)
+                    let r = try await runner.run(ShoppingAdd.self, .init(name: name), ctx: ctx)
+                    #expect(r.outcome == .applied, "\(r.words)")
+                }
+            }
+            try await group.waitForAll()
+        }
+        let list = try #require(try await journal.foodShelves().read(.shopping).first)
+        #expect(Set((list.body["lines"]?.array ?? []).compactMap { $0.object?["name"]?.string }) == Set(names))
+    }
+
     @Test func aPersonAloneWritesPlainDocumentsAsTheFrozenAppDoes() async throws {
         try await Emulators.warmUp()
         let app = try Emulators.app("alone")

@@ -28,7 +28,8 @@ struct ShoppingScreen: View {
             if list.isEmpty, plan != nil { Text("Everything's in.").type(TypeScale.bodyL, .muted).padding(.top, Space.l) }
             if !list.buy.isEmpty {
                 VStack(spacing: ChoiceRow.gap) {
-                    ForEach(list.buy) { line in
+                    // What was just typed sits under the field it was typed in, newest first.
+                    ForEach(list.buy.filter(\.byHand).reversed() + list.buy.filter { !$0.byHand }) { line in
                         ShopLineRow(name: line.name, amount: line.buyWords(journal.locale), ticked: line.ticked) {
                             Task { await toggle(line, planID: plan?.id) }
                         }
@@ -128,7 +129,7 @@ private struct ShopLineRow: View {
         Button(action: action) {
             HStack(spacing: Space.s) {
                 AdaptiveRow(spacing: Space.xs) {
-                    Text(name).type(TypeScale.rowTitle, ticked ? .muted : .text).strikethrough(ticked)
+                    Text(name.capitalizedFirst).type(TypeScale.rowTitle, ticked ? .muted : .text).strikethrough(ticked)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: Space.xs)
                     if let amount { Text(amount).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }

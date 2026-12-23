@@ -210,16 +210,10 @@ struct PlanDayDishes: View {
                         Chip(dish.servings == 1 ? "Serves 1" : "Serves \(dish.servings)")
                     }
                     Text(Self.figures(dish)).type(TypeScale.body, .muted)
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        ForEach(Array(dish.ingredients.enumerated()), id: \.offset) { _, i in
-                            Text("\(Self.amount(i.amount)) \(i.unit) \(i.name)").type(TypeScale.body)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        ForEach(Array(dish.steps.enumerated()), id: \.offset) { n, step in
-                            Text("\(n + 1). \(step)").type(TypeScale.body, .muted)
-                        }
-                    }
+                    RecipeLines(
+                        ingredients: dish.ingredients.map { ($0.name, RecipeLines.amount(Self.amount($0.amount), $0.unit)) }, steps: dish.steps
+                    )
+                    .padding(.top, Space.s)
                 }
             }
             if let refused { Text(refused).type(TypeScale.body, .danger) }
