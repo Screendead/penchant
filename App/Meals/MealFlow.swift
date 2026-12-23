@@ -33,6 +33,7 @@ struct MealFlow: View {
     /// The thing on its own page as it was when the page opened: every amount scales from it, so none is rounded twice.
     @State private var base: MealItemInput?
     @State private var adding = ""
+    @FocusState private var typing: Bool
     @State private var loaded = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -282,11 +283,10 @@ struct MealFlow: View {
             FlowPage(
                 item.name, back: { step = .check },
                 primary: FlowAction("Done") { step = .check },
-                secondary: drafts[d].items.count > 1
-                    ? FlowAction("Take it out", ink: .danger) {
-                        step = .check
-                        drafts[d].items.remove(at: i)
-                    } : nil
+                secondary: FlowAction("Take it out", ink: .danger) {
+                    step = .check
+                    drafts[d].items.remove(at: i)
+                }
             ) {
                 VStack(spacing: Space.xl) {
                     if weighed {
@@ -321,7 +321,9 @@ struct MealFlow: View {
                 }
         ) {
             VStack(alignment: .leading, spacing: Space.xl) {
-                KitField("A yoghurt", text: $adding).submitLabel(.done)
+                KitField("A yoghurt", text: $adding).submitLabel(.done).focused($typing)
+                    // With nothing to pick from, typing is all there is to do.
+                    .onAppear { typing = matcher.known.isEmpty }
                 if line.isEmpty {
                     VStack(spacing: ChoiceRow.gap) {
                         ForEach(matcher.known.prefix(6), id: \.name) { k in

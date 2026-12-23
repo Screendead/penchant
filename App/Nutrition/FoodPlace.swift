@@ -87,7 +87,7 @@ struct FoodScreen: View {
             TilePair {
                 WeightTile()
                 PlaceTile("Saved foods", says: savedWords, action: { navigator.open(.foods) }) {
-                    TileFigure(journal.coachState.foods.count)
+                    if !journal.coachState.foods.isEmpty { TileFigure(journal.coachState.foods.count) }
                 }
             }
         }
@@ -252,7 +252,7 @@ private struct ProteinTile: View {
             "Protein, 14 days", says: trend.average.map { "\(journal.number($0.rounded())) g a day" } ?? "No figures yet",
             action: { navigator.open(.foodTrends(Nutrient.proteinG.rawValue)) }
         ) {
-            MiniBars(values: trend.values, lit: [13])
+            if trend.average != nil { MiniBars(values: trend.values, lit: [13]) }
         }
     }
 }
@@ -265,10 +265,10 @@ private struct WhenYouEatTile: View {
         let meals = journal.meals.map(\.meal)
         let clock = EatingClock.of(meals, today: journal.today, zone: journal.timeZone)
         PlaceTile(
-            "When you eat", says: clock.usual.map { "\(BodyWords.clock($0.first)) to \(BodyWords.clock($0.last))" },
+            "When you eat", says: clock.usual.map { "\(BodyWords.clock($0.first)) to \(BodyWords.clock($0.last))" } ?? (meals.isEmpty ? "No meals yet" : nil),
             action: { navigator.open(.whenYouEat) }
         ) {
-            HourStrip(values: hours(meals), height: SmallDrawing.height - Space.m)
+            if !meals.isEmpty { HourStrip(values: hours(meals), height: SmallDrawing.height - Space.m) }
         }
     }
 
@@ -290,7 +290,7 @@ private struct WeightTile: View {
             "Weight", says: kg.last.map { BodyWords.mass($0, settings.units, journal) } ?? "No weigh-ins yet",
             action: { navigator.open(.weight) }
         ) {
-            if kg.count > 1 { MiniLine(values: kg) } else { MiniBars(values: []) }
+            if kg.count > 1 { MiniLine(values: kg) }
         }
     }
 }

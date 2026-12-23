@@ -31,6 +31,6 @@ enum TrendsMemory {
 extension Navigator {
     /// What Trends and its pages draw: the chosen selection, else the most logged habit, else none.
     func trendsSelection(_ journal: JournalModel) -> TrendsSelection? {
-        trends ?? journal.activeHabits.first.map { TrendsSelection(habit: $0.id) }
+        trends ?? TrendsWords.mostLogged(journal).first.map { TrendsSelection(habit: $0.id) }
     }
 }

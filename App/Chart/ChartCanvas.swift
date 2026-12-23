@@ -39,12 +39,12 @@ struct ChartDrawing: Equatable {
     var rule: Double?
     var picked: Int?
 
-    /// Two to four round steps over `foot...top`, and nothing past the top.
+    /// Two to five round steps over `foot...top`, and nothing past the top.
     static func ticks(_ foot: Double, _ top: Double, words: (Double) -> String) -> [Tick<Double>] {
         let rough = (top - foot) / 3
         guard rough > 0, rough.isFinite else { return [] }
         let power = pow(10, floor(log10(rough)))
-        let step = [1, 2, 2.5, 5, 10].map { $0 * power }.first { $0 >= rough * 0.8 } ?? 10 * power
+        let step = [1, 2, 5, 10].map { $0 * power }.first { $0 >= rough * 0.65 } ?? 10 * power
         return stride(from: (foot / step).rounded(.up) * step, through: top, by: step).map { Tick(at: $0, words: words($0)) }
     }
 }
@@ -138,7 +138,7 @@ private struct ChartPaint: View, Equatable {
                 let text = words(tick.words)
                 let wide = text.measure(in: box).width
                 // The first and last dates stand inside the chart's ends; one that would run into the date before is left out.
-                let left = min(max(x(tick.at) - wide / 2, 0), box.width - wide)
+                let left = min(max(x(tick.at) - wide / 2, 0), max(plot.maxX - wide, 0))
                 guard left > edge + Space.xs else { continue }
                 edge = left + wide
                 context.draw(text, at: CGPoint(x: left, y: box.height), anchor: .bottomLeading)

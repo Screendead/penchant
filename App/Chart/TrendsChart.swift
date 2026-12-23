@@ -106,7 +106,7 @@ struct TrendsChart: View {
             }
             .accessibilityHidden(true)
             ChartMarks(
-                figures: figures, spec: spec, rule: rule, under: under, band: band, heldFrom: heldFrom,
+                figures: figures, spec: spec, rule: rule, under: under, band: band, heldFrom: heldFrom, named: false,
                 picked: figures.empty ? nil : $picked, tapped: { tap($0) }, height: 200)
         }
         .accessibilityElement(children: .ignore)
@@ -171,6 +171,8 @@ struct ChartMarks: View {
     var band: ClosedRange<Double>?
     /// Buckets of a line view that start before this day are left out: the phone does not hold them.
     var heldFrom: DayKey?
+    /// The lines' names under the chart; off where the page's own chips name them.
+    var named = true
     /// The bucket under the finger; nil leaves the chart still.
     var picked: Binding<Int?>?
     var tapped: (Int) -> Void = { _ in }
@@ -194,7 +196,10 @@ struct ChartMarks: View {
             Text("Nothing logged in this range.").type(TypeScale.bodyL, .muted)
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else {
-            VStack(alignment: .leading, spacing: Space.s) { chartView(chart); legend(chart) }
+            VStack(alignment: .leading, spacing: Space.s) {
+                chartView(chart)
+                if named { legend(chart) }
+            }
         }
     }
 
@@ -246,7 +251,7 @@ struct ChartMarks: View {
             } else {
                 out.lines.append(
                     .init(
-                        points: mine.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
+                        points: mine.filter { $0.average == nil || $0.settled }.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
                         dash: figures.series[i].previous ? [4, 3] : [], dots: scale(i) == .count ? 0 : i == 0 ? 6 : 4))
             }
         }

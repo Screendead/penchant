@@ -3,15 +3,23 @@ import Foundation
 import Store
 
 /// Everything History draws for one selection, worked out once per read and held with it: a redraw makes none of it
-/// again, and a finger on the chart reads `readouts`.
+/// again.
 struct TrendsDrawing: Sendable {
+    let selection: TrendsSelection
+    /// Held for `readout`, which would cost a pass over every entry for each bucket if all were made at once.
+    private let book: FigureBook
+    private let locale: Locale
     let figures: TrendsFigures
     let chart: ChartFigures
-    let readouts: [BucketReadout?]
     /// The subject's amount in each hour and on each weekday, Monday first.
     let hours: [Double]
     let weekdays: [Double]
     let triggers: TriggerBreakdown
+
+    /// What the chart says of the bucket under a finger.
+    func readout(_ bucket: Int) -> BucketReadout? {
+        TrendsFigures.readout(selection, bucket: bucket, book: book, chart: chart, locale: locale)
+    }
 
     static func make(_ selection: TrendsSelection, book: FigureBook, locale: Locale) -> TrendsDrawing {
         let chart = ChartFigures(selection.spec, book: book, locale: locale)
@@ -20,8 +28,8 @@ struct TrendsDrawing: Sendable {
             return ChartFigures(spec, book: book, locale: locale).series.first?.values ?? []
         }
         return TrendsDrawing(
+            selection: selection, book: book, locale: locale,
             figures: TrendsFigures.make(selection, book: book, chart: chart, locale: locale), chart: chart,
-            readouts: chart.starts.indices.map { TrendsFigures.readout(selection, bucket: $0, book: book, chart: chart, locale: locale) },
             hours: alone(.hours), weekdays: alone(.weekdays), triggers: TriggerBreakdown.make(selection, book: book))
     }
 }

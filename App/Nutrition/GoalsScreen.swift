@@ -28,7 +28,7 @@ struct NutritionGoalsScreen: View {
                     let value = value(n, food: food, today: today)
                     if goal != nil || (Self.bare.contains(n) && value != nil) {
                         Button { navigator.open(.foodTrends(n.rawValue)) } label: {
-                            GoalRow(nutrient: n, value: value, estimated: food.estimated.contains(n), goal: goal) {
+                            GoalRow(nutrient: n, value: value, estimated: food.estimated.contains(n), unknown: !food.meals.isEmpty, goal: goal) {
                                 if n == .proteinG, let meals = answers.mealsADay, meals > 1 {
                                     MealSplit(day: ProteinDay(food: food, aim: guide.aim), meals: meals).padding(.top, Space.xs)
                                 }
@@ -61,6 +61,13 @@ enum GoalWords {
         return (goal.rough ? "~" : "") + (ends.count == 2 && ends[0] == ends[1] ? ends[0] : ends.joined(separator: "–"))
     }
 
+    /// After a figure: "of 135–155 g", "g, at least 30", "g, at most 6"; its unit alone with no goal.
+    @MainActor static func after(_ n: Nutrient, _ goal: NutrientGoal?, journal: JournalModel) -> String {
+        guard let goal else { return unit(n) }
+        if goal.low != nil, goal.high != nil { return "of \(range(goal, journal: journal)) \(unit(n))" }
+        return "\(unit(n)), at \(goal.low == nil ? "most" : "least") \(range(goal, journal: journal))"
+    }
+
     /// "135–155 g", "at least 30 g", "at most 6 g".
     @MainActor static func aim(_ goal: NutrientGoal, journal: JournalModel) -> String {
         let words = "\(range(goal, journal: journal)) \(NutrientNames.unit(goal.nutrient))"
@@ -76,6 +83,8 @@ struct GoalRow<Under: View>: View {
     let nutrient: Nutrient
     let value: Double?
     let estimated: Bool
+    /// Meals were logged and none gave this figure.
+    let unknown: Bool
     let goal: NutrientGoal?
     @ViewBuilder let under: Under
     @Environment(JournalModel.self) private var journal
@@ -87,7 +96,7 @@ struct GoalRow<Under: View>: View {
                 Spacer(minLength: 0)
                 HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
                     Text(figure).type(TypeScale.monoL).fontWeight(.bold)
-                    Text(goal.map { "of \(GoalWords.aim($0, journal: journal))" } ?? GoalWords.unit(nutrient)).type(TypeScale.bodyS, .muted)
+                    Text(GoalWords.after(nutrient, goal, journal: journal)).type(TypeScale.bodyS, .muted)
                 }
             }
             if let goal { GoalBar(value: value ?? 0, goal: goal) }
@@ -99,12 +108,12 @@ struct GoalRow<Under: View>: View {
         .card(.tile)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(NutrientNames.name(nutrient)), \(figure) \(goal.map { "of \(GoalWords.aim($0, journal: journal))" } ?? GoalWords.unit(nutrient))")
+            "\(NutrientNames.name(nutrient)), \(figure) \(GoalWords.after(nutrient, goal, journal: journal))")
         .accessibilityAddTraits(.isButton)
     }
 
     private var figure: String {
-        guard let value else { return "0" }
+        guard let value else { return unknown ? "–" : "0" }
         return (estimated ? "~" : "") + journal.number(value >= 10 ? value.rounded() : (value * 10).rounded() / 10)
     }
 }

@@ -89,7 +89,7 @@ struct TrendsBody: View {
             CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
             TrendsChart(
                 figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
-                readout: { loaded && drawing.readouts.indices.contains($0) ? drawing.readouts[$0] : nil },
+                readout: { loaded ? drawing.readout($0) : nil },
                 open: { day in
                     navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
                 },
