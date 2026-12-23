@@ -43,12 +43,6 @@ enum PlayerRenders {
             },
         ]
         return states.flatMap { $0 } + [
-            RenderCase("player-short", seed: .switchBuild, prepare: { j in
-                hold(j, .strength) { run, t in
-                    run.apply(.end, at: t + 20)
-                    return t + 20
-                }
-            }) { _ in PlayerScreen().environment(host) },
             RenderCase("player-none", seed: .switchBuild) { _ in PlayerScreen() },
             RenderCase("player-feedback", seed: .switchBuild) { _ in SessionFeedbackFlow(logID: "s-1") },
             RenderCase("player-morning", seed: .switchBuild) { _ in MorningCheckFlow(logID: "s-1") },

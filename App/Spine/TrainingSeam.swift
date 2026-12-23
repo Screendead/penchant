@@ -49,18 +49,21 @@ actor PreviewWorkouts: WorkoutRunning {
 protocol WatchWorkoutLinking: Sendable {
     /// Today's sessions for the wrist to start, replacing the last ones sent.
     func push(_ today: TrainToday) async
-    /// False when the Watch could not be reached in time.
-    func send(_ message: LiveMessage) async -> Bool
+    /// Opens the Watch app for a workout; which session it is for goes with `send` once it speaks. False when it did not
+    /// open in time.
+    func open(_ begin: LiveMessage) async -> Bool
+    func send(_ message: LiveMessage) async
     func messages() -> AsyncStream<LiveMessage>
 }
 
 actor PreviewWatchWorkouts: WatchWorkoutLinking {
     private(set) var sent: [LiveMessage] = []
     func push(_ today: TrainToday) {}
-    func send(_ message: LiveMessage) -> Bool {
-        sent.append(message)
+    func open(_ begin: LiveMessage) -> Bool {
+        sent.append(begin)
         return true
     }
+    func send(_ message: LiveMessage) { sent.append(message) }
     nonisolated func messages() -> AsyncStream<LiveMessage> { AsyncStream { $0.finish() } }
 }
 

@@ -34,8 +34,12 @@ actor PreviewStore: Journal {
         return shelves
     }
 
+    /// A test's full disk: every write throws.
+    private var full = false
+    func fill(_ on: Bool) { full = on }
+
     func apply(_ w: DocumentWrite, action: String) async throws {
-        guard CollectionTable.violations(w).isEmpty else { throw Rejected() }
+        guard !full, CollectionTable.violations(w).isEmpty else { throw Rejected() }
         let existing = docs[w.collection]?[w.id]
         let stamp = StoredValue.timestamp(seconds: Int64(now.timeIntervalSince1970.rounded(.down)), nanoseconds: 0)
         func value(_ v: WriteValue) -> StoredValue? {

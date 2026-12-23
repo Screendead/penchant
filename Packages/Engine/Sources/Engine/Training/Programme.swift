@@ -983,7 +983,7 @@ private func stepOf(_ b: Block) -> StepSpec {
         let seconds = min(max(d, 10), maxStepSeconds)
         return StepSpec(
             variant: variant, name: cut(name, 60), seconds: seconds, zone: zone(b.target), cue: b.cue.map { cut($0, 120) },
-            moves: movesOf(b, seconds))
+            moves: movesOf(b, seconds), bounds: b.bounds?.stored)
     }
     var reps = (b.reps ?? "")
     if let r = reps.range(of: " each side") { reps.removeSubrange(r) }
@@ -991,7 +991,7 @@ private func stepOf(_ b: Block) -> StepSpec {
     return StepSpec(
         variant: variant, name: cut(name, 60), sets: min(max(b.sets ?? 1, 1), 6), reps: reps,
         restSec: b.restSeconds.map { min(max($0, 0), 600) }, zone: zone(b.target), cue: b.cue.map { cut($0, 120) },
-        kg: b.kg)
+        kg: b.kg, bounds: b.bounds?.stored)
 }
 
 /// Only a sequence the spec reads back: 2 to 8 moves of 10 to 600 seconds adding up to the step.
@@ -1023,7 +1023,7 @@ private func blockForStep(_ step: StepSpec) -> Block {
         return Block(
             name: name + zoneWord(step.zone), seconds: seconds, target: target(step.zone), cue: step.cue ?? lift?.0.cue,
             figure: figure, howTo: lift?.0.howTo ?? [], variant: step.variant,
-            moves: step.moves.map { BlockMove(variant: $0.id, seconds: $0.seconds) })
+            moves: step.moves.map { BlockMove(variant: $0.id, seconds: $0.seconds) }, bounds: step.bounds.map(StepBounds.init))
     }
     let perSide = lift.map { $0.0.perSide ?? $0.1.perSide } ?? false
     let reps = step.reps ?? ""
@@ -1031,7 +1031,7 @@ private func blockForStep(_ step: StepSpec) -> Block {
         name: strengthBlockName(name, step.sets ?? 1, reps), sets: step.sets, reps: perSide ? "\(reps) each side" : reps,
         restSeconds: step.restSec ?? lift.map { $0.1.compound ? 120 : 60 } ?? 60, target: target(step.zone),
         needs: lift?.0.needs ?? [], cue: step.cue ?? lift?.0.cue, figure: figure, howTo: lift?.0.howTo ?? [],
-        variant: step.variant, kg: step.kg, load: lift?.0.load)
+        variant: step.variant, kg: step.kg, load: lift?.0.load, bounds: step.bounds.map(StepBounds.init))
 }
 
 private func cardioFigureFor(_ variant: String) -> String? {

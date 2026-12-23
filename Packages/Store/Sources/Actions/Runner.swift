@@ -8,6 +8,8 @@ public actor ActionRunner {
     public let journal: Journal
     let sealer: Sealer
     public nonisolated let shelf = UndoShelf()
+    private var busy: Set<Line> = []
+    private var waiting: [Line: [CheckedContinuation<Void, Never>]] = [:]
 
     public init(journal: Journal, sealer: Sealer) {
         self.journal = journal
@@ -42,7 +44,40 @@ public actor ActionRunner {
         return try await checked(a, input, ctx: ctx, confirmed: confirmed)
     }
 
-    func checked<A: Action>(_ a: A.Type, _ input: A.Input, ctx base: ActionContext, confirmed: Bool) async throws
+    /// An action that reads a document and writes it back whole goes one at a time, or two quick ones would each write
+    /// what the other had not read (two items typed onto one shopping list). The shelves have a line and the training
+    /// state another; a log waits behind neither.
+    enum Line { case shelves, state }
+
+    static func line(_ id: ActionID) -> Line? {
+        switch id.rawValue.prefix(while: { $0 != "." }) {
+        case "child", "dinner", "dinners", "household", "kitchen", "mealPlan", "shopping", "spend": .shelves
+        case "areas", "callIt", "coach", "food", "intake", "plan", "session", "training": .state
+        default: nil
+        }
+    }
+
+    private func enter(_ line: Line) async {
+        if busy.insert(line).inserted { return }
+        await withCheckedContinuation { waiting[line, default: []].append($0) }
+    }
+
+    /// The line stays busy when it passes to the next.
+    private func leave(_ line: Line) {
+        if waiting[line]?.isEmpty ?? true { busy.remove(line) } else { waiting[line]?.removeFirst().resume() }
+    }
+
+    func checked<A: Action>(_ a: A.Type, _ input: A.Input, ctx: ActionContext, confirmed: Bool) async throws
+        -> ActionReceipt
+    {
+        let undoes = (input as? UndoAction.Input).flatMap { shelf.token($0.token)?.action }
+        guard let line = Self.line(undoes ?? A.id) else { return try await inTurn(a, input, ctx: ctx, confirmed: confirmed) }
+        await enter(line)
+        defer { leave(line) }
+        return try await inTurn(a, input, ctx: ctx, confirmed: confirmed)
+    }
+
+    private func inTurn<A: Action>(_ a: A.Type, _ input: A.Input, ctx base: ActionContext, confirmed: Bool) async throws
         -> ActionReceipt
     {
         var ctx = base

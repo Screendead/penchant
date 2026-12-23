@@ -24,6 +24,16 @@ public struct StepBounds: Equatable, Sendable {
         self.kg = kg
         self.reps = reps
     }
+
+    init(_ stored: Store.StepBounds) {
+        func range(_ r: BoundsRange?) -> BoundRange? { r.map { BoundRange(low: $0.low, high: $0.high) } }
+        self.init(hr: range(stored.hr), kg: range(stored.kg), reps: range(stored.reps))
+    }
+
+    var stored: Store.StepBounds {
+        func range(_ r: BoundRange?) -> BoundsRange? { r.map { BoundsRange(low: $0.low, high: $0.high) } }
+        return Store.StepBounds(hr: range(hr), kg: range(kg), reps: range(reps))
+    }
 }
 
 /// What a step is, for its default range and how long its heart rate must stay outside one.

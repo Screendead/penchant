@@ -298,6 +298,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     init(journal: JournalModel, settings: SettingsModel, navigator: Navigator, tier: (any PhoneAnswering)? = nil) {
         context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
         self.tier = tier ?? PhoneTier()
+        MealPlanning.open(journal)
     }
 
     /// Sends the person's words and appends the phone's answer.

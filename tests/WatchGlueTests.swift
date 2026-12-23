@@ -42,6 +42,29 @@ import XCTest
         XCTAssertEqual(sender.sent.last?.dictionary["at"] as? Double, now.timeIntervalSince1970 * 1000)
     }
 
+    func testUndoStaysOnceThePhoneHasCountedTheLog() {
+        let sender = RecordingSender()
+        let model = model(day: "2026-12-19", sender: sender)
+        model.log(wine)
+        var counted = WatchContext(uid: "u1", day: "2026-12-19", habits: [wine], received: [])
+        counted.received = sender.sent.map(\.id)
+        model.take(counted.dictionary)
+        XCTAssertTrue(model.uncounted.isEmpty)
+        model.undo()
+        XCTAssertEqual(sender.sent.map(\.op), [.log, .undo])
+        XCTAssertNil(model.undoable)
+    }
+
+    /// A recovery the iPhone keeps going for the heart is kept going here, for as long and no longer.
+    func testAHeldRecoveryIsNotLeftBeforeThePhoneLeavesIt() {
+        let t = now.timeIntervalSince1970
+        var cue = TrainCue(n: 1, title: "Easy", ends: t, s: "3.0", ahead: [TrainStep(s: "4.0", title: "Hard", secs: 60)], hold: 60)
+        XCTAssertEqual(cue.shown(at: now.addingTimeInterval(59)).s, "3.0")
+        XCTAssertEqual(cue.shown(at: now.addingTimeInterval(61)).s, "4.0")
+        cue.hold = nil
+        XCTAssertEqual(cue.shown(at: now.addingTimeInterval(1)).s, "4.0")
+    }
+
     func testACheckInIsNotShownBeforeItsMoment() {
         let t = now.timeIntervalSince1970
         let early = WatchModel(

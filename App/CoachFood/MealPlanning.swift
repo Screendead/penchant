@@ -7,17 +7,35 @@ import Store
 import SwiftUI
 
 /// Week planning by the coach: the server plans one day a turn, and the phone asks for each next day itself. The
-/// days asked for and each proposal waiting for a tap live as long as the app runs; after that a card's link says
-/// the plan is no longer waiting.
+/// days asked for and each proposal waiting for a tap are kept sealed on this phone, so a card still answers after the
+/// app was put away; one for a day that has passed is dropped.
 @MainActor enum MealPlanning {
-    enum Held {
+    enum Held: Codable {
         /// One day's dishes, a slot each.
         case day(DayKey, [MealPlanEditMeal.Input])
     }
 
-    static var waiting: [String: Held] = [:]
+    private struct Kept: Codable {
+        var waiting: [String: Held]
+        var days: [DayKey]?
+    }
+
+    static var waiting: [String: Held] = [:] { didSet { keep() } }
     /// The days the person asked for, from the latest `mealDays` block or the Week page; nil when no plan is under way.
-    static var days: [DayKey]?
+    static var days: [DayKey]? { didSet { keep() } }
+    private static var file: SealedDeviceFile?
+
+    /// This journal's own, as its conversation opens; another account's never carry over.
+    static func open(_ journal: JournalModel) {
+        guard let own = journal.deviceFile(.mealPlanning) else { return }
+        file = nil
+        let kept = own.read(Kept.self)
+        waiting = (kept?.waiting ?? [:]).filter { if case .day(let day, _) = $0.value { day >= journal.today } else { true } }
+        days = kept?.days?.filter { $0 >= journal.today }
+        file = own
+    }
+
+    private static func keep() { file?.write(Kept(waiting: waiting, days: days)) }
 
     static func isDay(_ id: String) -> Bool { if case .day? = waiting[id] { true } else { false } }
 
@@ -182,16 +200,10 @@ struct PlanDayDishes: View {
                         Chip(dish.servings == 1 ? "Serves 1" : "Serves \(dish.servings)")
                     }
                     Text(Self.figures(dish)).type(TypeScale.body, .muted)
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        ForEach(Array(dish.ingredients.enumerated()), id: \.offset) { _, i in
-                            Text("\(Self.amount(i.amount)) \(i.unit) \(i.name)").type(TypeScale.body)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        ForEach(Array(dish.steps.enumerated()), id: \.offset) { n, step in
-                            Text("\(n + 1). \(step)").type(TypeScale.body, .muted)
-                        }
-                    }
+                    RecipeLines(
+                        ingredients: dish.ingredients.map { ($0.name, RecipeLines.amount(Self.amount($0.amount), $0.unit)) }, steps: dish.steps
+                    )
+                    .padding(.top, Space.s)
                 }
             }
             if let refused { Text(refused).type(TypeScale.body, .danger) }

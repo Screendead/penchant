@@ -9,7 +9,7 @@ final class WatchIntake: @unchecked Sendable {
     private let lock = NSLock()
     private let defaults: UserDefaults
     private var waiting: [WatchMessage]
-    /// Handed on in this run and not yet finished.
+    /// Handed on in this run for the open account and not yet finished.
     private var inHand: Set<String> = []
     /// Logs already run, newest last: a second delivery is not run again, and an undo is run only for one of these. A
     /// delete for an entry that never arrived would be refused and shown as a failure.
@@ -21,14 +21,18 @@ final class WatchIntake: @unchecked Sendable {
     private static let waitingKey = "watch.waiting"
     private static let takenKey = "watch.taken"
     private static let takenLimit = 200
+    /// How long a message waits for its account to be open again.
+    static let patience: TimeInterval = 7 * 86_400
 
-    init(_ defaults: UserDefaults = .standard) {
+    init(_ defaults: UserDefaults = .standard, now: Date = Date()) {
         self.defaults = defaults
         waiting = (defaults.array(forKey: Self.waitingKey) as? [[String: Any]] ?? []).compactMap(WatchMessage.init(dictionary:))
+            .filter { $0.at > now.timeIntervalSince1970 - Self.patience }
         taken = defaults.stringArray(forKey: Self.takenKey) ?? []
     }
 
-    var isEmpty: Bool { lock.withLock { waiting.isEmpty } }
+    /// Nothing waits that the open account, or one not yet known, could take.
+    var isEmpty: Bool { lock.withLock { !waiting.contains { !known || $0.uid == uid } } }
 
     /// Keeps `message` and gives back whatever can be handed on now.
     func receive(_ message: WatchMessage) -> [ActionRequest] {
@@ -43,6 +47,8 @@ final class WatchIntake: @unchecked Sendable {
 
     func signedIn(as uid: String?) -> [ActionRequest] {
         lock.withLock {
+            // One handed on as its account closed was not run: it waits for that account again.
+            if uid != self.uid { inHand = [] }
             self.uid = uid
             known = true
             return ready()
@@ -53,10 +59,17 @@ final class WatchIntake: @unchecked Sendable {
     func finished(_ request: ActionRequest) {
         lock.withLock {
             let op: WatchMessage.Op = request.kind == .log ? .log : .undo
+            guard inHand.remove(Self.key(op, request.requestId)) != nil else { return }
             waiting.removeAll { $0.id == request.requestId && $0.op == op }
-            inHand.remove(Self.key(op, request.requestId))
             taken.removeAll { $0 == request.requestId }
             if op == .log { taken = Array((taken + [request.requestId]).suffix(Self.takenLimit)) }
+            save()
+        }
+    }
+
+    func erased(_ uid: String) {
+        lock.withLock {
+            waiting.removeAll { $0.uid == uid }
             save()
         }
     }
@@ -64,12 +77,11 @@ final class WatchIntake: @unchecked Sendable {
     private static func key(_ op: WatchMessage.Op, _ id: String) -> String { "\(op.rawValue) \(id)" }
 
     private func ready() -> [ActionRequest] {
-        guard known else { return [] }
+        guard known, let uid else { return [] }
         let count = waiting.count
-        // The Watch showed another account, or none is open.
-        waiting.removeAll { $0.uid != uid }
         var logs = Set(taken)
         waiting.removeAll { message in
+            guard message.uid == uid else { return false }
             if message.op == .log {
                 logs.insert(message.id)
                 return false
@@ -77,7 +89,7 @@ final class WatchIntake: @unchecked Sendable {
             return !logs.contains(message.id)
         }
         if waiting.count != count { save() }
-        let next = waiting.filter { inHand.insert(Self.key($0.op, $0.id)).inserted }
+        let next = waiting.filter { $0.uid == uid && inHand.insert(Self.key($0.op, $0.id)).inserted }
         return next.compactMap { PhoneWatchLink.request($0, uid: uid) }
     }
 
