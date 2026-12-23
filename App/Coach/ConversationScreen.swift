@@ -196,7 +196,8 @@ private struct MessageView: View {
             }
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
-                ReplyView(blocks: message.blocks)
+                // A suggestion stands until something else is said.
+                ReplyView(blocks: last ? message.blocks : message.blocks.filter { if case .replies = $0.kind { false } else { true } })
                 if last {
                     // Only a Claude reply says what it read; a phone reply has no footer.
                     if let read = message.read { ReadFooter(read: read) }

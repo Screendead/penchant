@@ -29,8 +29,8 @@ public struct PlayerStep: Equatable, Sendable {
 }
 
 public enum PlayerSteps {
-    /// The frozen menu's timed ids of class mobility: breathing, mobility and stretching have no low heart-rate end.
-    static let mobility: Set<String> = [
+    /// The timed moves of no effort: a warm-up's, a mobility session's and the stretches'. They have no low heart-rate end.
+    static let mobility = [
         "breathe", "mobility", "stretch", "warm-up", "march", "arm-circles", "shoulder-rolls", "leg-swings",
         "hip-circles", "torso-twist", "side-bend", "ankle-bounces", "inchworm", "worlds-greatest-stretch", "cat-cow",
         "childs-pose", "down-dog", "hip-flexor-stretch", "hamstring-stretch", "open-book",

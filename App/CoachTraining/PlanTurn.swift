@@ -4,31 +4,34 @@ import Foundation
 import Store
 
 /// The coach running the plan (`training.md` section 9): while "Let the coach run my plan" is on, a week it serves and
-/// has not written is asked for when the app opens, when the switch goes on and when the setup questions are finished.
-/// The week applies at once and lands in the conversation, with Undo. One that was sent and did not come is said there
-/// once a week, with a way to ask again; the programme's own week stands meanwhile.
+/// has not written is asked for, once, when the app opens, when the switch goes on or when the setup questions are
+/// finished. The week applies at once and lands in the conversation, with Undo. One that was sent and did not come is said
+/// there, with a way to ask again, and one taken back is not written again unasked; the programme's own week stands
+/// meanwhile.
 @MainActor enum PlanTurn {
-    static func attach(_ conversation: ConversationModel, _ coach: CoachCenter) {
-        var asked: Set<String> = []
+    static func attach(_ conversation: ConversationModel, _ coach: CoachCenter, defaults: UserDefaults = .standard) {
+        let key = "plan.asked.\(conversation.journal.uid)"
+        var asking = false
         Task { [weak conversation, weak coach] in
             await conversation?.journal.recordsLoaded()
             // Every tick of the consent and of the journal that could make a week due is read here.
             follow(settle: .seconds(1)) { [weak conversation, weak coach] in
                 guard let conversation, let coach else { return false }
                 _ = (due(conversation.journal), coach.consent.record)
+                // Switched on again, it is asked again.
+                if !conversation.journal.coachState.runsPlan { defaults.removeObject(forKey: key) }
                 return true
             } then: { [weak conversation, weak coach] in
-                guard let conversation, let coach, let week = due(conversation.journal), !asked.contains(week.text), coach.consent.ticked(.training)
+                guard let conversation, let coach, let week = due(conversation.journal), defaults.string(forKey: key) != week.text,
+                    !asking, coach.consent.ticked(.training)
                 else { return }
-                asked.insert(week.text)
+                asking = true
                 Task {
-                    guard let blocks = await write(context: conversation.context, coach: coach) else {
-                        // Nothing was sent (no connection, the day's allowance spent), so it is asked again when
-                        // something changes.
-                        asked.remove(week.text)
-                        return
-                    }
-                    if failed(blocks), said(since: week, conversation) { return }
+                    defer { asking = false }
+                    // Nil: nothing was sent (no connection, the day's allowance spent), so it is asked again when something
+                    // changes.
+                    guard let blocks = await write(context: conversation.context, coach: coach) else { return }
+                    defaults.set(week.text, forKey: key)
                     conversation.append(.coach, blocks, answeredBy: .claude(.talk))
                     conversation.unseenReply = true
                 }
@@ -40,13 +43,6 @@ import Store
 
     static let again = "Write this week's plan"
     static let notWritten = "This week's plan isn't written."
-
-    private static func failed(_ blocks: [CoachBlock]) -> Bool { blocks.contains { $0.kind == .replies([again]) } }
-
-    private static func said(since week: DayKey, _ conversation: ConversationModel) -> Bool {
-        let from = conversation.journal.days.start(of: week)
-        return conversation.messages.contains { $0.from == .coach && $0.at >= from && failed($0.blocks) }
-    }
 
     static func failure(_ reason: Reason?) -> [CoachBlock] {
         let why = reason.map(WorkingWords.failure) ?? ""
@@ -69,9 +65,12 @@ import Store
     /// The Monday of this week when the coach runs the plan and has written neither it nor the next; the table serves it
     /// meanwhile.
     static func due(_ journal: JournalModel) -> DayKey? {
-        let state = journal.coachState
-        guard state.runsPlan, journal.trainingProfile != nil else { return nil }
-        let monday = journal.today.monday
+        journal.trainingProfile == nil ? nil : due(journal.coachState, today: journal.today)
+    }
+
+    static func due(_ state: CoachState, today: DayKey) -> DayKey? {
+        guard state.runsPlan else { return nil }
+        let monday = today.monday
         // A session skipped or moved by hand copies the programme's week, set at 0: the coach has still to write it. Late
         // in a week it may write the next one instead, and that will do.
         return state.weeks.contains { $0.weekStart >= monday.text && $0.setAtMs > 0 } ? nil : monday
