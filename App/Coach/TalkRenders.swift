@@ -73,11 +73,7 @@ enum TalkRenders {
                             ])
                     ])
             },
-            talk("coach-food-plan-day", "plan dinners for the rest of the week", seed: .switchBuild) { _ in
-                Reply(
-                    text: "Tomorrow is a fish pie; it uses the cod in your freezer.",
-                    actions: FoodCoach.wire(planned(PreviewJournal.today.adding(days: 1))).map { [ProposedAction(tool: "mealPlan.editMeal", input: $0)] } ?? [])
-            },
+            dinner("coach-food-plan-day"), dinner("coach-food-plan-day-neon", .neon), dinner("coach-food-plan-day-terminal", .terminal),
             RenderCase("coach-food-plan-day-page", seed: .switchBuild) { _ in
                 let day = PreviewJournal.today.adding(days: 1)
                 return PlanDayFlow(id: MealPlanning.hold(.day(day, [planned(day)])))
@@ -91,6 +87,33 @@ enum TalkRenders {
                 let next = journal.scheduled().first?.ref ?? ""
                 let to = DayKey(parsing: String(next.prefix(10)))?.adding(days: 1).text ?? ""
                 return Reply(text: "", actions: [action("session.move", ["session": .string(next), "to": .string(to)])])
+            },
+            setUp("coach-train-setup"), setUp("coach-train-setup-neon", .neon), setUp("coach-train-setup-terminal", .terminal),
+            talk("coach-train-block", "I want to run a 10k in March", seed: .switchBuild) { journal in
+                let start = journal.today.monday.adding(days: 7)
+                func phase(_ weeks: Double, _ name: String) -> WireValue {
+                    .object(["weeks": .number(weeks), "name": .string(name), "focus": .string(name)])
+                }
+                return Reply(
+                    text: "",
+                    actions: [
+                        action(
+                            "plan.setBlock",
+                            [
+                                "start": .string(start.text), "weeks": .number(10), "goal": .string("10k in under 55 minutes"), "why": .string("A race in March."),
+                                "phases": .array([phase(4, "Easy miles"), phase(4, "Threshold"), phase(2, "Sharpen")]),
+                                "retests": .array([.object(["day": .string(start.adding(days: 33).text), "title": .string("5 km time trial"), "measure": .string("minutes")])]),
+                            ])
+                    ])
+            },
+            talk("coach-food-logged", "eggs on toast this morning", seed: .switchBuild) { _ in
+                Reply(text: "", blocks: [block("meal", ["meal": .string("seed-meal")])])
+            },
+            RenderCase("coach-photo") { _ in
+                VStack {
+                    Spacer()
+                    if let photo = samplePhoto { AttachedPhoto(photo: photo) {} send: {} }
+                }
             },
             talk("coach-train-progress", "how am I doing?", seed: .switchBuild) { _ in
                 Reply(text: "Four weeks without a miss.", blocks: [block("progress", [:])])
@@ -120,6 +143,46 @@ enum TalkRenders {
             ])
     }
 
+    @MainActor private static func setUp(_ name: String, _ theme: Theme? = nil) -> RenderCase {
+        talk(name, "start me training again, three days a week with dumbbells", seed: .switchBuild, theme: theme) { journal in
+            Reply(
+                text: "Squats go up to 20 kg because you had two left on Monday. Everything stops one or two short.",
+                actions: [action("training.setProfile", ["equipment": .array([.string("dumbbells")])]), week(journal)])
+        }
+    }
+
+    @MainActor private static func dinner(_ name: String, _ theme: Theme? = nil) -> RenderCase {
+        talk(name, "plan dinners for the rest of the week", seed: .switchBuild, theme: theme) { _ in
+            Reply(
+                text: "Tomorrow is a fish pie; it uses the cod in your freezer.",
+                actions: FoodCoach.wire(planned(PreviewJournal.today.adding(days: 1))).map { [ProposedAction(tool: "mealPlan.editMeal", input: $0)] } ?? [])
+        }
+    }
+
+    /// This week's plan with its last session made heavier and one more strength day.
+    @MainActor static func week(_ journal: JournalModel) -> ProposedAction {
+        func step(_ id: String, _ sets: Double, _ reps: String, _ kg: Double?) -> WireValue {
+            var o: [String: WireValue] = ["variant": .string(id), "sets": .number(sets), "reps": .string(reps), "restSec": .number(90)]
+            if let kg { o["kg"] = .number(kg) }
+            return .object(o)
+        }
+        let strength = WireValue.object([
+            "kind": .string("strength"), "title": .string("Strength A"),
+            "warmup": .array([.object(["variant": .string("warm-up"), "seconds": .number(300)])]),
+            "groups": .array(
+                [step("goblet-squat-db", 4, "10-12", 20), step("one-arm-row", 3, "8-12", 16), step("push-up", 3, "AMRAP", nil), step("hollow-hold", 3, "20-40 s", nil)]
+                    .map { .object(["steps": .array([$0])]) }),
+        ])
+        let start = journal.today.monday
+        var sessions = journal.scheduled(count: 7).compactMap { s -> WireValue? in
+            let day = journal.days.day(containing: s.at)
+            guard day < start.adding(days: 7), let snapshot = snapshotOf(s.plan) else { return nil }
+            return .object(["day": .string(day.text), "session": WordsToEntries.wire(.object(snapshot.spec.json))])
+        }
+        sessions.append(.object(["day": .string(start.adding(days: 6).text), "session": strength]))
+        return action("plan.setWeek", ["weekStart": .string(start.text), "why": .string("Harder."), "sessions": .array(sessions)])
+    }
+
     static func planned(_ day: DayKey) -> MealPlanEditMeal.Input {
         MealPlanEditMeal.Input(
             day: day.text, slot: "dinner",
@@ -132,14 +195,26 @@ enum TalkRenders {
                 steps: ["Boil and mash the potatoes with the milk.", "Lay the cod and peas in a dish.", "Top with the mash and bake for 25 minutes."]))
     }
 
+    /// A made-up label, drawn.
+    @MainActor static var samplePhoto: CoachPhoto? {
+        let size = CGSize(width: 600, height: 800)
+        let image = UIGraphicsImageRenderer(size: size).image { c in
+            UIColor.systemOrange.setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            ("GRANOLA" as NSString).draw(at: CGPoint(x: 60, y: 80), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 90), .foregroundColor: UIColor.white])
+            for i in 0..<8 { UIColor.white.setFill(); c.fill(CGRect(x: 60, y: 260 + i * 60, width: 480 - i * 20, height: 28)) }
+        }
+        return image.pngData().flatMap(CoachPhoto.init)
+    }
+
     /// The blocks each case's reply became, made before it is drawn.
     @MainActor private static var landed: [String: [CoachBlock]] = [:]
 
     @MainActor static func talk(
-        _ name: String, _ said: String, seed: PreviewJournal.Seed = .threeHabits, reply: @escaping @MainActor (JournalModel) -> Reply
+        _ name: String, _ said: String, seed: PreviewJournal.Seed = .threeHabits, theme: Theme? = nil, reply: @escaping @MainActor (JournalModel) -> Reply
     ) -> RenderCase {
         RenderCase(
-            name, seed: seed,
+            name, seed: seed, theme: theme,
             prepare: { journal in
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())

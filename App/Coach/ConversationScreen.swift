@@ -26,7 +26,7 @@ struct ConversationScreen: View {
                 if let photo {
                     AttachedPhoto(photo: photo) { self.photo = nil } send: { send(conversation.draft, spoken: false) }
                 }
-                HStack(alignment: .bottom, spacing: Space.xs) {
+                HStack(spacing: Space.xs) {
                     AttachButton(photo: $photo)
                     InputBar(text: $conversation.draft, opens: entry) { words, spoken in send(words, spoken: spoken) }
                 }

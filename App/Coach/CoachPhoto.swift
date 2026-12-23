@@ -108,11 +108,15 @@ struct AttachedPhoto: View {
     let send: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            PhotoThumb(photo: photo, side: 64)
-            Text(CoachPhoto.words).type(TypeScale.bodyS, .muted).frame(maxWidth: .infinity, alignment: .leading)
-            QuietButton("Remove", action: drop)
-            Pill("Send", filled: true, action: send)
+        AdaptiveRow(spacing: Space.m) {
+            HStack(spacing: Space.m) {
+                PhotoThumb(photo: photo, side: 64)
+                Text(CoachPhoto.words).type(TypeScale.bodyS, .muted).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: Space.m) {
+                QuietButton("Remove", action: drop)
+                Pill("Send", filled: true, action: send)
+            }
         }
         .padding(.horizontal, Space.gutter)
         .padding(.top, Space.s)
@@ -122,11 +126,14 @@ struct AttachedPhoto: View {
 struct PhotoThumb: View {
     let photo: CoachPhoto
     let side: CGFloat
+    /// The whole picture, `side` tall, rather than a square cut from it.
+    var whole = false
     @Environment(\.look) private var look
 
     var body: some View {
         if let image = UIImage(data: photo.jpeg) {
-            Image(uiImage: image).resizable().scaledToFill().frame(width: side, height: side)
+            Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill)
+                .frame(width: whole ? nil : side, height: side)
                 .clipShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile), style: .continuous))
                 .accessibilityLabel("Your photo")
         }

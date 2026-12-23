@@ -1127,7 +1127,9 @@ public enum SessionSwapExercise: Action {
         if PlanRules.past(day, ctx: ctx) { throw PlanRefusal(code: .past) }
         if let menu = ctx.planMenu {
             guard let item = menu(i.to) else { throw PlanRefusal(code: .offMenu) }
-            if let was = menu(i.from), was.variantClass != item.variantClass { throw PlanRefusal(code: .kind) }
+            // As the frozen app: strength for strength. A page offers only what works the same muscles; a sore knee needs
+            // something that does not.
+            if let was = menu(i.from), was.strength != item.strength { throw PlanRefusal(code: .kind) }
         }
         if i.from == i.to { throw PlanRefusal(code: .same) }
         if ctx.loggedRefs().contains(i.session) { throw PlanRefusal(code: .logged) }
@@ -1171,7 +1173,7 @@ public enum SessionSwapExercise: Action {
     }
 
     public static func words(_ code: RefusalCode) -> String? {
-        code == .kind ? "Swap it for an exercise that works the same muscles." : PlanRules.words(code)
+        code == .kind ? "Swap strength for strength, or cardio for cardio." : PlanRules.words(code)
     }
 }
 

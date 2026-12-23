@@ -102,7 +102,8 @@ import Store
             journal.refreshWhole(receipt.refs)
             if action.tool.hasPrefix("marker.") || action.tool.hasPrefix("callIt.") { await journal.patterns?.loadRecords() }
             await before.moved(by: receipt.refs, journal)
-            var out = [CoachBlock(.receipt(words: receipt.words, undo: receipt.undo?.id, refused: false), change: page(of: action))]
+            let words = action.tool == IntakeAnswerSave.id.rawValue ? ProposalWords.noted(action.input) : receipt.words
+            var out = [CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), change: page(of: action))]
             if action.tool == PlanSetWeek.id.rawValue, let week = action.input["weekStart"]?.string.flatMap({ DayKey(parsing: $0) }) {
                 out.append(CoachBlock(.planPreview(weekStart: week)))
             }
@@ -136,6 +137,7 @@ import Store
         switch family {
         case "plan", "session": return .route(.trainingPlan)
         case "training", "coach": return .route(.trainingSettings)
+        case "intake": return .route(.trainingAbout)
         case "shopping": return .route(.shopping)
         case "kitchen": return .route(.kitchen)
         default: return nil

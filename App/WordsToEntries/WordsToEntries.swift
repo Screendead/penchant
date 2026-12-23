@@ -66,6 +66,12 @@ import Store
                 if let row = mood(action.input, days: days, journal: journal) { others.append(row) } else { refused += 1 }
             case "weight.log":
                 if let row = weight(action.input, days: days, journal: journal) { others.append(row) } else { refused += 1 }
+            case MealLog.id.rawValue:
+                if let input = FoodCoach.decode(MealLog.Input.self, action.input) {
+                    others.append((.meal(input), FoodCoach.mealLine(input, journal: journal)))
+                } else {
+                    refused += 1
+                }
             default:
                 refused += 1
             }

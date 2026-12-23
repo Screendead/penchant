@@ -79,13 +79,14 @@ struct LabelFlow: View {
     /// `start` and `fields` open on a later page, for renders.
     init(
         target: LabelTarget, back: (() -> Void)? = nil, done: ((LabelResult) -> Void)? = nil, start: Step = .camera,
-        fields: LabelFields? = nil
+        fields: LabelFields? = nil, unread: CoachPhoto? = nil
     ) {
         self.target = target
         self.back = back
         self.done = done
         _step = State(initialValue: start)
         _fields = State(initialValue: fields)
+        _unread = State(initialValue: unread)
     }
 
     var body: some View {
@@ -247,11 +248,11 @@ struct LabelFlow: View {
             ) {
                 if let unread {
                     VStack(alignment: .leading, spacing: Space.l) {
-                        PhotoThumb(photo: unread, side: 220).frame(maxWidth: .infinity)
+                        PhotoThumb(photo: unread, side: 260, whole: true).frame(maxWidth: .infinity)
                         if asking {
                             LensWorking(word: "Reading")
                         } else {
-                            Text(trouble ?? CoachPhoto.words).type(TypeScale.body, trouble == nil ? .muted : .text)
+                            Text(trouble ?? "Asking sends this photo to Claude.").type(TypeScale.body, trouble == nil ? .muted : .text)
                         }
                     }
                 }

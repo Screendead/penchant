@@ -38,7 +38,9 @@ struct LiveCoachCalls: CoachTransport {
         AsyncThrowingStream { continuation in
             let task = Task {
                 guard let functions = functions() else { return continuation.finish(throwing: TransportError.other("no_app")) }
-                let call: Callable<TurnRequest, StreamResponse<WireEvent, WireEvent>> = functions.httpsCallable(callable.rawValue)
+                var call: Callable<TurnRequest, StreamResponse<WireEvent, WireEvent>> = functions.httpsCallable(callable.rawValue)
+                // Past the functions' own limits (270 s and 360 s): the default 70 s cuts off a turn that writes two weeks.
+                call.timeoutInterval = 370
                 let started = Date()
                 do {
                     for try await response in try call.stream(request) {

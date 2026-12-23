@@ -53,6 +53,57 @@ import XCTest
         }
     }
 
+    /// The turns with no words: a week written because the coach runs the plan, a set over its bound in a running
+    /// session, and a label. TEST_RUNNER_COACH_TRIAL_LABEL names the photo.
+    func testTheTurnsWithNoWords() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["COACH_TRIAL"] != nil, let out = env["COACH_TRIAL_OUT"] else { throw XCTSkip("no trial asked for") }
+        let transport = try await EmulatorCoach()
+        let (conversation, journal) = await open(setUp: true, transport)
+        let coach = try XCTUnwrap(conversation.coach)
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+        var report = ""
+        func timed(_ name: String, _ work: () async -> String) async {
+            let started = Date()
+            let said = await work()
+            report += "\n\(name)\n   \(String(format: "%.1f", Date().timeIntervalSince(started))) s\n\(said)\n"
+        }
+
+        await journal.run(CoachSetRunsPlan.self, .init(on: true), confirmed: true)
+        for _ in 0..<40 where !journal.coachState.runsPlan { try? await Task.sleep(for: .milliseconds(50)) }
+        PlanTurn.attach(conversation, coach, context: context)
+        await timed("the coach runs the plan") {
+            for _ in 0..<240 where !conversation.unseenReply { try? await Task.sleep(for: .milliseconds(500)) }
+            return conversation.messages.flatMap(\.blocks).map { "   " + show($0) }.joined(separator: "\n") + "\n   due now: \(PlanTurn.due(journal)?.text ?? "nothing")"
+        }
+
+        let host = SessionHost()
+        host.coach = SessionCoach(context: context, coach: coach)
+        host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
+        let strength = try XCTUnwrap(journal.scheduled(count: 14).first { $0.plan.kind == .strength })
+        try host.start(strength.plan, ref: SessionRef.parse(strength.ref.map(JSONValue.string)), from: .phone)
+        for _ in 0..<40 where host.run?.coachReachable != true { try? await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<20 where host.run?.phase != .waiting { host.apply(.next) }
+        let set = try XCTUnwrap(host.run.flatMap { $0.draft($0.step) })
+        let ahead = { host.run?.steps.filter { $0.kind == .set }.map { "\($0.block.name)" } ?? [] }
+        let was = ahead()
+        await timed("40 reps on \(host.run?.current?.block.name ?? "")") {
+            // The first is offered back to be corrected; the same again stands.
+            for _ in 0..<3 where host.run?.breach == nil && host.run?.phase == .waiting {
+                host.apply(.setDone(SetLog(step: set.step, reps: 40, kg: set.kg)))
+            }
+            let held = host.run?.breach
+            for _ in 0..<70 where host.run?.breach?.askUntil != nil && host.run?.breach?.restUntil == nil { try? await Task.sleep(for: .milliseconds(500)) }
+            return "   held: \(held.map { "\($0.breach.kind), asking \($0.askUntil != nil)" } ?? "no")\n   coach: \(host.coachSays ?? "nothing")\n   recorded: \(host.run?.breaches.map { "\($0.verdict) by \($0.by)" } ?? [])\n   plan changed: \(ahead() != was)"
+        }
+        await host.end(save: false)
+
+        if let path = env["COACH_TRIAL_LABEL"], let photo = try CoachPhoto(Data(contentsOf: URL(fileURLWithPath: path))) {
+            await timed("ask the coach to read it") { "   \(await CoachLabel.read(photo, coach: coach, context: context))" }
+        }
+        try report.write(toFile: out, atomically: true, encoding: .utf8)
+    }
+
     private func open(setUp: Bool, _ transport: EmulatorCoach) async -> (ConversationModel, JournalModel) {
         let journal = await PreviewJournal.model(setUp ? .mealWeekAlone : .threeHabits)
         func run<A: Action>(_ a: A.Type, _ input: A.Input) async { await journal.run(a, input, confirmed: true) }

@@ -90,6 +90,17 @@ import Store
         return (summary, "Do it")
     }
 
+    /// "Noted: 9 out of 10": what the coach wrote down about the person, in their terms.
+    static func noted(_ input: WireValue) -> String {
+        let id = input["id"]?.string ?? ""
+        let scale = IntakeItem.bank.first { $0.id == id }.flatMap { $0.kind == .scale ? $0.high : nil }
+        let said = input["text"]?.string ?? input["choices"]?.array.map { $0.compactMap(\.string).joined(separator: ", ") }
+            ?? input["number"]?.number.map { n in "\(n.formatted())" + (scale.map { " out of \($0)" } ?? "") }
+            ?? (input["yes"] == .bool(true) ? "yes" : input["yes"] == .bool(false) ? "no" : nil)
+        let about = ["push.overall": "Push you", "push.strength": "Push your strength", "push.food": "Push on food", "health.injuries": "Injuries", "schedule.days": "Days", "schedule.sessions": "Sessions a week"][id]
+        return [about ?? "Noted", said].compactMap { $0 }.joined(separator: ": ")
+    }
+
     // MARK: Words
 
     private static func detail(_ parts: [String?], lead: String = "", between: String = " · ") -> String {
