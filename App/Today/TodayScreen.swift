@@ -28,6 +28,7 @@ struct TodayScreen: View {
                             picking = false
                         }
                     }
+                    .overlay(alignment: .top) { LineRule() }
                     .transition(.opacity)
                 } else {
                     GeometryReader { window in
@@ -136,8 +137,8 @@ struct TodayColumn: Layout {
 
     static let least: CGFloat = 240
     static let most: CGFloat = 440
-    static let gap: CGFloat = Space.s
-    private static let edge: CGFloat = Space.s
+    static let gap: CGFloat = Space.xs
+    private static let edge: CGFloat = Space.xs
     private static let peek: CGFloat = Space.xl
     /// The most empty space the dial keeps above and below when few habits leave a lot of it.
     private static let slack: CGFloat = Space.xl

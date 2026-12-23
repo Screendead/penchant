@@ -87,7 +87,8 @@ struct HabitScreen: View {
         .padding(.top, Space.xl)
 
         let facts = [
-            coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
+            coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual?
+                .trimmingCharacters(in: ["."]) : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
         ].compactMap { $0 }

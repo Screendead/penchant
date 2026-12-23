@@ -88,10 +88,12 @@ private struct LogRow: View {
     let log: () -> Void
     let amount: () -> Void
     @Environment(JournalModel.self) private var journal
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.look) private var look
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Under the name at the largest text sizes, where beside it there is no room for a word.
+        AdaptiveRow(spacing: 0) {
             TapOrHold(tap: log, hold: amount) { act in
                 Button(action: act) {
                     HStack(spacing: Space.s) {
@@ -103,7 +105,7 @@ private struct LogRow: View {
                     .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(SkinPress(.choiceRow))
+                .buttonStyle(.plain)
                 .accessibilityHint("Logs \(journal.amountWords(1, of: habit))")
             }
             Button(action: amount) {
@@ -111,8 +113,10 @@ private struct LogRow: View {
                     Text(journal.amountWords(1, of: habit)).type(TypeScale.body, .muted).multilineTextAlignment(.trailing)
                     AppIcon(.back, size: Space.m).scaleEffect(x: -1).foregroundStyle(look.palette.muted.color)
                 }
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: ChoiceRow.height)
+                .padding(.leading, size.isAccessibilitySize ? Space.l : Space.m)
+                .padding(.trailing, Space.m)
+                .frame(minHeight: size.isAccessibilitySize ? Sizes.hitTarget : ChoiceRow.height)
+                .padding(.bottom, size.isAccessibilitySize ? Space.s : 0)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -138,7 +142,8 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                AppIcon(glyph)
+                // Neon's lit tube would be lost on the filled button.
+                if look.theme.id == Theme.neon.id { PaperIcon(glyph: glyph, on: false, size: Sizes.tabIcon) } else { AppIcon(glyph) }
                 Text(title).type(TypeScale.rowTitle, .onAccent)
             }
             .foregroundStyle(look.palette.onAccent.color)
@@ -173,7 +178,7 @@ private struct LogTile<Mark: View>: View {
             .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
             .card(.tile)
         }
-        .buttonStyle(SkinPress(.choiceRow))
+        .buttonStyle(.plain)
     }
 }
 

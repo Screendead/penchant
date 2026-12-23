@@ -364,7 +364,10 @@ struct LabelFlow: View {
             h.category == kind || (h.strength.map { kind == .alcohol ? $0.unit != .mg : kind == .caffeine && $0.unit == .mg } ?? false)
         }
         if !known.isEmpty { return known }
-        return open.filter { h in words.contains { h.name.lowercased().contains($0) } }
+        // From the start of a word, so "cola" is not in Chocolate.
+        return open.filter { h in
+            h.name.lowercased().split { !$0.isLetter }.contains { part in words.contains { part.hasPrefix($0) } }
+        }
     }
 
     private static let drinkWords = [

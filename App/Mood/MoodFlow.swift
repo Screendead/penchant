@@ -486,17 +486,18 @@ struct WordChip: View {
     }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
         Button(action: action) {
             Text(title)
                 .type(TypeScale.label, selected ? .onAccent : .text)
                 .padding(.horizontal, Space.m)
                 .frame(minHeight: Sizes.hitTarget)
-                .background(selected ? look.palette.accent.color : look.palette.surface.color, in: Capsule())
+                .background(selected ? look.palette.accent.color : look.palette.surface.color, in: shape)
                 .overlay(
-                    Capsule().strokeBorder(
+                    shape.strokeBorder(
                         selected ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5)
                 )
-                .contentShape(Capsule())
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

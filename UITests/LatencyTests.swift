@@ -24,8 +24,8 @@ import XCTest
                 tap("Back", then: row)
             }
             tap("Back", then: "place.settings")
-            tap("Log", then: "Coffee")
-            tap("Coffee", then: "Close")
+            tap("Log", then: "Coffee, amount and time")
+            tap("Coffee, amount and time", then: "Close")
             tap("Close", then: "place.settings")
             tap("Log", then: "Something else")
             tap("Something else", then: "Back")

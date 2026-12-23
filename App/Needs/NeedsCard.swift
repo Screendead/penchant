@@ -55,16 +55,18 @@ struct NeedAnswers: View {
     @State private var linkSent: Bool?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .top, spacing: Space.s) {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     if let context { Text(context).type(TypeScale.bodyS, .muted).lineLimit(large ? nil : 2) }
-                    Text(question)
-                        .type(TypeScale.displayL)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(large ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
+                    // One line where a slightly smaller one holds it: every line here is height the dial loses.
+                    ViewThatFits(in: .horizontal) {
+                        Text(question).type(TypeScale.displayL).fixedSize()
+                        Text(question).type(TypeScale.displayL.scaled(0.85)).fixedSize()
+                        Text(question).type(TypeScale.displayL).minimumScaleFactor(0.7).lineLimit(large ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityAddTraits(.isHeader)
                 }
                 Spacer(minLength: 0)
                 if let more, !large {
@@ -76,7 +78,7 @@ struct NeedAnswers: View {
             if let more, large { QuietButton(more.title, action: more.action) }
         }
         .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.m - 2)
+        .padding(.vertical, Space.s)
     }
 
     private var large: Bool { size.isAccessibilitySize }

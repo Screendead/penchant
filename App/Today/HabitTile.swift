@@ -59,7 +59,7 @@ struct HabitTile: View {
                     .minimumScaleFactor(0.7)
                 }
                 .padding(.leading, Space.m - 2)
-                .padding(.vertical, roomy ? Space.s : Space.xs - 2)
+                .padding(.vertical, roomy ? Space.s : Space.xxs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
