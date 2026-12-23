@@ -118,8 +118,8 @@ struct EntryPages: View {
         return FlowPage("How much \(habit.name.lowercased())?", leave: leave, primary: primary, secondary: secondary) {
             VStack(spacing: Space.xxl) {
                 AmountStepper(
-                    value: $amount, unit: journal.unitWord(amount, of: habit), in: min(least(habit), amount)...max(99, amount),
-                    step: step(of: habit), text: { journal.number($0) })
+                    value: $amount, unit: journal.unitWord(amount, of: habit), in: min(counted(habit) ? 1 : 0.1, amount)...max(99, amount),
+                    step: counted(habit) ? 1 : 0.5, whole: counted(habit), text: { journal.number($0) })
                 VStack(spacing: 0) {
                     LinkRow("Time", value: timeLine) { openTime() }
                     if habit.strength != nil || strengthLine != nil || [.alcohol, .caffeine].contains(habit.category) {
@@ -151,9 +151,9 @@ struct EntryPages: View {
                         .disabled(day >= journal.today)
                         .opacity(day >= journal.today ? 0 : 1)
                 }
-                AmountStepper(
-                    value: Binding(get: { Double(minutes) }, set: { minutes = Int($0) }), unit: "",
-                    in: 0...Double(latestMinute ?? 1439), step: 5, text: { Self.clock(Int($0)) })
+                TimeDial(
+                    minutes: $minutes, limit: latestMinute, now: latestMinute,
+                    beads: journal.beads(on: day).filter { $0.id != editing?.id })
             }
         }
     }
@@ -193,13 +193,10 @@ struct EntryPages: View {
         return "Log \(journal.amountWords(amount, of: habit)) of \(habit.name)?"
     }
 
-    static func clock(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
-
     // MARK: Amount
 
-    /// Cups and glasses go by halves; times, puffs and minutes are whole.
-    private func step(of habit: Habit) -> Double { [.time, .puff, .minute].contains(habit.unit) ? 1 : 0.5 }
-    private func least(_ habit: Habit) -> Double { [.time, .puff, .minute].contains(habit.unit) ? 1 : 0.1 }
+    /// Times, puffs and minutes are whole; cups and glasses go by halves, and less can be typed.
+    private func counted(_ habit: Habit) -> Bool { [.time, .puff, .minute].contains(habit.unit) }
 
     // MARK: Time
 

@@ -19,6 +19,8 @@ enum TodayRenders {
             RenderCase("today-earlier", prepare: { journal in
                 journal.day = journal.today.adding(days: -1)
             }) { _ in RootView() },
+            // A mood on the rim.
+            RenderCase("today-full", seed: .fullDay) { _ in RootView() },
             RenderCase("today-months") { _ in TodayScreen(picking: true) },
             RenderCase("today-months-terminal", theme: .terminal) { _ in TodayScreen(picking: true) },
             RenderCase("today-no-habits", seed: .firstRun) { _ in RootView() },

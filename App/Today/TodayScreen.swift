@@ -35,7 +35,6 @@ struct TodayScreen: View {
                             .scrollBounceBehavior(.basedOnSize)
                             .defaultScrollAnchor(scrolledToEnd ? .bottom : .top)
                     }
-                    .simultaneousGesture(swipe)
                     .transition(.opacity)
                 }
             }
@@ -60,8 +59,9 @@ struct TodayScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
             }
-            dial.todayPart(.dial)
-            if journal.activeHabits.isEmpty { noHabits } else { HabitTiles(habits: journal.activeHabits) }
+            // Not on the whole page: a weigh-in's line on the card is dragged sideways too.
+            dial.contentShape(Rectangle()).simultaneousGesture(swipe).todayPart(.dial)
+            if journal.activeHabits.isEmpty { noHabits } else { HabitTiles(habits: journal.activeHabits).simultaneousGesture(swipe) }
             TodayTiles().todayPart(.after)
             if today { TodayStrip().todayPart(.after) }
         }
@@ -75,7 +75,20 @@ struct TodayScreen: View {
         GeometryReader { space in
             DayDial(
                 beads: journal.beads(on: journal.day), centre: centre, diameter: space.size.width, now: now,
-                marks: journal.rimMarks(on: journal.day), hours: true)
+                marks: journal.rimMarks(on: journal.day) + moodMarks, hours: true)
+        }
+    }
+
+    private var moodMarks: [RimMark] {
+        journal.moods(on: journal.day).map { mood in
+            var word: String?
+            if case .log(let log)? = mood.content, let feeling = log.feelings.first {
+                word = MoodVocabulary.shared.label(word: feeling.word, family: feeling.family)
+            }
+            let time = journal.timeWords(mood.createdAt.date)
+            return RimMark(
+                moodID: "mood-\(mood.id)", minute: journal.days.clockMinutes(of: mood.createdAt.date),
+                label: ["Mood", word, time].compactMap { $0 }.joined(separator: ", "))
         }
     }
 

@@ -82,7 +82,7 @@ public enum DialLayout {
     }
 }
 
-/// A meal or a session on the dial's rim, drawn in ink: colour means habits only.
+/// A meal, a mood or a session on the dial's rim, drawn in ink: colour means habits only.
 public struct RimMark: Identifiable, Hashable, Sendable {
     public let id: String
     /// Minutes after local midnight, 0 to 1439.
@@ -92,8 +92,20 @@ public struct RimMark: Identifiable, Hashable, Sendable {
     /// A session's arc is hollow until it is done.
     public let done: Bool
     public let label: String?
+    /// A mood's ring, where a meal is a dot.
+    public let mood: Bool
+
+    public init(moodID id: String, minute: Int, label: String? = nil) {
+        self.id = id
+        self.minute = minute
+        minutes = nil
+        done = true
+        self.label = label
+        mood = true
+    }
 
     public init(id: String, minute: Int, minutes: Int? = nil, done: Bool = true, label: String? = nil) {
+        mood = false
         self.id = id
         self.minute = minute
         self.minutes = minutes
