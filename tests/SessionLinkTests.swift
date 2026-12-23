@@ -51,6 +51,15 @@ private final class WristStandIn: WatchWorkoutLinking, @unchecked Sendable {
         XCTAssertTrue(met(), what)
     }
 
+    /// Next goes through the warm-up move by move.
+    private func toTheFirstSet(_ host: SessionHost, _ next: () -> Void) async throws {
+        for _ in 0..<12 where host.run?.phase != .waiting {
+            next()
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        try await until("a set waits") { host.run?.phase == .waiting }
+    }
+
     private func host(_ wrist: WristStandIn, present: Bool = true) async -> (SessionHost, JournalModel) {
         let journal = await PreviewJournal.model(.switchBuild)
         self.journal = journal
@@ -73,8 +82,7 @@ private final class WristStandIn: WatchWorkoutLinking, @unchecked Sendable {
 
         wrist.say(.vitals, at: journal.clock()) { $0.bpm = 118 }
         try await until("the heart rate shows") { host.run?.heart.now == 118 }
-        wrist.say(.command, at: journal.clock()) { $0.c = "next" }
-        try await until("Next on the wrist moves the session on") { host.run?.phase == .waiting }
+        try await toTheFirstSet(host) { wrist.say(.command, at: journal.clock()) { $0.c = "next" } }
         let offered = host.run?.draft(host.run?.step ?? 0)
         wrist.say(.command, at: journal.clock()) { $0.c = "done" }
         try await until("Done on the wrist logs the set") { host.run?.sets.count == 1 && host.run?.current?.kind == .rest }
@@ -103,8 +111,7 @@ private final class WristStandIn: WatchWorkoutLinking, @unchecked Sendable {
         let before = journal.sessionLogs.count
         try host.start(plan(), ref: nil, from: .phone)
         try await until("the Watch records") { host.recorder == .watch }
-        host.apply(.next)
-        try await until("a set waits") { host.run?.phase == .waiting }
+        try await toTheFirstSet(host) { host.apply(.next) }
         wrist.say(.command, at: journal.clock()) { $0.c = "done" }
         try await until("a set is done") { host.run?.sets.count == 1 }
         wrist.say(.vitals, at: journal.clock()) { $0.bpm = 131 }

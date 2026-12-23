@@ -26,6 +26,7 @@ struct SessionActivityView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(over ? state.next ?? state.step : state.step).font(.title3.weight(.semibold)).lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 if let detail = over ? nil : state.detail {
                     Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
