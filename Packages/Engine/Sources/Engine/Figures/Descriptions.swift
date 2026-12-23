@@ -26,7 +26,6 @@ public struct Description: Hashable, Sendable {
     public static let banned = ["makes", "leads to", "because", "good", "well done", "only", "too much", "careful"]
 
     public static let label = "Description, not a finding"
-    public static let why = "This is what your journal shows. It has not been tested, so it may be chance."
     /// The days looked back over, and the floors: days of the habit in them, and entries in the named slice.
     public static let lookbackDays = 90
     public static let minimumDays = 14
