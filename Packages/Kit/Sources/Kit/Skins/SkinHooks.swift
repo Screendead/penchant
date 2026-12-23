@@ -201,6 +201,7 @@ struct SkinPressBody<Label: View>: View {
     @Environment(\.skinPressPhase) private var fixed
     @State private var downAt: Date?
     @State private var upAt: Date?
+    @State private var presses = 0
     /// The phase the wrapped control is drawn at: moved on by the effect's own clock while it plays.
     @State private var played = SkinPressPhase.rest
 
@@ -231,12 +232,13 @@ struct SkinPressBody<Label: View>: View {
                 }
             }
         }
-        .sensoryFeedback(trigger: downAt) { _, down in down == nil ? nil : skin.pressHaptic(part)?.feedback }
+        .modifier(PressFelt(haptic: skin.pressHaptic(part), presses: presses))
         .onChange(of: pressed) { _, now in
             PressProbe.changed?(now)
             if now {
                 downAt = Date()
                 upAt = nil
+                presses += 1
                 AmbientClock.shared.touch()
             } else {
                 upAt = Date()
@@ -261,6 +263,15 @@ struct SkinPressBody<Label: View>: View {
 
     private func layer(_ skin: any Skin, _ phase: SkinPressPhase) -> some View {
         skin.press(part, phase: phase, look: look).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+private struct PressFelt: ViewModifier {
+    let haptic: Haptic?
+    let presses: Int
+
+    func body(content: Content) -> some View {
+        if let haptic { content.haptic(haptic, trigger: presses) } else { content }
     }
 }
 

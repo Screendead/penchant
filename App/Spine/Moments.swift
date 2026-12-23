@@ -36,7 +36,7 @@ struct MomentHost: ViewModifier {
             }
             .task(id: hiding) {
                 guard hiding, let moment else { return }
-                try? await Task.sleep(for: .seconds(0.7 * Skins.skin(for: app.settings?.theme ?? .paper).momentSpan(moment)))
+                try? await Task.sleep(for: .seconds(0.9 * Skins.skin(for: app.settings?.theme ?? .paper).momentSpan(moment)))
                 if !Task.isCancelled { hiding = false }
             }
     }

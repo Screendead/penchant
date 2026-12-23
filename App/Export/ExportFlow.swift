@@ -24,6 +24,16 @@ enum ExportStep: Equatable {
     /// How many files the sheet saved; nil when it saved none.
     case answered(Int?)
     case failed(ExportFailure)
+
+    fileprivate var page: Int {
+        switch self {
+        case .start: 0
+        case .writing: 1
+        case .sharing: 2
+        case .answered: 3
+        case .failed: 4
+        }
+    }
 }
 
 /// The export's pages for any host: the flow, and Delete account's "Export first". `done` gets how many files the
@@ -43,13 +53,13 @@ struct ExportMaker: View {
     }
 
     var body: some View {
-        page.task(id: run) {
+        FlowSteps(step, id: step.page, content: page).task(id: run) {
             guard run > 0 else { return }
             await export()
         }
     }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func page(_ step: ExportStep) -> some View {
         switch step {
         case .start:
             FlowPage(
