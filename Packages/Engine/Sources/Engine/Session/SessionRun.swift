@@ -16,6 +16,10 @@ public enum SessionOp: Equatable, Sendable {
     case watchStop(bpm: Int)
     /// The Watch's own average and peak, as its workout ended.
     case heartEnded(avg: Int?, peak: Int?)
+    /// Whether a coach will answer a breach from now on. One being asked about when it stops is the device's to answer.
+    case coach(reachable: Bool)
+    /// The coach changed what is ahead in this session.
+    case revise(SessionPlan)
 }
 
 public enum PlayerPhase: String, Sendable { case leadIn, running, waiting, over, finished }
@@ -39,7 +43,7 @@ public struct SessionRun: Equatable, Sendable {
 
     public let id: String
     public let ref: SessionRef?
-    public let plan: SessionPlan
+    public private(set) var plan: SessionPlan
     public let startedAt: Date
     public private(set) var steps: [PlayerStep]
     public private(set) var step = 0
@@ -123,6 +127,17 @@ public struct SessionRun: Equatable, Sendable {
 
     func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded(.down)) }
 
+    /// The coach changed this session while it runs: what is ahead takes the new plan. Refused, and the plan kept,
+    /// when the new one does not begin with the steps already done.
+    mutating func revise(_ next: SessionPlan) {
+        let ahead = PlayerSteps.of(next)
+        guard ahead.count > step, zip(steps, ahead).prefix(step).allSatisfy({ $0.kind == $1.kind && $0.stepIndex == $1.stepIndex }),
+            ahead[step].kind == steps[step].kind, ahead[step].stepIndex == steps[step].stepIndex
+        else { return }
+        steps = ahead
+        plan = next
+    }
+
     // MARK: Ops
 
     public mutating func apply(_ op: SessionOp, at now: Date) {
@@ -156,6 +171,11 @@ public struct SessionRun: Equatable, Sendable {
             if breach == nil, !finished, let b = watch.watchStop(bpm: bpm, atMs: ms(now)) { open(b, now) }
         case .heartEnded(let avg, let peak):
             heart.ended(avg: avg, peak: peak)
+        case .coach(let reachable):
+            coachReachable = reachable
+            if !reachable, let held = breach, held.askUntil != nil, held.restUntil == nil { deviceAnswer(held.breach, now) }
+        case .revise(let next):
+            revise(next)
         }
         sync(now)
     }

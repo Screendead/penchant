@@ -27,6 +27,10 @@ enum SessionRecorder: Equatable, Sendable {
     private(set) var recorder: SessionRecorder = .none
     /// The id of the log the wrist's End just saved, for the player to go on to its feedback.
     private(set) var endedOnWrist: String?
+    /// What the coach said about the last bound that broke, for the player to show; nil once the session has moved on.
+    private(set) var coachSays: String?
+    /// Who is asked when a bound breaks; nil with no conversation open.
+    @ObservationIgnored var coach: (any SessionCoaching)?
     /// Set while delete account runs: a session ended from the Watch or the Live Activity must not write a log
     /// after its collection was swept.
     @ObservationIgnored var refusesSaves = false
@@ -57,6 +61,7 @@ enum SessionRecorder: Equatable, Sendable {
         if run == nil, let resumed = runtime.resume(journal) {
             run = resumed
             runtime.tick { [weak self] in self?.beat() }
+            findCoach()
             // Whoever was recording says so with its next word; a workout this phone held is asked for.
             Task { if await workouts.recovered() == resumed.id { record(resumed) } }
         }
@@ -95,6 +100,44 @@ enum SessionRecorder: Equatable, Sendable {
         run = current
         runtime.changed(from: before, to: current, by: op, at: now, journal: journal)
         follow(from: before, to: current)
+        if current.step != before.step { coachSays = nil }
+        consult(from: before, to: current)
+    }
+
+    // MARK: The coach
+
+    /// Whether a coach can be asked, learnt before a bound breaks: a breach holds the session only for one that can.
+    private func findCoach() {
+        guard let id = run?.id, let coach else { return }
+        Task {
+            for await open in coach.reachable() {
+                guard run?.id == id else { return }
+                if run?.coachReachable != open { apply(.coach(reachable: open)) }
+            }
+        }
+    }
+
+    /// A bound has just broken and the session is held for the coach: asks, and carries the answer out unless the
+    /// person's came first.
+    private func consult(from before: SessionRun, to now: SessionRun) {
+        guard before.breach == nil, let held = now.breach, held.askUntil != nil, held.restUntil == nil, now.coachReachable,
+            let coach, let ref = now.ref
+        else { return }
+        let ask = BreachAsk(
+            kind: held.breach.kind, step: held.breach.step, value: held.breach.value, bpm: now.heart.now, ref: "\(ref)",
+            spec: snapshotOf(now.plan)?.spec)
+        Task {
+            let answer = await coach.answer(ask)
+            guard let current = run, current.id == now.id, current.breach?.breach == held.breach, current.breach?.restUntil == nil else { return }
+            guard let answer else {
+                apply(.coach(reachable: false))
+                return apply(.coach(reachable: true))
+            }
+            if let plan = answer.plan { apply(.revise(plan)) }
+            apply(.decide(answer.decision.verdict, restSeconds: answer.decision.restSec))
+            coachSays = answer.decision.why
+            runtime.speak(answer.decision.why)
+        }
     }
 
     /// Moves the run's clocks on, and says when they next change something. Redraws nothing while no step has ended.
@@ -108,6 +151,7 @@ enum SessionRecorder: Equatable, Sendable {
             run = current
             runtime.changed(from: before, to: current, by: nil, at: now, journal: journal)
             follow(from: before, to: current)
+            consult(from: before, to: current)
         } else {
             // A move inside the step may have changed.
             sendCue()
@@ -163,8 +207,10 @@ enum SessionRecorder: Equatable, Sendable {
         run = started
         lastAt = at
         endedOnWrist = nil
+        coachSays = nil
         runtime.started(started, journal: journal)
         runtime.tick { [weak self] in self?.beat() }
+        findCoach()
     }
 
     /// The Watch and the phone's own workout pause and go on with the run, and the Watch shows each new step.
@@ -322,6 +368,14 @@ enum SessionRecorder: Equatable, Sendable {
             }
         }
     }
+}
+
+/// The coach as a session under way reaches it.
+@MainActor protocol SessionCoaching: AnyObject {
+    /// Whether it can be asked, now and as that changes.
+    func reachable() -> AsyncStream<Bool>
+    /// Its answer to a broken bound, with the session's plan when it changed what is ahead; nil when it gave none in time.
+    func answer(_ ask: BreachAsk) async -> (decision: BreachDecision, plan: SessionPlan?)?
 }
 
 /// What a session needs to know of the person.

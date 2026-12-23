@@ -20,6 +20,10 @@ import Foundation
         if let hint = ask.hint, !hint.read.isEmpty { return RoutePlan(ability: .log, needs: [.habits]) }
         let said = PhoneTier.plain(ask.text)
         if let domain = Self.domain(said) { return RoutePlan(ability: .talk, domain: domain) }
+        // Said to a coach, "can't be arsed" is about the session, and never a mood to log.
+        if context.journal.trainingProfile != nil, said.range(of: Self.reluctance, options: .regularExpression) != nil {
+            return RoutePlan(ability: .talk, domain: .train)
+        }
         if Self.counts(said, journal: context.journal) { return RoutePlan(ability: .ask, needs: [.habits]) }
         return RoutePlan(ability: nil)
     }
@@ -57,6 +61,8 @@ import Foundation
         if eats && !trains { return !changes && !words.isDisjoint(with: told) ? nil : .food }
         return changes && !trains && !eats ? .general : nil
     }
+
+    static let reluctance = #"\b(?:can't|cannot|couldn't|can not) be (?:arsed|bothered|fucked)\b|\b(?:don't|do not) (?:want|feel like) (?:to )?(?:train|training|working out|it today)\b|\bno motivation\b"#
 
     static let countShapes =
         #"^(?:how many|how much|how often|when did i last|when was my last|which days?|what day|what's my average|what is my average|(?:am|have|did|do) i .*\b(?:more|less|fewer|most|least)\b|(?:more|less|fewer) .* than )"#

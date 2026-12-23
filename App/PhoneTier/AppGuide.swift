@@ -97,7 +97,7 @@ enum AppGuide {
     static func entry(_ flow: FlowRoute) -> GuideEntry? {
         switch flow {
         case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
-            .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession, .planProposal:
+            .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession:
             SwitchGuide.entry(flow)
         case .planDay: nil
         case .report: HistoryGuide.entry(flow)
@@ -359,7 +359,7 @@ enum AppGuide {
         case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
         case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
-            .addSession, .planProposal, .planDay:
+            .addSession, .planDay:
             nil
         case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:

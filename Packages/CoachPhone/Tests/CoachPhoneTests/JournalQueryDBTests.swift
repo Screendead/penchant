@@ -148,3 +148,28 @@ private func drinks() throws -> JournalQueryDB {
         #expect(run.refused == code, "\(sql)")
     }
 }
+
+@Test func mealsSessionsAndWeightsEachNeedTheirOwnTick() async throws {
+    let at = Date(timeIntervalSince1970: 1_766_000_000)
+    var journal = QueryJournal(habits: [], entries: [], timeZone: TimeZone(identifier: "Europe/London")!, now: at)
+    journal.meals = [
+        .init(at: at, text: "Eggs", items: [
+            .init(name: "Eggs", amount: 2, unit: "serving", figures: ["kcal": 150, "proteinG": 13]),
+            .init(name: "Tea", amount: 1, unit: "serving", figures: [:]),
+        ])
+    ]
+    journal.sessions = [.init(at: at, title: "Strength A", kind: "strength", outcome: "done", minutes: 40, effort: 14, sets: [.init(exercise: "Goblet squat", reps: 12, kg: 16, seconds: nil)])]
+    journal.weights = [.init(at: at, kg: 84.2, waistCm: nil)]
+    let db = try JournalQueryDB(journal)
+    let queries: [(String, CoachArea, QueryCell)] = [
+        ("SELECT protein FROM meals", .food, .real(13)), ("SELECT count(*) FROM meal_items", .food, .int(2)),
+        ("SELECT title FROM sessions", .training, .text("Strength A")), ("SELECT max(kg) FROM sets WHERE exercise = 'Goblet squat'", .training, .real(16)),
+        ("SELECT kg FROM weights", .health, .real(84.2)),
+    ]
+    for (sql, area, cell) in queries {
+        #expect(await db.run(sql, areas: Set(CoachArea.allCases).subtracting([area])).refused == "area", "\(sql)")
+        let run = await db.run(sql, areas: [area])
+        #expect(run.table?.rows.first?.first == cell, "\(sql)")
+        #expect(run.areas == [area])
+    }
+}

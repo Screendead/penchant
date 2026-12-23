@@ -41,9 +41,11 @@ import Store
         ReviewItem(id: UUID().uuidString, kind: kind, ticked: true, line: line)
     }
 
-    /// "13:00 Soup and bread": a review row is one line, and the receipt after Save carries the protein.
+    /// "13:00 Soup and bread · 420 kcal · 14 g protein".
     static func mealLine(_ input: MealLog.Input, journal: JournalModel) -> String {
         let words = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [input.time, words].compactMap { $0 }.joined(separator: " ")
+        let when = [input.time, words].compactMap { $0 }.joined(separator: " ")
+        guard input.items.contains(where: { $0.nutrients?.isEmpty == false }) else { return when }
+        return when + " · " + MealWords.figures(input.items, journal: journal)
     }
 }

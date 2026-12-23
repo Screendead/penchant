@@ -233,6 +233,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     var keptUntil: Date?
     /// When the message was first kept. A failed automatic send keeps it, so the ten-minute rule counts from here.
     var keptSince: Date?
+    /// Sent with a person's message; never stored, so it is gone at the next launch.
+    var photo: CoachPhoto?
 }
 
 /// What the phone tier reads to answer. Everything is on the phone; nothing here reaches a server.
@@ -291,11 +293,15 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     }
 
     /// Sends the person's words and appends the phone's answer.
-    func send(_ text: String, spoken: Bool = false) async {
+    func send(_ text: String, spoken: Bool = false, photo: CoachPhoto? = nil) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return }
+        guard !words.isEmpty || photo != nil else { return }
         draft = ""
-        let id = append(.person, [CoachBlock(.text(words))], spoken: spoken)
+        let id = append(.person, words.isEmpty ? [] : [CoachBlock(.text(words))], spoken: spoken)
+        if let photo {
+            if let m = messages.firstIndex(where: { $0.id == id }) { messages[m].photo = photo }
+            return await askClaude(id, ability: .talk)
+        }
         answers += 1
         let reply = await tier.answer(words, spoken: spoken, context: context)
         answers -= 1
@@ -329,9 +335,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         guard let coach, let text = words(of: messageID) else { return }
         var ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint)
         let plan = coach.router.plan(ask, ability: asked.ability, context: context)
-        ask.domain = plan.domain
+        let photo = messages.first { $0.id == messageID }?.photo
+        let domain = photo == nil ? plan.domain : CoachPhoto.domain(text)
+        ask.domain = domain
         let handler = coach.handler(for: plan.ability)
-        let needs = plan.needs.union(handler.needs(ask, context: context))
+        var needs = plan.needs.union(handler.needs(ask, context: context))
+        if photo != nil { needs.insert(domain == .train ? .training : .food) }
         let gate = await coach.gate(needs: needs)
         guard isShown(messageID) else { return }
         // A gate that answers ends the wait; only offline keeps the message.
@@ -353,9 +362,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         setWaiting(messageID, nil)
         working = WorkingTurn(messageID: messageID)
         await RecordKeeper.beforeTurn(context.journal, self)
+        var parts = await handler.parts(ask, attach: plan.parts, context: context)
+        if let sent = photo?.part(for: domain ?? .food) { parts[sent.name] = sent.part }
         let input = TurnInput(
             ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
-            parts: await handler.parts(ask, attach: plan.parts, context: context), domain: plan.domain)
+            parts: parts, domain: domain)
         // Cleared while the parts were read: nothing is sent.
         guard working != nil else { return }
         let planned = plan.ability
@@ -575,6 +586,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             swap(block, for: await TalkReply.run(p.action, journal: context.journal, confirmed: true))
         }
     }
+
+    var journal: JournalModel { context.journal }
 
     /// Opens what a `link` or `flow` block points at.
     func open(_ target: BlockTarget) {

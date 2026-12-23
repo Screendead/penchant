@@ -68,10 +68,92 @@ public struct QueryJournal: Sendable {
         }
     }
 
+    public struct Meal: Sendable {
+        public struct Item: Sendable {
+            public var name: String
+            public var amount: Double
+            public var unit: String
+            /// By `Nutrient` raw value.
+            public var figures: [String: Double]
+
+            public init(name: String, amount: Double, unit: String, figures: [String: Double]) {
+                self.name = name
+                self.amount = amount
+                self.unit = unit
+                self.figures = figures
+            }
+        }
+
+        public var at: Date
+        public var text: String
+        public var items: [Item]
+
+        public init(at: Date, text: String, items: [Item]) {
+            self.at = at
+            self.text = text
+            self.items = items
+        }
+
+        /// Nil when no item gives the figure.
+        func total(_ key: String) -> Double? {
+            let given = items.compactMap { $0.figures[key] }
+            return given.isEmpty ? nil : given.reduce(0, +)
+        }
+    }
+
+    public struct Session: Sendable {
+        public struct Set: Sendable {
+            public var exercise: String
+            public var reps: Int?
+            public var kg: Double?
+            public var seconds: Int?
+
+            public init(exercise: String, reps: Int?, kg: Double?, seconds: Int?) {
+                self.exercise = exercise
+                self.reps = reps
+                self.kg = kg
+                self.seconds = seconds
+            }
+        }
+
+        public var at: Date
+        public var title: String
+        public var kind: String?
+        public var outcome: String
+        public var minutes: Int?
+        public var effort: Int?
+        public var sets: [Set]
+
+        public init(at: Date, title: String, kind: String?, outcome: String, minutes: Int?, effort: Int?, sets: [Set]) {
+            self.at = at
+            self.title = title
+            self.kind = kind
+            self.outcome = outcome
+            self.minutes = minutes
+            self.effort = effort
+            self.sets = sets
+        }
+    }
+
+    public struct Weight: Sendable {
+        public var at: Date
+        public var kg: Double
+        public var waistCm: Double?
+
+        public init(at: Date, kg: Double, waistCm: Double?) {
+            self.at = at
+            self.kg = kg
+            self.waistCm = waistCm
+        }
+    }
+
     public var habits: [Habit]
     public var entries: [Entry]
     public var dayNotes: [DayNote]
     public var moods: [Mood]
+    public var meals: [Meal] = []
+    public var sessions: [Session] = []
+    public var weights: [Weight] = []
     public var timeZone: TimeZone
     public var now: Date
 
@@ -133,6 +215,16 @@ public actor JournalQueryDB {
         "day_note_tags": ["day": .notes, "tag": .notes],
         "moods": ["at": .mood, "day": .mood, "hour": .mood, "weekday": .mood, "family": .mood, "strength": .mood,
                   "word": .mood],
+        "meals": ["id": .food, "at": .food, "day": .food, "hour": .food, "weekday": .food, "week": .food, "month": .food,
+                  "text": .food, "kcal": .food, "protein": .food, "carbs": .food, "fat": .food, "fibre": .food,
+                  "caffeine": .food, "alcohol": .food],
+        "meal_items": ["meal": .food, "day": .food, "name": .food, "amount": .food, "unit": .food, "kcal": .food,
+                       "protein": .food],
+        "sessions": ["id": .training, "day": .training, "weekday": .training, "week": .training, "month": .training,
+                     "title": .training, "kind": .training, "outcome": .training, "minutes": .training, "effort": .training],
+        "sets": ["session": .training, "day": .training, "exercise": .training, "reps": .training, "kg": .training,
+                 "seconds": .training],
+        "weights": ["at": .health, "day": .health, "week": .health, "month": .health, "kg": .health, "waist": .health],
         "days": ["day": nil, "weekday": nil, "week": nil, "month": nil, "year": nil],
     ]
 
@@ -265,6 +357,13 @@ public actor JournalQueryDB {
             CREATE TABLE day_note_tags (day TEXT, tag TEXT);
             CREATE TABLE moods (at TEXT, day TEXT, hour INTEGER, weekday INTEGER, family TEXT, strength INTEGER,
               word TEXT);
+            CREATE TABLE meals (id INTEGER PRIMARY KEY, at TEXT, day TEXT, hour INTEGER, weekday INTEGER, week TEXT,
+              month TEXT, text TEXT, kcal REAL, protein REAL, carbs REAL, fat REAL, fibre REAL, caffeine REAL, alcohol REAL);
+            CREATE TABLE meal_items (meal INTEGER, day TEXT, name TEXT, amount REAL, unit TEXT, kcal REAL, protein REAL);
+            CREATE TABLE sessions (id INTEGER PRIMARY KEY, day TEXT, weekday INTEGER, week TEXT, month TEXT, title TEXT,
+              kind TEXT, outcome TEXT, minutes INTEGER, effort INTEGER);
+            CREATE TABLE sets (session INTEGER, day TEXT, exercise TEXT, reps INTEGER, kg REAL, seconds INTEGER);
+            CREATE TABLE weights (at TEXT, day TEXT, week TEXT, month TEXT, kg REAL, waist REAL);
             CREATE TABLE days (day TEXT PRIMARY KEY, weekday INTEGER, week TEXT, month TEXT, year INTEGER);
             BEGIN;
             """)
@@ -289,7 +388,35 @@ public actor JournalQueryDB {
             return [.text(t.at), .text(t.day), .int(Int64(t.hour)), .int(Int64(t.weekday)), .text(m.family),
                     m.strength.map { .int(Int64($0)) } ?? .null, m.word.map(QueryCell.text) ?? .null]
         }
-        let first = ([entries.first?.at, journal.moods.map(\.at).min()].compactMap { $0 }.min()) ?? journal.now
+        func real(_ v: Double?) -> QueryCell { v.map(QueryCell.real) ?? .null }
+        func int(_ v: Int?) -> QueryCell { v.map { .int(Int64($0)) } ?? .null }
+        let meals = Array(journal.meals.sorted { $0.at < $1.at }.enumerated())
+        try insert(db, "INSERT INTO meals VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", meals) { i, m in
+            let t = clock.parts(m.at)
+            return [int(i + 1), .text(t.at), .text(t.day), int(t.hour), int(t.weekday), .text(t.week), .text(t.month), .text(m.text)]
+                + ["kcal", "proteinG", "carbG", "fatG", "fibreG", "caffeineMg", "alcoholG"].map { real(m.total($0)) }
+        }
+        let items = meals.flatMap { i, m in m.items.map { (i + 1, clock.parts(m.at).day, $0) } }
+        try insert(db, "INSERT INTO meal_items VALUES (?,?,?,?,?,?,?)", items) { meal, day, item in
+            [int(meal), .text(day), .text(item.name), .real(item.amount), .text(item.unit), real(item.figures["kcal"]),
+             real(item.figures["proteinG"])]
+        }
+        let sessions = Array(journal.sessions.sorted { $0.at < $1.at }.enumerated())
+        try insert(db, "INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?)", sessions) { i, s in
+            let t = clock.parts(s.at)
+            return [int(i + 1), .text(t.day), int(t.weekday), .text(t.week), .text(t.month), .text(s.title),
+                    s.kind.map(QueryCell.text) ?? .null, .text(s.outcome), int(s.minutes), int(s.effort)]
+        }
+        let sets = sessions.flatMap { i, s in s.sets.map { (i + 1, clock.parts(s.at).day, $0) } }
+        try insert(db, "INSERT INTO sets VALUES (?,?,?,?,?,?)", sets) { session, day, s in
+            [int(session), .text(day), .text(s.exercise), int(s.reps), real(s.kg), int(s.seconds)]
+        }
+        try insert(db, "INSERT INTO weights VALUES (?,?,?,?,?,?)", journal.weights) { w in
+            let t = clock.parts(w.at)
+            return [.text(t.at), .text(t.day), .text(t.week), .text(t.month), .real(w.kg), real(w.waistCm)]
+        }
+        let starts = [entries.first?.at, journal.moods.map(\.at).min(), meals.first?.element.at, sessions.first?.element.at, journal.weights.map(\.at).min()]
+        let first = starts.compactMap { $0 }.min() ?? journal.now
         try insert(db, "INSERT OR IGNORE INTO days VALUES (?,?,?,?,?)", clock.days(from: first, to: journal.now)) { t in
             [.text(t.day), .int(Int64(t.weekday)), .text(t.week), .text(t.month), .int(Int64(t.year))]
         }

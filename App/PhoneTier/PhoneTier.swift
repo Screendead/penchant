@@ -305,6 +305,10 @@ import Store
                     .receipt(
                         words: applied ? item.line : (receipt?.words ?? "That wasn't saved. Try it again."),
                         undo: applied ? receipt?.undo?.id : nil, refused: !applied)))
+            // Where a meal leaves the day, under its receipt.
+            if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
+                blocks.append(CoachBlock(.meal(id: id)))
+            }
             if applied, let word = item.learn, case .entry(let input) = item.kind,
                 let learned = await learn(word, for: input.habitId, via: via, journal: journal)
             {

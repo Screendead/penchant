@@ -88,7 +88,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Penchant listens only while the microphone is on, to turn what you say into text on this iPhone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: What you say is turned into text on this iPhone and never sent anywhere.
-        INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label from the photo on this iPhone. The photo is not kept or sent.
+        INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label on this iPhone. A photo is sent only when you give it to your coach.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Penchant reads when you are busy, never what an event is, and adds the meal blocks you choose.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Penchant asks for Face ID to open while App lock is on.
         TARGETED_DEVICE_FAMILY: "1"

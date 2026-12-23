@@ -81,6 +81,8 @@ import Store
             return ("Delete \([title, DayKey(parsing: log.plannedFor).map(journal.dayWords)].compactMap { $0 }.joined(separator: ", "))?", "Delete")
         case TrainingSetStartWeek.id.rawValue:
             return ("Start afresh at programme week \(i["week"]?.number.map(journal.number) ?? "1")?", "Start afresh")
+        case PlanSetWeek.id.rawValue: return (summary, "Use this week")
+        case PlanSetBlock.id.rawValue: return (summary, "Use this block")
         case CoachSetRunsPlan.id.rawValue:
             return i["on"] == .bool(true) ? ("Let the coach run your plan?", "Let it") : ("Stop the coach running your plan?", "Stop it")
         default: break

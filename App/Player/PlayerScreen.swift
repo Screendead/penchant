@@ -177,6 +177,7 @@ private struct StepPage: View {
             BreachPanel(run: run, held: held, now: now)
         } else if let step = run.current {
             VStack(spacing: Space.xs) {
+                if let words = host.coachSays { Text(words).type(TypeScale.bodyL).multilineTextAlignment(.center) }
                 switch step.kind {
                 case .rest: rest(step)
                 case .set: set(step)
@@ -330,7 +331,8 @@ private struct BreachPanel: View {
         VStack(spacing: Space.s) {
             Text(title).type(TypeScale.displayL).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             Text(value).type(TrainType.numeralL).monospacedDigit()
-            if held.askUntil != nil { Text("Asking your coach").type(TypeScale.bodyL, .muted) }
+            if held.askUntil != nil, held.restUntil == nil { Text("Asking your coach").type(TypeScale.bodyL, .muted) }
+            if let words = host.coachSays { Text(words).type(TypeScale.bodyL).multilineTextAlignment(.center) }
             PrimaryButton("Carry on") { host.apply(.answer(.carryOn)) }
             HStack(spacing: Space.s) {
                 if held.restUntil == nil { SecondaryPill("Rest a minute", says: "Rest a minute") { host.apply(.answer(.rest)) } }

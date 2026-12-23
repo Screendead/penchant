@@ -130,8 +130,9 @@ import Store
         let word = input["word"]?.string
         if let word, vocabulary.word(word)?.family != family { return nil }
         guard let when = when(input, days: days, journal: journal) else { return nil }
-        let mood = MoodNew.Input(family: family, word: word, at: when.at)
-        return (.mood(mood), PhoneTier.moodLine(mood))
+        let strength = input["strength"]?.number.flatMap { (1...5).contains($0) ? Int64($0) : nil }
+        let mood = MoodNew.Input(family: family, word: word, strength: strength, at: when.at)
+        return (.mood(mood), PhoneTier.moodLine(mood) + (strength.map { " · \($0) of 5" } ?? ""))
     }
 
     /// `{value, unit: "kg" | "lb", date?, time?}`, inside the 20 to 400 kg every reader accepts.

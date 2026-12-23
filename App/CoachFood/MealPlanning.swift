@@ -20,6 +20,8 @@ import SwiftUI
     /// The days the person asked for, from the latest `mealDays` block or the Week page; nil when no plan is under way.
     static var days: [DayKey]?
 
+    static func isDay(_ id: String) -> Bool { if case .day? = waiting[id] { true } else { false } }
+
     static func hold(_ held: Held) -> String {
         let id = UUID().uuidString
         waiting[id] = held
@@ -66,6 +68,53 @@ extension ConversationModel {
         let id = append(.person, [CoachBlock(.text(words))])
         await askClaude(id, ability: .talk, trigger: .planDay)
     }
+
+    /// Saves a proposed day and asks for the next one wanted. Nil when it was kept, else why not.
+    func keepPlanDay(_ id: String) async -> String? {
+        guard case .day(let day, let inputs)? = MealPlanning.waiting[id] else { return "This plan isn't waiting any more." }
+        for input in inputs {
+            let box = PlanRefusalBox()
+            let check = journal.planCheckInput()
+            let receipt = await journal.runPlan(MealPlanEditMeal.self, input) { [journal] ctx in
+                journal.foodContext(&ctx)
+                ctx.mealPlanCheck = { plan, _, byHand, extras in
+                    var i = check
+                    i.byHand = byHand
+                    i.extras = extras
+                    let r = PlanCheck.refusal(plan, i)
+                    box.set(r)
+                    return r?.code
+                }
+            }
+            guard receipt?.outcome == .applied else {
+                return box.value.flatMap { PlanCheck.words($0, childName: { id in journal.children.first { $0.id == id }?.value.name }) }
+                    ?? receipt?.words ?? TalkReply.notSaved
+            }
+        }
+        settlePlanDay(id, "\(inputs.map(\.dish.name).joined(separator: ", "))\n\(journal.longDayWords(day))")
+        if let next = MealPlanning.next(after: day, journal: journal) {
+            Task { await planDay(MealPlanning.ask(next, slots: inputs.map(\.slot), another: false, journal: journal)) }
+        } else {
+            MealPlanning.days = nil
+        }
+        return nil
+    }
+
+    func anotherPlanDay(_ id: String) {
+        guard case .day(let day, let inputs)? = MealPlanning.waiting[id] else { return }
+        settlePlanDay(id, "Not \(inputs.map(\.dish.name).joined(separator: ", "))")
+        Task { await planDay(MealPlanning.ask(day, slots: inputs.map(\.slot), another: true, journal: journal)) }
+    }
+
+    /// The day's card gives way to what was decided.
+    private func settlePlanDay(_ id: String, _ words: String) {
+        MealPlanning.waiting[id] = nil
+        for block in messages.flatMap(\.blocks) {
+            if case .link(_, .flow(.planDay(id)), _) = block.kind {
+                replace(block.id, with: .receipt(words: words, undo: nil, refused: false))
+            }
+        }
+    }
 }
 
 /// One planned day the coach proposed, a page: the dish, its chips and figures, `Keep` or "Another idea". Keep saves
@@ -85,8 +134,11 @@ struct PlanDayFlow: View {
             if let first = inputs.first {
                 FlowPage(
                     first.dish.name, eyebrow: journal.longDayWords(day), leave: close,
-                    primary: FlowAction("Keep", enabled: !busy) { keep(day, inputs) },
-                    secondary: FlowAction("Another idea", enabled: !busy) { another(day, inputs) }
+                    primary: FlowAction("Keep", enabled: !busy) { keep() },
+                    secondary: FlowAction("Another idea", enabled: !busy) {
+                        navigator.endFlow()
+                        conversation.anotherPlanDay(id)
+                    }
                 ) {
                     PlanDayDishes(inputs: inputs, refused: refused)
                 }
@@ -111,47 +163,13 @@ struct PlanDayFlow: View {
         }
     }
 
-    private func keep(_ day: DayKey, _ inputs: [MealPlanEditMeal.Input]) {
+    private func keep() {
         busy = true
-        refused = nil
         Task {
-            defer { busy = false }
-            for input in inputs {
-                let box = PlanRefusalBox()
-                let check = journal.planCheckInput()
-                let receipt = await journal.runPlan(MealPlanEditMeal.self, input) { ctx in
-                    journal.foodContext(&ctx)
-                    ctx.mealPlanCheck = { plan, _, byHand, extras in
-                        var i = check
-                        i.byHand = byHand
-                        i.extras = extras
-                        let r = PlanCheck.refusal(plan, i)
-                        box.set(r)
-                        return r?.code
-                    }
-                }
-                guard receipt?.outcome == .applied else {
-                    refused =
-                        box.value.flatMap { PlanCheck.words($0, childName: { id in journal.children.first { $0.id == id }?.value.name }) }
-                        ?? receipt?.words ?? "That wasn't saved. Try it again."
-                    return
-                }
-            }
-            MealPlanning.waiting[id] = nil
-            navigator.endFlow()
-            if let next = MealPlanning.next(after: day, journal: journal) {
-                await conversation.planDay(
-                    MealPlanning.ask(next, slots: inputs.map(\.slot), another: false, journal: journal))
-            } else {
-                MealPlanning.days = nil
-            }
+            refused = await conversation.keepPlanDay(id)
+            busy = false
+            if refused == nil { navigator.endFlow() }
         }
-    }
-
-    private func another(_ day: DayKey, _ inputs: [MealPlanEditMeal.Input]) {
-        MealPlanning.waiting[id] = nil
-        navigator.endFlow()
-        Task { await conversation.planDay(MealPlanning.ask(day, slots: inputs.map(\.slot), another: true, journal: journal)) }
     }
 
     private func saveChild(_ input: ChildDraft.Input) {

@@ -10,6 +10,7 @@ struct ConversationScreen: View {
     @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
     @State private var pulled: CGFloat = 0
+    @State private var photo: CoachPhoto?
 
     /// How far the head is pulled down before letting go closes the conversation.
     static let pull: CGFloat = 96
@@ -21,11 +22,18 @@ struct ConversationScreen: View {
             thread
             UndoSlot(gap: Space.xs)
             AllowanceLine()
-            InputBar(text: $conversation.draft, opens: entry) { words, spoken in
-                Task { await conversation.send(words, spoken: spoken) }
+            VStack(spacing: 0) {
+                if let photo {
+                    AttachedPhoto(photo: photo) { self.photo = nil } send: { send(conversation.draft, spoken: false) }
+                }
+                HStack(alignment: .bottom, spacing: Space.xs) {
+                    AttachButton(photo: $photo)
+                    InputBar(text: $conversation.draft, opens: entry) { words, spoken in send(words, spoken: spoken) }
+                }
+                .padding(.horizontal, Space.gutter)
+                .padding(.vertical, Space.s)
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.vertical, Space.s)
+            .changes(on: photo)
             .overlay(alignment: .top) { LineRule() }
         }
         .ground()
@@ -36,6 +44,12 @@ struct ConversationScreen: View {
         .onAppear { seen() }
         .onChange(of: scenePhase) { seen() }
         .onChange(of: conversation.unseenReply) { seen() }
+    }
+
+    private func send(_ words: String, spoken: Bool) {
+        let with = photo
+        photo = nil
+        Task { await conversation.send(words, spoken: spoken, photo: with) }
     }
 
     private func seen() {
@@ -123,9 +137,10 @@ private struct MessageView: View {
         switch message.from {
         case .person:
             VStack(alignment: .trailing, spacing: Space.xs) {
+                if let photo = message.photo { PhotoThumb(photo: photo, side: 160) }
                 HStack {
                     Spacer(minLength: Space.xxxl)
-                    TranscriptLine(words, role: .person)
+                    if !words.isEmpty { TranscriptLine(words, role: .person) }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")

@@ -29,6 +29,7 @@ import Store
         var settings: [ProposedAction] = []
         var meals: [ReviewItem] = []
         var plan: [MealPlanEditMeal.Input] = []
+        var weeks: [DayKey] = []
         for named in reply.actions {
             guard let action = aliases.realIDs(named) else {
                 out.append(refused(unknownName(named.tool)))
@@ -46,9 +47,13 @@ import Store
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }
             // A breach decision belongs to the session under way, never to the conversation.
             case "session.decide": out.append(refused(notMade))
-            default: out += await run(action, journal: journal)
+            default:
+                let landed = await run(action, journal: journal)
+                if landed.contains(where: { if case .receipt(_, _, false) = $0.kind { true } else { false } }) { weeks += touched(action) }
+                out += landed
             }
         }
+        for week in Set(weeks).sorted() { out.append(CoachBlock(.planPreview(weekStart: week))) }
         if !settings.isEmpty { out += GeneralCoach.actions(settings, settings: context.settings) }
         if !meals.isEmpty { out.append(CoachBlock(.review(heard: heard, items: meals))) }
         // The server holds a turn to one day; the phone takes the first day it names.
@@ -137,14 +142,29 @@ import Store
         }
     }
 
+    /// The week a `plan.setWeek` writes, for its card; nil for any other action.
+    static func week(_ action: ProposedAction) -> (start: DayKey, sessions: [(day: DayKey, spec: SessionSpec)])? {
+        guard action.tool == PlanSetWeek.id.rawValue, let input = FoodCoach.decode(PlanSetWeek.Input.self, action.input),
+            let start = DayKey(parsing: input.weekStart)
+        else { return nil }
+        return (start, input.sessions.compactMap { p in
+            guard let day = DayKey(parsing: p.day), let spec = SessionSpec.read(p.session.value) else { return nil }
+            return (day, spec)
+        })
+    }
+
+    /// The Mondays of the weeks a session change that landed touched, for one card of each under the receipts.
+    private static func touched(_ action: ProposedAction) -> [DayKey] {
+        guard action.tool.hasPrefix("session."), !["session.logWithoutPlayer", "session.fixSet", "session.deleteLog", "session.feedback"].contains(action.tool)
+        else { return [] }
+        let days = [action.input["session"]?.string.map { String($0.prefix(10)) }, action.input["to"]?.string, action.input["day"]?.string]
+        return days.compactMap { $0.flatMap(DayKey.init(parsing:))?.monday }
+    }
+
     // MARK: Waiting for a tap
 
     static func waiting(_ action: ProposedAction, summary: String, journal: JournalModel) async -> CoachBlock {
         switch action.tool {
-        // A week and a block are laid out on a page of their own.
-        case PlanSetWeek.id.rawValue, PlanSetBlock.id.rawValue:
-            return CoachBlock(
-                .link(label: PlanProposals.label(action.tool), target: .flow(.planProposal(id: PlanProposals.hold(action))), button: true))
         case ChildDraft.id.rawValue:
             guard let input = FoodCoach.decode(ChildDraft.Input.self, action.input) else { return refused(notMade) }
             return CoachBlock(

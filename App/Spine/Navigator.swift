@@ -180,8 +180,6 @@ enum FlowRoute: Hashable, Identifiable {
     case plannedSession(ref: String)
     /// A walk, a run or a stretch on a day.
     case addSession
-    /// A week or block the coach proposed, with Use it.
-    case planProposal(id: String)
     /// A day of the meal plan, or a child's details, the coach proposed, with Keep.
     case planDay(id: String)
     /// The one-page report: its habits and period, the preview, Share. `habitID` presets it from where it was opened.

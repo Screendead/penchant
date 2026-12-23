@@ -418,6 +418,9 @@ enum TrackArea: String, CaseIterable, Sendable {
         KeptSends.attach(conversation)
         HabitNames.attach(model, coach)
         TypedDinnerFiller.attach(model, coach)
+        let context = PhoneTierContext(journal: model, settings: settings, navigator: navigator)
+        PlanTurn.attach(conversation, coach, context: context)
+        sessionHost.coach = SessionCoach(context: context, coach: coach)
         return conversation
     }
 
