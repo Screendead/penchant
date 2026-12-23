@@ -119,6 +119,21 @@ test('an id is taken only when the phone sent it, a look-up\'s included', async 
   assert.deepEqual(answers(second, 0).map((c) => c.tool_use_id), ['b', 'l']);
 });
 
+test('a shop is corrected and a child taken off a meal only by the ids sent; a morning check only while one is open', async () => {
+  const parts = {
+    kitchen: { items: [], plans: [{ planID: 'p-1', weekStart: '2026-12-14', meals: [{ day: '2026-12-20', slot: 'dinner', name: 'Curry', mealID: 'm-1', children: ['c1'] }] }], shops: [{ id: 's-1', at: '2026-12-18T18:00', total: 40, currency: 'GBP' }] },
+    household: { members: [], children: [{ id: 'c1', ageMonths: 40, eats: true, allergies: [] }] }, trainingNow: { setUp: true, equipment: [] },
+  };
+  const food = await run([uses(['a', 'shop_log', { total: 12.5 }], ['b', 'shop_log', { id: 's-9', total: 45 }], ['c', 'child_off_meals', { childId: 'c1', planId: 'p-1', meals: ['m-1'] }], ['d', 'child_off_meals', { childId: 'c1', planId: 'p-1', meals: ['m-2'] }]), text('Done.')], data({ domain: 'food', parts }));
+  assert.deepEqual(answers(food).filter((x) => /^refused: gone/.test(x.content)).map((x) => x.tool_use_id), ['b', 'd']);
+  assert.deepEqual(food.reply.actions.map((x) => x.tool), ['spend.log', 'child.offMeals']);
+  const check = { logID: 'l-1', felt: 'fine' };
+  const shut = await run([uses(['a', 'morning_check', check]), text('No.')], data({ domain: 'train', parts: { ...parts, logs: [{ id: 'l-1' }] } }));
+  assert.match(answers(shut)[0].content, /^refused: no_check/);
+  const open = await run([uses(['a', 'morning_check', check])], data({ domain: 'train', parts: { ...parts, trainingNow: { ...parts.trainingNow, morningCheck: { logID: 'l-1', title: 'Strength A' } } } }));
+  assert.deepEqual(open.reply.actions.map((x) => x.tool), ['session.morningCheck']);
+});
+
 test('a time on their clock is sent with its zone', async () => {
   assert.equal(zoned('2026-07-01T08:30', 'Europe/London'), '2026-07-01T08:30:00+01:00');
   assert.equal(zoned('2026-12-01T08:30', 'America/New_York'), '2026-12-01T08:30:00-05:00');
