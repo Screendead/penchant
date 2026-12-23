@@ -563,8 +563,11 @@ exports.readEntries = onCall({ ...CALLABLE, timeoutSeconds: 50 }, async (request
 // The Swift app's coach: one streaming turn, routed then answered, gated by
 // consent and the daily allowance (coach_turn/). The frozen app never calls it.
 // Logs only codes, counts and booleans (coach_turn/log.js).
+// Firebase's iOS library takes the callable's heartbeat, a line without data, for a corrupt answer and drops the turn,
+// so both streams keep themselves alive (coach_turn/turn.js, QUIET_MS).
+const STREAMED = { ...CALLABLE, heartbeatSeconds: null };
 const COACH_TURN_SDK_TIMEOUT_MS = 240000;
-exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 270, memory: '512MiB' }, async (request, response) => {
+exports.coachTurn = onCall({ ...STREAMED, timeoutSeconds: 270, memory: '512MiB' }, async (request, response) => {
   const client = anthropicClient(COACH_TURN_SDK_TIMEOUT_MS);
   return coachTurn.coachTurn(request, response, {
     db: getFirestore(),
@@ -578,7 +581,7 @@ exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 270, memory: '512MiB' 
 // The Swift app's long abilities, the deeper look, the letter and the week's read: coachTurn's gates, allowance and
 // log (coach_turn/long.js). The turn ends itself at 330 s, inside the SDK's 340 s and the callable's 360 s.
 const COACH_LONG_SDK_TIMEOUT_MS = 340000;
-exports.coachLong = onCall({ ...CALLABLE, timeoutSeconds: 360, memory: '1GiB' }, async (request, response) => {
+exports.coachLong = onCall({ ...STREAMED, timeoutSeconds: 360, memory: '1GiB' }, async (request, response) => {
   const client = anthropicClient(COACH_LONG_SDK_TIMEOUT_MS);
   return coachLong.coachLong(request, response, {
     db: getFirestore(),

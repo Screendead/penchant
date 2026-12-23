@@ -796,6 +796,10 @@ async function readConsent(db, uid) {
   return c.areas.filter((a) => AREAS.includes(a));
 }
 
+// A stream quiet for this long says its last status again: a plan or a letter is a minute in the writing, and a phone's
+// network lets go of a silent connection.
+const QUIET_MS = 15000;
+
 // The gates, the charge, the done event and its log line, shared by coachTurn and coachLong. kind: {validate(raw)
 // -> req or null, setup(ctx, req, ticked), areas(ctx, ability) -> extra consent areas, limitMs(ctx, ability),
 // answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {db, client (null if not configured), now(),
@@ -808,7 +812,14 @@ async function invoke(request, response, deps, kind) {
     modelCalls: 0, phoneTools: 0, serverTools: 0, refused: 0, dropped: 0, tokensIn: 0, tokensOut: 0, cacheRead: 0, cacheWrite: 0,
     routed: false, charged: false, shortened: false, trimmed: false, streamed: false,
   };
-  const chunks = response && request.acceptsStreaming ? (c) => response.sendChunk(c) : null;
+  let quiet = null;
+  let status = null;
+  const chunks = response && request.acceptsStreaming ? (c) => {
+    if (c.type === 'status') status = c;
+    clearTimeout(quiet);
+    if (status) quiet = setTimeout(() => chunks(status), deps.quietMs ?? QUIET_MS);
+    return response.sendChunk(c);
+  } : null;
   const ctx = {
     client: deps.client,
     signal: response?.signal,
@@ -906,6 +917,7 @@ async function invoke(request, response, deps, kind) {
     if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'AbortError') return done('timeout', { ability });
     return done('apiError', { ability });
   } finally {
+    clearTimeout(quiet);
     if (timer) clearTimeout(timer);
   }
 }
