@@ -150,7 +150,7 @@ extension View {
 /// The rim and the 24 hour ticks, in dial units scaled by `scale`. The prototype's face (`dial()` in
 /// docs/rebuild/plan/prototype/index.html, a 200 viewBox) is drawn here at 124/92 so its rim sits on `DialGeometry.rim`
 /// and its first bead radius on `beadTrack`.
-private struct Face: View {
+struct Face: View {
     nonisolated static let majorInner: CGFloat = 70
     nonisolated static let minorInner: CGFloat = 81
     nonisolated static let tickOuter: CGFloat = 116
@@ -245,7 +245,7 @@ private struct RimMarks: View {
     }
 }
 
-private struct Hand: Shape {
+struct Hand: Shape {
     var minute: Double
     let scale: CGFloat
 

@@ -44,7 +44,7 @@ enum RenderCatalog {
             + UrgeRenders.cases + CheckInRenders.cases + ByHandRenders.cases + LabelRenders.cases + SettingsRenders.cases
         let m4 =
             WidgetRenders.cases + IntentRenders.cases + WatchRenders.cases + AnswerRenders.cases + HealthRenders.cases
-            + TerminalRenders.cases + NeonRenders.cases + BackupRenders.cases
+            + TerminalRenders.cases + NeonRenders.cases + ControlRenders.cases + BackupRenders.cases
         let m3 =
             ClaudeRenders.cases + ConsentRenders.cases + AllowanceRenders.cases + WorkingRenders.cases + GeneralRenders.cases
             + WordsRenders.cases + QuestionsRenders.cases + NoteTagsRenders.cases + ChartRenders.cases
