@@ -171,19 +171,21 @@ import Wire
         }
     }
 
-    /// The session is over, its log saved or not wanted: its file goes, and everything that showed it.
-    func closed(_ journal: JournalModel) async {
+    /// The session is over, its log saved or not wanted: its file goes at once, and then everything that showed it.
+    func closed(_ journal: JournalModel?) -> Task<Void, Never> {
         ticker?.cancel()
         ticker = nil
         tape = nil
         sentCue = nil
         activityShown = nil
         seenAt = nil
-        journal.deviceFile(.sessionRun)?.delete()
+        journal?.deviceFile(.sessionRun)?.delete()
         let alerts = alerts
         self.alerts = nil
-        await alerts?.stop()
-        await Self.endActivities()
+        return Task {
+            await alerts?.stop()
+            await Self.endActivities()
+        }
     }
 
     // MARK: Inside

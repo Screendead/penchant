@@ -99,7 +99,7 @@ enum SessionClose: Equatable, Sendable {
         self.watch = watch
         self.watchPresent = watchPresent
         runtime.notifier = notifier
-        if run != nil, owner != journal.uid { leave(journal) }
+        if run != nil, owner != journal.uid { leave() }
         if run == nil, let resumed = runtime.resume(journal) {
             resume(resumed.run, recordedBy: resumed.by, journal)
         } else if run == nil {
@@ -244,7 +244,7 @@ enum SessionClose: Equatable, Sendable {
 
     /// The time the run has reached; nil with no run.
     @discardableResult private func pass(to at: Date) -> Date? {
-        guard var current = run, let journal else { return nil }
+        guard saving == nil, var current = run, let journal else { return nil }
         let before = current
         let now = max(at, lastAt)
         current.pass(at: now)
@@ -301,13 +301,13 @@ enum SessionClose: Equatable, Sendable {
             await closing?.value
             await workouts.end(save: saves)
         }
-        await runtime.closed(journal)
+        await runtime.closed(journal).value
         clear()
         closed = log.map(SessionClose.saved) ?? .dropped
     }
 
     /// Another account has opened: the last one's session goes with it, its workout kept in Health.
-    private func leave(_ journal: JournalModel) {
+    private func leave() {
         let word = onWatch ? run.map { endWord(id: $0.wireID, run: wrist ?? $0.id, save: true) } : nil
         asking?.cancel()
         recording?.cancel()
@@ -316,7 +316,8 @@ enum SessionClose: Equatable, Sendable {
             await closing?.value
             await workouts.end(save: true)
         }
-        Task { await runtime.closed(journal) }
+        // Its file went with the account's others at sign-out.
+        _ = runtime.closed(nil)
         clear()
     }
 
@@ -506,7 +507,8 @@ enum SessionClose: Equatable, Sendable {
     /// The Watch has one workout, so while a session runs here a live one is this session's, whatever it was started
     /// as; it is told whose it is until it says so itself.
     private func take(_ message: LiveMessage, _ name: String?, for run: SessionRun, _ journal: JournalModel) {
-        wrist = name
+        // A word sent before it took the run's id may still arrive after one with it.
+        if wrist != run.id { wrist = name ?? wrist }
         watchRecords()
         guard message.kindRead == .state, message.run == nil ? message.id != run.wireID : message.run != run.id else { return }
         let begin = runtime.beginning(run, journal)

@@ -136,12 +136,13 @@ private final class HandClock: @unchecked Sendable {
         try await until("a set waits") { host.run?.phase == .waiting }
     }
 
-    private func openJournal() async -> JournalModel {
+    private func openJournal(files: URL? = nil) async -> JournalModel {
         var source: PreviewSource?
         _ = await PreviewJournal.model(.switchBuild) {
             source = $0
             return $0
         }
+        source!.deviceFiles = files
         let clock = clock
         let journal = JournalModel(
             source: source!, clock: { clock.now }, timeZone: PreviewJournal.timeZone, locale: PreviewJournal.locale)
@@ -579,5 +580,41 @@ private final class HandClock: @unchecked Sendable {
         try await settle()
         XCTAssertEqual(host.run?.current?.kind, .rest)
         await host.end(save: false)
+    }
+
+    /// iOS killed the app mid-session: the next launch, woken by the Watch's word of the end, writes the log.
+    func testASessionOutlivesThePhoneAppAndEndsOnTheWrist() async throws {
+        let files = FileManager.default.temporaryDirectory.appending(path: suite)
+        defer { try? FileManager.default.removeItem(at: files) }
+        let wrist = WristStandIn()
+        let first = await openJournal(files: files)
+        let host = SessionHost(defaults: defaults)
+        attach(host, first, wrist)
+        try host.start(plan(), ref: nil, from: .phone)
+        try await until("the Watch records") { host.recorder == .watch }
+        try await oneSet(host)
+        let run = try XCTUnwrap(host.run?.id)
+
+        let again = WristStandIn()
+        let next = await openJournal(files: files)
+        let before = next.sessionLogs.count
+        let relaunched = SessionHost(defaults: defaults)
+        attach(relaunched, next, again)
+        XCTAssertEqual(relaunched.run?.sets.count, 1)
+        XCTAssertEqual(relaunched.recorder, .watch)
+        clock.pass(900)
+        again.say(.ended, at: clock.now) {
+            $0.st = "ended"
+            $0.by = "phone"
+            $0.run = run
+            $0.secs = 900
+            $0.avg = 125
+            $0.peak = 150
+        }
+        try await until("the log is written") { next.sessionLogs.count == before + 1 && relaunched.run == nil }
+        try await until("with the Watch's heart for all of it") { next.sessionLogs.first { $0.id == run }?.heart?.minutes == 15 }
+        XCTAssertEqual(phone.started, 0)
+        XCTAssertNil(next.deviceFile(.sessionRun)?.read())
+        withExtendedLifetime(first) {}
     }
 }
