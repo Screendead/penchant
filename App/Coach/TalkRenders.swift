@@ -87,10 +87,10 @@ enum TalkRenders {
                     text: "Three days it is: Monday, Wednesday and Saturday, with the long walk on Saturday.",
                     blocks: [block("planPreview", ["weekStart": .string(journal.today.monday.text)])])
             },
-            talk("coach-train-move", "move my next session to tomorrow", seed: .switchBuild) { journal in
+            talk("coach-train-move", "move my next session on by a day", seed: .switchBuild) { journal in
                 let next = journal.scheduled().first?.ref ?? ""
-                return Reply(
-                    text: "", actions: [action("session.move", ["session": .string(next), "to": .string(journal.today.adding(days: 1).text)])])
+                let to = DayKey(parsing: String(next.prefix(10)))?.adding(days: 1).text ?? ""
+                return Reply(text: "", actions: [action("session.move", ["session": .string(next), "to": .string(to)])])
             },
             talk("coach-train-progress", "how am I doing?", seed: .switchBuild) { _ in
                 Reply(text: "Four weeks without a miss.", blocks: [block("progress", [:])])

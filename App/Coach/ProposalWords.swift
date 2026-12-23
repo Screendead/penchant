@@ -58,10 +58,14 @@ import Store
             }
             let items = FoodCoach.decode(MealFix.Input.self, i)?.items
             var to: [String?] = [i["text"]?.string]
-            if i["day"] != nil || i["time"] != nil { to.append(day(i["day"]?.string ?? meal.day, i["time"]?.string ?? meal.time, journal)) }
-            to += (items ?? []).map { "\($0.name) \(journal.number($0.amount)) \(unit($0.unit, $0.amount))" }
+            if let moved = i["day"]?.string, moved != meal.day {
+                to.append(day(moved, i["time"]?.string ?? meal.time, journal))
+            } else {
+                to.append(i["time"]?.string)
+            }
+            to += (items ?? []).map { "\($0.name), \(journal.number($0.amount)) \(unit($0.unit, $0.amount))" }
             to.append(items.map { figures($0.map { named($0.nutrients ?? [:]) }, journal) } ?? nil)
-            return ("Change \(what)?" + detail(to, lead: "To "), "Change")
+            return ("Change \(what)?" + detail(to, lead: "To ", between: "\n"), "Change")
         case FoodSave.id.rawValue:
             return ("Save \([i["brand"]?.string, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
         case FoodEdit.id.rawValue: return ("Change \(id("food"))?" + detail([i["name"]?.string] + food(i, journal), lead: "To "), "Change")
@@ -86,17 +90,21 @@ import Store
 
     // MARK: Words
 
-    private static func detail(_ parts: [String?], lead: String = "") -> String {
+    private static func detail(_ parts: [String?], lead: String = "", between: String = " · ") -> String {
         let said = parts.compactMap { $0 }.filter { !$0.isEmpty }
-        return said.isEmpty ? "" : "\n" + lead + said.joined(separator: " · ")
+        return said.isEmpty ? "" : "\n" + lead + said.joined(separator: between)
     }
 
     private static func when(_ date: Date, _ journal: JournalModel) -> String {
-        "\(journal.dayWords(journal.days.day(containing: date))) \(journal.timeWords(date))"
+        "\(near(journal.days.day(containing: date), journal)) \(journal.timeWords(date))"
     }
 
     private static func day(_ day: String, _ time: String?, _ journal: JournalModel) -> String {
-        [DayKey(parsing: day).map(journal.dayWords) ?? day, time].compactMap { $0 }.joined(separator: " ")
+        [DayKey(parsing: day).map { near($0, journal) } ?? day, time].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private static func near(_ day: DayKey, _ journal: JournalModel) -> String {
+        day == journal.today ? "today" : day == journal.today.adding(days: -1) ? "yesterday" : journal.dayWords(day)
     }
 
     private static func entry(_ id: String, _ journal: JournalModel) async -> Entry? {
@@ -120,7 +128,7 @@ import Store
             return given.isEmpty ? nil : given.reduce(0, +)
         }
         let words = [
-            sum(.kcal).map { "\(journal.number($0.rounded())) kcal" }, sum(.proteinG).map { "\(journal.number(($0 * 10).rounded() / 10)) g protein" },
+            sum(.kcal).map { "\(journal.number($0.rounded()))\u{00A0}kcal" }, sum(.proteinG).map { "\(journal.number(($0 * 10).rounded() / 10)) g\u{00A0}protein" },
         ].compactMap { $0 }
         return words.isEmpty ? nil : words.joined(separator: ", ")
     }

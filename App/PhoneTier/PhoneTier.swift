@@ -72,7 +72,7 @@ import Store
         let name = habit.name.lowercased()
         return [
             "Had \(journal.amountWords(1, of: habit)) of \(name)", "What's next today?",
-            asksClaude ? "Am I having more \(name) than last month?" : "How many \(name) today?",
+            asksClaude ? "Am I having more \(name) than last month?" : "How much \(name) today?",
         ]
     }
 

@@ -57,7 +57,7 @@ import XCTest
             "nutrients": .object(["kcal": .number(420), "proteinG": .number(16)]),
         ])
         try await tap(
-            action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]), "420 kcal, 16 g protein", conversation, context)
+            action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]), "420\u{00A0}kcal, 16 g\u{00A0}protein", conversation, context)
         await until { journal.meals.first { $0.id == "seed-meal" }?.meal.items.count == 1 }
         XCTAssertEqual(journal.meals.first { $0.id == "seed-meal" }?.meal.items.first?.amount, 2)
 
@@ -65,7 +65,7 @@ import XCTest
             "unit": .string("g"), "basis": .number(100), "nutrients": .object(["kcal": .number(450), "proteinG": .number(10)]),
         ])
         try await tap(
-            action("food.save", ["name": .string("Granola"), "figures": figures]), "Save Granola?\n450 kcal, 10 g protein per 100 g",
+            action("food.save", ["name": .string("Granola"), "figures": figures]), "Save Granola?\n450\u{00A0}kcal, 10 g\u{00A0}protein per 100 g",
             conversation, context)
         await until { journal.coachState.foods.contains { $0.name == "Granola" } }
         XCTAssertTrue(journal.coachState.foods.contains { $0.name == "Granola" })
