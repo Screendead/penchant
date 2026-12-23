@@ -196,17 +196,20 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     model passes); making the model pass its gate (research).
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
-   every issue you've identified." The sweep's nine branches are joined. Work goes in the order he uses the app, each
-   area ending in a build he can try: habits, Today, the label reader and syncing; the player and training with the
-   Watch; food; the coach; then themes, History, Patterns and the data edge cases.
-   - **Built, but not working** (found 2026-12-23; "built" in items 0e to 0l means merged, not used end to end).
-     Training with the Watch: nothing calls the link's `push(TrainToday)` or reads its `messages()`, and the built
-     Watch app lacks the `workout-processing` background mode. The training coach: the app never sends the
-     `route.training` capability `coachTurn` needs, and `PlanTurn` and `BreachTurn` have no callers, so "Let the coach
-     run my plan" does nothing. The player shows no target reps and logs 8 by default. Session reminders are never
-     scheduled. Screen Time has no row that opens it. Opened from Log, the label reader drops a food's figures.
+   every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
+   - **In, and used on the Simulator** (signed in, 10,468 entries, an iPhone 13 Pro Max's size): Today with every habit
+     and the next thing to do on its card; one-tap logging; the label reader (tilted photos, raised decimal points,
+     per 100 g beside per pack); the three themes dressed; dragged amounts and times; keys, sync and outbox faults; the
+     hidden statistics model deleted; places kept alive; the player, and a whole session run from the phone alone.
+   - **Joined, never met the hardware**: training with the Watch (`SessionHost` with a stand-in Watch only), the
+     camera reading by itself, sounds, reminders, the Lock Screen player. No watchOS Simulator runtime is installed.
+   - **In flight**: the coach (its server half is `coachTurn` on `master`; its phone half on `rework-coach`); Food,
+     Goals, the plan, History, Patterns and Look back drawn instead of listed (`rework-places`).
    - **Built means used**: end to end on a journal of about 10,000 entries, with the real coach where it answers, and
-     on the Watch before a Watch claim. Say what has not been seen working.
+     on the Watch before a Watch claim. Say what has not been seen working. Pictures and tests all passed while the
+     app killed itself on a big journal.
+   - **Timing a tap**: launch a Debug build with `PENCHANT_LATENCY_PROBE=1` (and `PENCHANT_LATENCY_PROFILE=1` for where
+     the time went) and read the log's `com.screendead.penchant.latency` (`App/Spine/LatencyHarness.swift`).
    - Jack's phone keeps the Flutter app until he says to install; the Swift app has the same bundle id and replaces it.
 
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter

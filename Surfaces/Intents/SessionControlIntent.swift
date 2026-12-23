@@ -1,13 +1,6 @@
 import AppIntents
 
-enum SessionControl: String, AppEnum {
-    case done, next, pause, resume
-
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Session button"
-    static let caseDisplayRepresentations: [SessionControl: DisplayRepresentation] = [
-        .done: "Done", .next: "Next", .pause: "Pause", .resume: "Go on",
-    ]
-}
+enum SessionControl: String { case done, next, pause, resume }
 
 /// The Lock Screen player's buttons. It runs in the app's process, which holds the session.
 struct SessionControlIntent: LiveActivityIntent {
@@ -15,13 +8,15 @@ struct SessionControlIntent: LiveActivityIntent {
     static let isDiscoverable = false
     static let supportedModes: IntentModes = .background
 
-    @Parameter(title: "Button") var control: SessionControl
+    /// `SessionControl`'s name. An enum parameter reaches the app from the widget's process with no value, and iOS then
+    /// drops the press.
+    @Parameter(title: "Button") var control: String
 
     init() {}
-    init(_ control: SessionControl) { self.control = control }
+    init(_ control: SessionControl) { self.control = control.rawValue }
 
     func perform() async throws -> some IntentResult {
-        await IntentBridge.session?(control)
+        if let control = SessionControl(rawValue: control) { await IntentBridge.session?(control) }
         return .result()
     }
 }

@@ -104,7 +104,7 @@ public struct TimeDial: View {
     @ViewBuilder private func hub(_ scale: CGFloat) -> some View {
         let style = Face.timeStyle(scale)
         if typed != nil {
-            TextField("", text: Binding(get: { typed ?? "" }, set: take), prompt: Text(Self.clock(minutes)))
+            TextField("", text: Binding(get: { typed ?? "" }, set: { take($0) }), prompt: Text(Self.clock(minutes)))
                 .textFieldStyle(.plain)
                 .font(look.font(style))
                 .multilineTextAlignment(.center)

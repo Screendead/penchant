@@ -13,6 +13,14 @@ final class LabelTextTests: XCTestCase {
         XCTAssertEqual(f.name, "Rioja Reserva")
     }
 
+    func testARaisedPointIsAPointAndTwoTightHeadingsAreTwo() {
+        XCTAssertEqual(LabelText.fields(["Rioja 2023", "13•5% vol", "75cl"]).abv, 13.5)
+        let tight = LabelText.fields(["Typical values Per 100gPer pack (400g)", "Energy 610kJ 2440kJ", "145kcal 580kcal", "Protein 8.1g 32.4g"])
+        XCTAssertEqual(tight.per100["kcal"], 145)
+        XCTAssertEqual(tight.perServing["kcal"], 580)
+        XCTAssertEqual(tight.perServing["proteinG"], 32.4)
+    }
+
     func testAPercentWithNoWordForAlcoholIsLeftOut() {
         XCTAssertNil(LabelText.fields(["100% recycled glass"]).abv)
         XCTAssertNil(LabelText.fields(["5% of your daily intake"]).abv)
