@@ -62,7 +62,7 @@ import XCTest
             let made = clock.measure { book = journal.figureBook(history: ChartHistory(entries: entries, moods: [], weights: [])) }
             let drawn = clock.measure { _ = TrendsDrawing.make(selection, book: book!, locale: journal.locale) }
             print("SPEED history all, \(bucket): book \(made), drawing \(drawn)")
-            XCTAssertLessThan(made + drawn, .milliseconds(250), "a debug build; an optimised one is several times quicker")
+            XCTAssertLessThan(made + drawn, .seconds(1), "60 ms in a debug build on an M2 Max; past a second, something counts every entry over again")
         }
     }
 

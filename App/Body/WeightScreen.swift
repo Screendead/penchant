@@ -175,6 +175,7 @@ private struct WeightChart: View {
                 }
             }
             .chartYScale(domain: lo...hi)
+            .chartXScale(range: .plotDimension(padding: Space.xs))
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                     AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)

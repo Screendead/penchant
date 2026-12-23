@@ -34,12 +34,19 @@ extension JournalModel {
     var mealGuide: MealGuide {
         MealGuide.of(
             foodAnswers, strengthDay: strengthToday,
-            planKcal: HouseholdSummary.planKcal(mealPlans.map(\.value), uid: uid).map(Int.init))
+            planKcal: (HouseholdSummary.planKcal(mealPlans.map(\.value), uid: uid)
+                ?? (shelfHome.shared ? nil : mealPlans.first?.value.kcal)).map(Int.init))
     }
 
     /// The guide's goal, else the reference intake for a vitamin or mineral.
-    func nutrientGoal(_ n: Nutrient) -> NutrientGoal? {
-        mealGuide.goals.first { $0.nutrient == n } ?? NutrientGoal.reference(n, for: foodAnswers)
+    func nutrientGoal(_ n: Nutrient) -> NutrientGoal? { nutrientGoals([n])[n] }
+
+    func nutrientGoals(_ nutrients: [Nutrient]) -> [Nutrient: NutrientGoal] {
+        let goals = mealGuide.goals, answers = foodAnswers
+        return Dictionary(
+            uniqueKeysWithValues: nutrients.compactMap { n in
+                (goals.first { $0.nutrient == n } ?? NutrientGoal.reference(n, for: answers)).map { (n, $0) }
+            })
     }
 
     /// The day's caffeine from its meals and from the habits that have a caffeine strength; nil with neither.
@@ -141,9 +148,10 @@ struct FoodDayScreen: View {
     @ViewBuilder private func others(_ food: FoodDay) -> some View {
         let shown = NutrientNames.order.filter { ![.kcal, .proteinG, .caffeineMg].contains($0) && food.totals[$0] != nil }
         if !shown.isEmpty {
+            let goals = journal.nutrientGoals(shown)
             VStack(spacing: Space.m) {
                 ForEach(shown, id: \.self) { n in
-                    Button { navigator.open(.foodTrends(n.rawValue)) } label: { NutrientLine(food: food, nutrient: n, goal: journal.nutrientGoal(n)) }
+                    Button { navigator.open(.foodTrends(n.rawValue)) } label: { NutrientLine(food: food, nutrient: n, goal: goals[n]) }
                         .buttonStyle(SkinPress(.linkRow))
                 }
             }

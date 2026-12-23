@@ -229,7 +229,7 @@ struct ProgressScreen: View {
         if !held.isEmpty {
             pairs(held.sorted { $0.atMs > $1.atMs }) { m in
                 VStack(alignment: .leading, spacing: Space.xxs) {
-                    Image(systemName: "medal").font(.system(size: 20)).accessibilityHidden(true)
+                    RecordSection("Medal")
                     Text(medalRule(m.id)?.title ?? m.id).type(TypeScale.label).multilineTextAlignment(.leading)
                     Text(m.detail ?? journal.dayWords(journal.days.day(containing: Date(timeIntervalSince1970: Double(m.atMs) / 1000))))
                         .type(TypeScale.bodyS, .muted).multilineTextAlignment(.leading)

@@ -239,11 +239,10 @@ struct ChartMarks: View {
         for i in figures.series.indices {
             let mine = marks.filter { $0.series == i }
             if i == 0, counted {
-                let average = mine.filter(\.settled).compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
                 if curve {
-                    let points = average.isEmpty ? mine.map { ChartDrawing.Bar(x: $0.x, y: $0.value) } : average
-                    out.lines.append(.init(points: points, ink: ink(0), width: chart.lineWidth, filled: true))
+                    out.lines.append(.init(points: smoothed(mine), ink: ink(0), width: chart.lineWidth, filled: true))
                 } else {
+                    let average = mine.filter(\.settled).compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
                     out.bars = mine.map { .init(x: $0.x, y: $0.value) }
                     out.barInk = ink(0).opacity(average.isEmpty ? 1 : 0.35)
                     if !average.isEmpty { out.lines.append(.init(points: average, ink: ink(0), width: chart.lineWidth)) }
@@ -256,6 +255,15 @@ struct ChartMarks: View {
             }
         }
         return out
+    }
+
+    /// The buckets as a curve that rises and falls some two dozen times at most across the chart: averaged over whole
+    /// weeks where a bucket is a day, so no weekday shows as a tooth.
+    private func smoothed(_ marks: [Mark]) -> [ChartDrawing.Bar] {
+        let unit = figures.stepDays == 1 ? 7 : 1
+        let window = max(4, Int((Double(marks.count) / 26 / Double(unit)).rounded(.up)) * unit)
+        let average = Figures.movingAverage(marks.map(\.value), window: window)
+        return zip(marks, average).dropFirst(marks.count > 2 * window ? window - 1 : 0).map { ChartDrawing.Bar(x: $0.x, y: $1) }
     }
 
     /// The Health measure fitted to the chart's height, under its marks; buckets without a value are left out.
@@ -318,9 +326,11 @@ struct ChartMarks: View {
             let pad = max(1, (hi - lo) * 0.2)
             return (lo - pad).rounded(.down)...(hi + pad).rounded(.up)
         case .count:
+            // A curve is an average alone, so the days it smooths do not set its height.
+            let curve = xCount > Self.mostBars
             let top = figures.series.indices.filter { scale($0) == .count }.flatMap {
-                // A curve is the average alone, so the days it smooths do not set its height.
-                (xCount > Self.mostBars && !figures.series[$0].average.isEmpty ? [] : figures.series[$0].values) + figures.series[$0].average
+                let s = figures.series[$0]
+                return curve && !s.average.isEmpty ? s.average : s.values + s.average
             }.max() ?? 0
             let goal = band.map { $0.upperBound.isFinite ? $0.upperBound : $0.lowerBound } ?? 0
             return 0...max(1, max(top, rule ?? 0, goal) * 1.1)

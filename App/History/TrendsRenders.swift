@@ -57,7 +57,8 @@ enum TrendsRenders {
             RenderCase("history-day", seed: .longHistory) { journal in
                 HistoryDayScreen(day: lastSaturday(journal), habitID: id("Wine", journal))
             },
-            RenderCase("history-all", seed: .longHistory, size: RenderCase.proMax, prepare: readAll) { _ in AllTime() },
+            RenderCase("history-all", seed: .longHistory, size: RenderCase.proMax, prepare: { await readAll($0, .day) }) { _ in AllTime() },
+            RenderCase("history-all-weekly", seed: .longHistory, size: RenderCase.proMax, prepare: { await readAll($0, .week) }) { _ in AllTime() },
         ]
             + First.cases("first-history", seed: .longHistory, prepare: PatternsRenders.held) { journal in
                 var selection = wine(journal)
@@ -120,13 +121,23 @@ private struct Loading: View {
 
 @MainActor private var allTime: TrendsData?
 
-/// All of it, read before the page is drawn: a render does not wait for a read.
-@MainActor private func readAll(_ journal: JournalModel) async {
+/// Three years of made-up vapes, fewer each year with a bad spring in the second, worked out before the page is drawn: a
+/// render does not wait for a read.
+@MainActor private func readAll(_ journal: JournalModel, _ bucket: ChartSpec.Bucket) async {
     let id = journal.habits.first { $0.name == "Vape" }?.id ?? ""
-    let selection = TrendsSelection(subject: ChartSpec.Series(.habit, id: id), range: .all, bucket: .day)
-    let read = await journal.rangeRead(selection.spec)
-    let drawing = TrendsDrawing.make(selection, book: journal.figureBook(history: read.history), locale: journal.locale)
-    allTime = TrendsData(selection: selection, coverage: read.coverage, drawn: drawing, windowDrawn: drawing, windowFrom: journal.today)
+    let selection = TrendsSelection(subject: ChartSpec.Series(.habit, id: id), range: .all, bucket: bucket)
+    var uses: [HabitUse] = []
+    for back in stride(from: 1_094, through: 0, by: -1) {
+        let base = 3.0 + Double(back) / 200 + ((600...700).contains(back) ? 4 : 0) + (back % 7 < 2 ? 2 : 0)
+        let count = max(0, Int(base) + (back * 7919) % 5 - 2)
+        let start = journal.days.start(of: journal.today.adding(days: -back))
+        for n in 0..<count { uses.append(HabitUse(habitID: id, at: start.addingTimeInterval(Double(9 + n) * 3600), measure: 1)) }
+    }
+    let book = FigureBook(
+        days: JournalDays(dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)), uses: uses, counting: .evening),
+        habits: journal.derived.figureHabits.value, today: journal.today)
+    let drawing = TrendsDrawing.make(selection, book: book, locale: journal.locale)
+    allTime = TrendsData(selection: selection, coverage: .complete, drawn: drawing, windowDrawn: drawing, windowFrom: journal.today)
 }
 
 private struct AllTime: View {
