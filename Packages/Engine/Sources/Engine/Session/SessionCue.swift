@@ -155,6 +155,9 @@ extension SessionRun {
 
     // MARK: Words
 
+    /// An exercise's name without the sets the plan adds to it.
+    public static func name(_ b: Block) -> String { stepName(b) }
+
     static func stepName(_ b: Block) -> String {
         b.sets == nil ? b.name : b.name.replacing(/\s+\d+×.*$/, with: "")
     }
@@ -275,6 +278,8 @@ extension SessionRun {
             bpmHigh: s.kind == .rest ? nil : high, next: move?.next ?? next, paused: paused, step: "\(step).\(move?.index ?? 0)",
             sayNow: spoken(step, name: move?.name).now, ahead: ahead.steps, more: ahead.more)
     }
+
+    public static func words(_ kind: BreachKind) -> String { breachTitle(kind) }
 
     static func breachTitle(_ kind: BreachKind) -> String {
         switch kind {
