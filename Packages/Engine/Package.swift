@@ -14,6 +14,6 @@ let package = Package(
         // product: the app never links them.
         .target(name: "InsightsTruth", dependencies: ["Engine"]),
         .executableTarget(name: "InsightsTruthRun", dependencies: ["Engine", "InsightsTruth"]),
-        .testTarget(name: "EngineTests", dependencies: ["Engine", .product(name: "Store", package: "Store")]),
+        .testTarget(name: "EngineTests", dependencies: ["Engine", "InsightsTruth", .product(name: "Store", package: "Store")]),
     ]
 )

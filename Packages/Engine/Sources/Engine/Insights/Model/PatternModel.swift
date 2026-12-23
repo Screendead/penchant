@@ -24,12 +24,19 @@ public struct PatternSettings: Sendable {
     /// The weight that holds the other nodes' yesterdays, in rows.
     public var ridge = 10.0
     public var holdEveryNode = true
+    public var longWindows = true
+    /// How far the reading of the scores leans toward "no link": as if this many pairs with none had been seen.
+    public var nullWeight = 10.0
     /// The negative control: windows taken from the days after the target's, where no cause can sit.
     public var futureWindows = false
     /// The fewest rows a pair's window may rest on.
     public var minRows = 30
+    /// The latest days read.
+    public var maxDays = 365
     /// Draws a range for every pair, shown or not: for measuring how often ranges hold the truth.
     public var rangeForEveryPair = false
+    /// Reads every node at its ranks.
+    public var normalScores = true
 
     public init() {}
 
@@ -54,9 +61,11 @@ public struct PairTest: Sendable {
 
 /// One ordered pair after every check.
 public struct PairVerdict: Sendable {
-    public enum Stopped: String, Sendable { case tooFewDays, withinNoise, tooSmall, rangeCrossesZero, oneWeekCarriesIt }
+    public enum Stopped: String, Hashable, Sendable { case tooFewDays, withinNoise, tooSmall, rangeCrossesZero, oneWeekCarriesIt }
 
     public let best: PairTest
+    /// Every window fitted for the pair.
+    public let windows: [PairTest]
     /// The pair's one score across its windows.
     public let z: Double
     /// The chance the sign is wrong, given every pair's score.
@@ -77,12 +86,14 @@ public struct PatternResult: Sendable {
     public let days: Int
     public let nodes: [PatternNode]
     public let verdicts: [PairVerdict]
+    /// Milliseconds of heart rate variability to one of recovery's own spreads; nil without it.
+    public var recoveryMilliseconds: Double?
     public var shown: [PairVerdict] { verdicts.filter(\.shown) }
 }
 
 public enum PatternModel {
     public static func run(_ input: InsightsInput, settings: PatternSettings = PatternSettings()) -> PatternResult {
-        let built = NodeDays.build(input)
+        let built = NodeDays.build(input, maxDays: settings.maxDays)
         let days = built.days
         guard days >= settings.fittingDays, built.nodes.count >= 2 else {
             return PatternResult(days: days, nodes: built.nodes.map(\.node), verdicts: [])
@@ -97,11 +108,11 @@ public enum PatternModel {
             let seen = node.values.filter { !$0.isNaN }
             center[k] = Numbers.mean(seen)
             spread[k] = Numbers.sd(seen)
-            z[k] = node.values.map { ($0 - center[k]) / spread[k] }
+            z[k] = settings.normalScores ? normalScores(node.values) : node.values.map { ($0 - center[k]) / spread[k] }
         }
         let weekday0 = built.first.weekdayIndex
         let wider = days >= settings.widerDays
-        let lags: [PatternLag] = wider ? [.sameDay, .dayBefore, .threeDays, .week] : [.sameDay, .dayBefore]
+        let lags: [PatternLag] = wider && settings.longWindows ? [.sameDay, .dayBefore, .threeDays, .week] : [.sameDay, .dayBefore]
 
         func window(_ source: Int, _ lag: PatternLag, _ t: Int) -> Double {
             let v = z[source]
@@ -133,7 +144,6 @@ public enum PatternModel {
             let node: Int
             var rows: [Int] = []
             var previous: [Double] = []
-            var dummies: [Int] = []
         }
         struct Design {
             var x: [Double]
@@ -148,25 +158,36 @@ public enum PatternModel {
         func design(_ target: Target, _ i: Int, _ lag: PatternLag) -> Design? {
             let j = target.node
             let held = wider && settings.holdEveryNode ? (0..<count).filter { $0 != i && $0 != j } : []
-            let base = 3 + target.dummies.count
-            let p = base + held.count + 1
-            var x: [Double] = [], y: [Double] = [], used: [Int] = []
-            x.reserveCapacity(target.rows.count * p)
+            var used: [Int] = [], windows: [Double] = [], own: [Double] = []
+            var present = [Int](repeating: 0, count: 7)
             for (r, t) in target.rows.enumerated() {
                 let w = window(i, lag, t)
                 if w.isNaN { continue }
+                used.append(t)
+                windows.append(w)
+                own.append(target.previous[r])
+                present[(weekday0 + t) % 7] += 1
+            }
+            guard used.count >= settings.minRows else { return nil }
+            // A weekday this window never falls on has no level to hold.
+            let reference = present.indices.max { present[$0] < present[$1] }!
+            let dummies = (0..<7).filter { $0 != reference && present[$0] >= 2 }
+            let base = 3 + dummies.count
+            let p = base + held.count + 1
+            var x: [Double] = [], y: [Double] = []
+            x.reserveCapacity(used.count * p)
+            for (r, t) in used.enumerated() {
                 x.append(1)
                 x.append(Double(t) / Double(days) - 0.5)
-                x.append(target.previous[r])
+                x.append(own[r])
                 let weekday = (weekday0 + t) % 7
-                for d in target.dummies { x.append(weekday == d ? 1 : 0) }
+                for d in dummies { x.append(weekday == d ? 1 : 0) }
                 for k in held {
                     let v = z[k][t - 1]
                     x.append(v.isNaN ? 0 : v)
                 }
-                x.append(w)
+                x.append(windows[r])
                 y.append(z[j][t])
-                used.append(t)
             }
             guard y.count >= settings.minRows, y.count - p >= 20 else { return nil }
             return Design(x: x, y: y, used: used, columns: p, base: base, held: held.count)
@@ -203,10 +224,6 @@ public enum PatternModel {
                 target.previous.append(z[j][back])
             }
             guard target.rows.count >= settings.minRows else { continue }
-            var present = [Int](repeating: 0, count: 7)
-            for t in target.rows { present[(weekday0 + t) % 7] += 1 }
-            let reference = present.indices.max { present[$0] < present[$1] }!
-            target.dummies = (0..<7).filter { $0 != reference && present[$0] >= 2 }
             targets.append(target)
             for i in 0..<count where i != j {
                 guard !sameSubstance(nodes[i].node, nodes[j].node, input) else { continue }
@@ -247,15 +264,17 @@ public enum PatternModel {
             return (a.residuals(rows: others, y: xs), b.residuals(rows: others, y: d.y), d.used)
         }
 
-        // One score a pair: its strongest window, paid for by the number of windows it had.
-        let pairScores: [(z: Double, best: Fitted)] = perPair.map { fits in
+        // One score a pair: its strongest window, paid for by the number of windows it had. Counting overlapping
+        // windows as fewer (Nyholt's count) was tried and left the scores of people with no link too wide (spread
+        // 1.07 against 0.96 this way), so every window is paid for in full.
+        let pairScores: [(z: Double, best: Fitted, all: [PairTest])] = perPair.map { fits in
             let best = fits.max { abs($0.test.z) < abs($1.test.z) }!
             let p = 2 * Numbers.normalUpper(abs(best.test.z))
             let paid = 1 - pow(1 - p, Double(fits.count))
             let score = Numbers.normalQuantileUpper(max(paid, 1e-300) / 2)
-            return (best.test.z < 0 ? -score : score, best)
+            return (best.test.z < 0 ? -score : score, best, fits.map(\.test))
         }
-        let shrink = Shrinkage(scores: pairScores.map(\.z))
+        let shrink = Shrinkage(scores: pairScores.map(\.z), nullWeight: settings.nullWeight)
         let nodeIndex = Dictionary(uniqueKeysWithValues: nodes.enumerated().map { ($1.node, $0) })
 
         var verdicts: [PairVerdict] = []
@@ -288,10 +307,30 @@ public enum PatternModel {
                 }
             }
             verdicts.append(PairVerdict(
-                best: test, z: pair.z, falseSign: falseSign, size: test.slope * scale, range: range, low: ends.low, high: ends.high,
+                best: test, windows: pair.all, z: pair.z, falseSign: falseSign, size: test.slope * scale, range: range, low: ends.low, high: ends.high,
                 floor: floor, stopped: stopped))
         }
-        return PatternResult(days: days, nodes: nodes.map(\.node), verdicts: verdicts)
+        return PatternResult(days: days, nodes: nodes.map(\.node), verdicts: verdicts, recoveryMilliseconds: built.recoveryMilliseconds)
+    }
+
+    /// Each value as the standard normal's value at its rank, ties sharing the middle of theirs: a count, a yes or
+    /// no and a long-tailed measure are all read on one scale, and no single day can carry a slope.
+    static func normalScores(_ values: [Double]) -> [Double] {
+        let order = values.indices.filter { !values[$0].isNaN }.sorted { values[$0] < values[$1] }
+        var out = [Double](repeating: .nan, count: values.count)
+        let n = Double(order.count)
+        var a = 0
+        while a < order.count {
+            var b = a
+            while b + 1 < order.count, values[order[b + 1]] == values[order[a]] { b += 1 }
+            let rank = (Double(a + b) / 2 + 0.5) / n
+            let score = -Numbers.normalQuantileUpper(rank)
+            for k in a...b { out[order[k]] = score }
+            a = b + 1
+        }
+        let seen = out.filter { !$0.isNaN }
+        let m = Numbers.mean(seen), s = Numbers.sd(seen)
+        return out.map { ($0 - m) / s }
     }
 
     /// The same pair draws the same weeks on every run.
@@ -369,11 +408,9 @@ public enum PatternModel {
 /// It gives each score the chance that its sign is wrong.
 struct Shrinkage {
     static let widths: [Double] = [0, 1, 1.5, 2, 3, 4, 6, 8, 12]
-    /// Leans the fit toward "no link": as if this many scores of none had been seen.
-    static let nullWeight = 10.0
     let weights: [Double]
 
-    init(scores: [Double]) {
+    init(scores: [Double], nullWeight: Double) {
         let k = Self.widths.count
         var w = [Double](repeating: 1 / Double(k), count: k)
         guard !scores.isEmpty else {
@@ -389,7 +426,7 @@ struct Shrinkage {
                 guard total > 0 else { continue }
                 for c in 0..<k { sum[c] += w[c] * d[c] / total }
             }
-            sum[0] += Self.nullWeight
+            sum[0] += nullWeight
             let all = sum.reduce(0, +)
             var moved = 0.0
             for c in 0..<k {

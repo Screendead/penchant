@@ -88,7 +88,7 @@ public enum TruthLinks {
 
     /// Twelve links drawn from `seed`, four of each strength, on pairs and lags the wide set does not fix: no node
     /// both a target and a source, the urge never a target, a same-day link only from an earlier phase.
-    public static func random(seed: UInt64) -> [PlantedLink] {
+    public static func random(seed: UInt64, slow: Bool = false) -> [PlantedLink] {
         var r = TruthRandom(seed: seed, salt: 0x51ED)
         var links: [PlantedLink] = []
         var sources: Set<String> = [], targets: Set<String> = []
@@ -106,7 +106,9 @@ public enum TruthLinks {
             let same: Set<Set<String>> = [[TruthNode.wine, TruthNode.alcohol], [TruthNode.coffee, TruthNode.caffeine]]
             guard !same.contains([s, t]) else { continue }
             let canSame = TruthNode.phase(s) < TruthNode.phase(t)
-            let lag: TruthLag = canSame && r.nextBool() ? .sameDay : .previousDay
+            // With `slow`, two links in five act over three days or a week.
+            let pick = r.nextDouble()
+            let lag: TruthLag = slow && pick < 0.2 ? .threeDays : slow && pick < 0.4 ? .week : canSame && r.nextBool() ? .sameDay : .previousDay
             links.append(PlantedLink(s, t, lag, strength, sign: r.nextBool() ? 1 : -1))
             sources.insert(s)
             targets.insert(t)

@@ -54,8 +54,7 @@ struct NodeSeries {
 }
 
 enum NodeDays {
-    /// The longest stretch the model reads, and the answer window in which a reply still stands for the drawn moment.
-    static let maxDays = 365
+    /// The answer window in which a reply still stands for the drawn moment.
     static let drawnWindow: TimeInterval = 3600
     static let minClockLogs = 30
     static let minObserved = 20
@@ -63,7 +62,7 @@ enum NodeDays {
     static func phase(ofMinute minute: Double) -> Int { minute < 720 ? 1 : minute < 1080 ? 2 : 3 }
 
     /// Every node the input can support over its latest `maxDays`, and the day the first index stands for.
-    static func build(_ input: InsightsInput) -> (first: DayKey, days: Int, nodes: [NodeSeries]) {
+    static func build(_ input: InsightsInput, maxDays: Int = 365) -> (first: DayKey, days: Int, nodes: [NodeSeries], recoveryMilliseconds: Double?) {
         let zone = input.journal.dayModel
         let today = input.today
         var earliest = today
@@ -77,7 +76,7 @@ enum NodeDays {
         for h in input.health ?? [] { see(h.day) }
         let first = max(earliest, today.adding(days: 1 - maxDays))
         let days = first.days(to: today) + 1
-        guard days > 0 else { return (first, 0, []) }
+        guard days > 0 else { return (first, 0, [], nil) }
         func index(_ day: DayKey) -> Int? {
             let i = first.days(to: day)
             return i >= 0 && i < days ? i : nil
@@ -93,6 +92,7 @@ enum NodeDays {
             return s[s.count / 2]
         }
         let empty = [Double](repeating: .nan, count: days)
+        var recoveryMilliseconds: Double?
         var nodes: [NodeSeries] = []
         func add(_ node: PatternNode, _ values: [Double], minute: Double?, phase: Int? = nil, countsFromZero: Bool = false) {
             let seen = values.filter { !$0.isNaN }
@@ -126,6 +126,8 @@ enum NodeDays {
                 return v.map { s > 0 ? sign * ($0 - m) / s : .nan }
             }
             let a = standard(hrv, sign: 1), b = standard(resting, sign: -1)
+            let variability = Numbers.sd(hrv.filter { !$0.isNaN })
+            if variability > 0 { recoveryMilliseconds = variability }
             add(.recovery, (0..<days).map { i in
                 let got = [a[i], b[i]].filter { !$0.isNaN }
                 return got.isEmpty ? .nan : got.reduce(0, +) / Double(got.count)
@@ -224,6 +226,6 @@ enum NodeDays {
             }
             add(.habit(id), series, minute: median(minutes[id] ?? []), countsFromZero: true)
         }
-        return (first, days, nodes)
+        return (first, days, nodes, recoveryMilliseconds)
     }
 }
