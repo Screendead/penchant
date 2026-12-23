@@ -50,6 +50,21 @@ import Testing
         #expect(none.drainHandoff().isEmpty)
     }
 
+    /// Bytes that differed each time once reloaded every widget at every change to the journal.
+    @Test func anUnchangedSnapshotIsNotWrittenTwice() {
+        let files = files()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func snapshot() -> WidgetSnapshot {
+            .build(
+                uid: "u",
+                habits: ["Coffee", "Wine", "Vape"].map {
+                    .init(id: $0, name: $0, unitOne: "time", unitOther: "times", createdAt: now, archived: false, locked: false)
+                }, entries: [.init(viceID: "Wine", measure: 1, at: now)], today: now, calendar: Calendar(identifier: .gregorian))
+        }
+        #expect(files.write(snapshot()))
+        for _ in 0..<5 { #expect(!files.write(snapshot())) }
+    }
+
     @Test func watchExtrasRideBesideTheContext() {
         let extras = WatchExtras(caps: [WatchExtras.checkInCap], checkIn: DueCheckIn(id: "p1", promptedAt: 10, closesAt: 20), theme: "neon")
         var context = WatchContext(uid: "u", day: "2026-12-19", habits: [], received: []).dictionary

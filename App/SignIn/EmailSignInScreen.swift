@@ -30,7 +30,6 @@ struct EmailSignInScreen: View {
         FlowSteps(page) { shown in
             if shown == 0 { emailPage } else { passwordPage }
         }
-        .onAppear { focused = true }
     }
 
     private var emailPage: some View {
@@ -46,6 +45,7 @@ struct EmailSignInScreen: View {
                 .autocorrectionDisabled()
                 .submitLabel(.next)
                 .focused($focused)
+                .onAppear { focused = true }
                 .onSubmit { if trimmed.contains("@") { turn(to: 1) } }
         }
     }
@@ -61,6 +61,8 @@ struct EmailSignInScreen: View {
                     .accessibilityIdentifier("signin.password")
                     .submitLabel(.go)
                     .focused($focused)
+                    // As it arrives: asked for as the page turns, the keyboard stays with the page going out.
+                    .onAppear { focused = true }
                     .onSubmit { if !password.isEmpty { submit(create: false) } }
                 ProblemLine(text: problem)
                 if let note {
@@ -78,7 +80,6 @@ struct EmailSignInScreen: View {
         problem = nil
         note = nil
         page = next
-        focused = true
     }
 
     private func submit(create: Bool) {

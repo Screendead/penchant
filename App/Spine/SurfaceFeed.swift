@@ -19,6 +19,9 @@ import Wire
     private let habitNamesChanged: @MainActor () -> Void
     private var running = false
     private var lastPushed: (WatchContext, WatchExtras)?
+    private var lastNames: [[String]]?
+    /// A log changes several things in a row and a first sync brings thousands: one write follows them all.
+    private static let settle = Duration.milliseconds(300)
     /// Writes again at midnight and when a check-in's window opens or closes, which no journal change marks.
     private var boundary: Task<Void, Never>?
 
@@ -58,7 +61,10 @@ import Wire
         withObservationTracking {
             write()
         } onChange: { [weak self] in
-            Task { @MainActor in self?.track() }
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.settle)
+                self?.track()
+            }
         }
     }
 
@@ -69,8 +75,13 @@ import Wire
         let snapshotChanged = host.files.write(snapshot)
         let stateChanged = host.files.write(state)
         if snapshotChanged || stateChanged { reload() }
-        // Siri's "Log {habit}" phrases are built from the snapshot's names.
-        if snapshotChanged { habitNamesChanged() }
+        // Siri's "Log {habit}" phrases are built from the snapshot's names. iOS rebuilds them all at each call, so
+        // only for a new name.
+        let names = snapshot.habits.map { [$0.id, $0.name] }
+        if names != lastNames {
+            lastNames = names
+            habitNamesChanged()
+        }
         scheduleBoundary(state.checkIn)
         let context = Self.watchContext(journal, snapshot: snapshot, received: host.receivedFromWatch)
         let extras = WatchExtras(
@@ -116,11 +127,13 @@ import Wire
                 unitOther: habit.unitLabel ?? habit.unit.rawValue + "s", createdAt: habit.createdAt.date,
                 archived: habit.archived, locked: habit.locked)
         }
-        let entries = journal.entries.map {
+        let now = journal.clock()
+        let since = calendar.date(byAdding: .day, value: -WidgetSnapshot.topWindowDays, to: now) ?? .distantPast
+        let entries = journal.entries.reversed().prefix { $0.createdAt.date >= since }.map {
             WidgetSnapshot.Entry(viceID: $0.viceID, measure: journal.amount(of: $0), at: $0.createdAt.date)
         }
         return WidgetSnapshot.build(
-            uid: journal.uid, habits: habits, entries: entries, today: journal.clock(), calendar: calendar)
+            uid: journal.uid, habits: habits, entries: entries, today: now, calendar: calendar)
     }
 
     static func state(_ journal: JournalModel, _ settings: SettingsModel, lastLog: LastLog?) -> SurfaceState {
