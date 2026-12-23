@@ -9,16 +9,35 @@ import Wire
 @MainActor final class SurfaceHost {
     static let shared = SurfaceHost()
 
-    private(set) var app: AppModel?
+    var app: AppModel?
     let files: SurfaceFiles
     /// The log a surface made last, for the widget's Undo and "What was going on?".
     private(set) var lastLog: LastLog?
     /// Request ids from the Watch already run, newest last, echoed to it in the context's `received`.
-    private(set) var receivedFromWatch: [String] = []
+    private(set) var receivedFromWatch: [String] {
+        didSet { defaults.set(receivedFromWatch, forKey: Self.receivedKey) }
+    }
+    private let defaults: UserDefaults
+    /// Kept on disk: a Watch that never hears its log was counted goes on adding it to the phone's total.
+    private static let receivedKey = "watch.received"
+    /// More than a wrist logs between two contexts.
+    private static let receivedLimit = 200
     private var tokens: [String: UndoToken] = [:]
     private var listeners: [Task<Void, Never>] = []
 
-    init(files: SurfaceFiles = .appGroup) { self.files = files }
+    init(files: SurfaceFiles = .appGroup, defaults: UserDefaults = .standard) {
+        self.files = files
+        self.defaults = defaults
+        receivedFromWatch = defaults.stringArray(forKey: Self.receivedKey) ?? []
+    }
+
+    /// Sign-out: nothing of the last person stays.
+    func forget() {
+        files.clear()
+        receivedFromWatch = []
+        lastLog = nil
+        tokens = [:]
+    }
 
     func attach(_ app: AppModel) {
         self.app = app
@@ -35,12 +54,17 @@ import Wire
         let watch = app.services.watch
         listeners = [
             Task { [weak self] in
-                for await request in watch.requests() { _ = await self?.perform(request) }
+                for await request in watch.requests() {
+                    _ = await self?.perform(request)
+                    watch.finished(request)
+                }
             },
             Task { [weak self] in
-                for await answer in watch.checkInAnswers() {
-                    _ = await self?.answerCheckIn(
-                        promptID: answer.id, answer: answer.answer, at: Date(timeIntervalSince1970: answer.at))
+                for await delivery in watch.checkInAnswers() {
+                    let answer = delivery.answer
+                    let outcome = await self?.answerCheckIn(
+                        promptID: answer.id, answer: answer.answer, at: Date(timeIntervalSince1970: answer.at), uid: answer.uid)
+                    delivery.reply(outcome?.result == .done)
                 }
             },
         ]
@@ -73,6 +97,8 @@ import Wire
         case .log:
             // A second create on the same id would be an update, which the rules may refuse.
             if journal.entry(request.requestId) != nil {
+                acknowledge(request)
+                app?.surfaces?.write()
                 return SurfaceOutcome(result: .done, words: "Already logged.", request: request)
             }
             let at = min(Date(timeIntervalSince1970: request.madeAt), Date())
@@ -94,11 +120,14 @@ import Wire
             outcome = Self.outcome(receipt, request)
             if lastLog?.requestId == request.requestId { lastLog = nil }
         }
-        if request.via == .watch, outcome.result != .waiting {
-            receivedFromWatch = Array((receivedFromWatch + [request.requestId]).suffix(50))
-        }
+        acknowledge(request)
         app?.surfaces?.write()
         return outcome
+    }
+
+    private func acknowledge(_ request: ActionRequest) {
+        guard request.via == .watch, !receivedFromWatch.contains(request.requestId) else { return }
+        receivedFromWatch = Array((receivedFromWatch + [request.requestId]).suffix(Self.receivedLimit))
     }
 
     /// Requests made while no journal was open, oldest first. Called once the journal is ready.
@@ -106,9 +135,10 @@ import Wire
         for request in files.drainHandoff() { _ = await perform(request) }
     }
 
-    /// A check-in answered from the Next widget or the Watch. Sealed here or not written: never queued.
-    func answerCheckIn(promptID: String, answer: Int32, at: Date) async -> SurfaceOutcome {
-        guard let app, let journal = await journal() else {
+    /// A check-in answered from the Next widget or the Watch. Sealed here or not written: never queued. `uid`: the
+    /// account the surface showed.
+    func answerCheckIn(promptID: String, answer: Int32, at: Date, uid: String? = nil) async -> SurfaceOutcome {
+        guard let app, let journal = await journal(), uid == nil || uid == journal.uid else {
             return SurfaceOutcome(result: .refused, words: "Open Penchant to answer.", request: nil)
         }
         let outcome = await CheckInAnswers.answer(promptID: promptID, answer: answer, at: at, journal: journal, app: app)

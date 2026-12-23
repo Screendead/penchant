@@ -102,6 +102,9 @@ public actor FirestoreStore {
     nonisolated let sealer: Sealer
     nonisolated let outbox: Outbox
     var waiting: Set<Int64> = []
+    /// Documents written since this store was made: an older line for one says nothing about it any more.
+    var touched: Set<String> = []
+    nonisolated let shown = ShownDocuments()
     var refused: [Refusal] = []
     var observers: [UUID: AsyncStream<SyncState>.Continuation] = [:]
     nonisolated let streams = LiveStreams()
@@ -241,6 +244,7 @@ public actor FirestoreStore {
                 return
             }
             let unopened = ReportedOnce()
+            let shown = shown
             let live = OpenedListen(
                 c.rawValue, alive: { auth.currentUser?.uid == uid }, ended: { continuation.finish() },
                 add: { query.listenRaw($0) },
@@ -254,6 +258,7 @@ public actor FirestoreStore {
                     }
                     return value
                 },
+                holds: { shown.hold($0, c, by: id) },
                 hear: { state in
                     switch state {
                     case .rows(let rows, let fromCache): continuation.yield(.rows(cut(rows), fromCache: fromCache))
@@ -262,6 +267,7 @@ public actor FirestoreStore {
                 })
             continuation.onTermination = { _ in
                 live.stop()
+                shown.drop(c, by: id)
                 streams.remove(id)
             }
         }
@@ -275,23 +281,42 @@ public actor FirestoreStore {
     /// Queues `write` and returns once it is durable here: the ledger line on disk and the write in Firestore's
     /// queue. It never waits for the server, so it returns at once offline. A refusal arrives on `sync()`.
     @discardableResult
-    package func apply(_ write: DocumentWrite, action: String) throws -> Receipt {
+    package func apply(_ write: DocumentWrite, action: String) throws -> Receipt { try apply([write], action: action)[0] }
+
+    /// Queues `writes` as one batch: the server takes all of them or none, and a line that cannot be written here
+    /// leaves none of them behind. Each document at most once: the rules judge a batch's writes against the documents
+    /// as they were before it.
+    @discardableResult
+    package func apply(_ writes: [DocumentWrite], action: String) throws -> [Receipt] {
         guard !streams.isClosed else { throw StoreClosed() }
-        guard CollectionTable.violations(write).isEmpty, owned(write) else { throw WriteRefusal.badShape }
-        let line = try outbox.append(write, action: action)
-        let doc = db.collection(write.collection.rawValue).document(write.id)
-        let done: @Sendable (Error?) -> Void = { [weak self] error in
-            let code = (error as NSError?)?.code
-            Task { await self?.settled(line, errorCode: code) }
+        guard writes.allSatisfy({ CollectionTable.violations($0).isEmpty && owned($0) }) else { throw WriteRefusal.badShape }
+        var lines: [LedgerLine] = []
+        do {
+            for write in writes {
+                lines.append(try outbox.append(write, action: action, replacing: shown.document(write.collection, write.id)))
+            }
+        } catch {
+            for line in lines { outbox.remove(line.sequence) }
+            throw error
         }
-        waiting.insert(line.sequence)
-        switch write.op {
-        case .create: doc.setData(FirestoreCoding.data(write), completion: done)
-        case .update: doc.updateData(FirestoreCoding.data(write), completion: done)
-        case .delete: doc.delete(completion: done)
+        let batch = db.batch()
+        for write in writes {
+            let doc = db.collection(write.collection.rawValue).document(write.id)
+            switch write.op {
+            case .create: batch.setData(FirestoreCoding.data(write), forDocument: doc)
+            case .update: batch.updateData(FirestoreCoding.data(write), forDocument: doc)
+            case .delete: batch.deleteDocument(doc)
+            }
+        }
+        waiting.formUnion(lines.map(\.sequence))
+        touched.formUnion(lines.map(\.path))
+        let settling = lines
+        batch.commit { [weak self] error in
+            let code = (error as NSError?)?.code
+            Task { await self?.settled(settling, errorCode: code) }
         }
         publish()
-        return Receipt(line: line)
+        return lines.map(Receipt.init(line:))
     }
 
     nonisolated func owned(_ w: DocumentWrite) -> Bool {
@@ -301,27 +326,37 @@ public actor FirestoreStore {
         }
     }
 
-    func settled(_ line: LedgerLine, errorCode: Int?) {
-        waiting.remove(line.sequence)
-        switch errorCode {
-        case nil: outbox.remove(line.sequence)
-        case FirestoreErrorCode.notFound.rawValue:
-            outbox.remove(line.sequence)
-            refuse(Refusal(line: line, code: .missing))
-        case FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.invalidArgument.rawValue:
-            outbox.remove(line.sequence)
-            refuse(Refusal(line: line, code: .refusedByServer))
-        default:
+    /// One batch is one change to the person, so a refused one is told once.
+    func settled(_ lines: [LedgerLine], errorCode: Int?) {
+        for (i, line) in lines.enumerated() {
+            waiting.remove(line.sequence)
+            guard let errorCode else {
+                outbox.remove(line.sequence)
+                continue
+            }
             // Not a definite answer: the line stays for the next reconcile.
-            break
+            guard let code = Self.refusal(errorCode) else { continue }
+            outbox.remove(line.sequence)
+            if i == 0 { refuse(Refusal(line: line, code: code)) }
         }
         publish()
     }
 
+    /// The refusal an error on a write means; nil for one Firestore sends the write again after, as its own list has it
+    /// (`IsPermanentWriteError`).
+    static func refusal(_ code: Int) -> RefusalCode? {
+        switch FirestoreErrorCode.Code(rawValue: code) {
+        case .notFound: .missing
+        case .invalidArgument, .alreadyExists, .permissionDenied, .failedPrecondition, .outOfRange, .unimplemented, .dataLoss:
+            .refusedByServer
+        default: nil
+        }
+    }
+
     /// At launch: lines left by an earlier run whose write settled while the app was not running. Waits for the
-    /// queue, then checks each created document on the server with the id-bounded owner query (a `get` of a missing
-    /// document is denied). A sealed update or a delete cannot be told apart from here, as in the Flutter app, so
-    /// their lines are dropped.
+    /// queue, then reads each document from the server with the id-bounded owner query (a `get` of a missing document is
+    /// denied): a create that is not there, a delete that still is and an update whose document holds what it held
+    /// before are refusals. An update of a document this phone was not showing cannot be told, and its line is dropped.
     public func reconcile() async {
         guard !streams.isClosed else { return }
         await drainCoachState()
@@ -329,9 +364,10 @@ public actor FirestoreStore {
         guard !lines.isEmpty else { return }
         do { try await db.waitForPendingWrites() } catch { return }
         for (i, line) in lines.enumerated() {
-            // A create undone by a later delete (log, then Undo) is rightly absent.
-            let undone = lines[(i + 1)...].contains { $0.op == .delete && $0.path == line.path }
-            guard line.op == .create, line.collection != .keys, !undone else {
+            // What a later write left there (log, then Undo) says nothing about this one.
+            let superseded = touched.contains(line.path) || lines[(i + 1)...].contains { $0.path == line.path }
+            let telling = line.op != .update || line.replaced != nil
+            guard line.collection != .keys, telling, !superseded else {
                 outbox.remove(line.sequence)
                 continue
             }
@@ -339,7 +375,17 @@ public actor FirestoreStore {
                 .order(by: FieldPath.documentID()).start(at: [line.id]).end(at: [line.id])
             // No answer from the server: the line stays for the next reconcile.
             guard let found = try? await query.getDocuments(source: .server) else { continue }
-            if found.documents.isEmpty { refuse(Refusal(line: line, code: .notLanded)) }
+            let stored = found.documents.first.map(FirestoreCoding.document)
+            let landed =
+                switch line.op {
+                case .create: stored != nil
+                case .delete: stored == nil
+                case .update: stored.map { line.replaced?.stillThere(in: $0) == false } ?? false
+                }
+            // Written again while the server was asked.
+            if !landed, !touched.contains(line.path) {
+                refuse(Refusal(line: line, code: line.op == .update && stored == nil ? .missing : .notLanded))
+            }
             outbox.remove(line.sequence)
         }
         publish()
@@ -406,10 +452,9 @@ public actor FirestoreStore {
             }
             // A coach state intent is not in Firestore's queue, so an empty queue does not cover it.
             let intents = outbox.intents().count
-            if !drained || intents > 0 {
-                let count = outbox.lines().count + intents
-                if count > 0 { throw .unsynced(count) }
-            }
+            // Firestore's queue also holds writes with no line here: the household summary, a household plan's ticks,
+            // the consent. Not empty means at least one change, whatever the lines say.
+            if !drained || intents > 0 { throw .unsynced(max(1, outbox.lines().count + intents)) }
         }
         streams.close()
         reconnectWatch?.registration.remove()
@@ -429,5 +474,21 @@ public actor FirestoreStore {
         waiting = []
         refused = []
         return cleared
+    }
+}
+
+/// The stored documents the open listens hold, for the outbox to say what an update replaced.
+final class ShownDocuments: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [StoreCollection: [UUID: [String: StoredDocument]]] = [:]
+
+    func hold(_ documents: [String: StoredDocument], _ c: StoreCollection, by listen: UUID) {
+        lock.withLock { held[c, default: [:]][listen] = documents }
+    }
+
+    func drop(_ c: StoreCollection, by listen: UUID) { lock.withLock { _ = held[c]?.removeValue(forKey: listen) } }
+
+    func document(_ c: StoreCollection, _ id: String) -> StoredDocument? {
+        lock.withLock { held[c]?.values.lazy.compactMap { $0[id] }.first }
     }
 }

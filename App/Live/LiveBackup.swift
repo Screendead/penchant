@@ -38,23 +38,22 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
             guard let fetched = try await directory.fetch(uid: uid) else { return .failure(.failed) }
             record = fetched
         } catch {
-            return .failure(.offline)
+            return .failure(Self.problem(error))
         }
         guard record.keyID == journalKey.keyID else { return .failure(.failed) }
         var all = BackupCollections()
         for name in Self.saved {
             do {
-                let docs = try await db.collection(name).whereField("ownerID", isEqualTo: uid).getDocuments(source: .server)
-                all.append((name, docs.documents.map { StoredDocument(id: $0.documentID, data: Self.fields($0.data())) }))
+                all.append((name, try await documents(name).map { StoredDocument(id: $0.documentID, data: Self.fields($0.data())) }))
             } catch {
-                return .failure(.offline)
+                return .failure(Self.problem(error))
             }
         }
         let households: [HouseholdBackup]
         do {
             households = try await store.householdBackups(journalKey: journalKey)
         } catch {
-            return .failure(.offline)
+            return .failure(Self.problem(error))
         }
         let (collections, more) = BackupFile.split(all)
         let now = Date()
@@ -102,18 +101,33 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
     func existingIDs() async throws -> [String: Set<String>] {
         var out: [String: Set<String>] = [:]
         for name in Self.saved + Array(BackupFile.leftOut) where !Self.restoredOver.contains(name) {
-            let size = BackupFile.leftOut.contains(name) ? 1 : 500
-            var ids = Set<String>()
-            var page = db.collection(name).whereField("ownerID", isEqualTo: uid).order(by: FieldPath.documentID()).limit(to: size)
-            while true {
-                let snapshot = try await page.getDocuments(source: .server)
-                ids.formUnion(snapshot.documents.map(\.documentID))
-                guard size > 1, snapshot.documents.count == size, let last = snapshot.documents.last else { break }
-                page = page.start(afterDocument: last)
-            }
-            out[name] = ids
+            out[name] = Set(try await documents(name, first: BackupFile.leftOut.contains(name) ? 1 : nil).map(\.documentID))
         }
         return out
+    }
+
+    /// This account's documents of a collection from the server, a page at a time; at most `first` where given.
+    private func documents(_ name: String, first: Int? = nil) async throws -> [QueryDocumentSnapshot] {
+        let size = first ?? 500
+        var out: [QueryDocumentSnapshot] = []
+        var page = db.collection(name).whereField("ownerID", isEqualTo: uid).order(by: FieldPath.documentID()).limit(to: size)
+        while true {
+            let found = try await page.getDocuments(source: .server).documents
+            out += found
+            guard first == nil, found.count == size, let last = found.last else { return out }
+            page = page.start(afterDocument: last)
+        }
+    }
+
+    /// Only a server that did not answer is offline; one that refused will refuse again.
+    static func problem(_ error: Error) -> BackupProblem {
+        if error as? KeyDirectoryError == .unavailable { return .offline }
+        let e = error as NSError
+        guard e.domain == FirestoreErrorDomain else { return .failed }
+        switch FirestoreErrorCode.Code(rawValue: e.code) {
+        case .unavailable, .deadlineExceeded: return .offline
+        default: return .failed
+        }
     }
 
     /// Run again with the same file after a quit or a lost connection, it writes only what the earlier run did not.
@@ -130,7 +144,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                 do {
                     existing = try await existingIDs()
                 } catch {
-                    out.yield(.failed(.offline))
+                    out.yield(.failed(Self.problem(error)))
                     return out.finish()
                 }
                 guard let (plan, alreadyThere) = try? full.checked(against: existing) else {
@@ -162,7 +176,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                     do {
                         try await batch.commit()
                     } catch {
-                        out.yield(.failed(.offline))
+                        out.yield(.failed(Self.problem(error)))
                         return out.finish()
                     }
                     done += writes.count
@@ -178,7 +192,7 @@ struct LiveBackups: BackupSource, @unchecked Sendable {
                     do {
                         try await store.replaceAppState(plaintext)
                     } catch {
-                        out.yield(.failed(.offline))
+                        out.yield(.failed(Self.problem(error)))
                         return out.finish()
                     }
                     done += 1

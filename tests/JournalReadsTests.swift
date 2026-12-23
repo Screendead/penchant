@@ -215,6 +215,47 @@ import XCTest
         XCTAssertLessThan(took, .seconds(5))
     }
 
+    /// The Training strip and Progress read one record: a session kept before the window has its log, and one an outside
+    /// workout was counted for is not owed.
+    func testTheLedgerReadsLogsFromBeforeTheWindowAndCountedWorkouts() async throws {
+        let journal = await PreviewJournal.model(.switchBuild) { LedgerSource(inner: $0) }
+        defer { journal.close() }
+        func ref(_ back: Int) -> SessionRef { SessionRef(day: journal.today.adding(days: -back).text, ordinal: 1) }
+        await until { journal.logsBeforeWindow != nil }
+        let status = journal.ledgerStatus
+        XCTAssertEqual(status[ref(LedgerSource.old)], .kept)
+        XCTAssertEqual(status[ref(LedgerSource.counted)], .kept)
+        XCTAssertEqual(status[ref(LedgerSource.owed)], .owed)
+        let record = journal.record(await journal.everySessionLog())
+        XCTAssertEqual(record.owed.map(\.ref), [ref(LedgerSource.owed)])
+    }
+
+    /// The meal guide's aim and the weigh-in's starting weight go by the last one, however old.
+    func testAWeighInFromBeforeTheWindowIsStillTheLast() async throws {
+        let journal = await PreviewJournal.model(.switchBuild) { LedgerSource(inner: $0) }
+        defer { journal.close() }
+        await until { !journal.weighIns.isEmpty }
+        XCTAssertEqual(journal.records[.weighIns]?.count, 0)
+        XCTAssertEqual(journal.weighIns.map(\.weighIn.kg), [81.5])
+    }
+
+    /// The files' protection cannot be tried on the Simulator; what stands between them and a journal opened behind the
+    /// lock can.
+    func testAFileTheLockKeptIsNotWrittenOverUntilItIsRead() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = SealedDeviceFile(directory: dir, uid: "u", name: .needState, sealer: try Sealer(key: Data(repeating: 7, count: 32)))
+        file.write(Data("kept".utf8))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.url.path)
+        XCTAssertTrue(file.heldByLock)
+        XCTAssertNil(file.read())
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.url.path)
+        file.write(Data("empty".utf8))
+        XCTAssertEqual(file.read(), Data("kept".utf8))
+        file.write(Data("next".utf8))
+        XCTAssertEqual(file.read(), Data("next".utf8))
+    }
+
     private func until(_ done: () -> Bool) async {
         for _ in 0..<400 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
     }
@@ -270,5 +311,69 @@ private struct ServedSource: JournalSource {
         // Once: a write of the journal's own at launch would otherwise answer for the server.
         Task { [server] in for await snapshot in rows { return _ = server.window.yield(snapshot) } }
         return server.windowStream
+    }
+}
+
+/// The preview journal with a ledger reaching back past the window, the one log that closes its oldest session, and an
+/// outside workout counted as another.
+private struct LedgerSource: JournalSource {
+    static let old = 80, counted = 5, owed = 3
+    let inner: PreviewSource
+
+    var uid: String { inner.uid }
+    var journal: any Journal { inner.journal }
+    var sealer: Sealer { inner.sealer }
+    func habits() -> AsyncStream<Snapshot<Habit>> { inner.habits() }
+    func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> { inner.entries(from: from, to: to) }
+    func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry> { Snapshot(rows: []) }
+    func refusedChanges() -> AsyncStream<[RefusedChange]> { inner.refusedChanges() }
+    func dismiss(_ change: RefusedChange) async {}
+    func recoveryKey() -> AsyncStream<RecoveryKeyFacts> { inner.recoveryKey() }
+    func markRecoveryKeySaved() async -> Bool { true }
+
+    private func day(_ back: Int) -> String { PreviewJournal.today.adding(days: -back).text }
+
+    func records(_ c: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
+        func record(_ id: String, _ back: Int, _ content: JSONObject) -> SealedRecord {
+            let at = PreviewJournal.now.addingTimeInterval(-Double(back) * 86400)
+            let context = SealContext.document(c.rawValue, id)
+            let sealed =
+                c.fileEnvelope ? sealer.sealFile(JSON.encode(content), context: context) : try! sealer.sealFields(content, context: context)
+            return SealedRecord(
+                c,
+                document: StoredDocument(
+                    id: id,
+                    data: [("createdAt", .timestamp(seconds: Int64(at.timeIntervalSince1970), nanoseconds: 0)), ("sealed", .bytes(sealed))]),
+                sealer: sealer)
+        }
+        let rows: [SealedRecord]
+        switch c {
+        case .coachState:
+            var state = CoachState()
+            state.ledger = [Self.old, Self.counted, Self.owed].map {
+                LedgerEntry(ref: SessionRef(day: day($0), ordinal: 1), snapshot: nil, closedAtMs: 0)
+            }
+            var workout = JSONObject([
+                "id": .string("w1"), "activity": .string("run"), "minutes": .int(30), "credit": .string("counts"),
+                "creditRef": .string("\(day(Self.counted))/1"),
+            ])
+            workout["start"] = .int(Int64(PreviewJournal.now.timeIntervalSince1970 - Double(Self.counted) * 86400) * 1000)
+            var json = state.json
+            json["workouts"] = .array([.object(workout)])
+            rows = [record(uid, 100, json)]
+        case .trainingSessions:
+            rows = [
+                record(
+                    "log", Self.old,
+                    JSONObject([
+                        "sessionKey": .string("easy"), "plannedFor": .string(day(Self.old)), "outcome": .string("done"),
+                        "ref": .string("\(day(Self.old))/1"),
+                    ]))
+            ]
+        case .weighIns:
+            rows = [record("scale", Self.old, JSONObject(["v": .int(1), "kg": .double(81.5), "at": .int(1_790_000_000_000)]))]
+        default: return inner.records(c, from: from)
+        }
+        return AsyncStream { $0.yield(Snapshot(rows: rows.filter { $0.createdAt.date >= from })) }
     }
 }

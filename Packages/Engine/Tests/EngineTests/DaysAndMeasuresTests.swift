@@ -55,7 +55,6 @@ private func checkDay(_ model: DayModel, _ day: DayKey, _ c: [String: Any], _ na
     #expect(day.text == c["dayKey"] as? String, "\(name): day key")
     let epochMs = try #require((c["epochMs"] as? NSNumber)?.int64Value)
     #expect(Int64((model.start(of: day).timeIntervalSince1970 * 1000).rounded()) == epochMs, "\(name): epochMs")
-    #expect(model.offsetMinutes(at: day) == (c["offsetMinutes"] as? Int), "\(name): offset")
 }
 
 @Test func everyDaysAndMeasuresVectorHolds() throws {

@@ -21,25 +21,6 @@ public func checkInVerdict(_ log: SessionLog) -> CheckInVerdict {
         ? .dropBack : .carryOn
 }
 
-/// The oldest session done (or partly done) 12 to 48 hours ago whose next-day check is unanswered. The question is
-/// about the day, so one answer covers every session of it. Unanswered, it counts as fine.
-public func awaitingNextDayCheck(_ logs: [SessionLog], now: Date, days: DayModel) -> SessionLog? {
-    let answered = Set(logs.filter { $0.feltNextDay != nil }.map(\.plannedDay))
-    var oldest: SessionLog?
-    var oldestAt: Date?
-    for log in logs {
-        if log.outcome == .skipped || log.isSnack || answered.contains(log.plannedDay) { continue }
-        let at = log.loggedAt ?? days.start(of: log.plannedDay)
-        let age = now.timeIntervalSince(at)
-        if age < 12 * 3600 || age > 48 * 3600 { continue }
-        if oldestAt == nil || at < oldestAt! {
-            oldest = log
-            oldestAt = at
-        }
-    }
-    return oldest
-}
-
 public func trainState(profile: TrainingProfile, logs: [SessionLog], now: Date, days: DayModel) -> TrainState {
     let p = position(profile, logs, now, days)
     return TrainState(week: p.week, lighterWeek: isLighterWeek(p.week))

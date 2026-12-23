@@ -127,7 +127,8 @@ public struct TrendsFigures: Hashable, Sendable {
             return TrendsFigures(
                 figure: "", basis: "", usual: nil, description: nil, unitNote: nil, leftOut: leftOut, summary: chart.summary)
         }
-        let days = chart.starts.count * chart.stepDays
+        let days = spec.rangeDays(today: book.today) == nil
+            ? min(chart.starts.count * chart.stepDays, book.wholeDays([subject])) : chart.starts.count * chart.stepDays
         let perDay = (chart.series.first?.values.reduce(0, +) ?? 0) / Double(days)
         let figure: String
         let basis: String
@@ -140,7 +141,9 @@ public struct TrendsFigures: Hashable, Sendable {
         }
         let usual = book.merged(subject).plainComparison(FigureBook.mergedID, span: first...book.today).usualPerDay
         let description = subject.kind == .habit
-            ? subject.id.flatMap { book.days.descriptions($0, today: book.today).first?.text } : nil
+            ? subject.id.flatMap {
+                book.days.descriptions($0, today: book.today, span: min(days, Description.lookbackDays)).first?.text
+            } : nil
         return TrendsFigures(
             figure: figure, basis: basis,
             usual: usual.map { "Usually \(words?.currency == true ? $0.formatted(.currency(code: words!.one).locale(locale)) : Comparison.number($0))." },

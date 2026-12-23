@@ -158,6 +158,39 @@ import XCTest
         XCTAssertTrue(FileManager.default.fileExists(atPath: weeks.url.path))
     }
 
+    /// The keychain's key opens the journal before the server is asked. When the server names another, the journal must
+    /// close, or what is written next is sealed under a key no record names.
+    func testAnotherKeyOnTheServerClosesTheJournalAndTheRightOneOpensIt() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let keys = AsyncStream<KeyState>.makeStream()
+        let backend = OpeningBackend(deviceFiles: dir, keys: keys.stream)
+        let app = AppModel(backend: backend, defaults: try XCTUnwrap(UserDefaults(suiteName: "PenchantTests.\(UUID())")))
+        app.start()
+        backend.feed.continuation.yield(Person(uid: "u", emailVerified: true))
+        func stored() -> StoredKey { StoredKey(journalKey: .generate(), recoveryKey: .generate(), location: .thisDevice) }
+        keys.continuation.yield(.ready(stored()))
+        for _ in 0..<400 where app.journal == nil { try await Task.sleep(for: .milliseconds(5)) }
+        let wrong = try XCTUnwrap(app.journal)
+        let file = try XCTUnwrap(wrong.deviceFile(.weeks))
+
+        let right = stored()
+        let record = KeyRecord(journalKey: right.journalKey, recoveryKey: right.recoveryKey!, uid: "u", now: Date())
+        keys.continuation.yield(.needsRecovery(record, otherKeyHere: true))
+        for _ in 0..<400 where app.journal != nil { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertNil(app.journal)
+        XCTAssertNil(app.conversation)
+        XCTAssertEqual(app.phase, .needsRecoveryKey(otherKeyHere: true))
+        XCTAssertEqual(app.person?.uid, "u")
+        file.write(Data("x".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path), "the closed journal still writes")
+
+        keys.continuation.yield(.ready(right))
+        for _ in 0..<400 where app.journal == nil { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertNotNil(app.journal)
+        XCTAssertFalse(app.journal === wrong)
+    }
+
     func testNeedStateIsKeptSealedOnThePhoneForEachSignIn() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -218,6 +251,7 @@ import XCTest
 private struct OpeningBackend: Backend {
     let feed = AsyncStream<Person?>.makeStream()
     let deviceFiles: URL
+    var keys: AsyncStream<KeyState>?
     let key = JournalKey.generate()
 
     func people() -> AsyncStream<Person?> { feed.stream }
@@ -227,6 +261,7 @@ private struct OpeningBackend: Backend {
         .offline
     }
     func keyStates(uid: String, newJournalConfirmed: Bool) -> AsyncStream<KeyState> {
+        if let keys { return keys }
         let stored = StoredKey(journalKey: key, recoveryKey: nil, location: .thisDevice)
         return AsyncStream { $0.yield(.ready(stored)) }
     }

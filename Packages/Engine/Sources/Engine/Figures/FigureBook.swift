@@ -187,10 +187,18 @@ public struct FigureBook: Sendable {
         let n = rangeDays ?? wholeDays(series)
         let days = max(1, n)
         let step = bucket.map { $0 == .week ? 7 : 1 } ?? (days > Self.dailyStepMaxDays ? 7 : 1)
-        return UsageRange(today: today, rangeDays: days, stepDays: step)
+        // A range drops the part-week it begins with. The whole journal must not lose its first days, so its first week
+        // runs from before them.
+        return UsageRange(today: today, rangeDays: rangeDays == nil ? (days + step - 1) / step * step : days, stepDays: step)
     }
 
-    private func wholeDays(_ series: [ChartSpec.Series]) -> Int {
+    /// The days an average divides by: the range's own, less what the whole journal's first week holds from before it.
+    func averagedDays(_ rangeDays: Int?, _ series: [ChartSpec.Series], _ range: UsageRange) -> Int {
+        rangeDays == nil ? min(range.days, wholeDays(series)) : range.days
+    }
+
+    /// The days the whole journal of `series` holds, its first day to today.
+    func wholeDays(_ series: [ChartSpec.Series]) -> Int {
         let starts = series.flatMap(habitIDs).compactMap { days.startDay(of: $0) }
         guard let first = starts.min() else { return Self.minimumDays }
         return max(Self.minimumDays, first.days(to: today) + 1)
@@ -234,7 +242,7 @@ public struct FigureBook: Sendable {
                 HabitUse(habitID: Self.mergedID, at: $0.at, measure: $0.measure, triggers: $0.triggers,
                          caughtUp: $0.caughtUp, abv: $0.abv, caffeineMg: $0.caffeineMg)
             }, counting: days.counting)
-        return merged.plainComparison(Self.mergedID, span: range.start...today)
+        return merged.plainComparison(Self.mergedID, span: today.adding(days: 1 - averagedDays(rangeDays, series, range))...today)
     }
 
     public func value(_ id: FigureID, _ series: ChartSpec.Series, rangeDays: Int?, at now: Date) -> FigureValue {
@@ -251,7 +259,7 @@ public struct FigureBook: Sendable {
             return .amount(spend(range, series))
         case .dailyAverage:
             let total = Figures.usageStats(range, figures.bucketTotals(range, uses)).total
-            return .amount(total / Double(range.days))
+            return .amount(total / Double(averagedDays(rangeDays, [series], range)))
         case .peakDay:
             let daily = UsageRange(today: today, rangeDays: range.days, stepDays: 1)
             let totals = figures.bucketTotals(daily, uses)
@@ -266,7 +274,8 @@ public struct FigureBook: Sendable {
         case .triggerShares:
             return .shares(figures.triggerShares(range, uses))
         case .comparison:
-            return .comparison(merged(series).plainComparison(Self.mergedID, span: range.start...today))
+            let start = today.adding(days: 1 - averagedDays(rangeDays, [series], range))
+            return .comparison(merged(series).plainComparison(Self.mergedID, span: start...today))
         case .usualByNow:
             return .byNow(merged(series).usualByNow(Self.mergedID, at: now))
         }

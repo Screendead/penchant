@@ -5,6 +5,20 @@ on:
       - rebuild
     paths:
       - "Packages/Store/**"
+      - "App/Live/**"
+      - "App/Spine/**"
+      - "firestore.rules"
+      - "tools/store-emulator-tests.sh"
+      - "tools/store-emulator-host/**"
+      - ".github/workflows/store-emulators.yml"
+  # A pull request's run says nothing about the branch once several have merged together.
+  push:
+    branches:
+      - rebuild
+    paths:
+      - "Packages/Store/**"
+      - "App/Live/**"
+      - "App/Spine/**"
       - "firestore.rules"
       - "tools/store-emulator-tests.sh"
       - "tools/store-emulator-host/**"

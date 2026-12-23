@@ -1,8 +1,7 @@
 import Foundation
 import Store
 
-/// What the journal shows, labelled so it is never read as a finding (`insights-and-models.md` 4a). No Dart oracle;
-/// this build has the kinds an entry alone answers. It carries no p-value and is never phrased as a cause.
+/// What the journal shows (`insights-and-models.md` 4a): a count or an average, never phrased as a cause.
 public struct Description: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         case busiestWeekday(Int)
@@ -23,16 +22,8 @@ public struct Description: Hashable, Sendable {
     /// The most of each kind that names another habit, word or food, per habit.
     public static let mostPerKind = 2
 
-    /// What a finding about the same habit and slice would say again: a same-day link from the habit to these.
-    public var repeats: [LinkNode] {
-        switch kind {
-        case .sessionDays: [.training]
-        case .busyEvenings: [.load]
-        case .withHabit(let other): [.habit(other)]
-        case .moodWord: [.moodPleasantness, .moodEnergy]
-        case .busiestWeekday, .busiestHour, .triggerShare, .mealKind: []
-        }
-    }
+    /// Never in any description: each claims a cause or judges the person.
+    public static let banned = ["makes", "leads to", "because", "good", "well done", "only", "too much", "careful"]
 
     public static let label = "Description, not a finding"
     public static let why = "This is what your journal shows. It has not been tested, so it may be chance."
@@ -63,9 +54,10 @@ public struct Description: Hashable, Sendable {
 }
 
 extension JournalDays {
-    /// The habit's descriptions over the 90 days to `today`, empty under the floors.
-    public func descriptions(_ habit: String, today: DayKey) -> [Description] {
-        let from = today.adding(days: 1 - Description.lookbackDays)
+    /// The habit's descriptions over the last `span` days to `today`, empty under the floors. Each names the days it
+    /// counted, so a caller holding fewer than `lookbackDays` says how many it holds.
+    public func descriptions(_ habit: String, today: DayKey, span: Int = Description.lookbackDays) -> [Description] {
+        let from = today.adding(days: 1 - span)
         let recent = uses.filter { use in
             guard use.habitID == habit, use.measure > 0 else { return false }
             let day = dayModel.day(containing: use.at)
@@ -88,12 +80,12 @@ extension JournalDays {
         }
         let w = byWeekday.indices.max { byWeekday[$0] < byWeekday[$1] || (byWeekday[$0] == byWeekday[$1] && $0 > $1) }!
         out += [make(.busiestWeekday(w), byWeekday[w],
-                     "Most entries fall on \(Description.weekdays[w]): \(byWeekday[w]) of \(n) in the last 90 days.")]
+                     "Most entries fall on \(Description.weekdays[w]): \(byWeekday[w]) of \(n) in the last \(span) days.")]
             .compactMap { $0 }
         let h = byHour.indices.max { byHour[$0] < byHour[$1] || (byHour[$0] == byHour[$1] && $0 > $1) }!
         let hour = h < 10 ? "0\(h):00" : "\(h):00"
         out += [make(.busiestHour(h), byHour[h],
-                     "Most entries fall in the hour from \(hour): \(byHour[h]) of \(n) in the last 90 days.")]
+                     "Most entries fall in the hour from \(hour): \(byHour[h]) of \(n) in the last \(span) days.")]
             .compactMap { $0 }
 
         var tagged: [(String, Int)] = []
@@ -106,7 +98,7 @@ extension JournalDays {
             let percent = Int((Double(count) / Double(n) * 100).rounded())
             let label = TriggerTree.labels(path)!.last!
             out += [make(.triggerShare(path), count,
-                         "\(label) comes with \(percent)% of entries: \(count) of \(n) in the last 90 days.")]
+                         "\(label) comes with \(percent)% of entries: \(count) of \(n) in the last \(span) days.")]
                 .compactMap { $0 }
         }
         return out
@@ -147,7 +139,7 @@ extension InsightsInput {
             all.append(day)
             day = day.adding(days: 1)
         }
-        return (all, all.filter { journal.total(habit, from: $0, through: $0) > 0 })
+        return (all, all.filter { journal.total(habit, on: $0) > 0 })
     }
 
     /// Each other habit with a name, by the share of this habit's days it was logged on, from its own first day.
@@ -157,7 +149,7 @@ extension InsightsInput {
         for other in journal.habits where other.id != habit && !other.archived {
             guard let name = habitNames[other.id], !name.isEmpty, let start = journal.startDay(of: other.id) else { continue }
             let days = used.filter { $0 >= start }
-            let both = days.filter { journal.total(other.id, from: $0, through: $0) > 0 }.count
+            let both = days.filter { journal.total(other.id, on: $0) > 0 }.count
             guard both >= Description.minimumSliceEntries else { continue }
             let text = "On \(both) of the \(days.count) days with an entry, \(name) was logged as well. Last 90 days."
             made.append((Description(habitID: habit, kind: .withHabit(other.id), sliceEntries: both, entries: days.count, text: text), both))
@@ -238,7 +230,7 @@ extension JournalDays {
         var day = from
         while day <= today {
             if among(day) {
-                let total = total(habit, from: day, through: day)
+                let total = total(habit, on: day)
                 if on(day) { with.append(total) } else { without.append(total) }
             }
             day = day.adding(days: 1)

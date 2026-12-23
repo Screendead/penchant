@@ -45,9 +45,4 @@ public struct DayModel: Sendable {
         let midday = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))!
         return calendar.startOfDay(for: midday)
     }
-
-    /// The zone's offset from UTC at the start of `day`, in minutes.
-    public func offsetMinutes(at day: DayKey) -> Int {
-        timeZone.secondsFromGMT(for: start(of: day)) / 60
-    }
 }

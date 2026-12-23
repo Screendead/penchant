@@ -46,7 +46,7 @@ import Wire
         running = false
         boundary?.cancel()
         boundary = nil
-        host.files.clear()
+        host.forget()
         reload()
         let watch = watch
         let day = journal.today.text

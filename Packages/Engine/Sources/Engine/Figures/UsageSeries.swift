@@ -127,13 +127,6 @@ public struct Figures: Sendable {
         return UsageStats(total: total, average: per == 0 ? 0 : total / Double(per), peakIndex: peak)
     }
 
-    /// The last 7 days, today included: the last 7 day buckets, or the last week bucket. Nil under a week.
-    public static func lastSevenDaysTotal(_ range: UsageRange, _ totals: [Double]) -> Double? {
-        guard range.days >= 7, !totals.isEmpty else { return nil }
-        if range.stepDays != 1 { return totals.last }
-        return totals.suffix(7).reduce(0, +)
-    }
-
     /// When in the day the uses fall, over `range.hourProfileStart` to its end, or over the whole range when not
     /// `capped`. The default keeps Dart's 90-day cap, which the known-answer vectors pin.
     public func hourProfile(_ range: UsageRange, _ uses: [HabitUse], capped: Bool = true) -> HourProfile {
