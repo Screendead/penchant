@@ -3428,6 +3428,22 @@
         "additionalProperties": false
       }
     },
+    "session.deleteLog": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "logId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["logId"],
+        "additionalProperties": false
+      }
+    },
     "session.doToday": {
       "policy": "now",
       "refusals": ["amount","locked","logged","long","no_session","past","per_day","running","same_day","shape","too_far"],
@@ -3479,6 +3495,52 @@
           }
         },
         "required": ["logID"],
+        "additionalProperties": false
+      }
+    },
+    "session.fixSet": {
+      "policy": "now",
+      "refusals": ["fits","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "logId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19
+          },
+          "set": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "x-refusal": "fits"
+          },
+          "kg": {
+            "type": "number",
+            "maximum": 1000.0,
+            "x-refusal": "fits"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "x-refusal": "fits"
+          },
+          "notDone": {
+            "type": "boolean"
+          }
+        },
+        "required": ["logId","step","set"],
         "additionalProperties": false
       }
     },

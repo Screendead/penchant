@@ -2458,6 +2458,27 @@
       },
       "stateless": null,
       "expect": "gone"
+    },
+    {
+      "name": "a set of a session that is not there",
+      "tool": "session.fixSet",
+      "input": {
+        "logId": "nope",
+        "step": 0,
+        "set": 0,
+        "reps": 10
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "deleting a session that is not there",
+      "tool": "session.deleteLog",
+      "input": {
+        "logId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
     }
   ]
 }
