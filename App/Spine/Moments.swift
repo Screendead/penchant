@@ -2,7 +2,7 @@ import Kit
 import SwiftUI
 
 /// Plays the skin's one-off overlays over the window, each for as long as it was made to last: the theme chosen, an
-/// entry saved, the launch. The launch plays once a process, and a tap ends it.
+/// entry saved, the launch. The launch plays once a process. A tap ends the launch or a theme's own show.
 struct MomentHost: ViewModifier {
     @Environment(AppModel.self) private var app
     @Environment(\.look) private var look
@@ -10,7 +10,7 @@ struct MomentHost: ViewModifier {
     @Environment(\.ambientTime) private var fixed
     @State private var moment: SkinMoment?
     @State private var progress = 0.0
-    /// The launch still hides the app, so a tap must end it and never reach what is under it.
+    /// The moment still hides the app, so a tap must end it and never reach what is under it.
     @State private var hiding = false
 
     @MainActor private static var launched = false
@@ -35,9 +35,9 @@ struct MomentHost: ViewModifier {
                 play(.launch)
             }
             .task(id: hiding) {
-                guard hiding else { return }
-                try? await Task.sleep(for: .seconds(0.7 * Skins.skin(for: app.settings?.theme ?? .paper).momentSpan(.launch)))
-                hiding = false
+                guard hiding, let moment else { return }
+                try? await Task.sleep(for: .seconds(0.7 * Skins.skin(for: app.settings?.theme ?? .paper).momentSpan(moment)))
+                if !Task.isCancelled { hiding = false }
             }
     }
 
@@ -48,7 +48,7 @@ struct MomentHost: ViewModifier {
         AmbientClock.shared.touch()
         moment = next
         progress = 0
-        hiding = next == .launch
+        hiding = next != .entrySaved
         withAnimation(.linear(duration: span)) {
             progress = 1
         } completion: {
