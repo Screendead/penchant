@@ -109,6 +109,7 @@ const NOT_TALKED = {
   'child.setLadder': 'a milk ladder step is set by the parent on a clinician\'s word, on the child\'s page',
   'dinners.save': 'the calendar\'s blocks and each plate in grams, worked out by its page; who cooks is mealPlan.setCook',
   'session.end': 'the player saves the session it ran',
+  'session.fillHeart': 'the Watch\'s own figures, added to the log they belong to',
   'areas.firstChoice': 'the phone\'s own, on first run',
   'household.eveningSpans': 'the phone\'s own, from the calendar',
   'intake.copyOnce': 'the phone\'s own, moving old answers',

@@ -4102,5 +4102,5 @@
       }
     }
   },
-  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","screenTime.keepDay","session.end","thread.add","thread.change"]
+  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
 }
