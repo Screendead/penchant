@@ -266,7 +266,7 @@ struct KitchenItemFlow: View {
         ) {
             AmountStepper(
                 value: $used, unit: item?.unit.map { $0 == .item ? "items" : $0.rawValue } ?? "",
-                in: (whole ? 1 : min(10, most))...most, step: whole ? 1 : 50, text: journal.number)
+                in: (whole ? 1 : min(10, most))...most, step: whole ? 1 : 50, whole: whole, text: journal.number)
         }
     }
 
