@@ -158,8 +158,9 @@ extension SessionRun {
     /// An exercise's name without the sets the plan adds to it.
     public static func name(_ b: Block) -> String { stepName(b) }
 
+    /// The plan's own names carry the dose: "Goblet squat 3×12", "Steady pace · 60–70 % of max". Shown apart, in beats.
     static func stepName(_ b: Block) -> String {
-        b.sets == nil ? b.name : b.name.replacing(/\s+\d+×.*$/, with: "")
+        b.sets == nil ? b.name.replacing(/\s+·\s+(effort\s+)?\d+–\d+(\s?% of max)?$/, with: "") : b.name.replacing(/\s+\d+×.*$/, with: "")
     }
 
     /// The line over a step's name: "Round 2 of 4", "Side 1 of 2", a set's target.
@@ -170,7 +171,8 @@ extension SessionRun {
             switch s.kind {
             case .rest: [next.map { n in Self.stepName(n.block) + (n.set.map { ", set \($0) of \(n.sets ?? $0)" } ?? "") }]
             case .set: [s.section, target(i)]
-            case .timed: [s.section, s.set.map { "Set \($0) of \(s.sets ?? $0)" }, s.side.map { "Side \($0) of 2" }]
+            case .timed: [s.section == Self.stepName(s.block) ? nil : s.section, s.set.map { "Set \($0) of \(s.sets ?? $0)" }, s.side.map { "Side \($0) of 2" },
+                s.block.target.type == .rpe ? "Effort \(Int(s.block.target.low))–\(Int(s.block.target.high))" : nil]
             }
         let words = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
         return words.isEmpty ? nil : words

@@ -184,10 +184,10 @@ struct HeartBand: View {
             let at = { (value: Int) in space.size.width * Double(min(max(value, least), most) - least) / Double(max(most - least, 1)) }
             let (from, to) = (at(low ?? least), at(high ?? most))
             ZStack(alignment: .topLeading) {
-                Capsule().fill(look.palette.line.color).frame(height: 6).offset(y: 23)
-                Capsule().fill(look.palette.accent.color.opacity(0.4)).frame(width: max(6, to - from), height: 14).offset(x: from, y: 19)
+                bar(3).fill(look.palette.line.color).frame(height: 6).offset(y: 23)
+                bar(7).fill(look.palette.accent.color.opacity(0.4)).frame(width: max(6, to - from), height: 14).offset(x: from, y: 19)
                 if let bpm {
-                    Circle().fill(outside ? look.palette.danger.color : look.palette.text.color)
+                    bar(9).fill(outside ? look.palette.danger.color : look.palette.text.color)
                         .frame(width: 18, height: 18).offset(x: at(bpm) - 9, y: 17)
                 }
                 HStack(spacing: 0) {
@@ -205,6 +205,7 @@ struct HeartBand: View {
         .accessibilityLabel(words)
     }
 
+    private func bar(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: look.corner(radius)) }
     private func figure(_ n: Int) -> some View { Text("\(n)").type(TypeScale.monoS, .muted) }
 
     private var outside: Bool {

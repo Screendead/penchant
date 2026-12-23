@@ -99,6 +99,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             self.coach = coach
             conversation.coach = coach
             MoodVocabulary.shared.install(on: journal)
+            sessionHost.attach(journal, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier)
         }
     }
 

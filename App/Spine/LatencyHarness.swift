@@ -26,7 +26,7 @@
                 }
                 .background(WindowHook())
                 .task {
-                    let journal = await PreviewJournal.model(.switchBuild)
+                    let journal = await PreviewJournal.model(.switchBuild, running: true)
                     let app = AppModel(preview: .ready, journal: journal)
                     app.settings?.set(.theme, .name(theme))
                     self.app = app
