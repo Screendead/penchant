@@ -201,7 +201,7 @@ struct WorkingTurn: Equatable, Sendable {
 }
 
 /// What the phone tier made of a message. `handOff` set: the request is not routine, and `blocks` is what the
-/// phone shows if Claude cannot be asked (a review card of what it did read, or its fallback line).
+/// phone shows if Claude cannot be asked (a review card of what it did read, or nothing).
 struct PhoneReply: Sendable {
     struct HandOff: Sendable {
         var hint: ParseHint?
@@ -292,7 +292,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let reply = await tier.answer(words, spoken: spoken, context: context)
         answering = false
         guard let handOff = reply.handOff, coach != nil else {
-            if !reply.blocks.isEmpty { append(.coach, reply.blocks, answers: id) }
+            append(.coach, reply.blocks.isEmpty ? [CoachBlock(.notice("I didn't follow that."))] : reply.blocks, answers: id)
             return
         }
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
@@ -311,21 +311,19 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let plan = coach.router.plan(ask, ability: ability, context: context)
         let handler = coach.handler(for: plan.ability)
         let needs = plan.needs.union(handler.needs(ask, context: context))
-        // A review card of what the phone read stays useful whatever the gate says; its plain fallback line does not.
-        let kept = fallback.filter { if case .review = $0.kind { true } else { false } }
         let gate = await coach.gate(needs: needs)
         // A gate that answers ends the wait; only offline keeps the message.
         if gate != .open && gate != .offline { forget(messageID) }
         switch gate {
-        case .verify: return reply([CoachBlock(.gate(.verify))] + kept, to: messageID)
-        case .consent: return reply([CoachBlock(.consent)] + kept, to: messageID)
-        case .area(let missing): return reply([CoachBlock(.gate(.area(missing, messageID: messageID)))] + kept, to: messageID)
+        case .verify: return reply([CoachBlock(.gate(.verify))] + fallback, to: messageID)
+        case .consent: return reply([CoachBlock(.consent)] + fallback, to: messageID)
+        case .area(let missing): return reply([CoachBlock(.gate(.area(missing, messageID: messageID)))] + fallback, to: messageID)
         case .offline:
             wait(messageID)
-            if !kept.isEmpty { reply(kept, to: messageID) }
+            if !fallback.isEmpty { reply(fallback, to: messageID) }
             return
         case .spent(let returns):
-            return reply([CoachBlock(.gate(.spent(returns: returns, messageID: messageID)))] + kept, to: messageID)
+            return reply([CoachBlock(.gate(.spent(returns: returns, messageID: messageID)))] + fallback, to: messageID)
         case .open: break
         }
         guard let consent = coach.consent.record else { return }
@@ -367,7 +365,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             let blocks = await answered.blocks(outcome, ask: ask, context: context)
             coach.recordRead(outcome.read, at: context.journal.clock())
             let message = append(
-                .coach, blocks.isEmpty ? kept : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
+                .coach, blocks.isEmpty ? fallback : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
                 answers: messageID)
             if let landed = messages.first(where: { $0.id == message }) { replyLanded?(landed) }
         case .clarify:
@@ -375,12 +373,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             reply([CoachBlock(.clarify(question: clarify.question, options: clarify.options, messageID: messageID))], to: messageID)
         case .offline:
             wait(messageID)
-            if !kept.isEmpty { reply(kept, to: messageID) }
+            if !fallback.isEmpty { reply(fallback, to: messageID) }
         case .enough:
-            reply([CoachBlock(.gate(.spent(returns: outcome.band.returns, messageID: messageID)))] + kept, to: messageID)
-        case .noConsent: reply([CoachBlock(.consent)] + kept, to: messageID)
-        case .unverified, .guest: reply([CoachBlock(.gate(.verify))] + kept, to: messageID)
-        default: reply([CoachBlock(.gate(.failed(outcome.reason, messageID: messageID)))] + kept, to: messageID)
+            reply([CoachBlock(.gate(.spent(returns: outcome.band.returns, messageID: messageID)))] + fallback, to: messageID)
+        case .noConsent: reply([CoachBlock(.consent)] + fallback, to: messageID)
+        case .unverified, .guest: reply([CoachBlock(.gate(.verify))] + fallback, to: messageID)
+        default: reply([CoachBlock(.gate(.failed(outcome.reason, messageID: messageID)))] + fallback, to: messageID)
         }
     }
 

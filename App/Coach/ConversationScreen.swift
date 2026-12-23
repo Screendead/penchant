@@ -166,6 +166,7 @@ private struct KeptLine: View {
 /// Three things the phone answers at once, for an empty thread. Each sends its words.
 private struct TryList: View {
     @Environment(ConversationModel.self) private var conversation
+    @Environment(CoachCenter.self) private var coach
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
@@ -194,11 +195,5 @@ private struct TryList: View {
         }
     }
 
-    private var suggestions: [String] {
-        guard let habit = journal.activeHabits.first else { return ["what can you do?", "turn off check-ins"] }
-        return [
-            "had \(journal.amountWords(1, of: habit)) of \(habit.name.lowercased())", "what's next today?",
-            "turn off check-ins",
-        ]
-    }
+    private var suggestions: [String] { PhoneTier.suggestions(journal, asksClaude: coach.consent.given) }
 }

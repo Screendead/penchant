@@ -141,7 +141,7 @@ public struct WordsParser: Sendable {
         return lines.allSatisfy { line in
             let a = Self.tokens(line.amountWords).map(\.word)
             guard said(line.amountWords) else { return false }
-            if case .number(let q, let n)? = Self.amount(a, 0), n == a.count, q * line.scale == line.input.quantity {
+            if let amount = Self.amount(a, 0), amount.length == a.count, amount.value * line.scale == line.input.quantity {
             } else if a.count == 1, singularUnits.contains(a[0]), line.input.quantity == line.scale {
             } else {
                 return false
@@ -223,8 +223,6 @@ public struct WordsParser: Sendable {
 
     // MARK: amounts
 
-    enum Amount { case number(Double, length: Int), couple(length: Int), few(length: Int) }
-
     static func number(_ w: String) -> Double? {
         if let n = numberWords[w] { return n }
         let u = Array(w.utf8)
@@ -234,23 +232,23 @@ public struct WordsParser: Sendable {
         return Double(w)
     }
 
-    static func amount(_ w: [String], _ i: Int) -> Amount? {
+    static func amount(_ w: [String], _ i: Int) -> (value: Double, length: Int)? {
         guard i < w.count else { return nil }
         let next = i + 1 < w.count ? w[i + 1] : nil
         if w[i] == "a" || w[i] == "couple", next == "couple" || w[i] == "couple" {
             let n = w[i] == "couple" ? 1 : 2
-            return .couple(length: n + (i + n < w.count && w[i + n] == "of" ? 1 : 0))
+            return (2, n + (i + n < w.count && w[i + n] == "of" ? 1 : 0))
         }
-        if w[i] == "a", next == "few" { return .few(length: 2 + (i + 2 < w.count && w[i + 2] == "of" ? 1 : 0)) }
-        if w[i] == "half", next == "a" || next == "an" { return .number(0.5, length: 2) }
-        if ["a", "an", "another"].contains(w[i]) { return .number(1, length: 1) }
-        if let n = ["once": 1.0, "twice": 2, "thrice": 3][w[i]] { return .number(n, length: 1) }
+        if w[i] == "a", next == "few" { return (3, 2 + (i + 2 < w.count && w[i + 2] == "of" ? 1 : 0)) }
+        if w[i] == "half", next == "a" || next == "an" { return (0.5, 2) }
+        if ["a", "an", "another"].contains(w[i]) { return (1, 1) }
+        if let n = ["once": 1.0, "twice": 2, "thrice": 3][w[i]] { return (n, 1) }
         var word = w[i]
         if word.count > 1, word.hasPrefix("x") { word.removeFirst() } else if word.count > 1, word.hasSuffix("x") { word.removeLast() }
         if let n = number(word) {
             // "3 times", "3 x"
             let times = next == "times" || next == "time" || (next == "x" && word == w[i])
-            return .number(n, length: times ? 2 : 1)
+            return (n, times ? 2 : 1)
         }
         return nil
     }
@@ -318,7 +316,7 @@ public struct WordsParser: Sendable {
             guard at(2) == "hour", at(3) == "ago" else { return nil }
             return Time(kind: .ago(minutes: 30), length: 4)
         default:
-            guard let a = amount(w, i), case .number(let n, let len) = a, n.rounded() == n, n > 0,
+            guard let (n, len) = amount(w, i), n.rounded() == n, n > 0,
                 let unit = at(len), at(len + 1) == "ago"
             else { return nil }
             switch unit {
@@ -344,7 +342,7 @@ public struct WordsParser: Sendable {
             if back == 0 && strictlyBefore { back = 7 }
             return (back, k + 1)
         }
-        if let a = Self.amount(w, i), case .number(let n, let len) = a, n.rounded() == n, n > 0,
+        if let (n, len) = Self.amount(w, i), n.rounded() == n, n > 0,
             at(len) == "days" || at(len) == "day", at(len + 1) == "ago"
         {
             return (Int(n), len + 2)
@@ -459,8 +457,6 @@ public struct WordsParser: Sendable {
 
         enum Item {
             case amount(Double, words: String)
-            case couple
-            case few
             case name(Name, words: String)
             case time(Time, words: String)
             case day(Int)
@@ -610,17 +606,8 @@ public struct WordsParser: Sendable {
                     items.append(.name(n, words: words(i, n.length)))
                     i += n.length
                 } else if let a = WordsParser.amount(w, i) {
-                    switch a {
-                    case .number(let n, let len):
-                        items.append(.amount(n, words: words(i, len)))
-                        i += len
-                    case .few(let len):
-                        items.append(.few)
-                        i += len
-                    case .couple(let len):
-                        items.append(.couple)
-                        i += len
-                    }
+                    items.append(.amount(a.value, words: words(i, a.length)))
+                    i += a.length
                 } else if w[i] == "of" {
                     items.append(.of)
                     i += 1
@@ -691,8 +678,6 @@ public struct WordsParser: Sendable {
             var clauseDay: [Int: Int] = [:]
             var clause = 0
             var current: Draft?
-            var couple = false
-            var few = false
             var unitIds: [String]?
             // A name said before its amount ("vaped twice", "coffee x2").
             var pending: [String]?
@@ -719,13 +704,6 @@ public struct WordsParser: Sendable {
                     close()
                     current = Draft(amount: n, amountWords: words, habitIds: pending, clause: clause)
                     pending = nil
-                case .few:
-                    close()
-                    couple = true
-                    few = true
-                case .couple:
-                    close()
-                    couple = true
                 case .of:
                     if current == nil || unitIds == nil && current?.habitIds != nil { unread.append("of") }
                 case .name(let n, let words):
@@ -749,7 +727,7 @@ public struct WordsParser: Sendable {
                         }
                         close()
                     }
-                    if current == nil, !couple, pending == nil, n.isUnit, n.length == 1,
+                    if current == nil, pending == nil, n.isUnit, n.length == 1,
                         parser.singularUnits.contains(words.lowercased())
                     {
                         current = Draft(amount: 1, amountWords: words, clause: clause)
@@ -757,8 +735,7 @@ public struct WordsParser: Sendable {
                         continue
                     }
                     guard current != nil, current!.habitIds == nil else {
-                        if couple {
-                        } else if pending == nil, !n.isUnit || n.habitIds.count == 1 {
+                        if pending == nil, !n.isUnit || n.habitIds.count == 1 {
                             pending = n.habitIds
                         } else {
                             unread.append(words)
@@ -791,11 +768,6 @@ public struct WordsParser: Sendable {
             close()
             flushPending()
 
-            if couple {
-                return .clarify(
-                    question: few ? "How many is a few?" : "How many is a couple?",
-                    chips: (few ? [3.0, 4] : [2.0, 3]).map { Chip(label: "\(Int($0))", quantity: $0) })
-            }
             // A clause with no entry lends its time and day to the entries that said none.
             let entryClauses = Set(drafts.map(\.clause))
             let sharedTime = clauseTime.filter { !entryClauses.contains($0.key) }.first?.value

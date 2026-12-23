@@ -84,6 +84,7 @@ extension PhoneTier {
     // MARK: What's still in you
 
     static let stillInYouWords = ["still in me", "still in my system", "left in me", "left in my system", "in my system", "still in you"]
+    static let asksHowMuch = ["what", "how much", "is there", "is any", "anything"]
     static let whatIfLeads = ["if i have", "what if i have", "if i had", "if i drink", "if i get"]
     static let substanceWords: [BodyLoad.Substance: [String]] = [
         .caffeine: ["coffee", "coffees", "espresso", "latte", "tea", "caffeine", "energy drink", "red bull", "cola"],
@@ -95,7 +96,8 @@ extension PhoneTier {
     static func stillInYou(_ lower: String, journal: JournalModel, settings: SettingsModel) -> [CoachBlock]? {
         // "2 coffees at bedtime" is a log; only a question about bedtime is this.
         let asksLoad =
-            stillInYouWords.contains(where: lower.contains) || (lower.contains("bedtime") && lower.hasPrefix("how much"))
+            asksHowMuch.contains(where: lower.hasPrefix) && stillInYouWords.contains(where: lower.contains)
+            || lower.contains("bedtime") && lower.hasPrefix("how much")
         let whatIf = whatIfLeads.contains(where: lower.hasPrefix)
         let habit = servingHabit(lower, journal: journal)
         guard asksLoad || (whatIf && habit != nil) else { return nil }
@@ -164,7 +166,9 @@ extension PhoneTier {
     /// confirm; nothing is made until the person taps through them.
     static func report(_ lower: String, journal: JournalModel) -> [CoachBlock]? {
         let words = Set(lower.split { !$0.isLetter }.map(String.init))
-        guard words.contains("report") || words.contains("pdf"), !words.contains("crash") else { return nil }
+        let makes: Set<String> = ["make", "create", "write", "build", "prepare", "want", "need", "get", "give"]
+        guard words.contains("report") || words.contains("pdf"), !makes.isDisjoint(with: words), words.isDisjoint(with: ["crash", "bug", "problem"])
+        else { return nil }
         let habit = journal.activeHabits.first { h in
             let name = h.name.lowercased()
             return name.contains(" ") ? lower.contains(name) : words.contains(name) || words.contains(name + "s")

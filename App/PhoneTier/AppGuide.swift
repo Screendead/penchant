@@ -226,23 +226,22 @@ enum AppGuide {
         }
     }
 
-    static let leads = [
-        "how do i ", "how can i ", "where do i ", "where is ", "where are ", "where's ", "what is ", "what's ",
-        "what are ", "can i ", "how to ",
-    ]
+    static let leads = ["how do i ", "how can i ", "how to ", "where do i ", "where can i ", "where is ", "where are ", "where's "]
 
-    /// "Where is / what is / how do I" plus a name the guide knows.
+    /// "Where is" or "how do I" with the whole of a name the guide knows. Advice ("how do I lose weight") and figures
+    /// ("what's my weight") are not in the guide.
     @MainActor static func answer(_ question: String) -> GuideEntry? {
-        let q = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        guard let lead = leads.first(where: q.hasPrefix) else { return nil }
-        var rest = String(q.dropFirst(lead.count))
+        guard let lead = leads.first(where: question.hasPrefix) else { return nil }
+        var rest = String(question.dropFirst(lead.count))
+        let all = entries
+        func named() -> GuideEntry? { all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest } }
+        if let entry = named() { return entry }
         for verb in ["turn off ", "turn on ", "change ", "find ", "see ", "open ", "use ", "set ", "the ", "my ", "a "]
         where rest.hasPrefix(verb) {
             rest = String(rest.dropFirst(verb.count))
+            if let entry = named() { return entry }
         }
-        let all = entries
-        return all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest }
-            ?? all.first { e in e.asks.contains { rest.contains($0) } }
+        return nil
     }
 
     // MARK: For the server

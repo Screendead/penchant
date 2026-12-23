@@ -45,13 +45,9 @@ enum Words {
     #expect(confirm.isEmpty)
 }
 
-// Today: the prompt reads "a couple" as 2. Plan: it asks.
-@Test func aCoupleAsks() {
-    guard case .clarify(_, let chips) = Words.parser().parse("a couple of coffees", now: Words.now) else {
-        Issue.record("not asked")
-        return
-    }
-    #expect(chips.map(\.quantity) == [2, 3])
+@Test func aCoupleIsTwoAndAFewThree() throws {
+    #expect(try #require(Words.handled("a couple of coffees")).0.map(\.input.quantity) == [2])
+    #expect(try #require(Words.handled("a few coffees")).0.map(\.input.quantity) == [3])
 }
 
 // Today: yesterday and today, or up to 7 picked days within 14. Plan: day words reach 14 days back in one sentence.
