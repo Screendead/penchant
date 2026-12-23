@@ -82,8 +82,8 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
         if (dist < r) {
             float s = clamp((d.y + r) / (1.6 * r), 0.0, 1.0);
             float3 body = s < 0.5 ? mix(hex3(0xFFE65C), hex3(0xFF9A3C), smoothstep(0.05, 0.5, s)) : mix(hex3(0xFF9A3C), hex3(0xFF2B8A), (s - 0.5) / 0.5);
-            // Held under the ceiling, yellow turns olive; leaning the body towards sunLow keeps it a lit sun.
-            body = mix(body, hex3(0xFF2B8A), 0.4 * (1.0 - bright));
+            // Held under the ceiling, yellow turns olive and orange brown; pink keeps its colour, so a dim sun is a pink one.
+            body = mix(body, hex3(0xFF2B8A), 0.85 * (1.0 - bright));
             body = mix(body, hex3(0xFF8A3C), bright * (1.0 - smoothstep(0.4, 0.9, sun)) * (1.0 - s) * 0.75);
             float cut = 0.0;
             float pos = -0.42 * r, gap = 0.012 * r, stripe = 0.13 * r;

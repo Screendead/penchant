@@ -8,7 +8,21 @@ import Wire
 final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
     init() {}
 
-    func connect() async -> Bool { await PhoneWorkout.shared.connect() }
+    private static let shares: Set<HKSampleType> = [HKObjectType.workoutType()]
+    private static let reads: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+
+    func willAsk() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: Self.shares, read: Self.reads)) == .shouldRequest
+    }
+
+    func connect() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            store.requestAuthorization(toShare: Self.shares, read: Self.reads) { answered, _ in c.resume(returning: answered) }
+        }
+    }
+
     func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent> {
         await PhoneWorkout.shared.start(id: id, kind: kind, activity: activity, at: at)
     }

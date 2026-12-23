@@ -39,6 +39,8 @@ enum SessionRecorder: Equatable, Sendable {
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private var publishing: Task<Void, Never>?
     @ObservationIgnored private var recording: Task<Void, Never>?
+    /// The last session's workout closing, which the next one's waits for.
+    @ObservationIgnored private(set) var closing: Task<Void, Never>?
     /// A session the wrist started before the journal could say what it is.
     @ObservationIgnored private var waiting: LiveMessage?
     @ObservationIgnored private var lastAt = Date.distantPast
@@ -123,8 +125,11 @@ enum SessionRecorder: Equatable, Sendable {
         var word = LiveMessage(.end)
         word.id = current.id
         word.save = saved
-        _ = await watch.send(word)
-        await workouts.end(save: saved)
+        // The log is safe: Health takes seconds to close a workout, and nobody waits for it.
+        closing = Task { [watch, workouts, word] in
+            _ = await watch.send(word)
+            await workouts.end(save: saved)
+        }
         run = nil
         recorder = .none
         recording?.cancel()
@@ -193,8 +198,15 @@ enum SessionRecorder: Equatable, Sendable {
         recording?.cancel()
         recording = Task { [weak self] in
             guard let self, let journal else { return }
-            guard await workouts.connect(), self.run?.id == run.id else {
-                if self.run?.id == run.id { recorder = .none }
+            await closing?.value
+            // The session's clock waits while iOS asks about Health over it.
+            let asks = await workouts.willAsk()
+            if asks, self.run?.id == run.id { apply(.pause) }
+            let allowed = await workouts.connect()
+            guard self.run?.id == run.id else { return }
+            if asks { apply(.resume) }
+            guard allowed else {
+                recorder = .none
                 return
             }
             recorder = .phone

@@ -181,14 +181,19 @@ struct HeartBand: View {
 
     var body: some View {
         GeometryReader { space in
-            let at = { (value: Int) in space.size.width * Double(min(max(value, least), most) - least) / Double(max(most - least, 1)) }
+            let knob = 18.0
+            let at = { (value: Int) in
+                knob / 2 + (space.size.width - knob) * Double(min(max(value, least), most) - least) / Double(max(most - least, 1))
+            }
             let (from, to) = (at(low ?? least), at(high ?? most))
             ZStack(alignment: .topLeading) {
                 bar(3).fill(look.palette.line.color).frame(height: 6).offset(y: 23)
-                bar(7).fill(look.palette.accent.color.opacity(0.4)).frame(width: max(6, to - from), height: 14).offset(x: from, y: 19)
+                if low != nil || high != nil {
+                    bar(7).fill(look.palette.accent.color.opacity(0.4)).frame(width: max(6, to - from), height: 14).offset(x: from, y: 19)
+                }
                 if let bpm {
                     bar(9).fill(outside ? look.palette.danger.color : look.palette.text.color)
-                        .frame(width: 18, height: 18).offset(x: at(bpm) - 9, y: 17)
+                        .frame(width: knob, height: knob).offset(x: at(bpm) - knob / 2, y: 17)
                 }
                 HStack(spacing: 0) {
                     if let low { figure(low) }

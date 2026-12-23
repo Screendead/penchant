@@ -77,8 +77,8 @@ public func readinessFrom(_ inputs: RecoveryInputs, today day: DayKey) -> Readin
     if alcMod {
         reasons.append(
             alcHigh
-                ? "You drank a fair amount last evening, and alcohol disturbs recovery overnight."
-                : "You drank last evening, and alcohol disturbs recovery overnight.")
+                ? "You drank a fair amount last night."
+                : "You drank last night.")
     }
 
     let flags = [hrvLow, rhrHigh, sleepLow, alcMod].filter { $0 }.count
