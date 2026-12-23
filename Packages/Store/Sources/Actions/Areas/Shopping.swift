@@ -172,8 +172,8 @@ public enum ShoppingAdd: Action {
     }
 
     public static let id = ActionID("shopping.add")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("food.shopping")]
+    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("food.shopping"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("name", ShoppingRules.name), ("amount", ShoppingRules.amount), ("unit", ShoppingRules.unit),
@@ -222,8 +222,8 @@ public enum ShoppingRemove: Action {
     }
 
     public static let id = ActionID("shopping.remove")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("food.shopping")]
+    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("food.shopping"), .coach]
     public static let schema = Schema.object(properties: [("id", .string(minUTF16: 1, maxUTF16: 40))], required: ["id"])
     public static let codes: [RefusalCode] = [.shape, .gone, .long, .locked, .amount]
 
@@ -279,8 +279,8 @@ public enum ShoppingTick: Action {
     public typealias Input = ShoppingTickInput
 
     public static let id = ActionID("shopping.tick")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("food.shopping")]
+    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("food.shopping"), .coach]
     public static let schema = ShoppingTickInput.schema
     public static let codes: [RefusalCode] = [.shape, .name, .unit, .amount, .gone, .already, .fits, .long, .locked]
 
@@ -356,8 +356,8 @@ public enum ShoppingUntick: Action {
     public typealias Input = ShoppingTickInput
 
     public static let id = ActionID("shopping.untick")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("food.shopping")]
+    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("food.shopping"), .coach]
     public static let schema = ShoppingTickInput.schema
     public static let codes: [RefusalCode] = [.shape, .name, .unit, .amount, .gone, .fits, .long, .locked]
 

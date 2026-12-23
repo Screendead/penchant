@@ -132,6 +132,20 @@
         "x-refusal": "clinical"
       }
     },
+    "coach.setRunsPlan": {
+      "policy": "confirm",
+      "refusals": ["shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": ["on"],
+        "additionalProperties": false
+      }
+    },
     "day.markClean": {
       "policy": "now",
       "refusals": ["future","has_entries","locked","shape","unknown_habit"],
@@ -184,6 +198,22 @@
           }
         },
         "required": ["day","text"],
+        "additionalProperties": false
+      }
+    },
+    "dinner.setTime": {
+      "policy": "now",
+      "refusals": ["locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          }
+        },
+        "required": ["minute"],
         "additionalProperties": false
       }
     },
@@ -1231,6 +1261,48 @@
           }
         },
         "required": ["habitId"],
+        "additionalProperties": false
+      }
+    },
+    "intake.answer": {
+      "policy": "now",
+      "refusals": ["amount","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(?:[a-z]+\\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4})$",
+            "x-minUtf16": 3,
+            "x-maxUtf16": 40
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1000
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60
+            },
+            "maxItems": 8
+          },
+          "number": {
+            "type": "number",
+            "maximum": 100000.0,
+            "x-refusal": "amount"
+          },
+          "yes": {
+            "type": "boolean"
+          },
+          "skipped": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id"],
         "additionalProperties": false
       }
     },
@@ -3356,6 +3428,22 @@
         "additionalProperties": false
       }
     },
+    "session.deleteLog": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "logId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["logId"],
+        "additionalProperties": false
+      }
+    },
     "session.doToday": {
       "policy": "now",
       "refusals": ["amount","locked","logged","long","no_session","past","per_day","running","same_day","shape","too_far"],
@@ -3369,6 +3457,90 @@
           }
         },
         "required": ["session"],
+        "additionalProperties": false
+      }
+    },
+    "session.feedback": {
+      "policy": "now",
+      "refusals": ["amount","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "logID": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "felt": {
+            "type": "string",
+            "enum": ["good","fine","drained","worse"]
+          },
+          "effort": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 20,
+            "x-refusal": "amount"
+          },
+          "enjoy": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "x-refusal": "amount"
+          },
+          "note": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 500
+          }
+        },
+        "required": ["logID"],
+        "additionalProperties": false
+      }
+    },
+    "session.fixSet": {
+      "policy": "now",
+      "refusals": ["fits","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "logId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19
+          },
+          "set": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "x-refusal": "fits"
+          },
+          "kg": {
+            "type": "number",
+            "maximum": 1000.0,
+            "x-refusal": "fits"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "x-refusal": "fits"
+          },
+          "notDone": {
+            "type": "boolean"
+          }
+        },
+        "required": ["logId","step","set"],
         "additionalProperties": false
       }
     },
@@ -3481,6 +3653,218 @@
           }
         },
         "required": ["session","from","to"],
+        "additionalProperties": false
+      }
+    },
+    "shopping.add": {
+      "policy": "now",
+      "refusals": ["already","amount","fits","locked","long","name","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 100,
+            "x-refusal": "name"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "x-refusal": "amount"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["g","ml","item"],
+            "x-refusal": "unit"
+          },
+          "id": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    "shopping.remove": {
+      "policy": "now",
+      "refusals": ["amount","gone","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    "shopping.tick": {
+      "policy": "now",
+      "refusals": ["already","amount","fits","gone","locked","long","name","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 80
+          },
+          "planId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 100,
+            "x-refusal": "name"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "x-refusal": "amount"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["g","ml","item"],
+            "x-refusal": "unit"
+          }
+        },
+        "required": ["line"],
+        "additionalProperties": false
+      }
+    },
+    "shopping.untick": {
+      "policy": "now",
+      "refusals": ["amount","fits","gone","locked","long","name","shape","unit"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 80
+          },
+          "planId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "name": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 100,
+            "x-refusal": "name"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "x-refusal": "amount"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["g","ml","item"],
+            "x-refusal": "unit"
+          }
+        },
+        "required": ["line"],
+        "additionalProperties": false
+      }
+    },
+    "training.setLoads": {
+      "policy": "now",
+      "refusals": ["amount","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dumbbells": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0.0,
+              "maximum": 200.0,
+              "x-refusal": "amount"
+            },
+            "maxItems": 40,
+            "x-refusal": "amount"
+          },
+          "kettlebells": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0.0,
+              "maximum": 200.0,
+              "x-refusal": "amount"
+            },
+            "maxItems": 40,
+            "x-refusal": "amount"
+          },
+          "pairs": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    "training.setProfile": {
+      "policy": "now",
+      "refusals": ["amount","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7,
+              "x-refusal": "shape"
+            },
+            "maxItems": 7
+          },
+          "trainAtMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "x-refusal": "shape"
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["pullUpBar","dumbbells","kettlebell","band","bench","gym"]
+            },
+            "maxItems": 6
+          },
+          "cardio": {
+            "type": "string",
+            "enum": ["walking","running","cycling","elliptical","rowing","stairs"]
+          },
+          "birthYear": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2100,
+            "x-refusal": "amount"
+          },
+          "startWeek": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "x-refusal": "shape"
+          }
+        },
+        "required": [],
         "additionalProperties": false
       }
     },

@@ -910,6 +910,12 @@ func tableVariant(_ id: String) -> (Variant, Exercise)? {
     return nil
 }
 
+/// Each table variant once, in the table's order.
+func tableVariants() -> [Variant] {
+    var seen = Set<String>()
+    return exercises.flatMap { $0.1.flatMap(\.variants) }.filter { seen.insert($0.id).inserted }
+}
+
 private func variantFor(_ e: Exercise, _ kit: Set<Equipment>, _ bodyweight: Bool) -> Variant {
     bodyweight ? e.variants.last! : e.variants.first { $0.needs.isSubset(of: kit) }!
 }

@@ -18,6 +18,9 @@ enum LabelRenders {
             RenderCase("label-nothing") { journal in
                 LabelFlow(target: .log(day: journal.day), start: .result, fields: LabelFields(lines: ["RIOJA"]))
             },
+            RenderCase("label-ask") { journal in
+                LabelFlow(target: .meal(day: journal.day), start: .result, fields: LabelFields(), unread: TalkRenders.samplePhoto)
+            },
             // No habit is certain: the choice is on the page.
             RenderCase("label-which", prepare: { await TodayRenders.keep(9, $0) }) { journal in
                 LabelFlow(

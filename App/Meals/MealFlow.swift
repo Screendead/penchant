@@ -296,7 +296,7 @@ struct MealFlow: View {
                             value: amount, unit: item.amount == 1 ? item.unit : item.unit + "s", in: 0.25...20, step: 0.25,
                             text: { journal.number($0) })
                     }
-                    Text(MealCard.figures([item], journal: journal)).type(TypeScale.bodyL, .muted)
+                    Text(MealWords.figures([item], journal: journal)).type(TypeScale.bodyL, .muted)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -383,13 +383,13 @@ private struct MealCheckRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center) {
-                Text(titled ? draft.text : MealCard.figures(draft.items, journal: journal)).type(TypeScale.bodyL, .text)
+                Text(titled ? draft.text : MealWords.figures(draft.items, journal: journal)).type(TypeScale.bodyL, .text)
                 Spacer(minLength: Space.m)
                 DatePicker("Time", selection: time, displayedComponents: [.hourAndMinute])
                     .labelsHidden()
                     .tint(look.palette.accent.color)
             }
-            if titled { Text(MealCard.figures(draft.items, journal: journal)).type(TypeScale.body, .muted) }
+            if titled { Text(MealWords.figures(draft.items, journal: journal)).type(TypeScale.body, .muted) }
             if single {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(draft.items.enumerated()), id: \.offset) { i, item in
@@ -418,23 +418,9 @@ private struct MealCheckRow: View {
     }
 }
 
-/// A logged meal in the conversation; a tap opens it.
-struct MealCard: View {
-    let mealID: String
-    @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        if let meal = journal.meals.first(where: { $0.id == mealID })?.meal {
-            LinkRow(
-                meal.text, lead: meal.time,
-                value: Self.figures(meal.items.map(MealItemInput.init), journal: journal)
-            ) { navigator.start(.mealEdit(id: mealID)) }
-        }
-    }
-
+enum MealWords {
     /// "520 kcal · 31 g protein", or that the figures are not known.
-    static func figures(_ items: [MealItemInput], journal: JournalModel) -> String {
+    @MainActor static func figures(_ items: [MealItemInput], journal: JournalModel) -> String {
         func total(_ n: Nutrient) -> Double? {
             let given = items.compactMap { $0.nutrients?[n.rawValue] }
             return given.isEmpty ? nil : given.reduce(0, +)

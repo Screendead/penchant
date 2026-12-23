@@ -25,6 +25,8 @@ jobs:
           git fetch --no-tags --depth=1 origin master:refs/remotes/origin/master
           git show origin/master:firestore.indexes.json > "$RUNNER_TEMP/master-indexes.json"
           echo "MASTER_INDEXES=$RUNNER_TEMP/master-indexes.json" >> "$GITHUB_ENV"
+      - name: The coach's contract is the one its server on master is built from
+        run: git diff --exit-code --stat origin/master -- fixtures/coach
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

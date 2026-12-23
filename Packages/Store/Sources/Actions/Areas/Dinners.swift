@@ -55,8 +55,8 @@ public enum DinnerSetTime: Action {
     }
 
     public static let id = ActionID("dinner.setTime")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("food.dinners"), .route("food.settings"), .route("household")]
+    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("food.dinners"), .route("food.settings"), .route("household"), .coach]
     public static let schema = Schema.object(properties: [("minute", .integer(minimum: 0, maximum: 1439))], required: ["minute"])
     public static let codes: [RefusalCode] = [.shape, .locked]
 

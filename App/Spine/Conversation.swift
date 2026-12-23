@@ -189,19 +189,15 @@ struct FollowUp: Equatable, Sendable {
     var answer: String?
 }
 
-/// The Claude turn in flight: its status lines as they arrive, and when it began.
+/// The Claude turn in flight, with what has arrived of its reply; dropped if the turn fails.
 struct WorkingTurn: Equatable, Sendable {
     let messageID: String
-    let startedAt: Date
-    var stages: [Stage] = []
-    /// `talk`'s prose so far; dropped if the turn fails.
     var prose = ""
-    /// Each status line's detail, by the index of its stage in `stages`; nil where the server sent none.
-    var details: [String?] = []
+    var blocks: [CoachBlock] = []
 }
 
 /// What the phone tier made of a message. `handOff` set: the request is not routine, and `blocks` is what the
-/// phone shows if Claude cannot be asked (a review card of what it did read, or its fallback line).
+/// phone shows if Claude cannot be asked (a review card of what it did read, or nothing).
 struct PhoneReply: Sendable {
     struct HandOff: Sendable {
         var hint: ParseHint?
@@ -237,6 +233,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     var keptUntil: Date?
     /// When the message was first kept. A failed automatic send keeps it, so the ten-minute rule counts from here.
     var keptSince: Date?
+    /// Sent with a person's message; never stored, so it is gone at the next launch.
+    var photo: CoachPhoto?
 }
 
 /// What the phone tier reads to answer. Everything is on the phone; nothing here reaches a server.
@@ -256,7 +254,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 @MainActor @Observable final class ConversationModel {
     private(set) var messages: [CoachMessage] = []
     /// True while the phone tier is answering.
-    private(set) var answering = false
+    var answering: Bool { answers > 0 }
+    private var answers = 0
     /// The Claude turn in flight; nil when none is.
     private(set) var working: WorkingTurn?
     /// A Claude reply landed while the conversation was not on screen; Today shows a strip line until it is seen.
@@ -269,7 +268,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// Confirm cards whose action is running, so a second tap does not run it again.
     private(set) var confirming: Set<String> = []
 
-    @ObservationIgnored private let context: PhoneTierContext
+    @ObservationIgnored let context: PhoneTierContext
     @ObservationIgnored var tier: any PhoneAnswering
     /// Consent, allowance, the client and the abilities; nil only before a journal is open.
     @ObservationIgnored var coach: CoachCenter?
@@ -277,22 +276,38 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     @ObservationIgnored var replyLanded: (@MainActor (CoachMessage) -> Void)?
     @ObservationIgnored private var turn: Task<TurnOutcome?, Never>?
 
+    /// A message for Claude, held while an earlier one is answered.
+    private struct Asked {
+        let messageID: String
+        let ability: Ability?
+        let trigger: Trigger
+        let hint: ParseHint?
+        let fallback: [CoachBlock]
+    }
+    @ObservationIgnored private var next: [Asked] = []
+    @ObservationIgnored private var asking = false
+
     init(journal: JournalModel, settings: SettingsModel, navigator: Navigator, tier: (any PhoneAnswering)? = nil) {
         context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
         self.tier = tier ?? PhoneTier()
     }
 
     /// Sends the person's words and appends the phone's answer.
-    func send(_ text: String, spoken: Bool = false) async {
+    func send(_ text: String, spoken: Bool = false, photo: CoachPhoto? = nil) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !answering else { return }
+        guard !words.isEmpty || photo != nil else { return }
         draft = ""
-        let id = append(.person, [CoachBlock(.text(words))], spoken: spoken)
-        answering = true
+        let id = append(.person, words.isEmpty ? [] : [CoachBlock(.text(words))], spoken: spoken)
+        if let photo {
+            if let m = messages.firstIndex(where: { $0.id == id }) { messages[m].photo = photo }
+            return await askClaude(id, ability: .talk)
+        }
+        answers += 1
         let reply = await tier.answer(words, spoken: spoken, context: context)
-        answering = false
+        answers -= 1
+        guard isShown(id) else { return }
         guard let handOff = reply.handOff, coach != nil else {
-            if !reply.blocks.isEmpty { append(.coach, reply.blocks, answers: id) }
+            append(.coach, reply.blocks.isEmpty ? [CoachBlock(.notice("I didn't follow that."))] : reply.blocks, answers: id)
             return
         }
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
@@ -302,51 +317,69 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 
     /// Sends a person's message to Claude: the gates, then one turn. `ability` set skips the router ("Ask Claude
     /// instead", a clarify option, "Not what I meant"). `fallback`: what the phone shows when Claude cannot be asked.
+    /// One at a time: a message sent while another is being answered goes when that one is done.
     func askClaude(
         _ messageID: String, ability: Ability? = nil, trigger: Trigger = .message, hint: ParseHint? = nil,
         fallback: [CoachBlock] = []
     ) async {
-        guard let coach, working == nil, let text = words(of: messageID) else { return }
-        let ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint)
-        let plan = coach.router.plan(ask, ability: ability, context: context)
+        next.removeAll { $0.messageID == messageID }
+        next.append(Asked(messageID: messageID, ability: ability, trigger: trigger, hint: hint, fallback: fallback))
+        guard !asking else { return }
+        asking = true
+        while !next.isEmpty { await ask(next.removeFirst()) }
+        asking = false
+    }
+
+    private func ask(_ asked: Asked) async {
+        let (messageID, trigger, hint, fallback) = (asked.messageID, asked.trigger, asked.hint, asked.fallback)
+        guard let coach, let text = words(of: messageID) else { return }
+        var ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint)
+        let plan = coach.router.plan(ask, ability: asked.ability, context: context)
+        let photo = messages.first { $0.id == messageID }?.photo
+        let domain = photo == nil ? plan.domain : CoachPhoto.domain(text)
+        ask.domain = domain
         let handler = coach.handler(for: plan.ability)
-        let needs = plan.needs.union(handler.needs(ask, context: context))
-        // A review card of what the phone read stays useful whatever the gate says; its plain fallback line does not.
-        let kept = fallback.filter { if case .review = $0.kind { true } else { false } }
+        var needs = plan.needs.union(handler.needs(ask, context: context))
+        if photo != nil { needs.insert(domain == .train ? .training : .food) }
         let gate = await coach.gate(needs: needs)
+        guard isShown(messageID) else { return }
         // A gate that answers ends the wait; only offline keeps the message.
         if gate != .open && gate != .offline { forget(messageID) }
         switch gate {
-        case .verify: return reply([CoachBlock(.gate(.verify))] + kept, to: messageID)
-        case .consent: return reply([CoachBlock(.consent)] + kept, to: messageID)
-        case .area(let missing): return reply([CoachBlock(.gate(.area(missing, messageID: messageID)))] + kept, to: messageID)
+        case .verify: return reply([CoachBlock(.gate(.verify))] + fallback, to: messageID)
+        case .consent: return reply([CoachBlock(.consent)] + fallback, to: messageID)
+        case .area(let missing): return reply([CoachBlock(.gate(.area(missing, messageID: messageID)))] + fallback, to: messageID)
         case .offline:
             wait(messageID)
-            if !kept.isEmpty { reply(kept, to: messageID) }
+            if !fallback.isEmpty { reply(fallback, to: messageID) }
             return
         case .spent(let returns):
-            return reply([CoachBlock(.gate(.spent(returns: returns, messageID: messageID)))] + kept, to: messageID)
+            return reply([CoachBlock(.gate(.spent(returns: returns, messageID: messageID)))] + fallback, to: messageID)
         case .open: break
         }
         guard let consent = coach.consent.record else { return }
         // `keptSince` stays, so a send that goes offline again keeps the first time the message was kept.
         setWaiting(messageID, nil)
-        working = WorkingTurn(messageID: messageID, startedAt: context.journal.clock())
+        working = WorkingTurn(messageID: messageID)
         await RecordKeeper.beforeTurn(context.journal, self)
+        var parts = await handler.parts(ask, attach: plan.parts, context: context)
+        if let sent = photo?.part(for: domain ?? .food) { parts[sent.name] = sent.part }
         let input = TurnInput(
             ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
-            parts: await handler.parts(ask, attach: plan.parts, context: context))
+            parts: parts, domain: domain)
+        // Cleared while the parts were read: nothing is sent.
+        guard working != nil else { return }
         let planned = plan.ability
         let tools = HandlerTools { @MainActor [context] call, areas, routed in
             await coach.handler(for: routed ?? planned).tool(call, areas: areas, context: context)
         }
         let stream = coach.client.run(input, consent: consent, tools: tools)
-        let task = Task { [weak self] () -> TurnOutcome? in
+        let task = Task { [weak self, context] () -> TurnOutcome? in
             for await update in stream {
                 switch update {
-                case .status(let stage, let detail):
-                    self?.working?.stages.append(stage)
-                    self?.working?.details.append(detail)
+                case .status: break
+                case .block(let wire):
+                    if let block = GeneralCoach.block(wire, journal: context.journal) { self?.working?.blocks.append(block) }
                 case .text(let prose): self?.working?.prose = prose
                 case .finished(let outcome): return outcome
                 }
@@ -358,7 +391,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn = nil
         working = nil
         // Stop: the call is dropped, nothing is applied and nothing is said.
-        guard let outcome, outcome.reason != .stopped else { return }
+        guard let outcome, outcome.reason != .stopped, isShown(messageID) else { return }
         coach.allowance.band = outcome.band
         if outcome.reason != .offline { forget(messageID) }
         switch outcome.reason {
@@ -367,7 +400,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             let blocks = await answered.blocks(outcome, ask: ask, context: context)
             coach.recordRead(outcome.read, at: context.journal.clock())
             let message = append(
-                .coach, blocks.isEmpty ? kept : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
+                .coach, blocks.isEmpty ? fallback : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
                 answers: messageID)
             if let landed = messages.first(where: { $0.id == message }) { replyLanded?(landed) }
         case .clarify:
@@ -375,17 +408,20 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             reply([CoachBlock(.clarify(question: clarify.question, options: clarify.options, messageID: messageID))], to: messageID)
         case .offline:
             wait(messageID)
-            if !kept.isEmpty { reply(kept, to: messageID) }
+            if !fallback.isEmpty { reply(fallback, to: messageID) }
         case .enough:
-            reply([CoachBlock(.gate(.spent(returns: outcome.band.returns, messageID: messageID)))] + kept, to: messageID)
-        case .noConsent: reply([CoachBlock(.consent)] + kept, to: messageID)
-        case .unverified, .guest: reply([CoachBlock(.gate(.verify))] + kept, to: messageID)
-        default: reply([CoachBlock(.gate(.failed(outcome.reason, messageID: messageID)))] + kept, to: messageID)
+            reply([CoachBlock(.gate(.spent(returns: outcome.band.returns, messageID: messageID)))] + fallback, to: messageID)
+        case .noConsent: reply([CoachBlock(.consent)] + fallback, to: messageID)
+        case .unverified, .guest: reply([CoachBlock(.gate(.verify))] + fallback, to: messageID)
+        default: reply([CoachBlock(.gate(.failed(outcome.reason, messageID: messageID)))] + fallback, to: messageID)
         }
     }
 
     /// Stop: cancels the call. A turn that never reached its end is not charged.
-    func stop() { turn?.cancel() }
+    func stop() {
+        if turn == nil { working = nil }
+        turn?.cancel()
+    }
 
     /// "Send now" on a message kept for a connection, and the automatic send when one returns. A message kept for
     /// the allowance waits for its time.
@@ -463,8 +499,18 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }.joined(separator: "\n")
     }
 
-    /// The prototype's Clear: an empty thread.
-    func clear() { messages = [] }
+    /// An empty conversation, for good: what was said is not read back, and an answer under way is dropped.
+    func clear() {
+        context.settings.threadClearedAt = context.journal.clock()
+        messages = []
+        next = []
+        working = nil
+        turn?.cancel()
+        coach?.keepWaiting([])
+    }
+
+    /// False once the message was cleared.
+    private func isShown(_ messageID: String) -> Bool { messages.contains { $0.id == messageID } }
 
     /// A receipt's Undo: takes the change back and marks the block.
     func undo(_ block: CoachBlock) async {
@@ -537,21 +583,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         case .action(let p):
             confirming.insert(block.id)
             defer { confirming.remove(block.id) }
-            let journal = context.journal
-            guard let input = try? JSONEncoder().encode(p.action.input),
-                let receipt = try? await journal.runner.run(
-                    tool: p.action.tool, input: input, ctx: journal.context(via: .coach), confirmed: true)
-            else { return replace(block.id, with: .receipt(words: "That wasn't saved. Try it again.", undo: nil, refused: true)) }
-            switch receipt.outcome {
-            case .applied:
-                journal.refreshWhole(receipt.refs)
-                await journal.patterns?.loadRecords()
-                replace(block.id, with: .receipt(words: receipt.words, undo: receipt.undo?.id, refused: false))
-            case .refused, .needsConfirm:
-                replace(block.id, with: .receipt(words: receipt.words, undo: nil, refused: true))
-            }
+            swap(block, for: await TalkReply.run(p.action, journal: context.journal, confirmed: true))
         }
     }
+
+    var journal: JournalModel { context.journal }
 
     /// Opens what a `link` or `flow` block points at.
     func open(_ target: BlockTarget) {
@@ -588,7 +624,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// here. An id already shown keeps its place and state.
     func restore(_ stored: [CoachMessage]) {
         let have = Set(messages.map(\.id))
-        let new = stored.filter { !have.contains($0.id) }
+        let cleared = context.settings.threadClearedAt
+        let new = stored.filter { m in !have.contains(m.id) && cleared.map { m.at > $0 } ?? true }
         guard !new.isEmpty else { return }
         // A phone reply can land in the same millisecond as the message it answers, and a reload brings records in
         // the store's order, so at a tie the person's message goes first, then a reply after the one it answers.

@@ -4,7 +4,7 @@ import Testing
 
 @testable import Actions
 
-/// `fixtures/actions/` holds the schema the server reads and the cases both sides run. SwiftPM resources cannot
+/// `fixtures/coach/` holds the schema the server reads and the cases both sides run. SwiftPM resources cannot
 /// sit outside the package, so the tests find it from this file's path.
 enum ActionFixtures {
     static let directory = URL(fileURLWithPath: #filePath)
@@ -13,7 +13,7 @@ enum ActionFixtures {
         .deletingLastPathComponent()  // Actions
         .deletingLastPathComponent()  // Packages
         .deletingLastPathComponent()  // repository
-        .appendingPathComponent("fixtures/actions")
+        .appendingPathComponent("fixtures/coach")
 }
 
 extension Store.RefusalCode {

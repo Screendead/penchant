@@ -65,6 +65,11 @@ struct LabelFlow: View {
     @State private var picking = false
     @State private var newName = ""
     @State private var camera = LabelCamera()
+    /// The photo last read here, for the coach to read when this phone could not; dropped with the page.
+    @State private var unread: CoachPhoto?
+    @State private var asking = false
+    @State private var trouble: String?
+    @Environment(CoachCenter.self) private var coach: CoachCenter?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(AppModel.self) private var app
@@ -74,13 +79,14 @@ struct LabelFlow: View {
     /// `start` and `fields` open on a later page, for renders.
     init(
         target: LabelTarget, back: (() -> Void)? = nil, done: ((LabelResult) -> Void)? = nil, start: Step = .camera,
-        fields: LabelFields? = nil
+        fields: LabelFields? = nil, unread: CoachPhoto? = nil
     ) {
         self.target = target
         self.back = back
         self.done = done
         _step = State(initialValue: start)
         _fields = State(initialValue: fields)
+        _unread = State(initialValue: unread)
     }
 
     var body: some View {
@@ -164,6 +170,7 @@ struct LabelFlow: View {
         reading = true
         still = UIImage(data: data)
         let got = await reader.read(image: data)
+        unread = CoachPhoto(data)
         still = nil
         reading = false
         took(got)
@@ -187,8 +194,26 @@ struct LabelFlow: View {
         }
     }
 
+    /// Sends the photo on this tap; its figures land where the phone's own would have.
+    private func askCoach() {
+        guard let unread, let coach, let settings = app.settings else { return }
+        asking = true
+        trouble = nil
+        Task {
+            let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+            let read = await CoachLabel.read(unread, coach: coach, context: context)
+            asking = false
+            switch read {
+            case .success(let fields): took(fields)
+            case .failure(let failure): trouble = CoachLabel.words(failure)
+            }
+        }
+    }
+
     private func readAgain() {
         fields = nil
+        unread = nil
+        trouble = nil
         step = .camera
         camera.start(steady: took)
     }
@@ -218,7 +243,20 @@ struct LabelFlow: View {
         } else {
             FlowPage(
                 target.isFood ? "No figures on that label" : "Nothing to log on that label", back: { readAgain() }, leave: leave,
-                primary: FlowAction("Read it again") { readAgain() })
+                primary: FlowAction("Read it again", enabled: !asking) { readAgain() },
+                secondary: unread != nil && coach != nil ? FlowAction("Ask the coach to read it", enabled: !asking) { askCoach() } : nil
+            ) {
+                if let unread {
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        PhotoThumb(photo: unread, side: 260, whole: true).frame(maxWidth: .infinity)
+                        if asking {
+                            LensWorking(word: "Reading")
+                        } else {
+                            Text(trouble ?? CoachPhoto.words).type(TypeScale.body, trouble == nil ? .muted : .text)
+                        }
+                    }
+                }
+            }
         }
     }
 

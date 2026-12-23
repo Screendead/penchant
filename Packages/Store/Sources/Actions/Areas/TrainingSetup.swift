@@ -47,8 +47,8 @@ public enum TrainingSetProfile: Action {
     }
 
     public static let id = ActionID("training.setProfile")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("training.setup"), .route("training.settings")]
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("training.setup"), .route("training.settings"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("weekdays", .array(items: .integer(minimum: 1, maximum: 7, refusal: .shape), maxItems: 7)),
@@ -142,8 +142,8 @@ public enum TrainingSetLoads: Action {
         items: .number(exclusiveMinimum: 0, maximum: maxKg, refusal: .amount), maxItems: maxWeights, refusal: .amount)
 
     public static let id = ActionID("training.setLoads")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("training.settings")]
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .coach]
     public static let schema = Schema.object(
         properties: [("dumbbells", weights), ("kettlebells", weights), ("pairs", .boolean)], required: [])
     public static let codes: [RefusalCode] = [.shape, .amount, .gone, .locked]
@@ -265,8 +265,8 @@ public enum CoachSetRunsPlan: Action {
     }
 
     public static let id = ActionID("coach.setRunsPlan")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .need("coachRunsPlan")]
+    public static let policy = ApplyPolicy.confirm(undo: 0)
+    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .need("coachRunsPlan"), .coach]
     public static let schema = Schema.object(properties: [("on", .boolean)], required: ["on"])
     public static let codes: [RefusalCode] = [.shape]
 
@@ -312,9 +312,9 @@ public enum IntakeAnswerSave: Action {
     }
 
     public static let id = ActionID("intake.answer")
-    public static let policy = ApplyPolicy.uiOnly
+    public static let policy = ApplyPolicy.now(undo: 0)
     public static let entryPoints: [EntryPoint] = [
-        .route("training.about"), .route("training.setup"), .need("anythingChanged"),
+        .route("training.about"), .route("training.setup"), .need("anythingChanged"), .coach,
     ]
     public static let schema = Schema.object(
         properties: [

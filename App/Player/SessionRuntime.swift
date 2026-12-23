@@ -101,6 +101,9 @@ import Wire
     }
 
     /// The Watch moved to a step by itself while this phone slept, and asks for its sound.
+    /// The coach's words, aloud while spoken cues are on.
+    func speak(_ words: String) { sounds.play("coach \(words)", .now, words) }
+
     func say(_ step: String?, _ word: String?, run: SessionRun, at now: Date) {
         guard let step, let word = word.flatMap(StepSounds.Word.init), let cue = run.cue(at: now) else { return }
         let ahead = cue.ahead ?? []
@@ -320,6 +323,8 @@ struct TapeOp: Codable, Equatable {
     var kg: Double?
     var secs: Int?
     var verdict: String?
+    /// A revised plan's snapshot.
+    var plan: String?
 
     var at: Date { Date(timeIntervalSince1970: Double(atMs) / 1000) }
 
@@ -355,6 +360,11 @@ struct TapeOp: Codable, Equatable {
             k = "heartEnded"
             bpm = avg
             reps = peak
+        case .coach(let reachable):
+            k = reachable ? "coach" : "noCoach"
+        case .revise(let next):
+            k = "revise"
+            plan = snapshotOf(next).map { String(decoding: JSON.encode($0.json), as: UTF8.self) }
         }
     }
 
@@ -372,6 +382,10 @@ struct TapeOp: Codable, Equatable {
         case "heart": bpm.map { .heart(bpm: $0) }
         case "watchStop": bpm.map { .watchStop(bpm: $0) }
         case "heartEnded": .heartEnded(avg: bpm, peak: reps)
+        case "coach": .coach(reachable: true)
+        case "noCoach": .coach(reachable: false)
+        case "revise":
+            plan.flatMap { try? JSON.decode(Data($0.utf8)) }.flatMap(SessionSnapshot.read).map { .revise(planFromSnapshot($0)) }
         default: nil
         }
     }

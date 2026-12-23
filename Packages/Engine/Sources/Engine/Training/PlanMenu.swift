@@ -44,3 +44,18 @@ public func menuAlternatives(_ id: String, kit: Set<Equipment>) -> [MenuExercise
     guard let (_, e) = tableVariant(id) else { return [] }
     return e.variants.compactMap { menuExercise($0.id, kit: kit) }.filter { $0.id != id }
 }
+
+/// Every exercise and move the menu can hold, whatever the kit: what the coach's server is told a plan may name.
+public struct MenuEntry: Equatable, Sendable {
+    public let exercise: MenuExercise
+    public let needs: Set<Equipment>
+    public let load: LoadKind?
+}
+
+public func wholeMenu() -> [MenuEntry] {
+    let all = Set(Equipment.allCases)
+    let moves = cardioMoves.compactMap { menuExercise($0.id, kit: all) }.map { MenuEntry(exercise: $0, needs: [], load: nil) }
+    return moves + tableVariants().compactMap { v in
+        menuExercise(v.id, kit: all).map { MenuEntry(exercise: $0, needs: v.needs, load: v.load) }
+    }
+}

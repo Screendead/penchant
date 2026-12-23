@@ -391,30 +391,3 @@ struct TodaysSessionPage: View {
         navigator.start(.player)
     }
 }
-
-/// A week of the plan in the conversation: the coach's written week, a day a row.
-struct PlanPreviewCard: View {
-    let weekStart: DayKey
-    @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
-
-    var body: some View {
-        if let week = authoredWeek(for: weekStart, in: journal.coachState.weeks) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Week of \(journal.dayWords(weekStart))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
-                ForEach(Array(week.sessions.enumerated()), id: \.offset) { _, s in
-                    LinkRow(
-                        s.snapshot.spec.title, lead: DayKey(parsing: s.ref.day).map(journal.dayWords),
-                        value: "\(s.snapshot.minutes) min", chevron: false
-                    ) {}
-                    .disabled(true)
-                }
-                QuietButton("Open the plan") { navigator.show(.training); navigator.open(.trainingPlan) }
-                    .padding(.top, Space.s)
-            }
-            .padding(Space.l)
-            .card()
-        }
-    }
-}

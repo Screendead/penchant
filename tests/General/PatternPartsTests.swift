@@ -19,9 +19,9 @@ import XCTest
         let model = PatternsModel(report: InsightsReport(asOf: journal.today, descriptions: [tagged, weekday]), markers: [marker])
         journal.patterns = model
 
-        let parts = await GeneralCoach.talkParts(journal: journal)
-        XCTAssertEqual(Set(parts.keys), ["habits", "markers", "descriptions"])
-        XCTAssertEqual(parts["habits"]?.value["habits"]?.array?.first?["id"], .string(habit.id))
+        let parts = await PatternParts.all(journal)
+        XCTAssertTrue(Set(parts.keys).isSuperset(of: ["markers", "descriptions"]))
+        XCTAssertNil(parts["findings"])
         XCTAssertEqual(
             parts["markers"]?.value,
             .array([.object(["id": .string("m1"), "day": .string(marker.day), "name": .string("New job")])]))
@@ -48,53 +48,5 @@ import XCTest
         XCTAssertNil(PatternParts.letters([], days: journal))
     }
 
-    func testAMarkProposedInTalkLandsWithUndoAndAnUnknownOneIsRefused() async {
-        let journal = await PreviewJournal.model(.longHistory)
-        let model = PatternsModel(records: JournalLookBackRecords(journal: journal))
-        journal.patterns = model
-        let mark = ProposedAction(
-            tool: "marker.add", input: .object(["day": .string(journal.today.text), "name": .string("New job")]))
-        let gone = ProposedAction(tool: "marker.remove", input: .object(["markerId": .string("nope")]))
-        let run = await GeneralCoach.runPatternActions([mark, gone], journal: journal)
-        XCTAssertEqual(run.receipts.map(\.kind), [
-            .receipt(words: "Marked New job.", undo: run.undo(0), refused: false),
-            .receipt(words: run.words(1), undo: nil, refused: true),
-        ])
-        XCTAssertNotNil(run.undo(0))
-        XCTAssertTrue(model.markers.contains { $0.name == "New job" })
-
-        let settings = SettingsModel(uid: "t", defaults: nil)
-        let blocks = GeneralCoach.blocks(Reply(text: "Done.", actions: [mark]), messageID: "m", journal: journal, settings: settings, ran: run)
-        XCTAssertEqual(blocks.filter { if case .receipt = $0.kind { true } else { false } }.count, 2)
-    }
-
-    /// Removing deletes what the person made, so a proposed removal waits for the card's tap.
-    func testARemovalProposedInTalkWaitsForItsTap() async throws {
-        let journal = await PreviewJournal.model(.longHistory)
-        let model = PatternsModel(records: JournalLookBackRecords(journal: journal))
-        journal.patterns = model
-        let mark = ProposedAction(
-            tool: "marker.add", input: .object(["day": .string(journal.today.text), "name": .string("New job")]))
-        _ = await GeneralCoach.runPatternActions([mark], journal: journal)
-        let id = try XCTUnwrap(model.markers.first { $0.name == "New job" }?.id)
-
-        let remove = ProposedAction(tool: "marker.remove", input: .object(["markerId": .string(id)]))
-        let run = await GeneralCoach.runPatternActions([remove], journal: journal)
-        let line = "Remove New job, \(journal.dayWords(journal.today))?"
-        XCTAssertEqual(run.receipts.map(\.kind), [.confirm(.action(ActionProposal(action: remove, line: line, button: "Remove")))])
-        await model.loadRecords()
-        XCTAssertTrue(model.markers.contains { $0.id == id })
-    }
-
     private func ms(_ d: Date) -> Int64 { Int64(d.timeIntervalSince1970 * 1000) }
-}
-
-extension GeneralCoach.PatternRun {
-    fileprivate func undo(_ i: Int) -> String? {
-        if case .receipt(_, let undo, _) = receipts[i].kind { undo } else { nil }
-    }
-
-    fileprivate func words(_ i: Int) -> String {
-        if case .receipt(let words, _, _) = receipts[i].kind { words } else { "" }
-    }
 }

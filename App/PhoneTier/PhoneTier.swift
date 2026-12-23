@@ -4,52 +4,76 @@ import Engine
 import Foundation
 import Store
 
-/// The phone tier's answers, no Claude: log by words through `WordsParser` (a receipt with Undo, or a review card
-/// when a phrase is not read whole), open a page, counts, "what's next", settings by talk (a confirm card), and
-/// History by talk (`HistoryTalk.swift`), pattern questions from the kept report (`PatternTalk.swift`), and questions
-/// about the app from `AppGuide`.
+/// The phone tier's answers, no Claude. It answers only what it reads whole: an entry by words through `WordsParser`,
+/// today's count, "what's next", a page to open, a setting (`SettingsTalk.swift`), History (`HistoryTalk.swift`), the kept
+/// report (`PatternTalk.swift`) and where something is in the app (`AppGuide`). Everything else goes to Claude, with what
+/// was read as the hint, and as the review card shown only when Claude cannot be asked.
 @MainActor struct PhoneTier: PhoneAnswering {
     func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> PhoneReply {
         let journal = context.journal
-        let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        if let blocks = Self.settings(lower, context.settings) { return PhoneReply(blocks) }
-        if let blocks = Self.patterns(text, lower, journal: journal) { return PhoneReply(blocks) }
-        if let blocks = await Self.history(lower, journal: journal, settings: context.settings) { return PhoneReply(blocks) }
-        if let blocks = Self.next(lower, journal) { return PhoneReply(blocks) }
-        if let blocks = Self.count(lower, journal) { return PhoneReply(blocks) }
-        if let blocks = Self.open(lower) { return PhoneReply(blocks) }
-        if let entry = AppGuide.answer(lower) {
-            return PhoneReply([CoachBlock(.guide(title: entry.title, body: entry.body, target: entry.target))])
-        }
+        let said = Self.plain(text)
+        if let blocks = Self.patterns(text, said, journal: journal) { return PhoneReply(blocks) }
+        if let blocks = await Self.history(said, journal: journal, settings: context.settings) { return PhoneReply(blocks) }
+        if let blocks = Self.next(said, journal) { return PhoneReply(blocks) }
+        if let blocks = Self.count(said, journal) { return PhoneReply(blocks) }
+        if let blocks = Self.open(said) { return PhoneReply(blocks) }
 
         let result = Self.parser(journal, context.settings).read(text, now: journal.clock())
         let wheels = Self.wheels(result)
         var hint: ParseHint?
+        var fallback: [CoachBlock] = []
         switch result.outcome {
-        case .handled(let lines, let confirm) where confirm.isEmpty:
+        case .handled(let lines, let confirm):
+            if !confirm.isEmpty {
+                return PhoneReply([CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels)
+            }
             let blocks = await Self.apply(lines, result, spoken: spoken, journal: journal) + wheels
             if !blocks.isEmpty { return PhoneReply(blocks) }
-        case .handled(let lines, _):
-            let items = Self.items(lines, result, hint: nil, journal: journal)
-            return PhoneReply([CoachBlock(.review(heard: text, items: items))] + wheels)
         case .clarify(let question, let chips):
-            return PhoneReply([
-                CoachBlock(.text(question)), CoachBlock(.replies(Array(Self.replies(text, chips, journal).prefix(2)))),
-            ])
+            fallback = [CoachBlock(.text(question)), CoachBlock(.replies(Array(Self.replies(text, chips, journal).prefix(2))))]
         case .notRoutine(let read):
             hint = read
-            let handOff = PhoneReply.HandOff(hint: read)
             let items = Self.items(read?.read ?? [], result, hint: read, journal: journal)
-            if items.contains(where: { if case .unread = $0.kind { false } else { true } }) {
-                return PhoneReply([CoachBlock(.review(heard: text, items: items))] + wheels, handOff: handOff)
-            }
-            if !wheels.isEmpty {
-                return PhoneReply((items.isEmpty ? [] : [CoachBlock(.review(heard: text, items: items))]) + wheels)
-            }
+            let review = items.contains { if case .unread = $0.kind { false } else { true } } || !items.isEmpty && !wheels.isEmpty
+            fallback = (review ? [CoachBlock(.review(heard: text, items: items))] : []) + wheels
         }
-        return PhoneReply(
-            [CoachBlock(.notice("I didn't follow that.")), CoachBlock(.replies(["2 coffees", "What's next?"]))],
-            handOff: PhoneReply.HandOff(hint: hint))
+        // After the parser, so a sentence that also logs something is never cut down to its setting.
+        if let blocks = Self.settings(said, context.settings) { return PhoneReply(blocks) }
+        if let entry = AppGuide.answer(said) {
+            return PhoneReply([CoachBlock(.guide(title: entry.title, body: entry.body, target: entry.target))])
+        }
+        // Words that change something already logged are not an entry to save.
+        if Self.asksForAChange(said) { (hint, fallback) = (nil, []) }
+        return PhoneReply(fallback, handOff: PhoneReply.HandOff(hint: hint))
+    }
+
+    /// The words as every whole-phrase match reads them: lower case, straight apostrophes, single spaces, no
+    /// punctuation at either end.
+    static func plain(_ text: String) -> String {
+        text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    }
+
+    static func words(_ said: String) -> [String] {
+        said.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+    }
+
+    static let changeWords: Set<String> = [
+        "delete", "remove", "undo", "rename", "change", "edit", "correct", "fix", "archive", "unarchive", "actually", "instead",
+        "wrong", "mistake", "meant", "swap", "move", "scrap", "cancel",
+    ]
+
+    static func asksForAChange(_ said: String) -> Bool { words(said).contains(where: changeWords.contains) }
+
+    /// Three things to say in an empty conversation, each of which this build answers.
+    static func suggestions(_ journal: JournalModel, asksClaude: Bool) -> [String] {
+        guard let habit = journal.activeHabits.first else { return ["What's next today?", "How do I add a habit?"] }
+        let name = habit.name.lowercased()
+        return [
+            "Had \(journal.amountWords(1, of: habit)) of \(name)", "What's next today?",
+            asksClaude ? "Am I having more \(name) than last month?" : "How much \(name) today?",
+        ]
     }
 
     // MARK: Log by words
@@ -281,6 +305,10 @@ import Store
                     .receipt(
                         words: applied ? item.line : (receipt?.words ?? "That wasn't saved. Try it again."),
                         undo: applied ? receipt?.undo?.id : nil, refused: !applied)))
+            // Where a meal leaves the day, under its receipt.
+            if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
+                blocks.append(CoachBlock(.meal(id: id)))
+            }
             if applied, let word = item.learn, case .entry(let input) = item.kind,
                 let learned = await learn(word, for: input.habitId, via: via, journal: journal)
             {
@@ -325,9 +353,11 @@ import Store
 
     // MARK: Lookups
 
-    static func next(_ text: String, _ journal: JournalModel) -> [CoachBlock]? {
-        let asks = ["what's next", "whats next", "what next", "what now", "what's left today", "what's left", "next"]
-        guard asks.contains(text) else { return nil }
+    static let nextShapes =
+        #"^(?:so )?(?:what's|whats|what is|what) (?:next|now|left|on|due|left to do|next up)(?: for me| for)?(?: today| now| tonight)?$|^next$|^what (?:do i|should i) (?:need to )?do (?:next|now|today)$|^what have i got (?:on |left )?(?:today|now)$"#
+
+    static func next(_ said: String, _ journal: JournalModel) -> [CoachBlock]? {
+        guard PatternAsk.match(said, nextShapes) != nil else { return nil }
         var blocks = [CoachBlock(.stat(journal.needs.statusLine))]
         if !journal.walkThrough.isEmpty { blocks.append(CoachBlock(.needs)) }
         return blocks
@@ -347,10 +377,13 @@ import Store
             let n = journal.urges(on: day).count
             return [CoachBlock(.stat("\(n) \(n == 1 ? "urge" : "urges") \(when)."))]
         }
-        let habit = journal.activeHabits.first { h in
-            let name = h.name.lowercased()
-            return [name, name + "s", (h.unitLabel ?? "").lowercased()].contains(said)
+        let named = journal.activeHabits.filter { h in
+            let names = ([h.name] + (h.aliases ?? [])).map { $0.lowercased() }
+            let units = [h.unitLabel, h.unitSingular].compactMap { $0?.lowercased() }.filter { !$0.isEmpty }
+            return names.contains { n in [n, n + "s"].contains(said) || units.contains { said == "\($0) \(n)" } } || units.contains(said)
         }
+        guard named.count == 1 else { return nil }
+        let habit = named.first
         guard let habit else { return nil }
         let n = journal.count(of: habit.id, on: day)
         return [
@@ -368,67 +401,6 @@ import Store
             let target = entry.target
         else { return nil }
         return [CoachBlock(.link(label: entry.title, target: target, button: true))]
-    }
-
-    // MARK: Settings by talk
-
-    static func settings(_ text: String, _ settings: SettingsModel) -> [CoachBlock]? {
-        func propose(_ key: SettingKey, _ value: SettingValue) -> CoachBlock? {
-            guard settings[key] != value else { return nil }
-            let line = SettingWords.line(key, from: settings[key], to: value)
-            return CoachBlock(.confirm(.settings(SettingProposal(key: key, value: value, line: line))))
-        }
-        func already(_ key: SettingKey) -> CoachBlock {
-            CoachBlock(.text("\(SettingWords.name(key)): already \(SettingWords.value(key, settings[key]))."))
-        }
-        let off = ["off", "stop", "no more", "disable"].contains(where: text.contains)
-        let on = !off && (text.hasPrefix("turn on") || text.hasSuffix(" on") || text.contains("enable"))
-        let change = ["use ", "switch", "change"].contains(where: text.contains)
-        if text.contains("all reminders") || text.contains("all notifications") {
-            guard off else { return nil }
-            let keys = SettingKey.allCases.filter { $0.isReminder && $0.off != nil && settings[$0] != $0.off }
-            let line = keys.map { SettingWords.line($0, from: settings[$0], to: $0.off!) }.joined(separator: "\n")
-            let changes = Dictionary(uniqueKeysWithValues: keys.map { ($0, $0.off!) })
-            guard let proposal = SettingProposal(changes: changes, line: line) else {
-                return [CoachBlock(.text("Reminders: already off."))]
-            }
-            return [CoachBlock(.confirm(.settings(proposal)))]
-        }
-        if change, text.contains("pounds") || text.hasSuffix(" lb") || text.hasSuffix(" lbs") {
-            return [propose(.units, .name("pounds")) ?? already(.units)]
-        }
-        if change, text.contains("kilos") || text.contains("kilograms") || text.hasSuffix(" kg") {
-            return [propose(.units, .name("kilograms")) ?? already(.units)]
-        }
-        if text.contains("check-in") || text.contains("check in") || text.contains("checkin") {
-            let pace: CheckInPace? =
-                off
-                ? .off
-                : text.contains("three") ? .three : text.contains("twice") || text.contains("two") ? .twice
-                : text.contains("once") || on ? .once : nil
-            guard let pace else { return nil }
-            return [propose(.checkInPace, .name(pace.rawValue)) ?? already(.checkInPace)]
-        }
-        if text.contains("mood prompt") || text.contains("mood question") {
-            let pace: MoodPromptPace? =
-                off ? .never : text.contains("always") || text.contains("every") ? .always : on ? .oneInThree : nil
-            guard let pace else { return nil }
-            return [propose(.moodPrompts, .name(pace.rawValue)) ?? already(.moodPrompts)]
-        }
-        if text.contains("still there") {
-            guard off || on else { return nil }
-            return [propose(.stillThereReminders, .on(on)) ?? already(.stillThereReminders)]
-        }
-        if text.contains("reduce motion") || text.contains("animations") {
-            guard off || on else { return nil }
-            let reduce = text.contains("animations") ? off : on
-            return [propose(.reduceMotion, .on(reduce)) ?? already(.reduceMotion)]
-        }
-        if text.contains("crash report") {
-            guard off || on else { return nil }
-            return [propose(.crashReports, .on(on)) ?? already(.crashReports)]
-        }
-        return nil
     }
 }
 

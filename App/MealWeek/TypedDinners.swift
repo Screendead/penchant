@@ -140,10 +140,10 @@ struct TypedDinner: Codable, Equatable, Identifiable, Sendable {
             now: journal.clock(), timeZone: journal.timeZone.identifier, locale: journal.locale.identifier,
             units: (journal.locale.measurementSystem == .us ? MassUnits.pounds : .kilograms).rawValue,
             country: journal.locale.region?.identifier, areas: [])
-        var parts: [String: AttachedPart] = [:]
-        for name in FoodCoach.partNames { parts[name] = FoodCoach.part(name, journal: journal) }
-        let input = TurnInput(ability: .talk, trigger: .planDay, text: text, card: card, parts: parts)
-        let tools = HandlerTools { @MainActor [journal] call, areas, _ in await FoodCoach.lookUp(call, areas: areas, journal: journal) }
+        let input = TurnInput(
+            ability: .talk, trigger: .planDay, text: text, card: card, parts: await TalkParts.parts(TalkParts.food, journal: journal),
+            domain: .food)
+        let tools = HandlerTools { @MainActor [journal] call, areas, _ in await TalkParts.lookUp(call, areas: areas, journal: journal) }
 
         var outcome: TurnOutcome?
         for await update in coach.client.run(input, consent: consent, tools: tools) {

@@ -181,7 +181,7 @@ private struct MealRow: View {
                     Spacer(minLength: 0)
                     if id != nil { Chevron() }
                 }
-                Text(MealCard.figures(items, journal: journal)).type(TypeScale.bodyS, .muted)
+                Text(MealWords.figures(items, journal: journal)).type(TypeScale.bodyS, .muted)
                 if !given.isEmpty { ShareBar(share: given.reduce(0, +) / max(most, 1)) }
             }
             .padding(Space.m)

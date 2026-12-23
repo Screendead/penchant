@@ -400,7 +400,6 @@ named.
 | Today (Dart or server) | Plan | Where |
 | --- | --- | --- |
 | No device parser: Claude reads every sentence. | The deterministic parser is the phone tier, and Claude is asked only when it cannot read the words. | `coach-brain.md` 3.1 |
-| "A couple" is read as 2 (prompt). | "A couple" asks. | `logging-and-inputs.md` 6 |
 | Now mode allows yesterday and today. Catch up allows up to 7 picked days within 14. | Day words reach up to 14 days back in one sentence. | `entryDays`, `EntryLimits`; `logging-and-inputs.md` 6 |
 | An unknown habit is dropped and counted. The coach refuses `unknown_habit`. | The card offers "Add a habit: gum?". The router sends unresolved names on as `notRoutine`. | `checkEntries`, `habitRefusal`; `logging-and-inputs.md` 6, `coach-brain.md` 3.3 rule 3 |
 | Two habits with one name: Say it numbers them apart. The coach refuses `same_name`. | Two matches are `clarify`, with chips. | `habitRefusal`; `coach-brain.md` 3.3 rule 3 |

@@ -180,7 +180,8 @@ extension WireValue {
     private static func signature(_ journal: JournalModel) -> [Int] {
         let moods = journal.records[.moods] ?? []
         return [
-            journal.habits.count, journal.entries.count, journal.dayNotes.count, moods.count,
+            journal.meals.reduce(0) { sum, m in m.meal.items.reduce(sum &+ m.id.hashValue) { $0 &+ Int($1.amount) } },
+            journal.sessionLogs.count, journal.weighIns.count, journal.habits.count, journal.entries.count, journal.dayNotes.count, moods.count,
             journal.habits.filter(\.archived).count,
             journal.entries.reduce(0) { $0 &+ $1.id.hashValue &+ Int($1.quantity) },
             journal.dayNotes.reduce(0) { $0 &+ $1.text.hashValue },
@@ -213,9 +214,41 @@ extension WireValue {
                     at: mood.createdAt.date, family: $0.family, strength: $0.strength.map { Int($0) }, word: $0.word)
             }
         }
-        return QueryJournal(
+        var rows = QueryJournal(
             habits: habits, entries: entries, dayNotes: notes, moods: moods, timeZone: journal.timeZone,
             now: journal.clock())
+        /// A record kept by its day alone counts from noon, clear of any clock change.
+        func moment(_ day: DayKey, _ time: String?) -> Date {
+            let at = (time ?? "12:00").split(separator: ":").compactMap { Int($0) }
+            let minutes = at.count == 2 ? at[0] * 60 + at[1] : 720
+            return journal.days.start(of: day).addingTimeInterval(TimeInterval(minutes * 60))
+        }
+        rows.meals = journal.meals.compactMap { m in
+            guard let day = DayKey(parsing: m.meal.day) else { return nil }
+            return QueryJournal.Meal(
+                at: moment(day, m.meal.time), text: m.meal.text,
+                items: m.meal.items.map { i in
+                    QueryJournal.Meal.Item(
+                        name: i.name, amount: i.amount, unit: i.unit.rawValue,
+                        figures: Dictionary(uniqueKeysWithValues: i.nutrients.values.map { ($0.key.rawValue, $0.value) }))
+                })
+        }
+        rows.sessions = await journal.everySessionLog().compactMap { log in
+            guard log.sessionKey != "snack", let day = DayKey(parsing: log.plannedFor) else { return nil }
+            let steps = log.served?.spec.steps ?? []
+            return QueryJournal.Session(
+                at: moment(day, nil), title: log.served?.spec.title ?? "Session", kind: log.served?.spec.kind.rawValue,
+                outcome: log.outcome.rawValue, minutes: log.served?.minutes, effort: log.effort,
+                sets: log.results.map { s in
+                    let step = steps.indices.contains(s.step) ? steps[s.step] : nil
+                    return QueryJournal.Session.Set(
+                        exercise: step.map { $0.name ?? menuName($0.variant) ?? $0.variant } ?? "", reps: s.reps, kg: s.kg, seconds: s.seconds)
+                })
+        }
+        rows.weights = journal.weighIns.map(\.weighIn).map {
+            QueryJournal.Weight(at: Date(timeIntervalSince1970: Double($0.atMs) / 1000), kg: $0.kg, waistCm: $0.waistCm)
+        }
+        return rows
     }
 }
 

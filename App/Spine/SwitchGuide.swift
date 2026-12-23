@@ -12,8 +12,8 @@ enum SwitchGuide {
             .plannedSession(ref: ""), .addSession]
     }
 
-    /// Routes that carry a day; the guide names today's, and the wire route is the same on any day.
-    static func dayRoutes(today: DayKey) -> [Route] { [.foodDay(today)] }
+    /// Routes that carry a day or a nutrient; the guide names today's and protein's, and the wire route is the same for any.
+    static func dayRoutes(today: DayKey) -> [Route] { [.foodDay(today), .foodTrends(Nutrient.proteinG.rawValue)] }
 
     static func places() -> [GuideEntry] {
         [
@@ -38,6 +38,11 @@ enum SwitchGuide {
                 asks: ["saved foods", "my foods", "save a food", "add a food", "change a food", "delete a food"],
                 body: "Food, then Saved foods. Add a food by hand or from a label; tap one to change its figures or delete it.",
                 target: .route(route))
+        case .foodTrends:
+            GuideEntry(
+                title: "A nutrient over time", asks: ["protein over time", "protein trend", "my protein this month", "food trends"],
+                body: "Food, then a figure of the day. 7, 30 or 90 days under the chart.",
+                target: .route(.foodTrends(Nutrient.proteinG.rawValue)))
         case .nutritionGoals:
             GuideEntry(
                 title: "Food goals",

@@ -14,7 +14,7 @@ struct WhatLeavesScreen: View {
             // Switches with no record would give the consent without Jack's sentence being seen.
             if coach.consent.given {
                 RowGroup("Your coach reads") {
-                    ForEach(CoachArea.allCases, id: \.self) { area in
+                    ForEach(ConsentWords.asked, id: \.self) { area in
                         SwitchRow(ConsentWords.row(area), on: binding(area))
                     }
                 }

@@ -60,6 +60,37 @@ import Testing
         #expect(run.step == 1)
     }
 
+    @Test func theCoachHoldsABrokenSetAndChangesWhatIsAhead() throws {
+        var run = SessionRun(id: "a", ref: nil, plan: plan(), startedAt: t0)
+        run.apply(.coach(reachable: true), at: t0)
+        run.tick(t0.addingTimeInterval(303))
+        run.apply(.setDone(SetLog(step: 1, reps: 30)), at: t0.addingTimeInterval(340))
+        if run.breach == nil { run.apply(.setDone(SetLog(step: 1, reps: 30)), at: t0.addingTimeInterval(341)) }
+        #expect(run.breach?.askUntil != nil && run.paused)
+
+        var next = plan()
+        next.groups[0].blocks[0].sets = 4
+        run.apply(.revise(next), at: t0.addingTimeInterval(345))
+        #expect(run.steps.filter { $0.kind == .set }.count == 4 && run.sets.count == 1)
+        // A plan that does not begin with what was done is no plan for this session.
+        var other = plan()
+        other.warmup = []
+        run.apply(.revise(other), at: t0.addingTimeInterval(346))
+        #expect(run.plan.groups[0].blocks[0].sets == 4)
+        run.apply(.decide(.push, restSeconds: nil), at: t0.addingTimeInterval(347))
+        #expect(run.breach == nil && run.breaches.last?.by == .coach)
+    }
+
+    @Test func aCoachThatGoesAwayLeavesTheBreachToTheDevice() {
+        var run = SessionRun(id: "a", ref: nil, plan: plan(), startedAt: t0)
+        run.apply(.coach(reachable: true), at: t0)
+        run.tick(t0.addingTimeInterval(303))
+        for i in 0..<2 where run.breach == nil { run.apply(.setDone(SetLog(step: 1, reps: 30)), at: t0.addingTimeInterval(340 + Double(i))) }
+        #expect(run.breach?.askUntil != nil)
+        run.apply(.coach(reachable: false), at: t0.addingTimeInterval(345))
+        #expect(run.breach == nil && run.breaches.last?.by == .device)
+    }
+
     @Test func defaultBoundsReps() {
         var b = Block(name: "Squat")
         b.reps = "8–10"

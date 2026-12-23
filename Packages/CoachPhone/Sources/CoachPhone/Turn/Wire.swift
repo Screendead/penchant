@@ -69,7 +69,7 @@ public struct ConsentRecord: Codable, Equatable, Sendable {
 
 /// The server's specialists. M3 builds answer `talk` (general), `log`, `ask`, `notes`, `tags` and `names`.
 public enum Ability: String, Codable, CaseIterable, Sendable {
-    case talk, log, ask, look, letter, week, notes, tags, names, none
+    case talk, log, ask, look, letter, week, notes, tags, names, label, none
 
     /// Phone-tool rounds a turn may take (`coach-brain.md` section 6).
     public var rounds: Int {
@@ -90,6 +90,10 @@ public enum Trigger: String, Codable, Sendable {
     /// `coachLong` only: the weekly read on the first open after a week ends. The server refuses it as `enough` when
     /// it would take the day's last quarter.
     case weekReady
+    /// A session's bound broke; `talk`'s train variant answers with one `session.decide`.
+    case breach
+    /// The coach runs the plan and a week it serves is not written, or the setup questions were just finished.
+    case weekStart, intakeDone
 }
 
 public enum CoachCallable: String, Sendable { case coachTurn, coachLong }
@@ -110,7 +114,7 @@ public enum CoachCaps {
         "tagTidy",
     ]
     public static var all: [String] {
-        [family] + mealPlanActions + patternActions + (blocks + switchBlocks + mealPlanBlocks + patternBlocks).map { "block." + $0 }
+        [family] + abilities + mealPlanActions + patternActions + (blocks + switchBlocks + mealPlanBlocks + patternBlocks).map { "block." + $0 }
             + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes + patternRoutes).map { "route." + $0 }
     }
 }
@@ -230,7 +234,12 @@ public struct TurnRequest: Codable, Equatable, Sendable {
     /// The server's transcript for this turn, returned untouched.
     public var carry: String?
     public var toolResults: [ToolResult]
+    /// With `ability` talk: which coach answers, when the phone can tell. The server's router is then skipped.
+    public var domain: TalkDomain?
 }
+
+/// Talk's coaches: the journal's (habits, entries, moods, settings), food's and training's.
+public enum TalkDomain: String, Codable, Sendable { case general, food, train }
 
 public enum Stage: String, Codable, Sendable { case routing, reading, counting, writing }
 
@@ -376,17 +385,20 @@ public enum TurnEvent: Equatable, Sendable {
     case status(Stage, detail: String?)
     /// A prose delta; `talk` only.
     case text(String)
+    /// A block of the reply that needs nothing more, drawn before the words are done; `done` holds it again.
+    case block(WireBlock)
     /// Run these on the phone and call again with the results. `ability`: the one the server's router chose.
     case need(tools: [ToolCall], carry: String, ability: Ability? = nil)
     case done(TurnDone)
 }
 
-/// A streamed chunk or the final result as JSON: `type` is "status", "text", "need" or "done".
+/// A streamed chunk or the final result as JSON: `type` is "status", "text", "block", "need" or "done".
 public struct WireEvent: Codable, Sendable {
     public var type: String
     public var stage: Stage?
     public var detail: String?
     public var text: String?
+    public var block: WireBlock?
     public var tools: [ToolCall]?
     public var carry: String?
     /// A raw value, so an ability this build does not know reads as none rather than failing the event.
@@ -402,6 +414,9 @@ public struct WireEvent: Codable, Sendable {
         case .text(let words):
             type = "text"
             text = words
+        case .block(let block):
+            type = "block"
+            self.block = block
         case .need(let tools, let carry, let ability):
             type = "need"
             self.tools = tools
@@ -418,6 +433,7 @@ public struct WireEvent: Codable, Sendable {
         switch type {
         case "status": stage.map { .status($0, detail: detail) }
         case "text": text.map { .text($0) }
+        case "block": block.map { .block($0) }
         case "need": tools.map { .need(tools: $0, carry: carry ?? "", ability: ability.flatMap(Ability.init(rawValue:))) }
         case "done": done.map { .done($0) }
         default: nil
