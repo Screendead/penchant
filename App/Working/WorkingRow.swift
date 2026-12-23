@@ -2,8 +2,8 @@ import CoachPhone
 import Kit
 import SwiftUI
 
-// Owner 3. The working state inside the thread: status lines, elapsed seconds, Stop; the waiting-for-a-connection
-// line under a kept message; and the card for a turn that failed, each reason in its own words.
+// The working state inside the thread: the lens, one word, Stop; the waiting-for-a-connection line under a kept
+// message; and the card for a turn that failed, each reason in its own words.
 
 struct WorkingRow: View {
     let turn: WorkingTurn
@@ -16,16 +16,8 @@ struct WorkingRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element).type(TypeScale.bodyL, .muted) }
-            if lines.count >= 2 {
-                TimelineView(.periodic(from: turn.startedAt, by: 1)) { _ in
-                    let seconds = WorkingWords.seconds(since: turn.startedAt, now: journal.clock())
-                    Text("\(seconds) s").type(TypeScale.bodyS, .muted).monospacedDigit()
-                        .accessibilityLabel("\(seconds) seconds")
-                }
-            }
             if !turn.prose.isEmpty { TranscriptLine(turn.prose, role: .coach) }
-            QuietButton("Stop") { conversation.stop() }.accessibilityIdentifier("coach.stop")
+            LensWorking(word: WorkingWords.line(turn.stages.last ?? .routing)) { conversation.stop() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // The reply takes the row's place at once: a fade would leave the row over the reply's text.
@@ -33,26 +25,18 @@ struct WorkingRow: View {
         .onChange(of: turn.stages.count) { announce() }
     }
 
-    private var lines: [String] {
-        guard !turn.stages.isEmpty else { return [WorkingWords.line(.routing)] }
-        return turn.stages.indices.map { i in
-            let detail = i < turn.details.count ? turn.details[i] : nil
-            return detail.flatMap { $0.isEmpty ? nil : $0 } ?? WorkingWords.line(turn.stages[i])
-        }
-    }
-
     private func announce() {
         let now = journal.clock()
         if let announcedAt, now.timeIntervalSince(announcedAt) < Self.announceEvery { return }
         announcedAt = now
-        AccessibilityNotification.Announcement(lines.last ?? "").post()
+        AccessibilityNotification.Announcement(WorkingWords.line(turn.stages.last ?? .routing)).post()
     }
 }
 
 enum WorkingWords {
     static func line(_ stage: Stage) -> String {
         switch stage {
-        case .routing: "Working out who should answer"
+        case .routing: "Thinking"
         case .reading: "Reading"
         case .counting: "Counting"
         case .writing: "Writing"

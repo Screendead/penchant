@@ -19,42 +19,44 @@ struct ConsentFlow: View {
     }
 
     var body: some View {
-        if choosing {
-            let picked = areas ?? coach.consent.record?.areas ?? Set(CoachArea.allCases)
-            FlowPage(
-                "Choose what", page: 1, of: 2, back: { choosing = false }, leave: FlowAction("Close") { navigator.endFlow() },
-                primary: FlowAction("Save", enabled: !picked.isEmpty) { finish(picked) }
-            ) {
-                VStack(spacing: 0) {
-                    ForEach(CoachArea.allCases, id: \.self) { area in
-                        SwitchRow(
-                            ConsentWords.row(area), value: open == area ? ConsentWords.example(area) : nil,
-                            on: Binding(
-                                get: { picked.contains(area) },
-                                set: { on in
-                                    var next = picked
-                                    if on { next.insert(area) } else { next.remove(area) }
-                                    areas = next
-                                })
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture { open = open == area ? nil : area }
-                        .accessibilityHint(ConsentWords.example(area))
+        FlowSteps(choosing) { choosing in
+            if choosing {
+                let picked = areas ?? coach.consent.record?.areas ?? Set(CoachArea.allCases)
+                FlowPage(
+                    "Choose what", page: 1, of: 2, back: { self.choosing = false }, leave: FlowAction("Close") { navigator.endFlow() },
+                    primary: FlowAction("Save", enabled: !picked.isEmpty) { finish(picked) }
+                ) {
+                    VStack(spacing: 0) {
+                        ForEach(CoachArea.allCases, id: \.self) { area in
+                            SwitchRow(
+                                ConsentWords.row(area), value: open == area ? ConsentWords.example(area) : nil,
+                                on: Binding(
+                                    get: { picked.contains(area) },
+                                    set: { on in
+                                        var next = picked
+                                        if on { next.insert(area) } else { next.remove(area) }
+                                        areas = next
+                                    })
+                            )
+                            .contentShape(Rectangle())
+                            .onTapGesture { open = open == area ? nil : area }
+                            .accessibilityHint(ConsentWords.example(area))
+                        }
                     }
                 }
+            } else {
+                FlowPage(
+                    "Let your coach read your journal?",
+                    lead:
+                        "Enabling lets your coach get to know you better. Your data is retained for 30 days by Anthropic before deletion, subject to their terms.",
+                    page: 0, of: 2,
+                    leave: FlowAction("Not now") {
+                        coach.consent.notNow()
+                        navigator.endFlow()
+                    },
+                    primary: FlowAction("Enable") { finish(Set(CoachArea.allCases)) },
+                    secondary: FlowAction("Choose what") { self.choosing = true })
             }
-        } else {
-            FlowPage(
-                "Let your coach read your journal?",
-                lead:
-                    "Enabling lets your coach get to know you better. Your data is retained for 30 days by Anthropic before deletion, subject to their terms.",
-                page: 0, of: 2,
-                leave: FlowAction("Not now") {
-                    coach.consent.notNow()
-                    navigator.endFlow()
-                },
-                primary: FlowAction("Enable") { finish(Set(CoachArea.allCases)) },
-                secondary: FlowAction("Choose what") { choosing = true })
         }
     }
 

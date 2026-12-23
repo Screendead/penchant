@@ -187,11 +187,10 @@ extension View {
 
 // MARK: Call sites
 
-/// A press as the skin dresses it: the part's chrome, and while held and for `pressSpan` after the release the
-/// skin's time-driven effect over the part and its wrap of the real control. A skin with a span always draws through
-/// the same timeline, paused at rest, so the label keeps its identity across a press. Under Reduce Motion the
-/// chrome's change is one fade and no press effect plays. A part the skin draws nothing for dims while held, so
-/// every tap answers the finger at once.
+/// A press as the skin dresses it: the part's chrome, and, while held and for `pressSpan` after the release, the
+/// skin's time-driven effect over it. Nothing keeps time between presses. Under Reduce Motion the chrome's change is
+/// one fade and no press effect plays. A part the skin draws nothing for dims while held, so every tap answers the
+/// finger at once.
 struct SkinPressBody<Label: View>: View {
     static var dimmed: Double { 0.55 }
 
@@ -202,26 +201,37 @@ struct SkinPressBody<Label: View>: View {
     @Environment(\.skinPressPhase) private var fixed
     @State private var downAt: Date?
     @State private var upAt: Date?
+    /// The phase the wrapped control is drawn at: moved on by the effect's own clock while it plays.
+    @State private var played = SkinPressPhase.rest
 
     var body: some View {
         let skin = look.skin
-        let span = skin.pressSpan(part, look: look)
+        let span = look.reduceMotion ? 0 : skin.pressSpan(part, look: look)
+        let still = span > 0 ? fixed : nil
+        let dressed = label.modifier(SkinChrome(part: part, pressed: pressed || still?.held == true))
         Group {
-            if let fixed, !look.reduceMotion {
-                dressed(skin, fixed)
-            } else if span > 0, !look.reduceMotion {
-                TimelineView(.animation(paused: downAt == nil)) { context in
-                    dressed(skin, downAt.map { down in
-                        SkinPressPhase(
-                            sinceDown: context.date.timeIntervalSince(down),
-                            sinceUp: upAt.map { context.date.timeIntervalSince($0) })
-                    } ?? .rest)
-                }
+            if span > 0, skin.wrapsPress(part) {
+                skin.pressWrap(part, phase: still ?? played, look: look, content: AnyView(dressed))
             } else {
-                label.modifier(SkinChrome(part: part, pressed: pressed))
-                    .opacity(pressed && skin.chrome(part, pressed: true, look: look, t: 0) == nil ? Self.dimmed : 1)
+                dressed.opacity(pressed && span == 0 && skin.chrome(part, pressed: true, look: look) == nil ? Self.dimmed : 1)
             }
         }
+        .scaleEffect(gives && pressed && !look.reduceMotion ? 0.965 : 1)
+        .animation(look.reduceMotion ? nil : .easeOut(duration: pressed ? 0.08 : 0.22), value: pressed)
+        .overlay {
+            if let still {
+                layer(skin, still)
+            } else if span > 0, let downAt {
+                TimelineView(.animation) { context in
+                    let phase = SkinPressPhase(
+                        sinceDown: context.date.timeIntervalSince(downAt),
+                        sinceUp: upAt.map { context.date.timeIntervalSince($0) })
+                    layer(skin, phase)
+                        .onChange(of: phase, initial: true) { if skin.wrapsPress(part) { played = phase } }
+                }
+            }
+        }
+        .sensoryFeedback(trigger: downAt) { _, down in down == nil ? nil : skin.pressHaptic(part)?.feedback }
         .onChange(of: pressed) { _, now in
             PressProbe.changed?(now)
             if now {
@@ -233,19 +243,24 @@ struct SkinPressBody<Label: View>: View {
             }
         }
         .task(id: upAt) {
-            guard let upAt, span > 0 else { return }
+            guard let upAt else { return }
             try? await Task.sleep(for: .seconds(max(0, span - Date().timeIntervalSince(upAt))))
-            if !Task.isCancelled, !pressed { downAt = nil }
+            guard !Task.isCancelled, !pressed else { return }
+            downAt = nil
+            played = .rest
         }
     }
 
-    private func dressed(_ skin: any Skin, _ phase: SkinPressPhase) -> some View {
-        skin.pressWrap(part, phase: phase, look: look, content: AnyView(label.modifier(SkinChrome(part: part, pressed: pressed || phase.held))))
-            .overlay {
-                skin.press(part, phase: phase, look: look)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+    /// Buttons give under the finger; rows as wide as the page do not.
+    private var gives: Bool {
+        switch part {
+        case .primaryButton, .roundButton, .logButton: true
+        default: false
+        }
+    }
+
+    private func layer(_ skin: any Skin, _ phase: SkinPressPhase) -> some View {
+        skin.press(part, phase: phase, look: look).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -254,18 +269,12 @@ struct SkinCardChrome: ViewModifier {
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
-        let skin = look.skin
-        content.overlay {
-            Ambient(rate: skin.ambientRates.chrome) { t in skin.card(card, look: look, t: t) }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        content.overlay { look.skin.card(card, look: look).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
 
-/// Plays the skin's dress of a transition for the skin's span: its wrap of the view and its layer over it. A skin
-/// with a span always wraps through the same timeline, paused at progress 1 between transitions, so a page keeps its
-/// scroll and focus. Under Reduce Motion nothing plays: the screen's own 150 ms fade is the change.
+/// Plays the skin's layer over a transition for the skin's span, and nothing between. Under Reduce Motion nothing
+/// plays: the screen's own 150 ms fade is the change.
 ///
 /// When `trigger` changes it plays `back` if `wentBack(old, new)`, else `forward`. With `onAppear`, the first
 /// appearance plays `forward` and every later one `back`: a pushed page appears again only when a pop reveals it,
@@ -278,26 +287,23 @@ struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
     let onAppear: Bool
     @Environment(\.look) private var look
     @Environment(\.navDirection) private var direction
+    /// Set in a render, which would catch a page mid-change.
+    @Environment(\.ambientTime) private var fixed
     @State private var playing: SkinTransition?
     @State private var startedAt: Date?
     @State private var appeared = false
 
     func body(content: Content) -> some View {
-        let skin = look.skin
-        let wraps = max(skin.transitionSpan(forward, look: look), skin.transitionSpan(back, look: look)) > 0
-        let transition = playing ?? forward
-        let span = skin.transitionSpan(transition, look: look)
-        Group {
-            if wraps, !look.reduceMotion {
-                TimelineView(.animation(paused: startedAt == nil)) { context in
-                    let progress = startedAt.map { span > 0 ? min(1, context.date.timeIntervalSince($0) / span) : 1 } ?? 1
-                    skin.transitionWrap(transition, progress: progress, look: look, content: AnyView(content))
-                        .overlay { if startedAt != nil { SkinTransitionLayer(transition: transition, progress: progress) } }
+        content
+            .overlay {
+                if let startedAt, let playing {
+                    let span = look.skin.transitionSpan(playing, look: look)
+                    TimelineView(.animation) { context in
+                        SkinTransitionLayer(
+                            transition: playing, progress: min(1, max(0, context.date.timeIntervalSince(startedAt)) / max(span, 0.01)))
+                    }
                 }
-            } else {
-                content
             }
-        }
             .onChange(of: trigger) { old, new in start(wentBack(old, new) ? back : forward) }
             .onAppear {
                 guard onAppear else { return }
@@ -309,14 +315,15 @@ struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
                 }
             }
             .task(id: startedAt) {
-                guard let startedAt else { return }
+                guard let startedAt, let playing else { return }
+                let span = look.skin.transitionSpan(playing, look: look)
                 try? await Task.sleep(for: .seconds(max(0, span - Date().timeIntervalSince(startedAt))))
                 if !Task.isCancelled { self.startedAt = nil }
             }
     }
 
     private func start(_ transition: SkinTransition) {
-        guard look.skin.transitionSpan(transition, look: look) > 0, !look.reduceMotion else { return }
+        guard look.skin.transitionSpan(transition, look: look) > 0, !look.reduceMotion, fixed == nil else { return }
         AmbientClock.shared.touch()
         playing = transition
         startedAt = Date()
@@ -338,21 +345,8 @@ struct SkinTransitionLayer: View {
     }
 }
 
-struct SkinTransitionStill: ViewModifier {
-    let transition: SkinTransition
-    let progress: Double
-    @Environment(\.look) private var look
-
-    func body(content: Content) -> some View {
-        if look.reduceMotion {
-            content
-        } else {
-            look.skin.transitionWrap(transition, progress: progress, look: look, content: AnyView(content))
-                .overlay { SkinTransitionLayer(transition: transition, progress: progress) }
-        }
-    }
-}
-
+/// A heading's glow, drawn into one picture with its letters: left as shadows they are worked out again on every
+/// frame of whatever moves behind them.
 struct SkinGlow: ViewModifier {
     let glow: [SkinShadow]
 
@@ -360,11 +354,15 @@ struct SkinGlow: ViewModifier {
         if glow.isEmpty {
             content
         } else {
+            let reach = glow.map { 2 * $0.radius + max(abs($0.x), abs($0.y)) }.max() ?? 0
             let pad = glow + Array(repeating: SkinShadow(.clear, radius: 0), count: max(0, 3 - glow.count))
             content
                 .shadow(color: pad[0].color, radius: pad[0].radius, x: pad[0].x, y: pad[0].y)
                 .shadow(color: pad[1].color, radius: pad[1].radius, x: pad[1].x, y: pad[1].y)
                 .shadow(color: pad[2].color, radius: pad[2].radius, x: pad[2].x, y: pad[2].y)
+                .padding(reach)
+                .drawingGroup()
+                .padding(-reach)
         }
     }
 }
@@ -393,7 +391,7 @@ extension View {
 
     /// One frame of the skin's `transition` at `progress`, 0 to 1: for renders.
     public func skinTransitionFrame(_ transition: SkinTransition, progress: Double) -> some View {
-        modifier(SkinTransitionStill(transition: transition, progress: progress))
+        overlay { SkinTransitionLayer(transition: transition, progress: progress) }
     }
 }
 
@@ -409,7 +407,11 @@ struct CardGround: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: look.corner(card.radius))
         content
-            .background(slot.map { look.habitFill(slot: $0).opacity(0.14) } ?? look.palette.surface.color, in: shape)
+            .background {
+                // A skin's backdrop is a picture: a wash over it alone would let it through the words.
+                if slot == nil || look.skin.drawsCardEdge { shape.fill(look.palette.surface.color) }
+                if let slot { shape.fill(look.habitFill(slot: slot).opacity(0.14)) }
+            }
             .overlay {
                 if slot == nil, !look.skin.drawsCardEdge { shape.strokeBorder(look.palette.line.color, lineWidth: 1) }
             }

@@ -52,6 +52,11 @@ struct WeekFlow: View {
         }
     }
 
+    private struct Shown: Hashable {
+        let step: Step
+        let detail: Detail?
+    }
+
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
 
     private func next() {
@@ -63,13 +68,14 @@ struct WeekFlow: View {
     var body: some View {
         let card = card
         let close = FlowAction("Close") { navigator.endFlow() }
-        Group {
-            if let detail {
+        FlowSteps(Shown(step: steps.contains(step) ? step : .week, detail: detail)) { shown in
+            let index = steps.firstIndex(of: shown.step) ?? 0
+            if let detail = shown.detail {
                 WeekDetailPage(detail: detail, card: card, words: words, grade: grade, week: week, page: index, of: steps.count) {
                     self.detail = nil
                 }
             } else {
-                switch steps.contains(step) ? step : .week {
+                switch shown.step {
                 case .week:
                     WeekPage(card: card, words: words, week: week, page: index, of: steps.count, close: close, next: next) {
                         detail = $0

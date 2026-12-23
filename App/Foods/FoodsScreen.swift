@@ -86,17 +86,14 @@ struct FoodEditFlow: View {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        ZStack {
-            switch page {
-            case 0: namePage.transition(look.transition(.move(edge: .leading)))
-            case 1: basisPage.transition(look.transition(.move(edge: .trailing)))
-            case 2: figuresPage.transition(look.transition(.move(edge: .trailing)))
-            default:
-                LabelFlow(target: .food, back: { page = 0 }, done: { read in take(read.fields) })
-                    .transition(look.transition(.move(edge: .trailing)))
+        FlowSteps(page) { shown in
+            switch shown {
+            case 0: namePage
+            case 1: basisPage
+            case 2: figuresPage
+            default: LabelFlow(target: .food, back: { page = 0 }, done: { read in take(read.fields) })
             }
         }
-        .animation(look.change(), value: page)
         .onAppear(perform: fill)
     }
 

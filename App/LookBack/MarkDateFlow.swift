@@ -26,10 +26,9 @@ struct MarkDateFlow: View {
     private var trimmed: String { String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(DateMarker.nameLimit)) }
 
     var body: some View {
-        ZStack {
-            if page == 0 { namePage } else { dayPage }
+        FlowSteps(page) { shown in
+            if shown == 0 { namePage } else { dayPage }
         }
-        .animation(look.change(), value: page)
     }
 
     private var namePage: some View {
@@ -43,7 +42,6 @@ struct MarkDateFlow: View {
                 }
                 .onSubmit { if !trimmed.isEmpty { page = 1 } }
         }
-        .transition(look.transition(.move(edge: .leading)))
     }
 
     private var dayPage: some View {
@@ -59,7 +57,6 @@ struct MarkDateFlow: View {
                 .font(look.font(TypeScale.body))
                 .tint(look.palette.accent.color)
         }
-        .transition(look.transition(.move(edge: .trailing)))
     }
 
     /// The picked day in the journal's zone: a calendar day, never moved by the 05:00 evening rule.

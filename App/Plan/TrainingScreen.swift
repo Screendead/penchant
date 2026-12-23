@@ -535,8 +535,7 @@ struct PlanPreviewCard: View {
                     .padding(.top, Space.s)
             }
             .padding(Space.l)
-            .overlay(
-                RoundedRectangle(cornerRadius: look.corner(Radius.card)).strokeBorder(look.palette.line.color, lineWidth: 1))
+            .card()
         }
     }
 }

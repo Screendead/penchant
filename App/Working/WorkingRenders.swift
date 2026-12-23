@@ -10,7 +10,19 @@ enum WorkingRenders {
                     working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing])
                 ) { CoachShell() }
             },
-            RenderCase("working-counting") { journal in
+            RenderCase("working-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
+                Threaded(
+                    [.person("am I drinking more than last month?")],
+                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .counting])
+                ) { CoachShell() }
+            },
+            RenderCase("working-terminal", seed: .longHistory, theme: .terminal, time: 5.25) { journal in
+                Threaded(
+                    [.person("am I drinking more than last month?")],
+                    working: WorkingTurn(messageID: "", startedAt: journal.clock(), stages: [.routing, .counting])
+                ) { CoachShell() }
+            },
+            RenderCase("working-counting", seed: .longHistory, time: 4) { journal in
                 Threaded(
                     [.person("am I drinking more than last month?")],
                     working: WorkingTurn(

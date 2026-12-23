@@ -76,7 +76,7 @@ struct ScreenTimeSettingsScreen: View {
 }
 
 struct ScreenTimeSetupFlow: View {
-    enum Step: Equatable { case ask, choose, denied, unavailable }
+    enum Step: Hashable { case ask, choose, denied, unavailable }
 
     @Environment(Navigator.self) private var navigator
     @Environment(\.screenTime) private var screenTime
@@ -88,22 +88,8 @@ struct ScreenTimeSetupFlow: View {
 
     var body: some View {
         Group {
-            switch step {
-            case nil: Color.clear
-            case .ask: ask
-            case .choose: choose
-            case .denied:
-                FlowPage(
-                    "Screen Time isn't allowed", lead: "Allow Penchant in Settings › Screen Time.",
-                    leave: FlowAction("Close") { navigator.endFlow() },
-                    primary: FlowAction("Try again", enabled: !busy) { allow() })
-            case .unavailable:
-                FlowPage(
-                    "Screen Time isn't available on this device", centered: true,
-                    primary: FlowAction("Close") { navigator.endFlow() })
-            }
+            if let step { FlowSteps(step, content: page) } else { Color.clear }
         }
-        .changes(on: step)
         .modifier(ScreenTimePicker(isPresented: $picking) { chosen() })
         .task {
             guard step == nil else { return }
@@ -113,6 +99,22 @@ struct ScreenTimeSetupFlow: View {
             case .notAsked: step = .ask
             case .allowed: step = .choose
             }
+        }
+    }
+
+    @ViewBuilder private func page(_ step: Step) -> some View {
+        switch step {
+        case .ask: ask
+        case .choose: choose
+        case .denied:
+            FlowPage(
+                "Screen Time isn't allowed", lead: "Allow Penchant in Settings › Screen Time.",
+                leave: FlowAction("Close") { navigator.endFlow() },
+                primary: FlowAction("Try again", enabled: !busy) { allow() })
+        case .unavailable:
+            FlowPage(
+                "Screen Time isn't available on this device", centered: true,
+                primary: FlowAction("Close") { navigator.endFlow() })
         }
     }
 

@@ -6,9 +6,19 @@ import SwiftUI
 public struct TerminalStill: Skin, TranscriptMarks {
     public init() {}
 
-    public func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? {
-        TerminalArt.chrome(part, pressed: pressed)
+    public func chrome(_ part: SkinPart, pressed: Bool, look: Look) -> AnyView? { TerminalArt.chrome(part, pressed: pressed) }
+
+    public func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView? {
+        part == .primaryButton ? AnyView(TermCursor()) : nil
     }
+
+    public func drawsEdge(_ part: SkinPart) -> Bool { TerminalArt.drawsEdge(part) }
+
+    public func card(_ card: SkinCard, look: Look) -> AnyView? { TerminalArt.card(card, look: look) }
+
+    public var drawsCardEdge: Bool { true }
+
+    public func dialRest(look: Look, diameter: CGFloat) -> AnyView? { AnyView(TerminalRange(diameter: diameter)) }
 
     public func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? {
         AnyView(TerminalScope(diameter: diameter, beam: TerminalArt.restingBeam, hits: []))
@@ -74,17 +84,28 @@ public enum TerminalArt {
         t.truncatingRemainder(dividingBy: 1) < 0.5
     }
 
-    @MainActor public static func chrome(_ part: SkinPart, pressed: Bool, cursor: Bool = true) -> AnyView? {
+    public static func drawsEdge(_ part: SkinPart) -> Bool {
+        switch part {
+        case .roundButton, .chip, .choiceRow, .field, .undoBar: true
+        default: false
+        }
+    }
+
+    @MainActor public static func card(_ card: SkinCard, look: Look) -> AnyView? {
+        AnyView(TermPane(pressed: false, bright: card == .needCard, caption: card == .tile ? nil : look.font(TypeScale.monoS)))
+    }
+
+    @MainActor public static func chrome(_ part: SkinPart, pressed: Bool) -> AnyView? {
         switch part {
         case .primaryButton:
-            AnyView(TermBrackets(stroke: 2, out: 3, serif: nil, glow: true, cursor: cursor, pressed: pressed))
+            AnyView(TermBrackets(stroke: 2, out: 3, serif: nil, glow: true, pressed: pressed))
         case .roundButton, .chip:
-            AnyView(TermBrackets(stroke: 1.5, out: 2, serif: 5, glow: false, cursor: false, pressed: pressed))
+            AnyView(TermBrackets(stroke: 1.5, out: 2, serif: 5, glow: false, pressed: pressed))
         case .quietButton, .linkRow:
             pressed ? AnyView(TermInvert()) : nil
         case .logButton:
             AnyView(TermLogBlock(pressed: pressed))
-        case .choiceRow, .field, .stepper, .undoBar:
+        case .choiceRow, .field, .undoBar:
             AnyView(TermPane(pressed: pressed))
         case .bar:
             AnyView(TermStatusRule())
@@ -99,32 +120,44 @@ struct TermInvert: View {
     }
 }
 
-/// A command's brackets, standing `out` points outside the box, with serifs, an optional glow copy and the block
-/// cursor.
+/// The block cursor at the end of a filled command.
+public struct TermCursor: View {
+    public init() {}
+
+    public var body: some View {
+        Canvas { context, size in
+            // A short button is all label: a cursor there sits on its last letter.
+            guard size.width > 160 else { return }
+            let h = min(16, 0.4 * size.height)
+            let block = CGRect(x: size.width - 10 - 0.6 * h, y: (size.height - h) / 2, width: 0.6 * h, height: h)
+            context.fill(Path(block), with: .color(TermInk.tube.color))
+        }
+    }
+}
+
+/// A command's brackets, standing `out` points outside the box, with serifs and an optional glow copy.
 struct TermBrackets: View {
     let stroke: CGFloat
     let out: CGFloat
     let serif: CGFloat?
     let glow: Bool
-    let cursor: Bool
     let pressed: Bool
 
     var body: some View {
         Canvas { context, size in
-            let box = CGRect(origin: .zero, size: size).insetBy(dx: -out, dy: -out)
-            let path = Self.brackets(box, serif: serif ?? min(10, size.width / 6))
+            let box = CGRect(origin: .zero, size: size).insetBy(dx: Self.room - out, dy: Self.room - out)
+            let path = Self.brackets(box, serif: serif ?? min(10, box.width / 6))
             if glow {
                 context.stroke(path, with: .color(TermInk.phosphor.color.opacity(0.16)), lineWidth: stroke + 3)
             }
             context.stroke(path, with: .color(TermInk.phosphor.color), style: StrokeStyle(lineWidth: stroke, lineCap: .square))
-            if cursor {
-                let h = min(16, 0.4 * size.height)
-                let block = CGRect(x: size.width - 10 - 0.6 * h, y: (size.height - h) / 2, width: 0.6 * h, height: h)
-                context.fill(Path(block), with: .color(TermInk.tube.color))
-            }
         }
+        .padding(-Self.room)
         .overlay { if pressed { TermInvert() } }
     }
+
+    /// Drawn outside the box, where a canvas its size would clip them.
+    static let room: CGFloat = 8
 
     static func brackets(_ r: CGRect, serif s: CGFloat) -> Path {
         var p = Path()
@@ -140,16 +173,30 @@ struct TermBrackets: View {
     }
 }
 
-/// A pane: a faint phosphor frame with full-strength corner legs; a hot frame while held.
+/// A pane: a faint phosphor frame with full-strength corner legs, and on a card its address in the top edge; a hot
+/// frame while held.
 struct TermPane: View {
     let pressed: Bool
+    var bright = false
+    var caption: Font?
 
     var body: some View {
         Canvas { context, size in
-            let r = CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)
+            let r = CGRect(origin: .zero, size: size).insetBy(dx: Self.room + 0.5, dy: Self.room + 0.5)
             context.stroke(Path(r.insetBy(dx: -1.5, dy: -1.5)), with: .color(TermInk.phosphor.color.opacity(0.05)), lineWidth: 3)
-            context.stroke(Path(r), with: .color(TermInk.phosphor.color.opacity(pressed ? 0.72 : 0.42)), lineWidth: 1)
-            let leg = min(7, r.width / 3, r.height / 3)
+            var frame = context
+            if let caption {
+                let address = String(format: "0x%02X", Int(r.width * 7 + r.height * 3) & 0xFF)
+                let words = context.resolve(Text(address).font(caption).foregroundStyle(TermInk.dim.color))
+                let box = words.measure(in: size)
+                if box.width < r.width / 3 {
+                    let at = CGPoint(x: r.maxX - 18 - box.width / 2, y: r.minY)
+                    frame.clip(to: Path(CGRect(x: at.x - box.width / 2 - 4, y: r.minY - 2, width: box.width + 8, height: 4)), options: .inverse)
+                    context.draw(words, at: at)
+                }
+            }
+            frame.stroke(Path(r), with: .color(TermInk.phosphor.color.opacity(pressed || bright ? 0.72 : 0.42)), lineWidth: 1)
+            let leg = min(bright ? 14 : 7, r.width / 3, r.height / 3)
             var corners = Path()
             let ends: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
                 (r.minX, r.minY, 1, 1), (r.maxX, r.minY, -1, 1), (r.minX, r.maxY, 1, -1), (r.maxX, r.maxY, -1, -1),
@@ -161,7 +208,10 @@ struct TermPane: View {
             }
             context.stroke(corners, with: .color(pressed ? TermInk.hot.color : TermInk.phosphor.color), lineWidth: 2)
         }
+        .padding(-Self.room)
     }
+
+    static let room: CGFloat = 8
 }
 
 /// A glyph as rows of square cells, `#` lit, as many rows as columns.
@@ -262,8 +312,39 @@ struct TermStatusRule: View {
     }
 }
 
-/// The radar scope over the dial's face: dotted range rings and crosshair, the sweep trailing the beam, and a square
-/// ring opening round each bead the beam has just crossed.
+/// The radar scope at rest: dotted range rings and crosshair.
+public struct TerminalRange: View {
+    let diameter: CGFloat
+
+    public init(diameter: CGFloat) { self.diameter = diameter }
+
+    public var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = DialGeometry.rim * size.width / DialGeometry.diameter
+            var dots = Path()
+            for ring in [0.36, 0.68] {
+                let rr = r * ring
+                let count = max(12, Int(2 * .pi * rr / 5))
+                for k in 0..<count {
+                    let a = Double(k) / Double(count) * 2 * .pi
+                    dots.addRect(CGRect(x: c.x + rr * cos(a) - 0.6, y: c.y + rr * sin(a) - 0.6, width: 1.2, height: 1.2))
+                }
+            }
+            var d: CGFloat = -r
+            while d <= r {
+                dots.addRect(CGRect(x: c.x + d - 0.6, y: c.y - 0.6, width: 1.2, height: 1.2))
+                dots.addRect(CGRect(x: c.x - 0.6, y: c.y + d - 0.6, width: 1.2, height: 1.2))
+                d += 5
+            }
+            context.fill(dots, with: .color(TermInk.phosphor.color.opacity(0.22)))
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+/// What moves on the scope: the sweep trailing the beam, and a square ring opening round each bead the beam has just
+/// crossed.
 public struct TerminalScope: View {
     /// A bead the beam crossed `age` seconds ago; `center` is from the dial's middle, in points.
     public struct Hit: Sendable, Hashable {
@@ -302,22 +383,6 @@ public struct TerminalScope: View {
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
             let unit = size.width / DialGeometry.diameter
             let r = DialGeometry.rim * unit
-            let dot = GraphicsContext.Shading.color(phosphor.opacity(0.22))
-            for ring in [0.36, 0.68] {
-                let rr = r * ring
-                let count = max(12, Int(2 * .pi * rr / 5))
-                for k in 0..<count {
-                    let a = Double(k) / Double(count) * 2 * .pi
-                    context.fill(Path(CGRect(x: c.x + rr * cos(a) - 0.6, y: c.y + rr * sin(a) - 0.6, width: 1.2, height: 1.2)), with: dot)
-                }
-            }
-            var d: CGFloat = -r
-            while d <= r {
-                context.fill(Path(CGRect(x: c.x + d - 0.6, y: c.y - 0.6, width: 1.2, height: 1.2)), with: dot)
-                context.fill(Path(CGRect(x: c.x - 0.6, y: c.y + d - 0.6, width: 1.2, height: 1.2)), with: dot)
-                d += 5
-            }
-
             let trail = 0.42 * Double.pi
             var wedge = Path()
             wedge.move(to: c)

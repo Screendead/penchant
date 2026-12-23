@@ -27,8 +27,8 @@ struct ReportFlow: View {
 
     var body: some View {
         let leave = FlowAction("Close") { navigator.endFlow() }
-        Group {
-            switch page {
+        FlowSteps(page) { shown in
+            switch shown {
             case 0:
                 FlowPage(
                     "Which habits?", page: 0, of: 3, leave: leave,

@@ -7,7 +7,7 @@ import SwiftUI
 /// The dinners flow: who is eating, one dinner a page with Keep, the dinner time the first time, then the week on
 /// one page with Add to calendar.
 struct DinnersFlow: View {
-    enum Step: Equatable {
+    enum Step: Hashable {
         case eating
         case dinner(Int)
         case time
@@ -41,9 +41,9 @@ struct DinnersFlow: View {
 
     var body: some View {
         let current = step ?? start
-        let at = steps.firstIndex(of: current) ?? 0
-        Group {
-            switch current {
+        FlowSteps(current) { shown in
+            let at = steps.firstIndex(of: shown) ?? 0
+            switch shown {
             case .eating: eating(at)
             case .dinner(let n): dinner(n, at)
             case .time: time(at)
@@ -174,13 +174,12 @@ struct DinnersFlow: View {
 /// A hairline box around something that needs to stand out on a page.
 struct DinnerCard<Content: View>: View {
     @ViewBuilder let content: Content
-    @Environment(\.look) private var look
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) { content }
             .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
+            .card(.tile)
     }
 }
 

@@ -25,16 +25,16 @@ struct FirstRunFlow: View {
     }
 
     var body: some View {
-        ZStack {
-            switch page {
-            case 0: track.transition(look.transition(.push(from: .trailing)))
-            case 1: habits.transition(look.transition(.push(from: .trailing)))
-            default: done.transition(look.transition(.push(from: .trailing)))
+        FlowSteps(page) { shown in
+            switch shown {
+            case 0: track
+            case 1: habits
+            default: done
             }
         }
     }
 
-    private func go(_ next: Int) { withAnimation(look.change()) { page = next } }
+    private func go(_ next: Int) { page = next }
 
     private var leave: FlowAction { FlowAction("Close") { app.finishFirstRun() } }
 
@@ -124,12 +124,9 @@ private struct SomethingElseRow: View {
                 .padding(.horizontal, Space.l)
                 .padding(.vertical, Space.xs)
                 .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-                .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-                .overlay(
-                    RoundedRectangle(cornerRadius: look.corner(Radius.tile))
-                        .strokeBorder(look.palette.line.color, lineWidth: 1))
+                .card(.tile)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.linkRow))
     }
 }
 

@@ -12,7 +12,9 @@ public struct FlowSteps<Step: Hashable, Content: View>: View {
     /// The steps gone through to reach `shown`, it last.
     @State private var path: [Step]
     @State private var turn = FlowTurn()
+    @State private var turned = false
     @Environment(\.look) private var look
+    @Environment(\.navDirection) private var direction
 
     public init(_ step: Step, @ViewBuilder content: @escaping (Step) -> Content) {
         self.step = step
@@ -24,12 +26,15 @@ public struct FlowSteps<Step: Hashable, Content: View>: View {
     public var body: some View {
         ZStack {
             content(shown)
+                // A pushed page's own entrance is not played again by a flow coming back to it.
+                .environment(\.navDirection, turned ? .back : direction)
                 .id(shown)
                 .transition(look.reduceMotion ? AnyTransition.opacity : AnyTransition(FlowSlide(turn: turn)))
         }
         .skinTransition(.pageTurned, back: .pageTurnedBack, on: path.count)
         .haptic(.pageTurn, trigger: shown)
         .onChange(of: step) { _, next in
+            turned = true
             if let visited = path.firstIndex(of: next) {
                 turn.back = true
                 path.removeSubrange((visited + 1)...)
