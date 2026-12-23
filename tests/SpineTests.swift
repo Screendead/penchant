@@ -72,6 +72,25 @@ import XCTest
         for _ in 0..<100 where !done() { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
+    func testASlowOlderReadIsAskedAgainUntilTheServerAnswers() async throws {
+        let server = SlowServer()
+        let journal = await PreviewJournal.model(.longHistory) { SlowOlderSource(inner: $0, server: server) }
+        let year = TrendsSelection(subject: ChartSpec.Series(.habit, id: journal.habits[0].id), range: .year).spec
+        let windowStart = journal.days.start(of: journal.today.adding(days: -JournalModel.windowDays))
+        let revision = journal.wholeRevision
+
+        let slow = await journal.rangeRead(year)
+        XCTAssertNotEqual(slow.coverage, .complete)
+        XCTAssertTrue(slow.history.entries.allSatisfy { $0.createdAt.date >= windowStart })
+
+        server.answer()
+        for _ in 0..<400 where journal.wholeRevision == revision { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertGreaterThan(journal.wholeRevision, revision)
+        let answered = await journal.rangeRead(year)
+        XCTAssertEqual(answered.coverage, .complete)
+        XCTAssertTrue(answered.history.entries.contains { $0.createdAt.date < windowStart })
+    }
+
     func testHomeReturnsTheDayToToday() async {
         let journal = await PreviewJournal.model()
         let app = AppModel(preview: .ready, journal: journal)
@@ -243,4 +262,54 @@ private struct PeopleBackend: Backend {
     func signOut(_ source: (any JournalSource)?, discardUnsynced: Bool) async -> SignOutFailure? { nil }
     func sendVerificationEmail() async -> Bool { true }
     func reloadPerson() async -> Person? { nil }
+}
+
+/// Whether the server has answered the read of what lies before the window.
+private final class SlowServer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var answered = false
+
+    func answer() { lock.withLock { answered = true } }
+    var hasAnswered: Bool { lock.withLock { answered } }
+}
+
+/// The preview journal behind a server that answers the older read only when told: until then that read has the
+/// cache's empty rows.
+private struct SlowOlderSource: JournalSource {
+    let inner: PreviewSource
+    let server: SlowServer
+
+    var uid: String { inner.uid }
+    var journal: any Journal { inner.journal }
+    var sealer: Sealer { inner.sealer }
+    func habits() -> AsyncStream<Snapshot<Habit>> { inner.habits() }
+    func records(_ collection: StoreCollection, from: Date) -> AsyncStream<Snapshot<SealedRecord>> {
+        inner.records(collection, from: from)
+    }
+    func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry> {
+        await inner.habitEntries(habitID: habitID, through: through, limit: limit)
+    }
+    func refusedChanges() -> AsyncStream<[RefusedChange]> { inner.refusedChanges() }
+    func dismiss(_ change: RefusedChange) async { await inner.dismiss(change) }
+    func recoveryKey() -> AsyncStream<RecoveryKeyFacts> { inner.recoveryKey() }
+    func markRecoveryKeySaved() async -> Bool { await inner.markRecoveryKeySaved() }
+
+    func entries(from: Date, to: Date) -> AsyncStream<Snapshot<Entry>> {
+        guard to != .distantFuture else { return inner.entries(from: from, to: to) }
+        let (stream, continuation) = AsyncStream<Snapshot<Entry>>.makeStream()
+        let rows = inner.entries(from: from, to: to)
+        let task = Task { [server] in
+            continuation.yield(Snapshot(rows: [], fromCache: true))
+            while !server.hasAnswered {
+                try? await Task.sleep(for: .milliseconds(20))
+                if Task.isCancelled { return }
+            }
+            for await snapshot in rows {
+                continuation.yield(snapshot)
+                return
+            }
+        }
+        continuation.onTermination = { _ in task.cancel() }
+        return stream
+    }
 }

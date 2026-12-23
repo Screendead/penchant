@@ -35,7 +35,7 @@ enum AppGuide {
         case .settingsScreenTime, .trainingPlan, .trainingProgress, .trainingSettings, .trainingAbout, .sessionLog,
             .foodDay, .foods, .nutritionGoals:
             SwitchGuide.entry(route)
-        case .trendsViews, .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
+        case .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
             .moodHistory, .stillInYou:
             HistoryGuide.entry(route)
         case .kitchen, .mealWeek, .recipe, .shopping, .weight, .whenYouEat, .foodSettings, .household, .householdShare,
@@ -308,7 +308,6 @@ enum AppGuide {
         case .foodDay: "food.day"
         case .foods: "foods"
         case .nutritionGoals: "food.goals"
-        case .trendsViews: "history.views"
         case .trendsCompare: "history.compare"
         case .trendsWhen: "history.when"
         case .trendsTriggers: "history.triggers"
