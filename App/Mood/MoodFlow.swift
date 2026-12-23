@@ -114,26 +114,24 @@ struct MoodPages: View {
     private var exists: Bool? { editing.map { journal.mood($0) != nil } }
 
     var body: some View {
-        ZStack {
+        FlowSteps(step) { step in
             switch step {
             case .word:
                 wordPage("How do you feel?", choose: { w in
                     first = Pick(family: w.family, word: w.id)
-                    step = .strength
+                    self.step = .strength
                 })
-                .transition(look.transition(.move(edge: .leading)))
             case .second:
                 wordPage("What else?", choose: { w in
                     guard w.id != first?.word else { return }
                     second = Pick(family: w.family, word: w.id)
-                    step = .strength
+                    self.step = .strength
                 })
-                .transition(look.transition(.move(edge: .trailing)))
-            case .strength:
-                strengthPage.transition(look.transition(.move(edge: .trailing)))
+            case .strength: strengthPage
             }
         }
-        .changes(on: step)
+        // An edit opens where its mood says, with no slide from the wheel.
+        .id(editing == nil || saved != nil)
         .onAppear {
             vocabulary.install(on: journal)
             load()
@@ -199,7 +197,9 @@ struct MoodPages: View {
                     }
                 }
                 if new { SpanChoice(span: $span) }
-                StrengthTouch(value: $strength) { Task { await save() } }
+                StrengthTouch(value: $strength, tint: (first.map { look.palette.mood.family($0.family).ink } ?? look.palette.accent).color) {
+                    Task { await save() }
+                }
                     .disabled(saving)
             }
         }
@@ -241,9 +241,7 @@ struct MoodPages: View {
         secondStrength = log.feelings.dropFirst().first?.strength
         span = log.span
         saved = (first, second, strength)
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { step = first == nil ? .word : .strength }
+        step = first == nil ? .word : .strength
     }
 
     // MARK: Writes
@@ -366,7 +364,7 @@ struct MoodWheel: View {
                 ForEach(Array(feelings.enumerated()), id: \.element.id) { j, w in
                     let n = CGFloat(feelings.count)
                     segment(
-                        inner: 104, outer: 148, mid: CGFloat(open) * 360 / k + CGFloat(j) * 360 / n, span: 360 / n,
+                        inner: 104, outer: 148, hue: look.palette.mood.family(fam), mid: CGFloat(open) * 360 / k + CGFloat(j) * 360 / n, span: 360 / n,
                         label: w.label, mark: feeling == w.id ? .on : .plain, rotated: true, size: .small
                     ) {
                         feeling = feeling == w.id ? nil : w.id
@@ -376,7 +374,7 @@ struct MoodWheel: View {
             }
             ForEach(Array(families.enumerated()), id: \.element.id) { i, f in
                 segment(
-                    inner: open == nil ? 62 : 46, outer: open == nil ? 148 : 100, mid: CGFloat(i) * 360 / k,
+                    inner: open == nil ? 62 : 46, outer: open == nil ? 148 : 100, hue: look.palette.mood.family(f.id), mid: CGFloat(i) * 360 / k,
                     span: 360 / k, label: f.label, mark: mark(f), rotated: false,
                     size: open == nil ? .large : .medium
                 ) {
@@ -406,14 +404,15 @@ struct MoodWheel: View {
     }
 
     private func segment(
-        inner: CGFloat, outer: CGFloat, mid: CGFloat, span: CGFloat, label: String, mark: Mark, rotated: Bool,
-        size: LabelSize, action: @escaping () -> Void
+        inner: CGFloat, outer: CGFloat, hue: MoodHue, mid: CGFloat, span: CGFloat, label: String, mark: Mark,
+        rotated: Bool, size: LabelSize, action: @escaping () -> Void
     ) -> some View {
         let on = mark == .on
         let p = look.palette
-        let fill = on ? p.accent : mark == .near ? p.surface2 : p.surface
-        let edge = on || mark == .near ? p.accent : mark == .far ? p.line : p.outline
-        let ink = on ? p.onAccent : mark == .far ? p.muted : p.text
+        // The ink clears 4.5:1 on the ground, so the ground reads on it.
+        let fill = on ? hue.ink : mark == .far ? p.surface : hue.wash
+        let edge = mark == .far ? p.line : on ? hue.ink : hue.fill
+        let ink = on ? p.bg : mark == .far ? p.muted : p.text
         let shape = RingSegment(inner: inner, outer: outer, start: mid - span / 2 + 1, end: mid + span / 2 - 1)
         let r = (inner + outer) / 2
         let a = mid * .pi / 180
@@ -522,6 +521,7 @@ struct SpanChoice: View {
 /// Strength 1 to 5 in one touch: the finger picks, lifting saves.
 struct StrengthTouch: View {
     @Binding var value: Int?
+    let tint: Color
     let lift: () -> Void
     @Environment(\.look) private var look
     @Environment(\.isEnabled) private var enabled
@@ -536,9 +536,9 @@ struct StrengthTouch: View {
                     let on = (value ?? 0) >= n
                     let d = 24 + CGFloat(n) * 6
                     Circle()
-                        .fill(on ? look.palette.accent.color : look.palette.surface.color)
+                        .fill(on ? tint : look.palette.surface.color)
                         .overlay(
-                            Circle().strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5)
+                            Circle().strokeBorder(on ? tint : look.palette.outline.color, lineWidth: 1.5)
                         )
                         .frame(width: d, height: d)
                         .frame(maxWidth: .infinity, minHeight: 64)

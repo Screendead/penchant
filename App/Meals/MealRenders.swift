@@ -15,7 +15,7 @@ enum MealRenders {
             },
             RenderCase("meal-edit", seed: .switchBuild) { _ in MealFlow(editing: "seed-meal") },
             RenderCase("meal-label", seed: .switchBuild) { _ in
-                LabelFlow(target: .meal(day: PreviewJournal.today), start: .result, fields: panel)
+                LabelFlow(target: .log(day: PreviewJournal.today), start: .meal, fields: panel)
             },
         ]
     }

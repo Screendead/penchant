@@ -105,11 +105,11 @@ struct NeedsWalkThrough: View {
 
 extension JournalModel {
     /// Of `needs`, those this phone can answer now: until the account has answered, the engine reads "nothing
-    /// refused" and "key not saved".
+    /// refused" and "key not saved", and a phone that does not hold the key cannot show it.
     func answerable(_ needs: [Need], _ account: AccountFeed?) -> [Need] {
         needs.filter { need in
             switch need.kind {
-            case .saveRecoveryKey: account?.keyKnown == true
+            case .saveRecoveryKey: account?.keyKnown == true && account?.key.text != nil
             case .refusedChanges: account != nil
             default: true
             }
