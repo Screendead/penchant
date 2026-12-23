@@ -460,7 +460,7 @@ private struct SessionDone: View {
                     AdaptiveRow(spacing: Space.s) {
                         tile(playerClock(run.elapsed(at: now)), "time")
                         if !run.sets.isEmpty { tile("\(run.sets.count)", run.sets.count == 1 ? "set" : "sets") }
-                        if let heart = run.heart.summary { tile("\(heart.avgBpm)", "bpm, \(heart.maxBpm) peak") }
+                        if let heart = run.heart.summary { tile("\(heart.avgBpm)", "average bpm") }
                     }
                     if !lifts.isEmpty {
                         VStack(spacing: Space.m) {

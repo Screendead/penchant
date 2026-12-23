@@ -22,8 +22,10 @@ enum PlayerRenders {
             },
             state("player-heart", .intervals) { run, t in beat(&run, from: t, to: t + 520, bpm: 152) },
             state("player-breach", .intervals) { run, t in
-                beat(&run, from: t, to: t + 420, bpm: 150)
-                return beat(&run, from: t + 420, to: t + 520, bpm: 184)
+                run.coachReachable = true
+                var at = beat(&run, from: t, to: t + 420, bpm: 122)
+                while run.breach == nil, !run.finished { at = beat(&run, from: at, to: at + 5, bpm: 184) }
+                return at + 4
             },
             state("player-done", .strength) { run, t in
                 var at = toSet(&run, t)
@@ -92,6 +94,7 @@ enum PlayerRenders {
             }
         }
         plan.why = nil
+        plan.hrStop = 92
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         func drawn(_ at: Date) -> (run: SessionRun, end: Date) {
             var run = SessionRun(id: "render", ref: nil, plan: plan, startedAt: at, hrMax: 186, lastDone: last)
