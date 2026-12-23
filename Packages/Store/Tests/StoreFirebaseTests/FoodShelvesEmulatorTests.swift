@@ -210,10 +210,10 @@ struct FoodShelvesEmulatorTests {
         try await Emulators.warmUp()
         let app = try Emulators.app("quick-list")
         let uid = try await Emulators.signUp(app)
-        let sealer = JournalKey.generate().sealer
-        let store = try FirestoreStore(handles: app, uid: uid, sealer: sealer, outboxDirectory: tempDir("quick-list"))
-        let journal = FirestoreJournal(store)
-        let runner = ActionRunner(journal: journal, sealer: sealer)
+        let key = JournalKey.generate()
+        let store = try FirestoreStore(handles: app, uid: uid, sealer: key.sealer, outboxDirectory: tempDir("quick-list"))
+        let journal = FirestoreJournal(store, journalKey: key)
+        let runner = ActionRunner(journal: journal, sealer: key.sealer)
         let names = ["bread", "butter", "eggs", "milk", "tea"]
         try await withThrowingTaskGroup(of: Void.self) { group in
             for name in names {

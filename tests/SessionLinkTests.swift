@@ -245,7 +245,8 @@ private final class HandClock: @unchecked Sendable {
         wrist.say(.command, at: journal.clock()) { $0.c = "end" }
         try await until("the session is over and saved") { host.run == nil && journal.sessionLogs.count == before + 1 }
         XCTAssertEqual(journal.sessionLogs.last?.heart?.avgBpm, 131)
-        XCTAssertEqual(host.closed, journal.sessionLogs.last.map { .saved($0.id) })
+        guard case .saved(let run)? = host.closed else { return XCTFail("the player was not told the session was saved") }
+        XCTAssertEqual(run.id, journal.sessionLogs.last?.id)
     }
 
     func testWithNoWatchThePhoneRecords() async throws {

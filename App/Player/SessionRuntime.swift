@@ -125,10 +125,10 @@ import Wire
         sounds.play(cue.s, .soon, cue.ahead?.first?.soon ?? (cue.next == nil && cue.more != true ? "Nearly done" : nil))
     }
 
-    /// The Watch moved to a step by itself while this phone slept, and asks for its sound.
     /// The coach's words, aloud while spoken cues are on.
     func speak(_ words: String) { sounds.play("coach \(words)", .now, words) }
 
+    /// The Watch moved to a step by itself while this phone slept, and asks for its sound.
     func say(_ step: String?, _ word: String?, run: SessionRun, at now: Date) {
         guard let step, let word = word.flatMap(StepSounds.Word.init), let cue = run.cue(at: now) else { return }
         let ahead = cue.ahead ?? []

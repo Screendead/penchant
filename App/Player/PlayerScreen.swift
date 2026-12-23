@@ -9,6 +9,8 @@ struct PlayerScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SessionHost.self) private var host
     @State private var page = Page.step
+    /// The session that has just closed, its log saved: what it came to, before how it was.
+    @State private var done: SessionRun?
 
     enum Page: Hashable { case step, how, figures }
 
@@ -23,6 +25,13 @@ struct PlayerScreen: View {
                 case .how: HowToPage(run: run, back: { self.page = .step })
                 case .figures: SetFiguresPage(run: run, back: { self.page = .step })
                 }
+            } else if let done {
+                VStack(spacing: 0) {
+                    SessionDone(run: done, now: Date()) {
+                        PrimaryButton("Next") { navigator.start(.sessionFeedback(logID: done.id)) }
+                    }
+                }
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.xs).ground()
             } else {
                 FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
             }
@@ -33,7 +42,7 @@ struct PlayerScreen: View {
             guard let closed else { return }
             host.seenClose()
             switch closed {
-            case .saved(let id): navigator.start(.sessionFeedback(logID: id))
+            case .saved(let run): done = run
             case .dropped: navigator.endFlow()
             }
         }
@@ -60,7 +69,14 @@ private struct StepPage: View {
                 SessionBar(run: run, now: now).padding(.top, Space.xs)
                 if let notice = host.notice, !run.finished { Text(notice).type(TypeScale.bodyS, .muted).padding(.top, Space.xs) }
                 if run.finished {
-                    if host.unsaved { SessionDone(run: run, now: now, finish: finish) } else { Spacer(minLength: 0) }
+                    if host.unsaved {
+                        SessionDone(run: run, now: now) {
+                            PrimaryButton("Save") { finish(save: true) }
+                            QuietButton("Discard", ink: .danger) { finish(save: false) }
+                        }
+                    } else {
+                        Spacer(minLength: 0)
+                    }
                 } else if size.isAccessibilitySize {
                     ScrollView {
                         VStack(spacing: Space.m) {
@@ -294,6 +310,8 @@ private struct StepPage: View {
                     PrimaryButton("Done") { if let set = run.draft(run.step) { host.apply(.setDone(set)) } }
                 } else if run.phase == .over {
                     PrimaryButton("Finish") { host.apply(.next) }
+                } else if run.current?.place == .warmup, let move = run.move(at: now), move.index < move.count - 1 {
+                    SecondaryPill("Skip the warm-up", says: "Skip the warm-up") { host.skipStep() }
                 } else if run.current?.kind == .rest {
                     HStack(spacing: Space.s) {
                         SecondaryPill("+\(SessionRun.moreRestSeconds) s", says: "More rest") { host.apply(.addRest) }
@@ -421,11 +439,11 @@ private struct HowToPage: View {
     }
 }
 
-/// A session that is over and whose log would not save: its time and heart, each lift against last time, and Save again.
-private struct SessionDone: View {
+/// A session that is over: its time and heart, each lift against last time, and what to do next.
+private struct SessionDone<Buttons: View>: View {
     let run: SessionRun
     let now: Date
-    let finish: (Bool) -> Void
+    @ViewBuilder let buttons: () -> Buttons
     @Environment(\.look) private var look
 
     private struct Lift: Identifiable {
@@ -481,10 +499,7 @@ private struct SessionDone: View {
             .padding(.vertical, Space.xxl)
         }
         .scrollBounceBehavior(.basedOnSize)
-        VStack(spacing: Space.xs) {
-            PrimaryButton("Save") { finish(true) }
-            QuietButton("Discard", ink: .danger) { finish(false) }
-        }
+        VStack(spacing: Space.xs, content: buttons)
     }
 
     private func tile(_ value: String, _ unit: String) -> some View {

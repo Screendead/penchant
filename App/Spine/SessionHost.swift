@@ -23,8 +23,8 @@ enum SessionRecorder: String, Equatable, Sendable {
 
 /// How the last session closed, for the player to go on from.
 enum SessionClose: Equatable, Sendable {
-    /// Its log's id.
-    case saved(String)
+    /// Its log has its id.
+    case saved(SessionRun)
     /// Discarded, or under a minute with nothing done.
     case dropped
 }
@@ -153,7 +153,7 @@ enum SessionClose: Equatable, Sendable {
     private func ask(_ run: SessionRun) {
         recorder = .asking
         asking = Task {
-            await askHealth(run)
+            await askFirst(run)
             guard let journal, stillAsking(run) else { return }
             guard await watchPresent() else { return stillAsking(run) ? record(run, from: run.startedAt) : () }
             onWatch = true
@@ -168,12 +168,15 @@ enum SessionClose: Equatable, Sendable {
 
     private func stillAsking(_ run: SessionRun) -> Bool { !Task.isCancelled && self.run?.id == run.id && recorder == .asking }
 
-    /// iOS's own question about Health, with the session's clock held while it is over the player.
-    private func askHealth(_ run: SessionRun) async {
-        guard await workouts.willAsk(), self.run?.id == run.id else { return }
+    /// iOS's own questions, about Health and about the alerts a locked phone needs at each step, with the session's
+    /// clock held while they are over the player.
+    private func askFirst(_ run: SessionRun) async {
+        let health = await workouts.willAsk(), alerts = await runtime.notifier.permission() == .notAsked
+        guard health || alerts, self.run?.id == run.id else { return }
         let holds = self.run?.paused == false
         if holds { apply(.pause) }
-        _ = await workouts.connect()
+        if health { _ = await workouts.connect() }
+        if alerts { _ = await runtime.notifier.ask() }
         if holds, self.run?.id == run.id, self.run?.paused == true { apply(.resume) }
     }
 
@@ -307,7 +310,7 @@ enum SessionClose: Equatable, Sendable {
         }
         await runtime.closed(journal).value
         clear()
-        closed = log.map(SessionClose.saved) ?? .dropped
+        closed = log == nil ? .dropped : .saved(current)
     }
 
     /// Another account has opened: the last one's session goes with it, its workout kept in Health.
@@ -350,6 +353,12 @@ enum SessionClose: Equatable, Sendable {
         self.run = run
         self.recorder = recorder
         unsaved = run?.finished == true
+    }
+
+    /// Past every move left in the step under way, as a warm-up has several.
+    func skipStep() {
+        guard let from = run?.step, let moves = run?.current?.block.moves.count else { return }
+        for _ in 0..<max(moves, 1) where run?.step == from && run?.finished == false { apply(.next) }
     }
 
     /// A button on the Lock Screen player.
