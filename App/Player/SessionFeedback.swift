@@ -17,7 +17,7 @@ struct SessionFeedbackFlow: View {
 
     var body: some View {
         FlowPage(
-            "How was it?", page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
+            "How was it?", eyebrow: journal.sessionLogs.first { $0.id == logID }.map(journal.sessionTitle), page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
             leave: WalkThroughStep.leave(step, done: close),
             secondary: FlowAction("Nothing to report") { save(.init(logID: logID)) }
         ) {
@@ -53,7 +53,8 @@ struct MorningCheckFlow: View {
 
     var body: some View {
         FlowPage(
-            "How do you feel today?", page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
+            "How do you feel today?", eyebrow: journal.sessionLogs.first { $0.id == logID }.map { "After \(journal.sessionTitle($0))" },
+            page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
             leave: WalkThroughStep.leave(step, done: close)
         ) {
             VStack(spacing: ChoiceRow.gap) {

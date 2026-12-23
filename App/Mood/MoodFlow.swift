@@ -293,8 +293,9 @@ struct MoodPages: View {
 
 // MARK: The wheel
 
-/// The three steps on one page: the seven families on a ring; a family opens its feelings around it; a feeling
-/// lists its words under the wheel. Typing lists every word whose label or synonym matches, over all three.
+/// The three steps on one page: the seven families on a ring; a family opens its feelings around it and lists its
+/// words under the wheel; a feeling narrows the list to its own. Typing lists every word whose label or synonym
+/// matches, over all three.
 struct MoodPicker: View {
     @Binding var family: String?
     @Binding var feeling: String?
@@ -311,7 +312,7 @@ struct MoodPicker: View {
 
     private var shown: [MoodVocabulary.Word] {
         if !find.trimmingCharacters(in: .whitespaces).isEmpty { return vocabulary.find(find) }
-        return feeling.map(vocabulary.words(under:)) ?? []
+        return feeling.map(vocabulary.words(under:)) ?? family.map(vocabulary.words(in:)) ?? []
     }
 
     var body: some View {

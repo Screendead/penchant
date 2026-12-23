@@ -205,9 +205,19 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
      camera reading by itself, sounds, reminders, the Lock Screen player. No watchOS Simulator runtime is installed.
    - **In flight**: the coach (its server half is `coachTurn` on `master`; its phone half on `rework-coach`); Food,
      Goals, the plan, History, Patterns and Look back drawn instead of listed (`rework-places`).
-   - **Built means used**: end to end on a journal of about 10,000 entries, with the real coach where it answers, and
-     on the Watch before a Watch claim. Say what has not been seen working. Pictures and tests all passed while the
-     app killed itself on a big journal.
+   - **How it is run**, since 13 of the 134 faults were in how it was made, not in the code:
+     - **Built means used**: end to end on a journal of about 10,000 entries, with the real coach where it answers, and
+       on the Watch before a Watch claim. Pictures and tests all passed while the app killed itself on a big journal.
+     - One person owns the assembled app and drives it, with two or three owners of pieces beside them, never more on
+       this Mac. Pieces merge behind one run of the checks.
+     - In the order Jack uses it: habits and labels, food, training with the Watch, the coach. Nothing new starts while
+       something he will open first has not been driven.
+     - A fault seen in one's own picture is fixed or put on the next page Jack is sent, never only noted.
+     - Each milestone gets one short clip and one question, and the next waits for the answer.
+     - Every message to Jack says what has not been seen working and what has never met production.
+     - After any install: launch it, read that launch's log for `failed-precondition`, `permission-denied` and
+       `unavailable`, and see each main list arrive from the server, before telling him it is ready.
+     - A picture is "the one he picked" only where the record shows him picking it.
    - **Timing a tap**: launch a Debug build with `PENCHANT_LATENCY_PROBE=1` (and `PENCHANT_LATENCY_PROFILE=1` for where
      the time went) and read the log's `com.screendead.penchant.latency` (`App/Spine/LatencyHarness.swift`).
    - Jack's phone keeps the Flutter app until he says to install; the Swift app has the same bundle id and replaces it.

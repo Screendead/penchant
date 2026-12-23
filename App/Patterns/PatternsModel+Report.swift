@@ -11,7 +11,7 @@ import Store
 
 /// The kept report: what the engine reads and when it runs.
 extension PatternsModel {
-    /// A run at most this often while the app is in use; launch after a sync always runs.
+    /// How soon opening Patterns runs it again. Elsewhere once a day is enough: a run reads the whole journal.
     nonisolated static let reportEvery: TimeInterval = 3600
     /// Calendar busy times are read back this far each run, and never stored.
     static let calendarDays = 180
@@ -69,23 +69,25 @@ extension PatternsModel {
         return input
     }
 
-    /// Reads the records the pages show. The report runs on its own schedule (`runReport`); a page opening only
-    /// starts one when none ran this hour.
-    func refresh(_ journal: JournalModel) async {
+    /// Reads the records the pages show, and runs the report when the kept one is from another day; `fresh`, for the
+    /// page that is the report, when none ran this hour.
+    func refresh(_ journal: JournalModel, fresh: Bool = false) async {
         await loadRecords()
         loadLetters(journal)
         buildWeek(journal)
-        await runReport(journal)
+        await runReport(journal, fresh: fresh)
     }
 
     /// Runs the engine off the main actor over the whole journal and keeps the result sealed on this phone. Skipped
-    /// while a run is under way, or within the hour unless `force`. The kept report answers at once meanwhile.
-    func runReport(_ journal: JournalModel, force: Bool = false) async {
+    /// while a run is under way, within the hour, or on the day of the kept one unless `fresh`; `force` runs it anyway.
+    /// The kept report answers at once meanwhile.
+    func runReport(_ journal: JournalModel, fresh: Bool = false, force: Bool = false) async {
         let upkeep = journal.reportUpkeep
         let file = journal.deviceFile(.insightsReport)
         if report == nil, let kept = file?.read().flatMap(KeptReport.decode) { report = kept }
         guard !upkeep.running else { return }
         if !force, Self.waitUntil(ranAt: upkeep.ranAt, now: journal.clock()) != nil { return }
+        if !force, !fresh, report?.asOf == journal.today { return }
         upkeep.running = true
         defer { upkeep.running = false }
         let input = await wholeInput(journal)

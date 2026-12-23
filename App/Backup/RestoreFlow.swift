@@ -14,18 +14,16 @@ struct RestoreFlow: View {
     /// Came past "This account already has a journal" to finish a restore that stopped.
     @State private var finishing = false
 
-    /// The `skipped` key a restore reports trimmed documents under; they were restored, not left out.
-    nonisolated static let trimmedKey = "trimmed"
-
     init(start: RestoreStep = .checking) { _step = State(initialValue: start) }
 
     var body: some View {
         FlowSteps(step, id: step.page, content: page).task(id: step == .checking) {
             guard step == .checking, let backups = journal.backups else { return }
             switch await backups.accountIsEmpty() {
-            case true?: step = .pick
-            case false?: step = .notEmpty
-            case nil: step = .offline
+            case .success(true): step = .pick
+            case .success(false): step = .notEmpty
+            case .failure(.offline): step = .offline
+            case .failure: step = .unchecked
             }
         }
     }
@@ -41,6 +39,10 @@ struct RestoreFlow: View {
         case .offline:
             FlowPage(
                 "You're offline", lead: "Connect, then try again.", centered: true, leave: close,
+                primary: FlowAction("Try again") { self.step = .checking })
+        case .unchecked:
+            FlowPage(
+                "Your account couldn't be read", centered: true, leave: close,
                 primary: FlowAction("Try again") { self.step = .checking })
         case .notEmpty:
             FlowPage(
@@ -102,7 +104,7 @@ struct RestoreFlow: View {
                     Text(restored == 1 ? "1 record" : "\(restored.formatted()) records").type(TypeScale.bodyL)
                     ForEach(skipped.sorted { $0.key < $1.key }, id: \.key) { reason, n in
                         Text(
-                            reason == Self.trimmedKey
+                            reason == RestoreEvent.trimmedKey
                                 ? "\(n.formatted()) restored without fields this version no longer uses"
                                 : "\(n.formatted()) left out \(reason)"
                         )
@@ -183,7 +185,7 @@ struct RestoreFlow: View {
 }
 
 enum RestoreStep: Equatable {
-    case checking, offline, notEmpty, pick
+    case checking, offline, unchecked, notEmpty, pick
     case key(Data, BackupHeader)
     case confirm(OpenedBackup)
     case running(done: Int, total: Int)
@@ -193,7 +195,7 @@ enum RestoreStep: Equatable {
     fileprivate var page: Int {
         switch self {
         case .checking: 0
-        case .offline: 1
+        case .offline, .unchecked: 1
         case .notEmpty: 2
         case .pick: 3
         case .key: 4
@@ -206,7 +208,7 @@ enum RestoreStep: Equatable {
 
     static func == (a: RestoreStep, b: RestoreStep) -> Bool {
         switch (a, b) {
-        case (.checking, .checking), (.offline, .offline), (.notEmpty, .notEmpty), (.pick, .pick): true
+        case (.checking, .checking), (.offline, .offline), (.unchecked, .unchecked), (.notEmpty, .notEmpty), (.pick, .pick): true
         case (.failed(let x), .failed(let y)): x == y
         case (.key(let x, _), .key(let y, _)): x == y
         case (.confirm(let x), .confirm(let y)): x.payload == y.payload

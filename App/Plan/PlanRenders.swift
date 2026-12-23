@@ -35,7 +35,7 @@ enum PlanRenders {
                 await journal.run(SessionAdd.self, .init(day: journal.today.adding(days: 3).text, activity: lift.id))
                 journal.dismissOffer()
             }) { _ in ScrollToChanged() },
-            RenderCase("training-need", seed: .switchBuild) { journal in
+            RenderCase("training-need", seed: .switchBuild, prepare: sessionToday) { journal in
                 if let need = journal.needs.needs.first(where: { $0.kind == .todaysSession }) {
                     TodaysSessionPage(need: need, done: {})
                 }
