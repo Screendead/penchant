@@ -39,12 +39,7 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
 
     func settle() async {
         guard let pending = lock.withLock({ last }) else { return }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await pending.value }
-            group.addTask { try? await Task.sleep(for: Self.patience) }
-            await group.next()
-            group.cancelAll()
-        }
+        _ = await firstWithin(Self.patience, pending)
     }
 
     func changes() -> AsyncStream<ConsentRecord?> {
