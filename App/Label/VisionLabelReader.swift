@@ -5,15 +5,16 @@ import Vision
 /// bytes live only for this call, and no line is logged.
 struct VisionLabelReader: LabelReading {
     func read(image: Data) async -> LabelFields {
-        await Task.detached(priority: .userInitiated) { Self.recognise(image) }.value
+        await Task.detached(priority: .userInitiated) { Self.recognise(VNImageRequestHandler(data: image)) }.value
     }
 
-    private static func recognise(_ image: Data) -> LabelFields {
+    /// One reading, a photo's or a camera frame's, on the calling thread.
+    static func recognise(_ image: VNImageRequestHandler) -> LabelFields {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         // Correction turns "13.5%" into words often enough to lose the figure.
         request.usesLanguageCorrection = false
-        guard (try? VNImageRequestHandler(data: image).perform([request])) != nil,
+        guard (try? image.perform([request])) != nil,
             let observations = request.results
         else { return LabelFields() }
         // Vision's boxes are bottom-up; read top to bottom.

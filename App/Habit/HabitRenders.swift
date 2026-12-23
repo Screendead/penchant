@@ -22,9 +22,9 @@ enum HabitRenders {
             RenderCase("habit-entries", seed: .longHistory) { journal in HabitEntriesScreen(habitID: id("Wine", journal)) },
             RenderCase("habit-entry-old", seed: .longHistory, prepare: findOldEntry) { _ in EntryEditFlow(entryID: oldEntryID) },
             RenderCase("habit-new") { _ in HabitEditFlow(habitID: nil) },
-            RenderCase("habit-new-unit") { _ in HabitEditFlow(habitID: nil, page: 1) },
+            RenderCase("habit-new-unit") { _ in HabitEditFlow(habitID: nil, step: .unit) },
             RenderCase("habit-edit") { journal in HabitEditFlow(habitID: id("Wine", journal)) },
-            RenderCase("habit-edit-unit") { journal in HabitEditFlow(habitID: id("Wine", journal), page: 1) },
+            RenderCase("habit-edit-unit") { journal in HabitEditFlow(habitID: id("Wine", journal), step: .unit) },
             RenderCase("habit-line") { journal in HabitLineFlow(habitID: id("Wine", journal)) },
             RenderCase("habit-line-amount") { journal in HabitLineFlow(habitID: id("Wine", journal), page: 1) },
         ]

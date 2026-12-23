@@ -6,7 +6,7 @@ import Store
 /// the profile, the logs and the coach's weeks.
 @MainActor enum TrainingNeeds {
     /// The session Need kinds whose pages are built; a kind joins the walk-through once it is here.
-    static let builtKinds: Set<NeedKind> = [.todaysSession]
+    static let builtKinds: Set<NeedKind> = [.todaysSession, .sessionFeedback, .nextMorningCheck]
 
     /// Today's sessions not yet logged, by their ref; and sessions logged in the last 48 hours, by log id, which
     /// the feedback and next-morning pages open.

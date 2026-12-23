@@ -23,8 +23,9 @@ extension EnvironmentValues {
     @Entry var walkThroughStep: WalkThroughStep? = nil
 }
 
-/// The Needs walk-through: `journal.walkThrough`'s pages one at a time, each drawn by `Need.page(done:)`, with
-/// "Not now" (`journal.notNow()`, then `navigator.endFlow()`); after the last page the app is where the walk-through opened: Today at launch.
+/// The Needs walk-through: `journal.walkThrough`'s pages one at a time, each drawn by `Need.page(done:)`, opening on
+/// the first question, or on the one Today's card sent it to; with "Not now" (`journal.notNow()`, then
+/// `navigator.endFlow()`). After the last page the app is where the walk-through opened: Today at launch.
 struct NeedsWalkThrough: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
@@ -34,21 +35,17 @@ struct NeedsWalkThrough: View {
     /// The pages as they were when the walk-through opened: answering a Need takes it out of the live list
     /// mid-page, and a check-in still has its mood page to show after its first answer.
     @State private var pages: [Need]?
-    /// -1 is the cover.
     @State private var at = 0
-    /// The page to open on instead of the cover or the first page; for renders.
+    /// The page it opened on: Back goes no further.
+    @State private var first = 0
+    /// The page to open on instead of the first; for renders.
     var opensAt: Int? = nil
 
     var body: some View {
         ZStack {
-            if let pages {
-                if at < 0 {
-                    cover(pages.count)
-                } else if at < pages.count {
-                    pages[at].page(done: advance)
-                        .environment(\.walkThroughStep, step(pages))
-                        .id(pages[at].id)
-                        .transition(look.transition(.opacity))
+            if let pages, !pages.isEmpty {
+                FlowSteps(at) { at in
+                    pages[at].page(done: advance).environment(\.walkThroughStep, step(at, of: pages))
                 }
             } else {
                 look.palette.bg.color.ignoresSafeArea()
@@ -57,48 +54,34 @@ struct NeedsWalkThrough: View {
         .onAppear(perform: open)
     }
 
-    private func cover(_ count: Int) -> some View {
-        FlowPage(
-            "\(count) things today", eyebrow: journal.longDayWords(journal.today), page: -1, of: count, centered: true,
-            leave: FlowAction("Not now", action: notNow), primary: FlowAction("Start") { move(to: 0) })
-    }
-
-    private func step(_ pages: [Need]) -> WalkThroughStep {
-        let first = pages.count >= 2 ? -1 : 0
+    private func step(_ at: Int, of pages: [Need]) -> WalkThroughStep {
         let left = at == pages.count - 1 ? rest(after: pages) : []
         return WalkThroughStep(
-            page: at, pages: pages.count, back: at > first ? { move(to: at - 1) } : nil, notNow: notNow,
+            page: at, pages: pages.count, back: at > first ? { self.at = at - 1 } : nil, notNow: notNow,
             more: left.isEmpty ? nil : FlowAction("\(left.count) more") { self.pages = pages + left })
-    }
-
-    /// Until the account has answered, the engine reads "nothing refused" and "key not saved".
-    private func answerable(_ need: Need) -> Bool {
-        switch need.kind {
-        case .saveRecoveryKey: account?.keyKnown == true
-        case .refusedChanges: account != nil
-        default: true
-        }
     }
 
     /// The Needs the page cap left out, in the engine's order. Not `needs.more`, which also counts kinds with no
     /// page yet.
     private func rest(after pages: [Need]) -> [Need] {
         let shown = Set(pages.map(\.id))
-        return journal.needs.needs.filter { need in
+        return journal.answerable(journal.needs.needs, account).filter { need in
             !shown.contains(need.id) && need.kind.inWalkThrough && need.tier != .setUp
-                && JournalModel.builtKinds.contains(need.kind) && answerable(need)
+                && JournalModel.builtKinds.contains(need.kind)
         }
     }
 
     private func open() {
         guard pages == nil else { return }
-        let shown = journal.walkThrough.filter(answerable)
+        let shown = journal.answerable(journal.walkThrough, account)
         guard !shown.isEmpty else {
             navigator.endFlow()
             return
         }
+        first = opensAt.map { min($0, shown.count - 1) } ?? shown.firstIndex { $0.id == navigator.needWanted } ?? 0
+        navigator.needWanted = nil
+        at = first
         pages = shown
-        at = opensAt.map { min($0, shown.count - 1) } ?? (shown.count >= 2 ? -1 : 0)
     }
 
     /// The next page whose Need is still due; one answered elsewhere meanwhile is skipped.
@@ -111,11 +94,7 @@ struct NeedsWalkThrough: View {
             navigator.endFlow()
             return
         }
-        move(to: next)
-    }
-
-    private func move(to page: Int) {
-        withAnimation(look.change()) { at = page }
+        at = next
     }
 
     private func notNow() {
@@ -124,29 +103,17 @@ struct NeedsWalkThrough: View {
     }
 }
 
-/// The put-off walk-through in place: "2 things left" and Start. For the coach's needs block and Today's
-/// Need slot; draws nothing when nothing is left.
-struct NeedsCard: View {
-    @Environment(Navigator.self) private var navigator
-    @Environment(JournalModel.self) private var journal
-    @Environment(\.look) private var look
-
-    var body: some View {
-        let count = journal.walkThrough.count
-        if count > 0 {
-            VStack(alignment: .leading, spacing: Space.m) {
-                Text(words(count)).type(TypeScale.displayM).accessibilityAddTraits(.isHeader)
-                PrimaryButton("Start") { navigator.start(.needs) }.fixedSize()
+extension JournalModel {
+    /// Of `needs`, those this phone can answer now: until the account has answered, the engine reads "nothing
+    /// refused" and "key not saved", and a phone that does not hold the key cannot show it.
+    func answerable(_ needs: [Need], _ account: AccountFeed?) -> [Need] {
+        needs.filter { need in
+            switch need.kind {
+            case .saveRecoveryKey: account?.keyKnown == true && account?.key.text != nil
+            case .refusedChanges: account != nil
+            default: true
             }
-            .padding(Space.xl)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(.needCard)
         }
-    }
-
-    private func words(_ count: Int) -> String {
-        let thing = count == 1 ? "thing" : "things"
-        return journal.needState.notNow == nil ? "\(count) \(thing) today" : "\(count) \(thing) left"
     }
 }
 

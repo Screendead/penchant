@@ -169,7 +169,6 @@ struct SaveRecoveryKeyPage: View {
     @Environment(JournalModel.self) private var journal
     @Environment(\.accountFeed) private var account
     @Environment(\.walkThroughStep) private var step
-    @Environment(\.look) private var look
 
     enum Stage { case show, typeBack, saved }
 
@@ -185,7 +184,7 @@ struct SaveRecoveryKeyPage: View {
     }
 
     var body: some View {
-        Group {
+        FlowSteps(stage) { stage in
             switch stage {
             case .show: show
             case .typeBack: typeBack
@@ -195,7 +194,6 @@ struct SaveRecoveryKeyPage: View {
                     primary: FlowAction("Continue", action: done))
             }
         }
-        .transition(look.transition(.opacity))
     }
 
     @ViewBuilder private var show: some View {
@@ -218,17 +216,14 @@ struct SaveRecoveryKeyPage: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity)
                         .padding(Space.xl)
-                        .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.card)))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: look.corner(Radius.card))
-                                .strokeBorder(look.palette.line.color, lineWidth: 1))
+                        .card(.pane)
                         .accessibilityLabel(text.map { String($0) }.joined(separator: " "))
                     QuietButton(copied ? "Copied" : "Copy") { copy(text) }
                 }
             }
         } else {
             FlowPage(
-                sentences.title, lead: "This phone doesn't hold it. Make a new one in Settings, Privacy.",
+                sentences.title, lead: "This phone doesn't hold it.",
                 page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
                 leave: WalkThroughStep.leave(step, done: done), secondary: later)
         }
@@ -262,7 +257,7 @@ struct SaveRecoveryKeyPage: View {
 
     private func move(to next: Stage) {
         problem = nil
-        withAnimation(look.change()) { stage = next }
+        stage = next
     }
 
     private func copy(_ text: String) {

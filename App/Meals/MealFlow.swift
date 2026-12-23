@@ -11,6 +11,8 @@ struct MealFlow: View {
 
     var day: DayKey? = nil
     var editing: String? = nil
+    /// Back to the camera, when the label reader opened this on what it read.
+    var readAgain: (() -> Void)? = nil
 
     @State private var step: Step
     @State private var typed = ""
@@ -18,6 +20,8 @@ struct MealFlow: View {
     /// The one-tap or label pick the "how much" page scales.
     @State private var picked: FoodMatcher.Draft?
     @State private var servings: Double = 1
+    /// The check page holds a label's food, so its amount is set there.
+    @State private var fromLabel = false
     @State private var time: Date?
     @State private var saving = false
     @State private var loaded = false
@@ -33,6 +37,16 @@ struct MealFlow: View {
     init(editing: String) {
         self.editing = editing
         _step = State(initialValue: .check)
+    }
+
+    /// Opens on the check page with the food a label gave, from the label reader.
+    init(day: DayKey, label: LabelResult, back: @escaping () -> Void) {
+        self.day = day
+        readAgain = back
+        _step = State(initialValue: .check)
+        _picked = State(initialValue: Self.draft(label))
+        _servings = State(initialValue: Self.first(label))
+        _fromLabel = State(initialValue: true)
     }
 
     /// Opens on the check page with `line` as typed, for renders.
@@ -68,6 +82,8 @@ struct MealFlow: View {
             ]
         } else if !typed.isEmpty {
             drafts = matcher.drafts(typed)
+        } else if fromLabel {
+            scale()
         }
     }
 
@@ -98,6 +114,7 @@ struct MealFlow: View {
                 ? nil
                 : FlowAction("Next") {
                     picked = nil
+                    fromLabel = false
                     drafts = matcher.drafts(line)
                     step = .check
                 },
@@ -111,6 +128,7 @@ struct MealFlow: View {
                             ChoiceRow(r.text) {
                                 picked = r
                                 servings = 1
+                                fromLabel = false
                                 step = .much
                             }
                         }
@@ -121,16 +139,50 @@ struct MealFlow: View {
     }
 
     /// The label's per-serving figures as one serving, else its per-100 figures as 100 g.
-    private func take(_ result: LabelResult) {
+    private static func draft(_ result: LabelResult) -> FoodMatcher.Draft {
         let f = result.fields
         let name = String((f.name ?? "Label food").prefix(60))
         let item =
             f.perServing.isEmpty
             ? MealItemInput(name: name, amount: 100, unit: "g", est: false, nutrients: f.per100)
             : MealItemInput(name: name, amount: 1, unit: "serving", est: false, nutrients: f.perServing)
-        picked = FoodMatcher.Draft(id: 0, text: name, time: nil, items: [item], unmatched: [])
-        servings = 1
-        step = .much
+        return FoodMatcher.Draft(id: 0, text: name, time: nil, items: [item], unmatched: [])
+    }
+
+    /// One serving: of a panel with only per-100 figures, the grams it says a serving weighs, else 100 g.
+    private static func first(_ result: LabelResult) -> Double {
+        result.fields.perServing.isEmpty ? (result.fields.servingAmount ?? 100) / 100 : 1
+    }
+
+    private func take(_ result: LabelResult) {
+        picked = Self.draft(result)
+        servings = Self.first(result)
+        fromLabel = true
+        scale()
+        step = .check
+    }
+
+    /// The meal to check: `picked` at the amount chosen, its time kept.
+    private func scale() {
+        guard let p = picked else { return }
+        drafts = [
+            FoodMatcher.Draft(
+                id: 0, text: p.text, time: drafts.first?.time ?? journal.timeWords(pickedTime),
+                items: p.items.map { scaled($0, by: servings) }, unmatched: [])
+        ]
+    }
+
+    /// The label food's amount: servings, or grams where the panel gives no serving.
+    @ViewBuilder private var labelAmount: some View {
+        if picked?.items.first?.unit == "g" {
+            AmountStepper(
+                value: Binding(get: { servings * 100 }, set: { servings = $0 / 100 }), unit: "g", in: 1...2000, step: 5,
+                text: { journal.number($0.rounded()) })
+        } else {
+            AmountStepper(
+                value: $servings, unit: servings == 1 ? "serving" : "servings", in: 0.25...20, step: 0.5,
+                text: { journal.number($0) })
+        }
     }
 
     // MARK: How much
@@ -145,13 +197,8 @@ struct MealFlow: View {
         FlowPage(
             picked?.text ?? "How much?", page: 1, of: 3, back: { step = .what }, leave: leave,
             primary: FlowAction("Next") {
-                if let p = picked {
-                    drafts = [
-                        FoodMatcher.Draft(
-                            id: 0, text: p.text, time: journal.timeWords(pickedTime),
-                            items: p.items.map { scaled($0, by: servings) }, unmatched: [])
-                    ]
-                }
+                drafts = []
+                scale()
                 step = .check
             }
         ) {
@@ -190,7 +237,8 @@ struct MealFlow: View {
         } else {
             FlowPage(
                 checkTitle, eyebrow: journal.dayWords(theDay), page: 2, of: 3,
-                back: editing == nil ? { step = picked == nil ? .what : .much } : nil, leave: leave,
+                back: editing != nil ? nil : fromLabel ? readAgain ?? { step = .label } : { step = picked == nil ? .what : .much },
+                leave: leave,
                 primary: FlowAction(drafts.count > 1 ? "Save \(drafts.count)" : "Save", enabled: !saving && !drafts.isEmpty) {
                     Task { await save() }
                 },
@@ -198,6 +246,7 @@ struct MealFlow: View {
             ) {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     ForEach($drafts) { $d in MealCheckRow(draft: $d, day: theDay) }
+                    if fromLabel { labelAmount.onChange(of: servings) { scale() } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -14,6 +14,8 @@ struct UndoOffer: Identifiable, Equatable {
     let refused: Bool
     /// A settings change, taken back by the Undo bar as an action's token is.
     var setting: SettingChange? = nil
+    /// The entry just logged, which "Add a note" opens.
+    var entryID: String? = nil
 
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
@@ -560,7 +562,8 @@ struct Flash: Equatable {
             {
                 urgeOfToken[token.id] = urge.id
             }
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false))
+            let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
