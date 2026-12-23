@@ -215,16 +215,16 @@ private struct TrainingWeekPage: View {
             primary: FlowAction("Next", action: next)
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                let chips = WeekWords.trainingChips(training)
-                if !chips.isEmpty {
-                    AdaptiveRow(spacing: Space.s) { ForEach(chips, id: \.self) { Chip($0) } }
-                }
                 if let training, training.planned > 0 {
                     DayMarks(
                         marks: (0..<training.planned).map { $0 < training.done ? .done : .missed }, letters: []
                     )
                     .frame(maxWidth: CGFloat(training.planned) * 44, alignment: .leading)
                     .padding(.bottom, Space.l)
+                }
+                let chips = WeekWords.trainingChips(training)
+                if !chips.isEmpty {
+                    AdaptiveRow(spacing: Space.s) { ForEach(chips, id: \.self) { Chip($0) } }
                 }
                 if let grade {
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -263,7 +263,9 @@ private struct WeekDetailPage: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(habit.name).type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader)
                                 ForEach(line.triggers.prefix(5), id: \.label) { t in
-                                    WeekFigureRow(t.label, WeekWords.times(t.entries))
+                                    WeekFigureRow(
+                                        t.label, WeekWords.times(t.entries), share: Double(t.entries) / Double(max(line.triggers.map(\.entries).max() ?? 1, 1)),
+                                        slot: journal.slot(of: line.habitID))
                                 }
                             }
                         }
@@ -273,7 +275,8 @@ private struct WeekDetailPage: View {
         case .mood:
             FlowPage("Mood", eyebrow: span, page: page, of: of, back: back) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(card.moods, id: \.word) { m in WeekFigureRow(m.word, WeekWords.times(m.logs)) }
+                    let most = Double(max(card.moods.map(\.logs).max() ?? 1, 1))
+                    ForEach(card.moods, id: \.word) { m in WeekFigureRow(m.word, WeekWords.times(m.logs), share: Double(m.logs) / most) }
                 }
             }
         case .words:
@@ -284,26 +287,32 @@ private struct WeekDetailPage: View {
     }
 }
 
-/// A label and its count, ruled below like a list row, not tappable.
+/// A label and its count over a bar set against the most in its list.
 private struct WeekFigureRow: View {
     let title: String
     let value: String
+    let share: Double
+    let slot: Int?
     @Environment(\.look) private var look
 
-    init(_ title: String, _ value: String) {
+    init(_ title: String, _ value: String, share: Double, slot: Int? = nil) {
         self.title = title
         self.value = value
+        self.share = share
+        self.slot = slot
     }
 
     var body: some View {
-        AdaptiveRow(spacing: Space.s) {
-            Text(title).type(TypeScale.body)
-            Spacer(minLength: 0)
-            Text(value).type(TypeScale.body, .muted)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            AdaptiveRow(spacing: Space.s) {
+                Text(title).type(TypeScale.body)
+                Spacer(minLength: 0)
+                Text(value).type(TypeScale.body, .muted)
+            }
+            ShareBar(share: share, ink: slot.map(look.habitInk(slot:)))
         }
-        .padding(.vertical, Space.m)
+        .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
         .accessibilityElement(children: .combine)
     }
 }
@@ -314,17 +323,22 @@ enum WeekWords {
         "\(journal.dayWords(week)) to \(journal.dayWords(week.adding(days: 6)))"
     }
 
-    /// "Wine: 11 glasses".
+    /// "11 glasses of Wine".
     @MainActor static func headline(_ line: WeeklyCard.HabitLine?, journal: JournalModel) -> String {
         guard let line, let habit = journal.habit(line.habitID) else { return "Nothing logged" }
-        return "\(habit.name): \(journal.amountWords(line.total, of: habit))"
+        return phrase(line.total, habit, journal: journal)
     }
 
-    /// "Coffee: 16 cups. Usually 17."
+    /// "11 glasses of Wine", "25 vapes".
+    @MainActor static func phrase(_ amount: Double, _ habit: Habit, journal: JournalModel) -> String {
+        amountPhrase(journal.number(amount), unit: journal.unitWord(amount, of: habit), name: habit.name)
+    }
+
+    /// "16 cups of Coffee. Usually 17."
     @MainActor static func line(_ line: WeeklyCard.HabitLine, journal: JournalModel) -> String {
         guard let habit = journal.habit(line.habitID) else { return "" }
         let usual = line.usual.map { " Usually \(Comparison.number($0))." } ?? ""
-        return "\(habit.name): \(journal.amountWords(line.total, of: habit)).\(usual)"
+        return "\(phrase(line.total, habit, journal: journal)).\(usual)"
     }
 
     /// "Anxious, content": the week's two most named mood words.

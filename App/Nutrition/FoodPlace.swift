@@ -22,7 +22,7 @@ struct FoodScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     Button { navigator.open(.nutritionGoals) } label: {
-                        FoodToday(food: food, guide: guide, caffeine: journal.caffeineMg(on: today)).contentShape(Rectangle())
+                        FoodToday(food: food, guide: guide, day: today).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Goals")
@@ -111,28 +111,36 @@ struct FoodScreen: View {
 struct FoodToday: View {
     let food: FoodDay
     let guide: MealGuide
-    let caffeine: Double?
-    @Environment(JournalModel.self) private var journal
+    let day: DayKey
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let day = ProteinDay(food: food, aim: guide.aim)
+        let protein = ProteinDay(food: food, aim: guide.aim)
         AdaptiveRow(spacing: Space.xl) {
             VStack(spacing: Space.s) {
-                ProteinRing(day: day)
+                ProteinRing(day: protein)
                 if size.isAccessibilitySize {
-                    Text("\(day.proteinWords) of \(day.aimWords) protein").type(TypeScale.rowTitle)
+                    Text("\(protein.proteinWords) of \(protein.aimWords) protein").type(TypeScale.rowTitle)
                 }
             }
             VStack(alignment: .leading, spacing: Space.xl) {
                 FoodStat(
                     name: "kcal", value: food.totals[.kcal] ?? 0, estimated: food.estimated.contains(.kcal),
                     goal: guide.goals.first { $0.nutrient == .kcal })
-                FoodStat(name: "mg caffeine", value: caffeine ?? 0, estimated: false, goal: guide.goals.first { $0.nutrient == .caffeineMg })
+                CaffeineStat(day: day, goal: guide.goals.first { $0.nutrient == .caffeineMg })
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
+
+/// Reads the day's entries, which the rest of the page does not: a log elsewhere redraws this alone.
+private struct CaffeineStat: View {
+    let day: DayKey
+    let goal: NutrientGoal?
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View { FoodStat(name: "mg caffeine", value: journal.caffeineMg(on: day) ?? 0, estimated: false, goal: goal) }
 }
 
 /// One of the day's figures, with its share of the goal under it where there is one.

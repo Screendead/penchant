@@ -238,7 +238,7 @@ struct MealFlow: View {
     // MARK: Check and save
 
     private var checkTitle: String {
-        if editing != nil { return "That meal" }
+        if editing != nil { return drafts.first?.text ?? "" }
         return drafts.count > 1 ? "\(drafts.count) meals" : "Save this meal?"
     }
 
@@ -247,7 +247,7 @@ struct MealFlow: View {
             FlowPage("That meal isn't there any more", leave: leave, primary: FlowAction("Close") { navigator.endFlow() })
         } else {
             FlowPage(
-                checkTitle, eyebrow: journal.dayWords(theDay), page: 2, of: 3,
+                checkTitle, eyebrow: journal.dayWords(theDay), page: editing == nil ? 2 : 0, of: editing == nil ? 3 : 1,
                 back: editing != nil ? nil : fromLabel ? readAgain ?? { step = .label } : { step = picked == nil ? .what : .much },
                 leave: leave,
                 primary: FlowAction(drafts.count > 1 ? "Save \(drafts.count)" : "Save", enabled: !saving && !drafts.isEmpty) {
@@ -257,7 +257,7 @@ struct MealFlow: View {
             ) {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     ForEach(Array($drafts.enumerated()), id: \.element.id) { n, $d in
-                        MealCheckRow(draft: $d, day: theDay, single: drafts.count == 1) {
+                        MealCheckRow(draft: $d, day: theDay, titled: editing == nil, single: drafts.count == 1) {
                             adding = ""
                             step = .add(draft: n)
                         } open: { i in
@@ -369,6 +369,8 @@ struct MealFlow: View {
 private struct MealCheckRow: View {
     @Binding var draft: FoodMatcher.Draft
     let day: DayKey
+    /// False where the page's title is already the meal's words.
+    let titled: Bool
     /// The only meal on the page shows its things; several show their figures alone.
     let single: Bool
     let add: () -> Void
@@ -379,13 +381,13 @@ private struct MealCheckRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center) {
-                Text(draft.text).type(TypeScale.bodyL, .text)
+                Text(titled ? draft.text : MealCard.figures(draft.items, journal: journal)).type(TypeScale.bodyL, .text)
                 Spacer(minLength: Space.m)
                 DatePicker("Time", selection: time, displayedComponents: [.hourAndMinute])
                     .labelsHidden()
                     .tint(look.palette.accent.color)
             }
-            Text(MealCard.figures(draft.items, journal: journal)).type(TypeScale.body, .muted)
+            if titled { Text(MealCard.figures(draft.items, journal: journal)).type(TypeScale.body, .muted) }
             if single {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(draft.items.enumerated()), id: \.offset) { i, item in

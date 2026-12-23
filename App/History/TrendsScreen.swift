@@ -31,7 +31,7 @@ struct TrendsScreen: View {
                     } else {
                         Text("Nothing to chart yet").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
                         AddButton("Add a habit") { navigator.start(.habitNew) }
-                        HistoryTiles(drawing: nil, subject: nil).padding(.top, Space.xl)
+                        if !journal.habits.isEmpty { HistoryTiles(drawing: nil, subject: nil).padding(.top, Space.xl) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,6 +239,8 @@ struct TrendsReading<Content: View>: View {
     private struct Key: Hashable {
         let selection: TrendsSelection
         let units: MassUnits
+        /// The place stays alive past midnight.
+        let today: DayKey
         let entries: Int
         let last: String?
         let whole: Int
@@ -249,7 +251,7 @@ struct TrendsReading<Content: View>: View {
     var body: some View {
         let units = settings?.units ?? .kilograms
         let key = Key(
-            selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
+            selection: selection, units: units, today: journal.today, entries: journal.entries.count, last: journal.entries.last?.id,
             whole: journal.wholeRevision)
         let (shownKey, shown) = showing(key)
         content(

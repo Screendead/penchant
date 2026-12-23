@@ -65,6 +65,7 @@ struct TrendsControls: View {
                         measure(measures)
                     }
                 }
+                .measuredOnce()
             } else if bars {
                 bar
             } else if measures.count > 1 {

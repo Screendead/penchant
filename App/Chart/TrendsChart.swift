@@ -1,5 +1,4 @@
 import Actions
-import Charts
 import Engine
 import Kit
 import Store
@@ -176,14 +175,12 @@ struct ChartMarks: View {
     var picked: Binding<Int?>?
     var tapped: (Int) -> Void = { _ in }
     var height: CGFloat = 160
-    @State private var plotWidth: CGFloat = 340
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
     private enum Scale { case count, mood, weight }
 
-    private struct Mark: Identifiable {
-        let id: String
+    private struct Mark {
         let series: Int
         let x: Int
         let value: Double
@@ -211,130 +208,49 @@ struct ChartMarks: View {
         }
     }
 
-    private func chartView(_ chart: ChartLook) -> some View {
-        Chart {
-            if let band {
-                let top = domain(0).upperBound
-                RectangleMark(yStart: .value("From", min(band.lowerBound, top)), yEnd: .value("To", min(band.upperBound, top)))
-                    .foregroundStyle(look.palette.text.color.opacity(0.09))
-                if band.lowerBound > 0 { bandEdge(band.lowerBound) }
-                if band.upperBound < top { bandEdge(band.upperBound) }
-            }
-            ForEach(underMarks, id: \.x) { point in
-                LineMark(x: .value("When", point.x), y: .value("Health", point.y), series: .value("Line", "health"))
-                    .foregroundStyle(look.palette.muted.color)
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
-                    .interpolationMethod(chart.interpolation)
-            }
-            if let picked = picked?.wrappedValue {
-                RuleMark(x: .value("When", picked))
-                    .foregroundStyle(look.palette.line.color)
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
-            ForEach(marks) { mark in
-                self.mark(mark, chart)
-            }
-            if let rule, scale(0) == .count {
-                RuleMark(y: .value("Line", rule))
-                    .foregroundStyle(look.palette.text.color.opacity(0.7))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            }
-        }
-        .chartXAxis {
-            AxisMarks(values: xTicks) { value in
-                AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
-                AxisValueLabel {
-                    if let x = value.as(Int.self) {
-                        Text(xLabel(x)).foregroundStyle(chart.axisInk).type(chart.axis)
-                    }
-                }
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: yTicks) { value in
-                AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
-                AxisValueLabel {
-                    if let y = value.as(Double.self) {
-                        Text(yLabel(y)).foregroundStyle(chart.axisInk).type(chart.axis)
-                    }
-                }
-            }
-        }
-        .chartXScale(domain: -1...max(1, xCount))
-        .chartYScale(domain: domain(0))
-        .chartLegend(.hidden)
-        .chartOverlay { proxy in
-            if let picked {
-                GeometryReader { geo in
-                    Rectangle().fill(.clear).contentShape(Rectangle())
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 10).onChanged { drag in
-                                picked.wrappedValue = bucket(at: drag.location, proxy, geo)
-                            }
-                        )
-                        .onTapGesture { location in
-                            if let x = bucket(at: location, proxy, geo) { tapped(x) }
-                        }
-                }
-            }
-        }
-        .frame(height: height)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { plotWidth = max($0, 1) }
-    }
-
-    private func bandEdge(_ y: Double) -> some ChartContent {
-        RuleMark(y: .value("Goal", y))
-            .foregroundStyle(look.palette.outline.color)
-            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-    }
-
-    private func bucket(at location: CGPoint, _ proxy: ChartProxy, _ geo: GeometryProxy) -> Int? {
-        guard let frame = proxy.plotFrame, let count = figures.series.first?.values.count, count > 0,
-            let x = proxy.value(atX: location.x - geo[frame].minX, as: Double.self)
-        else { return nil }
-        return min(count - 1, max(0, Int(x.rounded())))
-    }
-
     /// Past this many buckets bars would touch, so the first series is its average as a curve.
     private static var mostBars: Int { 100 }
 
-    /// Two thirds of a bucket, so a gap always shows between bars.
-    private var barWidth: CGFloat { max(1.5, min(plotWidth / CGFloat(xCount + 1) * 0.66, 28)) }
+    private func chartView(_ chart: ChartLook) -> some View {
+        ChartCanvas(
+            drawing: drawing(chart), height: height, dragged: picked.map { p in { p.wrappedValue = min($0, last) } },
+            tapped: picked.map { _ in { tapped(min($0, last)) } })
+    }
 
-    @ChartContentBuilder private func mark(_ mark: Mark, _ chart: ChartLook) -> some ChartContent {
-        if mark.series == 0, scale(0) == .count, xCount > Self.mostBars, !mark.settled {
-        } else if mark.series == 0, scale(0) == .count, xCount > Self.mostBars {
-            let level = mark.average ?? mark.value
-            AreaMark(x: .value("When", mark.x), y: .value("Average", level), series: .value("Line", "0"))
-                .foregroundStyle(LinearGradient(colors: [ink(0).opacity(0.3), ink(0).opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                .interpolationMethod(chart.interpolation)
-            LineMark(x: .value("When", mark.x), y: .value("Average", level), series: .value("Line", "0"))
-                .foregroundStyle(ink(0))
-                .lineStyle(StrokeStyle(lineWidth: chart.lineWidth))
-                .interpolationMethod(chart.interpolation)
-        } else if mark.series == 0, scale(0) == .count {
-            BarMark(x: .value("When", mark.x), y: .value("Amount", mark.value), width: .fixed(barWidth))
-                .foregroundStyle(ink(0).opacity(mark.average == nil ? 1 : 0.35))
-                .cornerRadius(chart.barCorner)
-            if let average = mark.average, mark.settled {
-                LineMark(x: .value("When", mark.x), y: .value("Average", average), series: .value("Line", "0"))
-                    .foregroundStyle(ink(0))
-                    .lineStyle(StrokeStyle(lineWidth: chart.lineWidth))
-                    .interpolationMethod(chart.interpolation)
-            }
-        } else {
-            LineMark(
-                x: .value("When", mark.x), y: .value("Amount", mark.average ?? mark.value),
-                series: .value("Line", "\(mark.series)"))
-                .foregroundStyle(ink(mark.series))
-                .lineStyle(StrokeStyle(lineWidth: chart.lineWidth, dash: figures.series[mark.series].previous ? [4, 3] : []))
-                .interpolationMethod(chart.interpolation)
-            if scale(mark.series) != .count {
-                PointMark(x: .value("When", mark.x), y: .value("Amount", mark.value))
-                    .foregroundStyle(ink(mark.series))
-                    .symbolSize(mark.series == 0 ? 24 : 14)
+    private var last: Int { max((figures.series.first?.values.count ?? 1) - 1, 0) }
+
+    private func drawing(_ chart: ChartLook) -> ChartDrawing {
+        let marks = marks, counted = scale(0) == .count, curve = xCount > Self.mostBars
+        let to = domain(0)
+        var out = ChartDrawing(buckets: max(xCount, 1), top: to.upperBound, foot: to.lowerBound)
+        out.xTicks = xTicks.map { .init(at: $0, words: xLabel($0)) }
+        out.yTicks = scale(0) == .mood
+            ? [-1.0, 0, 1].map { .init(at: $0, words: yLabel($0)) } : ChartDrawing.ticks(to.lowerBound, to.upperBound, words: yLabel)
+        out.band = band
+        out.rule = counted ? rule : nil
+        out.picked = picked?.wrappedValue
+        let under = underMarks.map { ChartDrawing.Bar(x: $0.x, y: $0.y) }
+        if !under.isEmpty { out.lines.append(.init(points: under, ink: look.palette.muted.color, width: 1.5, dash: [2, 3])) }
+        for i in figures.series.indices {
+            let mine = marks.filter { $0.series == i }
+            if i == 0, counted {
+                let average = mine.filter(\.settled).compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
+                if curve {
+                    let points = average.isEmpty ? mine.map { ChartDrawing.Bar(x: $0.x, y: $0.value) } : average
+                    out.lines.append(.init(points: points, ink: ink(0), width: chart.lineWidth, filled: true))
+                } else {
+                    out.bars = mine.map { .init(x: $0.x, y: $0.value) }
+                    out.barInk = ink(0).opacity(average.isEmpty ? 1 : 0.35)
+                    if !average.isEmpty { out.lines.append(.init(points: average, ink: ink(0), width: chart.lineWidth)) }
+                }
+            } else {
+                out.lines.append(
+                    .init(
+                        points: mine.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
+                        dash: figures.series[i].previous ? [4, 3] : [], dots: scale(i) == .count ? 0 : i == 0 ? 6 : 4))
             }
         }
+        return out
     }
 
     /// The Health measure fitted to the chart's height, under its marks; buckets without a value are left out.
@@ -360,7 +276,7 @@ struct ChartMarks: View {
                     return nil
                 }
                 return Mark(
-                    id: "\(i)-\(x)", series: i, x: x, value: fit(s.values[x], from: i),
+                    series: i, x: x, value: fit(s.values[x], from: i),
                     // The trailing average would count the days the phone does not hold as zeros.
                     average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i),
                     // Its first few average fewer days than its window, and swing with each.
@@ -412,10 +328,6 @@ struct ChartMarks: View {
         let to = domain(0)
         let share = (value - from.lowerBound) / max(from.upperBound - from.lowerBound, .ulpOfOne)
         return to.lowerBound + share * (to.upperBound - to.lowerBound)
-    }
-
-    private var yTicks: AxisMarkValues {
-        scale(0) == .mood ? .stride(by: 1) : .automatic(desiredCount: 3)
     }
 
     private func yLabel(_ y: Double) -> String {

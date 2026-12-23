@@ -52,10 +52,15 @@ struct ChapterChart: View {
                             let at = x(marker.dayKey ?? first.from)
                             let row = CGFloat(i % 2) * Space.m
                             Rectangle().fill(look.palette.text.color).frame(width: 1.5, height: box.size.height - row).offset(x: at, y: row)
-                            // A name past the middle runs back from its flag, so it never leaves the card.
+                        }
+                        ForEach(Array(inside(first.from).enumerated()), id: \.element.id) { i, marker in
+                            let at = x(marker.dayKey ?? first.from)
+                            // Over the flags, and back from its own where it would leave the card.
                             Text(marker.name).type(TypeScale.bodyS).lineLimit(1).fixedSize()
-                                .alignmentGuide(.leading) { at > box.size.width * 0.5 ? $0.width + 5 - at : -at - 6 }
-                                .offset(y: row - 1)
+                                .padding(.horizontal, 2)
+                                .background(look.palette.surface.color)
+                                .alignmentGuide(.leading) { at + $0.width + 4 > box.size.width ? $0.width + 3 - at : -at - 4 }
+                                .offset(y: CGFloat(i % 2) * Space.m - 1)
                         }
                     }
                 }

@@ -108,7 +108,7 @@ struct AboutYouScreen: View {
                     RowGroup {
                         LinkRow("Weight", value: weight) { navigator.start(.weight) }
                         ForEach(IntakeItem.all.filter { $0.applies(answers, age: age) }) { q in
-                            LinkRow(q.title, value: q.words(answers[q.id]) ?? "Not set") { asking = q.id }
+                            LinkRow(q.title, value: q.words(answers[q.id])) { asking = q.id }
                         }
                     }
                 }
@@ -117,8 +117,8 @@ struct AboutYouScreen: View {
         .changes(on: asking)
     }
 
-    private var weight: String {
-        journal.weighIns.max { $0.weighIn.atMs < $1.weighIn.atMs }.map { BodyWords.mass($0.weighIn.kg, settings.units, journal) } ?? "Not set"
+    private var weight: String? {
+        journal.weighIns.max { $0.weighIn.atMs < $1.weighIn.atMs }.map { BodyWords.mass($0.weighIn.kg, settings.units, journal) }
     }
 }
 

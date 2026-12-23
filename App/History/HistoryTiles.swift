@@ -134,15 +134,14 @@ struct WeeksGrid: View {
         let first = journal.today.monday.adding(days: 7 * (1 - weeks))
         let counts = (0..<weeks * 7).map { journal.derived.index.value.byDay[first.adding(days: $0)]?.count ?? 0 }
         let top = Double(max(counts.max() ?? 0, 1))
-        HStack(spacing: Space.xxs) {
-            ForEach(0..<weeks, id: \.self) { week in
-                VStack(spacing: 2) {
-                    ForEach(0..<7, id: \.self) { day in
-                        let n = counts[week * 7 + day]
-                        RoundedRectangle(cornerRadius: look.corner(2))
-                            .fill(n == 0 ? look.palette.line.color : look.palette.text.color.opacity(0.25 + 0.75 * Double(n) / top))
-                    }
-                }
+        let none = look.palette.line.color, full = look.palette.text.color, corner = look.corner(2)
+        Canvas { context, box in
+            let across = (box.width + Space.xxs) / CGFloat(weeks), down = (box.height + 2) / 7
+            for (i, n) in counts.enumerated() {
+                let square = CGRect(x: CGFloat(i / 7) * across, y: CGFloat(i % 7) * down, width: across - Space.xxs, height: down - 2)
+                context.fill(
+                    Path(roundedRect: square, cornerRadius: corner),
+                    with: .color(n == 0 ? none : full.opacity(0.25 + 0.75 * Double(n) / top)))
             }
         }
         .frame(height: SmallDrawing.height + Space.s)

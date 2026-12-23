@@ -118,7 +118,7 @@ struct FoodDayScreen: View {
         Page("Food", back: { navigator.back() }) {
             Text(today ? "Today" : journal.dayWords(day)).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             Button { navigator.open(.nutritionGoals) } label: {
-                FoodToday(food: food, guide: journal.mealGuide, caffeine: journal.caffeineMg(on: day)).contentShape(Rectangle())
+                FoodToday(food: food, guide: journal.mealGuide, day: day).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint("Goals")

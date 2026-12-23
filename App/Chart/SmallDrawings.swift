@@ -76,16 +76,19 @@ struct MiniBars: View {
         let full = ink ?? look.palette.text.color
         let gap: CGFloat = values.count > 16 ? 2 : values.count > 9 ? 3 : Space.xxs + 2
         VStack(spacing: Space.xxs) {
-            HStack(alignment: .bottom, spacing: gap) {
-                ForEach(values.indices, id: \.self) { i in
-                    let v = values[i]
-                    RoundedRectangle(cornerRadius: look.corner(min(3, gap)))
-                        .fill(v == nil ? .clear : v == 0 ? look.palette.line.color : full.opacity(lit?.contains(i) ?? true ? 1 : 0.3))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: max(2, height * CGFloat((v ?? 0) / top)))
+            Canvas { context, box in
+                let wide = (box.width - gap * CGFloat(max(values.count - 1, 0))) / CGFloat(max(values.count, 1))
+                for (i, v) in values.enumerated() {
+                    guard let v else { continue }
+                    let tall = max(2, box.height * CGFloat(v / top))
+                    context.fill(
+                        Path(
+                            roundedRect: CGRect(x: CGFloat(i) * (wide + gap), y: box.height - tall, width: wide, height: tall),
+                            cornerRadius: look.corner(min(3, gap, tall / 2))),
+                        with: .color(v == 0 ? look.palette.line.color : full.opacity(lit?.contains(i) ?? true ? 1 : 0.3)))
                 }
             }
-            .frame(height: height, alignment: .bottom)
+            .frame(height: height)
             if !letters.isEmpty {
                 HStack(spacing: gap) {
                     ForEach(letters.indices, id: \.self) { i in
