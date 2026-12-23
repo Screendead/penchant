@@ -83,9 +83,8 @@ enum PlayerRenders {
 
     /// A week's session with dumbbells and last time's sets, driven to a moment that is the journal's now.
     @MainActor private static func hold(_ journal: JournalModel, _ kind: SessionKind, _ drive: (inout SessionRun, Date) -> Date) {
-        guard var plan = weekSessions(6, equipment: [.dumbbells], cardio: .running).first(where: { $0.kind == kind }) else {
-            fatalError("no \(kind) session in week 6")
-        }
+        let weeks = (6...16).lazy.flatMap { weekSessions($0, equipment: [.dumbbells], cardio: .running) }
+        guard var plan = weeks.first(where: { $0.kind == kind }) else { fatalError("no \(kind) session in the programme") }
         var last: [String: LastDone] = [:]
         for g in plan.groups.indices {
             for b in plan.groups[g].blocks.indices where plan.groups[g].blocks[b].load != nil {

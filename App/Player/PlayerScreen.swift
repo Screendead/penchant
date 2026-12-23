@@ -213,17 +213,18 @@ private struct StepPage: View {
             .buttonStyle(.plain)
             .accessibilityHint("Change the reps or the weight")
             .accessibilityIdentifier("player.figures")
-            Text(line(step)).type(TypeScale.body, .muted).multilineTextAlignment(.center)
+            VStack(spacing: 0) {
+                Text(aim(step)).type(TypeScale.body)
+                if let last = run.lastTime { Text("Last time \(last)").type(TypeScale.body, .muted) }
+            }
+            .multilineTextAlignment(.center)
         }
     }
 
-    /// "Set 2 of 3 · aim 8–12 · last time 12, 12, 10 at 14 kg".
-    private func line(_ step: PlayerStep) -> String {
-        [
-            step.set.map { "Set \($0) of \(step.sets ?? $0)" },
-            SessionWords.reps(step.block.reps).map { "Aim \($0)" },
-            run.lastTime.map { "Last time \($0)" },
-        ].compactMap { $0 }.joined(separator: " \u{00B7} ")
+    /// "Set 2 of 3, aim 8–12 reps".
+    private func aim(_ step: PlayerStep) -> String {
+        [step.set.map { "Set \($0) of \(step.sets ?? $0)" }, SessionWords.reps(step.block.reps).map { "aim \($0)" }]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     private func figure(_ value: String, _ unit: String) -> some View {
@@ -282,7 +283,7 @@ private struct StepPage: View {
     // MARK: Controls
 
     private func controls(_ now: Date) -> some View {
-        VStack(spacing: Space.s) {
+        VStack(spacing: Space.l) {
             if run.breach == nil {
                 if run.phase == .waiting {
                     PrimaryButton("Done") { if let set = run.draft(run.step) { host.apply(.setDone(set)) } }
