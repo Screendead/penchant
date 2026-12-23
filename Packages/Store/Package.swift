@@ -31,7 +31,7 @@ let package = Package(
             ]),
         .target(name: "Actions", dependencies: ["Store"]),
         .target(name: "ActionsFirebase", dependencies: ["Actions", "StoreFirebase", "Store"]),
-        .testTarget(name: "StoreTests", dependencies: ["Store"]),
+        .testTarget(name: "StoreTests", dependencies: ["Store"], exclude: ["Indexes/firestore.indexes.master.json"]),
         .testTarget(name: "StoreFirebaseTests", dependencies: ["StoreFirebase", "Store", "Actions", "ActionsFirebase"]),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Store"]),
     ]

@@ -104,6 +104,8 @@ struct HabitEntriesScreen: View {
         let pageCoverage = await journal.pageCoverage(page, limit: Self.pageSize)
         if case .partial(let from) = pageCoverage {
             coverage = .partial(from: max(from, coverage.heldFrom ?? from))
+        } else if pageCoverage == .loading {
+            coverage = .loading
         }
         loaded = true
     }

@@ -73,6 +73,7 @@ struct ReportFlow: View {
     private struct ReadKey: Hashable {
         let period: ReportOptions.Period
         let confirmed: Bool
+        let whole: Int
     }
 
     private func preview(leave: FlowAction) -> some View {
@@ -99,13 +100,11 @@ struct ReportFlow: View {
                         }
                     }
                 }
-            } else if case .partial = coverage {
-                Text("This phone doesn't have all of those weeks yet").type(TypeScale.bodyL, .muted)
             } else {
                 CoverageLine(coverage: coverage, range: "your report")
             }
         }
-        .task(id: ReadKey(period: options.period, confirmed: journal.windowConfirmed)) {
+        .task(id: ReadKey(period: options.period, confirmed: journal.windowConfirmed, whole: journal.wholeRevision)) {
             guard forcedCoverage == nil else { return }
             read = nil
             read = await journal.rangeRead(from: options.period.start(today: journal.today))
