@@ -38,10 +38,12 @@ public struct NeonTube<S: Shape>: View {
     let spread: Double
     let glow: NeonGlow
     let glass: Bool
+    let rounded: Bool
 
+    /// `rounded` ends and bends the tube round: for open runs, as a glyph's.
     public init(
         _ shape: S, ink: NeonTubeInk, width: CGFloat, power: Double = 1, spread: Double = 1, glow: NeonGlow,
-        glass: Bool = true
+        glass: Bool = true, rounded: Bool = false
     ) {
         self.shape = shape
         self.ink = ink
@@ -50,6 +52,11 @@ public struct NeonTube<S: Shape>: View {
         self.spread = spread
         self.glow = glow
         self.glass = glass
+        self.rounded = rounded
+    }
+
+    private func line(_ width: CGFloat) -> StrokeStyle {
+        rounded ? StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) : StrokeStyle(lineWidth: width)
     }
 
     public var body: some View {
@@ -58,24 +65,24 @@ public struct NeonTube<S: Shape>: View {
         let hot = 0.85 * smoothstep(0.45, 1, power)
         ZStack {
             if glass {
-                shape.stroke(NeonInk.glass.color, lineWidth: width + 1.2).opacity(0.9 - 0.5 * lit)
+                shape.stroke(NeonInk.glass.color, style: line(width + 1.2)).opacity(0.9 - 0.5 * lit)
             }
             Group {
                 switch glow {
                 case .blurred:
-                    shape.stroke(ink.style, lineWidth: 3 * width).opacity(0.5).blur(radius: (5 + 2 * width) * spread)
-                    shape.stroke(ink.style, lineWidth: 1.8 * width).opacity(0.95).blur(radius: 1 + 0.8 * width)
+                    shape.stroke(ink.style, style: line(3 * width)).opacity(0.5).blur(radius: (5 + 2 * width) * spread)
+                    shape.stroke(ink.style, style: line(1.8 * width)).opacity(0.95).blur(radius: 1 + 0.8 * width)
                 case .still:
-                    shape.stroke(ink.style, lineWidth: (3 + 4 * spread) * width).opacity(0.10)
-                    shape.stroke(ink.style, lineWidth: 3 * width).opacity(0.18)
-                    shape.stroke(ink.style, lineWidth: 1.8 * width).opacity(0.35)
+                    shape.stroke(ink.style, style: line((3 + 4 * spread) * width)).opacity(0.10)
+                    shape.stroke(ink.style, style: line(3 * width)).opacity(0.18)
+                    shape.stroke(ink.style, style: line(1.8 * width)).opacity(0.35)
                 }
             }
             .opacity(min(1, lit * 0.85 * (1 + 0.6 * min(flash, 1))))
             .blendMode(.plusLighter)
-            shape.stroke(ink.coreStyle, lineWidth: width).opacity(lit)
+            shape.stroke(ink.coreStyle, style: line(width)).opacity(lit)
             if hot > 0 {
-                shape.stroke(Color.white, lineWidth: width * (0.38 + 0.4 * min(1, flash))).opacity(hot)
+                shape.stroke(Color.white, style: line(width * (0.38 + 0.4 * min(1, flash)))).opacity(hot)
             }
         }
         .allowsHitTesting(false)
@@ -159,7 +166,7 @@ public enum NeonParts {
             guard pressed else { return nil }
             return AnyView(NeonTube(Underline(), ink: .pink, width: 1.6, power: held, glow: glow, glass: false))
         case .logButton:
-            return AnyView(NeonLogRings(power: held, t: look.reduceMotion ? nil : t, glow: glow))
+            return AnyView(NeonLogRings(power: held, t: look.reduceMotion ? nil : t, glow: glow, ground: look.palette.bg.color))
         case .bar:
             return AnyView(NeonTube(TopEdge(), ink: .pink, width: 1.2, power: 0.6, glow: glow, glass: false))
         case .chip, .stepper:
@@ -185,7 +192,7 @@ public enum NeonParts {
         switch part {
         case .primaryButton: (AnyShape(Capsule()), .pink, 2)
         case .roundButton: (AnyShape(Circle().inset(by: 1)), .cyan, 2)
-        case .logButton: (AnyShape(Circle().inset(by: -1)), .pink, 2.2)
+        case .logButton: (AnyShape(Circle().inset(by: NeonLogRings.inner)), .pink, 2.2)
         case .choiceRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .dusk, 1.5)
         case .linkRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)), .cyan, 1.5)
         case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: 16)), .cyan, 1.6)
@@ -224,25 +231,32 @@ private struct TopEdge: Shape {
     }
 }
 
-/// The Log button's two rings, pink at r + 1 and cyan at r + 7, and a glint that rounds the outer ring every 4 s.
+/// The Log button's two rings and a glint that rounds the outer one every 4 s. Both stand inside the button's
+/// bounds, so the row's gaps are the layout's: the cyan ring on the edge, the pink round the disc `inner` points in,
+/// and `ground` between them over the button's own fill.
 struct NeonLogRings: View {
     let power: Double
     let t: TimeInterval?
     let glow: NeonGlow
+    let ground: Color
+
+    static let outer: CGFloat = 1
+    static let inner: CGFloat = 5
 
     var body: some View {
         GeometryReader { geo in
-            let r = min(geo.size.width, geo.size.height) / 2
+            let r = min(geo.size.width, geo.size.height) / 2 - Self.outer
             let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
             ZStack {
-                NeonTube(Circle().inset(by: -1), ink: .pink, width: 2.2, power: power, glow: glow)
-                NeonTube(Circle().inset(by: -7), ink: .cyan, width: 1.2, power: power * 0.8, glow: glow)
+                Circle().inset(by: Self.inner / 2).stroke(ground, lineWidth: Self.inner)
+                NeonTube(Circle().inset(by: Self.inner), ink: .pink, width: 2.2, power: power, spread: 0.5, glow: glow)
+                NeonTube(Circle().inset(by: Self.outer), ink: .cyan, width: 1.2, power: power * 0.8, spread: 0.5, glow: glow)
                 if let t {
                     let head = t.truncatingRemainder(dividingBy: 4) / 4 * 2 * .pi - .pi / 2
                     ForEach(0..<6, id: \.self) { i in
                         let end = head - Double(i) * 0.1
                         Path { p in
-                            p.addArc(center: c, radius: r + 7, startAngle: .radians(end - 0.1), endAngle: .radians(end), clockwise: false)
+                            p.addArc(center: c, radius: r, startAngle: .radians(end - 0.1), endAngle: .radians(end), clockwise: false)
                         }
                         .stroke(Color.white.opacity(0.7 * (1 - Double(i) / 6)), lineWidth: 1.6)
                     }

@@ -41,6 +41,16 @@ enum NeonRenders {
             RenderCase("neon-push", theme: .neon, time: 2.3) { _ in
                 SpineRenders.flowPage.skinTransitionFrame(.pagePushed, progress: 0.45).environment(\.neonTransitionStill, true)
             },
+            RenderCase("neon-pop", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pagePopped, progress: 0.45).environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-turn", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pageTurned, progress: 0.4).environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-turn-back", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pageTurnedBack, progress: 0.4)
+                    .environment(\.neonTransitionStill, true)
+            },
             RenderCase("neon-place-switch", theme: .neon, time: 2.3) { _ in
                 Placed(.today) { RootView() }.skinTransitionFrame(.placeSwitched, progress: 0.55)
                     .environment(\.neonTransitionStill, true)
