@@ -126,6 +126,7 @@ struct WeekCard: View {
                     when(s, day)
                 }
             }
+            if let eased = eased(s, on: day) { Text(eased).type(TypeScale.body, .muted) }
             if listed && !gone {
                 VStack(spacing: Space.xs) {
                     ForEach(Array(s.steps.filter { $0.variant != "warm-up" }.enumerated()), id: \.offset) { _, x in line(x, of: s) }
@@ -170,12 +171,17 @@ struct WeekCard: View {
 
     // MARK: What each day holds
 
-    /// The plan's sessions from `start` on, as far as it is known.
+    /// The plan's sessions from `start` on, as far as it is known. Today's are the ones the player starts, eased or not.
     static func planned(_ start: DayKey, _ journal: JournalModel) -> [PlanChange.Planned] {
-        if let week = authoredWeek(for: start, in: journal.coachState.weeks) {
-            return week.sessions.compactMap { p in DayKey(parsing: p.ref.day).map { ($0, p.snapshot.spec) } }
-        }
-        return journal.scheduled(count: 21).compactMap { s in snapshotOf(s.plan).map { (journal.days.day(containing: s.at), $0.spec) } }
+        let ahead = journal.scheduled(count: 21).compactMap { s in snapshotOf(s.plan).map { (journal.days.day(containing: s.at), $0.spec) } }
+        guard let week = authoredWeek(for: start, in: journal.coachState.weeks) else { return ahead }
+        let written = week.sessions.compactMap { p in DayKey(parsing: p.ref.day).map { ($0, p.snapshot.spec) } }
+        return written.filter { $0.0 != journal.today } + ahead.filter { $0.0 == journal.today }
+    }
+
+    private func eased(_ s: Session, on day: DayKey) -> String? {
+        guard day == journal.today, !s.done, proposed == nil else { return nil }
+        return journal.scheduled().first { journal.days.day(containing: $0.at) == day && $0.plan.title == s.title }.flatMap(journal.eased)
     }
 
     private func sessions(_ change: PlanChange?) -> [DayKey: [Session]] {

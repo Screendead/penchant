@@ -190,7 +190,7 @@ private struct MessageView: View {
             }
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
-                ReplyBlocks(blocks: message.blocks)
+                ReplyView(blocks: message.blocks)
                 // Only a Claude reply says what it read; a phone reply has no footer.
                 if let read = message.read { ReadFooter(read: read) }
                 ReplyRecovery(message: message)

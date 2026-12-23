@@ -120,6 +120,35 @@ import XCTest
         XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
     }
 
+    /// The knee's swaps share sessions and weeks, and the store takes a plan change back only while it is its week's last.
+    /// Taking back the first row leaves the others made; taking back the rest leaves the plan as it was.
+    func testARowOfSwapsIsTakenBackWhateverCameAfterIt() async throws {
+        let (journal, conversation, context) = await open(.switchBuild)
+        await ProgressRenders.seed(journal)
+        _ = await TalkReply.apply(action("training.setProfile", ["equipment": .array([.string("dumbbells")])]), journal: journal)
+        let lifts = { () -> [String] in
+            journal.scheduled(count: 14).map { s in "\(s.ref ?? "") \(s.plan.groups.flatMap(\.blocks).map(\.name))" }
+        }
+        let before = lifts()
+        let blocks = await TalkReply.blocks(TalkRenders.knee(journal), heard: "", messageID: "m", context: context)
+        conversation.append(.coach, blocks)
+        let rows = { ChangeRow.rows(conversation.messages.last!.blocks).filter { ChangeRow.inPlan($0.blocks[0]) } }
+        XCTAssertGreaterThan(rows().count, 1)
+        XCTAssertGreaterThan(rows()[0].blocks.count, 1)
+        XCTAssertNotEqual(lifts(), before)
+
+        let made = lifts()
+        await conversation.takeBack(rows()[0].blocks)
+        await until { lifts() != made }
+        XCTAssertEqual(rows().map(\.isUndone), [true] + Array(repeating: false, count: rows().count - 1))
+        XCTAssertTrue(rows().dropFirst().flatMap(\.blocks).allSatisfy(conversation.canUndo))
+        XCTAssertNotEqual(lifts(), before)
+
+        for at in rows().indices.dropFirst() { await conversation.takeBack(rows()[at].blocks) }
+        await until { lifts() == before }
+        XCTAssertEqual(lifts(), before)
+    }
+
     /// Every part a talk turn attaches or looks up is under one area, and none leaves with its area unticked.
     func testNoPartLeavesOutsideATickedArea() async throws {
         let (journal, _, context) = await open(.switchBuild)

@@ -6,7 +6,7 @@ import Store
 import SwiftUI
 
 /// A reply's blocks as the thread draws them: every change that landed on one card, where the first of them stood.
-struct ReplyBlocks: View {
+struct ReplyView: View {
     let blocks: [CoachBlock]
 
     var body: some View {
@@ -167,8 +167,9 @@ private struct ChangeRowView: View {
     }
 
     private func details(_ words: ChangeRow.Words) -> [String] {
-        let stats = row.isUndone ? [] : row.under.compactMap { if case .stat(let s) = $0.kind { s } else { nil } }
-        return [words.detail, row.sessions(journal)].compactMap { $0 } + stats
+        let stats: [String] = row.isUndone ? [] : row.under.compactMap { if case .stat(let s) = $0.kind { s } else { nil } }
+        let own: [String] = [words.detail, row.sessions(journal)].compactMap { $0 }
+        return own + stats
     }
 
     private var mealID: String? { row.under.compactMap { if case .meal(let id) = $0.kind { id } else { nil } }.first }
@@ -232,7 +233,7 @@ struct ChangeMarkView: View {
 
 extension ReviewItem.Kind {
     /// The action saving this row runs; nil for words not read.
-    var did: ProposedAction? {
+    @MainActor var did: ProposedAction? {
         func made(_ id: ActionID, _ input: some Encodable) -> ProposedAction { ProposedAction(tool: id.rawValue, input: FoodCoach.wire(input) ?? .null) }
         switch self {
         case .entry(let x): return made(EntryLog.id, x)
