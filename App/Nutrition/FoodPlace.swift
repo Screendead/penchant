@@ -36,6 +36,7 @@ struct FoodScreen: View {
                     .accessibilityHint("The day")
                     actions(dinner)
                     tiles
+                    QuietButton("Food settings", ink: .text) { navigator.open(.foodSettings) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.gutter)

@@ -4,6 +4,7 @@ import Actions
 import ActionsFirebase
 import Foundation
 import Store
+import Synchronization
 import Testing
 
 import StoreFirebase
@@ -48,6 +49,27 @@ private func onServer(_ h: FirebaseHandles, _ uid: String, _ sealer: Sealer) asy
 
 private func write(_ uid: String, _ plaintext: Data, rev: Int64, _ sealer: Sealer) throws -> DocumentWrite {
     try Writes.coachState(uid: uid, plaintext: plaintext, rev: rev, createdAt: Date(), sealer: sealer)
+}
+
+/// What a screen reading the live view would show.
+private final class Screen: Sendable {
+    private let last = Mutex<SealedRecord?>(nil)
+
+    init(_ stream: AsyncStream<ReadState<SealedRecord>>) {
+        Task { [self] in
+            for await case .rows(let rows, _) in stream { last.withLock { $0 = rows.first?.value } }
+        }
+    }
+
+    func shows(_ plaintext: Data, rev: Int64) async throws -> Bool {
+        let wanted = try JSON.decode(plaintext).object
+        for _ in 0..<100 {
+            let now = last.withLock { $0 }
+            if case .int(rev)? = now?.document["rev"], now?.opened == wanted { return true }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
 }
 
 @Suite(.enabled(if: Emulators.enabled), .serialized)
@@ -135,6 +157,8 @@ struct CoachStateEmulatorTests {
         let sealer = JournalKey.generate().sealer
         let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
         #expect(try await store.applyCoachState(write(uid, input, rev: 1, sealer), basedOn: nil, action: "food.save") == .landed)
+        let screen = Screen(store.records(.coachState, from: .distantPast))
+        #expect(try await screen.shows(input, rev: 1))
 
         try await h.firestore.disableNetwork()
         await store.holdCoachStateDrain(true)
@@ -142,6 +166,7 @@ struct CoachStateEmulatorTests {
         let mineThen = try CoachState.rewrite(mine)
         #expect(try await store.applyCoachState(write(uid, mine, rev: 2, sealer), basedOn: 1, action: "food.save") == .waiting)
         #expect(try await store.applyCoachState(write(uid, mineThen, rev: 3, sealer), basedOn: 2, action: "food.edit") == .waiting)
+        #expect(try await screen.shows(mineThen, rev: 3), "a waiting edit is on the screens")
 
         let other = try Emulators.app("mac")
         _ = try await other.auth.signIn(withEmail: person.email, password: Emulators.password)
@@ -158,6 +183,7 @@ struct CoachStateEmulatorTests {
         #expect(refusals.map(\.code) == [.conflict, .conflict])
         #expect(refusals.map(\.line.action) == ["food.save", "food.edit"])
         #expect(store.outboxIntents().isEmpty)
+        #expect(try await screen.shows(rewritten, rev: 2), "and off them once another device's came first")
         let server = try #require(try await onServer(h, uid, sealer))
         #expect(server.plaintext == rewritten, "the other device's write stays")
         #expect(server.rev == 2)

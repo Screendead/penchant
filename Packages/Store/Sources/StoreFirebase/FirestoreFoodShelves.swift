@@ -2,6 +2,7 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
 import Store
+import Synchronization
 
 // The food shelves on Firestore, written as the frozen app writes them (lib/train/kitchen/*_store.dart for a person
 // alone, lib/household/household_remote.dart and household_kitchen.dart for a household). Transactions:
@@ -72,14 +73,16 @@ public struct FirestoreFoodShelves: FoodShelves {
                     .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
                     .ordered(.mealPlans)
             }
-            let snapshot = try await q.getDocuments()
-            return snapshot.documents.compactMap { ShelfOpen.own(shelf, FirestoreCoding.document($0), sealer: store.sealer) }
+            return try await found(q, on: shelf).compactMap { ShelfOpen.own(shelf, FirestoreCoding.document($0), sealer: store.sealer) }
         }
         guard let opened, let (collection, fixed) = shelf.path(in: home) else { return [] }
         let base = db.collection("households").document(opened.hid).collection(collection)
         if let fixed {
-            let d = try await base.document(fixed).getDocument()
-            guard d.exists else { return [] }
+            let ref = base.document(fixed)
+            var d: DocumentSnapshot?
+            if store.shelvesHeard.knows(shelf) { d = try? await ref.getDocument(source: .cache) }
+            if d == nil { d = try await FirestoreStore.latest(ref) }
+            guard let d, d.exists else { return [] }
             return [ShelfOpen.household(shelf, FirestoreCoding.document(d), opened)].compactMap { $0 }
         }
         var q: Query = base
@@ -87,7 +90,13 @@ public struct FirestoreFoodShelves: FoodShelves {
             let week = Calendar.gregorianHere.mondayKey(of: since)
             q = q.order(by: FieldPath.documentID()).start(at: [week])
         }
-        return try await q.getDocuments().documents.compactMap { ShelfOpen.household(shelf, FirestoreCoding.document($0), opened) }
+        return try await found(q, on: shelf).compactMap { ShelfOpen.household(shelf, FirestoreCoding.document($0), opened) }
+    }
+
+    /// This phone's copy once the live view has heard `shelf`, writes still queued included; before that the server's.
+    private func found(_ query: Query, on shelf: FoodShelf) async throws -> [QueryDocumentSnapshot] {
+        store.shelvesHeard.knows(shelf)
+            ? try await query.getDocuments(source: .cache).documents : try await FirestoreStore.latest(query)
     }
 
     // MARK: Writes
@@ -111,7 +120,7 @@ public struct FirestoreFoodShelves: FoodShelves {
         switch change {
         case .put(_, let id, let body, _, let createdAtMs):
             let write: DocumentWrite
-            if try await ownExists(c, id: id) {
+            if try await ownExists(change.shelf, c, id: id) {
                 write = try Writes.updateRecord(c, id: id, content: body, sealer: sealer)
             } else {
                 if c == .shoppingLists, id != store.uid { throw ShelfError.noShelf }
@@ -121,17 +130,20 @@ public struct FirestoreFoodShelves: FoodShelves {
             }
             try await store.apply(write, action: action)
         case .delete(_, let id, _):
-            guard try await ownExists(c, id: id) else { return }
+            guard try await ownExists(change.shelf, c, id: id) else { return }
             try await store.apply(Writes.delete(c, id: id), action: action)
         }
     }
 
     /// By the owner query bounded to the id, as `reconcile` asks: a `get` of a missing owned document is refused.
-    /// Answers from the cache offline, which holds this phone's own queued creates.
-    func ownExists(_ c: StoreCollection, id: String) async throws -> Bool {
+    /// The cache first, which holds this phone's own queued creates. Its silence is absence once the live view has
+    /// heard the shelf, except for plans, of which the view hears only the recent weeks.
+    func ownExists(_ shelf: FoodShelf, _ c: StoreCollection, id: String) async throws -> Bool {
         let q = db.collection(c.rawValue).whereField("ownerID", isEqualTo: store.uid)
             .order(by: FieldPath.documentID()).start(at: [id]).end(at: [id])
-        return try await !q.getDocuments().documents.isEmpty
+        if let here = try? await q.getDocuments(source: .cache).documents, !here.isEmpty { return true }
+        if shelf != .mealPlans, store.shelvesHeard.knows(shelf) { return false }
+        return try await !FirestoreStore.inTime(q).isEmpty
     }
 
     /// One transaction: every document read first, each checked against the `rev` its change was made from
@@ -207,7 +219,9 @@ public struct FirestoreFoodShelves: FoodShelves {
                 return nil
             }
         } catch let error as NSError {
-            throw ShelfConflict.shelfError(error)
+            let said = ShelfConflict.shelfError(error)
+            if case ShelfError.conflict = said { for change in changes { store.shelvesHeard.doubt(change.shelf) } }
+            throw said
         }
     }
 
@@ -307,16 +321,21 @@ extension Calendar {
 extension FirestoreStore {
     /// The shelves of the home this account is in now: the household while one opens with `journalKey`, else the
     /// person's own. Throws `locked` for a household whose key will not open here, so nothing of a member is ever
-    /// read from or written to their own account by mistake. Membership comes from the server, or offline from the
-    /// cache, as the frozen app's household provider reads it.
+    /// read from or written to their own account by mistake. Membership is what the live view last heard; before it
+    /// has heard, the server's answer, or offline the cache's, as the frozen app's household provider reads it.
     public nonisolated func foodShelves(journalKey: JournalKey) async throws -> FirestoreFoodShelves {
         let uid = uid
         nonisolated(unsafe) let db = db
         let households = db.collection("households")
-        let records = try await households.whereField("members", arrayContains: uid).getDocuments().documents
-            .compactMap { HouseholdRecord.read(FirestoreCoding.document($0)) }
-        let standing = await HouseholdResolve.resolve(records, uid: uid, journalKey: journalKey) { hid in
-            try? await households.document(hid).collection("keys").document(uid).getDocument().data()?["wrapped"] as? Data
+        let standing: HouseholdStanding
+        if let heard = shelvesHeard.standing {
+            standing = heard
+        } else {
+            let records = try await Self.latest(households.whereField("members", arrayContains: uid))
+                .compactMap { HouseholdRecord.read(FirestoreCoding.document($0)) }
+            standing = await HouseholdResolve.resolve(records, uid: uid, journalKey: journalKey) { hid in
+                try? await Self.latest(households.document(hid).collection("keys").document(uid)).data()?["wrapped"] as? Data
+            }
         }
         switch standing {
         case .none: return FirestoreFoodShelves(store: self, home: .own(uid: uid), opened: nil)
@@ -335,13 +354,14 @@ extension FirestoreStore {
         nonisolated(unsafe) let db = db
         nonisolated(unsafe) let auth = auth
         let streams = streams
+        let shelvesHeard = shelvesHeard
         let since = DayKey(parsing: sinceWeek).map(Calendar.gregorianHere.midnight) ?? .distantPast
         return AsyncStream { continuation in
             guard let id = streams.add({ continuation.finish() }) else {
                 continuation.finish()
                 return
             }
-            let listen = ShelvesListen { continuation.yield($0) }
+            let listen = ShelvesListen(shelvesHeard) { continuation.yield($0) }
             let resolving = ResolveQueue()
             let mine = db.collection("households").whereField("members", arrayContains: uid)
             let alive: @Sendable () -> Bool = { auth.currentUser?.uid == uid }
@@ -384,9 +404,39 @@ extension FirestoreStore {
     }
 }
 
+/// What the live view has heard, for the changes made on this phone: the home the account is in, and the shelves the
+/// server has answered for since. This phone's copy of those is as fresh as its connection allows, so a change reads
+/// it instead of asking and shows at once whatever the signal.
+final class ShelvesHeard: Sendable {
+    private struct Heard {
+        var view: ObjectIdentifier?
+        var standing: HouseholdStanding?
+        var shelves: Set<String> = []
+    }
+    private let heard = Mutex(Heard())
+
+    var standing: HouseholdStanding? { heard.withLock { $0.standing } }
+    func knows(_ shelf: FoodShelf) -> Bool { heard.withLock { $0.shelves.contains(shelf.rawValue) } }
+
+    func begin(_ view: ShelvesListen, _ standing: HouseholdStanding) {
+        heard.withLock { $0 = Heard(view: ObjectIdentifier(view), standing: standing) }
+    }
+
+    func server(_ view: ShelvesListen, answered shelf: String) {
+        heard.withLock { if $0.view == ObjectIdentifier(view) { $0.shelves.insert(shelf) } }
+    }
+
+    /// Another device's change came first and has not been heard here: the server is asked until it is.
+    func doubt(_ shelf: FoodShelf) { heard.withLock { _ = $0.shelves.remove(shelf.rawValue) } }
+
+    /// Nothing, once `view` stops, unless a newer one has begun.
+    func end(_ view: ShelvesListen) { heard.withLock { if $0.view == ObjectIdentifier(view) { $0 = Heard() } } }
+}
+
 /// Collects one home's listens into one view, as `HouseholdListen` does for the household.
 final class ShelvesListen: @unchecked Sendable {
     private let lock = NSLock()
+    private let known: ShelvesHeard
     private var view = FoodShelvesView(home: .own(uid: ""))
     private var standing: HouseholdStanding?
     private var heard: Set<String> = []
@@ -396,7 +446,10 @@ final class ShelvesListen: @unchecked Sendable {
     private var generation = 0
     let yield: @Sendable (FoodShelvesView) -> Void
 
-    init(yield: @escaping @Sendable (FoodShelvesView) -> Void) { self.yield = yield }
+    init(_ known: ShelvesHeard, yield: @escaping @Sendable (FoodShelvesView) -> Void) {
+        self.known = known
+        self.yield = yield
+    }
 
     func isCurrent(_ s: HouseholdStanding) -> Bool { lock.withLock { standing == s } }
 
@@ -411,6 +464,7 @@ final class ShelvesListen: @unchecked Sendable {
             faults = [:]
             pending = listens
             view = FoodShelvesView(home: home, docs: [:], fromServer: listens?.isEmpty ?? false)
+            known.begin(self, s)
             return (old, view, generation)
         }
         old.forEach { $0.stop() }
@@ -433,6 +487,7 @@ final class ShelvesListen: @unchecked Sendable {
             change(&view)
             if !fromCache {
                 heard.insert(listen)
+                known.server(self, answered: listen)
                 faults[listen] = nil
             }
             view.fromServer = pending.map { heard.isSuperset(of: $0) } ?? false
@@ -468,6 +523,7 @@ final class ShelvesListen: @unchecked Sendable {
         let old = lock.withLock { () -> [OpenedListen] in
             generation += 1
             standing = nil
+            known.end(self)
             defer { inner = [] }
             return inner
         }

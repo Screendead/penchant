@@ -7,7 +7,7 @@ struct SettingsScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Today", back: { navigator.back() }) {
+        Page(navigator.place.name, back: { navigator.back() }) {
             Text("Settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             RowGroup {
                 LinkRow("What you track") { navigator.open(.settingsTracking) }

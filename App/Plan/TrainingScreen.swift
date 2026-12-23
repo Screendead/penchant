@@ -41,7 +41,7 @@ struct TrainingHero: View {
     @Environment(SessionHost.self) private var host
 
     var body: some View {
-        let next = journal.scheduled().first
+        let next = journal.scheduled(count: 14).first
         let today = journal.today
         let onToday = next.map { journal.days.day(containing: $0.at) == today } ?? false
         VStack(alignment: .leading, spacing: 0) {
@@ -56,9 +56,13 @@ struct TrainingHero: View {
                 PrimaryButton("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xl)
             } else if let next, onToday {
                 figure(Fig.id(for: next.plan), moving: true)
-                Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
-                    .padding(.top, Space.l)
-                title("\(next.plan.title), \(next.plan.minutes) min")
+                opening(next) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                        title("\(next.plan.title), \(next.plan.minutes) min")
+                    }
+                }
+                .padding(.top, Space.l)
                 if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
                 PrimaryButton("Start") { start(next) }.padding(.top, Space.xl)
                 ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in
@@ -73,10 +77,8 @@ struct TrainingHero: View {
                 Text("Today").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
                 title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
                 if let next {
-                    Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted)
+                    opening(next) { Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted) }
                         .padding(.top, Space.xs)
-                        .accessibilityAddTraits(.isButton)
-                        .onTapGesture { if let ref = next.ref { navigator.start(.plannedSession(ref: ref)) } }
                 }
             }
         }
@@ -92,6 +94,19 @@ struct TrainingHero: View {
 
     /// The figure's box; a drawing, so it keeps its size at every text size.
     static let stage: CGFloat = 220
+
+    /// A session's name leads to its page: its steps, and moving, skipping or changing it.
+    private func opening(_ s: ScheduledSession, @ViewBuilder _ words: () -> some View) -> some View {
+        Button { if let ref = s.ref { navigator.start(.plannedSession(ref: ref)) } } label: {
+            HStack(spacing: Space.s) {
+                words().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                if s.ref != nil { Chevron() }
+            }
+            .frame(minHeight: Sizes.hitTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     private func title(_ words: String) -> some View {
         Text(words).type(TypeScale.displayXL).fixedSize(horizontal: false, vertical: true)

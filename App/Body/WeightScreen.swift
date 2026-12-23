@@ -258,7 +258,7 @@ struct WhenYouEatScreen: View {
     var body: some View {
         let clock = EatingClock.of(journal.meals.map(\.meal), today: journal.today, zone: journal.timeZone)
         Page("Food", back: { navigator.back() }) {
-            Text("When you eat").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("When you eat").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let usual = clock.usual {
                 Text("Usually").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xl)
                 Text("\(BodyWords.clock(usual.first)) to \(BodyWords.clock(usual.last))").type(TypeScale.displayL)

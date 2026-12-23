@@ -115,7 +115,8 @@ struct EntryPages: View {
             : FlowAction("Save \(words)", enabled: changed && !saving) { Task { await save() } }
         let secondary =
             editing == nil ? nil : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
-        return FlowPage("How much \(habit.name.lowercased())?", leave: leave, primary: primary, secondary: secondary) {
+        let question = habit.countedAs.map { "How many \($0)?" } ?? "How much \(habit.name.lowercased())?"
+        return FlowPage(question, leave: leave, primary: primary, secondary: secondary) {
             VStack(spacing: Space.xxl) {
                 AmountStepper(
                     value: $amount, unit: journal.unitWord(amount, of: habit), in: min(counted(habit) ? 1 : 0.1, amount)...max(99, amount),

@@ -84,6 +84,17 @@ extension FirestoreStore {
             { try await ref.getDocument(source: .default) }, orAfterPatience: { try? await ref.getDocument(source: .cache) })
     }
 
+    /// The same of a query, for which an empty copy here says nothing.
+    nonisolated static func latest(_ query: Query) async throws -> [QueryDocumentSnapshot] {
+        nonisolated(unsafe) let query = query
+        return try await first(
+            { try await query.getDocuments(source: .default).documents },
+            orAfterPatience: {
+                guard let here = try? await query.getDocuments(source: .cache).documents, !here.isEmpty else { return nil }
+                return here
+            })
+    }
+
     /// `ask`'s answer, or `instead`'s when that comes first and is not nil.
     private nonisolated static func first<T>(
         _ ask: @escaping @Sendable () async throws -> T, orAfterPatience instead: @escaping @Sendable () async -> T?

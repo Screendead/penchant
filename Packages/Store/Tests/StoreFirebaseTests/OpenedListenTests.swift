@@ -104,7 +104,7 @@ private func until(_ done: @Sendable () -> Bool) async {
     #expect(views.last?.fault == nil)
 
     let shelves = Log<FoodShelvesView>()
-    let listen = ShelvesListen { shelves.add($0) }
+    let listen = ShelvesListen(ShelvesHeard()) { shelves.add($0) }
     listen.membership(7)
     #expect(shelves.last?.fault == 7)
     listen.membership(nil)

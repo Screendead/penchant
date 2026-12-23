@@ -198,6 +198,14 @@ struct HabitScreen: View {
     }
 }
 
+extension Habit {
+    /// "sweets" for Sweets and "vapes" for Vape: the units of a habit that is counted in itself.
+    var countedAs: String? {
+        let name = name.lowercased(), units = (unitLabel ?? unit.rawValue + "s").lowercased()
+        return [units, (unitSingular ?? "").lowercased()].contains { $0 == name || $0 == name + "s" } ? units : nil
+    }
+}
+
 extension JournalModel {
     /// "glasses", "glass": the habit's unit word for `count`, as `amountWords` says it.
     func unitWord(_ count: Double, of habit: Habit) -> String {

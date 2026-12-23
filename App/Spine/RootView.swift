@@ -130,6 +130,7 @@ struct Shell: View {
                         route.page.toolbar(.hidden, for: .navigationBar)
                     }
                 }
+                .overlay(alignment: .bottom) { PageOffer() }
                 BottomChrome()
             }
             .accessibilityHidden(navigator.coach != nil)

@@ -108,6 +108,8 @@ public actor FirestoreStore {
     var refused: [Refusal] = []
     var observers: [UUID: AsyncStream<SyncState>.Continuation] = [:]
     nonisolated let streams = LiveStreams()
+    nonisolated let shelvesHeard = ShelvesHeard()
+    nonisolated let ownStates: OwnStates
     /// Coach state callers still waiting on their intent, by its sequence (CoachStateStore.swift).
     var callers: [Int64: Claim] = [:]
     var drain: Task<Void, Never>?
@@ -124,6 +126,7 @@ public actor FirestoreStore {
         auth = handles.auth
         self.sealer = sealer
         outbox = try Outbox(directory: outboxDirectory, uid: uid, sealer: sealer)
+        ownStates = OwnStates(outbox)
         syncedThrough = SyncedThrough(directory: deviceFiles, uid: uid, sealer: sealer)
     }
 
@@ -218,13 +221,14 @@ public actor FirestoreStore {
                 .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from))
                 .ordered(.since(c))
         }
-        return listen(q, c, { d, _ in SealedRecord(c, document: d, sealer: sealer) }) { rows in
+        let heard = listen(q, c, { d, _ in SealedRecord(c, document: d, sealer: sealer) }) { rows in
             indexed
                 ? rows.reversed()
                 : rows.filter { $0.value.createdAt.date >= from }.sorted {
                     ($0.value.createdAt.seconds, $0.id) < ($1.value.createdAt.seconds, $1.id)
                 }
         }
+        return c.revChecked ? ownStates.over(heard, c, sealer: sealer) : heard
     }
 
     /// A failed listen yields `.failed` and is added again after a backoff, so a query the server refuses for a
@@ -261,7 +265,9 @@ public actor FirestoreStore {
                 holds: { shown.hold($0, c, by: id) },
                 hear: { state in
                     switch state {
-                    case .rows(let rows, let fromCache): continuation.yield(.rows(cut(rows), fromCache: fromCache))
+                    case .rows(let rows, let fromCache):
+                        if !fromCache { shown.server(c, answered: id) }
+                        continuation.yield(.rows(cut(rows), fromCache: fromCache))
                     case .failed: continuation.yield(state)
                     }
                 })
@@ -486,6 +492,7 @@ public actor FirestoreStore {
 final class ShownDocuments: @unchecked Sendable {
     private let lock = NSLock()
     private var held: [StoreCollection: [UUID: [String: StoredDocument]]] = [:]
+    private var answered: [StoreCollection: Set<UUID>] = [:]
     /// Newest last. An action reads its record just before it writes, so a few are enough.
     private var read: [(collection: StoreCollection, document: StoredDocument)] = []
 
@@ -493,7 +500,22 @@ final class ShownDocuments: @unchecked Sendable {
         lock.withLock { held[c, default: [:]][listen] = documents }
     }
 
-    func drop(_ c: StoreCollection, by listen: UUID) { lock.withLock { _ = held[c]?.removeValue(forKey: listen) } }
+    func drop(_ c: StoreCollection, by listen: UUID) {
+        lock.withLock {
+            held[c]?[listen] = nil
+            answered[c]?.remove(listen)
+        }
+    }
+
+    func server(_ c: StoreCollection, answered listen: UUID) {
+        lock.withLock { _ = answered[c, default: []].insert(listen) }
+    }
+
+    /// Another device's write came first and has not been heard here: the server is asked until one is.
+    func doubt(_ c: StoreCollection) { lock.withLock { answered[c] = nil } }
+
+    /// An open listen has the server's answer for `c`, so this phone's copy is as fresh as its connection allows.
+    func isCurrent(_ c: StoreCollection) -> Bool { lock.withLock { answered[c]?.isEmpty == false } }
 
     func note(_ document: StoredDocument, _ c: StoreCollection) {
         lock.withLock {

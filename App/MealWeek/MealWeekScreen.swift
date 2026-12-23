@@ -23,7 +23,7 @@ struct MealWeekScreen: View {
                 navigator.openCoach()
                 Task { await conversation.planDay(MealPlanning.ask(first, slots: [], another: false, journal: journal)) }
             }
-            Text("Dinners").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Dinners").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if unplanned, !open.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
             ForEach(weeks, id: \.self) { monday in
                 if weeks.count > 1 {

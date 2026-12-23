@@ -177,10 +177,8 @@ struct CallItScoreLines: View {
 enum CallItWords {
     /// "How many glasses of wine?"; "How many vapes?" where the habit is what it is counted in.
     static func question(_ habit: Habit) -> String {
-        let name = habit.name.lowercased()
-        let units = (habit.unitLabel ?? habit.unit.rawValue + "s").lowercased()
-        let same = [units, (habit.unitSingular ?? "").lowercased()].contains { $0 == name || $0 == name + "s" }
-        return same ? "How many \(units)?" : "How many \(units) of \(name)?"
+        if let counted = habit.countedAs { return "How many \(counted)?" }
+        return "How many \((habit.unitLabel ?? habit.unit.rawValue + "s").lowercased()) of \(habit.name.lowercased())?"
     }
 
     /// "How many glasses of wine?"

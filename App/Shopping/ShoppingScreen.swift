@@ -19,7 +19,7 @@ struct ShoppingScreen: View {
         let plan = journal.mealPlan(weekOf: journal.today)
         let toCheck = list.check
         Page("Food", back: { navigator.back() }, trailing: { share(list) }) {
-            Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             HStack(spacing: Space.s) {
                 KitField("Add an item", text: $newLine).keepsTyping(add)
                 if !newLine.isEmpty { QuietButton("Add", ink: .text) { _ = add() } }

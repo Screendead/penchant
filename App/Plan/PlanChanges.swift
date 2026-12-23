@@ -81,10 +81,12 @@ struct PlannedSessionFlow: View {
     @State private var step = Step.session
     @State private var amount: Double = 0
     @State private var busy = false
+    /// As the page opened: skipping or moving takes the session out of the plan a moment before the page closes.
+    @State private var opened: (ScheduledSession, SessionSpec)?
 
     var body: some View {
-        if let (s, spec) = journal.plannedSession(ref) {
-            FlowSteps(step) { page($0, s, spec) }
+        if let (s, spec) = journal.plannedSession(ref) ?? opened {
+            FlowSteps(step) { page($0, s, spec) }.onAppear { opened = journal.plannedSession(ref) }
         } else {
             FlowPage("This session isn't in your plan any more", leave: FlowAction("Close") { navigator.endFlow() })
         }

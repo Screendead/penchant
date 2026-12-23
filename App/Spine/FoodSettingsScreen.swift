@@ -10,7 +10,7 @@ struct FoodSettingsScreen: View {
 
     var body: some View {
         Page("Food", back: { navigator.back() }) {
-            Text("Food settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Food settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) {
                 LinkRow("About you") { navigator.start(.foodAnswers) }
                 LinkRow("Dinner time", value: DinnerWords.clock(journal.dinnerMinute ?? DinnerSettings.defaultMinute)) {
