@@ -99,7 +99,8 @@ struct PlannedSessionFlow: View {
         switch step {
         case .session:
             FlowPage(
-                "\(spec.title), \(s.plan.minutes) min", eyebrow: "\(when(day)), \(journal.timeWords(s.at))", leave: close,
+                "\(spec.title), \(s.plan.minutes) min", eyebrow: "\(when(day)), \(journal.timeWords(s.at))", lead: journal.eased(s),
+                leave: close,
                 primary: today && host.run == nil ? FlowAction("Start") { start(s) } : nil
             ) {
                 let figures = spec.steps.map { Fig.id(forMove: $0.variant) }

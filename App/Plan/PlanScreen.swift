@@ -175,12 +175,15 @@ private struct PlanStrip: View {
 
     private func column(_ day: DayKey) -> some View {
         let mine = sessions.filter { $0.day == day }
+        let mark = mine.contains { $0.mark == .now } ? .now : mine.first?.mark
         let today = day == journal.today
         return Button { picked = picked == day ? nil : day } label: {
             ZStack {
-                if mine.isEmpty { Text("\(day.day)").type(TypeScale.body, today ? .text : .muted) } else {
-                    DayMark(mark: mine.contains { $0.mark == .now } ? .now : mine[0].mark, size: 36)
-                    Text("\(day.day)").type(TypeScale.label, mine[0].mark == .done ? .onAccent : .text)
+                if let mark {
+                    DayMark(mark: mark, size: 36)
+                    Text("\(day.day)").type(TypeScale.label, mark == .done ? .onAccent : .text)
+                } else {
+                    Text("\(day.day)").type(TypeScale.body, today ? .text : .muted)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
