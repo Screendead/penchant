@@ -11,11 +11,18 @@ struct WatchContextEntry: TimelineEntry {
     let extras: WatchExtras
     /// The chosen habit, else the first; nil with nothing to show.
     let habit: WatchContext.Habit?
+    /// This watch's logs that the phone's total does not count.
+    var uncounted: [WatchMessage] = []
 
-    /// The phone's total; 0 once its day has passed and it has not reported the new one.
+    /// The phone's total, 0 once its day has passed and it has not reported the new one, and this watch's own logs of
+    /// the day.
     var total: Double? {
         guard let habit else { return nil }
-        return context?.day == Self.dayKey(date) ? habit.today : 0
+        let day = Self.dayKey(date)
+        let mine = uncounted.filter {
+            $0.op == .log && $0.viceID == habit.id && $0.uid == context?.uid && Self.dayKey($0.date) == day
+        }.count
+        return (context?.day == day ? habit.today : 0) + Double(mine)
     }
 
     static func dayKey(_ date: Date) -> String {

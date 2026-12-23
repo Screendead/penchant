@@ -110,6 +110,8 @@ final class HealthSource: HealthReading, @unchecked Sendable {
 
     private func read(_ files: HealthFiles) async {
         guard let file = files.daily else { return }
+        // Behind the lock the topics read as never asked and the days as none, which would drop every anchor.
+        if file.heldByLock || files.asked?.heldByLock == true { return refreshOnUnlock(files) }
         let anchors = AnchorStore(uid: files.uid)
         var daily: HealthDaily
         if let held = file.read(HealthDaily.self) {

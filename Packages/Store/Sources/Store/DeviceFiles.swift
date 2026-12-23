@@ -29,6 +29,10 @@ public enum DeviceFileName: String, CaseIterable, Sendable {
     case lettersLeft = "letters-left"
     case heldLadder = "held-ladder"
 
+    /// Read and written while the phone is locked: a session followed from the wrist, a check-in answered there. Kept
+    /// from the first unlock after a restart, as the journal key and the outbox are; the rest need the phone unlocked.
+    public var opensWhileLocked: Bool { self == .sessionRun || self == .checkInPrompts }
+
     /// One sign-in's folder under the app's files.
     public static func directory(in files: URL, uid: String) -> URL { files.appending(path: "device").appending(path: uid) }
 }

@@ -22,7 +22,9 @@ protocol WatchSending: Sendable {
     private(set) var context: WatchContext?
     private(set) var extras = WatchExtras()
     /// Logs made here that the phone's context does not list as received, oldest first.
-    private(set) var uncounted: [WatchMessage] = []
+    private(set) var uncounted: [WatchMessage] = [] { didSet { if uncounted != oldValue { keep?(uncounted) } } }
+    /// Saves `uncounted`, which the complication adds to the phone's total and the next launch starts from.
+    @ObservationIgnored var keep: (([WatchMessage]) -> Void)?
     /// The habit a complication was tapped for, so the list can scroll to it.
     var focus: String?
     /// The check-in answered here, so its row goes at once.
@@ -47,6 +49,13 @@ protocol WatchSending: Sendable {
         scheduleEdge()
     }
 
+    /// Logs an earlier run left uncounted; `uncounted` made since stay after them.
+    func restore(_ saved: [WatchMessage]) {
+        let week = clock().timeIntervalSince1970 - 7 * 86_400
+        let ids = Set(uncounted.map(\.id))
+        uncounted = saved.filter { $0.at > week && $0.uid == context?.uid && !ids.contains($0.id) } + uncounted
+    }
+
     var signedIn: Bool { context?.uid != nil }
     var habits: [WatchContext.Habit] { Array((context?.habits ?? []).prefix(8)) }
 
@@ -55,7 +64,7 @@ protocol WatchSending: Sendable {
         guard let next = WatchContext(dictionary: dictionary) else { return }
         context = next
         extras = WatchExtras(dictionary: dictionary)
-        uncounted.removeAll { next.received.contains($0.id) }
+        uncounted.removeAll { next.received.contains($0.id) || $0.uid != next.uid }
         if extras.checkIn?.id != answeredCheckIn { answeredCheckIn = nil }
         scheduleEdge()
     }
