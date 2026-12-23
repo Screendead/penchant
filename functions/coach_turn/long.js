@@ -72,8 +72,16 @@ function letterAreas(input) {
   return notes ? ['habits', 'notes'] : ['habits'];
 }
 
-// The frozen letter's prompt, which its module exports only inside a request.
-const LETTER = { model: OPUS, effort: 'medium', maxTokens: 16000, system: [letter.messageRequest({}).system], schema: letter.SCHEMA };
+const LETTER_MANNER = [
+  'Start with the person, never with the journal: nothing about how many notes, entries or tags it holds, what was counted,',
+  'how it was recorded or how the figures are split. Give a figure only where the sentence turns on it, and never go through',
+  'the habits one after another with their totals. In the things worth testing say what to compare, not where to look it up.',
+].join('\n');
+
+// The frozen letter's prompt, which its module exports only inside a request, and this app's manner on top.
+const LETTER = {
+  model: OPUS, effort: 'medium', maxTokens: 16000, system: [letter.messageRequest({}).system, LETTER_MANNER], schema: letter.SCHEMA,
+};
 
 async function runLetter(ctx, req) {
   ctx.status('writing');
