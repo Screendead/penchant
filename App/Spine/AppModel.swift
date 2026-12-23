@@ -275,7 +275,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             await Self.settled(model, feed)
             guard let self, self.journal === model, self.phase == .ready, self.navigator.flow == nil,
                 self.navigator.path.isEmpty, self.navigator.place == .today, self.navigator.coach == nil,
-                model.opensInWalkThrough
+                model.opensInWalkThrough, !model.answerable(model.walkThrough, feed).isEmpty
             else { return }
             self.navigator.start(.needs)
         }

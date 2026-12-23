@@ -120,8 +120,9 @@ struct TapOrHold<Label: View>: View {
                 }
             )
             .haptic(.pageTurn, trigger: held)
-            // A finger that slid off after the hold never lifts on the button.
-            .onChange(of: navigator.flow == nil) { held = false }
+            // A finger that slid off after the hold never lifts on the button. Only once the flow closes: it opens
+            // with the finger still down.
+            .onChange(of: navigator.flow == nil) { _, closed in if closed { held = false } }
             .accessibilityAction(named: "Amount and time", hold)
     }
 }
