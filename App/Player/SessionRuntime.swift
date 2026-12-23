@@ -29,7 +29,7 @@ import Wire
     private var alerts: SessionAlerts?
 
     /// The run its device file holds, replayed by the wall clock; nil when there is none or it will not read.
-    func resume(_ journal: JournalModel) -> SessionRun? {
+    func resume(_ journal: JournalModel) -> (run: SessionRun, by: SessionRecorder)? {
         guard let file = journal.deviceFile(.sessionRun), let stored = file.read(RunTape.self) else { return nil }
         guard let run = stored.replay() else {
             file.delete()
@@ -38,12 +38,20 @@ import Wire
         tape = stored
         alerts = SessionAlerts(notifier)
         tell(run, at: journal.clock())
-        return run
+        return (run, stored.by.flatMap(SessionRecorder.init) ?? .none)
+    }
+
+    /// Kept with the run, so a relaunch knows whether to record it here.
+    func recorded(by recorder: SessionRecorder, _ journal: JournalModel?) {
+        guard tape != nil, tape?.by != recorder.rawValue, let journal else { return }
+        tape?.by = recorder.rawValue
+        write(journal)
     }
 
     func started(_ run: SessionRun, journal: JournalModel) {
         tape = RunTape(run)
         sentCue = nil
+        activityShown = nil
         alerts = SessionAlerts(notifier)
         write(journal)
         let now = journal.clock()
@@ -115,10 +123,10 @@ import Wire
     }
 
     /// What the Watch is told as a session starts.
-    func beginning(_ run: SessionRun, _ journal: JournalModel, as id: String? = nil) -> LiveMessage {
+    func beginning(_ run: SessionRun, _ journal: JournalModel) -> LiveMessage {
         let stop = run.hrMax.flatMap { Bounds.stopBpm(run.plan, hrMax: $0, pregnant: run.pregnant, hrMeds: run.hrMeds) }
         return .begin(
-            id: id ?? run.id, title: run.plan.title, kind: run.plan.kind.rawValue, activity: journal.sessionPerson.cardio,
+            id: run.wireID, run: run.id, title: run.plan.title, kind: run.plan.kind.rawValue, activity: journal.sessionPerson.cardio,
             ceiling: stop.map { Int32($0) }, max: run.hrMax.map { Int32($0) })
     }
 
@@ -132,21 +140,32 @@ import Wire
     /// The next cue goes to the Watch whatever it was last told: another workout session may be holding it now.
     func forgetCue() { sentCue = nil }
 
-    /// True when the log was saved. A run with nothing worth saving leaves no log.
-    func ended(_ run: SessionRun, save: Bool, journal: JournalModel) async -> Bool {
+    /// True once the run's log is in the journal, now or from an earlier try.
+    func save(_ run: SessionRun, _ journal: JournalModel) async -> Bool {
+        guard let log = run.log(outcome: run.outcome, at: journal.clock(), zone: journal.timeZone) else { return false }
+        return await write(log, journal)
+    }
+
+    func write(_ log: SessionLog, _ journal: JournalModel) async -> Bool {
+        switch await journal.run(SessionEnd.self, .init(log), via: .sheet)?.outcome {
+        case .applied: true
+        case .refused(let codes): codes.contains(.already)
+        case .needsConfirm, nil: false
+        }
+    }
+
+    /// The session is over, its log saved or not wanted: its file goes, and everything that showed it.
+    func closed(_ journal: JournalModel) async {
         ticker?.cancel()
         ticker = nil
-        await alerts?.stop()
-        alerts = nil
-        let log = save ? run.log(outcome: run.outcome, at: journal.clock(), zone: journal.timeZone) : nil
-        var saved = false
-        if let log { saved = await journal.run(SessionEnd.self, .init(log), via: .sheet)?.outcome == .applied }
-        await Self.endActivities()
-        activityShown = nil
-        sentCue = nil
-        journal.deviceFile(.sessionRun)?.delete()
         tape = nil
-        return saved
+        sentCue = nil
+        activityShown = nil
+        journal.deviceFile(.sessionRun)?.delete()
+        let alerts = alerts
+        self.alerts = nil
+        await alerts?.stop()
+        await Self.endActivities()
     }
 
     // MARK: Inside
@@ -254,6 +273,7 @@ import Wire
 
     static func planned(_ run: SessionRun, at now: Date) -> [PlannedNotification] {
         guard !run.paused, !run.finished, run.breach == nil, let cue = run.cue(at: now), var at = cue.ends else { return [] }
+        at += Double(cue.hold ?? 0)
         var out: [PlannedNotification] = []
         for (i, step) in (cue.ahead ?? []).prefix(most).enumerated() {
             guard at - now.timeIntervalSince1970 <= ahead else { return out }
@@ -287,6 +307,8 @@ struct RunTape: Codable, Equatable {
     var inPounds: Bool?
     var last: [String: LastDone]?
     var ops: [TapeOp] = []
+    /// The `SessionRecorder` the session had last.
+    var by: String?
 
     init?(_ run: SessionRun) {
         guard let snap = snapshotOf(run.plan) else { return nil }

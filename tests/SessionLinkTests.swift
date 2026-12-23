@@ -23,11 +23,11 @@ private final class WristStandIn: WatchWorkoutLinking, @unchecked Sendable {
     var published: TrainToday? { lock.withLock { lists.last } }
     func told(_ kind: LiveMessage.Kind) -> [LiveMessage] { sent.filter { $0.kindRead == kind } }
     func push(_ today: TrainToday) async { lock.withLock { lists.append(today) } }
-    func send(_ message: LiveMessage) async -> Bool {
-        lock.withLock { heard.append(message) }
-        guard message.kindRead == .begin else { return true }
+    func send(_ message: LiveMessage) async { lock.withLock { heard.append(message) } }
+    func open(_ begin: LiveMessage) async -> Bool {
+        lock.withLock { heard.append(begin) }
         switch answer {
-        case .runs: running(message)
+        case .runs: running(begin)
         case .fails: say(.failed, at: Date()) { $0.why = "health" }
         case .shut: return false
         case .silent: break
@@ -36,12 +36,13 @@ private final class WristStandIn: WatchWorkoutLinking, @unchecked Sendable {
     }
     func messages() -> AsyncStream<LiveMessage> { stream.stream }
 
-    /// The workout asked for with `begin` is up.
-    func running(_ begin: LiveMessage) {
+    /// The workout asked for with `begin` is up; `run` is the name the Watch gave it, before it has the phone's.
+    func running(_ begin: LiveMessage, run: String? = nil) {
         say(.state, at: Date()) {
             $0.st = "running"
             $0.by = "phone"
             $0.id = begin.id
+            $0.run = run ?? begin.run
         }
     }
 
@@ -104,6 +105,15 @@ private final class HandClock: @unchecked Sendable {
     private let clock = HandClock()
     private let phone = PhoneStandIn()
     private var store: PreviewStore?
+    private var suite = ""
+    private var defaults = UserDefaults()
+
+    override func setUp() async throws {
+        suite = "SessionLinkTests.\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    }
+
+    override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
 
     /// A real strength session: a warm-up of several moves, then sets with dumbbells.
     private func plan() -> SessionPlan {
@@ -144,7 +154,7 @@ private final class HandClock: @unchecked Sendable {
 
     private func host(_ wrist: WristStandIn, present: Bool = true) async -> (SessionHost, JournalModel) {
         let journal = await openJournal()
-        let host = SessionHost()
+        let host = SessionHost(defaults: defaults)
         attach(host, journal, wrist, present: present)
         return (host, journal)
     }
@@ -228,7 +238,7 @@ private final class HandClock: @unchecked Sendable {
         wrist.say(.command, at: journal.clock()) { $0.c = "end" }
         try await until("the session is over and saved") { host.run == nil && journal.sessionLogs.count == before + 1 }
         XCTAssertEqual(journal.sessionLogs.last?.heart?.avgBpm, 131)
-        XCTAssertNotNil(host.endedOnWrist)
+        XCTAssertEqual(host.closed, journal.sessionLogs.last.map { .saved($0.id) })
     }
 
     func testWithNoWatchThePhoneRecords() async throws {
@@ -266,15 +276,27 @@ private final class HandClock: @unchecked Sendable {
         await host.end(save: false)
     }
 
+    func testAWatchThatSaysNothingLeavesThePhoneRecording() async throws {
+        let wrist = WristStandIn(.silent)
+        let (host, _) = await host(wrist)
+        host.watchPatience = .milliseconds(200)
+        try host.start(plan(), ref: nil, from: .phone)
+        try await until("the phone records") { self.phone.running && host.notice != nil }
+        XCTAssertEqual(phone.started, 1)
+        await host.end(save: false)
+    }
+
     func testAWatchThatComesUpLateTakesOver() async throws {
         let wrist = WristStandIn(.shut)
         let (host, _) = await host(wrist)
         try host.start(plan(), ref: nil, from: .phone)
         try await until("the phone records") { self.phone.running }
-        wrist.running(try XCTUnwrap(wrist.told(.begin).first))
+        // It has its own name for the workout until it is told whose it is.
+        wrist.running(try XCTUnwrap(wrist.told(.begin).first), run: "wrist-own")
         try await until("the Watch has it and the phone's workout is dropped") {
             host.recorder == .watch && self.phone.ended == [false]
         }
+        try await until("and is told whose it is") { wrist.told(.begin).last?.run == host.run?.id && wrist.told(.begin).count == 2 }
         try await oneSet(host)
         await host.end(save: true)
         try await settle()
@@ -308,7 +330,7 @@ private final class HandClock: @unchecked Sendable {
 
     func testAnEndHeardBeforeSignInIsLoggedAfterIt() async throws {
         let wrist = WristStandIn()
-        let host = SessionHost()
+        let host = SessionHost(defaults: defaults)
         do {
             let gone = await openJournal()
             attach(host, gone, wrist)
@@ -510,6 +532,52 @@ private final class HandClock: @unchecked Sendable {
         clock.pass(60)
         wrist.say(.stop, at: clock.now) { $0.bpm = 188 }
         try await until("the wrist's Stop screen is taken down") { !wrist.told(.clear).isEmpty }
+        await host.end(save: false)
+    }
+
+    /// The Watch keeps the end of each workout and says it again until it hears that it is logged.
+    func testAnEndIsAnsweredOnlyOnceItsLogIsSafe() async throws {
+        let wrist = WristStandIn()
+        let (host, journal) = await host(wrist)
+        let session = try XCTUnwrap(journal.scheduled(count: 7).first)
+        clock.pass(session.at.timeIntervalSince(clock.now) + 3600)
+        let end = wristEnd(session, minutes: 40, before: clock.now)
+        func say(_ uid: String) {
+            wrist.say(.ended, at: clock.now) {
+                end(&$0)
+                $0.run = "wrist-run"
+                $0.uid = uid
+            }
+        }
+        say("someone-else")
+        await store?.fill(true)
+        say(journal.uid)
+        try await settle()
+        XCTAssertTrue(wrist.told(.logged).isEmpty)
+        await store?.fill(false)
+        say(journal.uid)
+        try await until("the log is written and the Watch told") { wrist.told(.logged).map(\.run) == ["wrist-run"] }
+        try await until("under the workout's own name") { journal.sessionLogs.contains { $0.id == "wrist-run" } }
+        XCTAssertNil(host.run)
+    }
+
+    /// A second tap before the next step had reached the wrist is about a set already logged.
+    func testDoneTappedTwiceOnTheWristLogsOneSet() async throws {
+        let wrist = WristStandIn()
+        let (host, _) = await host(wrist)
+        try host.start(plan(), ref: nil, from: .phone)
+        try await until("the Watch records") { host.recorder == .watch }
+        try await toTheFirstSet(host) { host.apply(.next) }
+        let shown = "\(host.run?.step ?? 0).0"
+        for _ in 0..<2 {
+            wrist.say(.command, at: clock.now) {
+                $0.c = "done"
+                $0.s = shown
+            }
+        }
+        try await until("the set is logged") { host.run?.sets.count == 1 }
+        try await settle()
+        XCTAssertEqual(host.run?.current?.kind, .rest)
         await host.end(save: false)
     }
 }

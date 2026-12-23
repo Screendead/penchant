@@ -3,21 +3,20 @@ import HealthKit
 import WatchConnectivity
 import Wire
 
-/// The iPhone's end of the Watch's workout channel. The Watch owns the workout and mirrors its session here; this
-/// holds the mirrored session, hands the Watch's messages to the session engine and the engine's to the Watch. The
-/// frozen phone's behaviour and wire (`LiveWorkoutChannel.swift` on master), so a frozen Watch still meets it.
+/// The iPhone's end of the Watch's workout channel. The Watch owns the workout and mirrors its session here; this opens
+/// the Watch app, holds the mirrored session and carries words between the Watch and `SessionHost`, which decides what
+/// each one means. It keeps nothing of a session itself.
 ///
-/// Out of `send`: `begin` asks HealthKit to open the Watch app and answers whether it opened within 25 s; `cue`,
-/// `end` and `clear` go to the Watch; a `command` of pause or resume acts on the mirrored session, which the frozen
-/// Watch obeys. Into `messages()`: the Watch's `v`, `c`, `stop`, `e` and `m` as sent, this link's own `s` whenever its
-/// state changes, and `f` with `why` one of `LiveEvent.Problem`'s words when a start fails. One listener.
+/// Out: `begin`, `cue`, `end`, `clear`, `logged`, and a `command` of pause or resume. Into `messages()`: the Watch's
+/// words as sent, and its workout's state where the mirrored session tells it first. One listener.
 final class PhoneWorkoutLink: WatchWorkoutLinking, @unchecked Sendable {
     init() {
         Task { @MainActor in LiveMirror.shared.listen() }
     }
 
     func push(_ today: TrainToday) async { await LiveMirror.shared.publish(today) }
-    func send(_ message: LiveMessage) async -> Bool { await LiveMirror.shared.send(message) }
+    func open(_ begin: LiveMessage) async -> Bool { await LiveMirror.shared.open(begin) }
+    func send(_ message: LiveMessage) async { await LiveMirror.shared.send(message) }
     func messages() -> AsyncStream<LiveMessage> { LiveMirror.events }
 }
 
@@ -30,29 +29,15 @@ final class PhoneWorkoutLink: WatchWorkoutLinking, @unchecked Sendable {
     /// Posted when today's sessions change, so `PhoneWatchLink` sends the context again.
     nonisolated static let trainChanged = Notification.Name("penchant.watch.train")
 
-    /// How long a start waits for the Watch app to open; `startWatchApp`'s answer never comes with the Watch off.
+    /// `startWatchApp`'s answer never comes with the Watch off.
     private static let answerWait: Duration = .seconds(25)
-    /// How long a start the Watch app opened for waits for its session to be mirrored back.
-    private static let startWait: Duration = .seconds(30)
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
-    private var state = "idle"
-    private var id: String?
-    private var t0: Double?
-    private var by: String?
-    private var told: LiveMessage?
-    /// What the engine last asked the Watch to show, sent again to each new mirrored session: the link drops and
-    /// returns with a new session object.
-    private var begin: Data?
-    private var cue: Data?
-    private var ending: Data?
-    private var deadline: Task<Void, Never>?
-    private var pending: CheckedContinuation<Bool, Never>?
-    /// When the last workout heard to have ended did, by the Watch's clock: its end arrives by both roads.
-    private var endedAt: Double?
-    /// The session a start that gave up waiting asked for: the Watch may still run it, and say so later.
-    private var askedFor: String?
+    /// The Watch's last word over this mirrored session: whose workout it is.
+    private var last: LiveMessage?
+    /// When each tap on the wrist lately heard was made: it comes by both roads.
+    private var taps: [Double] = []
 
     func listen() {
         store.workoutSessionMirroringStartHandler = { session in
@@ -77,306 +62,145 @@ final class PhoneWorkoutLink: WatchWorkoutLinking, @unchecked Sendable {
         UserDefaults(suiteName: AppGroup.id)?.data(forKey: TrainToday.groupKey).flatMap(TrainToday.init(data:))
     }
 
-    func send(_ message: LiveMessage) async -> Bool {
-        switch message.kindRead {
-        case .begin:
-            guard let id = message.id else { return false }
-            return await start(id: id, begin: message)
-        case .cue:
-            let data = message.data
-            cue = data
-            mirror(data)
-            // And by the second road, for when the mirror is down: the Watch keeps the newer of the two.
-            let watch = WCSession.default
-            let reached = WCSession.isSupported() && watch.activationState == .activated && watch.isReachable
-            if reached { watch.sendMessage([LiveMessage.cueKey: data], replyHandler: nil, errorHandler: nil) }
-            return session != nil || reached
-        case .end:
-            end(message)
-            return true
-        case .clear, .hello:
-            mirror(message.data)
-            return session != nil
-        case .command:
-            guard let session else { return false }
-            switch message.command {
-            case .pause: session.pause()
-            case .resume: session.resume()
-            default: return false
-            }
-            return true
-        default:
-            return false
-        }
-    }
+    // MARK: To the Watch
 
-    // MARK: Starting
-
-    private func start(id: String, begin message: LiveMessage) async -> Bool {
-        if self.id == id, session != nil, ["starting", "running", "paused"].contains(state) { return true }
-        answer(false)
-        begin = message.data
-        cue = nil
-        ending = nil
-        self.id = id
-        t0 = nil
-        by = "phone"
-        state = "starting"
-        tell()
-        let planned = Self.published?.sessions.first { $0.id == id }
-        let activity = TrainActivity(
-            kind: message.kind ?? planned?.kind ?? "easy", activity: message.activity ?? planned?.activity)
+    /// The Health question was put before this (`SessionHost.askHealth`), so no sheet uses up the wait.
+    func open(_ begin: LiveMessage) async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable(),
+            store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+        else { return false }
+        let planned = Self.published?.sessions.first { $0.id == begin.id }
+        let configuration = HKWorkoutConfiguration(
+            TrainActivity(kind: begin.kind ?? planned?.kind ?? "easy", activity: begin.activity ?? planned?.activity))
         return await withCheckedContinuation { continuation in
-            pending = continuation
-            arm(Self.answerWait, for: id) { $0.answer(false, why: "noAnswer") }
-            Task { await launch(activity, id: id) }
-        }
-    }
-
-    private func launch(_ activity: TrainActivity, id: String) async {
-        let allowed = await authorised()
-        guard self.id == id, state == "starting", pending != nil else { return }
-        guard allowed else { return answer(false, why: "phoneHealth") }
-        let configuration = HKWorkoutConfiguration(activity)
-        let launched = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            store.startWatchApp(with: configuration) { ok, _ in c.resume(returning: ok) }
-        }
-        guard self.id == id, state == "starting", pending != nil else { return }
-        guard launched else { return answer(false, why: "notLaunched") }
-        answer(true)
-        // The start handler is known not to fire on some pairs.
-        arm(Self.startWait, for: id) { $0.gaveUp("noAnswer") }
-    }
-
-    /// The sheet shows only while a type of this set was never put to the person; the Watch asks the same.
-    private func authorised() async -> Bool {
-        guard HKHealthStore.isHealthDataAvailable() else { return false }
-        let workouts = HKObjectType.workoutType()
-        let read: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
-        let status = await withCheckedContinuation { (c: CheckedContinuation<HKAuthorizationRequestStatus, Never>) in
-            store.getRequestStatusForAuthorization(toShare: [workouts], read: read) { status, _ in
-                c.resume(returning: status)
+            let answer = FirstAnswer(continuation)
+            store.startWatchApp(with: configuration) { ok, _ in answer.give(ok) }
+            Task {
+                try? await Task.sleep(for: Self.answerWait)
+                answer.give(false)
             }
         }
-        if status == .shouldRequest {
-            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-                store.requestAuthorization(toShare: [workouts], read: read) { _, _ in c.resume() }
+    }
+
+    func send(_ message: LiveMessage) {
+        switch message.kindRead {
+        case .cue:
+            mirror(message.data)
+            // And by the second road, for when the mirror is down: the Watch keeps the newer of the two.
+            relay([LiveMessage.cueKey: message.data])
+        case .command:
+            guard let session else { return relay([LiveMessage.wordKey: message.data]) }
+            message.command == .pause ? session.pause() : session.resume()
+        case .end:
+            guard let session, isAbout(message) else {
+                relay([LiveMessage.wordKey: message.data])
+                return queue(message)
             }
-        }
-        return store.authorizationStatus(for: workouts) == .sharingAuthorized
-    }
-
-    /// Settles the start the engine waits on, once; a reason also gives up the start.
-    private func answer(_ opened: Bool, why: String? = nil) {
-        let waiting = pending
-        pending = nil
-        waiting?.resume(returning: opened)
-        if let why { gaveUp(why) }
-    }
-
-    private func arm(_ wait: Duration, for id: String, _ then: @escaping @MainActor (LiveMirror) -> Void) {
-        deadline?.cancel()
-        deadline = Task { [weak self] in
-            try? await Task.sleep(for: wait)
-            guard !Task.isCancelled, let self, self.id == id, self.state == "starting", self.session == nil else {
-                return
-            }
-            then(self)
-        }
-    }
-
-    /// Only a start the Watch never answered may still run there, and say so later.
-    private func gaveUp(_ why: String) {
-        deadline?.cancel()
-        deadline = nil
-        begin = nil
-        cue = nil
-        askedFor = why == "noAnswer" ? id : nil
-        id = nil
-        by = nil
-        state = "idle"
-        var failed = LiveMessage(.failed)
-        failed.why = why
-        failed.at = Date().timeIntervalSince1970
-        Self.sink.yield(failed)
-        tell()
-    }
-
-    private func end(_ message: LiveMessage) {
-        begin = nil
-        cue = nil
-        deadline?.cancel()
-        answer(false)
-        if let session {
             mirror(message.data)
             // The Watch saves and ends once its session has stopped; this stops it even if the message is lost.
             session.stopActivity(with: Date())
-        } else if state == "starting" {
-            id = nil
-            by = nil
-            state = "idle"
-            tell()
-        }
-        // With the link down the Watch is told when it returns.
-        if ["running", "paused"].contains(state) { ending = message.data }
-    }
-
-    // MARK: From the Watch
-
-    /// The Watch's word that a start asked from here could not begin there.
-    func failed(_ data: Data) {
-        guard let message = LiveMessage(data: data), message.kindRead == .failed,
-            // The Watch's id is a guess from today's list, so it is not compared.
-            state == "starting", by == "phone", session == nil,
-            let at = message.at, abs(Date().timeIntervalSince1970 - at) < 120
-        else { return }
-        answer(false, why: message.why == "health" ? "watchHealth" : "watchFailed")
-    }
-
-    /// The Watch's end by WatchConnectivity: it arrives even when the mirror was down at the end.
-    func ended(_ data: Data) {
-        guard let message = LiveMessage(data: data), message.kindRead == .ended,
-            // Late word of an earlier workout says nothing about this one.
-            let at = message.at, at > endedAt ?? 0, ["idle", "ended"].contains(state) || message.id == id
-        else { return }
-        took(message)
-    }
-
-    /// A mark, or the Watch's state with no mirror, by WatchConnectivity.
-    func marked(_ data: Data) {
-        guard var message = LiveMessage(data: data), message.id == nil || id == nil || message.id == id else { return }
-        switch message.kindRead {
-        case .mark:
-            took(message)
-        case .state:
-            // The Watch runs the workout with no mirror here: the engine still hears it and keeps sending cues.
-            deadline?.cancel()
-            answer(true)
-            if message.id == nil, id == nil, let asked = askedFor { message.id = asked }
-            took(message)
+        case .logged:
+            queue(message)
         default:
-            break
+            session == nil ? relay([LiveMessage.wordKey: message.data]) : mirror(message.data)
         }
     }
 
-    /// A mirrored session from the Watch: the first of a workout, or the next after the link dropped.
-    private func took(_ mirrored: HKWorkoutSession) {
-        session = mirrored
-        mirrored.delegate = self
-        deadline?.cancel()
-        deadline = nil
-        answer(true)
-        if let word = Self.word(mirrored.state) {
-            state = word
-        } else if [.notStarted, .prepared].contains(mirrored.state), state == "idle" || state == "ended" {
-            // A workout the wrist started: whose it is comes in its first message.
-            if begin == nil {
-                id = nil
-                t0 = nil
-                by = nil
-            }
-            state = "starting"
-        }
-        mirror(LiveMessage(.hello).data)
-        if let begin { mirror(begin) }
-        if let cue { mirror(cue) }
-        if let ending {
-            mirror(ending)
-            mirrored.stopActivity(with: Date())
-        }
-        tell()
-    }
-
-    private func took(_ message: LiveMessage) {
-        if message.by == "watch", begin != nil, message.id != id {
-            // The wrist started another session than the one asked for here.
-            begin = nil
-            cue = nil
-        }
-        if let id = message.id, id != self.id {
-            self.id = id
-            t0 = nil
-        }
-        if let t0 = message.t0 { self.t0 = t0 }
-        if let by = message.by { self.by = by }
-        if let word = message.st, ["starting", "running", "paused", "ended"].contains(word) { state = word }
-        switch message.kindRead {
-        case .mark:
-            guard let at = message.at, Date().timeIntervalSince1970 - at < 20 else { return }
-            Self.sink.yield(message)
-        case .vitals, .command, .stop:
-            tell()
-            Self.sink.yield(message)
-        case .ended:
-            state = "ended"
-            begin = nil
-            cue = nil
-            ending = nil
-            deadline?.cancel()
-            guard message.at == nil || message.at != endedAt else { return tell() }
-            endedAt = message.at
-            Self.sink.yield(message)
-            tell()
-        default:
-            tell()
-        }
-    }
-
-    /// The link's own state, sent when anything in it changed.
-    private func tell() {
-        var now = LiveMessage(.state)
-        now.st = state
-        now.id = id
-        now.t0 = t0
-        now.by = by
-        guard now != told else { return }
-        told = now
-        Self.sink.yield(now)
+    /// The mirrored session is the workout `message` names. One that has said nothing yet may be any.
+    private func isAbout(_ message: LiveMessage) -> Bool {
+        guard let last else { return false }
+        return last.run == nil ? last.id == message.id : last.run == message.run
     }
 
     private func mirror(_ data: Data) {
         session?.sendToRemoteWorkoutSession(data: data) { _, _ in }
     }
 
-    /// A stopped session is not yet an ended workout: the Watch saves it first and says how.
-    private static func word(_ state: HKWorkoutSessionState) -> String? {
-        switch state {
-        case .running: "running"
-        case .paused: "paused"
-        default: nil
+    private func relay(_ words: [String: Any]) {
+        guard let watch, watch.isReachable else { return }
+        watch.sendMessage(words, replyHandler: nil, errorHandler: nil)
+    }
+
+    /// Arrives whenever the Watch is next in reach, whatever becomes of this app.
+    private func queue(_ message: LiveMessage) { watch?.transferUserInfo([LiveMessage.wordKey: message.data]) }
+
+    private var watch: WCSession? {
+        guard WCSession.isSupported() else { return nil }
+        let watch = WCSession.default
+        return watch.activationState == .activated && watch.isWatchAppInstalled ? watch : nil
+    }
+
+    // MARK: From the Watch
+
+    /// A word by WatchConnectivity, the road that is there when the mirror is not.
+    func heard(_ data: Data) {
+        if let message = LiveMessage(data: data) { took(message) }
+    }
+
+    /// A mirrored session from the Watch: the first of a workout, or the next after the link dropped.
+    private func took(_ mirrored: HKWorkoutSession) {
+        session = mirrored
+        last = nil
+        mirrored.delegate = self
+        // The Watch answers with whose workout it is and how it stands.
+        mirror(LiveMessage(.hello).data)
+    }
+
+    private func took(_ message: LiveMessage) {
+        switch message.kindRead {
+        case .mark:
+            guard let at = message.at, Date().timeIntervalSince1970 - at < 20 else { return }
+        case .command, .stop:
+            if let at = message.at {
+                guard !taps.contains(at) else { return }
+                taps = (taps + [at]).suffix(16)
+            }
+        default: break
         }
+        Self.sink.yield(message)
+    }
+
+    /// The mirrored session's own state, for when it comes before the Watch's word or that word is lost.
+    private func tell(_ state: String) {
+        guard let last, last.kindRead != .ended else { return }
+        var now = LiveMessage(.state)
+        now.st = state
+        now.id = last.id
+        now.run = last.run
+        now.uid = last.uid
+        now.t0 = last.t0
+        now.by = last.by
+        Self.sink.yield(now)
     }
 
     private func isCurrent(_ ref: ObjectIdentifier) -> Bool { session.map(ObjectIdentifier.init) == ref }
 
-    fileprivate func changed(_ ref: ObjectIdentifier, to toState: HKWorkoutSessionState) {
+    fileprivate func changed(_ ref: ObjectIdentifier, to state: HKWorkoutSessionState) {
         guard isCurrent(ref) else { return }
-        if let word = Self.word(toState) {
-            state = word
-            tell()
-        } else if toState == .ended {
-            ending = nil
-            // The Watch's own message says how it ended and normally comes first; this is for when it does not.
-            let id = self.id
+        switch state {
+        case .running: tell("running")
+        case .paused: tell("paused")
+        case .ended:
+            // The Watch's own word says how it ended and normally comes first. `last` outlives the session, which goes now.
             Task {
                 try? await Task.sleep(for: .seconds(3))
-                guard self.id == id, ["starting", "running", "paused"].contains(self.state) else { return }
-                self.state = "ended"
-                self.tell()
+                if session == nil || isCurrent(ref) { tell("ended") }
             }
+        // A stopped session is not yet an ended workout: the Watch saves it first and says how.
+        default: break
         }
     }
 
     fileprivate func received(_ messages: [LiveMessage], from ref: ObjectIdentifier) {
-        guard isCurrent(ref) else { return }
-        for message in messages { took(message) }
+        for message in messages {
+            if isCurrent(ref), message.by != nil { last = message }
+            took(message)
+        }
     }
 
     /// The Watch ended the workout, or the link dropped: after a drop the start handler brings a new session.
     fileprivate func disconnected(_ ref: ObjectIdentifier) {
-        guard isCurrent(ref) else { return }
-        session = nil
-        tell()
+        if isCurrent(ref) { session = nil }
     }
 }
 
@@ -409,3 +233,19 @@ extension LiveMirror: HKWorkoutSessionDelegate {
 
 /// Carries a mirrored session onto the main actor, where alone it is used.
 private struct MirroredBox: @unchecked Sendable { let session: HKWorkoutSession }
+
+/// Two may answer a start, the system and the clock: the first counts.
+private final class FirstAnswer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Bool, Never>?
+
+    init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
+
+    func give(_ opened: Bool) {
+        let waiting = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        waiting?.resume(returning: opened)
+    }
+}
