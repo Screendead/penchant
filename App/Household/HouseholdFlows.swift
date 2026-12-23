@@ -19,6 +19,10 @@ struct HouseholdStartFlow: View {
     init(shown: ShownInvite? = nil) { _shown = State(initialValue: shown) }
 
     var body: some View {
+        FlowSteps(shown, id: shown == nil ? 0 : joined == nil ? 1 : 2, content: page)
+    }
+
+    @ViewBuilder private func page(_ shown: ShownInvite?) -> some View {
         if let shown {
             if let partner = joined {
                 FlowPage("\(journal.memberName(partner)) joined", centered: true, primary: FlowAction("Done") { navigator.endFlow() })
@@ -120,7 +124,9 @@ struct HouseholdJoinFlow: View {
 
     init(typing: Bool = !HouseholdScanner.available) { _typing = State(initialValue: typing) }
 
-    var body: some View {
+    var body: some View { FlowSteps(typing, content: page) }
+
+    @ViewBuilder private func page(_ typing: Bool) -> some View {
         if typing {
             FlowPage(
                 "Type the code", leave: FlowAction("Close") { navigator.endFlow() },
@@ -134,7 +140,7 @@ struct HouseholdJoinFlow: View {
         } else {
             FlowPage(
                 "Scan their code", leave: FlowAction("Close") { navigator.endFlow() },
-                secondary: FlowAction("Type it instead") { typing = true }
+                secondary: FlowAction("Type it instead") { self.typing = true }
             ) {
                 HouseholdScanner { payload in
                     if !busy, let invite = HouseholdInvite.parse(payload) { join(invite) }

@@ -184,7 +184,7 @@ public enum NeonParts {
                     LinearGradient(
                         stops: [.init(color: .white.opacity(0.055), location: 0), .init(color: .clear, location: 0.35)],
                         startPoint: .top, endPoint: .bottom))
-                NeonTube(shape, ink: .dusk, width: 1.5, power: card == .needCard ? 1 : 0.7, spread: 0.8, glow: glow)
+                NeonTube(shape, ink: .dusk, width: 1.5, power: card == .needCard ? 1 : 0.85, spread: 1.4, glow: glow)
             })
     }
 
@@ -297,8 +297,8 @@ struct NeonLogRings: View {
     var body: some View {
         ZStack {
             Circle().inset(by: Self.inner / 2).stroke(ground, lineWidth: Self.inner)
-            NeonTube(Circle().inset(by: Self.inner), ink: .pink, width: 2.2, power: power, spread: 0.5, glow: glow)
-            NeonTube(Circle().inset(by: Self.outer), ink: .cyan, width: 1.2, power: power * 0.8, spread: 0.5, glow: glow)
+            NeonTube(Circle().inset(by: Self.inner), ink: .pink, width: 2.2, power: power, spread: 0.9, glow: glow)
+            NeonTube(Circle().inset(by: Self.outer), ink: .cyan, width: 1.4, power: power, spread: 1.1, glow: glow)
         }
     }
 }

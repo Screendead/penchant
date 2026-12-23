@@ -19,8 +19,16 @@
 
             var body: some View {
                 Group {
-                    if ProcessInfo.processInfo.environment["PENCHANT_LATENCY_SCREEN"] == "controls" {
+                    let screen = ProcessInfo.processInfo.environment["PENCHANT_LATENCY_SCREEN"]
+                    if screen == "controls" {
                         ControlBench().themed(Theme.named(theme))
+                    } else if screen == "lens" {
+                        if let app, let journal = app.journal {
+                            LensWorking(word: "Counting") {}.padding(Space.gutter).frame(maxHeight: .infinity)
+                                .environment(journal).themed(Theme.named(theme))
+                        } else {
+                            Color.clear
+                        }
                     } else if let app {
                         RootView().environment(app).environment(app.navigator).themed()
                     } else {
