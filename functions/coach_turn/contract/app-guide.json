@@ -488,6 +488,17 @@
     },
     {
       "asks" : [
+        "protein over time",
+        "protein trend",
+        "my protein this month",
+        "food trends"
+      ],
+      "body" : "Food, then a figure of the day. 7, 30 or 90 days under the chart.",
+      "route" : "food.trends",
+      "title" : "A nutrient over time"
+    },
+    {
+      "asks" : [
         "medals",
         "my medals",
         "streak",

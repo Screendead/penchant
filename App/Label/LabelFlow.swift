@@ -252,7 +252,7 @@ struct LabelFlow: View {
                         if asking {
                             LensWorking(word: "Reading")
                         } else {
-                            Text(trouble ?? "Asking sends this photo to Claude.").type(TypeScale.body, trouble == nil ? .muted : .text)
+                            Text(trouble ?? CoachPhoto.words).type(TypeScale.body, trouble == nil ? .muted : .text)
                         }
                     }
                 }

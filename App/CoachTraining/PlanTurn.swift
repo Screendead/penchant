@@ -22,10 +22,12 @@ import Store
                 asked.insert(week.text)
                 Task {
                     guard let blocks = await write(context: conversation.context, coach: coach) else {
-                        // Asked again the next time something changes: no connection, or the day's allowance was spent.
+                        // Nothing was sent (no connection, the day's allowance spent), so it is asked again when
+                        // something changes. A turn that was sent and failed waits for the next launch.
                         asked.remove(week.text)
                         return
                     }
+                    guard !blocks.isEmpty else { return }
                     conversation.append(.coach, blocks, answeredBy: .claude(.talk))
                     conversation.unseenReply = true
                 }
@@ -41,7 +43,7 @@ import Store
         return state.weeks.contains { $0.weekStart == monday.text } ? nil : monday
     }
 
-    /// What the conversation shows of the weeks it wrote, or nil when none were.
+    /// What the conversation shows of the weeks it wrote; empty when the turn wrote none, nil when nothing was sent.
     static func write(context: PhoneTierContext, coach: CoachCenter) async -> [CoachBlock]? {
         let journal = context.journal
         guard await coach.gate(needs: [.training]) == .open, let consent = coach.consent.record else { return nil }
@@ -55,12 +57,12 @@ import Store
         for await update in coach.client.run(input, consent: consent, tools: tools) {
             if case .finished(let done) = update { outcome = done }
         }
-        guard let outcome else { return nil }
+        guard let outcome, outcome.reason != .offline else { return nil }
         coach.recordRead(outcome.read, at: journal.clock())
-        guard outcome.reason == .ok, let reply = outcome.reply else { return nil }
+        guard outcome.reason == .ok, let reply = outcome.reply else { return [] }
         // Only weeks: anything else a plan turn proposes waits for a turn the person started.
         let weeks = reply.actions.filter { $0.tool == "plan.setWeek" }
-        guard !weeks.isEmpty else { return nil }
+        guard !weeks.isEmpty else { return [] }
         return await TalkReply.blocks(Reply(text: reply.text, actions: weeks), heard: "", messageID: "", context: context)
     }
 }

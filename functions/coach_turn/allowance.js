@@ -4,7 +4,7 @@
 // allowances/{uid} = {day, used, turns}. Only this module writes it.
 
 const DAILY_POINTS = 200;
-const WEIGHTS = { notes: 1, names: 1, talk: 2, ask: 2, log: 2, tags: 2, week: 4, look: 10, letter: 20 };
+const WEIGHTS = { notes: 1, names: 1, label: 2, talk: 2, ask: 2, log: 2, tags: 2, week: 4, look: 10, letter: 20 };
 // A turn charged today is never charged again; bounded by DAILY_POINTS / the smallest weight.
 const MAX_TURNS = DAILY_POINTS;
 const DAY_MS = 24 * 60 * 60 * 1000;

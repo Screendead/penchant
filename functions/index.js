@@ -563,8 +563,8 @@ exports.readEntries = onCall({ ...CALLABLE, timeoutSeconds: 50 }, async (request
 // The Swift app's coach: one streaming turn, routed then answered, gated by
 // consent and the daily allowance (coach_turn/). The frozen app never calls it.
 // Logs only codes, counts and booleans (coach_turn/log.js).
-const COACH_TURN_SDK_TIMEOUT_MS = 100000;
-exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: '512MiB' }, async (request, response) => {
+const COACH_TURN_SDK_TIMEOUT_MS = 240000;
+exports.coachTurn = onCall({ ...CALLABLE, timeoutSeconds: 270, memory: '512MiB' }, async (request, response) => {
   const client = anthropicClient(COACH_TURN_SDK_TIMEOUT_MS);
   return coachTurn.coachTurn(request, response, {
     db: getFirestore(),

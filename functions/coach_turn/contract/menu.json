@@ -1,0 +1,429 @@
+[
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "walk",
+    "name" : "Walk",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "brisk-walk",
+    "name" : "Brisk walk",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "run",
+    "name" : "Run",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "cycle",
+    "name" : "Ride",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "row-erg",
+    "name" : "Row",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "elliptical",
+    "name" : "Cross-trainer",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "cardio",
+    "group" : "cardio",
+    "id" : "stairs",
+    "name" : "Stairs",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "cardio",
+    "id" : "mobility",
+    "name" : "Breathe and stretch",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "cardio",
+    "id" : "warm-up",
+    "name" : "Warm-up",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "goblet-squat-db",
+    "id" : "goblet-squat-db",
+    "load" : "db",
+    "name" : "Goblet squat",
+    "needs" : [
+      "dumbbells"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "goblet-squat-db",
+    "id" : "goblet-squat-kb",
+    "load" : "kb",
+    "name" : "Goblet squat",
+    "needs" : [
+      "kettlebell"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "goblet-squat-db",
+    "id" : "tempo-squat",
+    "name" : "Tempo squat",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "split-squat-db",
+    "id" : "split-squat-db",
+    "load" : "db2",
+    "name" : "Split squat",
+    "needs" : [
+      "dumbbells"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "split-squat-db",
+    "id" : "split-squat",
+    "name" : "Split squat",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "leg-curl",
+    "id" : "leg-curl",
+    "name" : "Leg curl",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "push-up",
+    "id" : "push-up",
+    "name" : "Push-up",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "pull-up",
+    "id" : "pull-up",
+    "name" : "Pull-up",
+    "needs" : [
+      "pullUpBar"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "pull-up",
+    "id" : "one-arm-row",
+    "load" : "db",
+    "name" : "One-arm row",
+    "needs" : [
+      "dumbbells"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "pull-up",
+    "id" : "towel-row",
+    "name" : "Towel row",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "calf-raise-db",
+    "id" : "calf-raise-db",
+    "load" : "db",
+    "name" : "Calf raise",
+    "needs" : [
+      "dumbbells"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "calf-raise-db",
+    "id" : "calf-raise",
+    "name" : "Calf raise",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "hollow-hold",
+    "id" : "hollow-hold",
+    "name" : "Hollow hold",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "romanian-deadlift-db",
+    "id" : "romanian-deadlift-db",
+    "load" : "db2",
+    "name" : "Romanian deadlift",
+    "needs" : [
+      "dumbbells"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "romanian-deadlift-db",
+    "id" : "romanian-deadlift-kb",
+    "load" : "kb",
+    "name" : "Romanian deadlift",
+    "needs" : [
+      "kettlebell"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "romanian-deadlift-db",
+    "id" : "one-leg-deadlift",
+    "name" : "One-leg deadlift",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "reverse-lunge-db",
+    "id" : "reverse-lunge-db",
+    "load" : "db2",
+    "name" : "Reverse lunge",
+    "needs" : [
+      "dumbbells"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "reverse-lunge-db",
+    "id" : "reverse-lunge",
+    "name" : "Reverse lunge",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "one-arm-row",
+    "id" : "band-row",
+    "name" : "Band row",
+    "needs" : [
+      "band"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "overhead-press-db",
+    "id" : "overhead-press-db",
+    "load" : "db2",
+    "name" : "Overhead press",
+    "needs" : [
+      "dumbbells"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "overhead-press-db",
+    "id" : "band-press",
+    "name" : "Band press",
+    "needs" : [
+      "band"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "overhead-press-db",
+    "id" : "pike-push-up",
+    "name" : "Pike push-up",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "hip-thrust-db",
+    "id" : "hip-thrust-db",
+    "load" : "db",
+    "name" : "Hip thrust",
+    "needs" : [
+      "dumbbells"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "hip-thrust-db",
+    "id" : "hip-thrust",
+    "name" : "Hip thrust",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "side-plank",
+    "id" : "side-plank",
+    "name" : "Side plank",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "kettlebell-swing",
+    "id" : "kettlebell-swing",
+    "load" : "kb",
+    "name" : "Kettlebell swing",
+    "needs" : [
+      "kettlebell"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "kettlebell-swing",
+    "id" : "dumbbell-swing",
+    "load" : "db",
+    "name" : "Dumbbell swing",
+    "needs" : [
+      "dumbbells"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "step-up-bench-db",
+    "id" : "step-up-bench-db",
+    "load" : "db2",
+    "name" : "Step-up",
+    "needs" : [
+      "bench",
+      "dumbbells"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "step-up-bench-db",
+    "id" : "step-up-bench",
+    "name" : "Step-up",
+    "needs" : [
+      "bench"
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "step-up-bench-db",
+    "id" : "step-up",
+    "name" : "Step-up",
+    "needs" : [
+
+    ],
+    "perSide" : true
+  },
+  {
+    "class" : "strength",
+    "group" : "chin-up",
+    "id" : "chin-up",
+    "name" : "Chin-up",
+    "needs" : [
+      "pullUpBar"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "floor-press-db",
+    "id" : "floor-press-db",
+    "load" : "db2",
+    "name" : "Floor press",
+    "needs" : [
+      "dumbbells"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "heels-up-squat-db",
+    "id" : "heels-up-squat-db",
+    "load" : "db",
+    "name" : "Heels-up squat",
+    "needs" : [
+      "dumbbells"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "heels-up-squat-db",
+    "id" : "heels-up-squat-kb",
+    "load" : "kb",
+    "name" : "Heels-up squat",
+    "needs" : [
+      "kettlebell"
+    ]
+  },
+  {
+    "class" : "strength",
+    "group" : "heels-up-squat-db",
+    "id" : "heels-up-squat",
+    "name" : "Heels-up squat",
+    "needs" : [
+
+    ]
+  }
+]

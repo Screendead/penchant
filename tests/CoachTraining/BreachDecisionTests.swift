@@ -1,4 +1,6 @@
+import Actions
 import CoachPhone
+import Engine
 import Store
 import XCTest
 
@@ -47,5 +49,46 @@ final class BreachDecisionTests: XCTestCase {
         XCTAssertEqual(read?.changes, [here])
         XCTAssertNil(BreachDecision.read(Reply(text: "", actions: [decide, decide]), ask: ask))
         XCTAssertNil(BreachDecision.read(Reply(text: "", actions: []), ask: ask))
+    }
+
+    /// A set far over its range in a running session: held, asked about, and what the coach changes is what comes next.
+    @MainActor func testTheCoachChangesTheRunningSession() async throws {
+        let journal = await PreviewJournal.model(.switchBuild)
+        await journal.run(TrainingSetProfile.self, .init(equipment: [.dumbbells]), confirmed: true)
+        await journal.run(TrainingSetLoads.self, .init(dumbbells: [16, 20, 24], pairs: true), confirmed: true)
+        await journal.run(
+            SessionAdd.self, .init(day: journal.today.text, activity: "goblet-squat-db"), confirmed: true)
+        for _ in 0..<40 where journal.scheduled().first?.plan.kind != .strength { try await Task.sleep(for: .milliseconds(50)) }
+        let planned = try XCTUnwrap(journal.scheduled().first { $0.plan.kind == .strength })
+        let ref = try XCTUnwrap(planned.ref)
+
+        let transport = ScriptedCoachTransport(scripts: [
+            .talk: { _ in
+                [.done(TurnDone(reply: Reply(text: "Too light.", actions: [
+                    ProposedAction(tool: "session.decide", input: .object(["verdict": .string("push"), "why": .string("Too light. 24 kg next.")])),
+                    ProposedAction(tool: "session.adjustDose", input: .object(["session": .string(ref), "step": .number(1), "kg": .number(24)])),
+                ]), ability: .talk))]
+            }
+        ])
+        let coach = CoachCenter(journal: journal, transport: transport, consent: DeviceConsentStore(uid: "t", defaults: nil))
+        coach.consent.enable()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        coach.session = SessionCoach(context: context, coach: coach)
+        let host = SessionHost()
+        host.coach = coach.session
+        host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
+        try host.start(planned.plan, ref: SessionRef.parse(.string(ref)), from: .phone)
+        for _ in 0..<40 where host.run?.coachReachable != true { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<6 where host.run?.phase != .waiting { host.apply(.next) }
+        for _ in 0..<3 where host.run?.breach == nil { host.apply(.setDone(SetLog(step: 1, reps: 40, kg: 16))) }
+        XCTAssertNotNil(host.run?.breach?.askUntil)
+        for _ in 0..<60 where host.coachSays == nil { try await Task.sleep(for: .milliseconds(50)) }
+
+        XCTAssertEqual(host.coachSays, "Too light. 24 kg next.")
+        XCTAssertNil(host.run?.breach)
+        XCTAssertEqual(host.run?.plan.groups.first?.blocks.first?.kg, 24)
+        XCTAssertEqual(host.run?.sets.count, 1)
+        XCTAssertEqual(transport.requests.first?.trigger, .breach)
+        await host.end(save: false)
     }
 }
