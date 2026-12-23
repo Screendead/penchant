@@ -191,18 +191,24 @@ private func applied<A: Action>(_ r: ActionRunner, _ a: A.Type, _ i: A.Input) as
         body: JSONObject(["v": .int(1), "at": .int(1), "total": .double(5), "currency": .string("EUR"), "shop": .string("Market"), "via": .string("typed")]),
         createdAtMs: 1)
     let (_, r, shelves) = await setUp(docs: [old])
-    let at = Int64(World.now.timeIntervalSince1970 * 1000)
+    let at = World.now
     try await applied(r, SpendLog.self, .init(total: 42.184, at: at, from: "receipt"))
     let made = try #require(try await shelves.read(.foodSpend).first { $0.id != "s1" })
     let shop = try #require(FoodSpend.read(.object(made.body)))
     #expect(shop.total == 42.18 && shop.currency == "GBP" && shop.via == .receipt)
 
-    try await applied(r, SpendLog.self, .init(id: "s1", total: 6, at: at, from: "typed"))
+    let six = try await r.run(SpendLog.self, .init(id: "s1", total: 6), ctx: World.ctx(via: .coach))
     let changed = try #require(try await shelves.doc(.foodSpend, id: "s1"))
     #expect(changed.body["shop"] == .string("Market") && changed.body["currency"] == .string("EUR") && changed.body["total"] == .double(6))
+    #expect(changed.body["at"] == .int(1))
+    #expect(try await r.undo(try #require(six.undo), ctx: World.ctx()).outcome == .applied)
+    #expect(try await shelves.doc(.foodSpend, id: "s1")?.body == old.body)
 
-    try await applied(r, SpendDelete.self, .init(id: "s1"))
+    #expect(try await r.run(SpendDelete.self, .init(id: "s1"), ctx: World.ctx()).outcome == .needsConfirm)
+    let gone = try await r.run(SpendDelete.self, .init(id: "s1"), ctx: World.ctx(), confirmed: true)
     #expect(try await shelves.doc(.foodSpend, id: "s1") == nil)
-    let future = try await r.run(SpendLog.self, .init(total: 1, at: at + 3_600_000, from: "typed"), ctx: World.ctx())
+    #expect(try await r.undo(try #require(gone.undo), ctx: World.ctx()).outcome == .applied)
+    #expect(try await shelves.doc(.foodSpend, id: "s1")?.body == old.body)
+    let future = try await r.run(SpendLog.self, .init(total: 1, at: at.addingTimeInterval(3600)), ctx: World.ctx())
     #expect(future.outcome == .refused([.future]))
 }

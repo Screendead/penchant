@@ -646,7 +646,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         for message in new { watchExpiry(message.blocks) }
     }
 
-    /// A turn held mid-flight, for renders of the working row.
+    /// The working row for a turn run outside `askClaude` (`PlanTurn.retry`), and in renders.
     func hold(_ turn: WorkingTurn?) { working = turn }
 
     private func watchExpiry(_ blocks: [CoachBlock]) {

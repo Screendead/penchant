@@ -61,7 +61,7 @@ struct CoachAliases: Equatable {
                 ids.append(.string(id))
             }
             fields["cooks"] = .array(ids)
-        case ChildDraft.id.rawValue:
+        case ChildDraft.id.rawValue, ChildOffMeals.id.rawValue, ChildRemove.id.rawValue:
             switch fields["childId"] {
             case nil, .null?: return action
             case .string(let alias)?:

@@ -9,7 +9,8 @@ import XCTest
 /// Says sentences to the real coach through this app: the preview journal, the phone tier, the client and the reply's
 /// actions, against a functions emulator of a `demo-` project that holds a trial key. Costs money, so it runs only when
 /// asked: TEST_RUNNER_COACH_TRIAL=<file of sentences, one a line> TEST_RUNNER_COACH_TRIAL_OUT=<file>. A sentence may start
-/// with `[new]` (training never set up), `[photo <path>]`, or `[then]` (said after the one before, in its conversation).
+/// with `[new]` (training never set up), `[home]` (a household with a child), `[morning]` (trained last night),
+/// `[dinners]` (four things in the kitchen, chicken planned tonight and tomorrow), `[photo <path>]`, or `[then]` (said after the one before, in its conversation).
 @MainActor final class CoachLiveTrial: XCTestCase {
     func testSentences() async throws {
         let env = ProcessInfo.processInfo.environment
@@ -17,15 +18,19 @@ import XCTest
         let transport = try await EmulatorCoach()
         var report = "", last: (ConversationModel, JournalModel)?
         for line in try String(contentsOfFile: list, encoding: .utf8).split(separator: "\n").map(String.init) {
-            var words = line, photo: CoachPhoto?, fresh = false, then = false
+            var words = line, photo: CoachPhoto?, fresh = false, then = false, seed: PreviewJournal.Seed?, dress: ((ConversationModel) async throws -> Void)?
             while words.hasPrefix("["), let end = words.firstIndex(of: "]") {
                 let mark = words[words.index(after: words.startIndex)..<end]
                 words = words[words.index(after: end)...].trimmingCharacters(in: .whitespaces)
                 if mark == "new" { fresh = true }
                 if mark == "then" { then = true }
+                if mark == "home" { seed = .mealWeek }
+                if mark == "morning" { dress = trainedLastNight }
+                if mark == "dinners" { (seed, dress) = (.mealWeekAlone, chickenTwice) }
                 if mark.hasPrefix("photo ") { photo = try CoachPhoto(Data(contentsOf: URL(fileURLWithPath: String(mark.dropFirst(6))))) }
             }
-            let (conversation, journal) = then && last != nil ? last! : await open(setUp: !fresh, transport)
+            let (conversation, journal) = then && last != nil ? last! : await open(setUp: !fresh, seed: seed, transport)
+            try await dress?(conversation)
             last = (conversation, journal)
             let before = conversation.messages.count
             let started = Date(), calls = transport.calls
@@ -105,8 +110,39 @@ import XCTest
         try report.write(toFile: out, atomically: true, encoding: .utf8)
     }
 
-    private func open(setUp: Bool, _ transport: EmulatorCoach) async -> (ConversationModel, JournalModel) {
-        let journal = await PreviewJournal.model(setUp ? .mealWeekAlone : .threeHabits)
+    private func trainedLastNight(_ conversation: ConversationModel) async {
+        let journal = conversation.journal
+        let start = journal.time(18 * 60, on: journal.today.adding(days: -1))
+        await journal.run(WorkoutLog.self, .init(kind: "strength", start: start, minutes: 40), confirmed: true)
+        for _ in 0..<40 where TrainingParts.now(journal)?.value["morningCheck"] == nil { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    private func chickenTwice(_ conversation: ConversationModel) async throws {
+        let journal = conversation.journal
+        let shelves = try await journal.runner.journal.foodShelves()
+        for plan in try await shelves.read(.mealPlans) { try await shelves.apply([.delete(.mealPlans, id: plan.id, basedOn: plan.rev)], action: "trial") }
+        for item in try await shelves.read(.kitchenItems) { try await shelves.apply([.delete(.kitchenItems, id: item.id, basedOn: item.rev)], action: "trial") }
+        for _ in 0..<40 where !journal.kitchen.isEmpty || !journal.mealPlans.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+        let fridge = [
+            KitchenRules.ItemInput(name: "Chicken thighs", amount: 600, unit: .g), .init(name: "Eggs", amount: 6, unit: .item),
+            .init(name: "Rice", amount: 1000, unit: .g), .init(name: "Lemons", amount: 3, unit: .item),
+        ]
+        await journal.run(KitchenSet.self, .init(place: .fridge, items: fridge), confirmed: true)
+        for (n, name) in ["Lemon chicken thighs with rice", "Garlic chicken thighs with egg fried rice"].enumerated() {
+            let day = journal.today.adding(days: n)
+            let dish = MealPlanEditMeal.Dish(
+                name: name, servings: 2, per: ["kcal": 610, "proteinG": 42, "carbG": 62, "fatG": 20, "fibreG": 4], minutes: 35,
+                ingredients: [.init(name: "Chicken thighs", amount: 300, unit: "g"), .init(name: "Rice", amount: 150, unit: "g")],
+                steps: ["Brown the chicken.", "Cook the rice.", "Serve together."])
+            let refused = await conversation.keepPlanDay(MealPlanning.hold(.day(day, [.init(day: day.text, slot: "dinner", dish: dish)])))
+            if let refused { throw XCTSkip("the plan was not set up: \(refused)") }
+        }
+        for _ in 0..<40 where (journal.mealPlan(weekOf: journal.today)?.value.days.count ?? 0) < 2 { try? await Task.sleep(for: .milliseconds(50)) }
+        guard journal.kitchen.count == 4, journal.mealPlan(weekOf: journal.today)?.value.days.count == 2 else { throw XCTSkip("the kitchen was not set up") }
+    }
+
+    private func open(setUp: Bool, seed: PreviewJournal.Seed? = nil, _ transport: EmulatorCoach) async -> (ConversationModel, JournalModel) {
+        let journal = await PreviewJournal.model(seed ?? (setUp ? .mealWeekAlone : .threeHabits))
         func run<A: Action>(_ a: A.Type, _ input: A.Input) async { await journal.run(a, input, confirmed: true) }
         if let wine = journal.habits.first(where: { $0.name == "Wine" }) {
             var edit = HabitEdit.Input(habitId: wine.id)
@@ -132,6 +168,11 @@ import XCTest
         return (conversation, journal)
     }
 
+    private static func dish(_ id: String) -> String {
+        guard case .day(let day, let inputs)? = MealPlanning.waiting[id] else { return "dinner" }
+        return "dinner \(day.text): " + inputs.map { "\($0.dish.name) [\($0.dish.ingredients.map(\.name).joined(separator: ", "))]" }.joined(separator: "; ")
+    }
+
     private func show(_ block: CoachBlock) -> String {
         let words: String = switch block.kind {
         case .text(let words): "says: \(words)"
@@ -142,6 +183,7 @@ import XCTest
         case .chart(let spec): "chart: \(spec)".prefix(200).description
         case .table(let t): "table: \(t.columns) \(t.rows.prefix(3))"
         case .planPreview(let week): "week card: \(week.text)"
+        case .link(_, .flow(.planDay(let id)), _) where MealPlanning.isDay(id): Self.dish(id)
         case .link(let label, let target, _): "link: \(label) \(target)"
         default: "\(block.kind)".prefix(200).description
         }

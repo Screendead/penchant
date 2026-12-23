@@ -13,7 +13,6 @@ import SwiftUI
     enum Held {
         /// One day's dishes, a slot each.
         case day(DayKey, [MealPlanEditMeal.Input])
-        case child(ChildDraft.Input)
     }
 
     static var waiting: [String: Held] = [:]
@@ -149,19 +148,6 @@ struct PlanDayFlow: View {
             } else {
                 FlowPage("This plan isn't waiting any more", leave: close)
             }
-        case .child(let input)?:
-            FlowPage(
-                input.name ?? journal.children.first { $0.id == input.childId }?.value.name ?? "A child", eyebrow: "Child",
-                leave: close, primary: FlowAction("Save it", enabled: !busy) { saveChild(input) }
-            ) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let born = input.born.flatMap(DayKey.init(parsing:)) { LinkRow("Born", value: journal.dayWords(born), chevron: false) {} }
-                    if let texture = input.texture { LinkRow("Texture", value: texture.capitalized, chevron: false) {} }
-                    if let dislikes = input.dislikes { LinkRow("Dislikes", value: dislikes, chevron: false) {} }
-                    if let notes = input.notes { LinkRow("Notes", value: notes, chevron: false) {} }
-                    if let refused { Text(refused).type(TypeScale.body, .danger).padding(.top, Space.s) }
-                }
-            }
         case nil:
             FlowPage("This plan isn't waiting any more", leave: close)
         }
@@ -173,20 +159,6 @@ struct PlanDayFlow: View {
             refused = await conversation.keepPlanDay(id)
             busy = false
             if refused == nil { navigator.endFlow() }
-        }
-    }
-
-    private func saveChild(_ input: ChildDraft.Input) {
-        busy = true
-        Task {
-            defer { busy = false }
-            let receipt = await journal.run(ChildDraft.self, input, via: .coach, confirmed: true)
-            if receipt?.outcome == .applied {
-                MealPlanning.waiting[id] = nil
-                navigator.endFlow()
-            } else {
-                refused = receipt?.words ?? "That wasn't saved. Try it again."
-            }
         }
     }
 }

@@ -183,7 +183,7 @@ No action here reads the training profile (debt rule 4). A test runs each one wi
 | `mealPlan.setCook` | plannedMealId, personRef | `not_household` | restore | now | Tonight row (food row 16) |
 | `shopping.tick` / `.untick` / `.add` / `.remove` | lineId or text; hand lines go to `shoppingLists/{uid}` or the household shelf | `gone` | inverse | now | Shopping list (food row 11) |
 | *(cut, food 12; `cut-list.md`)* `food.setBuying` / `food.setBudget` | level / weeklyBudget (null clears) | `amount` | restore | confirm | Settings › Food (food row 12) |
-| `child.draft` | childRef?, non-clinical fields (name, date of birth, snacks, dislikes, texture) | `clinical` (allergies, rules and the ladder step are refused: section 4), `gone` | restore, or delete a new child | confirm | Child's settings page |
+| `child.draft` | childRef?, non-clinical fields (name, date of birth, snacks, dislikes, texture) | `clinical` (allergies, rules and the ladder step are refused: section 4), `gone` | restore, or delete a new child | now | Child's settings page |
 | `weight.log` (alias `log_weight`) | kg or lb as entered, tape?, at | `future`, `shape` | delete | now | Log › Weight; Needs weigh-in row |
 | `weight.edit` / `.delete` | weighInId | `gone` | restore | confirm | Weight page |
 

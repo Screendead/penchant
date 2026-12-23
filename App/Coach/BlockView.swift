@@ -51,7 +51,9 @@ struct BlockView: View {
         case .replies(let options):
             AdaptiveRow(spacing: Space.l) {
                 if let first = options.first {
-                    Pill(first, filled: false) { Task { await conversation.send(first) } }
+                    Pill(first, filled: false) {
+                        Task { first == PlanTurn.again ? await PlanTurn.retry(conversation) : await conversation.send(first) }
+                    }
                 }
                 if options.count > 1 {
                     QuietButton(options[1]) { Task { await conversation.send(options[1]) } }

@@ -5,7 +5,8 @@ import Store
 
 /// The coach running the plan (`training.md` section 9): while "Let the coach run my plan" is on, a week it serves and
 /// has not written is asked for when the app opens, when the switch goes on and when the setup questions are finished.
-/// The week applies at once and lands in the conversation, with Undo.
+/// The week applies at once and lands in the conversation, with Undo. One that was sent and did not come is said there
+/// once a week, with a way to ask again; the programme's own week stands meanwhile.
 @MainActor enum PlanTurn {
     static func attach(_ conversation: ConversationModel, _ coach: CoachCenter) {
         var asked: Set<String> = []
@@ -23,16 +24,46 @@ import Store
                 Task {
                     guard let blocks = await write(context: conversation.context, coach: coach) else {
                         // Nothing was sent (no connection, the day's allowance spent), so it is asked again when
-                        // something changes. A turn that was sent and failed waits for the next launch.
+                        // something changes.
                         asked.remove(week.text)
                         return
                     }
-                    guard !blocks.isEmpty else { return }
+                    if failed(blocks), said(since: week, conversation) { return }
                     conversation.append(.coach, blocks, answeredBy: .claude(.talk))
                     conversation.unseenReply = true
                 }
             }
         }
+    }
+
+    // MARK: A week that did not come
+
+    static let again = "Write this week's plan"
+    static let notWritten = "This week's plan isn't written."
+
+    private static func failed(_ blocks: [CoachBlock]) -> Bool { blocks.contains { $0.kind == .replies([again]) } }
+
+    private static func said(since week: DayKey, _ conversation: ConversationModel) -> Bool {
+        let from = conversation.journal.days.start(of: week)
+        return conversation.messages.contains { $0.from == .coach && $0.at >= from && failed($0.blocks) }
+    }
+
+    private static func failure(_ reason: Reason?) -> [CoachBlock] {
+        let why = reason.map(WorkingWords.failure) ?? ""
+        return [
+            CoachBlock(.text([notWritten, why, "You're on the programme's week until it is."].filter { !$0.isEmpty }.joined(separator: " "))),
+            CoachBlock(.replies([again])),
+        ]
+    }
+
+    /// The tap on `again`: the same turn, asked for in the thread.
+    static func retry(_ conversation: ConversationModel) async {
+        guard let coach = conversation.coach, conversation.working == nil else { return }
+        let id = conversation.append(.person, [CoachBlock(.text(again))])
+        conversation.hold(WorkingTurn(messageID: id))
+        let blocks = due(conversation.journal) == nil ? [CoachBlock(.text("It's written."))] : await write(context: conversation.context, coach: coach)
+        conversation.hold(nil)
+        conversation.append(.coach, blocks ?? failure(coach.reach.online ? nil : .offline), answeredBy: .claude(.talk), answers: id)
     }
 
     /// The Monday of this week when the coach runs the plan and has not written it; the table serves it meanwhile.
@@ -43,7 +74,7 @@ import Store
         return state.weeks.contains { $0.weekStart == monday.text } ? nil : monday
     }
 
-    /// What the conversation shows of the weeks it wrote; empty when the turn wrote none, nil when nothing was sent.
+    /// What the conversation shows of the weeks it wrote, or that it wrote none; nil when nothing was sent.
     static func write(context: PhoneTierContext, coach: CoachCenter) async -> [CoachBlock]? {
         let journal = context.journal
         guard await coach.gate(needs: [.training]) == .open, let consent = coach.consent.record else { return nil }
@@ -59,10 +90,10 @@ import Store
         }
         guard let outcome, outcome.reason != .offline else { return nil }
         coach.recordRead(outcome.read, at: journal.clock())
-        guard outcome.reason == .ok, let reply = outcome.reply else { return [] }
+        guard outcome.reason == .ok, let reply = outcome.reply else { return failure(outcome.reason == .ok ? nil : outcome.reason) }
         // Only weeks: anything else a plan turn proposes waits for a turn the person started.
         let weeks = reply.actions.filter { $0.tool == "plan.setWeek" }
-        guard !weeks.isEmpty else { return [] }
+        guard !weeks.isEmpty else { return failure(nil) }
         return await TalkReply.blocks(Reply(text: reply.text, actions: weeks), heard: "", messageID: "", context: context)
     }
 }

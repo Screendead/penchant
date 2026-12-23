@@ -123,7 +123,7 @@ struct ChildScreen: View {
                     .confirmationDialog("Remove \(child.name)?", isPresented: $removing, titleVisibility: .visible) {
                         Button("Remove", role: .destructive) {
                             Task {
-                                let receipt = await journal.run(ChildRemove.self, .init(childId: childID))
+                                let receipt = await journal.run(ChildRemove.self, .init(childId: childID), confirmed: true)
                                 if receipt?.outcome == .applied { navigator.back() }
                             }
                         }

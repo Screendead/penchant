@@ -53,7 +53,7 @@ struct ChangeRow: Identifiable {
     }
 
     static func inPlan(_ block: CoachBlock) -> Bool {
-        block.did.map { $0.tool.hasPrefix("session.") || $0.tool.hasPrefix("plan.") } ?? false
+        block.did.map { ($0.tool.hasPrefix("session.") || $0.tool.hasPrefix("plan.")) && !PlanChange.onLog.contains($0.tool) } ?? false
     }
 
     // MARK: Words
@@ -216,7 +216,7 @@ enum ChangeMark: Equatable {
             var felt = input?["family"]?.string
             if felt == nil, let id = input?["moodId"]?.string, case .log(let log)? = journal.mood(id)?.content { felt = log.feelings.first?.family }
             self = felt.map { .mood(family: $0) } ?? .glyph(.log)
-        case "meal", "food", "mealPlan", "kitchen", "shopping", "dinner", "dinners", "child": self = .glyph(.food)
+        case "meal", "food", "mealPlan", "kitchen", "shopping", "dinner", "dinners", "child", "spend": self = .glyph(.food)
         case "session":
             self = input?["to"]?.string.flatMap { menuName($0) == nil ? nil : .move($0) } ?? .glyph(.training)
         case "plan", "training", "workout": self = .glyph(.training)

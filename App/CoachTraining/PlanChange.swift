@@ -42,12 +42,16 @@ struct PlanChange: Codable, Equatable, Sendable {
         }
     }
 
+    /// The session actions that change what was done, not what is planned.
+    static let onLog: Set<String> = [
+        "session.logWithoutPlayer", "session.fixSet", "session.deleteLog", "session.feedback", "session.morningCheck",
+    ]
+
     /// The Mondays an action touches, and the days it names; no days when it writes the whole week.
     static func touched(_ action: ProposedAction, today: DayKey) -> (weeks: [DayKey], days: Set<DayKey>?)? {
         if action.tool == PlanSetWeek.id.rawValue {
             return action.input["weekStart"]?.string.flatMap(DayKey.init(parsing:)).map { ([$0], nil) }
         }
-        let onLog: Set<String> = ["session.logWithoutPlayer", "session.fixSet", "session.deleteLog", "session.feedback"]
         guard action.tool.hasPrefix("session."), !onLog.contains(action.tool) else { return nil }
         let named = [action.input["session"]?.string.map { String($0.prefix(10)) }, action.input["to"]?.string, action.input["day"]?.string]
         let days = named.compactMap { $0.flatMap(DayKey.init(parsing:)) } + (action.tool == SessionDoToday.id.rawValue ? [today] : [])
