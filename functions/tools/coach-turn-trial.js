@@ -122,7 +122,7 @@ async function say([text, more, options = {}], client, meter) {
   const journal = options.journal ?? JOURNAL;
   const send = (names) => Object.fromEntries(names.filter((n) => journal[n] != null).map((n) => [n, journal[n]]));
   const parts = options.only ? {} : { ...send([...JOURNAL_PARTS, ...more]), ...options.parts };
-  if (options.live) parts.plan = { ...journal.plan, live: { ref: ref('2026-12-24'), step: 1, spec: planned['2026-12-24'] } };
+  if (options.live) parts.plan = { ...journal.plan, live: { ref: ref('2026-12-24'), step: 1, spec: planned['2026-12-24'], on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3, aim 8–12 reps, 16 kg' } };
   if (options.runs) parts.plan = { ...journal.plan, runsPlan: true };
   if (options.photo) parts[options.photo[0]] = photo(options.photo[1]);
   const before = meter.read().totalUsd;

@@ -216,10 +216,12 @@ test('a week turn runs on opus and ends with a week; a breach is one decide, ins
   assert.equal(planned.client.requests[1].messages.at(-1).content[0].text, 'End with set_week.');
   assert.equal(planned.reply.actions[0].tool, 'plan.setWeek');
 
-  const parts = { ...PARTS, plan: { ...PARTS.plan, live: { ref: '2026-12-20/1', step: 0, spec: SQUATS } }, breach: { kind: 'reps_high', step: 0, value: 20, bpm: null } };
+  const parts = { ...PARTS, plan: { ...PARTS.plan, live: { ref: '2026-12-20/1', step: 0, spec: SQUATS, on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3' } }, breach: { kind: 'reps_high', step: 0, value: 20, bpm: null } };
   const breach = (replies, docs) => run(replies, data({ trigger: 'breach', text: null, domain: undefined, parts }), docs);
   const r = await breach([uses(['d', 'decide', { verdict: 'push', why: 'Too light. 20 kg next.' }], ['e', 'adjust_dose', { session: '2026-12-20/1', step: 0, kg: 20 }])]);
   assert.equal(r.client.requests.length, 1);
+  const sent = JSON.stringify(r.client.requests[0].messages);
+  for (const line of ['Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', 'One-arm row, set 1 of 3']) assert.ok(sent.includes(line), line);
   assert.equal(r.reply.text, 'Too light. 20 kg next.');
   assert.deepEqual(r.reply.actions.map((a) => a.tool), ['session.decide', 'session.adjustDose']);
   assert.equal((await breach([text('Keep going.')])).done.reason, 'other');
