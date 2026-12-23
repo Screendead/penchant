@@ -60,19 +60,21 @@ import Store
     static func retry(_ conversation: ConversationModel) async {
         guard let coach = conversation.coach, conversation.working == nil else { return }
         let id = conversation.append(.person, [CoachBlock(.text(again))])
-        conversation.hold(WorkingTurn(messageID: id))
+        conversation.hold(WorkingTurn(messageID: id, prose: "This takes about a minute."))
         let blocks = due(conversation.journal) == nil ? [CoachBlock(.text("It's written."))] : await write(context: conversation.context, coach: coach)
         conversation.hold(nil)
         conversation.append(.coach, blocks ?? failure(coach.reach.online ? nil : .offline), answeredBy: .claude(.talk), answers: id)
     }
 
-    /// The Monday of this week when the coach runs the plan and has not written it; the table serves it meanwhile.
+    /// The Monday of this week when the coach runs the plan and has written neither it nor the next; the table serves it
+    /// meanwhile.
     static func due(_ journal: JournalModel) -> DayKey? {
         let state = journal.coachState
         guard state.runsPlan, journal.trainingProfile != nil else { return nil }
         let monday = journal.today.monday
-        // A session skipped or moved by hand copies the programme's week, set at 0: the coach has still to write it.
-        return state.weeks.contains { $0.weekStart == monday.text && $0.setAtMs > 0 } ? nil : monday
+        // A session skipped or moved by hand copies the programme's week, set at 0: the coach has still to write it. Late
+        // in a week it may write the next one instead, and that will do.
+        return state.weeks.contains { $0.weekStart >= monday.text && $0.setAtMs > 0 } ? nil : monday
     }
 
     /// What the conversation shows of the weeks it wrote, or that it wrote none; nil when nothing was sent.

@@ -10,6 +10,10 @@ let package = Package(
         .target(
             name: "Engine",
             dependencies: [.product(name: "Store", package: "Store"), .product(name: "Wire", package: "Wire")]),
-        .testTarget(name: "EngineTests", dependencies: ["Engine", .product(name: "Store", package: "Store")]),
+        // The made-up people and the scoring the statistics model is judged on, and their command line. Neither is a
+        // product: the app never links them.
+        .target(name: "InsightsTruth", dependencies: ["Engine"]),
+        .executableTarget(name: "InsightsTruthRun", dependencies: ["Engine", "InsightsTruth"]),
+        .testTarget(name: "EngineTests", dependencies: ["Engine", "InsightsTruth", .product(name: "Store", package: "Store")]),
     ]
 )

@@ -5,7 +5,7 @@ import Store
 /// habit's page and both coach tiers read this one report, and nothing else computes either.
 public struct InsightsReport: Hashable, Sendable {
     /// Rises on any change to these types; a kept report of another format reads as absent.
-    public static let currentFormat = 6
+    public static let currentFormat = 7
 
     public let asOf: DayKey
     public let format: Int
@@ -13,12 +13,24 @@ public struct InsightsReport: Hashable, Sendable {
     public let descriptions: [Description]
     /// What changed and when.
     public let changes: [Chapter]
+    /// What goes with what, the surest first: shown findings, then pairs still being learned.
+    public let patterns: [Pattern]
+    /// One a habit with no finding: the pair that came closest and what stopped it.
+    public let notClear: [PatternRefusal]
+    /// Set while there are too few days for any pattern; then `patterns` and `notClear` are empty.
+    public let learning: PatternLearning?
 
-    public init(asOf: DayKey, descriptions: [Description] = [], changes: [Chapter] = []) {
+    public init(
+        asOf: DayKey, descriptions: [Description] = [], changes: [Chapter] = [], patterns: [Pattern] = [],
+        notClear: [PatternRefusal] = [], learning: PatternLearning? = nil
+    ) {
         self.asOf = asOf
         self.format = Self.currentFormat
         self.descriptions = descriptions
         self.changes = changes
+        self.patterns = patterns
+        self.notClear = notClear
+        self.learning = learning
     }
 
     public func descriptions(for habitID: String) -> [Description] { descriptions.filter { $0.habitID == habitID } }
@@ -27,9 +39,10 @@ public struct InsightsReport: Hashable, Sendable {
 public enum InsightsEngine {
     /// The whole report. Runs off the main actor, never on a page opening.
     public static func report(_ input: InsightsInput) -> InsightsReport {
-        InsightsReport(
-            asOf: input.today, descriptions: input.descriptions(),
-            changes: Chapters.find(input))
+        let found = Patterns.find(input)
+        return InsightsReport(
+            asOf: input.today, descriptions: input.descriptions(), changes: Chapters.find(input), patterns: found.patterns,
+            notClear: found.notClear, learning: found.learning)
     }
 }
 
@@ -54,8 +67,14 @@ public enum KeptReport {
         let asOf: String
         let descriptions: [KeptDescription]
         let changes: [KeptChapter]
+        let patterns: [KeptPattern]
+        let notClear: [KeptRefusal]
+        let learning: PatternLearning?
 
         init(_ r: InsightsReport) {
+            patterns = r.patterns.map(KeptPattern.init)
+            notClear = r.notClear.map(KeptRefusal.init)
+            learning = r.learning
             format = r.format
             asOf = r.asOf.text
             descriptions = r.descriptions.map(KeptDescription.init)
@@ -66,8 +85,11 @@ public enum KeptReport {
             guard let day = DayKey(parsing: asOf) else { return nil }
             let described = descriptions.compactMap(\.value)
             let chapters = changes.compactMap(\.value)
-            guard described.count == descriptions.count, chapters.count == changes.count else { return nil }
-            return InsightsReport(asOf: day, descriptions: described, changes: chapters)
+            let found = patterns.compactMap(\.value), refused = notClear.compactMap(\.value)
+            guard described.count == descriptions.count, chapters.count == changes.count, found.count == patterns.count,
+                  refused.count == notClear.count
+            else { return nil }
+            return InsightsReport(asOf: day, descriptions: described, changes: chapters, patterns: found, notClear: refused, learning: learning)
         }
     }
 
@@ -119,6 +141,71 @@ public enum KeptReport {
                 return nil
             }
             return Description(habitID: habitID, kind: made, sliceEntries: sliceEntries, entries: entries, text: text, drawn: drawn)
+        }
+    }
+
+    private struct KeptPattern: Codable {
+        let source: String
+        let target: String
+        let lag: String
+        let more: Bool
+        let size: Double?
+        let low: Double?
+        let high: Double?
+        let days: Int
+        let grade: String
+        let text: String
+        let figures: String?
+
+        init(_ p: Pattern) {
+            source = p.source.key
+            target = p.target.key
+            lag = p.lag.rawValue
+            more = p.more
+            size = p.size
+            low = p.range?.lowerBound
+            high = p.range?.upperBound
+            days = p.days
+            grade = p.grade.rawValue
+            text = p.text
+            figures = p.figures
+        }
+
+        var value: Pattern? {
+            guard let s = PatternNode(key: source), let t = PatternNode(key: target), let l = PatternLag(rawValue: lag),
+                  let g = Pattern.Grade(rawValue: grade)
+            else { return nil }
+            var range: ClosedRange<Double>?
+            if let low, let high {
+                guard low <= high else { return nil }
+                range = low...high
+            }
+            return Pattern(source: s, target: t, lag: l, more: more, size: size, range: range, days: days, grade: g, text: text, figures: figures)
+        }
+    }
+
+    private struct KeptRefusal: Codable {
+        let habitID: String
+        let source: String
+        let target: String
+        let lag: String
+        let stopped: String
+        let text: String
+
+        init(_ r: PatternRefusal) {
+            habitID = r.habitID
+            source = r.source.key
+            target = r.target.key
+            lag = r.lag.rawValue
+            stopped = r.stopped.rawValue
+            text = r.text
+        }
+
+        var value: PatternRefusal? {
+            guard let s = PatternNode(key: source), let t = PatternNode(key: target), let l = PatternLag(rawValue: lag),
+                  let why = PatternRefusal.Stopped(rawValue: stopped)
+            else { return nil }
+            return PatternRefusal(habitID: habitID, source: s, target: t, lag: l, stopped: why, text: text)
         }
     }
 
