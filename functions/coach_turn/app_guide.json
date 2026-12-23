@@ -209,7 +209,7 @@
         "meal guide",
         "how much protein"
       ],
-      "body" : "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
+      "body" : "Food, then Goals: today's protein against your aim, the split over your meals, and the day's energy.",
       "route" : "food.goals",
       "title" : "Food goals"
     },
@@ -325,7 +325,7 @@
         "add to the shopping list",
         "the shop"
       ],
-      "body" : "Food, then Week, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
+      "body" : "Food, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
       "route" : "food.shopping",
       "title" : "Shopping list"
     },
@@ -482,7 +482,7 @@
         "nutrients",
         "vitamins"
       ],
-      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient with how much of it is known.",
+      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient someone gave a figure for.",
       "route" : "food.day",
       "title" : "The day's food"
     },
@@ -700,7 +700,7 @@
         "a receipt",
         "the food shop"
       ],
-      "body" : "Food, then Log a shop: the total, typed or read from a receipt on this iPhone. The week's shops and their total show on the Week.",
+      "body" : "Food, then Shopping, then Log a shop: the total, typed or read from a receipt on this iPhone. The week's shops and their total show on Shopping.",
       "route" : "log.shop",
       "title" : "Log a shop"
     },
