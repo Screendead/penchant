@@ -25,7 +25,7 @@ struct PatternsScreen: View {
             PatternsHeading("What changed and when")
             MarkedDates(habitID: habitID).padding(.top, Space.xs)
         }
-        .task { await patterns.refresh(journal) }
+        .task { await patterns.refresh(journal, fresh: true) }
     }
 }
 

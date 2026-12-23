@@ -101,9 +101,9 @@ private func meal(_ j: MemoryJournal, _ id: String) async throws -> JSONObject? 
     let two = try Writes.createRecord(.checkIns, id: "b", ownerID: "u", createdAt: Date(), content: JSONObject(), sealer: World.sealer)
     try await run.write([one, two], action: "test")
     #expect(await journal.batches == [[ref("a"), ref("b")]])
-    // One document twice (an answer replaced) goes one write at a time: a batch's rules judge both against the first.
+    // One document twice (an answer replaced) goes as one call too, so that the store can refuse it before either lands.
     try await run.write([Writes.delete(.checkIns, id: "a"), one], action: "test")
-    #expect(await journal.batches == [[ref("a"), ref("b")], [ref("a")], [ref("a")]])
+    #expect(await journal.batches == [[ref("a"), ref("b")], [ref("a"), ref("a")]])
 }
 
 private actor BatchingJournal: Journal {

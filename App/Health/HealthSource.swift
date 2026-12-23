@@ -191,15 +191,20 @@ final class HealthSource: HealthReading, @unchecked Sendable {
                 }) {
                     NotificationCenter.default.removeObserver(token)
                 }
-                Task { await self.refresh(files) }
+                Task {
+                    await self.refresh(files)
+                    await self.observe(files)
+                }
             }
         }
     }
 
     // MARK: Background delivery
 
+    /// Started by Health on a locked phone, the asked topics cannot be read: what the last run set up keeps waking the
+    /// app, and `refreshOnUnlock` comes back here.
     func observe(_ files: HealthFiles) async {
-        guard HKHealthStore.isHealthDataAvailable(), files.daily != nil else { return }
+        guard HKHealthStore.isHealthDataAvailable(), files.daily != nil, files.asked?.heldByLock != true else { return }
         var connected = Set<HealthTopic>()
         for topic in HealthTopic.allCases where await access(topic, in: files) == .connected {
             connected.insert(topic)

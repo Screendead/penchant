@@ -14,7 +14,8 @@ public protocol Journal: Sendable {
     func record(_ collection: StoreCollection, id: String) async throws -> SealedRecord?
     /// Queues `write` and returns once it is durable on this device (the outbox's ledger line written).
     func apply(_ write: DocumentWrite, action: String) async throws
-    /// Queues `writes`, no two of one document, so that they land together or not at all.
+    /// Queues `writes` so that they land together or not at all. A document written twice (an answer replaced: delete,
+    /// then create) lands one write at a time, but all are durable here or none is.
     func apply(_ writes: [DocumentWrite], action: String) async throws
     /// Requirements, not only extension methods, so an action holding `any Journal` reaches the conformer's own.
     func coachState() async throws -> CoachStateCopy?

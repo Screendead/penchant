@@ -492,6 +492,7 @@ struct TrainingSettingsScreen: View {
 
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(CoachCenter.self) private var coach
     @State private var editing: Editing?
     @State private var answers = SetupAnswers()
 
@@ -528,15 +529,30 @@ struct TrainingSettingsScreen: View {
                 LinkRow("Schedule", value: scheduleValue(profile)) { open(.when, profile) }
                 LinkRow("Programme", value: profile.startWeek.map { "From week \($0)" }) { navigator.start(.startWeek) }
                 SwitchRow(
-                    "Let the coach run my plan",
+                    "Let the coach run my plan", value: heldBack,
                     on: Binding(
                         get: { journal.coachState.runsPlan },
-                        set: { on in Task { await journal.run(CoachSetRunsPlan.self, .init(on: on), confirmed: true) } }))
+                        set: { on in
+                            Task {
+                                await journal.run(CoachSetRunsPlan.self, .init(on: on), confirmed: true)
+                                if on, !coach.consent.ticked(.training) { navigator.start(.consent) }
+                            }
+                        }))
+                if journal.coachState.runsPlan, !coach.consent.ticked(.training) {
+                    LinkRow("Let your coach read your training") { navigator.start(.consent) }
+                }
                 LinkRow("About you") { navigator.open(.trainingAbout) }
             }
             .padding(.top, Space.xxl)
             SessionCueSwitches().padding(.top, Space.xl)
         }
+    }
+
+    /// Why the coach is not writing the plan it was asked to run: the programme's own weeks carry on meanwhile.
+    private var heldBack: String? {
+        guard journal.coachState.runsPlan else { return nil }
+        if !journal.account.emailVerified { return "Starts once your email is verified" }
+        return coach.consent.ticked(.training) ? nil : "Your coach can't read your training yet"
     }
 
     private func scheduleValue(_ p: TrainingProfile) -> String {

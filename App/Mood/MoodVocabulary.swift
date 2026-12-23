@@ -84,6 +84,9 @@ struct MoodVocabulary: Sendable {
     /// A family's feelings, the wheel's outer ring.
     func feelings(in family: String) -> [Word] { words.filter { $0.family == family && $0.parent == nil } }
 
+    /// Every word of a family, each feeling followed by the words under it.
+    func words(in family: String) -> [Word] { feelings(in: family).flatMap { words(under: $0.id) } }
+
     /// A feeling and every word under it, at any depth.
     func words(under feeling: String) -> [Word] {
         guard let top = byID[feeling] else { return [] }
