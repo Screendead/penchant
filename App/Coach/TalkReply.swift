@@ -167,7 +167,7 @@ import Store
         private var written: Set<DayKey> = []
 
         init(_ actions: [ProposedAction], _ journal: JournalModel) {
-            for touched in actions.compactMap(PlanChange.touched) {
+            for touched in actions.compactMap({ PlanChange.touched($0, today: journal.today) }) {
                 for week in touched.weeks {
                     if let days = touched.days { self.days[week, default: []].formUnion(days) } else { written.insert(week) }
                 }

@@ -55,6 +55,8 @@ struct ConversationScreen: View {
     private func send(_ words: String, spoken: Bool) {
         let with = photo
         photo = nil
+        // The reply gets the whole window; Send, unlike Return, leaves the keyboard up.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         Task { await conversation.send(words, spoken: spoken, photo: with) }
     }
 
@@ -135,9 +137,11 @@ struct ConversationScreen: View {
                 .task(id: turn) {
                     following = true
                     settle(scroller, room: room)
-                    guard conversation.working == nil else { return }
-                    try? await Task.sleep(for: .seconds(1))
-                    if !Task.isCancelled { following = false }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled else { return }
+                    // Once more when the arrival has come to rest: a scroll during it can stop short.
+                    settle(scroller, room: room)
+                    if conversation.working == nil { following = false }
                 }
             }
         }
@@ -159,7 +163,7 @@ struct ConversationScreen: View {
         var tall = messages[from...].reduce(CGFloat(messages.count - 1 - from) * Space.l) { $0 + (heights[$1.id] ?? 0) }
         if conversation.working != nil { tall += Space.l + (heights[Self.working] ?? 0) }
         withAnimation(look.change()) {
-            if tall > room {
+            if tall > room, conversation.working.map({ $0.prose.isEmpty && $0.blocks.isEmpty }) != true {
                 scroller.scrollTo(messages[from].id, anchor: .top)
             } else {
                 scroller.scrollTo(conversation.working == nil ? last.id : Self.working, anchor: .bottom)

@@ -2,6 +2,7 @@ import Actions
 import CoachPhone
 import Engine
 import Foundation
+import struct Kit.Theme
 import Store
 
 /// The phone tier's answers, no Claude. It answers only what it reads whole: an entry by words through `WordsParser`,
@@ -406,11 +407,11 @@ enum SettingWords {
         case .checkInPace: "Check-ins"
         case .checkInWindowStart: "Check-ins from"
         case .checkInWindowEnd: "Check-ins until"
-        case .moodPrompts: "Mood prompts"
+        case .moodPrompts: "Ask how you feel"
         case .sessionReminders: "Session reminders"
-        case .morningChecks: "The morning-after question"
-        case .stillThereReminders: "Still there? reminders"
-        case .weighInDay: "Weigh-in day"
+        case .morningChecks: "Morning-after question"
+        case .stillThereReminders: "“Still there?”"
+        case .weighInDay: "Weigh-in"
         case .crashReports: "Crash reports"
         }
     }
@@ -420,7 +421,7 @@ enum SettingWords {
         case .on(let b): return b ? "on" : "off"
         case .number(let n):
             if key == .weighInDay {
-                return n == 0 ? "none" : Calendar(identifier: .gregorian).weekdaySymbols[(n - 1) % 7]
+                return (1...7).contains(n) ? RemindersScreen.weekdays[n - 1] + "s" : "off"
             }
             return String(format: "%02d:%02d", n / 60, n % 60)
         case .name(let s):
@@ -428,12 +429,18 @@ enum SettingWords {
             case CheckInPace.off.rawValue, MoodPromptPace.never.rawValue: return "off"
             case CheckInPace.once.rawValue: return "once a day"
             case CheckInPace.twice.rawValue: return "twice a day"
-            case CheckInPace.three.rawValue: return "three times a day"
-            case MoodPromptPace.oneInThree.rawValue: return "1 in 3 entries"
-            case MoodPromptPace.always.rawValue: return "every entry"
-            default: return s
+            case CheckInPace.three.rawValue: return "3 times a day"
+            case MoodPromptPace.oneInThree.rawValue: return "1 in 3 logs"
+            case MoodPromptPace.always.rawValue: return "every log"
+            default: return key == .theme ? Theme.named(s).name : s
             }
         }
+    }
+
+    /// "Theme: Neon", a setting as it now stands.
+    static func now(_ key: SettingKey, _ to: SettingValue) -> String {
+        let value = value(key, to)
+        return "\(name(key)): \(value.prefix(1).uppercased() + value.dropFirst())"
     }
 
     /// "Check-ins: once a day → off"

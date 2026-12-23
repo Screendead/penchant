@@ -131,7 +131,7 @@ private struct ChangeRowView: View {
                 }
                 if row.isUndone {
                     Text("Undone").type(TypeScale.body, .muted)
-                } else if row.blocks.allSatisfy(conversation.canUndo) {
+                } else if row.blocks.allSatisfy(conversation.canTakeBack) {
                     QuietButton("Undo") {
                         busy = true
                         Task {
@@ -156,7 +156,11 @@ private struct ChangeRowView: View {
         HStack(spacing: Space.m) {
             ChangeMarkView(mark: ChangeMark(row.did, journal))
             VStack(alignment: .leading, spacing: 0) {
-                Text(words.title).strikethrough(row.isUndone).type(TypeScale.rowTitle, row.isUndone ? .muted : .text)
+                // A swap too long for one line breaks after its arrow.
+                ViewThatFits(in: .horizontal) {
+                    title(words.title).lineLimit(1)
+                    title(words.title.replacingOccurrences(of: " → ", with: " →\n"))
+                }
                 ForEach(Array(details(words).enumerated()), id: \.offset) { _, line in Text(line).type(TypeScale.body, .muted) }
             }
             .multilineTextAlignment(.leading)
@@ -164,6 +168,10 @@ private struct ChangeRowView: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ words: String) -> some View {
+        Text(words).strikethrough(row.isUndone).type(TypeScale.rowTitle, row.isUndone ? .muted : .text)
     }
 
     private func details(_ words: ChangeRow.Words) -> [String] {
@@ -204,6 +212,7 @@ enum ChangeMark: Equatable {
         case "session":
             self = input?["to"]?.string.flatMap { menuName($0) == nil ? nil : .move($0) } ?? .glyph(.training)
         case "plan", "training", "workout": self = .glyph(.training)
+        case "setting": self = .glyph(.settings)
         case "coach", "intake": self = .glyph(.coach)
         default: self = .glyph(.log)
         }
@@ -323,9 +332,16 @@ struct OneToSave: View {
 // MARK: Undo of a row
 
 extension ConversationModel {
+    func canTakeBack(_ block: CoachBlock) -> Bool { canUndo(block) || SettingChanges.undo(block, context.settings) != nil }
+
     /// Takes back every change in a row. A plan change is held against its whole week, so the ones made after it are
     /// taken back first and then made again.
     func takeBack(_ row: [CoachBlock]) async {
+        for block in row {
+            guard let set = SettingChanges.undo(block, context.settings), case .receipt(let words, _, _) = block.kind else { continue }
+            context.settings.set(set.key, set.was)
+            replace(block.id, with: .receipt(words: ChangeRow.undone + words, undo: nil, refused: false))
+        }
         guard row.contains(where: ChangeRow.inPlan) else {
             for block in row.reversed() { await undo(block) }
             return

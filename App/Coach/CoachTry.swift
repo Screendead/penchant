@@ -8,9 +8,13 @@ import Store
     static func words(_ journal: JournalModel, asksClaude: Bool) -> [String] {
         guard let habit = usual(journal) else { return ["What's next today?", "How do I add a habit?"] }
         let name = habit.name.lowercased()
-        let log = "Had \(journal.amountWords(1, of: habit)) of \(name)"
-        guard asksClaude else { return [log, "How much \(name) today?", "What's next today?"] }
-        return [log, "Am I having more \(name) than last month?", change(journal)]
+        let one = journal.amountWords(1, of: habit)
+        // A habit counted in itself: "1 vape", "vapes".
+        let itself = one.lowercased().hasSuffix(name)
+        let many = itself ? String(journal.amountWords(2, of: habit).drop { !$0.isLetter }) : name
+        let log = itself ? "Had \(one)" : "Had \(one) of \(name)"
+        guard asksClaude else { return [log, "How \(itself ? "many" : "much") \(many) today?", "What's next today?"] }
+        return [log, "Am I having more \(many) than last month?", change(journal)]
     }
 
     /// The habit logged most in what the phone holds.

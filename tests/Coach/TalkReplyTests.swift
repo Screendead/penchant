@@ -181,3 +181,38 @@ import XCTest
         XCTAssertEqual(unknown.map(\.kind), [.text("Look.")])
     }
 }
+
+extension TalkReplyTests {
+    /// A setting is made when asked for and its row takes it back; only what sends more off the phone waits for a tap.
+    func testASettingAskedForIsMadeAndCanBeTakenBack() async throws {
+        let journal = await PreviewJournal.model()
+        let settings = SettingsModel(uid: journal.uid, defaults: nil), navigator = Navigator()
+        let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+        let neon = await PhoneTier().answer("switch to the neon theme", spoken: false, context: context).blocks
+        XCTAssertEqual(settings.name(.theme), "neon")
+        conversation.append(.coach, neon)
+        XCTAssertTrue(conversation.canTakeBack(neon[0]))
+        await conversation.takeBack(neon)
+        XCTAssertEqual(settings.name(.theme), "paper")
+
+        settings.set(.crashReports, .on(false))
+        let asked = await PhoneTier().answer("turn on crash reports", spoken: false, context: context).blocks
+        XCTAssertFalse(settings.isOn(.crashReports))
+        guard case .confirm? = asked.first?.kind else { return XCTFail("\(asked)") }
+        conversation.append(.coach, asked)
+        await conversation.confirm(asked[0])
+        XCTAssertTrue(settings.isOn(.crashReports))
+    }
+
+    /// "had a coffee at 9 after the gym": the note is what the entry does not already say.
+    func testANoteThatOnlyRepeatsTheEntryIsDropped() async throws {
+        let journal = await PreviewJournal.model()
+        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
+        for (note, keeps) in [
+            ("a coffee at 9", false), ("two cups of coffee", false), ("last night", false), ("after the gym", true), ("coffee with Sam", true),
+        ] {
+            XCTAssertEqual(WordsToEntries.saysMore(note, than: coffee, journal), keeps, note)
+        }
+    }
+}

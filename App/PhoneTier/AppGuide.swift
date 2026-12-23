@@ -173,7 +173,7 @@ enum AppGuide {
         let route = key.route
         let page = entry(route)?.title ?? "Settings"
         return GuideEntry(
-            title: name, asks: [name.lowercased()], body: "\(name) is in Settings › \(page).", target: .route(route))
+            title: name, asks: [name.lowercased()] + (key == .moodPrompts ? ["mood prompts"] : key == .weighInDay ? ["weigh-in day"] : []), body: "\(name) is in Settings › \(page).", target: .route(route))
     }
 
     static func places() -> [GuideEntry] {

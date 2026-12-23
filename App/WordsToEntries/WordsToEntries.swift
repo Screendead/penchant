@@ -89,13 +89,29 @@ import Store
             guard let habit = journal.habit(draft.habit.id) else { continue }
             let input = EntryLog.Input(
                 habitId: habit.id, quantity: draft.amount, at: draft.at,
-                tags: draft.triggers.isEmpty ? nil : draft.triggers, note: draft.note)
+                tags: draft.triggers.isEmpty ? nil : draft.triggers, note: draft.note.flatMap { saysMore($0, than: habit, journal) ? $0 : nil })
             add(.entry(input), ticked: true, entryLine(input, habit, far: ctx.farAboveUsual(habit.id, draft.amount), journal))
         }
         for (kind, line) in others { add(kind, ticked: true, line) }
         if refused > 0 { add(.unread(""), ticked: false, "Left out \(refused) I couldn't match to your words") }
         return rows
     }
+
+    /// Whether a note holds anything the entry does not: "a coffee at 9" is only the habit, the amount and the time.
+    static func saysMore(_ note: String, than habit: Habit, _ journal: JournalModel) -> Bool {
+        let units = [1, 2].map { journal.amountWords($0, of: habit) }
+        let own = Set(([habit.name] + (habit.aliases ?? []) + units).flatMap { PhoneTier.words($0.lowercased()) })
+        return PhoneTier.words(note.lowercased()).contains { word in
+            !word.contains(where: \.isNumber) && !plain.contains(word) && !own.contains(word) && !own.contains { word == $0 + "s" || word == $0 + "es" }
+        }
+    }
+
+    /// Words that count an entry or place it in time.
+    private static let plain: Set<String> = [
+        "a", "an", "the", "i", "had", "have", "of", "and", "some", "another", "one", "two", "three", "four", "five", "six", "couple", "few", "at",
+        "around", "about", "am", "pm", "last", "this", "night", "morning", "afternoon", "evening", "lunchtime", "noon", "midnight", "today", "tonight",
+        "yesterday", "o'clock", "then", "in", "on",
+    ]
 
     /// "Coffee · 2 cups · 08:10 · Thu 10 Dec · “after the gym”": the phone's own card's words, and the note.
     static func entryLine(_ input: EntryLog.Input, _ habit: Habit, far: Bool, _ journal: JournalModel) -> String {

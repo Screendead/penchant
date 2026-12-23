@@ -120,6 +120,11 @@ enum TalkRenders {
                 Reply(text: "Four weeks without a miss.", blocks: [block("progress", [:])])
             },
         ] + round.flatMap(looks) + [
+            card("reply-week-card-knee", knee), card("reply-week-card-move") { journal in
+                let next = journal.scheduled().first { journal.days.day(containing: $0.at) > journal.today }?.ref ?? ""
+                let to = DayKey(parsing: String(next.prefix(10)))?.adding(days: 1).text ?? ""
+                return Reply(text: "", actions: [action("session.move", ["session": .string(next), "to": .string(to)])])
+            },
             RenderCase("reply-try", seed: .switchBuild) { _ in Consented { CoachShell() } },
             RenderCase("reply-sent", seed: .switchBuild) { _ in Arriving(reply: nil) },
             RenderCase("reply-short", seed: .switchBuild) { _ in Arriving(reply: [CoachBlock(.text("Yes. Two, both on Friday."))]) },
@@ -159,8 +164,7 @@ enum TalkRenders {
         let themes: [(String, Theme?)] = [("", nil), ("-neon", .neon), ("-terminal", .terminal)]
         let widths: [(String, CGSize?)] = [("", nil), ("-428", RenderCase.proMax)]
         let prepare: @MainActor (JournalModel) async -> Void = { journal in
-            if one.name == "week" { return }
-            await ProgressRenders.seed(journal)
+            if one.name != "week" { await ProgressRenders.seed(journal) }
             let kit = action("training.setProfile", ["equipment": .array([.string("dumbbells")])])
             _ = await TalkReply.apply(kit, journal: journal)
         }
@@ -175,6 +179,27 @@ enum TalkRenders {
             }
         }
         return out
+    }
+
+    /// The last block of a reply alone: a week card whole.
+    @MainActor private static func card(_ name: String, _ reply: @escaping @MainActor (JournalModel) -> Reply) -> RenderCase {
+        RenderCase(
+            name, seed: .switchBuild,
+            prepare: { journal in
+                await ProgressRenders.seed(journal)
+                _ = await TalkReply.apply(action("training.setProfile", ["equipment": .array([.string("dumbbells")])]), journal: journal)
+                let context = PhoneTierContext(
+                    journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+                landed[name] = await TalkReply.blocks(reply(journal), heard: "", messageID: "m", context: context)
+            }
+        ) { _ in
+            VStack {
+                if let last = landed[name]?.last { BlockView(block: last) }
+                Spacer()
+            }
+            .padding(Space.gutter)
+            .ground()
+        }
     }
 
     /// Two swaps in one session and one in the next, this week and the one after.
@@ -196,10 +221,10 @@ enum TalkRenders {
     @MainActor private static func beers(_ journal: JournalModel) -> [ReviewItem] {
         let wine = journal.habits.first { $0.name == "Wine" } ?? journal.habits[0]
         let kebab = MealLog.Input(
-            day: journal.today.text, time: "22:30", text: "Kebab",
+            day: journal.today.adding(days: -1).text, time: "22:30", text: "Kebab",
             items: [MealItemInput(name: "Kebab", amount: 1, unit: "serving", nutrients: ["kcal": 900, "proteinG": 40])])
-        let entry = EntryLog.Input(habitId: wine.id, quantity: 2, at: journal.clock())
-        let mood = MoodNew.Input(family: "sad", word: nil)
+        let entry = EntryLog.Input(habitId: wine.id, quantity: 2, at: journal.time(22 * 60, on: journal.today.adding(days: -1)))
+        let mood = MoodNew.Input(family: "sadness", word: "flat")
         return [
             FoodCoach.review(.entry(entry), line: "\(wine.name) · \(journal.amountWords(2, of: wine)) · 22:00"),
             FoodCoach.review(.meal(kebab), line: FoodCoach.mealLine(kebab, journal: journal)),
@@ -316,7 +341,7 @@ enum TalkRenders {
 }
 
 /// A long thread open on screen, then a message sent into it and, with `reply`, its answer: where the thread stands after.
-private struct Arriving: View {
+struct Arriving: View {
     let reply: [CoachBlock]?
     @Environment(ConversationModel.self) private var conversation
 

@@ -581,13 +581,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
     }
 
-    /// A confirm card's button. A settings change also shows in the Undo bar; an action's receipt carries its Undo.
+    /// A confirm card's button: the receipt that takes its place carries its Undo.
     func confirm(_ block: CoachBlock) async {
         guard case .confirm(let proposal) = block.kind, !confirming.contains(block.id) else { return }
         switch proposal {
         case .settings(let p):
-            context.settings.set(p.changes, words: p.line, offerIn: context.journal)
-            replace(block.id, with: .receipt(words: p.line, undo: nil, refused: false))
+            swap(block, for: SettingChanges.make(p.changes, context.settings, confirmed: true))
         case .action(let p):
             confirming.insert(block.id)
             defer { confirming.remove(block.id) }
