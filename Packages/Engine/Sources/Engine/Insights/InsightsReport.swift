@@ -5,7 +5,7 @@ import Store
 /// habit's page and both coach tiers read this one report, and nothing else computes either.
 public struct InsightsReport: Hashable, Sendable {
     /// Rises on any change to these types; a kept report of another format reads as absent.
-    public static let currentFormat = 4
+    public static let currentFormat = 5
 
     public let asOf: DayKey
     public let format: Int
@@ -77,6 +77,7 @@ public enum KeptReport {
         let sliceEntries: Int
         let entries: Int
         let text: String
+        let drawn: Description.Drawn?
 
         init(_ d: Description) {
             habitID = d.habitID
@@ -93,6 +94,7 @@ public enum KeptReport {
             sliceEntries = d.sliceEntries
             entries = d.entries
             text = d.text
+            drawn = d.drawn
         }
 
         var value: Description? {
@@ -116,7 +118,7 @@ public enum KeptReport {
             } else {
                 return nil
             }
-            return Description(habitID: habitID, kind: made, sliceEntries: sliceEntries, entries: entries, text: text)
+            return Description(habitID: habitID, kind: made, sliceEntries: sliceEntries, entries: entries, text: text, drawn: drawn)
         }
     }
 

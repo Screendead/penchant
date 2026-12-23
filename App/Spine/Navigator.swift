@@ -57,6 +57,8 @@ enum Route: Hashable {
     case foods
     /// The protein aim and the guide's other items, with Why.
     case nutritionGoals
+    /// Food › Trends on one nutrient, by its id.
+    case foodTrends(String)
     /// History › Compare: other habits, mood, weight and one Health measure on Trends' chart.
     case trendsCompare
     /// History › When it happens: the hour ring and the average week over Trends' range.

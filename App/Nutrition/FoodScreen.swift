@@ -31,7 +31,36 @@ extension JournalModel {
             birthYear: profile.map { Int($0.birthYear) }, now: clock())
     }
 
-    var mealGuide: MealGuide { MealGuide.of(foodAnswers, strengthDay: strengthToday) }
+    var mealGuide: MealGuide {
+        MealGuide.of(
+            foodAnswers, strengthDay: strengthToday,
+            planKcal: HouseholdSummary.planKcal(mealPlans.map(\.value), uid: uid).map(Int.init))
+    }
+
+    /// The day's caffeine from its meals and from the habits that have a caffeine strength; nil with neither.
+    func caffeineMg(on day: DayKey) -> Double? {
+        withHabits(.caffeineMg, food: foodDay(day).totals[.caffeineMg], entries: entries(on: day))
+    }
+
+    /// The day's alcohol in UK units, from its meals and from the habits measured in them; nil with neither.
+    func alcoholUnits(on day: DayKey) -> Double? {
+        withHabits(.alcoholG, food: foodDay(day).totals[.alcoholG], entries: entries(on: day))
+    }
+
+    /// A day's figure for `n` with what the habits logged that day add: milligrams of caffeine, UK units of alcohol.
+    /// Food alone gives every other nutrient.
+    func withHabits(_ n: Nutrient, food: Double?, entries: [Entry]) -> Double? {
+        guard n == .caffeineMg || n == .alcoholG else { return food }
+        let unit: StrengthUnit = n == .caffeineMg ? .mg : .ukUnit
+        var total = n == .caffeineMg ? food : food.map { $0 / FigureStrength.gramsPerUkUnit }
+        for entry in entries {
+            guard let strength = habit(entry.viceID)?.strength, strength.unit == unit,
+                let amount = FigureStrength(strength).of(HabitUse(entry: entry))
+            else { continue }
+            total = (total ?? 0) + amount
+        }
+        return total
+    }
 
     private var strengthToday: Bool {
         var calendar = Calendar(identifier: .gregorian)
@@ -67,144 +96,6 @@ extension JournalModel {
         let p = hhmm.split(separator: ":").compactMap { Int($0) }
         guard p.count == 2, (0..<24).contains(p[0]), (0..<60).contains(p[1]) else { return nil }
         return p[0] * 60 + p[1]
-    }
-}
-
-/// The Food place: today's protein as a ring and its meals on the day's line, then tonight's dinner and "I had this"
-/// when one is planned and not yet had, else Log a meal; the rest of Food as rows under them.
-struct FoodScreen: View {
-    @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
-    @State private var line: String?
-
-    var body: some View {
-        let today = journal.today
-        let tonight = journal.foodShelves == nil ? nil : journal.tonight
-        let dinner = tonight.flatMap { $0.eaten ? nil : $0 }
-        FoodPlaceContent(
-            food: journal.foodDay(today), aim: journal.mealGuide.aim, savedFoods: journal.coachState.foods.count,
-            now: nowMinute, dinnerAt: dinner == nil ? nil : journal.dinnerTime,
-            logMeal: { navigator.start(.meal(day: today)) },
-            openDay: { navigator.open(.foodDay(today)) },
-            openFoods: { navigator.open(.foods) },
-            openGoals: { navigator.open(.nutritionGoals) },
-            addWeight: { navigator.start(.weight) },
-            // Only once the shelves are read: before that the rows would lead to empty pages.
-            more: journal.foodShelves == nil ? nil : FoodPlaceRows(tonight: tonight?.meal.name, open: { navigator.open($0) }),
-            dinner: dinner.map { t in FoodTonight(name: t.meal.name, had: { had(t) }, line: line) })
-    }
-
-    private var nowMinute: Int {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = journal.timeZone
-        let parts = calendar.dateComponents([.hour, .minute], from: journal.clock())
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-    }
-
-    private func had(_ tonight: Tonight) {
-        Task {
-            guard await journal.runPlan(MealPlanHad.self, .init(planID: tonight.planID, mealID: tonight.ref.id))?.outcome == .applied
-            else { return }
-            line = await TonightRows.kitchenLeft(tonight, journal: journal) ? MealWeekWords.kitchenLeft : nil
-        }
-    }
-}
-
-/// Tonight's planned dinner as Food's action.
-struct FoodTonight {
-    let name: String
-    let had: () -> Void
-    var line: String?
-}
-
-/// The rows that need the shelves.
-struct FoodPlaceRows {
-    let tonight: String?
-    let open: (Route) -> Void
-}
-
-struct FoodPlaceContent: View {
-    let food: FoodDay
-    let aim: ProteinAim
-    let savedFoods: Int
-    var now: Int? = nil
-    var dinnerAt: Int? = nil
-    let logMeal: () -> Void
-    let openDay: () -> Void
-    let openFoods: () -> Void
-    let openGoals: () -> Void
-    var addWeight: (() -> Void)? = nil
-    var more: FoodPlaceRows? = nil
-    var dinner: FoodTonight? = nil
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        let day = ProteinDay(food: food, aim: aim)
-        VStack(spacing: 0) {
-            PlaceHeader("Food")
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    VStack(spacing: Space.s) {
-                        Button(action: openGoals) { ProteinRing(day: day) }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Goals")
-                        if size.isAccessibilitySize {
-                            Text("\(day.proteinWords) of \(day.aimWords) protein").type(TypeScale.rowTitle).multilineTextAlignment(.center)
-                        }
-                        if let energy = day.energyWords { Text(energy).type(TypeScale.body, .muted) }
-                        if aim.rough, let addWeight { QuietButton("Add your weight", ink: .text, action: addWeight) }
-                    }
-                    .frame(maxWidth: .infinity)
-                    Button(action: openDay) {
-                        FoodDayStrip(meals: food.meals, planned: dinnerAt, now: now)
-                            .frame(minHeight: Sizes.hitTarget)
-                            .contentShape(Rectangle())
-                    }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("The day")
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        if let dinner {
-                            VStack(alignment: .leading, spacing: Space.xxs) {
-                                Text("Tonight").type(TrainType.eyebrow, .muted).textCase(.uppercase)
-                                Text(dinner.name).type(TypeScale.displayL).accessibilityAddTraits(.isHeader)
-                            }
-                            .accessibilityElement(children: .combine)
-                            PrimaryButton("I had this", action: dinner.had)
-                            if let line = dinner.line { Text(line).type(TypeScale.body, .muted) }
-                            QuietButton("Log a meal", ink: .text, action: logMeal).frame(maxWidth: .infinity)
-                        } else {
-                            PrimaryButton("Log a meal", action: logMeal)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        FoodRow("The day", value: mealWords, action: openDay)
-                        if let more {
-                            FoodRow("Week", value: dinner == nil ? more.tonight.map { "Tonight: \($0)" } : nil) { more.open(.mealWeek) }
-                            FoodRow("Shopping") { more.open(.shopping) }
-                            FoodRow("Kitchen") { more.open(.kitchen) }
-                        }
-                        FoodRow("Saved foods", value: savedFoods > 0 ? "\(savedFoods)" : nil, action: openFoods)
-                        FoodRow("Goals", value: day.aimWords, action: openGoals)
-                        if let more {
-                            FoodRow("Weight") { more.open(.weight) }
-                            FoodRow("Food settings") { more.open(.foodSettings) }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.gutter)
-                .padding(.vertical, Space.m)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-    }
-
-    private var mealWords: String? {
-        switch food.meals.count {
-        case 0: nil
-        case 1: "1 meal"
-        case let n: "\(n) meals"
-        }
     }
 }
 
@@ -350,94 +241,6 @@ enum NutrientNames {
         case .creatineG: "Creatine"
         }
     }
-}
-
-/// Today against the goals: protein on its range, the split over the day's meals, and energy.
-struct NutritionGoalsScreen: View {
-    @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        Page("Food", back: { navigator.back() }) {
-            GoalsContent(
-                guide: journal.mealGuide, food: journal.foodDay(journal.today), mealsADay: journal.foodAnswers.mealsADay,
-                addWeight: { navigator.start(.weight) }, answer: { navigator.start(.foodAnswers) })
-        }
-    }
-}
-
-struct GoalsContent: View {
-    let guide: MealGuide
-    let food: FoodDay
-    let mealsADay: Int?
-    var addWeight: (() -> Void)? = nil
-    let answer: (() -> Void)?
-    @State private var why: Bool
-
-    /// `why` opens the sum behind the aim, for renders.
-    init(
-        guide: MealGuide, food: FoodDay, mealsADay: Int?, addWeight: (() -> Void)? = nil, answer: (() -> Void)?, why: Bool = false
-    ) {
-        self.guide = guide
-        self.food = food
-        self.mealsADay = mealsADay
-        self.addWeight = addWeight
-        self.answer = answer
-        _why = State(initialValue: why)
-    }
-
-    var body: some View {
-        let day = ProteinDay(food: food, aim: guide.aim)
-        Text("Goals").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-        VStack(alignment: .leading, spacing: Space.xs) {
-            eyebrow("Protein today")
-            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                Text(day.proteinWords).type(TypeScale.countXL)
-                Text("g").type(TypeScale.body, .muted)
-            }
-            .accessibilityHidden(true)
-            ProteinRangeBar(day: day)
-            if guide.aim.rough {
-                if let addWeight { QuietButton("Add your weight", ink: .text, action: addWeight) }
-            } else if let perKg {
-                QuietButton("Why \(day.aimWords)?") { why.toggle() }
-                if why { Text(perKg).type(TypeScale.body, .muted) }
-            }
-        }
-        .padding(.top, Space.xl)
-        .changes(on: why)
-        if let mealsADay, mealsADay > 1 {
-            VStack(alignment: .leading, spacing: Space.s) {
-                AdaptiveRow(spacing: Space.xxs) {
-                    eyebrow("Each of \(mealsADay) meals")
-                    Spacer(minLength: 0)
-                    Text(day.eachWords(over: mealsADay)).type(TypeScale.body)
-                }
-                MealSplit(day: day, meals: mealsADay)
-            }
-            .padding(.top, Space.xxl)
-        }
-        if let energy = food.totals[.kcal] {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                eyebrow("Energy today")
-                HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                    Text("\(food.estimated.contains(.kcal) ? "~" : "")\(Int(energy.rounded()))").type(TypeScale.countXL)
-                    Text("kcal").type(TypeScale.body, .muted)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .padding(.top, Space.xxl)
-        }
-        if let answer { LinkRow("About you", action: answer).padding(.top, Space.xxl) }
-    }
-
-    private func eyebrow(_ words: String) -> some View {
-        Text(words).type(TrainType.eyebrow, .muted).textCase(.uppercase).accessibilityAddTraits(.isHeader)
-    }
-
-    /// "1.85–2.15 g per kg for building and keeping muscle × your 72 kg": the sum behind the aim, without the
-    /// guide's sentences after it.
-    private var perKg: String? { guide.protein.why?.components(separatedBy: ". ").first }
 }
 
 /// Six questions under the frozen app's intake ids: goal, sex, pregnancy, feeding, height, way of eating.

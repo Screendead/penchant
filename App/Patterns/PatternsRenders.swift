@@ -19,6 +19,9 @@ enum PatternsRenders {
                 HabitScreen(habitID: wine(journal)).environment(seeded(journal))
             },
         ] + stripCases
+            + First.cases("first-patterns", seed: .longHistory, prepare: held) { journal in
+                PatternsScreen().environment(changing(journal))
+            }
     }
 
     /// Today with each M6 strip line, drawn as the engine words it.
@@ -46,18 +49,31 @@ enum PatternsRenders {
         return model
     }
 
-    /// The report has already run this hour, so a render draws the seeded one.
-    @MainActor static func held(_ journal: JournalModel) async { journal.reportUpkeep.ranAt = journal.clock() }
+    /// The report has already run this hour, so a render draws the seeded one: made here over the whole seeded journal.
+    @MainActor static func held(_ journal: JournalModel) async {
+        journal.reportUpkeep.ranAt = journal.clock()
+        whole = InsightsEngine.report(await PatternsModel().wholeInput(journal))
+    }
+
+    @MainActor private static var whole: InsightsReport?
 
     @MainActor static func wine(_ journal: JournalModel) -> String {
         (journal.activeHabits.first { $0.name == "Wine" } ?? journal.activeHabits.first)?.id ?? ""
+    }
+
+    /// `seeded` with the stretches a longer journal would show.
+    @MainActor static func changing(_ journal: JournalModel) -> PatternsModel {
+        let model = seeded(journal)
+        let report = InsightsReport(
+            asOf: journal.today, descriptions: model.report?.descriptions ?? [], changes: ChaptersRenders.chapters(journal))
+        return PatternsModel(report: report, markers: model.markers, lastWeekBuilt: model.lastWeekBuilt)
     }
 
     /// A model holding the report and two marked dates, one of them about Wine.
     @MainActor static func seeded(_ journal: JournalModel) -> PatternsModel {
         let today = journal.today
         return PatternsModel(
-            report: InsightsEngine.report(PatternsModel().input(journal)),
+            report: whole ?? InsightsEngine.report(PatternsModel().input(journal)),
             markers: [
                 DateMarker(id: "m1", day: today.adding(days: -45), name: "New job"),
                 DateMarker(id: "m2", day: today.adding(days: -80), name: "Moved house", habitID: wine(journal)),

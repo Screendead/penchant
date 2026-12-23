@@ -19,7 +19,7 @@ struct TodayProteinLine: View {
         let eaten = protein.map { "\(food.estimated.contains(.proteinG) ? "~" : "")\(Int($0.rounded()))" }
         let beside = [
             food.totals[.kcal].map { "\(food.estimated.contains(.kcal) ? "~" : "")\(journal.number($0.rounded())) kcal" },
-            caffeine(food).map { "\(journal.number($0.rounded())) mg caffeine" },
+            journal.caffeineMg(on: day).map { "\(journal.number($0.rounded())) mg caffeine" },
         ].compactMap { $0 }
         Button { navigator.open(.foodDay(day)) } label: {
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -44,18 +44,6 @@ struct TodayProteinLine: View {
             ([eaten.map { "Protein: \($0) of \(target)" } ?? "Protein: none logged, aim \(target)"] + beside).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today.protein")
-    }
-
-    /// The day's caffeine from its meals and from the habits that have a caffeine strength; nil with neither.
-    private func caffeine(_ food: FoodDay) -> Double? {
-        var total = food.totals[.caffeineMg]
-        for entry in journal.entries(on: journal.day) {
-            guard let strength = journal.habit(entry.viceID)?.strength, strength.unit == .mg,
-                let mg = FigureStrength(strength).of(HabitUse(entry: entry))
-            else { continue }
-            total = (total ?? 0) + mg
-        }
-        return total
     }
 }
 

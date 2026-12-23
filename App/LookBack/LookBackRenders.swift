@@ -5,8 +5,11 @@ import SwiftUI
 enum LookBackRenders {
     @MainActor static var cases: [RenderCase] {
         [
-            RenderCase("look-back", seed: .longHistory) { journal in
+            RenderCase("look-back", seed: .longHistory, prepare: PatternsRenders.held) { journal in
                 LookBackScreen().environment(PatternsRenders.seeded(journal))
+            },
+            RenderCase("look-back-end", seed: .longHistory, prepare: PatternsRenders.held) { journal in
+                LookBackScreen().environment(PatternsRenders.changing(journal)).defaultScrollAnchor(.bottom)
             },
             RenderCase("mark-date") { _ in MarkDateFlow() },
             RenderCase("year", seed: .longHistory, prepare: { await weighIns($0) }) { _ in YearScreen(year: nil) },
@@ -14,6 +17,9 @@ enum LookBackRenders {
             RenderCase("year-habit-card", seed: .longHistory) { _ in YearCardAlone(card: 2) },
             RenderCase("year-weigh-ins-card", seed: .longHistory, prepare: { await weighIns($0) }) { _ in YearCardAlone(card: -1) },
         ]
+            + First.cases("first-look-back", seed: .longHistory, prepare: PatternsRenders.held) { journal in
+                LookBackScreen().environment(PatternsRenders.changing(journal))
+            }
     }
 
     /// A weigh-in every four weeks of the year so far, drifting down, so the weigh-ins card draws.

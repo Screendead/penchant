@@ -67,6 +67,23 @@ public struct ChartFigures: Hashable, Sendable {
         snapshot.figure != figure || snapshot.values != (series.first?.values ?? [])
     }
 
+    /// A nutrient a day, for the same chart a habit draws in. A day with no figure has no bar.
+    public init(_ trend: FoodTrend, name: String, unit: String) {
+        view = .line
+        label = "\(name), last \(trend.starts.count) days"
+        figure = trend.average.map { "\(Comparison.number($0.rounded())) \(unit) a day" } ?? ""
+        comparison = nil
+        starts = trend.starts
+        stepDays = 1
+        series = [
+            Series(
+                name: name, habitID: nil, values: trend.values.map { $0 ?? 0 }, average: [], known: trend.values.map { $0 != nil })
+        ]
+        previousFigure = nil
+        previousLabel = nil
+        summary = "\(label): \(figure)."
+    }
+
     public init(_ spec: ChartSpec, book: FigureBook, locale: Locale = Locale(identifier: "en_GB")) {
         let drawn = spec.series + (spec.compare.map { [$0] } ?? [])
         let rangeDays = spec.rangeDays(today: book.today)

@@ -57,7 +57,13 @@ enum TrendsRenders {
             RenderCase("history-day", seed: .longHistory) { journal in
                 HistoryDayScreen(day: lastSaturday(journal), habitID: id("Wine", journal))
             },
+            RenderCase("history-all", seed: .longHistory, size: RenderCase.proMax, prepare: readAll) { _ in AllTime() },
         ]
+            + First.cases("first-history", seed: .longHistory, prepare: PatternsRenders.held) { journal in
+                var selection = wine(journal)
+                selection.range = .days90
+                return Choosing(selection) { Placed(.history) { Shell() } }.environment(PatternsRenders.seeded(journal))
+            }
     }
 
     @MainActor private static func id(_ name: String, _ journal: JournalModel) -> String {
@@ -100,12 +106,39 @@ private struct Loading: View {
             VStack(alignment: .leading, spacing: 0) {
                 TrendsBody(
                     data: TrendsData(
-                        selection: selection, coverage: .loading, book: nil, window: journal.figureBook(),
-                        windowFrom: journal.today.adding(days: -JournalModel.windowDays), health: []))
+                        selection: selection, coverage: .loading, drawn: nil,
+                        windowDrawn: TrendsDrawing.make(selection, book: journal.figureBook(), locale: journal.locale),
+                        windowFrom: journal.today.adding(days: -JournalModel.windowDays)))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Space.gutter)
             .padding(.vertical, Space.m)
+        }
+        .ground()
+    }
+}
+
+@MainActor private var allTime: TrendsData?
+
+/// All of it, read before the page is drawn: a render does not wait for a read.
+@MainActor private func readAll(_ journal: JournalModel) async {
+    let id = journal.habits.first { $0.name == "Vape" }?.id ?? ""
+    let selection = TrendsSelection(subject: ChartSpec.Series(.habit, id: id), range: .all, bucket: .day)
+    let read = await journal.rangeRead(selection.spec)
+    let drawing = TrendsDrawing.make(selection, book: journal.figureBook(history: read.history), locale: journal.locale)
+    allTime = TrendsData(selection: selection, coverage: read.coverage, drawn: drawing, windowDrawn: drawing, windowFrom: journal.today)
+}
+
+private struct AllTime: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let allTime {
+                    TrendsBody(data: allTime)
+                    HistoryTiles(drawing: allTime.drawn, subject: allTime.selection.subject).padding(.top, Space.m)
+                }
+            }
+            .padding(.horizontal, Space.gutter)
         }
         .ground()
     }

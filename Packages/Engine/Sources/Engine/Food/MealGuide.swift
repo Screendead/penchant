@@ -38,6 +38,8 @@ public struct MealGuide: Equatable, Sendable {
     /// 0.5 to 1.5 g per kg a day (Iraki 2019).
     public var fatLow: Int
     public var fatHigh: Int
+    /// What a page draws: the day's range for each nutrient the guide or UK advice gives one for, the protein first.
+    public var goals: [NutrientGoal] = []
     /// In reading order, the protein first.
     public var items: [GuideItem]
     /// How thin the evidence under this guide is, when it is.
@@ -48,8 +50,9 @@ public struct MealGuide: Equatable, Sendable {
     static let fallbackKg = 65.0
     static let muscle = "building and keeping muscle"
 
-    /// `strengthDay`: a strength session is planned today.
-    public static func of(_ a: FoodAnswers, strengthDay: Bool = false) -> MealGuide {
+    /// `strengthDay`: a strength session is planned today. `planKcal`: the day's energy the person's meal plan is
+    /// written to, which stands over the estimate.
+    public static func of(_ a: FoodAnswers, strengthDay: Bool = false, planKcal: Int? = nil) -> MealGuide {
         let known = (a.bodyKg ?? 0) > 0
         let kg = known ? a.bodyKg! : fallbackKg
         let kgWords = known ? "your \(kgText(kg)) kg" : "65 kg (a stand-in until you add your weight)"
@@ -258,7 +261,11 @@ public struct MealGuide: Equatable, Sendable {
 
         return MealGuide(
             goal: goal, aim: ProteinAim(low: aimLow, high: aimHigh, rough: !known, floor: floor),
-            fatLow: fatLow, fatHigh: fatHigh, items: items,
+            fatLow: fatLow, fatHigh: fatHigh,
+            goals: NutrientGoal.all(
+                a, goal: goal, protein: ProteinAim(low: aimLow, high: aimHigh, rough: !known, floor: floor), fat: fatLow...fatHigh,
+                extraKcal: extraKcal, planKcal: planKcal),
+            items: items,
             caveat: a.mealsADay == 1 && (goal == .gain || goal == .loseSlowly)
                 ? "No trial has tested one meal a day while building muscle, so this is the best reading of thin evidence."
                 : nil)

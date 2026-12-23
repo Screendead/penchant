@@ -88,6 +88,8 @@ struct TrendsChart: View {
     var rule: Double?
     /// A Health measure per bucket, drawn dashed under the marks on its own scale.
     var under: [Double?] = []
+    /// A goal's range, drawn as a wash behind the marks; an infinite end runs to the chart's edge.
+    var band: ClosedRange<Double>?
     var readout: (Int) -> BucketReadout? = { _ in nil }
     /// Opens a day bucket's day.
     var open: ((DayKey) -> Void)?
@@ -105,7 +107,7 @@ struct TrendsChart: View {
             }
             .accessibilityHidden(true)
             ChartMarks(
-                figures: figures, spec: spec, rule: rule, under: under, heldFrom: heldFrom,
+                figures: figures, spec: spec, rule: rule, under: under, band: band, heldFrom: heldFrom,
                 picked: figures.empty ? nil : $picked, tapped: { tap($0) }, height: 200)
         }
         .accessibilityElement(children: .ignore)
@@ -167,12 +169,14 @@ struct ChartMarks: View {
     let spec: ChartSpec
     var rule: Double?
     var under: [Double?] = []
+    var band: ClosedRange<Double>?
     /// Buckets of a line view that start before this day are left out: the phone does not hold them.
     var heldFrom: DayKey?
     /// The bucket under the finger; nil leaves the chart still.
     var picked: Binding<Int?>?
     var tapped: (Int) -> Void = { _ in }
     var height: CGFloat = 160
+    @State private var plotWidth: CGFloat = 340
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
@@ -184,6 +188,7 @@ struct ChartMarks: View {
         let x: Int
         let value: Double
         let average: Double?
+        var settled = true
     }
 
     var body: some View {
@@ -208,6 +213,13 @@ struct ChartMarks: View {
 
     private func chartView(_ chart: ChartLook) -> some View {
         Chart {
+            if let band {
+                let top = domain(0).upperBound
+                RectangleMark(yStart: .value("From", min(band.lowerBound, top)), yEnd: .value("To", min(band.upperBound, top)))
+                    .foregroundStyle(look.palette.text.color.opacity(0.09))
+                if band.lowerBound > 0 { bandEdge(band.lowerBound) }
+                if band.upperBound < top { bandEdge(band.upperBound) }
+            }
             ForEach(underMarks, id: \.x) { point in
                 LineMark(x: .value("When", point.x), y: .value("Health", point.y), series: .value("Line", "health"))
                     .foregroundStyle(look.palette.muted.color)
@@ -267,6 +279,13 @@ struct ChartMarks: View {
             }
         }
         .frame(height: height)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { plotWidth = max($0, 1) }
+    }
+
+    private func bandEdge(_ y: Double) -> some ChartContent {
+        RuleMark(y: .value("Goal", y))
+            .foregroundStyle(look.palette.outline.color)
+            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
     }
 
     private func bucket(at location: CGPoint, _ proxy: ChartProxy, _ geo: GeometryProxy) -> Int? {
@@ -276,12 +295,28 @@ struct ChartMarks: View {
         return min(count - 1, max(0, Int(x.rounded())))
     }
 
+    /// Past this many buckets bars would touch, so the first series is its average as a curve.
+    private static var mostBars: Int { 100 }
+
+    /// Two thirds of a bucket, so a gap always shows between bars.
+    private var barWidth: CGFloat { max(1.5, min(plotWidth / CGFloat(xCount + 1) * 0.66, 28)) }
+
     @ChartContentBuilder private func mark(_ mark: Mark, _ chart: ChartLook) -> some ChartContent {
-        if mark.series == 0, scale(0) == .count {
-            BarMark(x: .value("When", mark.x), y: .value("Amount", mark.value))
+        if mark.series == 0, scale(0) == .count, xCount > Self.mostBars, !mark.settled {
+        } else if mark.series == 0, scale(0) == .count, xCount > Self.mostBars {
+            let level = mark.average ?? mark.value
+            AreaMark(x: .value("When", mark.x), y: .value("Average", level), series: .value("Line", "0"))
+                .foregroundStyle(LinearGradient(colors: [ink(0).opacity(0.3), ink(0).opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                .interpolationMethod(chart.interpolation)
+            LineMark(x: .value("When", mark.x), y: .value("Average", level), series: .value("Line", "0"))
+                .foregroundStyle(ink(0))
+                .lineStyle(StrokeStyle(lineWidth: chart.lineWidth))
+                .interpolationMethod(chart.interpolation)
+        } else if mark.series == 0, scale(0) == .count {
+            BarMark(x: .value("When", mark.x), y: .value("Amount", mark.value), width: .fixed(barWidth))
                 .foregroundStyle(ink(0).opacity(mark.average == nil ? 1 : 0.35))
                 .cornerRadius(chart.barCorner)
-            if let average = mark.average {
+            if let average = mark.average, mark.settled {
                 LineMark(x: .value("When", mark.x), y: .value("Average", average), series: .value("Line", "0"))
                     .foregroundStyle(ink(0))
                     .lineStyle(StrokeStyle(lineWidth: chart.lineWidth))
@@ -327,7 +362,10 @@ struct ChartMarks: View {
                 return Mark(
                     id: "\(i)-\(x)", series: i, x: x, value: fit(s.values[x], from: i),
                     // The trailing average would count the days the phone does not hold as zeros.
-                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i))
+                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i),
+                    // Its first few average fewer days than its window, and swing with each.
+                    settled: x + 1 >= UsageRange.effectiveWindow(
+                        UsageRange.defaultWindow(stepDays: figures.stepDays), bucketCount: s.values.count))
             }
         }
     }
@@ -362,7 +400,8 @@ struct ChartMarks: View {
             let top = figures.series.indices.filter { scale($0) == .count }.flatMap {
                 figures.series[$0].values + figures.series[$0].average
             }.max() ?? 0
-            return 0...max(1, max(top, rule ?? 0) * 1.1)
+            let goal = band.map { $0.upperBound.isFinite ? $0.upperBound : $0.lowerBound } ?? 0
+            return 0...max(1, max(top, rule ?? 0, goal) * 1.1)
         }
     }
 
@@ -407,7 +446,15 @@ struct ChartMarks: View {
         switch figures.view {
         case .hours: return String(format: "%02d", x)
         case .weekdays: return ["M", "T", "W", "T", "F", "S", "S"][x]
-        case .line: return figures.starts.indices.contains(x) ? journal.chartDay(figures.starts[x]) : ""
+        case .line: return figures.starts.indices.contains(x) ? dateWords(figures.starts[x]) : ""
         }
+    }
+
+    /// "8 Dec" inside one year; "Dec 2024" once the chart reaches into another.
+    private func dateWords(_ day: DayKey) -> String {
+        guard let first = figures.starts.first, first.year != journal.today.year else { return journal.chartDay(day) }
+        var style = Date.FormatStyle(locale: journal.locale, timeZone: journal.timeZone).month(.abbreviated).year()
+        style.calendar = Calendar(identifier: .gregorian)
+        return journal.days.start(of: day).addingTimeInterval(12 * 3600).formatted(style)
     }
 }

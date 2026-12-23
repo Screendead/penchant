@@ -33,7 +33,7 @@ enum AppGuide {
     static func entry(_ route: Route) -> GuideEntry? {
         switch route {
         case .settingsScreenTime, .trainingPlan, .trainingProgress, .trainingSettings, .trainingAbout, .sessionLog,
-            .foodDay, .foods, .nutritionGoals:
+            .foodDay, .foods, .nutritionGoals, .foodTrends:
             SwitchGuide.entry(route)
         case .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
             .moodHistory, .stillInYou:
@@ -308,6 +308,7 @@ enum AppGuide {
         case .foodDay: "food.day"
         case .foods: "foods"
         case .nutritionGoals: "food.goals"
+        case .foodTrends: "food.trends"
         case .trendsCompare: "history.compare"
         case .trendsWhen: "history.when"
         case .trendsTriggers: "history.triggers"

@@ -1,0 +1,288 @@
+import Actions
+import Engine
+import Kit
+import Store
+import SwiftUI
+
+/// The Food place: today's protein as a ring with energy and caffeine beside it, the day's meals on its line, tonight's
+/// dinner or Log a meal, then a small drawn tile for each thing behind it.
+struct FoodScreen: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @State private var line: String?
+
+    var body: some View {
+        let today = journal.today
+        let food = journal.foodDay(today)
+        let guide = journal.mealGuide
+        let tonight = journal.foodShelves == nil ? nil : journal.tonight
+        let dinner = tonight.flatMap { $0.eaten ? nil : $0 }
+        VStack(spacing: 0) {
+            PlaceHeader("Food")
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    Button { navigator.open(.nutritionGoals) } label: {
+                        FoodToday(food: food, guide: guide, caffeine: journal.caffeineMg(on: today)).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Goals")
+                    if guide.aim.rough { QuietButton("Add your weight", ink: .text) { navigator.start(.weight) } }
+                    Button { navigator.open(.foodDay(today)) } label: {
+                        FoodDayStrip(meals: food.meals, planned: dinner == nil ? nil : journal.dinnerTime, now: journal.days.clockMinutes(of: journal.clock()))
+                            .frame(minHeight: Sizes.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("The day")
+                    actions(dinner)
+                    tiles
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.gutter)
+                .padding(.vertical, Space.m)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    @ViewBuilder private func actions(_ dinner: Tonight?) -> some View {
+        let log = { navigator.start(.meal(day: journal.today)) }
+        let label = { navigator.start(.label(.meal(day: journal.today))) }
+        VStack(alignment: .leading, spacing: Space.s) {
+            if let dinner {
+                HStack(spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Tonight").type(TypeScale.bodyS, .muted).fontWeight(.semibold)
+                        Text(dinner.meal.name).type(TypeScale.displayM).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    SecondaryPill("I had this", says: "I had \(dinner.meal.name)") { had(dinner) }.frame(maxWidth: 132)
+                }
+                .padding(.leading, Space.m - 2)
+                .padding([.vertical, .trailing], Space.s)
+                .card(.tile)
+            }
+            AdaptiveRow(spacing: Space.xs) {
+                PrimaryButton("Log a meal", action: log)
+                SecondaryPill("Read a label", says: "Read a label", action: label)
+            }
+            if let line { Text(line).type(TypeScale.body, .muted) }
+        }
+    }
+
+    private var tiles: some View {
+        VStack(spacing: Space.xs) {
+            if journal.foodShelves != nil {
+                DinnersTile()
+                TilePair {
+                    ShoppingTile()
+                    KitchenTile()
+                }
+            }
+            TilePair {
+                ProteinTile()
+                WhenYouEatTile()
+            }
+            TilePair {
+                WeightTile()
+                PlaceTile("Saved foods", says: savedWords, action: { navigator.open(.foods) }) {
+                    TileFigure(journal.coachState.foods.count)
+                }
+            }
+        }
+    }
+
+    private var savedWords: String {
+        let names = journal.coachState.foods.prefix(3).map(\.name)
+        return names.isEmpty ? "None yet" : names.joined(separator: ", ")
+    }
+
+    private func had(_ tonight: Tonight) {
+        Task {
+            guard await journal.runPlan(MealPlanHad.self, .init(planID: tonight.planID, mealID: tonight.ref.id))?.outcome == .applied
+            else { return }
+            line = await TonightRows.kitchenLeft(tonight, journal: journal) ? MealWeekWords.kitchenLeft : nil
+        }
+    }
+}
+
+/// Protein as the ring, energy and caffeine beside it.
+struct FoodToday: View {
+    let food: FoodDay
+    let guide: MealGuide
+    let caffeine: Double?
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let day = ProteinDay(food: food, aim: guide.aim)
+        AdaptiveRow(spacing: Space.xl) {
+            VStack(spacing: Space.s) {
+                ProteinRing(day: day)
+                if size.isAccessibilitySize {
+                    Text("\(day.proteinWords) of \(day.aimWords) protein").type(TypeScale.rowTitle)
+                }
+            }
+            VStack(alignment: .leading, spacing: Space.xl) {
+                FoodStat(
+                    name: "kcal", value: food.totals[.kcal] ?? 0, estimated: food.estimated.contains(.kcal),
+                    goal: guide.goals.first { $0.nutrient == .kcal })
+                FoodStat(name: "mg caffeine", value: caffeine ?? 0, estimated: false, goal: guide.goals.first { $0.nutrient == .caffeineMg })
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// One of the day's figures, with its share of the goal under it where there is one.
+private struct FoodStat: View {
+    let name: String
+    let value: Double
+    let estimated: Bool
+    let goal: NutrientGoal?
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+                Text((estimated ? "~" : "") + journal.number(value.rounded())).type(TrainType.numeralM, value == 0 ? .muted : .text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if goal == nil { Text(name).type(TypeScale.bodyS, .muted) }
+            }
+            if let goal, let full = goal.high ?? goal.low {
+                ShareBar(share: value / full)
+                Text("of \(GoalWords.range(goal, journal: journal)) \(name)").type(TypeScale.bodyS, .muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The week's dinners as seven marks: had, tonight, planned or none.
+private struct DinnersTile: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let today = journal.today
+        let plan = journal.mealPlan(weekOf: today)?.value
+        let days = (0..<7).map { today.monday.adding(days: $0) }
+        let dinners = days.map { day in
+            plan.flatMap { MealWeekWords.dinner(on: day, in: $0) }.map { (name: $0.name, had: $0.made != nil) }
+                ?? (day >= today ? journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue) : nil).map { (name: $0.name, had: false) }
+        }
+        let marks: [DayMarks.Mark] = zip(days, dinners).map { day, dinner in
+            guard let dinner else { return .none }
+            return dinner.had ? .done : day == today ? .now : .ahead
+        }
+        let next = zip(days, dinners).first { $0 > today && $1 != nil }
+        PlaceTile(
+            "Dinners this week", says: next.map { "\(MealWeekWords.weekdays[$0.weekdayIndex]): \($1!.name)" } ?? (dinners.allSatisfy { $0 == nil } ? "None planned" : nil),
+            action: { navigator.open(.mealWeek) }
+        ) {
+            DayMarks(marks: marks, today: today.weekdayIndex).padding(.vertical, Space.xxs)
+        }
+    }
+}
+
+private struct ShoppingTile: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let list = journal.shoppingList
+        let lines = list.buy + list.check
+        let got = lines.filter(\.ticked).count
+        PlaceTile(
+            "Shopping", says: lines.isEmpty ? "Nothing to buy" : got == 0 ? "to buy" : "to buy, \(got) in the basket",
+            spoken: "\(lines.count - got) to buy", action: { navigator.open(.shopping) }
+        ) {
+            TileFigure(lines.count - got)
+            if !lines.isEmpty { ShareBar(share: Double(got) / Double(lines.count)) }
+        }
+    }
+}
+
+private struct KitchenTile: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let kitchen = journal.kitchen
+        let soon = KitchenTake.useFirst(kitchen, today: journal.today)
+        PlaceTile(
+            "Kitchen", says: soon.first.map { "Use first: \($0.item.name)" } ?? "in the kitchen",
+            spoken: "\(kitchen.count) things" + (soon.first.map { ", use \($0.item.name) first" } ?? ""), action: { navigator.open(.kitchen) }
+        ) {
+            TileFigure(kitchen.count)
+        }
+    }
+}
+
+/// A count as a tile's picture.
+struct TileFigure: View {
+    let words: String
+
+    init(_ count: Int) { words = "\(count)" }
+    init(_ words: String) { self.words = words }
+
+    var body: some View {
+        Text(words).type(TrainType.numeralM).lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
+/// Protein over the last two weeks; opens the trends.
+private struct ProteinTile: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let trend = FoodTrend(.proteinG, days: 14, today: journal.today) { journal.foodDay($0).totals[.proteinG] }
+        PlaceTile(
+            "Protein, 14 days", says: trend.average.map { "\(journal.number($0.rounded())) g a day" } ?? "No figures yet",
+            action: { navigator.open(.foodTrends(Nutrient.proteinG.rawValue)) }
+        ) {
+            MiniBars(values: trend.values, lit: [13])
+        }
+    }
+}
+
+private struct WhenYouEatTile: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let meals = journal.meals.map(\.meal)
+        let clock = EatingClock.of(meals, today: journal.today, zone: journal.timeZone)
+        PlaceTile(
+            "When you eat", says: clock.usual.map { "\(BodyWords.clock($0.first)) to \(BodyWords.clock($0.last))" },
+            action: { navigator.open(.whenYouEat) }
+        ) {
+            HourStrip(values: hours(meals), height: SmallDrawing.height - Space.m)
+        }
+    }
+
+    private func hours(_ meals: [Meal]) -> [Double] {
+        var out = [Double](repeating: 0, count: 24)
+        for meal in meals { if let hour = meal.time.flatMap({ Int($0.prefix(2)) }), out.indices.contains(hour) { out[hour] += 1 } }
+        return out
+    }
+}
+
+private struct WeightTile: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(SettingsModel.self) private var settings
+
+    var body: some View {
+        let kg = journal.weighIns.map(\.weighIn).sorted { $0.atMs < $1.atMs }.suffix(16).map(\.kg)
+        PlaceTile(
+            "Weight", says: kg.last.map { BodyWords.mass($0, settings.units, journal) } ?? "No weigh-ins yet",
+            action: { navigator.open(.weight) }
+        ) {
+            if kg.count > 1 { MiniLine(values: kg) } else { MiniBars(values: []) }
+        }
+    }
+}
