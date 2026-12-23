@@ -22,7 +22,7 @@ struct Lens: View {
                 LensGround(field: field, marks: marks)
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: look.reduceMotion || fixed != nil || phase != .active)) { context in
                     let t = look.reduceMotion ? 0 : fixed ?? context.date.timeIntervalSince(began)
-                    LensGlass(field: field, marks: marks, at: field.lens(at: t))
+                    LensGlass(field: field, marks: marks, at: field.lens(at: t, over: marks))
                 }
             }
         }
@@ -60,9 +60,20 @@ private struct LensField {
 
     func point(_ mark: LensMark) -> CGPoint { cell(day: mark.ago, hour: Double(mark.minute) / 60 - 0.5) }
 
-    /// A slow figure that never repeats while anyone waits.
-    func lens(at t: TimeInterval) -> CGPoint {
-        CGPoint(
+    /// From entry to entry, resting on each; with none, a slow figure that never repeats while anyone waits.
+    func lens(at t: TimeInterval, over marks: [LensMark]) -> CGPoint {
+        guard marks.isEmpty else {
+            let hop = 1.5, i = (t / hop).rounded(.down)
+            func rest(_ n: Double) -> CGPoint {
+                let p = point(marks[min(marks.count - 1, Int(TermROM.hash(n, 3) * Double(marks.count)))])
+                let inset = Self.radius * 0.6
+                return CGPoint(x: min(max(p.x, inset), size.width - inset), y: min(max(p.y, inset), size.height - inset))
+            }
+            let k = min(1, (t / hop - i) / 0.72), ease = k * k * k * (k * (6 * k - 15) + 10)
+            let a = rest(i), b = rest(i + 1)
+            return CGPoint(x: a.x + (b.x - a.x) * ease, y: a.y + (b.y - a.y) * ease)
+        }
+        return CGPoint(
             x: size.width / 2 + (size.width / 2 - Self.radius * 0.8) * sin(t * 0.62 + 0.4),
             y: size.height / 2 + (size.height / 2 - Self.radius * 0.8) * sin(t * 0.91 + 0.3))
     }

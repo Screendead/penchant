@@ -116,14 +116,7 @@ struct Shell: View {
             // lay behind the bar. The bar stays put while pages slide over it.
             VStack(spacing: 0) {
                 NavigationStack(path: $navigator.path) {
-                    ZStack {
-                        switch navigator.place {
-                        case .today: TodayScreen()
-                        case .history: TrendsScreen()
-                        case .training: TrainingScreen()
-                        case .food: FoodScreen()
-                        }
-                    }
+                    Places(shown: navigator.place)
                     // Here, not on Today: the report and Needs need it whichever place is shown.
                     .patternsUpkeep()
                     .skinTransition(.placeSwitched, on: navigator.place)

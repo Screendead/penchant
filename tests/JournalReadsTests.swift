@@ -34,6 +34,27 @@ import XCTest
         XCTAssertEqual(journal.beads(on: day).count, beads)
     }
 
+    /// One change reaches a follower twice, itself and through what is worked out from it. Runs that doubled with each
+    /// log once took every system handle the app may hold, and iOS ended it.
+    func testAFollowerRunsOnceForEachChange() async throws {
+        let journal = await PreviewJournal.model()
+        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
+        let day = journal.today
+        let before = journal.count(of: coffee.id, on: day)
+        var runs = 0
+        follow {
+            _ = (journal.entries, journal.dayLine, journal.beads(on: day), journal.count(of: coffee.id, on: day), journal.needs)
+            runs += 1
+            return runs < 5000
+        }
+        for n in 1...8 {
+            await journal.logOne(coffee)
+            await until { journal.count(of: coffee.id, on: day) == before + Double(n) }
+        }
+        XCTAssertGreaterThan(runs, 8)
+        XCTAssertLessThan(runs, 80)
+    }
+
     func testOneCollectionNeverRedrawsAnothersReaders() async throws {
         let journal = await PreviewJournal.model(.fullDay)
         let habit = journal.habits[0]

@@ -58,6 +58,8 @@ struct LabelFlow: View {
     /// The habit picked here; nil leaves the one the label is certainly for, if any.
     @State private var picked: String?
     @State private var reading = false
+    /// The photo being read, shown in the camera's place meanwhile.
+    @State private var still: UIImage?
     @State private var saving = false
     @State private var photo: PhotosPickerItem?
     @State private var picking = false
@@ -129,7 +131,14 @@ struct LabelFlow: View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card), style: .continuous)
         return shape
             .fill(.black)
-            .overlay { if camera.usable { CameraPreview(session: camera.session).clipShape(shape) } }
+            .overlay {
+                if let still {
+                    Image(uiImage: still).resizable().scaledToFill()
+                } else if camera.usable {
+                    CameraPreview(session: camera.session)
+                }
+            }
+            .clipShape(shape)
             .overlay {
                 RoundedRectangle(cornerRadius: look.corner(Radius.tile), style: .continuous)
                     .strokeBorder(.white.opacity(0.5), lineWidth: 1.5)
@@ -137,7 +146,9 @@ struct LabelFlow: View {
             }
             .overlay {
                 if reading {
-                    Text("Reading").type(TypeScale.body).foregroundStyle(.white)
+                    Text("Reading").foregroundStyle(.white).type(TypeScale.body)
+                        .padding(.horizontal, Space.l).padding(.vertical, Space.s)
+                        .background(.black.opacity(0.7), in: Capsule())
                 } else if camera.denied {
                     Text("The camera is off for Penchant in Settings.").foregroundStyle(.white).type(TypeScale.body)
                         .multilineTextAlignment(.center).padding(Space.xxxl)
@@ -151,7 +162,9 @@ struct LabelFlow: View {
 
     private func read(_ data: Data) async {
         reading = true
+        still = UIImage(data: data)
         let got = await reader.read(image: data)
+        still = nil
         reading = false
         took(got)
     }

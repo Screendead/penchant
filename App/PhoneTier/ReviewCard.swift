@@ -55,7 +55,7 @@ struct ReviewCard: View {
                                         next.quantity = q
                                         row.kind = .entry(next)
                                     }),
-                                unit: "", in: 0.5...99, step: 0.5)
+                                unit: "", in: 0.5...99, step: 0.5, compact: true)
                         }
                     }
                 }

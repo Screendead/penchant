@@ -55,16 +55,15 @@ private struct NameMemory: Codable, Equatable {
     }
 
     private func track() {
-        guard let journal, let coach else { return }
-        withObservationTracking {
-            _ = journal.loaded
-            _ = journal.habits
-            _ = coach.consent.record
-        } onChange: { [self] in
-            Task { @MainActor in self.track() }
+        follow {
+            guard let journal = self.journal, let coach = self.coach else { return false }
+            _ = (journal.loaded, journal.habits, coach.consent.record)
+            return true
+        } then: {
+            guard let journal = self.journal else { return }
+            self.notice(journal)
+            self.sendPending()
         }
-        notice(journal)
-        sendPending()
     }
 
     private func notice(_ journal: JournalModel) {

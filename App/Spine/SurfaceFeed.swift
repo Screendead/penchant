@@ -2,7 +2,6 @@ import Engine
 import AppIntents
 import Foundation
 import Kit
-import Observation
 import Store
 import WidgetKit
 import Wire
@@ -20,8 +19,6 @@ import Wire
     private var running = false
     private var lastPushed: (WatchContext, WatchExtras)?
     private var lastNames: [[String]]?
-    /// A log changes several things in a row and a first sync brings thousands: one write follows them all.
-    private static let settle = Duration.milliseconds(300)
     /// Writes again at midnight and when a check-in's window opens or closes, which no journal change marks.
     private var boundary: Task<Void, Never>?
 
@@ -41,7 +38,12 @@ import Wire
     func start() {
         guard !running else { return }
         running = true
-        track()
+        // A log changes several things in a row and a first sync brings thousands: one write follows them all.
+        follow(settle: .milliseconds(300)) { [weak self] in
+            guard let self, running else { return false }
+            write()
+            return true
+        }
     }
 
     /// Sign-out: nothing of this person stays in the App Group or on the Watch.
@@ -54,18 +56,6 @@ import Wire
         let watch = watch
         let day = journal.today.text
         Task { await watch.push(.signedOut(day: day), extras: WatchExtras()) }
-    }
-
-    private func track() {
-        guard running else { return }
-        withObservationTracking {
-            write()
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                try? await Task.sleep(for: Self.settle)
-                self?.track()
-            }
-        }
     }
 
     func write() {

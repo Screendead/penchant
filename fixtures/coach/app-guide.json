@@ -900,6 +900,22 @@
     },
     {
       "asks" : [
+        "session reminders"
+      ],
+      "body" : "Session reminders is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Session reminders"
+    },
+    {
+      "asks" : [
+        "the morning-after question"
+      ],
+      "body" : "The morning-after question is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "The morning-after question"
+    },
+    {
+      "asks" : [
         "crash reports"
       ],
       "body" : "Crash reports is in Settings › Privacy.",

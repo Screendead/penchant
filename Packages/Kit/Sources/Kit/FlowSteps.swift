@@ -5,45 +5,54 @@ import SwiftUI
 ///
 /// Every flow of more than one page draws them through this: a transition written on each page cannot know which way
 /// the flow is going.
-public struct FlowSteps<Step: Hashable, Content: View>: View {
+public struct FlowSteps<Step, ID: Hashable, Content: View>: View {
     let step: Step
+    let id: ID
     let content: (Step) -> Content
     @State private var shown: Step
     /// The steps gone through to reach `shown`, it last.
-    @State private var path: [Step]
+    @State private var path: [ID]
     @State private var turn = FlowTurn()
     @State private var turned = false
     @Environment(\.look) private var look
     @Environment(\.navDirection) private var direction
 
-    public init(_ step: Step, @ViewBuilder content: @escaping (Step) -> Content) {
+    /// `id` says which page a step is, for a step that carries more than its page: its progress, or what it made.
+    public init(_ step: Step, id: ID, @ViewBuilder content: @escaping (Step) -> Content) {
         self.step = step
+        self.id = id
         self.content = content
         _shown = State(initialValue: step)
-        _path = State(initialValue: [step])
+        _path = State(initialValue: [id])
     }
 
     public var body: some View {
+        let current = path.last ?? id
         ZStack {
-            content(shown)
+            // The page on screen follows its step's own changes; the one leaving keeps what it arrived with.
+            content(current == id ? step : shown)
                 // A pushed page's own entrance is not played again by a flow coming back to it.
                 .environment(\.navDirection, turned ? .back : direction)
-                .id(shown)
+                .id(current)
                 .transition(look.reduceMotion ? AnyTransition.opacity : AnyTransition(FlowSlide(turn: turn)))
         }
         .skinTransition(.pageTurned, back: .pageTurnedBack, on: path.count)
-        .haptic(.pageTurn, trigger: shown)
-        .onChange(of: step) { _, next in
+        .haptic(.pageTurn, trigger: current)
+        .onChange(of: id) { _, next in
             turned = true
-            if let visited = path.firstIndex(of: next) {
-                turn.back = true
-                path.removeSubrange((visited + 1)...)
-            } else {
-                turn.back = false
-                path.append(next)
+            let visited = path.firstIndex(of: next)
+            turn.back = visited != nil
+            withAnimation(look.change()) {
+                if let visited { path.removeSubrange((visited + 1)...) } else { path.append(next) }
+                shown = step
             }
-            withAnimation(look.change()) { shown = next }
         }
+    }
+}
+
+extension FlowSteps where Step == ID {
+    public init(_ step: Step, @ViewBuilder content: @escaping (Step) -> Content) {
+        self.init(step, id: step, content: content)
     }
 }
 
