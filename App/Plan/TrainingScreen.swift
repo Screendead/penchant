@@ -59,10 +59,14 @@ struct TrainingHero: View {
                 Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
                     .padding(.top, Space.l)
                 title("\(next.plan.title), \(next.plan.minutes) min")
-                if next.swappedFrom != nil, let reason = journal.readiness.reasons.first {
-                    Text("Eased. \(reason)").type(TypeScale.body, .muted).padding(.top, Space.xs)
-                }
+                if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
                 PrimaryButton("Start") { start(next) }.padding(.top, Space.xl)
+                ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in
+                    QuietRow("\(other.plan.title), \(other.plan.minutes) min") {
+                        if let ref = other.ref { navigator.start(.plannedSession(ref: ref)) }
+                    }
+                    .padding(.top, Space.xs)
+                }
             } else {
                 let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
                 figure(next.map { Fig.id(for: $0.plan) } ?? "breathe", moving: false).opacity(0.55)
@@ -128,6 +132,11 @@ struct StripDay: Identifiable {
 }
 
 extension JournalModel {
+    /// Why today's session is lighter than the plan's; nil when it is not.
+    func eased(_ s: ScheduledSession) -> String? {
+        s.swappedFrom == nil ? nil : readiness.reasons.first.map { "Eased. \($0)" }
+    }
+
     /// Monday to Sunday of this week, each with what its sessions came to; a day's best state wins.
     func stripDays() -> [StripDay] {
         let monday = today.monday
@@ -368,7 +377,7 @@ struct TodaysSessionPage: View {
 
     var body: some View {
         let session = journal.scheduled(count: 1).first { ($0.ref ?? $0.plan.key) == need.id.subject }
-        let eased = session?.swappedFrom != nil ? journal.readiness.reasons.first.map { "Eased. \($0)" } : nil
+        let eased = session.flatMap(journal.eased)
         FlowPage(
             session.map { "\($0.plan.title), \($0.plan.minutes) min" } ?? need.title,
             eyebrow: session.map { "Today, \(journal.timeWords($0.at))" }, lead: eased,

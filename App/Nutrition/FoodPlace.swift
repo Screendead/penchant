@@ -141,7 +141,10 @@ private struct CaffeineStat: View {
     @Environment(JournalModel.self) private var journal
 
     var body: some View {
-        WhileShown { journal.caffeineMg(on: day) ?? 0 } content: { FoodStat(name: "mg caffeine", value: $0, estimated: false, goal: goal) }
+        // Nil when nothing logged gives it: a coffee with no strength set is not 0 mg.
+        WhileShown { journal.caffeineMg(on: day) } content: { mg in
+            if let mg { FoodStat(name: "mg caffeine", value: mg, estimated: false, goal: goal) }
+        }
     }
 }
 
