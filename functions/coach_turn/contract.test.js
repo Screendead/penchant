@@ -24,7 +24,9 @@ test('every copy is the shared file, byte for byte', () => {
 
 test('everything the phone lets the coach do is on a desk, or left out on purpose', () => {
   const offered = new Set(Object.values(DESKS).flat().map((t) => t.id));
-  for (const id of Object.keys(catalogue.CATALOGUE.actions)) assert.equal(offered.has(id), !NOT_TALKED.includes(id), id);
+  const { actions, pageOnly } = catalogue.CATALOGUE;
+  for (const id of Object.keys(actions)) assert.equal(offered.has(id), !(id in NOT_TALKED), id);
+  for (const id of pageOnly) assert.ok(NOT_TALKED[id], `${id}: put it on a desk, or say why not`);
 });
 
 test('the schema gives each shared case its recorded outcome', () => {

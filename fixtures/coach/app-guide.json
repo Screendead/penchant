@@ -887,27 +887,30 @@
     },
     {
       "asks" : [
+        "ask how you feel after a log",
         "mood prompts"
       ],
-      "body" : "Mood prompts is in Settings › Reminders.",
+      "body" : "Ask how you feel after a log is in Settings › Reminders.",
       "route" : "settings.reminders",
-      "title" : "Mood prompts"
+      "title" : "Ask how you feel after a log"
     },
     {
       "asks" : [
+        "“still there?” after an urge",
         "still there? reminders"
       ],
-      "body" : "Still there? reminders is in Settings › Reminders.",
+      "body" : "“Still there?” after an urge is in Settings › Reminders.",
       "route" : "settings.reminders",
-      "title" : "Still there? reminders"
+      "title" : "“Still there?” after an urge"
     },
     {
       "asks" : [
+        "weigh-in",
         "weigh-in day"
       ],
-      "body" : "Weigh-in day is in Settings › Reminders.",
+      "body" : "Weigh-in is in Settings › Reminders.",
       "route" : "settings.reminders",
-      "title" : "Weigh-in day"
+      "title" : "Weigh-in"
     },
     {
       "asks" : [
@@ -919,11 +922,12 @@
     },
     {
       "asks" : [
+        "how you feel the morning after",
         "the morning-after question"
       ],
-      "body" : "The morning-after question is in Settings › Reminders.",
+      "body" : "How you feel the morning after is in Settings › Reminders.",
       "route" : "settings.reminders",
-      "title" : "The morning-after question"
+      "title" : "How you feel the morning after"
     },
     {
       "asks" : [

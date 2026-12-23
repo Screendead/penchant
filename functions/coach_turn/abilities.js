@@ -71,7 +71,7 @@ const MORE_TOOLS = {
   name: 'more_tools',
   description:
     'Get another desk\'s tools when the message asks for a change yours cannot make. journal: habits, entries, urges, ' +
-    'moods, day notes, marked dates. food: meals, saved foods, kitchen, shopping, meal plans. training: plan, sessions, ' +
+    'moods, day notes, marked dates. food: meals, saved foods, kitchen, shopping and what it cost, meal plans, children. training: plan, sessions, ' +
     'training setup.',
   input_schema: {
     type: 'object',
@@ -143,7 +143,7 @@ const SETTINGS = {
 const CHANGE_SETTING = {
   name: 'change_setting',
   description:
-    'Propose changing one setting; the person confirms it on a card, so never say it is done. Values: units ' +
+    'Change one setting. Values: units ' +
     'kilograms|pounds; theme paper|terminal|neon; checkInPace off|once|twice|three; moodPrompts ' +
     'never|oneInThree|always; reduceMotion, stillThereReminders, sessionReminders, morningChecks (the morning-after ' +
     'question), crashReports true|false; bedtime, ' +
@@ -162,7 +162,7 @@ const CHANGE_SETTING = {
 
 const REMINDERS_OFF = {
   name: 'reminders_all_off',
-  description: 'Propose turning off every reminder; the person confirms it on a card.',
+  description: 'Turn off every reminder.',
   input_schema: { type: 'object', properties: {}, additionalProperties: false },
 };
 
@@ -387,7 +387,8 @@ const ROUTER_SYSTEM = [
   'log: they are only recording things they had, did or felt ("2 coffees and a cig", "beers and a kebab last night, feeling',
   'rough"). Not log but talk: a message that also asks for anything else; correcting something already logged ("the wrap was',
   'only half", "make that 2"); pain or an injury ("my knee hurts on squats"); not wanting to train ("can\'t be arsed today",',
-  'domain train); what is planned or coming up.',
+  'domain train); how they feel the morning after a session ("knee\'s fine this morning", domain train); what a shop cost',
+  '("spent £40 at Tesco", domain food); what is planned or coming up.',
   'ask: a question answered by counting or listing what they logged ("how many drinks in May", "am I sleeping less", "what',
   'have I squatted this month").',
   'talk: everything else about them or the app: chat, advice, how the app works, and anything they want changed, set up,',
@@ -396,7 +397,7 @@ const ROUTER_SYSTEM = [
   'none: nothing to do with their life, body, journal or the app (why_none not_about_journal_or_app), unsafe (unsafe), or',
   'not understandable (unclear). Otherwise why_none "".',
   'domain: train for sessions, exercise, the plan, kit and being pushed; food for meals, eating, the kitchen, shopping,',
-  'recipes and weight; else habits, mood or general. short: true when the answer is yes or no, how much, when or which.',
+  'recipes, children and weight; else habits, mood or general. short: true when the answer is yes or no, how much, when or which.',
   'sure: how sure you are of the label. When "no", give the two likeliest labels in clarify and one short question in',
   'clarifyQuestion; otherwise clarify [] and clarifyQuestion "".',
   DATA_RULE,
