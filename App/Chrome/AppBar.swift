@@ -16,6 +16,8 @@ struct BottomChrome: View {
             if typing || !root { UndoSlot(gap: Space.xs) }
             if !typing {
                 VStack(spacing: 0) {
+                    ReadTroubleLine()
+                    RunningSessionBar().padding(.horizontal, Space.gutter).padding(.top, Space.s)
                     if root {
                         CoachRow().modifier(OfferHaptics())
                             .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
@@ -30,6 +32,22 @@ struct BottomChrome: View {
         .changes(on: root)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+    }
+}
+
+/// What of the journal the server keeps refusing, in a few words, while it does.
+private struct ReadTroubleLine: View {
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        ZStack {
+            if let trouble = journal.readTrouble {
+                Text(trouble).type(TypeScale.bodyS, .muted).multilineTextAlignment(.center)
+                    .padding(.horizontal, Space.gutter).padding(.top, Space.xs)
+                    .accessibilityIdentifier("read.trouble")
+            }
+        }
+        .changes(on: journal.readTrouble)
     }
 }
 
