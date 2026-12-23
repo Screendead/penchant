@@ -30,7 +30,7 @@ enum SwitchGuide {
             GuideEntry(
                 title: "The day's food",
                 asks: ["day's food", "what i ate today", "calories today", "energy today", "nutrients", "vitamins"],
-                body: "Food, then The day: energy and protein against your aim, each meal, and each nutrient with how much of it is known.",
+                body: "Food, then The day: energy and protein against your aim, each meal, and each nutrient someone gave a figure for.",
                 target: .route(route))
         case .foods:
             GuideEntry(
@@ -42,7 +42,7 @@ enum SwitchGuide {
             GuideEntry(
                 title: "Food goals",
                 asks: ["protein aim", "protein goal", "nutrition goals", "food goals", "meal guide", "how much protein"],
-                body: "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
+                body: "Food, then Goals: today's protein against your aim, the split over your meals, and the day's energy.",
                 target: .route(route))
         case .trainingProgress: ProgressGuide.progress
         case .trainingPlan:

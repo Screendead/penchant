@@ -5,7 +5,7 @@ import Kit
 import Store
 import SwiftUI
 
-/// Food › Week: this week's plan, a day a row, with Shopping and the week's shops under it.
+/// Food › Week: this week's plan, a day a row, with Shopping under it.
 struct MealWeekScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -15,15 +15,24 @@ struct MealWeekScreen: View {
         Page("Food", back: { navigator.back() }) {
             let today = journal.today
             let plan = journal.mealPlan(weekOf: today)
+            let rest = MealPlanning.restOfWeek(journal)
+            let planWithCoach = {
+                guard let first = rest.first else { return }
+                MealPlanning.days = rest
+                navigator.openCoach()
+                Task { await conversation.planDay(MealPlanning.ask(first, slots: [], another: false, journal: journal)) }
+            }
             Text("This week").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            if plan == nil, !rest.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(0..<7, id: \.self) { offset in
                     let day = today.monday.adding(days: offset)
                     let dinner = plan.flatMap { MealWeekWords.dinner(on: day, in: $0.value) }
                     let typed = dinner == nil && day >= today ? journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue) : nil
                     let open = dinner != nil || day >= today
+                    let name = dinner?.name ?? typed?.name
                     LinkRow(
-                        dinner?.name ?? typed?.name ?? (day < today ? "Nothing planned" : "Add a dinner"), lead: MealWeekWords.weekdays[offset],
+                        name ?? "", lead: MealWeekWords.weekdays[offset],
                         value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) }
                             ?? MealWeekWords.value(dinner, day: day, today: today),
                         ink: dinner == nil ? .muted : .text, chevron: open
@@ -35,23 +44,16 @@ struct MealWeekScreen: View {
                             navigator.start(.planSlot(day: day, slot: MealSlot.dinner.rawValue))
                         }
                     }
+                    .accessibilityLabel("\(journal.longDayWords(day)), no dinner\(open ? ", add one" : "")", isEnabled: name == nil)
                 }
             }
             .padding(.top, Space.xl)
             VStack(alignment: .leading, spacing: 0) {
-                let rest = MealPlanning.restOfWeek(journal)
-                if let first = rest.first {
-                    LinkRow("Plan with the coach") {
-                        MealPlanning.days = rest
-                        navigator.openCoach()
-                        Task { await conversation.planDay(MealPlanning.ask(first, slots: [], another: false, journal: journal)) }
-                    }
-                }
+                if plan != nil, !rest.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
                 LinkRow("Shopping") { navigator.open(.shopping) }
                 if plan != nil { LinkRow("Who cooks and when") { navigator.start(.dinners(week: today.monday)) } }
             }
             .padding(.top, Space.xxl)
-            ShopsLine().padding(.top, Space.l)
         }
     }
 }
@@ -81,7 +83,7 @@ enum MealWeekWords {
         return offline ? "Offline" : "Writing the recipe"
     }
 
-    static let kitchenLeft = "Logged. The shared kitchen wasn't reached, so nothing was taken out."
+    static let kitchenLeft = "Logged. The kitchen wasn't updated."
 }
 
 // MARK: What the plan actions read from the engine
