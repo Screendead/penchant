@@ -31,7 +31,6 @@ struct TrainingScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .ground()
     }
 }
 

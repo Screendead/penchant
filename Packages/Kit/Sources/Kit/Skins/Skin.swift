@@ -95,6 +95,8 @@ public struct SkinBead: Sendable, Hashable {
     func chartLook(look: Look) -> ChartLook
     /// Over a card, in its bounds, at `ambientRates.chrome`.
     func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView?
+    /// Whether `card` draws the card's edge, so Kit leaves its own line off.
+    var drawsCardEdge: Bool { get }
     /// Seconds a transition plays; 0 has none.
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval
     /// Over the changing page or place at `progress`, 0 to 1, while it plays.
@@ -129,6 +131,7 @@ extension Skin {
     public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { [] }
     public func chartLook(look: Look) -> ChartLook { .standard(look) }
     public func card(_ card: SkinCard, look: Look, t: TimeInterval) -> AnyView? { nil }
+    public var drawsCardEdge: Bool { false }
     public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval { 0 }
     public func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? { nil }
     public func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView {

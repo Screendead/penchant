@@ -44,6 +44,7 @@ enum TerminalGlyphs {
         case .settings: settings
         case .log: .plus
         case .mic: mic
+        case .camera: camera
         case .send: send
         case .back: back
         case .close: close
@@ -147,6 +148,20 @@ enum TerminalGlyphs {
         "..#.....#..",
         "...#####...",
         ".....#.....",
+    ])
+
+    static let camera = TermBitmap([
+        "...........",
+        "...#####...",
+        "...#...#...",
+        "####...####",
+        "#...###...#",
+        "#..#...#..#",
+        "#..#...#..#",
+        "#..#...#..#",
+        "#...###...#",
+        "###########",
+        "...........",
     ])
 
     static let send = TermBitmap([

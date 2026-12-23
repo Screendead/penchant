@@ -63,7 +63,6 @@ private struct FlowSwap: View {
     let navigator: Navigator
     /// The flow drawn: the navigator's, held through the cover's own dismissal after it goes nil.
     @State private var shown: FlowRoute?
-    @Environment(\.look) private var look
 
     init(app: AppModel, navigator: Navigator) {
         self.app = app
@@ -73,16 +72,13 @@ private struct FlowSwap: View {
 
     var body: some View {
         ZStack {
-            if let flow = shown, let journal = app.journal {
-                flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
-                    .id(flow)
-                    .transition(look.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))))
+            if let shown, let journal = app.journal {
+                FlowSteps(shown) { flow in
+                    flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
+                }
             }
         }
-        .onChange(of: navigator.flow) { old, new in
-            guard let new else { return }
-            if old == nil { shown = new } else { withAnimation(look.change()) { shown = new } }
-        }
+        .onChange(of: navigator.flow) { _, new in if let new { shown = new } }
     }
 }
 
@@ -116,25 +112,30 @@ struct Shell: View {
     var body: some View {
         @Bindable var navigator = navigator
         ZStack {
-            NavigationStack(path: $navigator.path) {
-                ZStack {
-                    switch navigator.place {
-                    case .today: TodayScreen()
-                    case .history: TrendsScreen()
-                    case .training: TrainingScreen()
-                    case .food: FoodScreen()
+            // Stacked, not an inset on the stack: an inset never reaches the pages inside it, so the end of every page
+            // lay behind the bar. The bar stays put while pages slide over it.
+            VStack(spacing: 0) {
+                NavigationStack(path: $navigator.path) {
+                    ZStack {
+                        switch navigator.place {
+                        case .today: TodayScreen()
+                        case .history: TrendsScreen()
+                        case .training: TrainingScreen()
+                        case .food: FoodScreen()
+                        }
+                    }
+                    // Here, not on Today: the report and Needs need it whichever place is shown.
+                    .patternsUpkeep()
+                    .skinTransition(.placeSwitched, on: navigator.place)
+                    // Once, under every place, so none can miss it.
+                    .ground()
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Route.self) { route in
+                        route.page.toolbar(.hidden, for: .navigationBar)
                     }
                 }
-                // Here, not on Today: the report and Needs need it whichever place is shown.
-                .patternsUpkeep()
-                .skinTransition(.placeSwitched, on: navigator.place)
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { route in
-                    route.page.toolbar(.hidden, for: .navigationBar)
-                }
+                BottomChrome()
             }
-            // On the stack, not on each page: the bar stays put while pages slide over it.
-            .safeAreaInset(edge: .bottom, spacing: 0) { BottomChrome() }
             .accessibilityHidden(navigator.coach != nil)
             if let entry = navigator.coach {
                 ConversationScreen(entry: entry)
@@ -175,7 +176,7 @@ struct Shell: View {
         case .today: navigator.show(.today)
         case .needs: journal.walkThrough.isEmpty ? navigator.show(.today) : navigator.start(.needs)
         case .checkIn(let promptID): navigator.start(.checkIn(promptID: promptID))
-        case .entryNote(let entryID): if journal.entry(entryID) != nil { navigator.start(.entryEdit(id: entryID)) }
+        case .entryNote(let entryID): if journal.entry(entryID) != nil { navigator.start(.entryNote(id: entryID)) }
         }
     }
 
@@ -216,9 +217,19 @@ struct UndoSlot: View {
             }
         }
         .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
-        .haptic(.log, trigger: journal.flash)
-        .haptic(.undo, trigger: journal.undone)
-        .haptic(.error, trigger: journal.refusals)
+        .modifier(OfferHaptics())
+    }
+}
+
+/// A log, an Undo and a refusal, felt once wherever the offer is drawn.
+struct OfferHaptics: ViewModifier {
+    @Environment(JournalModel.self) private var journal
+
+    func body(content: Content) -> some View {
+        content
+            .haptic(.log, trigger: journal.flash)
+            .haptic(.undo, trigger: journal.undone)
+            .haptic(.error, trigger: journal.refusals)
     }
 }
 
@@ -287,6 +298,7 @@ extension FlowRoute {
         case .log(let day): LogChooser(day: day)
         case .logHabit(let id, let day): LogHabitFlow(habitID: id, day: day)
         case .entryEdit(let id): EntryEditFlow(entryID: id)
+        case .entryNote(let id): EntryNoteFlow(entryID: id)
         case .habitNew: HabitEditFlow(habitID: nil)
         case .habitEdit(let id): HabitEditFlow(habitID: id)
         case .habitLine(let id): HabitLineFlow(habitID: id)

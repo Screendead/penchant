@@ -4,8 +4,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// A habit's page: the day's count and +1, what's usual, the week, the last 30 days, then rows: where to look, what
-/// to do, how it is set up, and Archive last.
+/// A habit's page: the day's count and +1, what's usual and the week, the last 30 days, its findings, then its last
+/// few entries, each opening to change. Everything that changes the habit itself is behind Edit.
 struct HabitScreen: View {
     let habitID: String
     @Environment(JournalModel.self) private var journal
@@ -25,7 +25,14 @@ struct HabitScreen: View {
     }
 
     var body: some View {
-        Page("Habit", back: { navigator.back() }) {
+        Page(
+            "Habit", back: { navigator.back() },
+            trailing: {
+                if let habit = journal.habit(habitID), !habit.locked {
+                    QuietButton("Edit") { navigator.start(.habitEdit(id: habitID)) }.accessibilityLabel("Edit this habit")
+                }
+            }
+        ) {
             if let habit = journal.habit(habitID) {
                 content(habit)
             } else {
@@ -66,65 +73,60 @@ struct HabitScreen: View {
             .accessibilityElement(children: .combine)
             .frame(maxWidth: .infinity, alignment: .leading)
             if !habit.archived && !habit.locked {
-                RoundButton("+1", says: "Log one \(habit.name)", diameter: 64) {
+                QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
+                TapOrHold {
                     Task { await journal.logOne(habit) }
+                } hold: {
+                    navigator.start(.logHabit(id: habit.id, day: journal.day))
+                } label: { act in
+                    RoundButton("+1", says: "Log one \(habit.name)", diameter: 64, action: act)
                 }
             }
         }
         .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
         .padding(.top, Space.xl)
 
-        let lines = [
-            coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
+        let facts = [
+            coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual?
+                .trimmingCharacters(in: ["."]) : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
         ].compactMap { $0 }
-        if !lines.isEmpty {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                ForEach(lines, id: \.self) { Text($0).type(TypeScale.bodyL) }
-            }
-            .vouched(coverage)
-            .padding(.top, Space.m)
+        if !facts.isEmpty {
+            WordFlow(spacing: Space.xs) { ForEach(facts, id: \.self) { Chip($0) } }
+                .vouched(coverage)
+                .padding(.top, Space.l)
         }
 
         lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, RowGroup<EmptyView>.gap)
 
         HabitPatterns(habitID: habit.id)
 
-        RowGroup {
-            LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
-            LinkRow("Patterns") { navigator.open(.patterns(habitID: habit.id)) }
-            if habit.strength != nil { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
-        }
+        recent(habit).padding(.top, RowGroup<EmptyView>.gap)
 
-        RowGroup {
-            if !habit.archived {
-                LinkRow("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
-            }
-            LinkRow("Make a report") { navigator.start(.report(habitID: habit.id)) }
-        }
-
-        if !habit.locked {
-            RowGroup {
-                LinkRow("Your line", value: lineWords(habit)) { navigator.start(.habitLine(id: habit.id)) }
-                LinkRow("Edit this habit") { navigator.start(.habitEdit(id: habit.id)) }
-            }
-
-            if let names = habit.aliases, !names.isEmpty {
-                otherNames(names, of: habit).padding(.top, RowGroup<EmptyView>.gap)
-            }
-
-            RowGroup {
-                if habit.archived {
-                    LinkRow("Bring it back", chevron: false) { Task { await bringBack(habit) } }
-                } else {
-                    LinkRow("Archive", ink: .muted, chevron: false) { Task { await archive(habit) } }
-                }
-            }
+        if habit.strength != nil {
+            RowGroup { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
         }
     }
 
-    /// The small chart: a tap opens Trends on this habit; "See all of it" opens it at All time.
+    /// The last few entries of the live window, newest first, then all of them.
+    private func recent(_ habit: Habit) -> some View {
+        let last = journal.entries.reversed().lazy.filter { $0.viceID == habit.id }.prefix(Self.recentEntries)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(last), id: \.id) { entry in
+                let day = journal.days.day(containing: entry.createdAt.date)
+                LinkRow(
+                    journal.amountWords(journal.amount(of: entry), of: habit), lead: journal.timeWords(entry.createdAt.date),
+                    value: day == journal.today ? "Today" : journal.dayWords(day)
+                ) { navigator.start(.entryEdit(id: entry.id)) }
+            }
+            QuietButton("Every entry") { navigator.open(.habitEntries(id: habit.id)) }.padding(.top, Space.xs)
+        }
+    }
+
+    private static let recentEntries = 4
+
+    /// The small chart: a tap opens Trends on this habit.
     private func lastThirtyDays(_ selection: TrendsSelection, book: FigureBook, coverage: Coverage) -> some View {
         let figures = ChartFigures(selection.spec, book: book, locale: journal.locale)
         return VStack(alignment: .leading, spacing: 0) {
@@ -154,12 +156,6 @@ struct HabitScreen: View {
             .accessibilityValue(coverage.isComplete ? figures.summary : "")
             .accessibilityAddTraits(.isButton)
             CoverageLine(coverage: coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
-            QuietButton("See all of it") {
-                var all = selection
-                all.range = .all
-                navigator.showTrends(all)
-            }
-            .padding(.top, Space.xs)
         }
     }
 
@@ -199,51 +195,6 @@ struct HabitScreen: View {
         let passed = urges.filter { $0.content.outcome == .passed }.count
         let said = "\(urges.count) \(urges.count == 1 ? "urge" : "urges") \(weekName(day))"
         return passed == 0 ? said : "\(said), \(passed) passed"
-    }
-
-    private func lineWords(_ habit: Habit) -> String {
-        guard let line = habit.line else { return "None" }
-        return "\(journal.amountWords(line.amount, of: habit)) a \(line.period.rawValue)"
-    }
-
-    private func otherNames(_ names: [String], of habit: Habit) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            GroupLabel("Other names")
-            WordFlow(spacing: Space.xs) {
-                ForEach(names, id: \.self) { name in
-                    Button {
-                        Task { await remove(name, from: habit) }
-                    } label: {
-                        HStack(spacing: Space.xs) {
-                            Text(name).type(TypeScale.bodyS, .muted)
-                            AppIcon(.close, size: Space.s).foregroundStyle(look.palette.muted.color)
-                        }
-                        .padding(.horizontal, Space.s)
-                        .frame(minHeight: Sizes.hitTarget)
-                        .overlay(Capsule().strokeBorder(look.palette.line.color, lineWidth: 1))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove \(name)")
-                }
-            }
-        }
-        .changes(on: names)
-    }
-
-    private func remove(_ name: String, from habit: Habit) async {
-        var input = HabitEdit.Input(habitId: habit.id)
-        input.aliases = .set((habit.aliases ?? []).filter { $0 != name })
-        await journal.run(HabitEdit.self, input, confirmed: true)
-    }
-
-    private func archive(_ habit: Habit) async {
-        let receipt = await journal.run(HabitArchive.self, HabitRef(habitId: habit.id), confirmed: true)
-        if receipt?.outcome == .applied { navigator.back() }
-    }
-
-    private func bringBack(_ habit: Habit) async {
-        await journal.run(HabitUnarchive.self, HabitRef(habitId: habit.id), confirmed: true)
     }
 }
 

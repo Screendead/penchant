@@ -6,9 +6,10 @@ import SwiftUI
 /// "Your line": the amount a day or a week the person sets for a habit.
 struct HabitLineFlow: View {
     let habitID: String
+    /// Back to the page it was opened from, where it is one page of the habit's.
+    let back: (() -> Void)?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
 
     @State private var page: Int
     @State private var period: LinePeriod?
@@ -17,31 +18,31 @@ struct HabitLineFlow: View {
     @State private var saving = false
 
     /// `page` is for renders of the second page.
-    init(habitID: String, page: Int = 0) {
+    init(habitID: String, page: Int = 0, back: (() -> Void)? = nil) {
         self.habitID = habitID
+        self.back = back
         _page = State(initialValue: page)
     }
 
     private var habit: Habit? { journal.habit(habitID) }
 
     var body: some View {
-        ZStack {
+        FlowSteps(page) { page in
             if page == 0 { periodPage } else { amountPage }
         }
-        .animation(look.change(), value: page)
         .onAppear(perform: fill)
     }
 
     private var periodPage: some View {
         FlowPage(
-            "A line for each day, or each week?", page: 0, of: 2, leave: FlowAction("Close") { navigator.endFlow() }
+            "A line for each day, or each week?", page: 0, of: 2, back: back,
+            leave: FlowAction("Close") { navigator.endFlow() }
         ) {
             VStack(spacing: ChoiceRow.gap) {
                 ChoiceRow("Each day", selected: period == .day) { pick(.day) }
                 ChoiceRow("Each week", selected: period == .week) { pick(.week) }
             }
         }
-        .transition(look.transition(.move(edge: .leading)))
     }
 
     private var amountPage: some View {
@@ -60,7 +61,6 @@ struct HabitLineFlow: View {
             }
                 .padding(.top, Space.xxl)
         }
-        .transition(look.transition(.move(edge: .trailing)))
     }
 
     /// Wide enough for any line already set.
@@ -95,6 +95,6 @@ struct HabitLineFlow: View {
             HabitSetLine.self,
             .init(habitId: habitID, amount: amount, period: amount == nil ? nil : (period ?? .day).rawValue),
             confirmed: true)
-        if receipt?.outcome == .applied { navigator.endFlow() }
+        if receipt?.outcome == .applied { if let back { back() } else { navigator.endFlow() } }
     }
 }

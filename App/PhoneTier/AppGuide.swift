@@ -23,7 +23,7 @@ enum AppGuide {
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
-        [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .habitNew, .habitEdit(id: ""),
+        [.log(day: today), .logHabit(id: "", day: today), .entryEdit(id: ""), .entryNote(id: ""), .habitNew, .habitEdit(id: ""),
             .habitLine(id: ""), .needs, .mood(entryID: nil), .moodEdit(id: ""), .urge(habitID: nil),
             .stillThere(urgeID: ""), .checkIn(promptID: ""), .dayNote(day: today), .weight, .workout,
             .label(.log(day: today)), .backup, .restore, .consent, .tagTidy] + SwitchGuide.flows(today: today)
@@ -112,7 +112,7 @@ enum AppGuide {
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
                 body: "Tap Log at the bottom, then a habit. Or type it here: “2 coffees”.", target: .flow(flow))
-        case .logHabit, .entryEdit, .habitEdit, .habitLine, .moodEdit, .stillThere, .checkIn:
+        case .logHabit, .entryEdit, .entryNote, .habitEdit, .habitLine, .moodEdit, .stillThere, .checkIn:
             // Each opens from the thing it changes: a habit row, an entry, a mood, a reminder.
             nil
         case .habitNew:
@@ -362,7 +362,7 @@ enum AppGuide {
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
             .addSession, .planProposal, .planDay:
             nil
-        case .logHabit, .entryEdit, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
+        case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:
             nil
         }

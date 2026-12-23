@@ -115,8 +115,10 @@ public struct DayDial: View {
 
     private var summary: String {
         var count = beads.count == 0 ? "No entries" : beads.count == 1 ? "1 entry" : "\(beads.count) entries"
-        let meals = marks.filter { $0.minutes == nil }.count, sessions = marks.count - meals
+        let moods = marks.filter(\.mood).count, meals = marks.filter { $0.minutes == nil && !$0.mood }.count
+        let sessions = marks.count - meals - moods
         if meals > 0 { count += meals == 1 ? ", 1 meal" : ", \(meals) meals" }
+        if moods > 0 { count += moods == 1 ? ", 1 mood" : ", \(moods) moods" }
         if sessions > 0 { count += sessions == 1 ? ", 1 session" : ", \(sessions) sessions" }
         guard let now else { return count }
         return count + ", " + String(format: "%02d:%02d", now / 60, now % 60)
@@ -150,7 +152,7 @@ extension View {
 /// The rim and the 24 hour ticks, in dial units scaled by `scale`. The prototype's face (`dial()` in
 /// docs/rebuild/plan/prototype/index.html, a 200 viewBox) is drawn here at 124/92 so its rim sits on `DialGeometry.rim`
 /// and its first bead radius on `beadTrack`.
-private struct Face: View {
+struct Face: View {
     nonisolated static let majorInner: CGFloat = 70
     nonisolated static let minorInner: CGFloat = 81
     nonisolated static let tickOuter: CGFloat = 116
@@ -208,7 +210,7 @@ private struct Face: View {
     }
 }
 
-/// Meals as dots on the rim and sessions as arcs along it, each cut out of the ground so it stands off the rim.
+/// Meals as dots on the rim, moods as rings and sessions as arcs along it, each cut out of the ground so it stands off the rim.
 private struct RimMarks: View {
     let marks: [RimMark]
     let scale: CGFloat
@@ -238,14 +240,19 @@ private struct RimMarks: View {
                     let halo = d + 1.5 * scale
                     let at = CGPoint(x: c.x + p.x * scale, y: c.y + p.y * scale)
                     context.fill(Path(ellipseIn: CGRect(x: at.x - halo, y: at.y - halo, width: 2 * halo, height: 2 * halo)), with: .color(ground))
-                    context.fill(Path(ellipseIn: CGRect(x: at.x - d, y: at.y - d, width: 2 * d, height: 2 * d)), with: .color(ink))
+                    let dot = Path(ellipseIn: CGRect(x: at.x - d, y: at.y - d, width: 2 * d, height: 2 * d))
+                    if mark.mood {
+                        context.stroke(dot, with: .color(ink), lineWidth: 1.75 * scale)
+                    } else {
+                        context.fill(dot, with: .color(ink))
+                    }
                 }
             }
         }
     }
 }
 
-private struct Hand: Shape {
+struct Hand: Shape {
     var minute: Double
     let scale: CGFloat
 

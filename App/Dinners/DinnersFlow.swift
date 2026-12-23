@@ -116,7 +116,7 @@ struct DinnersFlow: View {
                 }
             }
         ) {
-            DinnerClock(minute: Binding(get: { value }, set: { minute = $0 })).padding(.top, Space.xl)
+            TimeDial(minutes: Binding(get: { value }, set: { minute = $0 }))
         }
     }
 
@@ -254,20 +254,6 @@ private struct DinnerDayRow: View {
     }
 }
 
-/// The big dinner time with a minus and a plus, in 15-minute steps.
-struct DinnerClock: View {
-    @Binding var minute: Int
-
-    var body: some View {
-        HStack(spacing: Space.xxl) {
-            RoundButton("−", says: "Earlier") { minute = max(0, minute - 15) }
-            Text(DinnerWords.clock(minute)).type(TypeScale.stepperFigure).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-            RoundButton("+", says: "Later") { minute = min(23 * 60 + 45, minute + 15) }
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
 enum DinnerWords {
     static func count(_ n: Int) -> String { ["None", "One", "Two", "Three", "Four", "Five", "Six"][min(max(n, 0), 6)] }
 
@@ -355,7 +341,7 @@ struct DinnerTimeFlow: View {
                 }
             }
         ) {
-            DinnerClock(minute: Binding(get: { value }, set: { minute = $0 })).padding(.top, Space.xl)
+            TimeDial(minutes: Binding(get: { value }, set: { minute = $0 }))
         }
     }
 }

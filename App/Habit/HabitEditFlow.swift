@@ -3,73 +3,162 @@ import Kit
 import Store
 import SwiftUI
 
-/// A habit's name and unit: a new habit when `habitID` is nil.
+/// A new habit's name and unit, one after the other; or everything an existing habit is set up with on one page, each
+/// changed and saved on a page of its own.
 struct HabitEditFlow: View {
+    enum Step: Hashable { case all, name, unit, label, line, names }
+
     let habitID: String?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
-    @State private var page: Int
+    @State private var step: Step
     @State private var name = ""
     @State private var unit: UnitChoice?
     @State private var ownPlural = ""
     @State private var ownSingular = ""
     @State private var filled = false
-    /// What the strength line will save: `.keep` until a label is read.
-    @State private var strength: Patch<StrengthInput> = .keep
+    /// A new habit's strength, saved with it.
+    @State private var strength: StrengthInput?
     @State private var saving = false
 
-    /// `page` is for renders of the second page.
-    init(habitID: String?, page: Int = 0) {
+    /// `step` is for renders of the later pages.
+    init(habitID: String?, step: Step? = nil) {
         self.habitID = habitID
-        _page = State(initialValue: page)
+        _step = State(initialValue: step ?? (habitID == nil ? .name : .all))
     }
 
     private var habit: Habit? { habitID.flatMap { journal.habit($0) } }
+    private var isNew: Bool { habitID == nil }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
-        ZStack {
-            switch page {
-            case 0: namePage
-            case 1: unitPage
-            default:
+        FlowSteps(step) { step in
+            switch step {
+            case .all: allPage
+            case .name: namePage
+            case .unit: unitPage
+            case .label:
                 LabelFlow(
-                    target: .habitStrength(habitID: habitID), back: { page = 1 },
+                    target: .habitStrength(habitID: habitID), back: { self.step = isNew ? .unit : .all },
                     done: { read in
-                        if let s = read.strength { strength = .set(s) }
-                        page = 1
-                    }
-                )
-                .transition(look.transition(.move(edge: .trailing)))
+                        if isNew {
+                            strength = read.strength
+                            self.step = .unit
+                        } else if let s = read.strength {
+                            Task { await change { $0.strength = .set(s) } }
+                        }
+                    })
+            case .line: HabitLineFlow(habitID: habitID ?? "", back: { self.step = .all })
+            case .names: namesPage
             }
         }
-        .animation(look.change(), value: page)
         .onAppear(perform: fill)
     }
 
+    // MARK: An existing habit
+
+    @ViewBuilder private var allPage: some View {
+        if let habit {
+            FlowPage(
+                habit.name, eyebrow: "Edit", leave: FlowAction("Done") { navigator.endFlow() },
+                secondary: habit.archived
+                    ? FlowAction("Bring it back", enabled: !saving) { Task { await archive(false, habit) } }
+                    : FlowAction("Archive", enabled: !saving, ink: .danger) { Task { await archive(true, habit) } }
+            ) {
+                VStack(spacing: 0) {
+                    LinkRow("Name", value: habit.name) { step = .name }
+                    LinkRow("Counted in", value: journal.unitWord(2, of: habit)) { step = .unit }
+                    LinkRow("Your line", value: lineWords(habit)) { step = .line }
+                    LinkRow("Strength", value: strengthWords ?? "Read a label") { step = .label }
+                    if let names = habit.aliases, !names.isEmpty {
+                        LinkRow("Other names", value: names.joined(separator: ", ")) { step = .names }
+                    }
+                }
+            }
+        } else {
+            FlowPage("That habit isn't there any more.", leave: leave)
+        }
+    }
+
+    private func lineWords(_ habit: Habit) -> String {
+        guard let line = habit.line else { return "None" }
+        return "\(journal.amountWords(line.amount, of: habit)) a \(line.period.rawValue)"
+    }
+
+    private var namesPage: some View {
+        let names = habit?.aliases ?? []
+        return FlowPage("Other names", back: { step = .all }, leave: leave) {
+            WordFlow(spacing: Space.xs) {
+                ForEach(names, id: \.self) { name in
+                    Button {
+                        Task { await change(stay: names.count > 1) { $0.aliases = .set(names.filter { $0 != name }) } }
+                    } label: {
+                        HStack(spacing: Space.xs) {
+                            Text(name).type(TypeScale.label)
+                            AppIcon(.close, size: Space.m).foregroundStyle(look.palette.muted.color)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .frame(minHeight: Sizes.hitTarget)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1.5))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SkinPress(.chip))
+                    .accessibilityLabel("Remove \(name)")
+                }
+            }
+            .changes(on: names)
+        }
+    }
+
+    private func archive(_ away: Bool, _ habit: Habit) async {
+        saving = true
+        defer { saving = false }
+        let ref = HabitRef(habitId: habit.id)
+        let receipt =
+            away
+            ? await journal.run(HabitArchive.self, ref, confirmed: true)
+            : await journal.run(HabitUnarchive.self, ref, confirmed: true)
+        guard receipt?.outcome == .applied else { return }
+        // Its page goes with it.
+        if away, navigator.path.last == .habit(id: habit.id) { navigator.back() }
+        navigator.endFlow()
+    }
+
+    /// Saves one change and goes back to the page of them all, or stays.
+    private func change(stay: Bool = false, _ edit: (inout HabitEdit.Input) -> Void) async {
+        guard let habitID else { return }
+        saving = true
+        defer { saving = false }
+        var input = HabitEdit.Input(habitId: habitID)
+        edit(&input)
+        if await journal.run(HabitEdit.self, input, confirmed: true)?.outcome == .applied, !stay { step = .all }
+    }
+
+    // MARK: Name and unit
+
     private var namePage: some View {
         FlowPage(
-            "What's it called?", page: 0, of: 2,
-            leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Next", enabled: !trimmed.isEmpty) { page = 1 }
+            "What's it called?", page: 0, of: isNew ? 2 : 1, back: isNew ? nil : { step = .all }, leave: leave,
+            primary: isNew
+                ? FlowAction("Next", enabled: !trimmed.isEmpty) { step = .unit }
+                : FlowAction("Save", enabled: !trimmed.isEmpty && trimmed != habit?.name && !saving) { saveName() }
         ) {
             KitField("Coffee, gum, wine", text: $name)
-                .submitLabel(.next)
-                .onSubmit { if !trimmed.isEmpty { page = 1 } }
+                .submitLabel(isNew ? .next : .done)
+                .onSubmit { if !trimmed.isEmpty { if isNew { step = .unit } else { saveName() } } }
         }
-        .transition(look.transition(.move(edge: .leading)))
     }
+
+    private func saveName() { Task { await change { $0.name = trimmed } } }
 
     private var unitPage: some View {
         FlowPage(
-            "What do you count?", page: 1, of: 2,
-            back: { page = 0 },
-            leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction(saveTitle, enabled: canSave) {
-                Task { await save() }
-            }
+            "What do you count?", page: 1, of: isNew ? 2 : 1, back: { step = isNew ? .name : .all }, leave: leave,
+            primary: FlowAction(isNew ? "Add \(trimmed)" : "Save", enabled: canSave) { Task { await saveUnit() } }
         ) {
             VStack(alignment: .leading, spacing: ChoiceRow.gap) {
                 ForEach(UnitChoice.all) { choice in
@@ -81,35 +170,26 @@ struct HabitEditFlow: View {
                         KitField("One: stick", text: $ownSingular)
                     }
                     .padding(.top, Space.s)
-                    .transition(look.transition(.opacity))
+                    .transition(.opacity)
                 }
             }
-            .animation(look.change(), value: unit)
-            LinkRow("Read a label", value: strengthWords) { page = 2 }
-                .padding(.top, Space.xl)
+            .changes(on: unit)
+            if isNew { LinkRow("Strength", value: strengthWords ?? "Read a label") { step = .label }.padding(.top, Space.xl) }
         }
-        .transition(look.transition(.move(edge: .trailing)))
     }
 
-    /// "13.5% · 175 ml", "80 mg caffeine": the strength as it will be saved, or nil for none.
+    /// "13.5%, 175 ml", "80 mg caffeine", or nil for none.
     private var strengthWords: String? {
-        let shown: StrengthInput? =
-            switch strength {
-            case .set(let s): s
-            case .clear: nil
-            case .keep:
-                habit?.strength.map {
-                    StrengthInput(unit: $0.unit.rawValue, servingMl: $0.servingMl, abv: $0.abv, caffeineMg: $0.caffeineMg)
-                }
+        let shown =
+            strength
+            ?? habit?.strength.map {
+                StrengthInput(unit: $0.unit.rawValue, servingMl: $0.servingMl, abv: $0.abv, caffeineMg: $0.caffeineMg)
             }
         guard let shown else { return nil }
         if let mg = shown.caffeineMg { return "\(journal.number(mg)) mg caffeine" }
         guard let ml = shown.servingMl else { return nil }
-        return [shown.abv.map { "\(journal.number($0))%" }, "\(journal.number(ml)) ml"].compactMap { $0 }
-            .joined(separator: " \u{00B7} ")
+        return [shown.abv.map { "\(journal.number($0))%" }, "\(journal.number(ml)) ml"].compactMap { $0 }.joined(separator: ", ")
     }
-
-    private var saveTitle: String { habitID != nil ? "Save" : trimmed.isEmpty ? "Add" : "Add \(trimmed)" }
 
     private var canSave: Bool {
         guard !trimmed.isEmpty, let unit, !saving else { return false }
@@ -139,29 +219,23 @@ struct HabitEditFlow: View {
         return (unit.unit, unit.plural, unit.singular)
     }
 
-    private func save() async {
+    private func saveUnit() async {
         guard let stored else { return }
+        if let habit {
+            return await change { input in
+                if stored.unit != habit.unit { input.unit = stored.unit.rawValue }
+                if stored.plural != habit.unitLabel { input.unitLabel = stored.plural.map { .set($0) } ?? .clear }
+                if stored.singular != habit.unitSingular { input.unitSingular = stored.singular.map { .set($0) } ?? .clear }
+            }
+        }
         saving = true
         defer { saving = false }
-        let receipt: ActionReceipt?
-        if let habit {
-            var input = HabitEdit.Input(habitId: habit.id)
-            if trimmed != habit.name { input.name = trimmed }
-            if stored.unit != habit.unit { input.unit = stored.unit.rawValue }
-            if stored.plural != habit.unitLabel { input.unitLabel = stored.plural.map { .set($0) } ?? .clear }
-            if stored.singular != habit.unitSingular {
-                input.unitSingular = stored.singular.map { .set($0) } ?? .clear
-            }
-            input.strength = strength
-            receipt = await journal.run(HabitEdit.self, input, confirmed: true)
-        } else {
-            receipt = await journal.run(
-                HabitCreate.self,
-                .init(
-                    name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular,
-                    strength: { if case .set(let s) = strength { s } else { nil } }()),
-                confirmed: true)
-        }
+        let receipt = await journal.run(
+            HabitCreate.self,
+            .init(
+                name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular,
+                strength: strength),
+            confirmed: true)
         if receipt?.outcome == .applied { navigator.endFlow() }
     }
 }

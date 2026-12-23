@@ -41,13 +41,12 @@ struct DayNoteFlow: View {
     private var save: FlowAction { FlowAction("Save note", enabled: canSave) { Task { await write(trimmed) } } }
 
     var body: some View {
-        ZStack {
+        FlowSteps(step) { step in
             switch step {
-            case .text: textPage.transition(look.transition(.move(edge: .leading)))
-            case .tags: tagsPage.transition(look.transition(.move(edge: .trailing)))
+            case .text: textPage
+            case .tags: tagsPage
             }
         }
-        .changes(on: step)
         .onChange(of: note, initial: true) { _, note in seed(note) }
         .task {
             // The stream may not have delivered the day's note yet; an empty page after a moment is a new note.
@@ -167,6 +166,8 @@ struct WeightFlow: View {
 
     @State private var step: Step
     @State private var value: Double?
+    /// The first weight ever, typed: there is no figure to start a line from.
+    @State private var typed = ""
     @State private var waist = ""
     @State private var neck = ""
     @State private var hips = ""
@@ -174,7 +175,6 @@ struct WeightFlow: View {
     @Environment(AppModel.self) private var app
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
     @Environment(\.health) private var health
     /// Health's access for body mass when the page opened: the card stays only for someone not yet asked.
     @State private var healthAtOpen: HealthAccess?
@@ -193,35 +193,41 @@ struct WeightFlow: View {
         guard let last else { return fromHealth }
         return fromHealth.at.timeIntervalSince1970 * 1000 > Double(last.atMs) ? fromHealth : nil
     }
-    /// The newest weight, Health's or the journal's, in the person's units to one decimal, else a plain figure.
-    private var start: Double {
-        guard let kg = healthNewer?.kg ?? last?.kg else { return units == .pounds ? 160 : 75 }
-        return (kg * perKg * 10).rounded() / 10
+    private var range: ClosedRange<Double> { (20 * perKg).rounded(.up)...(400 * perKg).rounded(.down) }
+    /// The newest weight, Health's or the journal's, in the person's units to one decimal; nil before the first.
+    private var start: Double? { (healthNewer?.kg ?? last?.kg).map { ($0 * perKg * 10).rounded() / 10 } }
+    private var shown: Double? {
+        if start != nil { return value ?? start }
+        return cm(typed).flatMap { range.contains($0) ? ($0 * 10).rounded() / 10 : nil }
     }
-    private var shown: Double { value ?? start }
-    private var words: String { "\(journal.number(shown)) \(unitWord)" }
+    private var logIt: String { shown.map { "Log \(journal.number($0)) \(unitWord)" } ?? "Log" }
 
     var body: some View {
-        ZStack {
+        FlowSteps(step) { step in
             switch step {
-            case .weight: weightPage.transition(look.transition(.move(edge: .leading)))
-            case .tape: tapePage.transition(look.transition(.move(edge: .trailing)))
+            case .weight: weightPage
+            case .tape: tapePage
             }
         }
-        .changes(on: step)
     }
 
     private var weightPage: some View {
         FlowPage(
             "What do you weigh?", page: 0, of: 2, leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Log \(words)", enabled: !saving) { Task { await log() } },
+            primary: FlowAction(logIt, enabled: shown != nil && !saving) { Task { await log() } },
             secondary: FlowAction("Add waist, neck and hips") { step = .tape }
         ) {
             VStack(spacing: Space.xxxl) {
-                AmountStepper(
-                    value: Binding(get: { shown }, set: { value = ($0 * 10).rounded() / 10 }), unit: unitWord,
-                    in: (20 * perKg).rounded(.up)...(400 * perKg).rounded(.down), step: 0.1,
-                    text: { journal.number($0) })
+                if let start {
+                    AmountStepper(
+                        value: Binding(get: { value ?? start }, set: { value = ($0 * 10).rounded() / 10 }), unit: unitWord,
+                        in: range, step: 0.1, text: { journal.number($0) })
+                } else {
+                    KitField("Weight, \(unitWord)", text: $typed)
+                        #if os(iOS)
+                            .keyboardType(.decimalPad)
+                        #endif
+                }
                 if let reading = healthNewer {
                     Text("Apple Health: \(journal.weightWords(kg: reading.kg, units: units)), \(dayWords(reading.at))")
                         .type(TypeScale.body, .muted).multilineTextAlignment(.center)
@@ -255,7 +261,7 @@ struct WeightFlow: View {
         FlowPage(
             "Waist, neck and hips", page: 1, of: 2, back: { step = .weight },
             leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Log \(words)", enabled: !saving && tapeValid) { Task { await log() } }
+            primary: FlowAction(logIt, enabled: shown != nil && !saving && tapeValid) { Task { await log() } }
         ) {
             VStack(alignment: .leading, spacing: Space.l) {
                 tapeField("Waist", $waist)
@@ -296,6 +302,7 @@ struct WeightFlow: View {
     }
 
     private func log() async {
+        guard let shown else { return }
         saving = true
         defer { saving = false }
         let input = WeightLog.Input(value: shown, unit: units, waistCm: cm(waist), neckCm: cm(neck), hipsCm: cm(hips))
@@ -339,16 +346,15 @@ struct WorkoutFlow: View {
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
-        ZStack {
+        FlowSteps(step) { step in
             switch step {
-            case .kind: kindPage.transition(look.transition(.move(edge: .leading)))
-            case .when: whenPage.transition(look.transition(.move(edge: .trailing)))
-            case .distance: distancePage.transition(look.transition(.move(edge: .trailing)))
-            case .effort: effortPage.transition(look.transition(.move(edge: .trailing)))
-            case .confirm: confirmPage.transition(look.transition(.move(edge: .trailing)))
+            case .kind: kindPage
+            case .when: whenPage
+            case .distance: distancePage
+            case .effort: effortPage
+            case .confirm: confirmPage
             }
         }
-        .changes(on: step)
     }
 
     private var kindPage: some View {

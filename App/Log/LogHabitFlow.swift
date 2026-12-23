@@ -4,15 +4,15 @@ import Kit
 import Store
 import SwiftUI
 
-/// The amount, the time, then "What was going on?" for one habit.
+/// The amount and the time of one habit's new entry.
 struct LogHabitFlow: View {
     let habitID: String
     let day: DayKey
     let start: EntryPages.Step
-    let read: LabelFields?
+    let read: LabelResult?
 
     /// `start` opens on a later page and `read` with a label already read, for renders.
-    init(habitID: String, day: DayKey, start: EntryPages.Step = .amount, read: LabelFields? = nil) {
+    init(habitID: String, day: DayKey, start: EntryPages.Step = .amount, read: LabelResult? = nil) {
         self.habitID = habitID
         self.day = day
         self.start = start
@@ -22,113 +22,85 @@ struct LogHabitFlow: View {
     var body: some View { EntryPages(habitID: habitID, day: day, editing: nil, start: start, read: read) }
 }
 
-/// The pages of one entry, new or existing. A new entry is written only by the amount page's primary; after that
-/// the same pages edit it, so Back from "What was going on?" never logs it twice.
+/// The pages of one entry, new or existing: its amount, with its time and strength under it. A new entry closes on
+/// Log; an existing one also has what was going on, and Delete.
 struct EntryPages: View {
-    enum Step: Hashable { case amount, time, context, label }
+    enum Step: Hashable { case amount, time, day, context, label }
 
     let habitID: String
-    let day: DayKey
     /// The entry the flow opened on; nil while logging a new one.
     let editing: Entry?
 
     @State private var step: Step
-    @State private var amount: Double
-    /// Nil: the day's default stamp (now, today).
+    @State private var day: DayKey
+    /// Nil: now, or a past day's default stamp.
     @State private var at: Date?
-    @State private var minutes: Double = 0
-    @State private var entryID: String?
-    @State private var savedAmount: Double
-    @State private var savedAt: Date?
+    @State private var amount: Double
+    @State private var minutes = 0
     /// The entry's own strength, from a label read here; it wins over the habit's.
     @State private var abv: Double?
     @State private var caffeineMg: Double?
-    @State private var savedAbv: Double?
-    @State private var savedCaffeineMg: Double?
-    /// The drink's name from the label, for the line under the time.
+    /// The drink's name from the label.
     @State private var readName: String?
     @State private var saving = false
     @State private var confirming = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(AppModel.self) private var app
-    @Environment(\.look) private var look
+
+    private let wasAmount: Double
 
     init(
-        habitID: String, day: DayKey, editing: Entry?, amount: Double = 1, start: Step = .amount,
-        read: LabelFields? = nil
+        habitID: String, day: DayKey, editing: Entry?, amount: Double = 1, start: Step = .amount, read: LabelResult? = nil
     ) {
         self.habitID = habitID
-        self.day = day
         self.editing = editing
-        let at = editing?.createdAt.date
+        wasAmount = amount
+        _day = State(initialValue: day)
         _step = State(initialValue: start)
         _amount = State(initialValue: amount)
-        _at = State(initialValue: at)
-        _entryID = State(initialValue: editing?.id)
-        _savedAmount = State(initialValue: amount)
-        _savedAt = State(initialValue: at)
-        _abv = State(initialValue: read?.abv ?? editing?.content.abv)
-        _caffeineMg = State(initialValue: read?.caffeineMg ?? editing?.content.caffeineMg)
-        _readName = State(initialValue: read?.name)
-        _savedAbv = State(initialValue: editing?.content.abv)
-        _savedCaffeineMg = State(initialValue: editing?.content.caffeineMg)
+        _at = State(initialValue: editing?.createdAt.date)
+        _abv = State(initialValue: read?.fields.abv ?? editing?.content.abv)
+        _caffeineMg = State(initialValue: read?.fields.caffeineMg ?? editing?.content.caffeineMg)
+        _readName = State(initialValue: read?.fields.name)
     }
 
     private var habit: Habit? { journal.habit(habitID) }
     private var changed: Bool {
-        amount != savedAmount || at != savedAt || abv != savedAbv || caffeineMg != savedCaffeineMg
+        amount != wasAmount || at != editing?.createdAt.date || abv != editing?.content.abv
+            || caffeineMg != editing?.content.caffeineMg
     }
     private var shownTime: Date { at ?? journal.defaultTime(on: day) ?? journal.clock() }
-    private var exists: Bool? { entryID.map { journal.entry($0) != nil } }
+    private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
-        ZStack {
+        FlowSteps(step) { step in
             if let habit {
                 switch step {
-                case .amount: amountPage(habit).transition(look.transition(.move(edge: .leading)))
-                case .time: timePage.transition(look.transition(.move(edge: .trailing)))
+                case .amount: amountPage(habit)
+                case .time: timePage
+                case .day: dayPage
                 case .context:
-                    if let entryID {
+                    if let editing {
                         WhatWasGoingOn(
-                            entryID: entryID, opened: editing, page: 1, of: 2, back: { step = .amount }, done: { finish(entryID) }
-                        )
-                        .transition(look.transition(.move(edge: .trailing)))
+                            entryID: editing.id, opened: journal.entry(editing.id) ?? editing, back: { self.step = .amount },
+                            done: { self.step = .amount })
                     }
                 case .label:
                     LabelFlow(
-                        target: .amount(habitID: habitID, day: day), back: { step = .amount },
-                        done: { read in useStrength(read) }
-                    )
-                    .transition(look.transition(.move(edge: .trailing)))
+                        target: .amount(habitID: habitID, day: day), back: { self.step = .amount }, done: useStrength)
                 }
             } else {
-                FlowPage("That habit isn't there any more.", leave: FlowAction("Close") { navigator.endFlow() })
+                FlowPage("That habit isn't there any more.", leave: leave)
             }
         }
-        .changes(on: step)
-        .onAppear {
-            guard step == .time else { return }
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) { openTime() }
+        .onAppear { minutes = min(journal.days.clockMinutes(of: shownTime), latestMinute ?? 1439) }
+        .onChange(of: editing.map { journal.entry($0.id) != nil }) { was, now in
+            // Undo on the bar took the entry back.
+            if was == true, now == false { navigator.endFlow() }
         }
-        .onChange(of: exists) { was, now in
-            // Undo on the bar took the entry back: start again from the amount, or leave an edit.
-            guard was == true, now == false else { return }
-            if editing != nil { return navigator.endFlow() }
-            entryID = nil
-            savedAmount = amount
-            savedAt = nil
-            at = nil
-            step = .amount
-        }
-        .confirmationDialog(
-            confirmTitle, isPresented: $confirming, titleVisibility: .visible
-        ) {
-            Button("Log \(habit.map { journal.amountWords(amount, of: $0) } ?? "")") {
-                Task { await log(confirmed: true) }
-            }
+        .confirmationDialog(confirmTitle, isPresented: $confirming, titleVisibility: .visible) {
+            Button("Log \(habit.map { journal.amountWords(amount, of: $0) } ?? "")") { Task { await log(confirmed: true) } }
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -137,83 +109,83 @@ struct EntryPages: View {
 
     private func amountPage(_ habit: Habit) -> some View {
         let words = journal.amountWords(amount, of: habit)
-        let primary: FlowAction =
-            if entryID == nil {
-                FlowAction("Log \(words)", enabled: !saving) { Task { await log(confirmed: false) } }
-            } else if changed {
-                FlowAction("Save \(words)", enabled: !saving) { Task { await save() } }
-            } else {
-                FlowAction("Next") { step = .context }
-            }
-        let secondary =
+        let primary =
             editing == nil
-            ? FlowAction("Change the time") { openTime() }
-            : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
-        return FlowPage(
-            "How much \(habit.name.lowercased())?", page: 0, of: 2,
-            leave: FlowAction("Close") { close() }, primary: primary, secondary: secondary
-        ) {
-            VStack(spacing: Space.xxxl) {
+            ? FlowAction("Log \(words)", enabled: !saving) { Task { await log(confirmed: false) } }
+            : FlowAction("Save \(words)", enabled: changed && !saving) { Task { await save() } }
+        let secondary =
+            editing == nil ? nil : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
+        return FlowPage("How much \(habit.name.lowercased())?", leave: leave, primary: primary, secondary: secondary) {
+            VStack(spacing: Space.xxl) {
                 AmountStepper(
-                    value: $amount, unit: unitWord(amount, of: habit), in: min(1, amount)...max(99, amount),
-                    text: { journal.number($0) })
-                Button { openTime() } label: {
-                    Text(timeLine).type(TypeScale.body, .muted).multilineTextAlignment(.center)
-                        .frame(minHeight: Sizes.hitTarget)
+                    value: $amount, unit: journal.unitWord(amount, of: habit), in: min(counted(habit) ? 1 : 0.1, amount)...max(99, amount),
+                    step: counted(habit) ? 1 : 0.5, whole: counted(habit), text: { journal.number($0) })
+                VStack(spacing: 0) {
+                    LinkRow("Time", value: timeLine) { openTime() }
+                    if habit.strength != nil || strengthLine != nil || [.alcohol, .caffeine].contains(habit.category) {
+                        LinkRow("Strength", value: strengthLine ?? "Read a label") { step = .label }
+                    }
+                    if let editing {
+                        LinkRow("What was going on", value: contextLine(journal.entry(editing.id) ?? editing)) { step = .context }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Change the time")
-                Button { step = .label } label: {
-                    Text(strengthLine ?? "Read a label").type(TypeScale.body, .muted).underline()
-                        .frame(minHeight: Sizes.hitTarget)
-                }
-                .buttonStyle(.plain)
             }
-            .frame(maxWidth: .infinity)
         }
     }
 
     private var timePage: some View {
         FlowPage(
-            "What time?", page: 0, of: 2, back: { step = .amount },
-            leave: FlowAction("Close") { navigator.endFlow() },
-            primary: FlowAction("Done") { pickTime() }
+            "What time?", back: { step = .amount }, leave: leave, primary: FlowAction("Done") { pickTime() }
         ) {
-            AmountStepper(
-                value: $minutes, unit: dayName, in: 0...latestMinute, step: 15,
-                text: { Self.clock(Int($0)) })
+            VStack(spacing: Space.xl) {
+                HStack(spacing: 0) {
+                    DayArrow(forward: false) { move(to: day.adding(days: -1)) }
+                    Button { step = .day } label: {
+                        Text(day == journal.today ? "Today" : journal.dayWords(day)).type(TypeScale.rowTitle)
+                            .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Pick a day")
+                    DayArrow(forward: true) { move(to: day.adding(days: 1)) }
+                        .disabled(day >= journal.today)
+                        .opacity(day >= journal.today ? 0 : 1)
+                }
+                TimeDial(
+                    minutes: $minutes, limit: latestMinute, now: latestMinute,
+                    beads: journal.beads(on: day).filter { $0.id != editing?.id })
+            }
+        }
+    }
+
+    private var dayPage: some View {
+        FlowPage("Which day?", back: { step = .time }, leave: leave) {
+            DayPicker(day: day) { picked in
+                move(to: picked)
+                step = .time
+            }
+            .frame(height: 560)
+            .padding(.horizontal, -Space.gutter)
         }
     }
 
     // MARK: Words
 
-    /// "Now, 09:12 · today", "21:00 · yesterday", "09:12 · Tue 8 Dec".
+    /// "Now, 09:12", "21:00, yesterday".
     private var timeLine: String {
         let time = journal.timeWords(shownTime)
-        if at == nil && day == journal.today { return "Now, \(time) \u{00B7} today" }
-        return "\(time) \u{00B7} \(dayName)"
+        return at == nil && day == journal.today ? "Now, \(time)" : "\(time), \(journal.nearDayWords(day))"
     }
 
-    /// "13.5% · Rioja Reserva", "40 mg caffeine", or nil before a label is read.
+    /// "13.5%, Rioja Reserva", "40 mg caffeine", or nil before a label is read.
     private var strengthLine: String? {
-        let figure =
-            if let abv { "\(journal.number(abv))%" } else if let caffeineMg { "\(journal.number(caffeineMg)) mg caffeine" } else {
-                String?.none
-            }
-        guard let figure else { return nil }
-        return [figure, readName].compactMap { $0 }.joined(separator: " \u{00B7} ")
+        let figure = abv.map { "\(journal.number($0))%" } ?? caffeineMg.map { "\(journal.number($0)) mg caffeine" }
+        return figure.map { [$0, readName].compactMap { $0 }.joined(separator: ", ") }
     }
 
-    private var dayName: String {
-        if day == journal.today { return "today" }
-        if day == journal.today.adding(days: -1) { return "yesterday" }
-        return journal.dayWords(day)
-    }
-
-    /// "glass" or "glasses": the unit as the stepper shows it under the figure.
-    private func unitWord(_ count: Double, of habit: Habit) -> String {
-        let words = journal.amountWords(count, of: habit)
-        return words.firstIndex(of: " ").map { String(words[words.index(after: $0)...]) } ?? words
+    private func contextLine(_ entry: Entry) -> String? {
+        let words = entry.content.triggers + [entry.content.note].compactMap { $0 }
+        return words.isEmpty ? nil : words.joined(separator: ", ")
     }
 
     private var confirmTitle: String {
@@ -221,24 +193,32 @@ struct EntryPages: View {
         return "Log \(journal.amountWords(amount, of: habit)) of \(habit.name)?"
     }
 
-    static func clock(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
+    // MARK: Amount
+
+    /// Times, puffs and minutes are whole; cups and glasses go by halves, and less can be typed.
+    private func counted(_ habit: Habit) -> Bool { [.time, .puff, .minute].contains(habit.unit) }
 
     // MARK: Time
 
-    /// Today runs up to now; a past day to its last minute.
-    private var latestMinute: Double {
-        day == journal.today ? Double(journal.days.clockMinutes(of: journal.clock())) : 24 * 60 - 1
+    /// Today runs up to now; a past day to its end.
+    private var latestMinute: Int? {
+        day == journal.today ? journal.days.clockMinutes(of: journal.clock()) : nil
     }
 
     private func openTime() {
-        minutes = min(Double(journal.days.clockMinutes(of: shownTime)), latestMinute)
+        minutes = min(journal.days.clockMinutes(of: shownTime), latestMinute ?? 1439)
         step = .time
     }
 
+    private func move(to next: DayKey) {
+        guard next <= journal.today else { return }
+        day = next
+        minutes = min(minutes, latestMinute ?? 1439)
+    }
+
     private func pickTime() {
-        if Int(minutes) != journal.days.clockMinutes(of: shownTime) {
-            at = journal.days.start(of: day).addingTimeInterval(minutes * 60)
-        }
+        let same = minutes == journal.days.clockMinutes(of: shownTime) && day == journal.days.day(containing: shownTime)
+        if !same { at = journal.time(minutes, on: day) }
         step = .amount
     }
 
@@ -247,42 +227,34 @@ struct EntryPages: View {
     private func log(confirmed: Bool) async {
         saving = true
         defer { saving = false }
-        let stamp = at ?? journal.defaultTime(on: day)
         guard
             let receipt = await journal.run(
                 EntryLog.self,
-                .init(habitId: habitID, quantity: amount, at: stamp, abv: abv, caffeineMg: caffeineMg),
+                .init(
+                    habitId: habitID, quantity: amount, at: at ?? journal.defaultTime(on: day), abv: abv,
+                    caffeineMg: caffeineMg),
                 confirmed: confirmed)
         else { return }
         switch receipt.outcome {
         case .applied:
             journal.flashRow(habitID)
-            entryID = receipt.refs.first { $0.collection == .activities }?.id
-            savedAmount = amount
-            savedAt = at
-            savedAbv = abv
-            savedCaffeineMg = caffeineMg
-            if entryID != nil { step = .context }
+            navigator.askMood(after: receipt, settings: app.settings)
         case .needsConfirm: confirming = true
         case .refused: break
         }
     }
 
     private func save() async {
-        guard let entryID else { return }
+        guard let editing else { return }
         saving = true
         defer { saving = false }
         let input = EntryEdit.Input(
-            entryId: entryID, quantity: amount != savedAmount ? amount : nil, at: at != savedAt ? at : nil,
-            abv: Self.patch(abv, was: savedAbv), caffeineMg: Self.patch(caffeineMg, was: savedCaffeineMg))
-        guard let receipt = await journal.run(EntryEdit.self, input, confirmed: true), receipt.outcome == .applied
-        else { return }
+            entryId: editing.id, quantity: amount != wasAmount ? amount : nil,
+            at: at != editing.createdAt.date ? at : nil, abv: Self.patch(abv, was: editing.content.abv),
+            caffeineMg: Self.patch(caffeineMg, was: editing.content.caffeineMg))
+        guard await journal.run(EntryEdit.self, input, confirmed: true)?.outcome == .applied else { return }
         journal.flashRow(habitID)
-        savedAmount = amount
-        savedAt = at
-        savedAbv = abv
-        savedCaffeineMg = caffeineMg
-        step = .context
+        navigator.endFlow()
     }
 
     private static func patch(_ now: Double?, was: Double?) -> Patch<Double> {
@@ -298,32 +270,30 @@ struct EntryPages: View {
         step = .amount
     }
 
-    /// Close on the amount page: after a new log it still ends where "What was going on?" would.
-    private func close() {
-        if editing == nil, let entryID, exists == true { finish(entryID) } else { navigator.endFlow() }
-    }
-
-    /// The end of a new log: the mood question, as often as Settings asks for it. An edit never asks.
-    private func finish(_ entryID: String) {
-        if editing == nil, (app.settings?.moodPrompts ?? .never).asks {
-            navigator.start(.mood(entryID: entryID))
-        } else {
-            navigator.endFlow()
-        }
-    }
-
     private func delete() async {
-        guard let entryID else { return }
+        guard let editing else { return }
         saving = true
         defer { saving = false }
-        let receipt = await journal.run(EntryDelete.self, .init(entryId: entryID), confirmed: true)
+        let receipt = await journal.run(EntryDelete.self, .init(entryId: editing.id), confirmed: true)
         if receipt?.outcome == .applied { navigator.endFlow() }
     }
 }
 
+extension Navigator {
+    /// The end of a log made on a page of its own: the mood question, as often as Settings asks for it. A log in one
+    /// tap never asks.
+    func askMood(after receipt: ActionReceipt, settings: SettingsModel?) {
+        if let id = receipt.refs.first(where: { $0.collection == .activities })?.id, (settings?.moodPrompts ?? .never).asks {
+            start(.mood(entryID: id))
+        } else {
+            endFlow()
+        }
+    }
+}
+
 extension MoodPromptPace {
-    /// Rolled once per log made in the app; logs from widgets, Siri, the Watch and the Lock Screen never reach a
-    /// flow, so they never ask.
+    /// Rolled once per log made on a page in the app; logs from widgets, Siri, the Watch and the Lock Screen never
+    /// reach one, so they never ask.
     var asks: Bool {
         switch self {
         case .never: false

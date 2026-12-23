@@ -53,8 +53,12 @@ extension EnvironmentValues {
 
 // MARK: Cards
 
-/// The kit's cards a skin may dress beyond `SkinPart`.
-public enum SkinCard: String, Sendable, Hashable, CaseIterable { case pane, needCard }
+/// The kit's cards a skin may dress beyond `SkinPart`: a pane across the page, a small tile, Today's Need.
+public enum SkinCard: String, Sendable, Hashable, CaseIterable {
+    case pane, tile, needCard
+
+    public var radius: CGFloat { self == .tile ? Radius.tile : Radius.card }
+}
 
 // MARK: Glow
 
@@ -366,9 +370,6 @@ struct SkinGlow: ViewModifier {
 }
 
 extension View {
-    /// The skin's dress of a card that is not a `Pane`, such as Today's Need.
-    public func skinCard(_ card: SkinCard) -> some View { modifier(SkinCardChrome(card: card)) }
-
     /// Plays the skin's `transition` each time `trigger` changes.
     public func skinTransition<T: Equatable>(_ transition: SkinTransition, on trigger: T) -> some View {
         modifier(
@@ -396,13 +397,36 @@ extension View {
     }
 }
 
-// MARK: Pane
+// MARK: Card
 
-/// The card: surface, line rim, `card` radius; with a habit's slot, its wash and no rim. Never nested.
+/// The theme's card behind a view: surface, rim and corner, then the skin's dress. With a habit's slot, the habit's
+/// wash and no rim. Never nested.
+struct CardGround: ViewModifier {
+    let card: SkinCard
+    let slot: Int?
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(card.radius))
+        content
+            .background(slot.map { look.habitFill(slot: $0).opacity(0.14) } ?? look.palette.surface.color, in: shape)
+            .overlay {
+                if slot == nil, !look.skin.drawsCardEdge { shape.strokeBorder(look.palette.line.color, lineWidth: 1) }
+            }
+            .modifier(SkinCardChrome(card: card))
+            .contentShape(shape)
+    }
+}
+
+extension View {
+    /// Sets this view on the theme's card. Every card in the app is drawn by this; the view brings its own padding.
+    public func card(_ card: SkinCard = .pane, slot: Int? = nil) -> some View { modifier(CardGround(card: card, slot: slot)) }
+}
+
+/// A card across the page with the kit's padding.
 public struct Pane<Content: View>: View {
     let slot: Int?
     let content: Content
-    @Environment(\.look) private var look
 
     public init(slot: Int? = nil, @ViewBuilder content: () -> Content) {
         self.slot = slot
@@ -410,12 +434,9 @@ public struct Pane<Content: View>: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
         content
             .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(slot.map { look.habitFill(slot: $0).opacity(0.14) } ?? look.palette.surface.color, in: shape)
-            .overlay { if slot == nil { shape.strokeBorder(look.palette.line.color, lineWidth: 1) } }
-            .skinCard(.pane)
+            .card(.pane, slot: slot)
     }
 }
