@@ -147,6 +147,7 @@ extension ThreadCoding {
         case .log(let d): ("log", nil, d)
         case .logHabit(let id, let d): ("logHabit", id, d)
         case .entryEdit(let id): ("entryEdit", id, nil)
+        case .entryNote(let id): ("entryNote", id, nil)
         case .habitNew: ("habitNew", nil, nil)
         case .habitEdit(let id): ("habitEdit", id, nil)
         case .habitLine(let id): ("habitLine", id, nil)
@@ -208,6 +209,7 @@ extension ThreadCoding {
         case "log": return day.map { .log(day: $0) }
         case "logHabit": return id.flatMap { i in day.map { .logHabit(id: i, day: $0) } }
         case "entryEdit": return id.map { .entryEdit(id: $0) }
+        case "entryNote": return id.map { .entryNote(id: $0) }
         case "habitNew": return .habitNew
         case "habitEdit": return id.map { .habitEdit(id: $0) }
         case "habitLine": return id.map { .habitLine(id: $0) }

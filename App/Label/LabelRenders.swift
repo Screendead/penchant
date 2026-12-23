@@ -26,7 +26,7 @@ enum LabelRenders {
             },
             RenderCase("label-amount") { journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day) },
             RenderCase("label-amount-used") { journal in
-                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, read: rioja)
+                LogHabitFlow(habitID: id("Wine", journal), day: journal.day, read: LabelResult(fields: rioja))
             },
             RenderCase("label-amount-read") { journal in
                 LabelFlow(

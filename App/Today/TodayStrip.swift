@@ -97,7 +97,6 @@ struct TodayStrip: View {
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
     @Environment(\.stripLine) private var drawn
 
     var body: some View {
@@ -118,8 +117,7 @@ struct TodayStrip: View {
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, Space.s)
                 .frame(minHeight: Sizes.hitTarget)
-                .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-                .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+                .card(.tile)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)

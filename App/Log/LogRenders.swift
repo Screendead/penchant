@@ -23,7 +23,7 @@ enum LogRenders {
                 journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day)
             },
             RenderCase("log-what-was-going-on", prepare: alcoholWine) { journal in
-                WhatWasGoingOn(entryID: lastWine(journal), back: {}, done: {})
+                WhatWasGoingOn(entryID: lastWine(journal), done: {})
             },
             RenderCase("log-what-was-going-on-typed", prepare: alcoholWine) { journal in
                 WhatWasGoingOn(entryID: lastWine(journal), typing: true, done: {})

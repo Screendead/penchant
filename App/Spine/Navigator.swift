@@ -131,6 +131,8 @@ enum FlowRoute: Hashable, Identifiable {
     case logHabit(id: String, day: DayKey)
     /// The same pages on an existing entry, with Delete.
     case entryEdit(id: String)
+    /// "What was going on?" for one entry: its note and tags.
+    case entryNote(id: String)
     case habitNew
     case habitEdit(id: String)
     case habitLine(id: String)
@@ -244,6 +246,8 @@ enum FlowRoute: Hashable, Identifiable {
     private(set) var direction: NavDirection = .forward
     /// What Trends, History's root, is showing; nil until something chooses, when it shows the first habit.
     var trends: TrendsSelection?
+    /// The Need the walk-through opens on; nil opens it on its first.
+    @ObservationIgnored var needWanted: NeedID?
     /// The last notification tap, with any Lock Screen answer, for the flow it opened to read.
     private(set) var lastTap: NotificationTap?
 

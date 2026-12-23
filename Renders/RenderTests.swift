@@ -36,7 +36,9 @@ import XCTest
                     window.rootViewController = host
                     window.isHidden = false
                     // The same insets whichever simulator hosts the window.
-                    let insets = item.size == nil ? Self.insets : .zero
+                    let insets =
+                        item.size == nil ? Self.insets
+                        : item.size == RenderCase.proMax ? UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0) : .zero
                     host.additionalSafeAreaInsets = UIEdgeInsets(
                         top: insets.top - window.safeAreaInsets.top, left: 0,
                         bottom: insets.bottom - window.safeAreaInsets.bottom, right: 0)

@@ -3,7 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// The day's protein against the aim, as a tile on Today; it opens the day's food.
+/// The day's food as a tile on Today: protein against the aim, with energy and caffeine beside it when known. It
+/// opens the day's food.
 struct TodayProteinLine: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -16,27 +17,45 @@ struct TodayProteinLine: View {
         let protein = food.totals[.proteinG]
         let target = "\(aim.rough ? "~" : "")\(aim.low) g"
         let eaten = protein.map { "\(food.estimated.contains(.proteinG) ? "~" : "")\(Int($0.rounded()))" }
+        let beside = [
+            food.totals[.kcal].map { "\(food.estimated.contains(.kcal) ? "~" : "")\(journal.number($0.rounded())) kcal" },
+            caffeine(food).map { "\(journal.number($0.rounded())) mg caffeine" },
+        ].compactMap { $0 }
         Button { navigator.open(.foodDay(day)) } label: {
             VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(alignment: .firstTextBaseline) {
-                    AppIcon(.food, size: Sizes.tabIcon).foregroundStyle(look.color(.muted))
-                    Spacer(minLength: Space.xs)
-                    Text("Protein").type(TypeScale.bodyS, .muted)
-                }
                 HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                    Text(eaten ?? "–").type(TypeScale.monoL).fontWeight(.bold)
-                    Text("/ \(target)").type(TypeScale.monoM, .muted)
+                    AppIcon(.food, size: Space.l).foregroundStyle(look.color(.muted))
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                    Text(eaten ?? "0").type(TypeScale.monoL, eaten == nil ? .muted : .text).fontWeight(.bold)
+                    Text("/ \(target) protein").type(TypeScale.bodyS, .muted)
                 }
-                Spacer(minLength: 0)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 ProteinBar(share: (protein ?? 0) / Double(max(aim.low, 1)))
+                if !beside.isEmpty {
+                    WordFlow(spacing: Space.xs) { ForEach(beside, id: \.self) { Text($0).type(TypeScale.bodyS) } }
+                }
             }
             .todayTile()
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(eaten.map { "Protein: \($0) of \(target)" } ?? "Protein: none logged, aim \(target)")
+        .accessibilityLabel(
+            ([eaten.map { "Protein: \($0) of \(target)" } ?? "Protein: none logged, aim \(target)"] + beside).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today.protein")
+    }
+
+    /// The day's caffeine from its meals and from the habits that have a caffeine strength; nil with neither.
+    private func caffeine(_ food: FoodDay) -> Double? {
+        var total = food.totals[.caffeineMg]
+        for entry in journal.entries(on: journal.day) {
+            guard let strength = journal.habit(entry.viceID)?.strength, strength.unit == .mg,
+                let mg = FigureStrength(strength).of(HabitUse(entry: entry))
+            else { continue }
+            total = (total ?? 0) + mg
+        }
+        return total
     }
 }
 
