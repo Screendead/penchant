@@ -26,6 +26,9 @@ struct PenchantApp: App {
             #endif
             if let app {
                 RootView().environment(app).environment(app.navigator).themed().task { app.start() }
+                    #if DEBUG
+                        .background { if LatencyHarness.probesLiveApp { LatencyHarness.WindowHook() } }
+                    #endif
             }
         }
     }

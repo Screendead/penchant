@@ -23,13 +23,13 @@ extension JournalModel {
 
     func foodDay(_ day: DayKey) -> FoodDay { derived.foodDays.value[day] }
 
-    /// The areas whose places show in the bar. Training: a training profile exists. Food: chosen (first run,
+    /// The areas whose places show in the bar. Training: a training profile exists, or first run chose it. Food: chosen (first run,
     /// Settings or the coach) and never dropped for not logging; before any choice, `foodInUse`.
     var chosen: Set<Area> { derived.chosen.value }
 
     func makeChosen() -> Set<Area> {
         var out: Set<Area> = []
-        if trainingProfile != nil { out.insert(.training) }
+        if trainingProfile != nil || picked?.contains(.training) == true { out.insert(.training) }
         if foodSwitched ?? storedFood { out.insert(.food) }
         return out
     }

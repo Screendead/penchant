@@ -42,6 +42,28 @@ import Observation
     }
 }
 
+/// Calls `read` now and again after anything it read has changed, once for each burst of changes, until it returns
+/// false; `act` follows each call, unobserved.
+///
+/// Observation reports one change twice to a reader of both a value and a `Derived` made from it, so code that simply
+/// followed each report again would double its runs with every change.
+@MainActor func follow(
+    settle: Duration = .zero, _ read: @escaping @MainActor () -> Bool, then act: @escaping @MainActor () -> Void = {}
+) {
+    let report = Report()
+    let going = withObservationTracking(read) {
+        Task { @MainActor in
+            guard !report.taken else { return }
+            report.taken = true
+            if settle > .zero { try? await Task.sleep(for: settle) }
+            follow(settle: settle, read, then: act)
+        }
+    }
+    if going { act() }
+}
+
+@MainActor private final class Report { var taken = false }
+
 /// Values made on first asking and held by key, inside a `Derived` that throws the lot away when an input changes.
 @MainActor final class Memo<Key: Hashable, Value> {
     private let work: @MainActor (Key) -> Value

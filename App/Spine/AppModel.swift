@@ -246,6 +246,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     func finishFirstRun(areas: Set<TrackArea>) {
         guard let person else { return }
         defaults.set(areas.map(\.rawValue).sorted(), forKey: Self.areasKey(person.uid))
+        journal?.picked = areas
         finishFirstRun()
     }
 
@@ -423,6 +424,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
+        model.picked = trackedAreas
         model.notifier = services.notifier
         services.diagnostics.attach(model.deviceFile(.diagEvents))
         MoodVocabulary.shared.install(on: model)

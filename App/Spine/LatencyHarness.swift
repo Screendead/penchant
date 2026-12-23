@@ -9,6 +9,8 @@
     /// environment names a theme in `PENCHANT_LATENCY_THEME`; it never reaches a backend.
     enum LatencyHarness {
         static var theme: String? { ProcessInfo.processInfo.environment["PENCHANT_LATENCY_THEME"] }
+        /// `PENCHANT_LATENCY_PROBE` times the taps of a signed-in app too, on whatever journal it has.
+        static var probesLiveApp: Bool { ProcessInfo.processInfo.environment["PENCHANT_LATENCY_PROBE"] != nil }
 
         struct Root: View {
             let theme: String
@@ -34,7 +36,7 @@
             }
         }
 
-        private struct WindowHook: UIViewRepresentable {
+        struct WindowHook: UIViewRepresentable {
             func makeUIView(context: Context) -> HookView { HookView() }
             func updateUIView(_ view: HookView, context: Context) {}
         }
@@ -103,7 +105,7 @@
             let now = CACurrentMediaTime()
             let ms = (now - upAt) * 1000
             if firstFrame == nil { firstFrame = ms }
-            if lastTick > 0, let last = chain.last, ms - last.ms < 600 {
+            if lastTick > 0, ms - (chain.last?.ms ?? 0) < 600 {
                 let gap = (link.timestamp - lastTick) * 1000
                 let frame = (link.targetTimestamp - link.timestamp) * 1000
                 if gap > frame * 1.5 {
@@ -127,12 +129,13 @@
             let held = String(format: "%.0f", (upAt - downAt) * 1000)
             let press = pressedAt.map { String(format: "%.0f", ($0 - downAt) * 1000) } ?? "none"
             let head = "tap \(label) held_ms=\(held) pressed_ms=\(press) frame_ms=\(first)"
+            let frames = "long_frames=\(long) worst_ms=\(String(format: "%.0f", worst))"
             if let last = chain.last {
                 let steps = chain.map { "\($0.kind)@\(String(format: "%.0f", $0.ms))" }.joined(separator: ",")
-                let tail = "screen_ms=\(String(format: "%.0f", last.ms)) chain=\(steps) long_frames=\(long) worst_ms=\(String(format: "%.0f", worst))"
+                let tail = "screen_ms=\(String(format: "%.0f", last.ms)) chain=\(steps) \(frames)"
                 log.notice("\(head, privacy: .public) \(tail, privacy: .public)")
             } else {
-                log.notice("\(head, privacy: .public) no_transition")
+                log.notice("\(head, privacy: .public) no_transition \(frames, privacy: .public)")
             }
         }
 

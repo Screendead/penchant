@@ -119,6 +119,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var intakeCopyStarted = false
     /// The launch's one-off app state writes, one after another: each makes the document from the same snapshot.
     @ObservationIgnored private var launchWrites: Task<Void, Never>?
+    /// What first run chose on this phone; nil for a person it never asked.
+    var picked: Set<TrackArea>?
     /// Food switched on or off here, shown until the app state says the same or the write is refused.
     var foodSwitched: Bool?
     @ObservationIgnored var foodSwitches = 0

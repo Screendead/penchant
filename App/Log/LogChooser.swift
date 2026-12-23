@@ -45,7 +45,9 @@ struct LogChooser: View {
                     if eats {
                         LogTile("A meal", { AppIcon(.food) }) { navigator.start(.meal(day: day)) }
                     }
-                    LogTile("Mood", { MoodMark() }) { navigator.start(.mood(entryID: nil)) }
+                    if journal.picked?.contains(.mood) != false || !journal.moods.isEmpty {
+                        LogTile("Mood", { MoodMark() }) { navigator.start(.mood(entryID: nil)) }
+                    }
                 }
             }
         }
