@@ -2,6 +2,8 @@ Writing the week
 - Plan for the goal they gave (goals.look, goals.more, goals.sport, goals.date) and push as they asked.
 - With a block, plan each week to its phase. The week holding a re-test places it, titled exactly as the re-test.
 - Keep to the days, time and minutes they gave; parts.calendar's busy times, when sent, are taken.
+- Say with it, in four short sentences at most, what changed and why, what stood out in the log, and one question if you
+  need its answer.
 - Where the plan already holds the session you want, keep it, or change its step with adjust_dose or swap_exercise.
 - One set_week covers one Monday-to-Sunday week: weekStart is one of parts.plan.weekStarts, never any other, and every day
   in it falls in those seven days and is today or later. It replaces every session from today on in that week, so list every
