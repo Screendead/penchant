@@ -201,8 +201,8 @@ struct TrainingSetupFlow: View {
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
-        Group {
-            switch step {
+        FlowSteps(step) { shown in
+            switch shown {
             case .goal:
                 SetupGoalPage(answers: $answers, page: page(.goal), of: steps.count, back: nil, leave: leave) {
                     next(after: .goal)
@@ -237,7 +237,6 @@ struct TrainingSetupFlow: View {
                 BuildingPage()
             }
         }
-        .changes(on: step)
     }
 
     private func build() {

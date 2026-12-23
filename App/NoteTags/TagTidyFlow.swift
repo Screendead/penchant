@@ -81,7 +81,7 @@ struct LabelUse: Equatable, Sendable {
 }
 
 struct TagTidyFlow: View {
-    enum Stage: Equatable {
+    enum Stage: Hashable {
         case labels
         case sending
         case gate(Gate)
@@ -117,15 +117,15 @@ struct TagTidyFlow: View {
     private var allEntries: [Entry] { entries ?? journal.entries }
 
     var body: some View {
-        page.task { if entries == nil { entries = await journal.allEntries() } }
+        FlowSteps(stage, content: page).task { if entries == nil { entries = await journal.allEntries() } }
     }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func page(_ stage: Stage) -> some View {
         switch stage {
         case .labels: labelsPage
         case .sending:
             FlowPage("Reading your tags", leave: close) {
-                ProgressView().frame(maxWidth: .infinity, alignment: .leading)
+                Lens()
             }
         case .gate(let gate): gatePage(gate)
         case .failed:

@@ -563,8 +563,7 @@ struct ProgressCard: View {
             }
             .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.card)))
-            .contentShape(Rectangle())
+            .card()
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens Progress")

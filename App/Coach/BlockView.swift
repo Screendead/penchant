@@ -194,15 +194,12 @@ struct MoodWheelCard: View {
 /// A reply's card: surface, hairline, the theme's corner.
 struct CoachCard<Content: View>: View {
     @ViewBuilder let content: Content
-    @Environment(\.look) private var look
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
         VStack(alignment: .leading, spacing: Space.m) { content }
             .padding(Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(look.palette.surface.color, in: shape)
-            .overlay(shape.strokeBorder(look.palette.line.color, lineWidth: 1))
+            .card()
             .accessibilityElement(children: .contain)
     }
 }

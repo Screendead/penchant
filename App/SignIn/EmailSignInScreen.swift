@@ -27,8 +27,8 @@ struct EmailSignInScreen: View {
     private var trimmed: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Group {
-            if page == 0 { emailPage } else { passwordPage }
+        FlowSteps(page) { shown in
+            if shown == 0 { emailPage } else { passwordPage }
         }
         .onAppear { focused = true }
     }

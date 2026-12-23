@@ -131,8 +131,8 @@ struct KitchenItemFlow: View {
     private var useByText: String? { useBy.map { journal.days.day(containing: $0).text } }
 
     var body: some View {
-        ZStack {
-            switch step {
+        FlowSteps(step) { shown in
+            switch shown {
             case .item: itemPage
             case .name: namePage
             case .place: placePage
@@ -140,7 +140,6 @@ struct KitchenItemFlow: View {
             case .use: usePage
             }
         }
-        .changes(on: step)
         .onChange(of: entry, initial: true) { _, entry in
             var quiet = Transaction()
             quiet.disablesAnimations = true

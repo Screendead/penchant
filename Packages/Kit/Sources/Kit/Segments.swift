@@ -36,7 +36,7 @@ public struct Segments<Value: Hashable>: View {
         }
         .padding(Self.inset)
         .background(look.palette.surface.color, in: shape(Radius.tile))
-        .overlay(shape(Radius.tile).strokeBorder(look.palette.line.color, lineWidth: 1.5))
+        .overlay { if !look.skin.drawsEdge(.chip) { shape(Radius.tile).strokeBorder(look.palette.line.color, lineWidth: 1.5) } }
         .skinned(.chip)
         .animation(look.change(milliseconds: Durations.placeSwitch), value: selected)
         .accessibilityElement(children: .contain)
@@ -51,6 +51,7 @@ public struct Segments<Value: Hashable>: View {
             } label: {
                 Text(option.title)
                     .type(TypeScale.label, on ? .onAccent : .muted)
+                    .textCase(look.faces.upperCaseLabels ? .uppercase : nil)
                     .lineLimit(1)
                     .fixedSize(horizontal: fixed, vertical: false)
                     .padding(.horizontal, Space.s)
@@ -63,7 +64,7 @@ public struct Segments<Value: Hashable>: View {
                     }
                     .contentShape(Rectangle())
             }
-            .buttonStyle(SkinPress(.chip))
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityAddTraits(on ? .isSelected : [])
         }
     }

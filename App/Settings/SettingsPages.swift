@@ -11,21 +11,71 @@ struct AppearanceSettingsScreen: View {
 
     var body: some View {
         SettingsPage(title: "Appearance") {
-            RowGroup {
-                VStack(spacing: ChoiceRow.gap) {
-                    ForEach(Theme.all) { theme in
-                        ChoiceRow(theme.name, selected: settings.theme.id == theme.id) {
-                            settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
-                        }
+            VStack(spacing: Space.m) {
+                ForEach(Theme.all) { theme in
+                    ThemeWindow(theme: theme, chosen: settings.theme.id == theme.id) {
+                        settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
                     }
                 }
             }
+            .padding(.top, RowGroup<EmptyView>.gap)
             RowGroup {
                 SwitchRow(
                     "Reduce motion",
                     on: settings.binding(.reduceMotion, offerIn: journal) { $0 ? "Reduce motion on." : "Reduce motion off." })
             }
         }
+    }
+}
+
+/// A theme to choose, as a window into it: today's dial on its ground, moving as it does.
+private struct ThemeWindow: View {
+    let theme: Theme
+    let chosen: Bool
+    let choose: () -> Void
+
+    var body: some View { ThemeWindowFace(name: theme.name, chosen: chosen, choose: choose).dressed(theme) }
+}
+
+private struct ThemeWindowFace: View {
+    let name: String
+    let chosen: Bool
+    let choose: () -> Void
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    private static let dial: CGFloat = 150
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
+        Button(action: choose) {
+            HStack(spacing: Space.l) {
+                DayDial(
+                    beads: journal.beads(on: journal.today), diameter: Self.dial, now: journal.days.clockMinutes(of: journal.clock()))
+                Text(name).type(TypeScale.displayL).lineLimit(1).minimumScaleFactor(0.6)
+                    // Neon's sun stands right behind the name.
+                    .shadow(color: look.palette.bg.color, radius: 3)
+                    .shadow(color: look.palette.bg.color.opacity(0.8), radius: 8)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity)
+            .background {
+                ZStack {
+                    look.palette.bg.color
+                    Ambient(rate: look.skin.ambientRates.backdrop) { t in look.skin.backdrop(look: look, t: t, under: .cards) }
+                }
+                .clipShape(shape)
+            }
+            .overlay { shape.strokeBorder(chosen ? look.palette.accent.color : look.palette.outline.color, lineWidth: chosen ? 3 : 1) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -160,7 +210,7 @@ struct SwitchRow: View {
                 if let value { Text(value).type(TypeScale.body, .muted) }
             }
         }
-        .tint(look.palette.accent.color)
+        .toggleStyle(.theme)
         .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }

@@ -128,7 +128,7 @@ struct Shell: View {
                     .patternsUpkeep()
                     .skinTransition(.placeSwitched, on: navigator.place)
                     // Once, under every place, so none can miss it.
-                    .ground()
+                    .ground(under: navigator.place == .today ? .cards : .words)
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { route in
                         route.page.toolbar(.hidden, for: .navigationBar)

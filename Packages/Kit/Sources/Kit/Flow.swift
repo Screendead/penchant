@@ -108,8 +108,6 @@ public struct FlowPage<Content: View>: View {
         }
         .ground()
         .edgeBack(back)
-        .skinTransition(.pageTurned, back: .pageTurnedBack, on: page)
-        .haptic(.pageTurn, trigger: page)
     }
 
     @Environment(\.dynamicTypeSize) private var size

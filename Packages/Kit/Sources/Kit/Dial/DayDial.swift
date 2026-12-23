@@ -42,6 +42,10 @@ public struct DayDial: View {
                         .font(look.font(Face.numeralStyle(scale)))
                         .foregroundStyle(look.color(.muted))
                         .fixedSize()
+                        // A theme's backdrop may be bright behind the rim.
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(look.palette.bg.color.opacity(0.72), in: Capsule())
                         .offset(x: p.x * scale, y: p.y * scale)
                 }
                 .accessibilityHidden(true)
@@ -284,31 +288,32 @@ private struct Bead: View {
         let d = 2 * DialLayout.beadRadius * scale
         let hue = HabitMark.hue(slot: bead.slot)
         let dark = look.brightness == .dark
+        let shape = RoundOrSquare(square: look.theme.square)
         ZStack {
-            Circle()
+            shape
                 .fill(look.habitFill(slot: bead.slot))
                 .opacity(bead.pending ? 0 : 1)
                 .overlay {
                     if !dark && !bead.pending {
-                        Circle().strokeBorder(
+                        shape.strokeBorder(
                             look.palette.dataRim[hue].color, lineWidth: BeadTreatment.rimWidth * scale)
                     }
                 }
                 .shadow(color: dark && !bead.pending ? look.palette.dataGlow[hue].color : .clear,
                         radius: BeadTreatment.glowBlur * scale)
             if bead.pending {
-                Circle().strokeBorder(
+                shape.strokeBorder(
                     look.habitInk(slot: bead.slot),
                     style: StrokeStyle(lineWidth: max(1.5 * scale, 1), dash: [2 * scale, 2 * scale]))
             }
             if lands && !look.reduceMotion {
-                Circle()
+                shape
                     .stroke(look.habitFill(slot: bead.slot), lineWidth: 1)
                     .scaleEffect(ripple ? 2.4 : 1)
                     .opacity(ripple ? 0 : 0.8)
             }
         }
-        .frame(width: d, height: d)
+        .frame(width: d * (look.theme.square ? 0.88 : 1), height: d * (look.theme.square ? 0.88 : 1))
         .animation(look.change(Curves.enter, milliseconds: Durations.pendingFill), value: bead.pending)
         .onAppear {
             guard lands, !look.reduceMotion else { return }
@@ -327,7 +332,10 @@ struct SkinDialFace: View {
 
     var body: some View {
         let skin = look.skin
-        Ambient(rate: skin.ambientRates.dial) { t in skin.dialFace(look: look, t: t, diameter: diameter, beads: beads) }
+        ZStack {
+            skin.dialRest(look: look, diameter: diameter)
+            Ambient(rate: skin.ambientRates.dial) { t in skin.dialFace(look: look, t: t, diameter: diameter, beads: beads) }
+        }
             .frame(width: diameter, height: diameter)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

@@ -17,6 +17,7 @@ public struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .type(TypeScale.label, .onAccent)
+                .textCase(look.faces.upperCaseLabels ? .uppercase : nil)
                 .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
                 .padding(.horizontal, Space.l)
                 .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
@@ -70,7 +71,7 @@ public struct RoundButton: View {
                 Text(label).type(TypeScale.label).lineLimit(1).fixedSize().padding(Space.xs)
             }
             .background(look.palette.surface.color, in: ring)
-            .overlay(ring.strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .overlay { if !look.skin.drawsEdge(.roundButton) { ring.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(SkinPress(.roundButton))
@@ -169,7 +170,9 @@ public struct HabitDot: View {
     }
 
     public var body: some View {
-        Circle().fill(look.habitFill(slot: slot)).frame(width: diameter, height: diameter).accessibilityHidden(true)
+        RoundOrSquare(square: look.theme.square).fill(look.habitFill(slot: slot))
+            .frame(width: diameter, height: diameter)
+            .accessibilityHidden(true)
     }
 }
 
@@ -207,11 +210,9 @@ public struct ChoiceRow: View {
                 Text(title).type(TypeScale.rowTitle, quiet ? .muted : .text).multilineTextAlignment(.leading)
                 Spacer(minLength: Space.xs)
                 if selected != nil {
-                    Circle()
-                        .fill(on ? look.palette.accent.color : .clear)
-                        .overlay(
-                            Circle().strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5)
-                        )
+                    let ring = RoundOrSquare(square: look.theme.square)
+                    ring.fill(on ? look.palette.accent.color : .clear)
+                        .overlay(ring.strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
                         .frame(width: Self.tick, height: Self.tick)
                         .accessibilityHidden(true)
                 }
@@ -220,9 +221,12 @@ public struct ChoiceRow: View {
             .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, minHeight: Self.height)
             .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-            .overlay(
-                RoundedRectangle(cornerRadius: look.corner(Radius.tile))
-                    .strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: on ? 2 : 1))
+            .overlay {
+                if on || !look.skin.drawsEdge(.choiceRow) {
+                    RoundedRectangle(cornerRadius: look.corner(Radius.tile))
+                        .strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: on ? 2 : 1)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         }
         .buttonStyle(SkinPress(.choiceRow))
@@ -254,7 +258,7 @@ public struct KitField: View {
             .padding(.vertical, kind == .code ? Space.s : 0)
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
-            .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1))
+            .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)
     }
 
@@ -293,8 +297,12 @@ public struct Chip: View {
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.xxs)
             .frame(minHeight: Sizes.chipHeight)
-            .background(look.palette.surface.color, in: Capsule())
-            .overlay(Capsule().strokeBorder(look.palette.line.color, lineWidth: 1.5))
+            .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+            .overlay {
+                if !look.skin.drawsEdge(.chip) {
+                    RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.line.color, lineWidth: 1.5)
+                }
+            }
             .skinned(.chip)
     }
 }
@@ -397,8 +405,11 @@ public struct UndoBar: View {
         .padding(.vertical, Space.xs)
         .frame(minHeight: Sizes.pillHeight)
         .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-        .overlay(
-            RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
+        .overlay {
+            if !look.skin.drawsEdge(.undoBar) {
+                RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1)
+            }
+        }
         .skinned(.undoBar)
         .accessibilityElement(children: .contain)
     }

@@ -2,8 +2,8 @@ import Kit
 import SwiftUI
 
 /// Neon's moving parts from `keep-themes.md` 5.5 and 5.9: the press, the Entry saved laser, the shooting star, the
-/// pushed-page VHS swipe, the place-switch scan line and a flow page's turn, a beam crossing from the side the new
-/// page comes from. Each is a pure function of its time or progress.
+/// pushed page's torn edge, the place-switch scan line and a flow page's turn, a beam on the edge of the page arriving.
+/// Each is a pure function of its time or progress.
 enum NeonHash {
     static func unit(_ a: Double, _ b: Double = 0) -> Double {
         let v = sin(a * 12.9898 + b * 78.233) * 43758.5453
@@ -31,11 +31,6 @@ enum NeonPress {
 
     static func darkBeat(_ power: Double) -> Double { power < 0.5 ? 0.55 * (1 - 2 * power) : 0 }
 
-    static func dip(_ t: TimeInterval) -> Double {
-        guard t.isFinite, t >= 0, t < 0.3 else { return 1 }
-        return 1 - 0.03 * sin(.pi * t / 0.3)
-    }
-
     static func bloom(_ t: TimeInterval) -> Double {
         let k = (t - flickerEnd) / 0.55
         guard k.isFinite, k > 0, k < 1 else { return 1 }
@@ -51,23 +46,8 @@ enum NeonPress {
     }
 }
 
-/// The real control through a press: the dark beats veil it in `bg`, and it dips.
-struct NeonPressWrap: View {
-    let part: SkinPart
-    let phase: SkinPressPhase
-    let look: Look
-    let content: AnyView
-
-    var body: some View {
-        let power = NeonPress.power(part, phase, look)
-        let veil = part == .quietButton ? AnyShape(Rectangle()) : NeonParts.outline(part, look: look)?.shape ?? AnyShape(Rectangle())
-        content
-            .overlay { veil.fill(look.palette.bg.color).opacity(NeonPress.darkBeat(power)) }
-            .scaleEffect(NeonPress.dip(phase.sinceDown))
-    }
-}
-
-/// Over a pressed part: the flash and bloom above power 1, the chromatic streak and the sparks.
+/// Over a pressed part: the dark beats that veil it in `bg`, the flash and bloom above power 1, the chromatic streak and
+/// the sparks.
 struct NeonPressLayer: View {
     let part: SkinPart
     let phase: SkinPressPhase
@@ -79,8 +59,13 @@ struct NeonPressLayer: View {
     var body: some View {
         let t = phase.sinceDown
         let shown = phase.held ? NeonParts.heldPower(part) : 1
-        let flash = min(1, max(0, NeonPress.power(part, phase, look) - shown))
+        let power = NeonPress.power(part, phase, look)
+        let flash = min(1, max(0, power - shown))
+        let dark = NeonPress.darkBeat(power)
         ZStack {
+            if dark > 0 {
+                (part == .quietButton ? AnyShape(Rectangle()) : outline.shape).fill(look.palette.bg.color).opacity(dark)
+            }
             if flash > 0 {
                 ZStack {
                     outline.shape.stroke(outline.ink.style, lineWidth: 3 * outline.width)
@@ -281,13 +266,8 @@ struct NeonLaser: View {
 
 // MARK: Shooting star
 
-/// In about half of each 9 s window a 0.7 s streak of 6 segments crosses the upper sky at α `sin(πp)`. Its colour
-/// stays under `NeonGround.hairlineCeiling`, so text over it keeps its contrast. None at t 0.
-struct NeonShootingStar: View {
-    let t: TimeInterval
-
-    static let ink = Color(.sRGB, red: 0.5, green: 0.27, blue: 0.58)
-
+/// In about half of each 9 s window a 0.7 s streak crosses the upper sky; `neonBackdrop` draws it. None at t 0.
+enum NeonShootingStar {
     static func streak(at t: TimeInterval) -> (window: Double, p: Double)? {
         let window = (t / 9).rounded(.down)
         guard t > 0, NeonHash.unit(window, 1) < 0.5 else { return nil }
@@ -296,67 +276,23 @@ struct NeonShootingStar: View {
         guard local >= 0, local < 0.7 else { return nil }
         return (window, local / 0.7)
     }
-
-    var body: some View {
-        Canvas { context, size in
-            guard let streak = Self.streak(at: t) else { return }
-            let x0 = size.width * (0.35 + 0.55 * NeonHash.unit(streak.window, 3))
-            let y0 = size.height * (0.05 + 0.22 * NeonHash.unit(streak.window, 4))
-            let angle = Double.pi * (0.86 + 0.06 * NeonHash.unit(streak.window, 5))
-            let travel = 0.45 * size.width * streak.p
-            let dx = cos(angle), dy = -sin(angle)
-            let alpha = sin(.pi * streak.p)
-            context.blendMode = .plusLighter
-            for i in 0..<6 {
-                let near = travel - Double(i) * 14
-                let far = near - 14
-                guard near > 0 else { continue }
-                var segment = Path()
-                segment.move(to: CGPoint(x: x0 + dx * near, y: y0 - dy * near))
-                segment.addLine(to: CGPoint(x: x0 + dx * max(far, 0), y: y0 - dy * max(far, 0)))
-                context.stroke(
-                    segment, with: .color(Self.ink.opacity(alpha * (1 - Double(i) / 6))),
-                    style: StrokeStyle(lineWidth: 1.4 - 0.15 * Double(i), lineCap: .round))
-            }
-        }
-    }
 }
 
 // MARK: Transitions
 
-extension EnvironmentValues {
-    /// Set by Neon's transition stills so a frame drawn at a fixed `ambientTime` keeps its progress.
-    @Entry var neonTransitionStill = false
-}
-
-/// A transition plays from the wall clock, not `t`; a render that fixes `ambientTime` would catch a page mid-swipe, so
-/// there it holds at the end unless a still asks for its frame.
-private struct NeonTransitionProgress {
-    let progress: Double
-    let fixed: TimeInterval?
-    let still: Bool
-
-    var value: Double { fixed != nil && !still ? 1 : progress }
-}
-
 enum NeonTransition {
-    static func eased(_ k: Double) -> Double { k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2 }
-
     static func scanY(_ k: Double, height: CGFloat) -> CGFloat { height * (0.7 * k + 0.3 * (0.5 - 0.5 * cos(.pi * k))) }
 
-    /// The VHS edge's x for one band at `progress`: bands of 6-40 pt jittering ±30 pt, three slipping ±26 pt.
-    static func edges(width: CGFloat, height: CGFloat, progress: Double) -> [(y: CGFloat, h: CGFloat, x: CGFloat)] {
-        let e = eased(progress)
-        let calm = sin(.pi * e)
-        let frame = (progress * 30).rounded(.down)
+    /// A torn edge down the page: bands of 6-40 pt reaching `depth` points in at most, jittering each frame.
+    static func tears(height: CGFloat, depth: CGFloat, progress: Double) -> [(y: CGFloat, h: CGFloat, x: CGFloat)] {
+        let frame = (progress * 25).rounded(.down)
         var bands: [(CGFloat, CGFloat, CGFloat)] = []
         var y: CGFloat = 0
         var i = 0.0
         while y < height {
             let h = 6 + 34 * NeonHash.unit(i, 11)
-            let jitter = (NeonHash.unit(i, frame) - 0.5) * 60 * calm
-            let slip = NeonHash.unit(i, 13) < 0.08 ? (NeonHash.unit(i, frame + 0.5) < 0.5 ? -26 : 26) * calm : 0
-            bands.append((y, h, width * (1 - e) + jitter + slip))
+            let deep = NeonHash.unit(i, 13) < 0.1 ? 1.8 : 1
+            bands.append((y, h, depth * NeonHash.unit(i, frame) * deep))
             y += h
             i += 1
         }
@@ -364,108 +300,73 @@ enum NeonTransition {
     }
 }
 
-struct NeonTransitionWrap: View {
-    let transition: SkinTransition
-    let progress: Double
-    let content: AnyView
-    @Environment(\.ambientTime) private var fixed
-    @Environment(\.neonTransitionStill) private var still
-
-    var body: some View {
-        let k = NeonTransitionProgress(progress: progress, fixed: fixed, still: still).value
-        content.mask {
-            Canvas { context, size in
-                let pad = Self.reach
-                let all = CGRect(origin: .zero, size: size)
-                guard k < 1, transition == .pagePushed || transition == .pagePopped else {
-                    context.fill(Path(all), with: .color(.black))
-                    return
-                }
-                let inner = CGSize(width: size.width - 2 * pad, height: size.height - 2 * pad)
-                for band in NeonTransition.edges(width: inner.width, height: inner.height, progress: k) {
-                    let x = max(0, band.x)
-                    let top = band.y == 0 ? -pad : band.y
-                    let bottom = band.y + band.h >= inner.height ? inner.height + pad : band.y + band.h
-                    context.fill(
-                        Path(CGRect(x: pad + x, y: pad + top, width: size.width - pad - x, height: bottom - top)),
-                        with: .color(.black))
-                }
-            }
-            .padding(-Self.reach)
-            // A pop is the push's swipe mirrored: the page comes back from the leading edge.
-            .scaleEffect(x: transition == .pagePopped ? -1 : 1)
-        }
-    }
-
-    /// The ground behind a page reaches under the safe areas, past the page's frame; the mask must cover it.
-    static let reach: CGFloat = 160
-}
-
-/// The VHS swipe's fringe, tape noise and the darkening of the page it covers; the scan line's beam.
+/// Over the page or place that is changing: a pushed page's torn, fringed leading edge with tape noise; the noise and a
+/// scan on the page a Back reveals; the scan line that writes a place; the beam on a flow page's edge.
 struct NeonTransitionLayer: View {
     let transition: SkinTransition
     let progress: Double
-    @Environment(\.look) private var look
-    @Environment(\.ambientTime) private var fixed
-    @Environment(\.neonTransitionStill) private var still
+    let look: Look
+
+    private static let red = Color(red: 1, green: 0x20 / 255, blue: 0x40 / 255)
 
     var body: some View {
-        let k = NeonTransitionProgress(progress: progress, fixed: fixed, still: still).value
+        let k = progress
         Canvas { context, size in
             guard k < 1 else { return }
             switch transition {
-            case .pagePushed, .pagePopped:
-                let bands = NeonTransition.edges(width: size.width, height: size.height, progress: k)
-                let e = NeonTransition.eased(k)
-                for band in bands {
-                    context.fill(Path(CGRect(x: 0, y: band.y, width: max(0, band.x), height: band.h)), with: .color(.black.opacity(0.4 * e)))
-                }
+            case .pagePushed:
+                // The page's own edge moves with the push; this tears it.
+                let calm = 1 - k * k
                 var lit = context
                 lit.blendMode = .plusLighter
-                for band in bands {
-                    lit.fill(Path(CGRect(x: band.x - 8, y: band.y, width: 3, height: band.h)), with: .color(Color(red: 1, green: 0x20 / 255, blue: 0x40 / 255).opacity(0.55)))
-                    lit.fill(Path(CGRect(x: band.x + 5, y: band.y, width: 3, height: band.h)), with: .color(NeonInk.cyan.color.opacity(0.55)))
+                for band in NeonTransition.tears(height: size.height, depth: 34 * calm, progress: k) {
+                    context.fill(Path(CGRect(x: 0, y: band.y, width: band.x, height: band.h)), with: .color(NeonInk.skyTop.color))
+                    lit.fill(Path(CGRect(x: band.x - 5, y: band.y, width: 3, height: band.h)), with: .color(Self.red.opacity(0.7 * calm)))
+                    lit.fill(Path(CGRect(x: band.x + 3, y: band.y, width: 3, height: band.h)), with: .color(NeonInk.cyan.color.opacity(0.7 * calm)))
                 }
-                let frame = (k * 30).rounded(.down)
-                let calm = sin(.pi * k)
-                for i in 0..<14 {
-                    let n = Double(i)
-                    let w = 20 + 60 * NeonHash.unit(n, frame + 21)
-                    let x = NeonHash.unit(n, frame + 22) * size.width
-                    let y = NeonHash.unit(n, frame + 23) * size.height
-                    lit.fill(Path(CGRect(x: x, y: y, width: w, height: 1.5)), with: .color(.white.opacity(0.5 * calm)))
-                }
+                noise(lit, size, k)
+            case .pagePopped:
+                var lit = context
+                lit.blendMode = .plusLighter
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(NeonInk.skyTop.color.opacity(0.45 * (1 - k))))
+                noise(lit, size, k)
             case .placeSwitched:
                 let y = NeonTransition.scanY(k, height: size.height)
-                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: size.height - y)), with: .color(look.palette.bg.color))
-                let fade = k < 0.85 ? 1 : (1 - k) / 0.15
-                var beam = Path()
-                beam.move(to: CGPoint(x: 0, y: y))
-                beam.addLine(to: CGPoint(x: size.width, y: y))
-                var glow = context
-                glow.blendMode = .plusLighter
-                glow.addFilter(.blur(radius: 6))
-                glow.stroke(beam, with: .color(NeonInk.pink.color.opacity(0.9 * fade)), lineWidth: 8)
-                var core = context
-                core.blendMode = .plusLighter
-                core.stroke(beam, with: .color(.white.opacity(0.8 * fade)), lineWidth: 1.2)
+                context.fill(
+                    Path(CGRect(x: 0, y: y, width: size.width, height: size.height - y)),
+                    with: .color(look.palette.bg.color.opacity(look.dimFlashingLights ? 0.3 : 0.82)))
+                beam(context, from: CGPoint(x: 0, y: y), to: CGPoint(x: size.width, y: y), ink: NeonInk.pink.color, k)
             case .pageTurned, .pageTurnedBack:
-                let x = size.width * (1 - NeonTransition.eased(k))
-                context.fill(Path(CGRect(x: 0, y: 0, width: x, height: size.height)), with: .color(look.palette.bg.color))
-                let fade = k < 0.85 ? 1 : (1 - k) / 0.15
-                var beam = Path()
-                beam.move(to: CGPoint(x: x, y: 0))
-                beam.addLine(to: CGPoint(x: x, y: size.height))
-                var glow = context
-                glow.blendMode = .plusLighter
-                glow.addFilter(.blur(radius: 6))
-                glow.stroke(beam, with: .color(NeonInk.cyan.color.opacity(0.9 * fade)), lineWidth: 8)
-                var core = context
-                core.blendMode = .plusLighter
-                core.stroke(beam, with: .color(.white.opacity(0.8 * fade)), lineWidth: 1.2)
+                // In step with FlowSteps' slide, whose edge it rides.
+                let slide = min(1, k * 0.36 / (Double(Durations.fadeThrough) / 1000))
+                let x = size.width * (1 - Curves.enter.value(at: slide))
+                beam(context, from: CGPoint(x: x, y: 0), to: CGPoint(x: x, y: size.height), ink: NeonInk.cyan.color, k)
             }
         }
-        // Going back is the same picture mirrored: the page returns from the leading edge.
-        .scaleEffect(x: transition == .pagePopped || transition == .pageTurnedBack ? -1 : 1)
+        .scaleEffect(x: transition == .pageTurnedBack ? -1 : 1)
+    }
+
+    private func noise(_ context: GraphicsContext, _ size: CGSize, _ k: Double) {
+        let frame = (k * 25).rounded(.down)
+        let calm = sin(.pi * k)
+        for i in 0..<16 {
+            let n = Double(i)
+            let w = 20 + 90 * NeonHash.unit(n, frame + 21)
+            let x = NeonHash.unit(n, frame + 22) * size.width
+            let y = NeonHash.unit(n, frame + 23) * size.height
+            context.fill(Path(CGRect(x: x, y: y, width: w, height: 1.5)), with: .color(.white.opacity(0.5 * calm)))
+        }
+    }
+
+    private func beam(_ context: GraphicsContext, from: CGPoint, to: CGPoint, ink: Color, _ k: Double) {
+        let fade = k < 0.75 ? 1 : (1 - k) / 0.25
+        var line = Path()
+        line.move(to: from)
+        line.addLine(to: to)
+        // Wide faint strokes, not a blur: this is drawn again every frame, the height of the window.
+        for (width, alpha) in [(26.0, 0.07), (16, 0.12), (9, 0.22), (4, 0.75)] {
+            context.stroke(line, with: .color(ink.opacity(alpha * fade)), lineWidth: width)
+        }
+        context.stroke(line, with: .color(.white.opacity(0.9 * fade)), lineWidth: 1.4)
     }
 }

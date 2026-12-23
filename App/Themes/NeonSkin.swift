@@ -6,39 +6,51 @@ import SwiftUI
 struct NeonSkin: Skin {
     var ambientRates: AmbientRates { AmbientRates(backdrop: 20, veil: 0, dial: 15) }
 
-    func chrome(_ part: SkinPart, pressed: Bool, look: Look, t: TimeInterval) -> AnyView? {
-        NeonParts.chrome(part, pressed: pressed, look: look, t: t, glow: .blurred)
+    func chrome(_ part: SkinPart, pressed: Bool, look: Look) -> AnyView? {
+        NeonParts.chrome(part, pressed: pressed, look: look, glow: .blurred)
     }
 
-    func backdrop(look: Look, t: TimeInterval) -> AnyView? {
-        let t = look.reduceMotion ? 0 : t
-        return AnyView(
-            ZStack {
-                ShaderBackdrop(shader: { ShaderLibrary.neonBackdrop($0, $1, $2) }, t: t)
-                NeonShootingStar(t: t)
-            })
+    func chromeRate(_ part: SkinPart) -> Double { part == .logButton ? 15 : 0 }
+
+    func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView? {
+        look.reduceMotion ? nil : AnyView(NeonGlint(t: t))
     }
 
-    func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(ThemeVeil(t: 0, pitch: 3)) }
+    func drawsEdge(_ part: SkinPart) -> Bool { NeonParts.drawsEdge(part) }
+
+    func card(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.card(card, look: look, glow: .blurred) }
+
+    var drawsCardEdge: Bool { true }
+
+    func backdrop(look: Look, t: TimeInterval, under: SkinGroundKind) -> AnyView? {
+        AnyView(NeonNight(t: look.reduceMotion ? 0 : t, sun: under == .cards ? NeonNight.sunBehindCards : NeonGround.ceiling))
+    }
+
+    func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(ThemeVeil()) }
+
+    func dialRest(look: Look, diameter: CGFloat) -> AnyView? { AnyView(NeonRing(diameter: diameter, glow: .blurred)) }
 
     func dialFace(look: Look, t: TimeInterval, diameter: CGFloat, beads: [SkinBead]) -> AnyView? {
-        let comet = look.reduceMotion ? 0 : t.truncatingRemainder(dividingBy: 6) / 6 * 2 * .pi
-        return AnyView(NeonRing(diameter: diameter, comet: comet, glow: .blurred))
+        AnyView(NeonComet(diameter: diameter, angle: look.reduceMotion ? 0 : t.truncatingRemainder(dividingBy: 6) / 6 * 2 * .pi))
     }
 
-    func moment(_ moment: SkinMoment, look: Look, progress: Double) -> AnyView? {
+    func momentSpan(_ moment: SkinMoment) -> TimeInterval {
         switch moment {
-        case .themeChosen: AnyView(NeonSign(progress: progress))
-        case .launch: AnyView(NeonStrikeOn(progress: progress))
-        case .entrySaved: nil
+        case .launch: 2.2
+        case .themeChosen: 3
+        case .entrySaved: 0.95
         }
     }
 
     func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
-        guard moment == .entrySaved else { return self.moment(moment, look: look, progress: progress) }
-        guard anchors[.logButton] != nil || anchors[.dialRing] != nil else { return nil }
-        return AnyView(
-            NeonLaser(progress: progress, source: anchors[.logButton], ring: anchors[.dialRing], dim: look.dimFlashingLights))
+        switch moment {
+        case .themeChosen: return AnyView(NeonSign(progress: progress))
+        case .launch: return AnyView(NeonSunrise(progress: progress, dim: look.dimFlashingLights))
+        case .entrySaved:
+            guard anchors[.logButton] != nil || anchors[.dialRing] != nil else { return nil }
+            return AnyView(
+                NeonLaser(progress: progress, source: anchors[.logButton], ring: anchors[.dialRing], dim: look.dimFlashingLights))
+        }
     }
 
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
@@ -54,8 +66,12 @@ struct NeonSkin: Skin {
         return AnyView(NeonPressLayer(part: part, phase: phase, look: look, outline: outline))
     }
 
-    func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView {
-        AnyView(NeonPressWrap(part: part, phase: phase, look: look, content: content))
+    func pressHaptic(_ part: SkinPart) -> Haptic? {
+        switch part {
+        case .choiceRow, .linkRow, .chip: .neonRowPress
+        case .field, .bar: nil
+        default: .neonPress
+        }
     }
 
     func chartLook(look: Look) -> ChartLook {
@@ -66,18 +82,41 @@ struct NeonSkin: Skin {
 
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval {
         switch transition {
-        case .pagePushed, .pagePopped: 0.42
-        case .placeSwitched: 0.3
-        case .pageTurned, .pageTurnedBack: 0.26
+        case .pagePushed: 0.42
+        case .pagePopped, .placeSwitched: 0.3
+        case .pageTurned, .pageTurnedBack: 0.36
         }
     }
 
     func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? {
-        AnyView(NeonTransitionLayer(transition: transition, progress: progress))
+        AnyView(NeonTransitionLayer(transition: transition, progress: progress, look: look))
+    }
+}
+
+/// The outrun night. `sun` is how bright its sun may be.
+struct NeonNight: View {
+    let t: TimeInterval
+    var sun: Double = NeonGround.ceiling
+    var rise: Double = 1
+    var lit: Double = 1
+
+    /// Orange as the old app's, behind cards.
+    static let sunBehindCards = 0.34
+
+    var body: some View {
+        ShaderFill(t: t) { size, scale, time in
+            ShaderLibrary.neonBackdrop(size, scale, time, .float(sun), .float(rise), .float(lit), star)
+        }
+        .overlay { GeometryReader { geo in Color.clear.onAppear { window = geo.size }.onChange(of: geo.size) { window = $1 } } }
     }
 
-    func transitionWrap(_ transition: SkinTransition, progress: Double, look: Look, content: AnyView) -> AnyView {
-        AnyView(NeonTransitionWrap(transition: transition, progress: progress, content: content))
+    @State private var window = CGSize(width: 402, height: 874)
+
+    private var star: Shader.Argument {
+        guard let s = NeonShootingStar.streak(at: t) else { return .float4(0, 0, 0, -1) }
+        return .float4(
+            window.width * (0.35 + 0.55 * NeonHash.unit(s.window, 3)), window.height * (0.05 + 0.22 * NeonHash.unit(s.window, 4)),
+            .pi * (1.06 + 0.06 * NeonHash.unit(s.window, 5)), s.p)
     }
 }
 
@@ -128,9 +167,16 @@ struct NeonSign: View {
     }
 }
 
-/// Launch (2.2 s): black, then the app stutters on like a sign between 68% and 94%.
-struct NeonStrikeOn: View {
+/// Launch (2.2 s): the sun and stars rise out of black and the floor lights, then the app strikes on over them like a
+/// sign, between 68% and 94%.
+struct NeonSunrise: View {
     let progress: Double
+    let dim: Bool
 
-    var body: some View { Color.black.opacity(1 - NeonSign.strike(progress, from: 0.68, span: 0.26)) }
+    var body: some View {
+        let up = min(1, max(0, (progress - 0.06) / 0.5))
+        let on = dim ? min(1, max(0, (progress - 0.68) / 0.26)) : NeonSign.strike(progress, from: 0.68, span: 0.26)
+        NeonNight(t: progress * 2.2, sun: 1, rise: 1 - pow(1 - up, 3), lit: min(1, progress / 0.3))
+            .opacity(1 - on)
+    }
 }

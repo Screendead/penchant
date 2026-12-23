@@ -1,7 +1,7 @@
 import Foundation
 
 /// The gates before anything is sent (`coach-brain.md` section 4), in the plan's order.
-public enum Gate: Equatable, Sendable {
+public enum Gate: Hashable, Sendable {
     case open
     case verify
     /// Never asked, or declined.

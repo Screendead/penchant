@@ -7,7 +7,7 @@ import SwiftUI
 /// Settings › You, the account page: name, email and whether it is verified, Sign in with Apple, Units, App lock,
 /// Sign out and Delete account. Sign out asks once, then asks again only when changes have not reached the server.
 struct YouSettingsScreen: View {
-    enum Stage: Equatable {
+    enum Stage: Hashable {
         case page, name, units, signingOut
         case unsynced(Int)
         case proving(AccountDetails)
@@ -37,21 +37,20 @@ struct YouSettingsScreen: View {
     }
 
     var body: some View {
-        Group {
-            switch stage {
+        FlowSteps(stage) { shown in
+            switch shown {
             case .page: page
             case .name: namePage
             case .units: units
             case .signingOut: signOutQuestion
             case .unsynced(let count): unsyncedQuestion(count)
-            case .proving(let shown):
-                ProveIdentityPage(details: shown) { proof in
+            case .proving(let account):
+                ProveIdentityPage(details: account) { proof in
                     stage = .page
                     if proof != nil { Task { await linkApple(proved: true) } }
                 }
             }
         }
-        .changes(on: stage)
         .task { if details == nil { await refresh() } }
         .onChange(of: scenePhase) { _, phase in
             // Back from Mail with the verification link opened.

@@ -4,7 +4,7 @@ import SwiftUI
 /// Change email: the new address, then a link sent to it; the email changes once the link is opened there. A
 /// sign-in too old for the change asks the person to prove it's them, then sends again.
 struct ChangeEmailFlow: View {
-    enum Stage: Equatable {
+    enum Stage: Hashable {
         case address
         case proving(AccountDetails)
         case sent(String)
@@ -31,8 +31,8 @@ struct ChangeEmailFlow: View {
     private var sendable: Bool { trimmed.contains("@") && !busy }
 
     var body: some View {
-        Group {
-            switch stage {
+        FlowSteps(stage) { shown in
+            switch shown {
             case .address: address
             case .proving(let details):
                 ProveIdentityPage(details: details) { proof in
@@ -42,7 +42,6 @@ struct ChangeEmailFlow: View {
             case .sent(let to): sent(to)
             }
         }
-        .changes(on: stage)
         .task { current = await app.account?.details()?.email }
     }
 
